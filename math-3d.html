@@ -5223,7 +5223,7 @@ const GNS = (function () {
       map: GLOW, color: new THREE.Color(TH.goldHi), transparent: true, opacity: 0.95,
       blending: THREE.AdditiveBlending, depthWrite: false
     }));
-    beacon.scale.setScalar(8.4);
+    beacon.scale.setScalar(2.9);
     beacon.visible = false;
     g.add(beacon);
 
@@ -5768,8 +5768,8 @@ const GNS = (function () {
     units.forEach(function (u) {
       u.label.visible = viewMode === 'city' && u.city === state.tier;
     });
-    scene.fog.near = viewMode === 'city' ? TH.fogNear * 0.20 : TH.fogNear;
-    scene.fog.far = viewMode === 'city' ? TH.fogFar * 0.11 : TH.fogFar;
+    scene.fog.near = viewMode === 'city' ? TH.fogNear * 0.16 : TH.fogNear;
+    scene.fog.far = viewMode === 'city' ? TH.fogFar * 0.105 : TH.fogFar;
 
     BRIDGES.forEach(function (b) {
       var on = viewMode === 'region' || b.a === state.tier || b.b === state.tier;
@@ -6459,8 +6459,8 @@ const GNS = (function () {
   /* 테마 적용 — 하늘·안개·섬·타워 색을 한 번에 */
   function applySceneTheme() {
     scene.fog.color.setHex(TH.fog);
-    scene.fog.near = viewMode === 'city' ? TH.fogNear * 0.20 : TH.fogNear;
-    scene.fog.far = viewMode === 'city' ? TH.fogFar * 0.11 : TH.fogFar;
+    scene.fog.near = viewMode === 'city' ? TH.fogNear * 0.16 : TH.fogNear;
+    scene.fog.far = viewMode === 'city' ? TH.fogFar * 0.105 : TH.fogFar;
     hemi.color.setHex(TH.hemiSky);
     hemi.groundColor.setHex(TH.hemiGround);
     hemi.intensity = TH.hemiInt;
@@ -8648,7 +8648,7 @@ const GNS = (function () {
       }
       var far = kc < 3.2 && !c.active;
       el.style.opacity = (c.active || viewMode === 'region' ? '1' : '.55');
-      c.regLabelObj.visible = !far;
+      c.regLabelObj.visible = (viewMode === 'city' && !c.active) ? false : !far;
     }
   }
 
