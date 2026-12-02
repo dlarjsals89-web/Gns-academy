@@ -4829,7 +4829,9 @@ const GNS = (function () {
       '<span class="gt-m"></span>' +
       '<button type="button" class="gt-go" title="' + esc(TIER[u.tier].label) + ' 도시로 들어가기">↗</button>';
     var card = new THREE.CSS2DObject(el);
-    card.position.set(0, 1.55 + (row ? 2.4 : 0), 0);
+    /* 두 줄로 놓인 관문은 라벨도 위아래로 갈라 놓는다 (앞·뒤 시점에 맞춰) */
+    var lift = side === 'in' ? (row ? 3.0 : 1.0) : (row ? 1.0 : 3.0);
+    card.position.set(0, lift, 0);
     grp.add(card);
 
     el.addEventListener('pointerenter', function () { state.hoverGate = g.id; refreshVisuals(); });
