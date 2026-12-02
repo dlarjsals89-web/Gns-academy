@@ -4997,7 +4997,7 @@ const GNS = (function () {
     under.position.y = -R * 0.25 - 0.55;
     g.add(under);
 
-    for (var k = 0; k < 8; k++) {
+    for (var k = 0; k < 3; k++) {
       var ang = Math.random() * Math.PI * 2;
       var rr = R * (0.12 + Math.random() * 0.34);
       var sz = R * (0.035 + Math.random() * 0.045);
@@ -5218,13 +5218,6 @@ const GNS = (function () {
     wire.position.y = 0.52;
     wire.visible = false;
     g.add(wire);
-    var foundTop = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), new THREE.MeshBasicMaterial({
-      color: new THREE.Color(TH.glass), transparent: true, opacity: 0.22, depthWrite: false
-    }));
-    foundTop.rotation.x = -Math.PI / 2;
-    foundTop.position.y = 1.03;
-    foundTop.visible = false;
-    g.add(foundTop);
 
     var beacon = new THREE.Sprite(new THREE.SpriteMaterial({
       map: GLOW, color: new THREE.Color(TH.goldHi), transparent: true, opacity: 0.95,
@@ -5233,16 +5226,6 @@ const GNS = (function () {
     beacon.scale.setScalar(8.4);
     beacon.visible = false;
     g.add(beacon);
-
-    var beamMat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color(TH.goldHi), transparent: true, opacity: 0.0,
-      blending: THREE.AdditiveBlending, depthWrite: false
-    });
-    var beam = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1.0, 13, 10, 1, true), beamMat);
-    beam.position.y = 6.5;
-    beam.visible = false;
-    g.add(beam);
-    u.beam = beam;
 
     var halo = new THREE.Sprite(new THREE.SpriteMaterial({
       map: RING, color: 0xffffff, transparent: true, opacity: 0.22,
@@ -5292,7 +5275,7 @@ const GNS = (function () {
     c.group.add(lead);
     u.lead = lead; u.leadGeo = leadGeo;
 
-    u.body = body; u.cap = cap; u.spire = spire; u.wire = wire; u.foundTop = foundTop;
+    u.body = body; u.cap = cap; u.spire = spire; u.wire = wire;
     u.beacon = beacon; u.halo = halo;
     u.bodyMat = bodyMat; u.capMat = capMat; u.padMat = padMat; u.spireMat = spireMat;
     u.wireMat = wireMat; u.labelEl = el; u.label = label;
@@ -5820,7 +5803,16 @@ const GNS = (function () {
     return base.clone().lerp(new THREE.Color(TH.dimColor), 0.42);
   }
 
+  var selBeamMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(TH.goldHi), transparent: true, opacity: 0.10,
+    blending: THREE.AdditiveBlending, depthWrite: false
+  });
+  var selBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.9, 1, 10, 1, true), selBeamMat);
+  selBeam.visible = false;
+  scene.add(selBeam);
+
   function refreshVisuals() {
+    selBeam.visible = false;
     syncPrereq();
     var showing = state.progress || !!currentStudent();
     var curStu = currentStudent();
@@ -5853,6 +5845,8 @@ const GNS = (function () {
       else if (showing && hT < 1.2) u.kind = 'found';
 
       var col = statusColorFor(u, st, showing, curStu);
+      var cc = CITY[u.city];
+      var cxWorld = cc.px + u.x, czWorld = cc.pz + u.z, cyWorld = cc.py + 0.84 + u.curH + u.curRise + u.bob;
       var isPre = !!(state.prereqSet && state.prereqSet[u.id]);
       var isGap = !!(state.gapSet && state.gapSet[u.id]);
       if (isGap) col.lerp(new THREE.Color(0xFF9A3C), 0.55);
@@ -5870,7 +5864,6 @@ const GNS = (function () {
       u.spire.visible = u.kind === 'spire';
       u.beacon.visible = u.kind === 'spire';
       u.wire.visible = u.kind === 'found';
-      u.foundTop.visible = u.kind === 'found';
 
       var glow = 0;
       if (!showing) glow = 0.06;
@@ -5883,9 +5876,11 @@ const GNS = (function () {
       u.halo.visible = glow > 0.02;
       u.halo.material.color.copy(isGap ? new THREE.Color(0xFF9A3C) : (isPre ? new THREE.Color(0x2BE8D0) : (state.hover === u.id ? whiteC() : col)));
       u.halo.scale.setScalar(6.2 + (state.hover === u.id ? 1.2 : (isGap ? 1.0 : 0)) + (state.selected === u.id ? 2.4 : 0));
-      var sel = state.selected === u.id;
-      u.beam.visible = sel;
-      u.beam.material.opacity = sel ? 0.07 + 0.03 * Math.sin(performance.now() * 0.003) : 0;
+      if (state.selected === u.id) {
+        selBeam.visible = true;
+        selBeam.position.set(cxWorld, cyWorld, czWorld);
+        selBeam.scale.set(1, Math.max(2, u.curH), 1);
+      }
 
       u.isNow = !!showing && st === 'active';
       u.inSet = inSet && !!set;
