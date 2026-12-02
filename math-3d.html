@@ -4959,8 +4959,9 @@ const GNS = (function () {
     }
 
     /* 관문 아치 + 관문 타일 */
-    var inArch = archSpan(c, 'in', Math.max(c.inPlan ? c.inPlan.per : c.gIn.length, 1));
-    var outArch = archSpan(c, 'out', Math.max(c.outPlan ? c.outPlan.per : c.gOut.length, 1));
+    function perRowCount(n) { return n <= 3 ? Math.max(n, 1) : Math.ceil(n / 2); }
+    var inArch = archSpan(c, 'in', perRowCount(c.gIn.length));
+    var outArch = archSpan(c, 'out', perRowCount(c.gOut.length));
     c.inArch = inArch; c.outArch = outArch;
 
     function gateRowPlan(n) {
