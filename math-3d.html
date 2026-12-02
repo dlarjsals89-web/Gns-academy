@@ -1975,6 +1975,17 @@ body[data-theme="dark"] .gate-chip span{color:#9FB6C8}
 }
 .arch-tag span{font-size:9px;font-weight:600;color:#E9C98D;letter-spacing:0}
 
+
+/* 영역(도메인) 이름 명판 */
+.sector-tag{
+  display:flex;align-items:center;gap:.35em;padding:.18em .5em;border-radius:2em;
+  background:rgba(255,252,246,.85);border:1px solid rgba(90,70,45,.2);
+  color:#4A3620;font-size:10px;font-weight:800;letter-spacing:-.02em;white-space:nowrap;
+  box-shadow:0 3px 10px rgba(30,40,50,.16);pointer-events:none;backdrop-filter:blur(4px);
+}
+.sector-tag i{width:.5em;height:.5em;border-radius:50%;flex:0 0 auto}
+body[data-theme="dark"] .sector-tag{background:rgba(12,20,32,.82);color:#E6F3FF;border-color:rgba(120,200,230,.28)}
+
 @media (max-width:900px){
   .tl-card.tw{padding:.16em .36em .18em}
   .arc-tag{font-size:10px;padding:.2em .5em}
@@ -4845,13 +4856,13 @@ const GNS = (function () {
       g.start = acc; g.width = w; g.mid = acc + w / 2; g.index = gi;
       c.sectors.push(g);
       acc += w + gap;
-      var rows = Math.ceil(g.n / 3);
+      var rows = Math.ceil(g.n / 4);
       g.list.forEach(function (u, j) {
-        var row = Math.floor(j / 3), col = j % 3;
-        var inRow = Math.min(3, g.n - row * 3);
+        var row = Math.floor(j / 4), col = j % 4;
+        var inRow = Math.min(4, g.n - row * 4);
         var fr = inRow <= 1 ? 0 : (col / (inRow - 1) - 0.5);
-        var ang = g.mid + fr * w * 0.60;
-        var rad = 5.25 + row * 2.95;
+        var ang = g.mid + fr * w * 0.70;
+        var rad = 6.15 + row * 3.05;
         u.city = t.id;
         u.x = Math.cos(ang) * rad;
         u.z = Math.sin(ang) * rad;
@@ -4972,9 +4983,9 @@ const GNS = (function () {
     g.add(top);
     c.mats.side = sideMat; c.mats.top = topMatL;
     var rockMat = tlmat('rock');
-    var under = new THREE.Mesh(new THREE.ConeGeometry(R * 0.96, R * 0.62, 30, 1, true), rockMat);
+    var under = new THREE.Mesh(new THREE.ConeGeometry(R * 0.9, R * 0.50, 30, 1, true), rockMat);
     under.rotation.x = Math.PI;
-    under.position.y = -R * 0.31 - 0.6;
+    under.position.y = -R * 0.25 - 0.55;
     g.add(under);
     var underGlow = new THREE.Sprite(new THREE.SpriteMaterial({
       map: GLOW, color: new THREE.Color(TH.rim), transparent: true, opacity: 0.30,
@@ -4984,12 +4995,12 @@ const GNS = (function () {
     underGlow.position.y = -1.2;
     g.add(underGlow);
     c.underGlow = underGlow;
-    for (var k = 0; k < 7; k++) {
+    for (var k = 0; k < 8; k++) {
       var ang = Math.random() * Math.PI * 2;
-      var rr = R * (0.28 + Math.random() * 0.55);
-      var sz = R * (0.08 + Math.random() * 0.12);
+      var rr = R * (0.25 + Math.random() * 0.55);
+      var sz = R * (0.045 + Math.random() * 0.065);
       var chunk = new THREE.Mesh(new THREE.IcosahedronGeometry(sz, 0), rockMat);
-      chunk.position.set(Math.cos(ang) * rr, -R * (0.35 + Math.random() * 0.5), Math.sin(ang) * rr);
+      chunk.position.set(Math.cos(ang) * rr, -R * (0.22 + Math.random() * 0.35), Math.sin(ang) * rr);
       chunk.rotation.set(Math.random(), Math.random(), Math.random());
       g.add(chunk);
     }
@@ -5045,6 +5056,19 @@ const GNS = (function () {
       g.add(gapLine);
     });
 
+    /* 영역 이름 — 섬 가장자리의 작은 명판 */
+    c.sectorTags = [];
+    c.sectors.forEach(function (s) {
+      var el = document.createElement('div');
+      el.className = 'sector-tag';
+      el.innerHTML = '<i style="background:' + s.d.color + '"></i>' + esc(s.d.name);
+      var ox = Math.cos(s.mid) * (R - 1.1), oz = Math.sin(s.mid) * (R - 1.1);
+      var obj = new THREE.CSS2DObject(el);
+      obj.position.set(ox, 2.0, oz);
+      g.add(obj);
+      c.sectorTags.push(obj);
+    });
+
     /* 중앙 랜드마크 — 학년 결정탑 */
     var lmMat = new THREE.MeshLambertMaterial({ color: TH.glass, transparent: true, opacity: 0.85, emissive: new THREE.Color(TH.glassEdge), emissiveIntensity: 0.25 });
     c.mats.landmark = lmMat;
@@ -5066,6 +5090,19 @@ const GNS = (function () {
     g.add(lmGlow);
     c.landGlow = lmGlow;
 
+    /* 섬 아래로 스치는 구름 — 떠 있는 느낌 */
+    for (var ci = 0; ci < 3; ci++) {
+      var ca = Math.random() * Math.PI * 2, cr = R * (0.7 + Math.random() * 0.6);
+      var cs = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: CLOUDTEX, color: new THREE.Color(TH.cloud), transparent: true,
+        opacity: 0.30 + Math.random() * 0.22, depthWrite: false, fog: false
+      }));
+      cs.scale.set(R * (1.5 + Math.random()), R * (0.55 + Math.random() * 0.25), 1);
+      cs.position.set(Math.cos(ca) * cr, -R * (0.55 + Math.random() * 0.25), Math.sin(ca) * cr);
+      g.add(cs);
+      clouds.push(cs);
+    }
+
     /* 섬 클릭 판 */
     var pick = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 9, 18, 1), invisibleMat);
     pick.position.y = 3.4;
@@ -5082,7 +5119,7 @@ const GNS = (function () {
       '<span class="ic-bar"><i></i></span>';
     el.title = c.tier.label + ' · ' + c.count + '단원 · 눌러서 ' + c.tier.label + ' 도시로 들어가기';
     var obj = new THREE.CSS2DObject(el);
-    obj.position.set(0, 10.6, 0);
+    obj.position.set(0, 11 + (c.R - 10) * 0.9, 0);
     g.add(obj);
     el.addEventListener('pointerenter', function () { state.hoverCity = c.id; refreshVisuals(); });
     el.addEventListener('pointerleave', function () { if (state.hoverCity === c.id) { state.hoverCity = null; refreshVisuals(); } });
@@ -5674,12 +5711,13 @@ const GNS = (function () {
       c.regLabelEl.classList.toggle('dim', viewMode === 'city' && !c.active);
       c.gates.forEach(function (g) { g.cardObj.visible = viewMode === 'city' && c.active && g.labelShown; });
       c.landRing.visible = true;
+      if (c.sectorTags) c.sectorTags.forEach(function (o) { o.visible = viewMode === 'city' && c.active; });
     });
     units.forEach(function (u) {
       u.label.visible = viewMode === 'city' && u.city === state.tier;
     });
-    scene.fog.near = viewMode === 'city' ? TH.fogNear * 0.42 : TH.fogNear;
-    scene.fog.far = viewMode === 'city' ? TH.fogFar * 0.55 : TH.fogFar;
+    scene.fog.near = viewMode === 'city' ? TH.fogNear * 0.24 : TH.fogNear;
+    scene.fog.far = viewMode === 'city' ? TH.fogFar * 0.30 : TH.fogFar;
 
     document.body.classList.toggle('in-city', viewMode === 'city');
     if (viewbarEl) viewbarEl.classList.toggle('city', viewMode === 'city');
@@ -5985,7 +6023,7 @@ const GNS = (function () {
   function frameAll(dur) {
     var c = CITY[state.tier];
     if (c) frameBox(cityBox(c), cityYaw(c), cityPitch(), 1.04, dur);
-    else frameBox(regionBox(), HOME_VIEW.yaw, HOME_VIEW.pitch, 1.0, dur);
+    else frameBox(regionBox(), HOME_VIEW.yaw, HOME_VIEW.pitch, 0.94, dur);
   }
 
   function riseBox() {
@@ -6356,8 +6394,8 @@ const GNS = (function () {
   /* 테마 적용 — 하늘·안개·섬·타워 색을 한 번에 */
   function applySceneTheme() {
     scene.fog.color.setHex(TH.fog);
-    scene.fog.near = viewMode === 'city' ? TH.fogNear * 0.42 : TH.fogNear;
-    scene.fog.far = viewMode === 'city' ? TH.fogFar * 0.55 : TH.fogFar;
+    scene.fog.near = viewMode === 'city' ? TH.fogNear * 0.24 : TH.fogNear;
+    scene.fog.far = viewMode === 'city' ? TH.fogFar * 0.30 : TH.fogFar;
     hemi.color.setHex(TH.hemiSky);
     hemi.groundColor.setHex(TH.hemiGround);
     hemi.intensity = TH.hemiInt;
@@ -8497,11 +8535,11 @@ const GNS = (function () {
       var taken = [];
       for (var j = 0; j < items.length; j++) {
         var it = items[j], uu = it.u, card = uu.labelEl;
-        var font = Math.max(0.001, 0.38 * it.k);
+        var font = Math.max(0.001, 0.52 * it.k);
         var wpx = labelWorldW(uu) * it.k;
         if (window.innerWidth < 900) { font = Math.max(font, 7.2); wpx = Math.max(wpx, 52); }
-        font = Math.min(font, 23);
-        var show = it.ahead && it.px > -120 && it.px < vw + 120 && it.py > -80 && it.py < vh + 80 && it.k > 6.2;
+        font = Math.min(font, 22);
+        var show = it.ahead && it.px > -120 && it.px < vw + 120 && it.py > -80 && it.py < vh + 80 && it.k > 7.0;
         if (show) {
           for (var t2 = 0; t2 < taken.length && show; t2++) {
             var o = taken[t2];
@@ -8524,7 +8562,7 @@ const GNS = (function () {
       var c = CITY[TIERS[m].id];
       var el = c.regLabelEl;
       if (!el) continue;
-      _wp.set(c.px, c.py + 10.6, c.pz);
+      _wp.set(c.px, c.py + 11 + (c.R - 10) * 0.9, c.pz);
       var dc = camera.position.distanceTo(_wp);
       var kc = (vh * 0.5) / (Math.max(6, dc) * tanH);
       var fpx = Math.max(8.6, Math.min(20, 0.34 * kc) + (c.active ? 3.0 : 0));
