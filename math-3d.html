@@ -1854,9 +1854,9 @@ body.in-city .progress-flag{bottom:auto;top:120px;left:286px;right:auto;transfor
    ===================================================================== */
 body[data-theme="wood"] #bg-glow{
   background:
-    radial-gradient(1000px 620px at 76% 30%, rgba(255,214,150,.85), transparent 62%),
-    radial-gradient(760px 520px at 20% 8%, rgba(255,241,214,.85), transparent 66%),
-    linear-gradient(180deg,#FDF0D8 0%,#F9DFB9 40%,#EBD9C0 70%,#CFE4E4 100%);
+    radial-gradient(1100px 700px at 30% 62%, rgba(255,226,170,.95), transparent 62%),
+    radial-gradient(700px 460px at 80% 6%, rgba(168,214,236,.55), transparent 66%),
+    linear-gradient(180deg,#A8CEE4 0%,#CFE3EC 22%,#F7E3C2 52%,#FFE7BE 72%,#F3DCC0 100%);
 }
 body[data-theme="dark"] #bg-glow{
   background:
@@ -1866,9 +1866,9 @@ body[data-theme="dark"] #bg-glow{
 }
 body[data-theme="clinic"] #bg-glow{
   background:
-    radial-gradient(920px 620px at 16% -8%, rgba(255,255,255,.95), transparent 62%),
-    radial-gradient(920px 620px at 88% 8%, rgba(168,240,232,.55), transparent 64%),
-    linear-gradient(180deg,#FAFFFE 0%,#EAF8F6 52%,#DCEFEC 100%);
+    radial-gradient(900px 600px at 24% 58%, rgba(255,255,255,.95), transparent 62%),
+    radial-gradient(900px 620px at 88% 6%, rgba(160,236,228,.6), transparent 64%),
+    linear-gradient(180deg,#BFE6F0 0%,#DBF2F4 30%,#F4FFFD 62%,#E6F6F3 100%);
 }
 
 /* 상단 — 부제가 한 글자만 떨어지지 않게, 패널이 토글을 덮지 않게 */
@@ -4742,7 +4742,7 @@ const GNS = (function () {
       plaza: 0xFFEFD2, road: 0xC9A26E, roadGlow: 0xFFCE84,
       gold: 0xF2B94E, goldDeep: 0xB87A22, goldHi: 0xFFE6A8,
       glass: 0x9FDCD6, glassEdge: 0x3FBDB4,
-      cloud: 0xFFF7EA, sea: 0xFFF1DC, bridge: 0x8E6E4B,
+      cloud: 0xFFFFFF, sea: 0xFFF6E6, bridge: 0x8E6E4B,
       star: 0.0, dimMix: 0.62, dimColor: 0xE7D6B8,
       need: 0xFF3B5C
     },
@@ -4768,7 +4768,7 @@ const GNS = (function () {
       plaza: 0xF2FBF9, road: 0xDFF3EF, roadGlow: 0x2ED3C4,
       gold: 0xE0A03A, goldDeep: 0xB47B1E, goldHi: 0xF6DCA4,
       glass: 0x8FE3DC, glassEdge: 0x2ED3C4,
-      cloud: 0xFFFFFF, sea: 0xEEF9F7, bridge: 0xA9C6C0,
+      cloud: 0xFFFFFF, sea: 0xFBFFFE, bridge: 0xA9C6C0,
       star: 0.0, dimMix: 0.72, dimColor: 0xE8F5F2,
       need: 0xFF3B5C
     }
@@ -4804,13 +4804,17 @@ const GNS = (function () {
 
   var SKY = { minX: 0, maxX: 0, minZ: 0, maxZ: 0, minY: 0, maxY: 0 };
 
+  /* 12개 섬 — 하늘 위에 흩어진 군도. 왼쪽 앞에서 오른쪽으로, 다시 안쪽으로 감기는
+     큰 S 자 하늘길을 따라 점점 멀어지고 조금씩 높이 떠 있다. */
+  var SKY_POS = [
+    [-96, 44], [-40, 54], [18, 42], [76, 24], [116, -6], [70, -34],
+    [16, -22], [-42, -36], [-96, -58], [-128, -92], [-78, -118], [-6, -140]
+  ];
   TIERS.forEach(function (t, i) {
     var n = byTier[t.id].length;
-    var R = 8.6 + Math.min(4.3, n * 0.33);
-    var f = i / (TIERS.length - 1);
-    var x = 58 * Math.sin(f * 4.20 - 0.85);
-    var z = 80 - f * 330;
-    var y = 2.0 + f * 12.0;
+    var R = 9.4 + Math.min(5.2, n * 0.40);
+    var x = SKY_POS[i][0], z = SKY_POS[i][1];
+    var y = 2.0 + i * 0.9;
     var c = {
       id: t.id, tier: t, index: i, count: n, R: R,
       px: x, py: y, pz: z,
@@ -5097,11 +5101,9 @@ const GNS = (function () {
     var pad = new THREE.Mesh(G_PAD, padMat);
     g.add(pad);
 
-    var bodyMat = new THREE.MeshLambertMaterial({
-      color: new THREE.Color(DOM[u.domain].color).lerp(whiteC(), 0.10),
-      map: WINDOWTEX,
-      emissive: new THREE.Color(DOM[u.domain].color),
-      emissiveIntensity: 0.30
+    var bodyMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(DOM[u.domain].color),
+      map: WINDOWTEX
     });
     var body = new THREE.Mesh(G_TOWER, bodyMat);
     body.position.y = u.curH / 2;
@@ -5340,7 +5342,7 @@ const GNS = (function () {
       clouds.push(s);
     }
     /* 섬 사이로 흐르는 얇은 구름 */
-    n = 34;
+    n = 46;
     for (i = 0; i < n; i++) {
       var c2 = new THREE.Sprite(new THREE.SpriteMaterial({
         map: CLOUDTEX, color: new THREE.Color(TH.cloud), transparent: true,
@@ -5388,7 +5390,7 @@ const GNS = (function () {
     blending: THREE.AdditiveBlending, depthWrite: false
   }));
   sunSprite.scale.setScalar(260);
-  sunSprite.position.set(-320, 95, -640);
+  sunSprite.position.set(-520, 120, -700);
   scene.add(sunSprite);
 
   /* 별 — 밤 하늘에서만 */
@@ -5748,8 +5750,7 @@ const GNS = (function () {
       var dimF = dim ? 0.62 : cityFactor(CITY[u.city]);
       if (dimF > 0) col.lerp(fogC, dimF);
 
-      u.bodyMat.color.copy(col);
-      u.bodyMat.emissive.copy(col).multiplyScalar(showing && (st === 'active' || cqDone) ? 0.5 : (TH.star > 0.5 ? 0.28 : 0.14));
+      u.bodyMat.color.copy(col).lerp(whiteC(), 0.16);
       u.capMat.color.copy(col).lerp(whiteC(), 0.42);
       u.padMat.color.copy(col).lerp(whiteC(), 0.12);
       u.spireMat.color.setHex(TH.goldHi);
@@ -5878,7 +5879,7 @@ const GNS = (function () {
      ================================================================ */
   var camTween = null;
   var easeIO = function (t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
-  var HOME_VIEW = { yaw: 0.03, pitch: 0.155 };
+  var HOME_VIEW = { yaw: 0.03, pitch: 0.265 };
 
   function aspectFactor() {
     var a = window.innerWidth / window.innerHeight;
