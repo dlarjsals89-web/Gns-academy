@@ -4840,7 +4840,7 @@ const GNS = (function () {
   controls.zoomSpeed = 0.82;
   controls.panSpeed = 0.62;
   controls.minDistance = 12;
-  controls.maxDistance = 1200;
+  controls.maxDistance = 3200;
   controls.screenSpacePanning = true;
   controls.minPolarAngle = 0.10;
   controls.maxPolarAngle = Math.PI * 0.492;
@@ -6411,7 +6411,8 @@ const GNS = (function () {
       target.addScaledVector(upv, dyPx * wpp);
       if (doneScale && Math.abs(dxPx) < 2 && Math.abs(dyPx) < 2) break;
     }
-    d = Math.max(14, Math.min(1600, d));
+    d = Math.max(14, Math.min(3000, d));
+    syncFog(d);
     state.camYaw = yaw;
     state.camPitch = pitch;
     camTween = {
@@ -6420,6 +6421,17 @@ const GNS = (function () {
       toP: target.clone().addScaledVector(dir, d),
       fromT: controls.target.clone(), toT: target
     };
+  }
+
+  /* 카메라가 멀리 물러날수록 안개도 함께 물러나게 — 먼 학년 섬이 지워지지 않도록 */
+  function syncFog(dist) {
+    var city = viewMode === 'city';
+    var near = TH.fogNear * (city ? 0.30 : 1);
+    var far = TH.fogFar * (city ? 0.26 : 1);
+    var need = dist * 1.75;
+    if (far < need && !city) { far = need; near = Math.max(near, dist * 0.55); }
+    scene.fog.near = near;
+    scene.fog.far = far;
   }
 
   /* 점 묶음에 꼭 맞춰 카메라를 앉힌다 — 비스듬한 하늘길도 화면을 꽉 채운다 */
@@ -6448,6 +6460,7 @@ const GNS = (function () {
     target.addScaledVector(right, -dxPx * wpp);
     target.addScaledVector(upv, dyPx * wpp);
 
+    syncFog(D);
     state.camYaw = yaw;
     state.camPitch = pitch;
     camTween = {
@@ -9101,8 +9114,11 @@ const GNS = (function () {
         el.style.fontSize = fpx.toFixed(2) + 'px';
       }
       var far = viewMode === 'city' && kc < 3.2 && !c.active;
+      /* 폰처럼 좁은 화면에서는 섬 이름표가 서로 겹친다 — 지금 섬 하나만 남긴다 */
+      var tiny = window.innerWidth < 700;
       el.style.opacity = (c.active || viewMode === 'region' ? '1' : '.55');
       c.regLabelObj.visible = (viewMode === 'city' && !c.active) ? false : !far;
+      if (tiny && viewMode === 'region' && !c.active && state.hoverCity !== c.id) c.regLabelObj.visible = false;
     }
   }
 
