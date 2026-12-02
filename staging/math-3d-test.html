@@ -4747,11 +4747,8 @@ const GNS = (function () {
     return { obj: o, el: el };
   }
 
-  function buildGate(city, g, side, ix, count) {
+  function buildGate(city, g, side, x, z) {
     var u = byId[g.id];
-    var slotW = LAY.gateW + LAY.gateGap;
-    var x = (ix - (count - 1) / 2) * slotW;
-    var z = side === 'in' ? city.gateInZ : city.gateOutZ;
     var grp = new THREE.Group();
     grp.position.set(x, TILE_BASE - 0.05, z);
     city.group.add(grp);
@@ -4915,12 +4912,28 @@ const GNS = (function () {
     }
 
     /* 관문 아치 + 관문 타일 */
-    var inArch = archSpan(c, 'in', Math.max(c.gIn.length, 1));
-    var outArch = archSpan(c, 'out', Math.max(c.gOut.length, 1));
+    var inArch = archSpan(c, 'in', Math.max(c.inPlan ? c.inPlan.per : c.gIn.length, 1));
+    var outArch = archSpan(c, 'out', Math.max(c.outPlan ? c.outPlan.per : c.gOut.length, 1));
     c.inArch = inArch; c.outArch = outArch;
 
-    c.gIn.forEach(function (g, i) { buildGate(c, g, 'in', i, c.gIn.length); });
-    c.gOut.forEach(function (g, i) { buildGate(c, g, 'out', i, c.gOut.length); });
+    function gateRowPlan(n) {
+      if (n <= 4) return { per: Math.max(n, 1), rows: 1 };
+      return { per: Math.ceil(n / 2), rows: 2 };
+    }
+    function placeGates(list, side) {
+      var plan = gateRowPlan(list.length);
+      var baseZ = side === 'in' ? c.gateInZ : c.gateOutZ;
+      list.forEach(function (g, i) {
+        var r = Math.floor(i / plan.per), col = i % plan.per;
+        var inRow = Math.min(plan.per, list.length - r * plan.per);
+        var x = (col - (inRow - 1) / 2) * (LAY.gateW + LAY.gateGap);
+        var z = baseZ + (r === 0 ? 0 : (side === 'in' ? -3.7 : 3.7));
+        buildGate(c, g, side, x, z);
+      });
+      return plan;
+    }
+    c.inPlan = placeGates(c.gIn, 'in');
+    c.outPlan = placeGates(c.gOut, 'out');
 
     /* 다리 위 안내판 */
     var signIn = document.createElement('div');
@@ -4929,7 +4942,7 @@ const GNS = (function () {
       ? '<b>START</b><span>초등 4학년 · 여정의 출발</span>'
       : '<b>🔗 이전 학년 필수 관문</b><span>' + (c.gIn.length ? c.gIn.length + '개 · 이 학년 진도에 꼭 필요한 저학년 단원' : '이전 학년 단원 없음') + '</span>';
     var oIn = new THREE.CSS2DObject(signIn);
-    oIn.position.set(0, 6.6, c.gateInZ);
+    oIn.position.set(0, 6.4, c.gateInZ + LAY.gateD * 0.9 + 1.4);
     c.group.add(oIn);
     c.signIn = oIn; c.signInEl = signIn;
 
@@ -4941,14 +4954,14 @@ const GNS = (function () {
         ? '<b>🏆 2028 수능 수학 완주</b><span>여기까지가 수능 범위</span>'
         : '<b>다음 학년 연결</b><span>' + (c.gOut.length ? c.gOut.length + '개 · 이 단원들이 다음 학년으로 이어집니다' : '마지막 단원') + '</span>');
     var oOut = new THREE.CSS2DObject(signOut);
-    oOut.position.set(0, 6.6, c.gateOutZ);
+    oOut.position.set(0, 6.4, c.gateOutZ - LAY.gateD * 0.9 - 1.4);
     c.group.add(oOut);
     c.signOut = oOut; c.signOutEl = signOut;
   }
 
   /* 타일 98개 — 자기 도시 위에 놓인다 */
   var LABEL_FONT = 0.58;
-  var TW_IN = LAY.TW - 0.62, TD_IN = LAY.TD - 0.44;
+  var TW_IN = LAY.TW - 0.92, TD_IN = LAY.TD - 0.52;
   (function uniformLabelFont() {
     var best = 1.0;
     units.forEach(function (u) {
@@ -4960,7 +4973,7 @@ const GNS = (function () {
       }
       if (f < best) best = f;
     });
-    LABEL_FONT = Math.max(0.34, Math.min(0.80, best));
+    LABEL_FONT = Math.max(0.32, Math.min(0.72, best));
   })();
 
   function buildTile(u) {
@@ -6190,7 +6203,7 @@ const GNS = (function () {
   function cityBox(c) {
     return new THREE.Box3(
       new THREE.Vector3(-c.W / 2 - 1.4, -0.5, -c.D / 2 - 1.8),
-      new THREE.Vector3(c.W / 2 + 1.4, 5.8, c.D / 2 + 2.6)
+      new THREE.Vector3(c.W / 2 + 1.4, 4.9, c.D / 2 + 2.2)
     );
   }
   function regionBox() {
@@ -6237,7 +6250,7 @@ const GNS = (function () {
   function frameTierBand(tid, dur) {
     var c = CITY[tid];
     if (!c) { frameAll(dur); return; }
-    frameBox(cityBox(c), -0.02, cityPitch(), 1.02, dur);
+    frameBox(cityBox(c), -0.02, cityPitch(), 0.97, dur);
   }
 
   function frameUnitFocus(u, dur) {
