@@ -4873,12 +4873,19 @@ const GNS = (function () {
         u.sector = g.d.id;
         u.wScale = 0.92 + ((u.index * 3) % 4) * 0.06;
         u.hBase = 4.4 + ((u.index * 7) % 5) * 0.58;
-        u.hMaster = 10.6 + ((u.index * 5) % 3) * 0.7;
+        u.hMaster = 8.8 + ((u.index * 5) % 3) * 0.55;
         u.curH = u.hBase; u.hTarget = u.hBase;
         u.rise = 0; u.curRise = 0; u.bob = 0;
         u.kind = 'mid'; u.dimmed = false;
       });
     });
+    /* 라벨 링 — 섬 둘레에 이름을 고르게 배치 (겹침 방지) */
+    var sorted = byTier[t.id].slice().sort(function (a, b) { return a.ang - b.ang; });
+    var a0 = sorted.length ? sorted[0].ang : Math.PI / 2;
+    sorted.forEach(function (u, si) {
+      u.slotAngle = a0 + si * (Math.PI * 2 / sorted.length);
+    });
+
     /* 관문 — 이전/다음 학년에서 이어지는 길 */
     var prev = TIERS[c.index - 1], next = TIERS[c.index + 1];
     c.angleIn = prev ? Math.atan2(CITY[prev.id].pz - c.pz, CITY[prev.id].px - c.px) : Math.PI / 2;
@@ -5273,8 +5280,17 @@ const GNS = (function () {
       selectUnit(u.id);
     });
     var label = new THREE.CSS2DObject(el);
-    label.position.set(0, u.curH + 0.95 + (u.row || 0) * 0.55, 0);
-    g.add(label);
+    label.position.set(u.x, 6.4, u.z);
+    c.group.add(label);
+    var leadGeo = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(u.x, 1.2, u.z), new THREE.Vector3(u.x, 6.0, u.z)
+    ]);
+    var leadMat = new THREE.LineBasicMaterial({
+      color: new THREE.Color(DOM[u.domain].color), transparent: true, opacity: 0.42
+    });
+    var lead = new THREE.Line(leadGeo, leadMat);
+    c.group.add(lead);
+    u.lead = lead; u.leadGeo = leadGeo;
 
     u.body = body; u.cap = cap; u.spire = spire; u.wire = wire; u.foundTop = foundTop;
     u.beacon = beacon; u.halo = halo; u.pick = pick;
@@ -5800,9 +5816,9 @@ const GNS = (function () {
   function statusColorFor(u, st, showing, curStu) {
     var base = domainColor(u).clone();
     if (!showing) return base.lerp(whiteC(), 0.06);
-    if (st === 'done') return new THREE.Color(TH.gold).lerp(whiteC(), 0.18);
-    if (st === 'active') return base.lerp(whiteC(), 0.26);
-    return base.clone().lerp(new THREE.Color(TH.dimColor), 0.35);
+    if (st === 'done') return base.lerp(whiteC(), 0.34);
+    if (st === 'active') return base.lerp(whiteC(), 0.42).lerp(new THREE.Color(TH.gold), 0.10);
+    return base.clone().lerp(new THREE.Color(TH.dimColor), 0.42);
   }
 
   function refreshVisuals() {
@@ -5831,7 +5847,7 @@ const GNS = (function () {
       if (!showing) hT = u.hBase;
       else if (cqDone || st === 'done') hT = u.hMaster;
       else if (lvl > 0) hT = Math.min(u.hMaster - 1.2, u.hBase + lvl * 1.35);
-      else hT = 0.9;
+      else hT = 1.5;
       u.hTarget = hT;
       u.kind = (!showing || hT > u.hBase + 0.2) ? 'mid' : 'mid';
       if (showing && (cqDone || st === 'done')) u.kind = 'spire';
@@ -6068,7 +6084,7 @@ const GNS = (function () {
   function cityBox(c) {
     return new THREE.Box3(
       new THREE.Vector3(c.px - c.R - 2, c.py - 6.5, c.pz - c.R - 2),
-      new THREE.Vector3(c.px + c.R + 2, c.py + 12.0, c.pz + c.R + 2)
+      new THREE.Vector3(c.px + c.R + 3, c.py + 16.0, c.pz + c.R + 3)
     );
   }
   function regionBox() {
@@ -8579,7 +8595,17 @@ const GNS = (function () {
       for (var i = 0; i < units.length; i++) {
         var u = units[i];
         if (u.city !== state.tier) continue;
-        _wp.set(active.px + u.x, active.py + 0.84 + u.curH + u.curRise + 0.95, active.pz + u.z);
+        var la = u.slotAngle == null ? u.ang : u.slotAngle;
+        var lr = active.R + 2.8;
+        var ly = 6.2 + (u.col % 2) * 1.15;
+        u.label.position.set(Math.cos(la) * lr, ly, Math.sin(la) * lr);
+        if (u.leadGeo) {
+          var arr = u.leadGeo.attributes.position.array;
+          arr[0] = u.x; arr[1] = 0.84 + u.curH * 0.96; arr[2] = u.z;
+          arr[3] = Math.cos(la) * (lr - 0.5); arr[4] = ly - 0.15; arr[5] = Math.sin(la) * (lr - 0.5);
+          u.leadGeo.attributes.position.needsUpdate = true;
+        }
+        _wp.set(active.px + Math.cos(la) * lr, active.py + ly, active.pz + Math.sin(la) * lr);
         var d = camera.position.distanceTo(_wp);
         var k = (vh * 0.5) / (Math.max(3, d) * tanH);
         _proj.copy(_wp).project(camera);
