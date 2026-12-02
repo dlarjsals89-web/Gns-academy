@@ -5245,8 +5245,8 @@ const GNS = (function () {
       color: new THREE.Color(TH.goldHi), transparent: true, opacity: 0.0,
       blending: THREE.AdditiveBlending, depthWrite: false
     });
-    var beam = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.35, 16, 10, 1, true), beamMat);
-    beam.position.y = 8;
+    var beam = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1.0, 13, 10, 1, true), beamMat);
+    beam.position.y = 6.5;
     beam.visible = false;
     g.add(beam);
     u.beam = beam;
@@ -5641,7 +5641,7 @@ const GNS = (function () {
     if (side.lengthSq() < 0.001) side.set(1, 0, 0);
     side.normalize();
     var ctrl = mid.clone();
-    ctrl.y = Math.max(A.y, B.y) + 9 + d * 0.16;
+    ctrl.y = Math.max(A.y, B.y) + 7 + d * 0.10;
     ctrl.addScaledVector(side, d * 0.05);
     var curve = new THREE.QuadraticBezierCurve3(A, ctrl, B);
     var col = new THREE.Color(colorHex);
@@ -5895,7 +5895,7 @@ const GNS = (function () {
       u.halo.scale.setScalar(6.2 + (state.hover === u.id ? 1.2 : (isGap ? 1.0 : 0)) + (state.selected === u.id ? 2.4 : 0));
       var sel = state.selected === u.id;
       u.beam.visible = sel;
-      u.beam.material.opacity = sel ? 0.16 + 0.06 * Math.sin(performance.now() * 0.003) : 0;
+      u.beam.material.opacity = sel ? 0.07 + 0.03 * Math.sin(performance.now() * 0.003) : 0;
 
       u.isNow = !!showing && st === 'active';
       u.inSet = inSet && !!set;
@@ -5924,6 +5924,8 @@ const GNS = (function () {
     });
 
     syncIslandPlates();
+    var actC = CITY[state.tier];
+    if (actC) actC.regLabelObj.visible = !state.selected && (viewMode === 'region' || actC.active);
     syncGates();
     syncArcs();
     updateMarker();
