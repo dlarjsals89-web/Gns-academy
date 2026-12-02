@@ -4695,7 +4695,7 @@ const GNS = (function () {
     var w = 64, h = 128, c = document.createElement('canvas');
     c.width = w; c.height = h;
     var ctx = c.getContext('2d');
-    ctx.fillStyle = '#2b2b2b'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#8f8f8f'; ctx.fillRect(0, 0, w, h);
     for (var y = 6; y < h - 6; y += 9) {
       for (var x = 5; x < w - 5; x += 11) {
         var lit = Math.random();
@@ -4707,7 +4707,7 @@ const GNS = (function () {
     }
     var t = new THREE.CanvasTexture(c);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(2, 3);
+    t.repeat.set(1.6, 2.2);
     t.needsUpdate = true;
     return t;
   }
@@ -4806,11 +4806,11 @@ const GNS = (function () {
 
   TIERS.forEach(function (t, i) {
     var n = byTier[t.id].length;
-    var R = 8.9 + Math.min(4.7, n * 0.36);
+    var R = 8.6 + Math.min(4.3, n * 0.33);
     var f = i / (TIERS.length - 1);
-    var x = 46 * Math.sin(f * 4.15 - 0.30);
-    var z = 82 - f * 372;
-    var y = 2.2 + f * 15.0;
+    var x = 58 * Math.sin(f * 4.20 - 0.85);
+    var z = 80 - f * 330;
+    var y = 2.0 + f * 12.0;
     var c = {
       id: t.id, tier: t, index: i, count: n, R: R,
       px: x, py: y, pz: z,
@@ -4854,8 +4854,8 @@ const GNS = (function () {
         u.ang = ang; u.rad = rad; u.row = row; u.col = col;
         u.sector = g.d.id;
         u.wScale = 0.92 + ((u.index * 3) % 4) * 0.06;
-        u.hBase = 2.55 + ((u.index * 7) % 5) * 0.48;
-        u.hMaster = 7.4 + ((u.index * 5) % 3) * 0.55;
+        u.hBase = 3.0 + ((u.index * 7) % 5) * 0.52;
+        u.hMaster = 8.3 + ((u.index * 5) % 3) * 0.6;
         u.curH = u.hBase; u.hTarget = u.hBase;
         u.rise = 0; u.curRise = 0; u.bob = 0;
         u.kind = 'mid'; u.dimmed = false;
@@ -4867,6 +4867,24 @@ const GNS = (function () {
     c.angleOut = next ? Math.atan2(CITY[next.id].pz - c.pz, CITY[next.id].px - c.px) : -Math.PI / 2;
     c.gIn = gateInSet(t);
     c.gOut = gateOutSet(t);
+  });
+
+  /* 도시를 바라보는 각도 — 하늘길 진행 방향의 '옆'에서 본다.
+     길을 따라 앞뒤로 세우면 앞 섬이 시야를 가리므로, 진행 방향의 법선 쪽에서 접근한다. */
+  TIERS.forEach(function (t) {
+    var c = CITY[t.id];
+    var prev = c.index > 0 ? CITY[TIERS[c.index - 1].id] : null;
+    var next = c.index < TIERS.length - 1 ? CITY[TIERS[c.index + 1].id] : null;
+    var tx, tz;
+    if (prev && next) { tx = next.px - prev.px; tz = next.pz - prev.pz; }
+    else if (next) { tx = next.px - c.px; tz = next.pz - c.pz; }
+    else if (prev) { tx = c.px - prev.px; tz = c.pz - prev.pz; }
+    else { tx = 0; tz = -1; }
+    var n = Math.sqrt(tx * tx + tz * tz) || 1; tx /= n; tz /= n;
+    var nx = -tz, nz = tx;
+    /* 카메라는 늘 바깥(+법선) 쪽 — 커브 안쪽으로 들어가 앞 섬에 가리지 않게 */
+    if (nx < -0.2) { nx = -nx; nz = -nz; }
+    c.viewYaw = Math.atan2(nx, nz);
   });
 
   /* ================================================================
@@ -4917,11 +4935,11 @@ const GNS = (function () {
      ================================================================ */
   var G_FOUND = new THREE.BoxGeometry(1.55, 1.0, 1.55);
   var G_FOUND_EDGE = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.55, 1.0, 1.55));
-  var G_TOWER = new THREE.CylinderGeometry(0.56, 0.80, 1, 6, 1);
-  var G_CAP = new THREE.CylinderGeometry(0.46, 0.66, 0.20, 6, 1);
+  var G_TOWER = new THREE.CylinderGeometry(0.62, 0.92, 1, 6, 1);
+  var G_CAP = new THREE.CylinderGeometry(0.52, 0.74, 0.20, 6, 1);
   var G_SPIRE = new THREE.ConeGeometry(0.42, 1, 6, 1);
   var G_PICK = new THREE.BoxGeometry(1.9, 9.2, 1.9);
-  var G_PAD = new THREE.CylinderGeometry(1.16, 1.30, 0.16, 6, 1);
+  var G_PAD = new THREE.CylinderGeometry(1.24, 1.40, 0.16, 6, 1);
   var invisibleMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
 
   function css2d(el, x, y, z, parent) {
@@ -4950,10 +4968,18 @@ const GNS = (function () {
     g.add(top);
     c.mats.side = sideMat; c.mats.top = topMatL;
     var rockMat = tlmat('rock');
-    var under = new THREE.Mesh(new THREE.ConeGeometry(R * 0.94, R * 1.05, 30, 1, true), rockMat);
+    var under = new THREE.Mesh(new THREE.ConeGeometry(R * 0.96, R * 0.62, 30, 1, true), rockMat);
     under.rotation.x = Math.PI;
-    under.position.y = -R * 0.53 - 0.75;
+    under.position.y = -R * 0.31 - 0.6;
     g.add(under);
+    var underGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: GLOW, color: new THREE.Color(TH.rim), transparent: true, opacity: 0.30,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    }));
+    underGlow.scale.setScalar(R * 2.6);
+    underGlow.position.y = -1.2;
+    g.add(underGlow);
+    c.underGlow = underGlow;
     for (var k = 0; k < 7; k++) {
       var ang = Math.random() * Math.PI * 2;
       var rr = R * (0.28 + Math.random() * 0.55);
@@ -4966,18 +4992,18 @@ const GNS = (function () {
 
     /* 테두리 빛 · 순환 도로 */
     c.mats.rim = tmat('rim', 1);
-    var rim = new THREE.Mesh(new THREE.TorusGeometry(R - 0.08, 0.17, 8, 72), c.mats.rim);
+    var rim = new THREE.Mesh(new THREE.TorusGeometry(R - 0.08, 0.26, 8, 80), c.mats.rim);
     rim.rotation.x = -Math.PI / 2;
     rim.position.y = 0.82;
     g.add(rim);
 
     c.mats.roadA = tmat('roadGlow', 1);
-    var roadA = new THREE.Mesh(new THREE.TorusGeometry(R - 1.55, 0.11, 6, 72), c.mats.roadA);
+    var roadA = new THREE.Mesh(new THREE.TorusGeometry(R - 1.55, 0.19, 6, 80), c.mats.roadA);
     roadA.rotation.x = -Math.PI / 2;
     roadA.position.y = 0.86;
     g.add(roadA);
     c.mats.roadB = tmat('roadGlow', 0.8);
-    var roadB = new THREE.Mesh(new THREE.TorusGeometry(4.05, 0.08, 6, 56), c.mats.roadB);
+    var roadB = new THREE.Mesh(new THREE.TorusGeometry(4.05, 0.15, 6, 64), c.mats.roadB);
     roadB.rotation.x = -Math.PI / 2;
     roadB.position.y = 0.86;
     g.add(roadB);
@@ -4997,7 +5023,7 @@ const GNS = (function () {
       var plate = new THREE.Mesh(
         new THREE.RingGeometry(3.15, R - 2.2, 26, 1, s.start + 0.02, Math.max(0.05, s.width - 0.04)),
         new THREE.MeshBasicMaterial({
-          color: new THREE.Color(s.d.color), transparent: true, opacity: 0.16,
+          color: new THREE.Color(s.d.color), transparent: true, opacity: 0.30,
           side: THREE.DoubleSide, depthWrite: false
         })
       );
@@ -5052,7 +5078,7 @@ const GNS = (function () {
       '<span class="ic-bar"><i></i></span>';
     el.title = c.tier.label + ' · ' + c.count + '단원 · 눌러서 ' + c.tier.label + ' 도시로 들어가기';
     var obj = new THREE.CSS2DObject(el);
-    obj.position.set(0, 12.6, 0);
+    obj.position.set(0, 10.6, 0);
     g.add(obj);
     el.addEventListener('pointerenter', function () { state.hoverCity = c.id; refreshVisuals(); });
     el.addEventListener('pointerleave', function () { if (state.hoverCity === c.id) { state.hoverCity = null; refreshVisuals(); } });
@@ -5072,10 +5098,10 @@ const GNS = (function () {
     g.add(pad);
 
     var bodyMat = new THREE.MeshLambertMaterial({
-      color: new THREE.Color(DOM[u.domain].color).multiplyScalar(0.92),
+      color: new THREE.Color(DOM[u.domain].color).lerp(whiteC(), 0.10),
       map: WINDOWTEX,
       emissive: new THREE.Color(DOM[u.domain].color),
-      emissiveIntensity: 0.18
+      emissiveIntensity: 0.30
     });
     var body = new THREE.Mesh(G_TOWER, bodyMat);
     body.position.y = u.curH / 2;
@@ -5199,11 +5225,12 @@ const GNS = (function () {
         var obj = new THREE.CSS2DObject(el);
         obj.position.set(0, 3.0, 0);
         grp.add(obj);
+        if (side === 'out') el.style.display = 'none';
         el.addEventListener('pointerenter', function () { state.hoverGate = g.id; refreshVisuals(); });
         el.addEventListener('pointerleave', function () { if (state.hoverGate === g.id) { state.hoverGate = null; refreshVisuals(); } });
         el.addEventListener('click', function (ev) { ev.stopPropagation(); selectUnit(g.id); });
 
-        var rec = { id: g.id, u: u, side: side, n: g.n, deps: g.deps,
+        var rec = { id: g.id, u: u, side: side, n: g.n, deps: g.deps, labelShown: side === 'in',
                     grp: grp, cardEl: el, cardObj: obj, top: top, pylon: pylon };
         c.gates.push(rec);
       });
@@ -5239,19 +5266,19 @@ const GNS = (function () {
       var ctrl = mid.clone();
       ctrl.y += 2.0 + span * 0.075;
       var curve = new THREE.QuadraticBezierCurve3(start, ctrl, end);
-      var body = new THREE.Mesh(new THREE.TubeGeometry(curve, 44, 0.92, 8, false), bridgeMat);
+      var body = new THREE.Mesh(new THREE.TubeGeometry(curve, 48, 0.55, 8, false), bridgeMat);
       skyRoot.add(body);
       var glowMat = new THREE.MeshBasicMaterial({
         color: new THREE.Color(TH.roadGlow), transparent: true, opacity: 0.55,
         blending: THREE.AdditiveBlending, depthWrite: false
       });
-      var glow = new THREE.Mesh(new THREE.TubeGeometry(curve, 44, 1.06, 8, false), glowMat);
+      var glow = new THREE.Mesh(new THREE.TubeGeometry(curve, 48, 0.74, 8, false), glowMat);
       skyRoot.add(glow);
       var pulse = new THREE.Sprite(new THREE.SpriteMaterial({
         map: GLOW, color: new THREE.Color(TH.goldHi), transparent: true, opacity: 0.9,
         blending: THREE.AdditiveBlending, depthWrite: false
       }));
-      pulse.scale.setScalar(6.0);
+      pulse.scale.setScalar(3.4);
       skyRoot.add(pulse);
       BRIDGES.push({ curve: curve, pulse: pulse, glowMat: glowMat, speed: 0.045 + Math.random() * 0.02 });
     }
@@ -5303,11 +5330,11 @@ const GNS = (function () {
     for (i = 0; i < n; i++) {
       var s = new THREE.Sprite(new THREE.SpriteMaterial({
         map: CLOUDTEX, color: new THREE.Color(TH.cloud), transparent: true,
-        opacity: 0.30 + Math.random() * 0.32, depthWrite: false
+        opacity: 0.34 + Math.random() * 0.34, depthWrite: false, fog: false
       }));
       var sc = 54 + Math.random() * 92;
       s.scale.set(sc, sc * 0.52, 1);
-      s.position.set(-360 + Math.random() * 760, -20 + Math.random() * 12, 150 - Math.random() * 620);
+      s.position.set(-360 + Math.random() * 760, -16 + Math.random() * 10, 150 - Math.random() * 620);
       s.userData = { x0: s.position.x, v: 0.6 + Math.random() * 0.9, range: 760, base: s.material.opacity };
       skyRoot.add(s);
       clouds.push(s);
@@ -5317,11 +5344,11 @@ const GNS = (function () {
     for (i = 0; i < n; i++) {
       var c2 = new THREE.Sprite(new THREE.SpriteMaterial({
         map: CLOUDTEX, color: new THREE.Color(TH.cloud), transparent: true,
-        opacity: 0.12 + Math.random() * 0.18, depthWrite: false
+        opacity: 0.24 + Math.random() * 0.26, depthWrite: false, fog: false
       }));
-      var sc2 = 26 + Math.random() * 42;
+      var sc2 = 26 + Math.random() * 46;
       c2.scale.set(sc2, sc2 * 0.5, 1);
-      c2.position.set(-180 + Math.random() * 380, -2 + Math.random() * 10, 90 - Math.random() * 400);
+      c2.position.set(-200 + Math.random() * 420, -1 + Math.random() * 9, 90 - Math.random() * 400);
       c2.userData = { x0: c2.position.x, v: 0.9 + Math.random() * 1.3, range: 380, base: c2.material.opacity };
       skyRoot.add(c2);
       clouds.push(c2);
@@ -5331,11 +5358,11 @@ const GNS = (function () {
     for (i = 0; i < n; i++) {
       var c3 = new THREE.Sprite(new THREE.SpriteMaterial({
         map: CLOUDTEX, color: new THREE.Color(TH.cloud), transparent: true,
-        opacity: 0.22 + Math.random() * 0.24, depthWrite: false
+        opacity: 0.28 + Math.random() * 0.28, depthWrite: false, fog: false
       }));
       var sc3 = 120 + Math.random() * 190;
       c3.scale.set(sc3, sc3 * 0.42, 1);
-      c3.position.set(-620 + Math.random() * 1240, 8 + Math.random() * 34, -420 - Math.random() * 320);
+      c3.position.set(-620 + Math.random() * 1240, 4 + Math.random() * 30, -420 - Math.random() * 320);
       c3.userData = { x0: c3.position.x, v: 0.25 + Math.random() * 0.4, range: 1240, base: c3.material.opacity };
       skyRoot.add(c3);
       clouds.push(c3);
@@ -5347,7 +5374,7 @@ const GNS = (function () {
     seaTex.wrapS = seaTex.wrapT = THREE.RepeatWrapping;
     seaTex.repeat.set(10, 9);
     seaMat = new THREE.MeshBasicMaterial({
-      map: seaTex, color: new THREE.Color(TH.sea), transparent: true, opacity: 0.55, depthWrite: false
+      map: seaTex, color: new THREE.Color(TH.sea), transparent: true, opacity: 0.62, depthWrite: false, fog: false
     });
     var sea = new THREE.Mesh(seaGeo, seaMat);
     sea.rotation.x = -Math.PI / 2;
@@ -5643,7 +5670,7 @@ const GNS = (function () {
       c.active = !!city && id === city.id;
       c.regLabelObj.visible = viewMode === 'region' || c.active;
       c.regLabelEl.classList.toggle('dim', viewMode === 'city' && !c.active);
-      c.gates.forEach(function (g) { g.cardObj.visible = viewMode === 'city' && c.active; });
+      c.gates.forEach(function (g) { g.cardObj.visible = viewMode === 'city' && c.active && g.labelShown; });
       c.landRing.visible = true;
     });
     units.forEach(function (u) {
@@ -5851,7 +5878,7 @@ const GNS = (function () {
      ================================================================ */
   var camTween = null;
   var easeIO = function (t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
-  var HOME_VIEW = { yaw: 0.02, pitch: 0.30 };
+  var HOME_VIEW = { yaw: 0.03, pitch: 0.155 };
 
   function aspectFactor() {
     var a = window.innerWidth / window.innerHeight;
@@ -5939,7 +5966,8 @@ const GNS = (function () {
     };
   }
 
-  function cityPitch() { return window.innerWidth < 900 ? 0.62 : 0.46; }
+  function cityPitch() { return window.innerWidth < 900 ? 0.66 : 0.50; }
+  function cityYaw(c) { return c && c.viewYaw != null ? c.viewYaw : 0.05; }
   function cityBox(c) {
     return new THREE.Box3(
       new THREE.Vector3(c.px - c.R - 2, c.py - 6.5, c.pz - c.R - 2),
@@ -5955,7 +5983,7 @@ const GNS = (function () {
   function boardBox() { var c = CITY[state.tier]; return c ? cityBox(c) : regionBox(); }
   function frameAll(dur) {
     var c = CITY[state.tier];
-    if (c) frameBox(cityBox(c), 0.05, cityPitch(), 1.02, dur);
+    if (c) frameBox(cityBox(c), cityYaw(c), cityPitch(), 1.04, dur);
     else frameBox(regionBox(), HOME_VIEW.yaw, HOME_VIEW.pitch, 1.0, dur);
   }
 
@@ -5993,7 +6021,7 @@ const GNS = (function () {
   function frameTierBand(tid, dur) {
     var c = CITY[tid];
     if (!c) { frameAll(dur); return; }
-    frameBox(cityBox(c), 0.05, cityPitch(), 1.0, dur);
+    frameBox(cityBox(c), cityYaw(c), cityPitch(), 1.04, dur);
   }
   function frameUnitFocus(u, dur) {
     var c = CITY[u.city];
@@ -6002,7 +6030,7 @@ const GNS = (function () {
     var rx = Math.max(16, c.R * 1.5), rz = Math.max(14, c.R * 1.4);
     box.expandByPoint(new THREE.Vector3(c.px + u.x - rx, c.py - 2, c.pz + u.z - rz));
     box.expandByPoint(new THREE.Vector3(c.px + u.x + rx, c.py + 13, c.pz + u.z + rz));
-    frameBox(box, stairYaw(u.x), 0.52, 1.02, dur);
+    frameBox(box, cityYaw(c), 0.54, 1.02, dur);
   }
 
   /* ================================================================
@@ -8438,7 +8466,7 @@ const GNS = (function () {
 
   function labelWorldW(u) {
     var n = u.name.length;
-    return Math.max(2.6, Math.min(7.0, 0.34 * n + 1.1));
+    return Math.max(2.8, Math.min(7.4, 0.33 * n + 1.05));
   }
 
   function fitLabels(now) {
@@ -8468,10 +8496,10 @@ const GNS = (function () {
       var taken = [];
       for (var j = 0; j < items.length; j++) {
         var it = items[j], uu = it.u, card = uu.labelEl;
-        var font = Math.max(0.001, 0.30 * it.k);
+        var font = Math.max(0.001, 0.38 * it.k);
         var wpx = labelWorldW(uu) * it.k;
         if (window.innerWidth < 900) { font = Math.max(font, 7.2); wpx = Math.max(wpx, 52); }
-        font = Math.min(font, 21);
+        font = Math.min(font, 23);
         var show = it.ahead && it.px > -120 && it.px < vw + 120 && it.py > -80 && it.py < vh + 80 && it.k > 6.2;
         if (show) {
           for (var t2 = 0; t2 < taken.length && show; t2++) {
@@ -8495,16 +8523,16 @@ const GNS = (function () {
       var c = CITY[TIERS[m].id];
       var el = c.regLabelEl;
       if (!el) continue;
-      _wp.set(c.px, c.py + 12.6, c.pz);
+      _wp.set(c.px, c.py + 10.6, c.pz);
       var dc = camera.position.distanceTo(_wp);
       var kc = (vh * 0.5) / (Math.max(6, dc) * tanH);
-      var fpx = Math.max(9.5, Math.min(19, 0.32 * kc) + (c.active ? 3.2 : 0));
+      var fpx = Math.max(8.6, Math.min(20, 0.34 * kc) + (c.active ? 3.0 : 0));
       if (window.innerWidth < 900) fpx = Math.min(fpx, 14);
       if (Math.abs(fpx - (c._fpx || 0)) > 0.1) {
         c._fpx = fpx;
         el.style.fontSize = fpx.toFixed(2) + 'px';
       }
-      var far = kc < 5.5 && !c.active;
+      var far = kc < 3.2 && !c.active;
       el.style.opacity = far ? '0' : (c.active || viewMode === 'region' ? '1' : '.55');
     }
   }
