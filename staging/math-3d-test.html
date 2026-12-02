@@ -1709,36 +1709,33 @@ body[data-theme="dark"] .pr-pin{color:#7CF3DB}
 
 /* 리전 도시 카드 */
 .rt-card{
-  pointer-events:auto;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;
-  padding:7px 12px 8px;border-radius:13px;white-space:nowrap;
+  pointer-events:auto;cursor:pointer;display:flex;flex-direction:column;align-items:stretch;gap:3px;
+  padding:5px 10px 6px;border-radius:11px;white-space:nowrap;
   background:rgba(255,250,242,.95);border:1px solid rgba(150,100,60,.34);
-  box-shadow:0 10px 26px rgba(90,60,30,.20);color:#3B2A1B;
+  box-shadow:0 8px 22px rgba(90,60,30,.20);color:#3B2A1B;
   font-weight:900;letter-spacing:-.02em;transition:transform .18s,border-color .18s,box-shadow .18s;
 }
-.rt-card:hover,.rt-card.hover{transform:translateY(-2px);border-color:rgba(200,140,60,.75);box-shadow:0 14px 30px rgba(90,60,30,.28)}
-.rt-card b{font-size:15px;line-height:1.15}
-.rt-card .rt-meta{display:flex;align-items:center;gap:6px;font-size:9.5px;color:#8A6A4A;font-weight:800}
-.rt-card .rt-pct{font-style:normal;color:#B4703C}
-.rt-card .rt-bar{display:block;width:88px;height:5px;border-radius:3px;background:rgba(90,60,30,.16);overflow:hidden}
+.rt-card:hover,.rt-card.hover{transform:translateY(-2px);border-color:rgba(200,140,60,.75);box-shadow:0 12px 28px rgba(90,60,30,.28)}
+.rt-card .rt-top{display:flex;align-items:baseline;gap:5px}
+.rt-card b{font-size:13px;line-height:1.15}
+.rt-card .rt-n{font-size:9px;color:#8A6A4A;font-weight:800}
+.rt-card .rt-bar{display:block;width:86px;height:4px;border-radius:3px;background:rgba(90,60,30,.16);overflow:hidden}
 .rt-card .rt-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#E8B34C,#C98A2E);transition:width .5s ease}
-.rt-card .rt-flag{
-  display:none;font-size:8px;font-weight:900;letter-spacing:.02em;padding:1px 5px;border-radius:6px;
-  background:#FFD479;color:#6B4300;
-}
+.rt-card .rt-flag{display:none;font-size:7.5px;font-weight:900;letter-spacing:.02em;padding:1px 4px;border-radius:5px;background:#FFD479;color:#6B4300;margin-left:2px}
 .rt-card .rt-flag.now,.rt-card .rt-flag.done{display:inline-block}
 .rt-card .rt-flag.done{background:#2BD9A0;color:#04372A}
-.rt-card .rt-start{display:none;font-size:8px;font-weight:900;letter-spacing:.18em;color:#B4703C}
+.rt-card .rt-start{display:none;font-size:7.5px;font-weight:900;letter-spacing:.16em;color:#B4703C}
 .rt-card.start .rt-start{display:inline-block}
 .rt-card.now{border-color:rgba(232,179,76,.9);box-shadow:0 0 0 2px rgba(232,179,76,.35),0 12px 28px rgba(190,140,40,.30)}
 .rt-card.done{background:rgba(240,255,248,.96)}
 .rt-card.dim{opacity:.34}
 .rt-card.out{border-style:dashed;border-color:rgba(150,110,200,.5);background:rgba(248,242,255,.95);color:#5B3E86}
 body[data-theme="dark"] .rt-card{background:rgba(19,26,34,.94);border-color:rgba(200,160,110,.34);color:#F4E6CE;box-shadow:0 12px 28px rgba(0,0,0,.5)}
-body[data-theme="dark"] .rt-card .rt-meta{color:#B79C7A}
+body[data-theme="dark"] .rt-card .rt-n{color:#B79C7A}
 body[data-theme="dark"] .rt-card .rt-bar{background:rgba(255,220,170,.18)}
 body[data-theme="dark"] .rt-card.out{background:rgba(30,22,44,.94);color:#D9C6FF;border-color:rgba(170,130,220,.45)}
 body[data-theme="clinic"] .rt-card{background:rgba(255,255,255,.96);border-color:rgba(14,156,147,.3);color:#12333A}
-body[data-theme="clinic"] .rt-card .rt-meta{color:#4B6A70}
+body[data-theme="clinic"] .rt-card .rt-n{color:#4B6A70}
 
 /* 관문 카드 */
 .gt-card{
@@ -5139,56 +5136,51 @@ const GNS = (function () {
       plate.position.set(0, 0.25, 0);
       g.add(plate);
 
-      /* 도로 두 줄 (도시 안 미로) */
+      /* 도시 안 길 — 그 학년 도시 보드의 5 라인을 축소해 그대로 보여준다 */
+      var sc = 0.62;
+      var fieldD = c.rows * LAY.TD + (c.rows - 1) * LAY.GAPZ;
+      var zc0 = c.deckFront - 1.15 - LAY.TD / 2 - (fieldD - LAY.TD) / 2;
       var im = tmat('lane', 'road');
-      var rd1 = new THREE.Mesh(new THREE.BoxGeometry(REGION.islW - 5, 0.05, 2.2), im);
-      rd1.position.set(0, 0.43, 0.4); g.add(rd1);
-      var rd2 = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.05, REGION.islD - 6), im);
-      rd2.position.set(-8.6, 0.43, -1.2); g.add(rd2);
-      /* 공원 한 칸 — 도시에 여백을 준다 */
-      var parkPad = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.08, 4.2), tmat('park', 'park'));
-      parkPad.position.set(10.6, 0.43, 5.4); g.add(parkPad);
-      var pkTree = new THREE.Mesh(new THREE.ConeGeometry(1.0, 2.0, 7), tmat('tree', 'park'));
-      pkTree.position.set(10.6, 1.45, 5.4); g.add(pkTree);
+      c.lanes.forEach(function (lane) {
+        var rd = new THREE.Mesh(new THREE.BoxGeometry(LAY.TW * sc + 1.3, 0.05, fieldD * sc + 1.4), im);
+        rd.position.set(lane.x * sc, 0.43, 0);
+        g.add(rd);
+      });
 
       /* 단원 = 건물. 단원 수만큼 타워가 서고, 영역 색을 입는다 */
       var list = byTier[t.id];
-      var cols = 5, cell = 5.2;
       list.forEach(function (u, k) {
-        var col = k % cols, row = Math.floor(k / cols);
-        var bx = (col - (cols - 1) / 2) * cell + (row % 2 ? 0.4 : -0.2);
-        var bz = -8.2 + row * 3.9;
-        var hgt = 2.0 + ((k * 7) % 5) * 0.55 + (u.need ? 0.9 : 0);
-        var w = 3.1 + ((k * 3) % 3) * 0.34;
+        var bx = u.x * sc, bz = (u.z - zc0) * sc;
+        var hgt = 1.6 + ((k * 7) % 5) * 0.44 + (u.need ? 0.8 : 0);
+        var w = LAY.TW * sc * 0.66 + ((k * 3) % 3) * 0.14;
         var mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-        var b = new THREE.Mesh(new THREE.BoxGeometry(w, hgt, w * 0.92), mat);
+        var b = new THREE.Mesh(new THREE.BoxGeometry(w, hgt, w * 0.86), mat);
         b.position.set(bx, 0.41 + hgt / 2, bz);
         g.add(b);
-        var tmat2 = new THREE.MeshBasicMaterial({ color: 0xffffff });
-        var cap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.55, 0.34, w * 0.92 + 0.55), tmat2);
-        cap.position.set(bx, 0.41 + hgt + 0.17, bz);
+        var capM = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        var cap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.4, 0.26, w * 0.86 + 0.4), capM);
+        cap.position.set(bx, 0.41 + hgt + 0.13, bz);
         g.add(cap);
-        c.blds.push({ u: u, mat: mat, topMat: tmat2, h: hgt });
+        c.blds.push({ u: u, mat: mat, topMat: capM, h: hgt });
       });
 
       /* 학교(시청) — 도시의 얼굴 */
-      var hall = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.7, 3.6), tmat('bld', 'startTop'));
-      hall.position.set(-(REGION.islW - 5) / 2 + 3.8, 0.41 + 1.35, 8.0);
+      var hall = new THREE.Mesh(new THREE.BoxGeometry(5.0, 2.4, 2.6), tmat('bld', 'startTop'));
+      hall.position.set(-(REGION.islW - 6) / 2 + 3.4, 0.41 + 1.2, 8.2);
       g.add(hall);
-      var roof = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.5, 4.3), tmat('bld', 'gold'));
-      roof.position.set(-(REGION.islW - 5) / 2 + 3.8, 0.41 + 2.95, 8.0);
+      var roof = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.44, 3.2), tmat('bld', 'gold'));
+      roof.position.set(-(REGION.islW - 6) / 2 + 3.4, 0.41 + 2.6, 8.2);
       g.add(roof);
 
       /* 진도 바 */
-      var barW = REGION.islW - 10;
-      var track = new THREE.Mesh(new THREE.BoxGeometry(barW, 0.26, 0.66), new THREE.MeshBasicMaterial({ color: TH.boardRim }));
-      track.position.set(0, 0.50, 9.9); g.add(track);
+      var barW = REGION.islW - 11;
+      var track = new THREE.Mesh(new THREE.BoxGeometry(barW, 0.24, 0.62), new THREE.MeshBasicMaterial({ color: TH.boardRim }));
+      track.position.set(1.2, 0.50, 9.9); g.add(track);
       var fillMat = new THREE.MeshBasicMaterial({ color: TH.gold });
-      var fill = new THREE.Mesh(new THREE.BoxGeometry(barW, 0.34, 0.72), fillMat);
-      fill.position.set(-barW / 2, 0.54, 9.9);
-      fill.scale.x = 0.001;
+      var fill = new THREE.Mesh(new THREE.BoxGeometry(barW, 0.32, 0.68), fillMat);
+      fill.position.set(1.2 - barW / 2, 0.54, 9.9);
       g.add(fill);
-      c.barW = barW; c.fill = fill;
+      c.barW = barW; c.fill = fill; c.barX = 1.2;
 
       /* 호버 링 */
       var ringMat = new THREE.MeshBasicMaterial({ color: TH.gold, transparent: true, opacity: 0.0, depthWrite: false });
@@ -5202,13 +5194,11 @@ const GNS = (function () {
       var el = document.createElement('div');
       el.className = 'rt-card' + (t.exam ? '' : ' out') + (t.id === 'e4' ? ' start' : '');
       el.innerHTML = '<span class="rt-start">START</span>' +
-        '<b>' + esc(t.label) + '</b>' +
-        '<span class="rt-meta"><span class="rt-n">' + list.length + '단원</span><em class="rt-pct">0%</em></span>' +
-        '<span class="rt-bar"><i></i></span>' +
-        '<span class="rt-flag"></span>';
+        '<span class="rt-top"><b>' + esc(t.label) + '</b><span class="rt-n">' + list.length + '단원</span><span class="rt-flag"></span></span>' +
+        '<span class="rt-bar"><i></i></span>';
       el.title = t.label + ' · ' + list.length + '단원 · 눌러서 ' + t.label + ' 도시로 들어가기';
       var obj = new THREE.CSS2DObject(el);
-      obj.position.set(0, 3.2, REGION.islD / 2 + 2.6);
+      obj.position.set(0, 11.0, 0);
       g.add(obj);
       el.addEventListener('pointerenter', function () { state.hoverCity = t.id; refreshVisuals(); });
       el.addEventListener('pointerleave', function () { if (state.hoverCity === t.id) { state.hoverCity = null; refreshVisuals(); } });
@@ -5364,14 +5354,13 @@ const GNS = (function () {
       if (c.fill) {
         var f = Math.max(0.001, pct / 100);
         c.fill.scale.x = f;
-        c.fill.position.x = -c.barW / 2 + (c.barW * f) / 2;
+        c.fill.position.x = (c.barX || 0) - c.barW / 2 + (c.barW * f) / 2;
         c.fill.material.color.setHex(pct >= 100 ? 0x2BD9A0 : TH.gold);
       }
       if (c.regLabel) {
         var q = function (sel) { return c.regLabel.querySelector(sel); };
-        var p = q('.rt-pct'); if (p) p.textContent = pct + '%';
         var b = q('.rt-bar i'); if (b) b.style.width = pct + '%';
-        var n = q('.rt-n'); if (n) n.textContent = list.length + '단원';
+        var n = q('.rt-n'); if (n) n.textContent = list.length + '단원 · ' + pct + '%';
         var flag = q('.rt-flag');
         if (flag) {
           flag.textContent = nowU && nowU.tier === id ? '지금 여기' : (pct >= 100 ? '완주' : '');
