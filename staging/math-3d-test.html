@@ -1742,14 +1742,13 @@ body[data-theme="clinic"] .rt-card .rt-n{color:#4B6A70}
 
 /* 관문 카드 */
 .gt-card{
-  pointer-events:auto;cursor:pointer;display:flex;align-items:center;gap:4px;
-  padding:4px 7px;border-radius:9px;white-space:nowrap;
+  pointer-events:auto;cursor:pointer;display:flex;align-items:center;gap:3px;position:relative;
+  padding:3px 6px;border-radius:8px;white-space:nowrap;
   background:rgba(255,250,242,.94);border:1px solid rgba(150,100,60,.28);
-  box-shadow:0 6px 16px rgba(90,60,30,.16);color:#3B2A1B;font-weight:800;font-size:10.5px;
+  box-shadow:0 6px 16px rgba(90,60,30,.16);color:#3B2A1B;font-weight:800;font-size:9.5px;
   transition:transform .16s,border-color .16s,box-shadow .16s;
 }
-.gt-card .gt-side{font-size:7px;font-weight:900;letter-spacing:.04em;color:#8A6A4A;background:rgba(180,112,60,.12);border-radius:5px;padding:1px 4px}
-.gt-card.out .gt-side{background:rgba(56,189,248,.14);color:#1B6E93}
+.gt-card .gt-side{display:none}
 .gt-card .gt-g{font-size:8px;color:#96795E;font-weight:700}
 .gt-card .gt-m{font-weight:900;font-size:9px;color:#9AA0A6;min-width:6px;text-align:center}
 .gt-card.ok .gt-m{color:#1E9E6A}
@@ -1758,10 +1757,12 @@ body[data-theme="clinic"] .rt-card .rt-n{color:#4B6A70}
 .gt-card.hot,.gt-card:hover{transform:translateY(-1px);border-color:rgba(232,179,76,.9);box-shadow:0 0 0 2px rgba(232,179,76,.4),0 8px 20px rgba(190,140,40,.28);background:#FFF7E2}
 .gt-card.selunit{outline:2px solid rgba(43,217,160,.7);outline-offset:1px}
 .gt-card .gt-go{
-  pointer-events:auto;appearance:none;border:0;cursor:pointer;border-radius:6px;
-  background:rgba(180,112,60,.14);color:#8A5A2A;font:inherit;font-size:8.5px;font-weight:900;padding:2px 5px;
+  pointer-events:auto;appearance:none;border:0;cursor:pointer;border-radius:50%;
+  background:rgba(180,112,60,.9);color:#FFF7E8;font:inherit;font-size:8px;font-weight:900;
+  width:14px;height:14px;line-height:14px;padding:0;text-align:center;
+  position:absolute;right:-7px;top:-7px;opacity:0;transition:opacity .15s;
 }
-.gt-card .gt-go:hover{background:rgba(180,112,60,.28)}
+.gt-card:hover .gt-go,.gt-card.hot .gt-go{opacity:1}
 body[data-theme="dark"] .gt-card{background:rgba(20,17,12,.93);border-color:rgba(200,160,110,.3);color:#F4E6CE}
 body[data-theme="dark"] .gt-card.hot,body[data-theme="dark"] .gt-card:hover{background:rgba(56,44,26,.97)}
 body[data-theme="dark"] .gt-card .gt-go{background:rgba(255,220,170,.14);color:#E9C79A}
@@ -4580,8 +4581,8 @@ const GNS = (function () {
   var LAY = {
     TW: 5.8, TD: 4.05, GAPZ: 1.45,
     laneGap: 2.35, boardH: 1.05, rise: 0.72,
-    gateW: 4.6, gateD: 3.0, gateGap: 1.0,
-    frontBridge: 11.4, backBridge: 9.8, rim: 3.0
+    gateW: 4.6, gateD: 3.0, gatePitch: 7.3,
+    frontBridge: 9.8, backBridge: 9.8, rim: 3.0
   };
   var TILE_BASE = LAY.boardH + 0.14;
   var Y = { deck: LAY.boardH, tileGap: 0.14, road: LAY.boardH + 0.04 };
@@ -4695,7 +4696,8 @@ const GNS = (function () {
     var deckW = lanes.length * LAY.TW + Math.max(0, lanes.length - 1) * LAY.laneGap;
     var deckD = rows * LAY.TD + (rows - 1) * LAY.GAPZ;
     var gIn = gateInSet(t), gOut = gateOutSet(t);
-    var gateRowW = Math.max(gIn.length, gOut.length, 1) * (LAY.gateW + LAY.gateGap) - LAY.gateGap;
+    function perRow(n) { return n <= 3 ? Math.max(n, 1) : Math.ceil(n / 2); }
+    var gateRowW = Math.max(perRow(gIn.length), perRow(gOut.length), 1) * LAY.gatePitch - LAY.gatePitch * 0.2;
     var W = Math.max(deckW + LAY.rim * 2, gateRowW + 9.0, 34);
     var D = LAY.frontBridge + 2.2 + deckD + 2.2 + LAY.backBridge;
     var deckFront = D / 2 - LAY.frontBridge;
@@ -4704,8 +4706,8 @@ const GNS = (function () {
       id: t.id, tier: t, lanes: lanes, rows: rows, deckW: deckW, deckD: deckD, W: W, D: D,
       gIn: gIn, gOut: gOut,
       deckFront: deckFront, deckBack: deckBack,
-      gateInZ: D / 2 - LAY.frontBridge * 0.44,
-      gateOutZ: deckBack - LAY.backBridge * 0.42,
+      gateInZ: (D / 2 + deckFront) / 2,
+      gateOutZ: (deckBack - D / 2) / 2,
       gates: [], blds: [], tags: [], picks: []
     };
     CITY[t.id] = c;
@@ -4780,11 +4782,10 @@ const GNS = (function () {
 
     var el = document.createElement('div');
     el.className = 'gt-card ' + side;
-    el.innerHTML = '<span class="gt-side">' + (side === 'in' ? '이전 관문' : '다음 연결') + '</span>' +
-      '<b class="gt-t">' + esc(u.name) + '</b>' +
+    el.innerHTML = '<b class="gt-t">' + esc(u.name) + '</b>' +
       '<span class="gt-g">' + esc(TIER[u.tier].label) + '</span>' +
       '<span class="gt-m"></span>' +
-      '<button type="button" class="gt-go" title="' + esc(TIER[u.tier].label) + ' 도시로 들어가기">도시</button>';
+      '<button type="button" class="gt-go" title="' + esc(TIER[u.tier].label) + ' 도시로 들어가기">↗</button>';
     var card = new THREE.CSS2DObject(el);
     card.position.set(0, 1.55, 0);
     grp.add(card);
@@ -4808,8 +4809,7 @@ const GNS = (function () {
   }
 
   function archSpan(city, side, count) {
-    var slotW = LAY.gateW + LAY.gateGap;
-    var span = Math.max(1, count) * slotW - LAY.gateGap + 3.2;
+    var span = Math.max(1, count) * LAY.gatePitch - LAY.gatePitch * 0.2 + 3.2;
     var z = side === 'in' ? city.gateInZ : city.gateOutZ;
     var g = new THREE.Group();
     g.position.set(0, LAY.boardH, z);
@@ -4881,7 +4881,7 @@ const GNS = (function () {
       line.position.set(lane.x, LAY.boardH + 0.08, zc);
       c.group.add(line);
 
-      var tag = laneTag(lane.d.name, lane.list.length + '단원', lane.x, LAY.boardH + 0.2, c.deckFront + 1.5, lane.d.color);
+      var tag = laneTag(lane.d.name, lane.list.length + '단원', lane.x, 1.1, c.D / 2 + 1.6, lane.d.color);
       c.group.add(tag.obj);
       c.tags.push(tag);
 
@@ -4920,17 +4920,18 @@ const GNS = (function () {
     c.inArch = inArch; c.outArch = outArch;
 
     function gateRowPlan(n) {
-      if (n <= 4) return { per: Math.max(n, 1), rows: 1 };
+      if (n <= 3) return { per: Math.max(n, 1), rows: 1 };
       return { per: Math.ceil(n / 2), rows: 2 };
     }
     function placeGates(list, side) {
       var plan = gateRowPlan(list.length);
       var baseZ = side === 'in' ? c.gateInZ : c.gateOutZ;
+      var rowOff = plan.rows > 1 ? 2.05 : 0;
       list.forEach(function (g, i) {
         var r = Math.floor(i / plan.per), col = i % plan.per;
         var inRow = Math.min(plan.per, list.length - r * plan.per);
-        var x = (col - (inRow - 1) / 2) * (LAY.gateW + LAY.gateGap);
-        var z = baseZ + (r === 0 ? 0 : (side === 'in' ? -3.7 : 3.7));
+        var x = (col - (inRow - 1) / 2) * LAY.gatePitch;
+        var z = baseZ + (r === 0 ? 0 : (side === 'in' ? -rowOff : rowOff));
         buildGate(c, g, side, x, z);
       });
       return plan;
@@ -4945,7 +4946,7 @@ const GNS = (function () {
       ? '<b>START</b><span>초등 4학년 · 여정의 출발</span>'
       : '<b>🔗 이전 학년 필수 관문</b><span>' + (c.gIn.length ? c.gIn.length + '개 · 이 학년 진도에 꼭 필요한 저학년 단원' : '이전 학년 단원 없음') + '</span>';
     var oIn = new THREE.CSS2DObject(signIn);
-    oIn.position.set(0, 6.4, c.gateInZ + LAY.gateD * 0.9 + 1.4);
+    oIn.position.set(0, 5.9, c.gateInZ + LAY.gateD * 0.9 + 1.0);
     c.group.add(oIn);
     c.signIn = oIn; c.signInEl = signIn;
 
@@ -4957,7 +4958,7 @@ const GNS = (function () {
         ? '<b>🏆 2028 수능 수학 완주</b><span>여기까지가 수능 범위</span>'
         : '<b>다음 학년 연결</b><span>' + (c.gOut.length ? c.gOut.length + '개 · 이 단원들이 다음 학년으로 이어집니다' : '마지막 단원') + '</span>');
     var oOut = new THREE.CSS2DObject(signOut);
-    oOut.position.set(0, 6.4, c.gateOutZ - LAY.gateD * 0.9 - 1.4);
+    oOut.position.set(0, 5.9, c.gateOutZ - LAY.gateD * 0.9 - 1.0);
     c.group.add(oOut);
     c.signOut = oOut; c.signOutEl = signOut;
   }
@@ -5434,11 +5435,12 @@ const GNS = (function () {
 
   function focusGate(g) {
     var same = state.gateFocus === g.id;
-    state.gateFocus = same ? null : g.id;
+    if (same) { goPage(PAGE_IX[g.u.tier]); return; }
+    state.gateFocus = g.id;
     refreshVisuals();
-    if (same) return;
     var names = (g.deps || []).map(function (id) { return byId[id] ? byId[id].name : ''; }).filter(Boolean);
-    toast('🔗 ' + TIER[g.u.tier].label + ' 「' + g.u.name + '」 → 이 도시 ' + names.length + '단원: ' + names.join(', '));
+    toast('🔗 ' + TIER[g.u.tier].label + ' 「' + g.u.name + '」 → 이 도시 ' + names.length + '단원: ' + names.join(', ') +
+      ' — 한 번 더 누르면 ' + TIER[g.u.tier].label + ' 도시로');
   }
   /* ================================================================
      연결선 — 같은 도시 안의 선수 → 후수 관(管), 그리고 관문 다리 연결
@@ -6211,7 +6213,7 @@ const GNS = (function () {
   function cityBox(c) {
     return new THREE.Box3(
       new THREE.Vector3(-c.W / 2 - 1.4, -0.5, -c.D / 2 - 1.8),
-      new THREE.Vector3(c.W / 2 + 1.4, 4.9, c.D / 2 + 2.2)
+      new THREE.Vector3(c.W / 2 + 1.4, 6.3, c.D / 2 + 2.6)
     );
   }
   function regionBox() {
