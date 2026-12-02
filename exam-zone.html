@@ -1,0 +1,1750 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GNS 자습실 3자리 시험 존 (시범)</title>
+<meta name="description" content="GNS 영어수학 자습실 3자리 시험 존 시범 화면. 개념(백지)·서술형 AI 채점, 스피드 계산력 100제 타이머, 응용력 패드 시험과 즉시 랭킹.">
+<meta name="theme-color" content="#FAF6EE">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23B4703C'/%3E%3Ctext x='32' y='43' font-family='Helvetica,Arial,sans-serif' font-size='24' font-weight='bold' fill='%23FFFDF9' text-anchor='middle'%3EGNS%3C/text%3E%3C/svg%3E">
+<style>
+/* ============================================================
+   GNS 자습실 3자리 시험 존 · 시범 데모
+   따뜻한 크림/원목 톤 · 패드(가로/세로)·폰 대응 · 48px+ 터치
+   ============================================================ */
+:root{
+  --cream:#FAF6EE;
+  --cream-2:#F4EDE1;
+  --paper:#FFFDF9;
+  --ink:#3B2A1B;
+  --ink-2:#66503C;
+  --muted:#96806A;
+  --line:#E8DCC8;
+  --line-2:#DCC9AC;
+  --wood:#B4703C;
+  --wood-dark:#8C5227;
+  --wood-soft:#F6E8D8;
+  --mint:#2E9E7B;
+  --mint-dark:#1F7B5E;
+  --mint-soft:#E4F5EE;
+  --sky:#2D8FD0;
+  --sky-dark:#1E6D9F;
+  --sky-soft:#E6F2FC;
+  --gold:#C98A2E;
+  --gold-soft:#FBF0DA;
+  --clay:#C0563B;
+  --clay-soft:#FBEAE4;
+  --shadow-sm:0 2px 8px rgba(120,85,50,.07);
+  --shadow:0 10px 28px rgba(120,85,50,.10);
+  --shadow-lg:0 22px 54px rgba(120,85,50,.14);
+  --r:18px;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{
+  margin:0;
+  min-height:100vh;
+  overflow-x:hidden;
+  color:var(--ink);
+  font-family:"Pretendard","Pretendard Variable",Roboto,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic","맑은 고딕",system-ui,sans-serif;
+  font-size:16px;
+  line-height:1.6;
+  letter-spacing:-.01em;
+  word-break:keep-all;
+  overflow-wrap:anywhere;
+  background-color:var(--cream);
+  background-image:
+    radial-gradient(900px 520px at 92% -12%, rgba(201,138,46,.14), rgba(201,138,46,0) 62%),
+    radial-gradient(760px 460px at -6% 6%, rgba(180,112,60,.10), rgba(180,112,60,0) 60%),
+    linear-gradient(180deg,#FBF7F0 0%,var(--cream) 46%,#F6EFE3 100%);
+  background-attachment:fixed;
+  -webkit-tap-highlight-color:transparent;
+}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3,h4{margin:0;line-height:1.35;letter-spacing:-.02em}
+p{margin:0}
+[hidden]{display:none !important}
+
+/* ---------- 상단 바 ---------- */
+.topbar{
+  position:sticky;top:0;z-index:40;
+  background:rgba(250,246,238,.94);
+  backdrop-filter:saturate(1.1) blur(12px);
+  -webkit-backdrop-filter:saturate(1.1) blur(12px);
+  border-bottom:1px solid var(--line);
+  box-shadow:0 6px 22px rgba(120,85,50,.06);
+}
+.topbar-inner{
+  max-width:1180px;margin:0 auto;
+  padding:12px 18px 8px;
+  display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.logo{
+  flex:none;width:48px;height:48px;border-radius:14px;
+  background:linear-gradient(150deg,#C98A4E,#9A5A2B);
+  color:#FFF9F0;display:grid;place-items:center;
+  font-weight:800;font-size:15px;letter-spacing:.04em;
+  box-shadow:0 6px 16px rgba(140,82,39,.28), inset 0 1px 0 rgba(255,255,255,.35);
+}
+.brand-text{min-width:0}
+.brand-text h1{
+  font-size:clamp(17px,2.5vw,22px);font-weight:800;
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+}
+.chip{
+  display:inline-block;padding:2px 9px;border-radius:999px;
+  background:var(--gold-soft);color:#8A5A10;
+  border:1px solid #EAD3A4;
+  font-size:12px;font-weight:800;letter-spacing:0;
+  vertical-align:middle;
+}
+.brand-text .sub{margin-top:1px;font-size:12.5px;color:var(--muted);font-weight:600}
+.student-box{
+  margin-left:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+}
+.student-box label{font-size:12.5px;font-weight:800;color:var(--ink-2);letter-spacing:0}
+.select-wrap{position:relative}
+.select-wrap::after{
+  content:"▾";position:absolute;right:14px;top:50%;transform:translateY(-50%);
+  pointer-events:none;color:var(--wood);font-size:13px;
+}
+#studentSelect{
+  appearance:none;-webkit-appearance:none;
+  min-height:48px;min-width:260px;max-width:100%;
+  padding:10px 40px 10px 14px;
+  border:1.5px solid var(--line-2);border-radius:14px;
+  background:var(--paper);font-weight:700;font-size:15px;
+  box-shadow:var(--shadow-sm);
+}
+#studentSelect:focus-visible{outline:3px solid rgba(180,112,60,.35);outline-offset:2px}
+.unit-tag{
+  display:inline-flex;align-items:center;gap:6px;
+  min-height:34px;padding:4px 12px;border-radius:999px;
+  background:var(--wood-soft);border:1px solid #EBD6BC;
+  color:var(--wood-dark);font-size:12.5px;font-weight:800;white-space:nowrap;
+}
+
+/* ---------- 자리 탭 ---------- */
+.tabs{
+  max-width:1180px;margin:0 auto;
+  padding:2px 18px 10px;
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;
+}
+.tab{
+  position:relative;
+  display:flex;align-items:center;gap:10px;
+  min-height:62px;padding:10px 14px;
+  text-align:left;
+  background:var(--paper);
+  border:1.5px solid var(--line);
+  border-radius:16px;
+  box-shadow:var(--shadow-sm);
+  transition:transform .16s ease, box-shadow .16s ease, border-color .16s ease, background .16s ease;
+}
+.tab::before{
+  content:"";position:absolute;left:14px;right:14px;top:-1.5px;height:3px;border-radius:0 0 4px 4px;
+  background:var(--tab-accent,var(--wood));opacity:0;transition:opacity .16s;
+}
+.tab[data-station="1"]{--tab-accent:var(--mint);--tab-soft:var(--mint-soft);--tab-deep:var(--mint-dark)}
+.tab[data-station="2"]{--tab-accent:var(--sky);--tab-soft:var(--sky-soft);--tab-deep:var(--sky-dark)}
+.tab[data-station="3"]{--tab-accent:var(--gold);--tab-soft:var(--gold-soft);--tab-deep:#8A5A10}
+.tab:hover{transform:translateY(-1px);box-shadow:var(--shadow)}
+.tab:focus-visible{outline:3px solid rgba(180,112,60,.35);outline-offset:2px}
+.tab[aria-selected="true"]{
+  border-color:var(--tab-accent);
+  background:linear-gradient(180deg,#FFFFFF,var(--tab-soft));
+  box-shadow:0 8px 24px rgba(120,85,50,.13), inset 0 0 0 1px rgba(255,255,255,.7);
+}
+.tab[aria-selected="true"]::before{opacity:1}
+.tab-num{
+  flex:none;width:38px;height:38px;border-radius:12px;
+  display:grid;place-items:center;
+  background:var(--tab-soft,var(--wood-soft));
+  color:var(--tab-deep,var(--wood-dark));
+  font-weight:900;font-size:17px;
+  border:1px solid rgba(0,0,0,.04);
+}
+.tab[aria-selected="true"] .tab-num{
+  background:var(--tab-accent);color:#fff;
+  box-shadow:0 4px 12px rgba(0,0,0,.14);
+}
+.tab-labels{min-width:0;display:flex;flex-direction:column}
+.tab-labels b{font-size:15px;font-weight:900;letter-spacing:-.02em;white-space:nowrap}
+.tab-labels span{font-size:12px;color:var(--ink-2);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tab-check{
+  margin-left:auto;flex:none;
+  width:26px;height:26px;border-radius:50%;
+  display:grid;place-items:center;
+  background:var(--mint);color:#fff;font-size:14px;font-weight:900;
+  opacity:0;transform:scale(.6);transition:opacity .2s, transform .2s;
+}
+.tab.done .tab-check{opacity:1;transform:scale(1)}
+.tab.done{border-color:rgba(46,158,123,.45)}
+
+/* ---------- 3등분 정복 게이지 ---------- */
+.gauge-strip{
+  max-width:1180px;margin:0 auto;
+  padding:0 18px 12px;
+  display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+}
+.gauge{
+  flex:1 1 420px;min-width:0;
+  display:flex;align-items:center;gap:10px;
+  padding:8px 12px;
+  background:var(--paper);
+  border:1px solid var(--line);
+  border-radius:14px;
+  box-shadow:var(--shadow-sm);
+}
+.gauge-title{
+  flex:none;display:flex;flex-direction:column;line-height:1.2;
+  font-size:11px;font-weight:800;color:var(--muted);letter-spacing:.02em;
+}
+.gauge-title b{font-size:14px;color:var(--ink);letter-spacing:-.01em}
+.gauge-segs{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;min-width:0}
+.seg{
+  position:relative;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  min-height:36px;padding:4px 8px;border-radius:10px;
+  border:1.5px dashed var(--line-2);
+  background:#FCF8F1;
+  font-size:12px;font-weight:800;color:var(--muted);
+  transition:background .3s,border-color .3s,color .3s,box-shadow .3s;
+}
+.seg .dot{
+  width:8px;height:8px;border-radius:50%;background:var(--line-2);flex:none;
+  transition:background .3s;
+}
+.seg b{font-size:11.5px;font-weight:900;opacity:.9}
+.seg1.done{background:var(--mint-soft);border-color:var(--mint);border-style:solid;color:var(--mint-dark)}
+.seg1.done .dot{background:var(--mint)}
+.seg2.done{background:var(--sky-soft);border-color:var(--sky);border-style:solid;color:var(--sky-dark)}
+.seg2.done .dot{background:var(--sky)}
+.seg3.done{background:var(--gold-soft);border-color:var(--gold);border-style:solid;color:#8A5A10}
+.seg3.done .dot{background:var(--gold)}
+.crown{
+  flex:none;width:44px;height:44px;border-radius:12px;
+  display:grid;place-items:center;font-size:22px;
+  background:#FCF8F1;border:1px dashed var(--line-2);
+  filter:grayscale(1);opacity:.5;
+  transition:all .35s ease;
+}
+.crown.on{
+  filter:none;opacity:1;border:1px solid var(--gold);
+  background:linear-gradient(160deg,#FFF3D6,#F8DFA6);
+  box-shadow:0 0 0 4px rgba(201,138,46,.12), 0 6px 16px rgba(201,138,46,.35);
+  animation:crownPop .7s cubic-bezier(.2,1.6,.4,1) both;
+}
+@keyframes crownPop{0%{transform:scale(.4) rotate(-18deg)}60%{transform:scale(1.18) rotate(6deg)}100%{transform:scale(1) rotate(0)}}
+.gauge-note{font-size:11.5px;font-weight:700;color:var(--muted)}
+
+/* ---------- 본문 ---------- */
+main{max-width:1180px;margin:0 auto;padding:6px 18px 26px}
+#panel1,#panel2,#panel3{scroll-margin-top:238px}
+#s1Result,#speedResult,#s3Result{scroll-margin-top:236px}
+.panel-head{
+  display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;
+  margin:6px 0 14px;
+}
+.panel-head h2{font-size:clamp(19px,3vw,25px);font-weight:900;letter-spacing:-.03em}
+.panel-head .lead{margin-top:4px;font-size:13.5px;color:var(--ink-2);font-weight:600}
+.badge{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:4px 11px;border-radius:999px;font-size:12px;font-weight:900;
+  letter-spacing:0;margin-bottom:6px;
+}
+.badge.mint{background:var(--mint-soft);color:var(--mint-dark);border:1px solid #BFE3D4}
+.badge.sky{background:var(--sky-soft);color:var(--sky-dark);border:1px solid #C4DFF3}
+.badge.gold{background:var(--gold-soft);color:#8A5A10;border:1px solid #EAD3A4}
+.panel-head .side{
+  margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center;
+}
+.pill{
+  display:inline-flex;align-items:center;gap:6px;
+  min-height:34px;padding:5px 13px;border-radius:999px;
+  background:var(--paper);border:1px solid var(--line);
+  font-size:12.5px;font-weight:700;color:var(--ink-2);
+  box-shadow:var(--shadow-sm);
+}
+
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.card{
+  background:var(--paper);
+  border:1px solid var(--line);
+  border-radius:var(--r);
+  box-shadow:var(--shadow);
+  padding:16px;
+  min-width:0;
+}
+.card h3{
+  display:flex;align-items:center;gap:8px;
+  font-size:15.5px;font-weight:900;margin-bottom:4px;
+}
+.card h3 .num{
+  width:22px;height:22px;border-radius:7px;display:grid;place-items:center;
+  background:var(--wood-soft);color:var(--wood-dark);font-size:12px;font-weight:900;flex:none;
+}
+.hint{margin-top:2px;font-size:12.8px;line-height:1.55;color:var(--muted);font-weight:600}
+.hint b{color:var(--ink-2);font-weight:800}
+
+/* ---------- 버튼 ---------- */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  min-height:52px;padding:12px 18px;
+  border-radius:14px;border:1.5px solid transparent;
+  font-size:15.5px;font-weight:800;letter-spacing:-.01em;
+  transition:transform .12s ease, box-shadow .15s ease, background .15s, opacity .15s;
+  touch-action:manipulation;
+}
+.btn:active{transform:scale(.985)}
+.btn.block{width:100%}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn.big{min-height:56px;font-size:16px}
+.btn-wood{background:linear-gradient(180deg,#C4814A,#A26030);color:#FFF8EE;box-shadow:0 6px 16px rgba(140,82,39,.24)}
+.btn-wood:hover{background-color:var(--wood-dark)}
+.btn-primary{background:linear-gradient(180deg,#C98A4E,#AD6C36);color:#FFF9F0;box-shadow:0 8px 20px rgba(140,82,39,.28), inset 0 1px 0 rgba(255,255,255,.3)}
+.btn-primary:hover{filter:brightness(1.04)}
+.btn-primary:disabled{background:#E4D6C4;color:#A6957F;box-shadow:none;cursor:not-allowed}
+.btn-ghost{background:var(--paper);border-color:var(--line-2);color:var(--ink-2);box-shadow:var(--shadow-sm)}
+.btn-ghost:hover{background:#FCF7EF}
+.btn-mint{background:linear-gradient(180deg,#3AAF89,#24866A);color:#fff;box-shadow:0 8px 20px rgba(36,134,106,.26)}
+.btn-sky{background:linear-gradient(180deg,#3C9BDA,#2276AB);color:#fff;box-shadow:0 8px 20px rgba(34,118,171,.24)}
+.btn-gold{background:linear-gradient(180deg,#D69A3E,#B3781F);color:#FFF9EC;box-shadow:0 8px 20px rgba(179,120,31,.28)}
+.btn-row{display:grid;grid-template-columns:1fr;gap:9px;margin-top:10px}
+.btn:focus-visible{outline:3px solid rgba(180,112,60,.4);outline-offset:2px}
+
+/* ---------- 1번 자리 ---------- */
+.s1-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}
+.photo-frame{
+  position:relative;
+  border:1.5px dashed var(--line-2);border-radius:14px;
+  background:
+    repeating-linear-gradient(135deg,rgba(180,112,60,.035) 0 10px,transparent 10px 20px),
+    #FDFAF4;
+  min-height:250px;overflow:hidden;
+}
+.photo-empty{
+  position:absolute;inset:0;display:grid;place-items:center;text-align:center;
+  padding:24px;color:var(--muted);font-size:13.5px;font-weight:700;line-height:1.6;
+}
+.photo-empty span{display:block;margin-top:4px;font-size:12px;font-weight:600;color:#AD9A83}
+.photo-wrap{position:relative;padding:10px;display:flex;justify-content:center}
+.photo-wrap img,.photo-wrap svg{
+  display:block;width:100%;max-width:430px;height:auto;
+  border-radius:6px;box-shadow:0 8px 22px rgba(90,60,30,.18);
+}
+.scan-line{
+  position:absolute;left:10px;right:10px;height:3px;border-radius:2px;
+  background:linear-gradient(90deg,rgba(46,158,123,0),#2E9E7B,rgba(46,158,123,0));
+  box-shadow:0 0 14px 2px rgba(46,158,123,.7);
+  animation:scan 1.15s ease-in-out infinite;
+}
+@keyframes scan{0%{top:12px}50%{top:calc(100% - 16px)}100%{top:12px}}
+.analyze{margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--mint-soft);border:1px solid #BFE3D4}
+.analyze ol{margin:0;padding-left:18px;font-size:13px;font-weight:700;color:var(--mint-dark)}
+.analyze li{margin:3px 0;opacity:.38;transition:opacity .3s}
+.analyze li.on{opacity:1}
+.analyze li.on::marker{color:var(--mint)}
+
+.result-empty{
+  display:grid;place-items:center;text-align:center;min-height:250px;
+  padding:20px;color:var(--muted);font-size:13.5px;font-weight:700;line-height:1.7;
+}
+.result-empty .big-emoji{font-size:34px;display:block;margin-bottom:8px;filter:grayscale(.4);opacity:.7}
+.score-hero{
+  display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+  padding:12px 14px;border-radius:14px;
+  background:linear-gradient(135deg,#F2FAF6,#E4F5EE);
+  border:1px solid #BFE3D4;
+}
+.score-num{font-size:46px;font-weight:900;letter-spacing:-.04em;line-height:1;color:var(--mint-dark)}
+.score-num small{font-size:17px;font-weight:800;margin-left:2px}
+.score-meta{display:flex;flex-direction:column;gap:4px;min-width:0}
+.pass-badge{
+  display:inline-flex;align-items:center;gap:6px;width:fit-content;
+  padding:5px 12px;border-radius:999px;
+  background:var(--mint);color:#fff;font-size:12.5px;font-weight:900;
+  box-shadow:0 4px 12px rgba(46,158,123,.3);
+}
+.score-meta .who{font-size:12.5px;font-weight:700;color:var(--mint-dark)}
+.breakdown{margin:12px 0 0;display:flex;flex-direction:column;gap:9px}
+.bd-block{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#FFFEFA}
+.bd-head{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:8px 12px;background:#FCF7EF;font-size:12.5px;font-weight:900;color:var(--ink-2);
+}
+.bd-head .pt{color:var(--wood-dark)}
+.bd-items{padding:4px 12px 10px}
+.bd-item{display:flex;align-items:flex-start;gap:8px;padding:6px 0;font-size:13px;font-weight:600;border-bottom:1px dashed #F0E6D6}
+.bd-item:last-child{border-bottom:none}
+.mark{
+  flex:none;width:20px;height:20px;border-radius:6px;display:grid;place-items:center;
+  font-size:11.5px;font-weight:900;margin-top:1px;
+}
+.mark.ok{background:var(--mint-soft);color:var(--mint-dark);border:1px solid #BFE3D4}
+.mark.half{background:var(--gold-soft);color:#8A5A10;border:1px solid #EAD3A4}
+.mark.no{background:var(--clay-soft);color:var(--clay);border:1px solid #F0C9BC}
+.bd-item .txt{min-width:0;flex:1}
+.bd-item .txt b{display:block;font-weight:800;font-size:12.8px}
+.bd-item .txt em{font-style:normal;font-size:11.8px;color:var(--muted);font-weight:600}
+.kw{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
+.kw span{
+  display:inline-block;padding:2px 8px;border-radius:999px;
+  background:var(--mint-soft);color:var(--mint-dark);border:1px solid #BFE3D4;
+  font-size:11px;font-weight:800;
+}
+.kw span.miss{background:#FFF6EC;color:#A8722A;border-color:#EED8B4}
+.confirmed-box{
+  margin-top:12px;padding:12px 14px;border-radius:12px;
+  background:linear-gradient(135deg,#FFF6E2,#FBEBC8);
+  border:1px solid #EAD3A4;font-size:13px;font-weight:800;color:#7C4E0B;
+  display:flex;align-items:center;gap:9px;line-height:1.5;
+}
+.confirmed-box .ck{
+  flex:none;width:28px;height:28px;border-radius:50%;background:var(--gold);color:#fff;
+  display:grid;place-items:center;font-size:14px;font-weight:900;
+}
+.demo-note{
+  margin-top:10px;padding-top:9px;border-top:1px dashed var(--line);
+  font-size:11.5px;color:var(--muted);font-weight:600;line-height:1.5;
+}
+
+/* ---------- 2번 자리 ---------- */
+.speed-card{display:flex;flex-direction:column;align-items:center;gap:6px;padding:20px 16px}
+.timer{
+  font-variant-numeric:tabular-nums;font-feature-settings:"tnum";
+  font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  font-size:clamp(54px,15vw,96px);font-weight:800;line-height:1;letter-spacing:-.02em;
+  color:var(--ink);
+  padding:6px 4px 10px;
+  text-shadow:0 2px 0 rgba(255,255,255,.8);
+}
+.timer.running{color:var(--sky-dark)}
+.speed-btn{
+  position:relative;
+  width:clamp(168px,40vw,214px);height:clamp(168px,40vw,214px);
+  border-radius:50%;border:none;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  background:radial-gradient(circle at 34% 28%,#D89A63,#B4703C 58%,#8C5227);
+  color:#FFF9F1;
+  box-shadow:
+    0 16px 30px rgba(122,71,32,.32),
+    inset 0 4px 10px rgba(255,255,255,.3),
+    inset 0 -10px 18px rgba(80,44,16,.35);
+  transition:transform .1s ease, box-shadow .1s ease, background .2s;
+  touch-action:manipulation;user-select:none;
+}
+.speed-btn:active{transform:translateY(3px) scale(.985);box-shadow:0 6px 14px rgba(122,71,32,.34), inset 0 4px 10px rgba(255,255,255,.24), inset 0 -6px 14px rgba(80,44,16,.4)}
+.speed-btn .sb-main{font-size:clamp(26px,6.5vw,34px);font-weight:900;letter-spacing:.06em;line-height:1.1}
+.speed-btn .sb-sub{font-size:12px;font-weight:700;opacity:.85}
+.speed-btn.running{
+  background:radial-gradient(circle at 34% 28%,#DE7A5E,#C0563B 58%,#8E3623);
+  box-shadow:0 16px 30px rgba(142,54,35,.34), inset 0 4px 10px rgba(255,255,255,.26), inset 0 -10px 18px rgba(70,22,10,.4);
+  animation:pulseRing 1.8s ease-out infinite;
+}
+@keyframes pulseRing{
+  0%{box-shadow:0 16px 30px rgba(142,54,35,.34), 0 0 0 0 rgba(192,86,59,.35), inset 0 4px 10px rgba(255,255,255,.26)}
+  70%{box-shadow:0 16px 30px rgba(142,54,35,.34), 0 0 0 26px rgba(192,86,59,0), inset 0 4px 10px rgba(255,255,255,.26)}
+  100%{box-shadow:0 16px 30px rgba(142,54,35,.34), 0 0 0 0 rgba(192,86,59,0), inset 0 4px 10px rgba(255,255,255,.26)}
+}
+.kbd-hint{
+  margin-top:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;
+  font-size:12px;color:var(--muted);font-weight:700;text-align:center;
+}
+kbd{
+  display:inline-block;padding:2px 8px;border-radius:6px;
+  border:1px solid var(--line-2);border-bottom-width:2px;background:#FFFDF8;
+  font-family:ui-monospace,monospace;font-size:11.5px;font-weight:800;color:var(--ink-2);
+}
+.score-big{
+  display:flex;align-items:baseline;justify-content:center;gap:4px;
+  font-variant-numeric:tabular-nums;padding:6px 0 2px;
+}
+.score-big #scoreValue{font-size:clamp(48px,11vw,66px);font-weight:900;letter-spacing:-.04em;line-height:1;color:var(--sky-dark)}
+.score-big .unit{font-size:18px;font-weight:800;color:var(--muted)}
+.score-btns{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0 4px}
+.score-btns button{
+  min-height:56px;border-radius:13px;border:1.5px solid var(--line-2);
+  background:var(--paper);font-size:19px;font-weight:900;color:var(--ink-2);
+  box-shadow:var(--shadow-sm);touch-action:manipulation;
+}
+.score-btns button:hover{background:#FCF7EF;border-color:#CDB995}
+.score-btns button:active{transform:scale(.97)}
+input[type=range]#scoreSlider{
+  -webkit-appearance:none;appearance:none;width:100%;height:48px;background:transparent;margin:2px 0 6px;
+  touch-action:pan-y;
+}
+#scoreSlider::-webkit-slider-runnable-track{height:12px;border-radius:999px;background:linear-gradient(90deg,#CFE6F8,#B9D9F1);border:1px solid #C4DFF3}
+#scoreSlider::-webkit-slider-thumb{
+  -webkit-appearance:none;width:34px;height:34px;border-radius:50%;
+  background:radial-gradient(circle at 34% 30%,#5AAEE4,#2276AB);
+  border:3px solid #fff;box-shadow:0 4px 12px rgba(34,118,171,.4);margin-top:-12px;
+}
+#scoreSlider::-moz-range-track{height:12px;border-radius:999px;background:#CFE6F8}
+#scoreSlider::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:#2276AB;border:3px solid #fff}
+.speed-result{margin-top:14px}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{
+  padding:12px 14px;border-radius:14px;background:#FBF7F0;border:1px solid var(--line);
+}
+.stat .k{font-size:11.5px;font-weight:800;color:var(--muted);letter-spacing:.02em}
+.stat .v{font-size:26px;font-weight:900;letter-spacing:-.03em;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.25}
+.stat .v small{font-size:13px;font-weight:800;color:var(--ink-2);margin-left:2px}
+.rank-line{
+  margin-top:10px;padding:12px 14px;border-radius:12px;
+  background:var(--sky-soft);border:1px solid #C4DFF3;color:var(--sky-dark);
+  font-size:13.5px;font-weight:800;line-height:1.5;
+  display:flex;align-items:center;gap:10px;
+}
+.rank-line .rk{font-size:22px;font-weight:900;letter-spacing:-.02em;white-space:nowrap}
+
+/* ---------- 3번 자리 ---------- */
+.q-list{display:flex;flex-direction:column;gap:12px;margin-top:10px}
+.q{border:1px solid var(--line);border-radius:14px;background:#FFFEFA;padding:12px 14px}
+.q.answered{border-color:#E3CFAF;background:#FFFCF5}
+.q-head{display:flex;gap:9px;align-items:flex-start}
+.q-no{
+  flex:none;width:28px;height:28px;border-radius:9px;
+  background:var(--gold-soft);color:#8A5A10;border:1px solid #EAD3A4;
+  display:grid;place-items:center;font-size:13px;font-weight:900;
+}
+.q-text{font-size:14.5px;font-weight:700;line-height:1.6;color:var(--ink);min-width:0}
+.fx{
+  font-family:"Times New Roman",Georgia,serif;font-style:italic;font-size:15.5px;
+  font-weight:600;letter-spacing:.01em;white-space:nowrap;padding:0 2px;
+}
+.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;margin-top:10px}
+.choice{
+  display:flex;align-items:center;gap:8px;
+  min-height:52px;padding:8px 10px;border-radius:12px;
+  border:1.5px solid var(--line-2);background:var(--paper);
+  font-size:14px;font-weight:800;color:var(--ink-2);text-align:left;
+  box-shadow:var(--shadow-sm);transition:all .13s;touch-action:manipulation;
+}
+.choice .circle{
+  flex:none;width:26px;height:26px;border-radius:50%;
+  border:1.5px solid var(--line-2);display:grid;place-items:center;
+  font-size:12px;font-weight:900;color:var(--muted);background:#FCF8F1;
+}
+.choice:hover{background:#FCF7EF;border-color:#CDB995}
+.choice[aria-pressed="true"]{
+  background:linear-gradient(180deg,#FFF8E9,#FBEFD6);
+  border-color:var(--gold);color:#6E4409;
+  box-shadow:0 4px 14px rgba(201,138,46,.2);
+}
+.choice[aria-pressed="true"] .circle{background:var(--gold);border-color:var(--gold);color:#fff}
+.q-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;flex-wrap:wrap}
+.tip{font-size:11.5px;font-weight:700;color:var(--muted)}
+.submit-bar{
+  position:sticky;bottom:12px;z-index:5;
+  margin-top:14px;display:grid;grid-template-columns:1fr 1.4fr;gap:9px;
+  background:rgba(250,246,238,.92);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  padding:8px;border-radius:16px;border:1px solid var(--line);
+  box-shadow:0 -4px 20px rgba(120,85,50,.07);
+}
+.s3-result{margin-top:14px}
+.review{display:flex;flex-direction:column;gap:7px;margin-top:10px}
+.rv{
+  display:flex;align-items:flex-start;gap:9px;
+  padding:8px 10px;border-radius:11px;background:#FBF7F0;border:1px solid var(--line);
+  font-size:12.5px;font-weight:700;color:var(--ink-2);
+}
+.rv .mk{flex:none;width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font-size:12px;font-weight:900}
+.rv.ok .mk{background:var(--mint-soft);color:var(--mint-dark);border:1px solid #BFE3D4}
+.rv.no{background:var(--clay-soft);border-color:#F0C9BC}
+.rv.no .mk{background:#F6D0C4;color:#9C3A20;border:1px solid #E9B7A7}
+.rv .rq{min-width:0}
+.rv .rq b{display:block;font-weight:800;color:var(--ink);font-size:12.5px}
+.rv .rq span{font-size:11.5px;color:var(--muted);font-weight:700}
+.rv .rq span b{display:inline;color:var(--ink-2)}
+
+/* 분포 그래프 */
+.dist{margin-top:12px;border:1px solid var(--line);border-radius:14px;padding:12px 12px 8px;background:#FFFEFA}
+.dist-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:8px}
+.dist-head b{font-size:12.5px;font-weight:900;color:var(--ink-2)}
+.dist-head span{font-size:11px;font-weight:700;color:var(--muted)}
+.chart{
+  display:grid;grid-template-columns:repeat(6,1fr);gap:6px;align-items:end;
+  padding-top:18px;
+}
+.bar-wrap{position:relative;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;min-width:0}
+.bar{
+  width:100%;max-width:44px;flex:0 0 auto;border-radius:7px 7px 3px 3px;
+  background:linear-gradient(180deg,#EBDCC6,#DDC7A8);
+  border:1px solid #D9C3A2;
+  min-height:6px;transition:height .5s cubic-bezier(.2,.9,.3,1);
+}
+.bar-wrap.me .bar{
+  background:linear-gradient(180deg,#E9B860,#C98A2E);
+  border-color:#B3781F;box-shadow:0 4px 14px rgba(201,138,46,.34);
+}
+.bar-cnt{font-size:10.5px;font-weight:900;color:var(--muted);font-variant-numeric:tabular-nums}
+.bar-wrap.me .bar-cnt{color:#8A5A10}
+.bar-x{font-size:10.5px;font-weight:800;color:var(--muted);white-space:nowrap}
+.me-tag{
+  position:absolute;top:-14px;left:50%;transform:translateX(-50%);
+  padding:1px 7px;border-radius:999px;background:var(--gold);color:#fff;
+  font-size:10px;font-weight:900;white-space:nowrap;
+  box-shadow:0 3px 8px rgba(201,138,46,.4);
+}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:10.5px;font-weight:700;color:var(--muted)}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px;vertical-align:middle}
+.legend .l1 i{background:#DDC7A8}
+.legend .l2 i{background:var(--gold)}
+
+/* ---------- 공지 / 푸터 ---------- */
+.notice{
+  max-width:1180px;margin:0 auto 14px;padding:0 18px;
+}
+.notice-in{
+  display:flex;gap:10px;align-items:flex-start;
+  padding:13px 15px;border-radius:14px;
+  background:rgba(255,253,249,.8);border:1px solid var(--line);
+  font-size:12.5px;line-height:1.6;color:var(--ink-2);font-weight:600;
+}
+.notice-in .ico{flex:none;font-size:15px;line-height:1.45}
+.notice-in b{font-weight:900;color:var(--wood-dark)}
+footer{
+  max-width:1180px;margin:0 auto;padding:0 18px 26px;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  font-size:11.5px;color:var(--muted);font-weight:700;
+}
+footer a{color:var(--wood-dark);text-decoration:none;font-weight:800;border-bottom:1px solid #E3CDAF}
+footer .reset{
+  min-height:40px;padding:8px 13px;border-radius:11px;
+  border:1px solid var(--line-2);background:rgba(255,253,249,.9);
+  font-size:11.5px;font-weight:800;color:var(--ink-2);
+}
+
+/* ---------- 토스트 ---------- */
+#toast{
+  position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);
+  z-index:90;max-width:min(92vw,460px);
+  padding:12px 18px;border-radius:14px;
+  background:rgba(59,42,27,.94);color:#FFF9F0;
+  font-size:13.5px;font-weight:800;line-height:1.45;text-align:center;
+  box-shadow:0 14px 34px rgba(40,26,14,.35);
+  opacity:0;pointer-events:none;transition:opacity .25s, transform .25s;
+}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* ---------- 반응형 ---------- */
+@media (max-width:980px){
+  .grid-2{grid-template-columns:1fr}
+  .speed-card{padding:16px 14px}
+  .student-box{width:100%;margin-left:0}
+  .select-wrap{flex:1 1 220px}
+  #studentSelect{width:100%}
+}
+@media (max-width:760px){
+  .topbar{position:static}
+  #panel1,#panel2,#panel3,#s1Result,#speedResult,#s3Result{scroll-margin-top:10px}
+  .topbar-inner{padding:10px 13px 6px;gap:10px}
+  .logo{width:42px;height:42px;border-radius:12px;font-size:13px}
+  .student-box{margin-left:0;width:100%;gap:8px}
+  .select-wrap{flex:1 1 100%}
+  #studentSelect{width:100%;min-width:0}
+  .unit-tag{order:3}
+  .tabs{padding:2px 13px 8px;gap:7px}
+  .tab{flex-direction:column;align-items:flex-start;gap:6px;min-height:78px;padding:9px 10px;border-radius:14px}
+  .tab-num{width:30px;height:30px;font-size:14px;border-radius:9px}
+  .tab-labels b{font-size:13px;white-space:normal;line-height:1.25}
+  .tab-labels span{font-size:10.5px;white-space:normal;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .tab-check{position:absolute;top:6px;right:6px;width:20px;height:20px;font-size:11px}
+  .gauge-strip{padding:0 13px 10px}
+  .gauge{padding:7px 9px;gap:8px}
+  .gauge-title{font-size:10px}
+  .gauge-title b{font-size:12.5px}
+  .seg{min-height:32px;font-size:10.5px;padding:3px 5px;gap:4px}
+  .seg b{font-size:10px}
+  .crown{width:36px;height:36px;font-size:18px;border-radius:10px}
+  main{padding:2px 13px 20px}
+  .card{padding:13px;border-radius:16px}
+  .s1-actions{grid-template-columns:1fr}
+  .stat-grid{grid-template-columns:1fr}
+  .submit-bar{grid-template-columns:1fr;position:static;margin-top:12px;background:transparent;border:none;box-shadow:none;padding:0}
+  .notice{padding:0 13px}
+  footer{padding:0 13px 22px}
+  .choices{grid-template-columns:1fr 1fr}
+  .q-text{font-size:13.8px}
+  .fx{font-size:14.5px}
+}
+@media (max-width:400px){
+  .brand-text h1{font-size:16px}
+  .score-btns button{font-size:17px}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.001ms !important;transition-duration:.001ms !important}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">GNS</div>
+      <div class="brand-text">
+        <h1>자습실 3자리 시험 존 <span class="chip">시범</span></h1>
+        <p class="sub">GNS 영어수학 · 대구 봉무동 · 중2 일차함수와 그래프</p>
+      </div>
+    </div>
+    <div class="student-box">
+      <label for="studentSelect">응시 학생</label>
+      <div class="select-wrap">
+        <select id="studentSelect" aria-label="응시 학생 선택">
+          <option value="김서연">김서연 · 중2</option>
+          <option value="박준호">박준호 · 중2</option>
+          <option value="이서준">이서준 · 중2</option>
+          <option value="최하윤">최하윤 · 중2</option>
+        </select>
+      </div>
+      <span class="unit-tag" id="unitTag">📘 일차함수와 그래프</span>
+    </div>
+  </div>
+
+  <nav class="tabs" role="tablist" aria-label="자리 선택">
+    <button class="tab" id="tab1" role="tab" data-station="1" aria-selected="true" aria-controls="panel1">
+      <span class="tab-num">1</span>
+      <span class="tab-labels"><b>1번 자리</b><span>개념(백지)·서술형</span></span>
+      <span class="tab-check" aria-hidden="true">✓</span>
+    </button>
+    <button class="tab" id="tab2" role="tab" data-station="2" aria-selected="false" aria-controls="panel2">
+      <span class="tab-num">2</span>
+      <span class="tab-labels"><b>2번 자리</b><span>스피드 계산력 100제</span></span>
+      <span class="tab-check" aria-hidden="true">✓</span>
+    </button>
+    <button class="tab" id="tab3" role="tab" data-station="3" aria-selected="false" aria-controls="panel3">
+      <span class="tab-num">3</span>
+      <span class="tab-labels"><b>3번 자리</b><span>응용력 (패드 시험)</span></span>
+      <span class="tab-check" aria-hidden="true">✓</span>
+    </button>
+  </nav>
+
+  <div class="gauge-strip">
+    <div class="gauge" id="gauge" aria-label="단원 정복 게이지">
+      <div class="gauge-title"><span>단원 정복</span><b id="gaugeCount">0 / 3</b></div>
+      <div class="gauge-segs">
+        <div class="seg seg1" id="seg1"><span class="dot"></span>개념 <b>1/3</b></div>
+        <div class="seg seg2" id="seg2"><span class="dot"></span>계산 <b>2/3</b></div>
+        <div class="seg seg3" id="seg3"><span class="dot"></span>응용 <b>3/3</b></div>
+      </div>
+      <div class="crown" id="crown" title="3등분 완전 정복" aria-hidden="true">👑</div>
+    </div>
+    <span class="gauge-note" id="gaugeNote">세 자리를 모두 통과하면 왕관이 열려요</span>
+  </div>
+</header>
+
+<main>
+  <!-- ============ 1번 자리 ============ -->
+  <section class="panel" id="panel1" role="tabpanel" aria-labelledby="tab1">
+    <div class="panel-head">
+      <div>
+        <span class="badge mint">1번 자리</span>
+        <h2>개념(백지) · 서술형</h2>
+        <p class="lead">종이에 푼 백지·서술형 시험지를 패드 카메라로 찍으면 AI가 1차 채점하고, 원장님이 확인만 누르면 점수가 반영됩니다.</p>
+      </div>
+      <div class="side">
+        <span class="pill">📄 백지 4문항 + 서술형 2문항</span>
+        <span class="pill">✅ 통과 기준 80점</span>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <!-- 왼쪽: 촬영 -->
+      <div class="card">
+        <h3><span class="num">1</span>시험지 올리기</h3>
+        <p class="hint">책상 거치대에 시험지를 세워 두고 <b>촬영</b>하거나, 갤러리에서 사진을 골라 주세요.</p>
+        <div class="s1-actions">
+          <label class="btn btn-wood big" for="fileInput">📷 시험지 촬영 / 사진 올리기</label>
+          <input type="file" id="fileInput" accept="image/*" capture="environment" hidden>
+          <button class="btn btn-ghost big" id="sampleSheetBtn" type="button">🖼 샘플 백지시험 사진 불러오기</button>
+        </div>
+
+        <div class="photo-frame">
+          <div class="photo-empty" id="photoEmpty">
+            아직 시험지 사진이 없어요.
+            <span>샘플 버튼을 누르면 실제 백지·서술형 답안지가 나타납니다.</span>
+          </div>
+          <div class="photo-wrap" id="photoWrap" hidden>
+            <div id="sheetHolder" style="width:100%;display:flex;justify-content:center"></div>
+            <div class="scan-line" id="scanLine" hidden></div>
+          </div>
+        </div>
+
+        <div class="analyze" id="analyzeBox" hidden>
+          <ol>
+            <li id="an1">손글씨 인식 · 답안 영역 분리</li>
+            <li id="an2">개념 키워드 대조 (기울기 · y절편 · 평행조건)</li>
+            <li id="an3">서술형 풀이 구조 · 논리 단계 확인</li>
+          </ol>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-primary big" id="gradeBtn" type="button" disabled>✨ AI 1차 채점 실행</button>
+        </div>
+        <p class="hint" id="gradeHint" style="margin-top:8px">사진을 먼저 올리면 채점 버튼이 열려요.</p>
+      </div>
+
+      <!-- 오른쪽: 결과 -->
+      <div class="card">
+        <h3><span class="num">2</span>AI 1차 채점 결과</h3>
+        <div class="result-empty" id="s1Empty">
+          <div>
+            <span class="big-emoji">🧮</span>
+            채점을 실행하면<br>키워드 일치 · 서술형 점수 · 총점이 여기에 나옵니다.
+          </div>
+        </div>
+        <div id="s1Result" hidden>
+          <div class="score-hero">
+            <div class="score-num" id="s1Score">88<small>점</small></div>
+            <div class="score-meta">
+              <span class="pass-badge" id="s1Pass">✓ 통과 · 80점 기준</span>
+              <span class="who" id="s1Who">김서연 · 중2 일차함수와 그래프</span>
+            </div>
+          </div>
+
+          <div class="breakdown">
+            <div class="bd-block">
+              <div class="bd-head"><span>백지 개념 · 4문항</span><span class="pt" id="s1P1">18 / 20</span></div>
+              <div class="bd-items">
+                <div class="bd-item"><span class="mark ok">✓</span><span class="txt"><b>기울기 구하기</b><em>5 / 5 · 정확</em></span></div>
+                <div class="bd-item"><span class="mark ok">✓</span><span class="txt"><b>y절편 읽기</b><em>5 / 5 · 정확</em></span></div>
+                <div class="bd-item"><span class="mark ok">✓</span><span class="txt"><b>두 직선의 평행 조건</b><em>5 / 5 · 정확</em></span></div>
+                <div class="bd-item"><span class="mark half">△</span><span class="txt"><b>그래프 개형 그리기</b><em>3 / 5 · 절편 표시 일부 누락</em></span></div>
+              </div>
+            </div>
+
+            <div class="bd-block">
+              <div class="bd-head"><span>서술형 · 2문항</span><span class="pt" id="s1P2">70 / 80</span></div>
+              <div class="bd-items">
+                <div class="bd-item">
+                  <span class="mark ok">✓</span>
+                  <span class="txt">
+                    <b>1번 · y = -2x + 4 그래프 그리는 과정</b>
+                    <em>35 / 40 · 풀이 순서 정확</em>
+                    <span class="kw"><span>기울기 -2</span><span>y절편 4</span><span>두 점 찍기</span><span class="miss">축 방향 설명 보완</span></span>
+                  </span>
+                </div>
+                <div class="bd-item">
+                  <span class="mark ok">✓</span>
+                  <span class="txt">
+                    <b>2번 · 평행 조건과 직선의 식</b>
+                    <em>35 / 40 · 결론 y = 2x + 1 일치</em>
+                    <span class="kw"><span>평행 → 기울기 같음</span><span>y = 2x + b</span><span>대입</span></span>
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="btn-row" id="s1ConfirmRow">
+            <button class="btn btn-mint big" id="s1Confirm" type="button">원장님 최종 확정 · 점수 반영</button>
+          </div>
+          <p class="demo-note">시범 화면이라 실제 사진 대신 <b>샘플 답안 기준 결과</b>를 보여줍니다. 실제 연동 시 AI 채점 API가 문항별 점수를 계산합니다.</p>
+          <div class="confirmed-box" id="s1ConfirmedBox" hidden>
+            <span class="ck">✓</span>
+            <span id="s1ConfirmText">88점이 김서연 학생 기록에 반영되었어요. 1단계 개념 통과!</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 2번 자리 ============ -->
+  <section class="panel" id="panel2" role="tabpanel" aria-labelledby="tab2" hidden>
+    <div class="panel-head">
+      <div>
+        <span class="badge sky">2번 자리</span>
+        <h2>스피드 계산력 100제</h2>
+        <p class="lead">책상 위 USB 빅버튼을 탁 눌러 시작하고, 다 풀고 다시 누르면 걸린 시간이 자동으로 기록됩니다.</p>
+      </div>
+      <div class="side">
+        <span class="pill">⏱ 시간 + 점수 동시 기록</span>
+        <span class="pill">✅ 통과 기준 80문제</span>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card speed-card">
+        <h3 style="width:100%;justify-content:center"><span class="num">1</span>타이머</h3>
+        <div class="timer" id="timerText" aria-live="off">00:00.0</div>
+        <button class="speed-btn" id="speedBtn" type="button">
+          <span class="sb-main" id="speedBtnMain">START</span>
+          <span class="sb-sub" id="speedBtnSub">누르면 시작 · 한 번 더 누르면 정지</span>
+        </button>
+        <div class="kbd-hint">
+          <span>⌨️ USB 버튼 연결 시</span><kbd>Enter</kbd><kbd>Space</kbd><span>로도 시작 / 정지</span>
+        </div>
+        <div class="kbd-hint" style="margin-top:8px">
+          <button class="reset" id="timerReset" type="button">↺ 타이머 0으로</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3><span class="num">2</span>맞은 개수 입력</h3>
+        <p class="hint">OMR 답안지 스캔 결과가 들어오기 전에는 <b>손으로 빠르게</b> 조정할 수 있어요.</p>
+        <div class="score-big"><span id="scoreValue">94</span><span class="unit">/ 100</span></div>
+        <div class="score-btns">
+          <button type="button" data-delta="-5" aria-label="5개 빼기">−5</button>
+          <button type="button" data-delta="-1" aria-label="1개 빼기">−1</button>
+          <button type="button" data-delta="1" aria-label="1개 더하기">+1</button>
+          <button type="button" data-delta="5" aria-label="5개 더하기">+5</button>
+        </div>
+        <input type="range" id="scoreSlider" min="0" max="100" step="1" value="94" aria-label="맞은 개수">
+        <div class="btn-row" style="margin-top:2px">
+          <button class="btn btn-ghost big" id="sampleSpeed" type="button">🎲 샘플 완료 (4분 12초 · 96점)</button>
+          <button class="btn btn-sky big" id="saveSpeed" type="button">기록 저장 · 점수 반영</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card speed-result" id="speedResult" hidden>
+      <h3><span class="num">3</span>측정 결과</h3>
+      <div class="stat-grid">
+        <div class="stat"><div class="k">소요 시간</div><div class="v" id="stTime">04:12.0 <small>(4분 12초)</small></div></div>
+        <div class="stat"><div class="k">점수 (100제)</div><div class="v" id="stScore">96 <small>/ 100</small></div></div>
+      </div>
+      <div class="rank-line">
+        <span class="rk" id="stRank">A+</span>
+        <span id="stRankText">스피드 등급 A+ · 지엔에스 중2 응시생 45명 중 상위 13% (6등) · <b>통과</b></span>
+      </div>
+      <div class="confirmed-box" style="background:linear-gradient(135deg,#EAF6FF,#DCEEFB);border-color:#C4DFF3;color:#1E6D9F">
+        <span class="ck" style="background:var(--sky)">✓</span>
+        <span id="speedConfirmText">기록이 2번 자리에 반영되었어요. 2단계 계산력 통과!</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 3번 자리 ============ -->
+  <section class="panel" id="panel3" role="tabpanel" aria-labelledby="tab3" hidden>
+    <div class="panel-head">
+      <div>
+        <span class="badge gold">3번 자리</span>
+        <h2>응용력 · 패드 시험</h2>
+        <p class="lead">단원별 모의고사 · 경시 · 인근 학교 기출 변형 5문항. 제출하는 순간 채점과 상위 % 랭킹이 함께 나옵니다.</p>
+      </div>
+      <div class="side">
+        <span class="pill">📝 5문항 · 각 20점</span>
+        <span class="pill">🏆 즉시 채점 + 랭킹</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3><span class="num">1</span>문제 풀기 <span style="margin-left:auto;font-size:12px;color:var(--muted);font-weight:700" id="answeredCount">0 / 5 선택</span></h3>
+      <div class="q-list" id="qList"></div>
+
+      <div class="submit-bar">
+        <button class="btn btn-ghost big" id="sampleAnswers" type="button">🎲 샘플 답안 채우기</button>
+        <button class="btn btn-gold big" id="submitAnswers" type="button" disabled>제출 및 즉시 채점</button>
+      </div>
+    </div>
+
+    <div class="card s3-result" id="s3Result" hidden>
+      <h3><span class="num">2</span>즉시 채점 결과</h3>
+      <div class="score-hero" style="background:linear-gradient(135deg,#FFFAF0,#FBF0DA);border-color:#EAD3A4">
+        <div class="score-num" id="s3Score" style="color:#8A5A10">80<small>점</small></div>
+        <div class="score-meta">
+          <span class="pass-badge" id="s3Pass" style="background:var(--gold)">✓ 통과 · 80점 기준</span>
+          <span class="who" id="s3Who" style="color:#8A5A10">김서연 · 응용력 4 / 5문항 정답</span>
+        </div>
+      </div>
+
+      <div class="review" id="s3Review"></div>
+
+      <div class="dist">
+        <div class="dist-head"><b>이 단원 응시생 점수 분포</b><span id="distMeta">지엔에스 중2 45명 · 나 포함</span></div>
+        <div class="chart" id="distChart"></div>
+        <div class="legend"><span class="l1"><i></i>다른 응시생</span><span class="l2"><i></i>내 점수</span></div>
+      </div>
+
+      <div class="rank-line" style="background:var(--gold-soft);border-color:#EAD3A4;color:#7C4E0B;margin-top:12px">
+        <span class="rk" id="s3Rank">상위 20%</span>
+        <span id="s3RankText">지엔에스 중2 응시생 45명 중 <b>9등</b> · 이번 단원 상위 20.0%</span>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-ghost big" id="retryS3" type="button">↺ 답안 지우고 다시 풀기</button>
+      </div>
+      <p class="demo-note">시범 화면이라 응시생 점수 분포는 샘플 44명 데이터입니다. 실제 연동 시 학원 응시 기록으로 자동 갱신됩니다.</p>
+    </div>
+  </section>
+</main>
+
+<div class="notice">
+  <div class="notice-in">
+    <span class="ico">ℹ️</span>
+    <span><b>시범 데모입니다.</b> 실제 학원 3자리 연동 시 무료 클라우드 DB(Supabase)를 연결해 자리 간 실시간 동기화를 지원합니다.</span>
+  </div>
+</div>
+
+<footer>
+  <div>
+    GNS 영어수학 · 대구 동구 봉무동 · <a href="index.html">학원 안내로 돌아가기</a>
+  </div>
+  <button class="reset" id="resetBtn" type="button">↺ 이 기기의 시범 기록 초기화</button>
+</footer>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* =========================================================
+     0. 공통 유틸
+     ========================================================= */
+  const $  = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const STORE_KEY = "gns-exam-zone-v1";
+  const PASS = 80;
+
+  let toastTimer = null;
+  function toast(msg){
+    const t = $("#toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), 2400);
+  }
+  function pad2(n){ return String(n).padStart(2, "0"); }
+  function fmtTimer(ms){
+    if (ms == null) return "00:00.0";
+    const total = Math.max(0, ms);
+    const m = Math.floor(total / 60000);
+    const s = Math.floor((total % 60000) / 1000);
+    const d = Math.floor((total % 1000) / 100);
+    return pad2(m) + ":" + pad2(s) + "." + d;
+  }
+  function fmtKorean(ms){
+    const total = Math.round(ms / 1000);
+    const m = Math.floor(total / 60), s = total % 60;
+    return m + "분 " + s + "초";
+  }
+
+  /* =========================================================
+     1. 학생별 상태
+     ========================================================= */
+  const STUDENTS = ["김서연", "박준호", "이서준", "최하윤"];
+
+  function blankState(){
+    return {
+      s1: { photo:false, graded:false, confirmed:false },
+      s2: { score:94, timeMs:null, saved:false },
+      s3: { answers:[null,null,null,null,null], submitted:false, correct:0 }
+    };
+  }
+  let store = {};
+  try { store = JSON.parse(localStorage.getItem(STORE_KEY) || "{}") || {}; } catch(e){ store = {}; }
+  STUDENTS.forEach(n => {
+    if (!store[n] || typeof store[n] !== "object") store[n] = blankState();
+    if (!store[n].s1) store[n].s1 = blankState().s1;
+    if (!store[n].s2) store[n].s2 = blankState().s2;
+    if (!store[n].s3) store[n].s3 = blankState().s3;
+    if (!Array.isArray(store[n].s3.answers) || store[n].s3.answers.length !== 5)
+      store[n].s3.answers = [null,null,null,null,null];
+  });
+
+  let current = STUDENTS[0];
+  const S = () => store[current];
+  function persist(){
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch(e){}
+  }
+
+  /* =========================================================
+     2. 자리 탭 전환
+     ========================================================= */
+  const tabs = $$(".tab");
+  const panels = { 1:$("#panel1"), 2:$("#panel2"), 3:$("#panel3") };
+  let activeStation = 1;
+
+  function selectStation(n){
+    activeStation = n;
+    tabs.forEach(t => {
+      const on = Number(t.dataset.station) === n;
+      t.setAttribute("aria-selected", on ? "true" : "false");
+      t.tabIndex = on ? 0 : -1;
+    });
+    Object.keys(panels).forEach(k => { panels[k].hidden = Number(k) !== n; });
+    if (n === 3) renderS3();
+    if (n === 2) renderS2();
+    if (n === 1) renderS1();
+    if (typeof window.scrollTo === "function"){
+      try { window.scrollTo({ top:0, behavior:"smooth" }); } catch(e){ window.scrollTo(0, 0); }
+    }
+  }
+  tabs.forEach((t, i) => {
+    t.addEventListener("click", () => selectStation(Number(t.dataset.station)));
+    t.addEventListener("keydown", e => {
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft"){
+        e.preventDefault();
+        const next = (i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length;
+        tabs[next].focus();
+        selectStation(Number(tabs[next].dataset.station));
+      }
+    });
+  });
+
+  /* =========================================================
+     3. 3등분 정복 게이지
+     ========================================================= */
+  function renderGauge(){
+    const s = S();
+    const done1 = !!s.s1.confirmed;
+    const done2 = !!s.s2.saved;
+    const done3 = !!(s.s3.submitted && s.s3.correct >= 4);
+    const segs = [ ["#seg1",done1], ["#seg2",done2], ["#seg3",done3] ];
+    segs.forEach(([sel, on]) => $(sel).classList.toggle("done", on));
+
+    tabs.forEach((t, idx) => {
+      const on = [done1, done2, done3][idx];
+      t.classList.toggle("done", on);
+    });
+
+    const count = [done1, done2, done3].filter(Boolean).length;
+    $("#gaugeCount").textContent = count + " / 3";
+    $("#crown").classList.toggle("on", count === 3);
+    $("#gaugeNote").textContent = count === 3
+      ? "👑 3등분 완전 정복! 이 단원은 마스터했어요."
+      : ["세 자리를 모두 통과하면 왕관이 열려요",
+         "1단계 개념 통과 · 다음은 2번 자리 계산력!",
+         "2단계 계산력 통과 · 마지막은 3번 자리 응용력!",
+         "마지막 3번 자리만 남았어요!"][count];
+    if (count === 3) $("#gauge").classList.add("all-done");
+  }
+
+  /* =========================================================
+     4. 학생 선택
+     ========================================================= */
+  const studentSelect = $("#studentSelect");
+  function switchStudent(name){
+    current = name;
+    studentSelect.value = name;
+    resetStation2Timer();
+    $("#scoreSlider").value = S().s2.score;
+    $("#scoreValue").textContent = S().s2.score;
+    renderAll();
+    toast(name + " 학생으로 바꿨어요. 이 학생의 시범 기록을 불러옵니다.");
+  }
+  studentSelect.addEventListener("change", () => switchStudent(studentSelect.value));
+
+  function renderAll(){
+    renderS1();
+    renderS2();
+    renderS3();
+    renderGauge();
+  }
+
+  /* =========================================================
+     5. 1번 자리 · 샘플 답안지 SVG
+     ========================================================= */
+  function sampleSheetSVG(){
+    return `
+<svg viewBox="0 0 760 900" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="샘플 백지·서술형 시험지">
+  <defs>
+    <linearGradient id="paperG" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFDF8"/><stop offset="1" stop-color="#FBF5E9"/>
+    </linearGradient>
+    <pattern id="rule" width="1" height="30" patternUnits="userSpaceOnUse">
+      <line x1="0" y1="29.5" x2="760" y2="29.5" stroke="#EDE2CF" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="760" height="900" fill="url(#paperG)"/>
+  <rect width="760" height="900" fill="url(#rule)" opacity=".55"/>
+  <rect x="0" y="0" width="760" height="900" fill="none" stroke="#E6D8C0" stroke-width="2"/>
+
+  <!-- 머리글 -->
+  <text x="40" y="52" font-family="Pretendard,'Malgun Gothic',sans-serif" font-size="20" font-weight="800" fill="#6B4A2B">GNS 영어수학 · 중2 수학</text>
+  <text x="40" y="80" font-family="Pretendard,'Malgun Gothic',sans-serif" font-size="15" font-weight="700" fill="#8A6A4A">일차함수와 그래프 · 개념 백지 + 서술형 (시범 답안)</text>
+  <line x1="40" y1="96" x2="720" y2="96" stroke="#B99A72" stroke-width="1.5"/>
+
+  <text x="40" y="126" font-family="Pretendard,'Malgun Gothic',sans-serif" font-size="13" font-weight="700" fill="#8A6A4A">이름</text>
+  <text x="82" y="126" font-family="'Segoe Script','Bradley Hand',cursive" font-size="19" font-style="italic" fill="#1F3F7A">김서연</text>
+  <text x="250" y="126" font-family="Pretendard,'Malgun Gothic',sans-serif" font-size="13" font-weight="700" fill="#8A6A4A">날짜</text>
+  <text x="292" y="126" font-family="'Segoe Script','Bradley Hand',cursive" font-size="17" font-style="italic" fill="#1F3F7A">2026. 12. 02</text>
+  <text x="590" y="126" font-family="Pretendard,'Malgun Gothic',sans-serif" font-size="12" font-weight="700" fill="#8A6A4A">점수</text>
+  <rect x="628" y="108" width="60" height="26" rx="4" fill="none" stroke="#C9AE8B" stroke-width="1.2"/>
+
+  <!-- 개념 1 -->
+  <text x="40" y="172" font-family="Pretendard,'Malgun Gothic',sans-serif" font-size="14" font-weight="800" fill="#3F2C1B">1. 일차함수 y = 2x + 3 의 기울기와 y절편을 쓰시오.  (5점)</text>
+  <text x="72" y="202" font-family="'Segoe Script','Bradley Hand',cursive" font-size="19" font-style="italic" fill="#1F3F7A">기울기 : 2      y절편 : 3</text>
+
+  <!-- 개념 2 -->
+  <text x="40" y="244" font-family="Pretendard,'Malgun Gothic',sans-serif" font-size="14" font-weight="800" fill="#3F2C1B">2. 두 직선 y = 3x - 1 ,  y = 3x + 4 의 위치 관계를 쓰시오.  (5점)</text>
+  <text x="72" y="274" font-family="'Segoe Script','Bradley Hand',cursive" font-size="19" font-style="italic" fill="#1F3F7A">기울기가 같고 y절편이 다르므로 두 직선은 서로 평행하다.</text>
+
+  <!-- 개념 3 -->
+  <text x="40" y="316" font-family="Pretendard,'Malgun Gothic',sans-serif" font-size="14" font-weight="800" fill="#3F2C1B">3. 일차함수 y = -x + 5 의 그래프가 지나는 사분면을 모두 쓰시오.  (5점)</text>
+  <text x="72" y="346" font-family="'Segoe Script','Bradley Hand',cursive" font-size="19" font-style="italic" fill="#1F3F7A">제1사분면, 제2사분면, 제4사분면</text>
+
+  <!-- 개념 4 + 그래프 -->
+  <text x="40" y="388" font-family="Pretendard,'Malgun Gothic',sans-serif" font-size="14" font-weight="800" fill="#3F2C1B">4. 오른쪽 그래프의 일차함수 식을 구하시오.  (5점)</text>
+  <g transform="translate(560,368)">
+    <rect x="0" y="0" width="120" height="110" fill="none" stroke="#DCC9AC" stroke-width="1"/>
+    <g stroke="#E8DCC8" stroke-width="1">
+      <line x1="0" y1="20" x2="120" y2="20"/><line x1="0" y1="40" x2="120" y2="40"/>
+      <line x1="0" y1="60" x2="120" y2="60"/><line x1="0" y1="80" x2="120" y2="80"/>
+      <line x1="20" y1="0" x2="20" y2="110"/><line x1="40" y1="0" x2="40" y2="110"/>
+      <line x1="60" y1="0" x2="60" y2="110"/><line x1="80" y1="0" x2="80" y2="110"/>
+      <line x1="100" y1="0" x2="100" y2="110"/>
+    </g>
+    <line x1="0" y1="86" x2="120" y2="86" stroke="#9A8570" stroke-width="1.4"/>
+    <line x1="34" y1="110" x2="34" y2="0" stroke="#9A8570" stroke-width="1.4"/>
+    <line x1="14" y1="110" x2="114" y2="66" stroke="#1F3F7A" stroke-width="2.2"/>
+    <circle cx="34" cy="86" r="2.6" fill="#B4703C"/>
+    <circle cx="94" cy="50" r="2.6" fill="#B4703C"/>
+    <text x="96" y="30" font-family="Pretendard,sans-serif" font-size="9" fill="#8A6A4A">y</text>
+    <text x="110" y="99" font-family="Pretendard,sans-serif" font-size="9" fill="#8A6A4A">x</text>
+  </g>
+  <text x="72" y="418" font-family="'Segoe Script','Bradley Hand',cursive" font-size="19" font-style="italic" fill="#1F3F7A">y = 1/2 x - 1</text>
+  <text x="300" y="418" font-family="'Segoe Script','Bradley Hand',cursive" font-size="13" font-style="italic" fill="#B4573F">(절편 표시 조금 흐림)</text>
+
+  <!-- 서술형 -->
+  <line x1="40" y1="446" x2="720" y2="446" stroke="#DCC9AC" stroke-width="1.2"
+        stroke-dasharray="6 5"/>
+  <text x="40" y="474" font-family="Pretendard,'Malgun Gothic',sans-serif" font-size="14" font-weight="900" fill="#8C5227">서술형 1.  기울기와 y절편을 이용하여 y = -2x + 4 의 그래프를 그리는 과정을 설명하시오.  (40점)</text>
+  <text x="72" y="504" font-family="'Segoe Script','Bradley Hand',cursive" font-size="17" font-style="italic" fill="#1F3F7A">① y절편이 4이므로 점 (0, 4)를 찍는다.</text>
+  <text x="72" y="532" font-family="'Segoe Script','Bradley Hand',cursive" font-size="17" font-style="italic" fill="#1F3F7A">② 기울기가 -2이므로 x가 1만큼 늘어날 때 y가 2만큼 줄어든다.</text>
+  <text x="72" y="560" font-family="'Segoe Script','Bradley Hand',cursive" font-size="17" font-style="italic" fill="#1F3F7A">③ (0, 4)에서 오른쪽으로 1, 아래로 2만큼 이동한 점 (1, 2)를 찍는다.</text>
+  <text x="72" y="588" font-family="'Segoe Script','Bradley Hand',cursive" font-size="17" font-style="italic" fill="#1F3F7A">④ 두 점을 직선으로 연결하고 화살표를 그린다.</text>
+
+  <text x="40" y="634" font-family="Pretendard,'Malgun Gothic',sans-serif" font-size="14" font-weight="900" fill="#8C5227">서술형 2.  두 일차함수의 그래프가 평행할 조건을 쓰고, y = 2x + 1 과 평행하면서 점 (2, 5)를 지나는 직선의 식을 구하시오.  (40점)</text>
+  <text x="72" y="664" font-family="'Segoe Script','Bradley Hand',cursive" font-size="17" font-style="italic" fill="#1F3F7A">두 직선 y = ax + b, y = a'x + b' 가 서로 평행하려면 기울기가 같고</text>
+  <text x="72" y="692" font-family="'Segoe Script','Bradley Hand',cursive" font-size="17" font-style="italic" fill="#1F3F7A">y절편이 달라야 한다. 즉 a = a', b ≠ b' 이다.</text>
+  <text x="72" y="720" font-family="'Segoe Script','Bradley Hand',cursive" font-size="17" font-style="italic" fill="#1F3F7A">구하는 직선은 y = 2x + b 이고 점 (2, 5)를 지나므로</text>
+  <text x="72" y="748" font-family="'Segoe Script','Bradley Hand',cursive" font-size="17" font-style="italic" fill="#1F3F7A">5 = 2×2 + b,  b = 1.  따라서 y = 2x + 1</text>
+  <text x="72" y="776" font-family="'Segoe Script','Bradley Hand',cursive" font-size="14" font-style="italic" fill="#B4573F">(주어진 직선과 같은 식이 되어 확인 완료)</text>
+
+  <line x1="40" y1="812" x2="720" y2="812" stroke="#EDE2CF" stroke-width="1"/>
+  <text x="40" y="842" font-family="Pretendard,'Malgun Gothic',sans-serif" font-size="12" font-weight="700" fill="#A5947E">작성: 김서연 · 2026. 12. 02 · 지엔에스 자습실 1번 자리</text>
+  <text x="40" y="868" font-family="Pretendard,'Malgun Gothic',sans-serif" font-size="11" font-weight="600" fill="#B9A992">(시범 데모용 샘플 답안지입니다)</text>
+</svg>`;
+  }
+
+  /* ---------- 1번 자리 동작 ---------- */
+  const photoEmpty = $("#photoEmpty");
+  const photoWrap = $("#photoWrap");
+  const sheetHolder = $("#sheetHolder");
+  const scanLine = $("#scanLine");
+  const gradeBtn = $("#gradeBtn");
+  const gradeHint = $("#gradeHint");
+  const analyzeBox = $("#analyzeBox");
+
+  function setPhoto(isPhoto){
+    S().s1.photo = isPhoto;
+    persist();
+    if (isPhoto){
+      photoEmpty.hidden = true;
+      photoWrap.hidden = false;
+      gradeBtn.disabled = false;
+      gradeHint.textContent = "이제 ‘AI 1차 채점 실행’을 눌러 보세요.";
+    } else {
+      photoEmpty.hidden = false;
+      photoWrap.hidden = true;
+      sheetHolder.innerHTML = "";
+      gradeBtn.disabled = true;
+      gradeHint.textContent = "사진을 먼저 올리면 채점 버튼이 열려요.";
+    }
+  }
+
+  $("#sampleSheetBtn").addEventListener("click", () => {
+    sheetHolder.innerHTML = sampleSheetSVG();
+    setPhoto(true);
+    if (S().s1.graded){
+      S().s1.graded = false; S().s1.confirmed = false; persist();
+      renderS1(); renderGauge();
+    }
+    toast("샘플 백지·서술형 답안지를 불러왔어요.");
+  });
+
+  $("#fileInput").addEventListener("change", e => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    if (!/^image\//.test(f.type)){ toast("이미지 파일만 올릴 수 있어요."); return; }
+    const reader = new FileReader();
+    reader.onload = ev => {
+      sheetHolder.innerHTML = `<img src="${ev.target.result}" alt="업로드한 시험지 사진">`;
+      setPhoto(true);
+      if (S().s1.graded){
+        S().s1.graded = false; S().s1.confirmed = false; persist();
+        renderS1(); renderGauge();
+      }
+      toast("시험지 사진을 올렸어요. AI 1차 채점을 실행해 보세요.");
+    };
+    reader.onerror = () => toast("사진을 읽지 못했어요. 다시 시도해 주세요.");
+    reader.readAsDataURL(f);
+    e.target.value = "";
+  });
+
+  let grading = false;
+  function runGrading(){
+    if (!S().s1.photo || grading) return;
+    grading = true;
+    gradeBtn.disabled = true;
+    gradeBtn.textContent = "채점 중…";
+    gradeBtn.style.opacity = ".75";
+    analyzeBox.hidden = false;
+    scanLine.hidden = false;
+    ["#an1","#an2","#an3"].forEach(s => $(s).classList.remove("on"));
+    const steps = ["#an1","#an2","#an3"];
+    let i = 0;
+    const timer = setInterval(() => {
+      if (i < steps.length) $(steps[i]).classList.add("on");
+      i++;
+    }, 620);
+    setTimeout(() => {
+      clearInterval(timer);
+      steps.forEach(s => $(s).classList.add("on"));
+      scanLine.hidden = true;
+      analyzeBox.hidden = true;
+      grading = false;
+      gradeBtn.disabled = false;
+      gradeBtn.textContent = "✨ AI 1차 채점 실행";
+      gradeBtn.style.opacity = "";
+      S().s1.graded = true;
+      S().s1.confirmed = false;
+      persist();
+      renderS1();
+      renderGauge();
+      $("#s1Result").scrollIntoView({ behavior:"smooth", block:"start" });
+      toast("1차 채점 완료! 88점 · 통과입니다. 원장님 확인만 남았어요.");
+    }, 1980);
+  }
+  gradeBtn.addEventListener("click", runGrading);
+
+  $("#s1Confirm").addEventListener("click", () => {
+    S().s1.confirmed = true;
+    persist();
+    renderS1();
+    renderGauge();
+    toast("점수가 반영되었어요. 1단계 개념 통과! 🎉");
+  });
+
+  function renderS1(){
+    const s = S();
+    const hasPhoto = !!s.s1.photo;
+    if (hasPhoto && !sheetHolder.innerHTML.trim()){
+      // 다른 학생으로 돌아왔을 때 사진 자리 복원 (샘플 답안지)
+      sheetHolder.innerHTML = sampleSheetSVG();
+    }
+    setPhoto(hasPhoto);
+    const showResult = hasPhoto && s.s1.graded;
+    $("#s1Empty").hidden = showResult;
+    $("#s1Result").hidden = !showResult;
+    $("#s1Who").textContent = current + " · 중2 일차함수와 그래프";
+    const confirmed = !!s.s1.confirmed;
+    $("#s1ConfirmRow").hidden = confirmed;
+    $("#s1ConfirmedBox").hidden = !confirmed;
+    if (confirmed){
+      $("#s1ConfirmText").textContent = "88점이 " + current + " 학생 기록에 반영되었어요. 1단계 개념 통과!";
+      $("#s1Score").innerHTML = "88<small>점</small>";
+    }
+    gradeBtn.disabled = !hasPhoto || grading;
+  }
+
+  /* =========================================================
+     6. 2번 자리 · 스톱워치
+     ========================================================= */
+  const timerText = $("#timerText");
+  const speedBtn = $("#speedBtn");
+  const speedBtnMain = $("#speedBtnMain");
+  const speedBtnSub = $("#speedBtnSub");
+  let running = false;
+  let elapsed = 0;          // ms
+  let startedAt = 0;        // performance.now()
+  let rafId = null;
+  let lastKeyToggle = 0;
+
+  function tick(){
+    const ms = elapsed + (performance.now() - startedAt);
+    timerText.textContent = fmtTimer(ms);
+    rafId = requestAnimationFrame(tick);
+  }
+  function setRunningUI(on){
+    speedBtn.classList.toggle("running", on);
+    timerText.classList.toggle("running", on);
+    speedBtnMain.textContent = on ? "STOP" : "START";
+    speedBtnSub.textContent = on ? "다 풀었으면 다시 누르세요" : "누르면 시작 · 한 번 더 누르면 정지";
+  }
+  function startTimer(){
+    elapsed = 0;                 // 새 시험은 항상 0부터
+    running = true;
+    startedAt = performance.now();
+    timerText.textContent = "00:00.0";
+    setRunningUI(true);
+    cancelAnimationFrame(rafId);
+    tick();
+  }
+  function stopTimer(){
+    if (!running) return;
+    elapsed = performance.now() - startedAt;
+    running = false;
+    cancelAnimationFrame(rafId);
+    timerText.textContent = fmtTimer(elapsed);
+    setRunningUI(false);
+    S().s2.timeMs = Math.round(elapsed);
+    persist();
+    toast("정지! " + fmtKorean(elapsed) + " (" + fmtTimer(elapsed) + ") — 점수를 입력하고 저장하세요.");
+  }
+  function toggleTimer(){
+    if (running) stopTimer();
+    else startTimer();
+  }
+  function resetStation2Timer(){
+    running = false;
+    elapsed = 0;
+    cancelAnimationFrame(rafId);
+    timerText.textContent = "00:00.0";
+    setRunningUI(false);
+  }
+  speedBtn.addEventListener("click", () => {
+    // 키보드로 방금 토글했다면 그 클릭(중복)은 무시
+    if (Date.now() - lastKeyToggle < 400) return;
+    toggleTimer();
+  });
+
+  // USB 아케이드 버튼 / 엔터 / 스페이스
+  document.addEventListener("keydown", e => {
+    if (activeStation !== 2) return;
+    if (e.key !== "Enter" && e.code !== "Space" && e.key !== " ") return;
+    const el = e.target;
+    const tag = el && el.tagName ? el.tagName : "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    if (el && el.isContentEditable) return;
+    if (tag === "BUTTON" && el !== speedBtn) return;
+    if (tag === "A") return;
+    e.preventDefault();
+    if (e.repeat) return;
+    lastKeyToggle = Date.now();
+    toggleTimer();
+  }, true);
+
+  // 키보드 미리보기 버튼
+  function setScore(v){
+    v = Math.max(0, Math.min(100, Math.round(v)));
+    S().s2.score = v;
+    persist();
+    $("#scoreValue").textContent = v;
+    $("#scoreSlider").value = v;
+  }
+  $$(".score-btns button").forEach(b => {
+    b.addEventListener("click", () => setScore(S().s2.score + Number(b.dataset.delta)));
+  });
+  $("#scoreSlider").addEventListener("input", e => setScore(Number(e.target.value)));
+
+  $("#sampleSpeed").addEventListener("click", () => {
+    resetStation2Timer();
+    timerText.textContent = "04:12.0";      // 완료된 샘플 기록 표시
+    setRunningUI(false);
+    setScore(96);
+    S().s2.timeMs = 252000;                 // 4분 12초
+    S().s2.saved = false;
+    persist();
+    toast("샘플 기록을 채웠어요 · 4분 12초 · 96점. ‘기록 저장’을 눌러 주세요.");
+  });
+
+  $("#timerReset").addEventListener("click", () => {
+    resetStation2Timer();
+    S().s2.timeMs = null;
+    S().s2.saved = false;
+    persist();
+    renderS2();
+    renderGauge();
+    toast("2번 자리 측정을 0으로 되돌렸어요.");
+  });
+
+  function speedGrade(score, sec){
+    if (score >= 95 && sec <= 240) return "S+";
+    if (score >= 90 && sec <= 280) return "A+";
+    if (score >= 85 && sec <= 340) return "A";
+    if (score >= 80 && sec <= 420) return "B+";
+    if (score >= 80) return "B";
+    return "C";
+  }
+  function speedPercentile(score, sec){
+    // 점수가 높고 시간이 짧을수록 상위 (시범용 근사식)
+    const p = (100 - score) * 0.62 + Math.max(0, sec - 120) / 45;
+    return Math.max(1, Math.min(99, Math.round(p)));
+  }
+
+  $("#saveSpeed").addEventListener("click", () => {
+    const s = S();
+    if (running){
+      stopTimer();
+    }
+    let timeMs = s.s2.timeMs;
+    if (!timeMs){
+      toast("먼저 START → STOP 으로 시간을 재 주세요. (샘플 버튼도 있어요)");
+      return;
+    }
+    const score = s.s2.score;
+    const sec = timeMs / 1000;
+    s.s2.saved = true;
+    persist();
+
+    const pct = speedPercentile(score, sec);
+    const rank = Math.max(1, Math.round(45 * pct / 100));
+    const grade = speedGrade(score, sec);
+    const pass = score >= PASS;
+
+    $("#stTime").innerHTML = fmtTimer(timeMs) + " <small>(" + fmtKorean(timeMs) + ")</small>";
+    $("#stScore").innerHTML = score + " <small>/ 100</small>";
+    $("#stRank").textContent = grade;
+    $("#stRankText").innerHTML = "스피드 등급 <b>" + grade + "</b> · 지엔에스 중2 응시생 45명 중 <b>상위 " + pct + "% (" + rank + "등)</b> · " + (pass ? "<b>통과</b>" : "재시험 대상");
+    $("#speedConfirmText").textContent = "기록이 2번 자리에 반영되었어요. " + (pass ? "2단계 계산력 통과!" : "80문제 미만이라 다음 주 재시험 대상이에요.");
+    $("#speedResult").hidden = false;
+    renderGauge();
+    $("#speedResult").scrollIntoView({ behavior:"smooth", block:"start" });
+    toast(pass ? "2번 자리 기록 완료 · 계산력 통과! 🎉" : "기록했어요. 80문제 미만은 재시험 대상이에요.");
+  });
+
+  function renderS2(){
+    const s = S();
+    if (!running){
+      elapsed = s.s2.timeMs || 0;
+      timerText.textContent = fmtTimer(elapsed);
+      setRunningUI(false);
+    }
+    setScore(s.s2.score);
+    if (s.s2.saved && s.s2.timeMs){
+      const sec = s.s2.timeMs / 1000;
+      const pct = speedPercentile(s.s2.score, sec);
+      const rank = Math.max(1, Math.round(45 * pct / 100));
+      const pass = s.s2.score >= PASS;
+      $("#stTime").innerHTML = fmtTimer(s.s2.timeMs) + " <small>(" + fmtKorean(s.s2.timeMs) + ")</small>";
+      $("#stScore").innerHTML = s.s2.score + " <small>/ 100</small>";
+      $("#stRank").textContent = speedGrade(s.s2.score, sec);
+      $("#stRankText").innerHTML = "스피드 등급 <b>" + speedGrade(s.s2.score, sec) + "</b> · 지엔에스 중2 응시생 45명 중 <b>상위 " + pct + "% (" + rank + "등)</b> · " + (pass ? "<b>통과</b>" : "재시험 대상");
+      $("#speedConfirmText").textContent = "기록이 2번 자리에 반영되었어요. " + (pass ? "2단계 계산력 통과!" : "80문제 미만이라 다음 주 재시험 대상이에요.");
+      $("#speedResult").hidden = false;
+    } else {
+      $("#speedResult").hidden = true;
+    }
+  }
+
+  /* =========================================================
+     7. 3번 자리 · 응용력 5문항
+     ========================================================= */
+  const QUESTIONS = [
+    {
+      text: '두 점 A(−1, 1), B(2, 7)을 지나는 일차함수의 기울기는?',
+      choices: ['−2','−1','1','2','3'],
+      answer: 3 // '2'
+    },
+    {
+      text: '일차함수 <span class="fx">y = −2x + 6</span> 의 그래프가 x축과 만나는 점의 x좌표는?',
+      choices: ['−3','−2','2','3','6'],
+      answer: 3 // '3'
+    },
+    {
+      text: '직선 <span class="fx">y = 3x − 4</span> 와 평행하고 점 (1, 2)를 지나는 직선을 <span class="fx">y = ax + b</span> 라 할 때, <span class="fx">a + b</span> 의 값은?',
+      choices: ['−1','0','2','3','5'],
+      answer: 2 // '2'
+    },
+    {
+      text: '일차함수 <span class="fx">y = ax + 3</span> 의 그래프가 점 (2, −1)을 지날 때, <span class="fx">a</span> 의 값은?',
+      choices: ['−2','−1','1','2','3'],
+      answer: 0 // '−2'
+    },
+    {
+      text: '지면에서 100 m 올라갈 때마다 기온이 0.6 ℃씩 내려간다. 지면 기온이 18 ℃일 때, 지면에서 1,500 m 높이의 기온은?',
+      choices: ['6 ℃','8 ℃','9 ℃','10 ℃','12 ℃'],
+      answer: 2 // '9'
+    }
+  ];
+  // 샘플 답안: 4문항 정답 + 1문항 오답(3번 → 5번)
+  const SAMPLE_ANSWERS = [3, 3, 4, 0, 2];
+
+  const SAMPLE_DIST = [3, 6, 13, 14, 3, 5]; // 44명: ~49, 50대, 60대, 70대, 80대, 90대
+  const DIST_LABELS = ["~49","50대","60대","70대","80대","90대"];
+
+  const qList = $("#qList");
+
+  function buildQuestions(){
+    qList.innerHTML = "";
+    QUESTIONS.forEach((q, qi) => {
+      const el = document.createElement("div");
+      el.className = "q";
+      el.dataset.q = String(qi);
+      const choices = q.choices.map((c, ci) => `
+        <button class="choice" type="button" role="radio" aria-checked="false" data-q="${qi}" data-c="${ci}" aria-pressed="false">
+          <span class="circle">${"①②③④⑤"[ci]}</span><span>${c}</span>
+        </button>`).join("");
+      el.innerHTML = `
+        <div class="q-head">
+          <span class="q-no">${qi + 1}</span>
+          <div class="q-text">${q.text}</div>
+        </div>
+        <div class="choices" role="radiogroup" aria-label="${qi + 1}번 보기">${choices}</div>`;
+      qList.appendChild(el);
+    });
+  }
+  buildQuestions();
+
+  qList.addEventListener("click", e => {
+    const btn = e.target.closest(".choice");
+    if (!btn) return;
+    if (S().s3.submitted){
+      toast("이미 제출했어요. ‘답안 지우고 다시 풀기’를 눌러 주세요.");
+      return;
+    }
+    const qi = Number(btn.dataset.q);
+    const ci = Number(btn.dataset.c);
+    S().s3.answers[qi] = ci;
+    persist();
+    paintChoices();
+  });
+
+  function paintChoices(){
+    const s = S();
+    $$(".choice", qList).forEach(btn => {
+      const qi = Number(btn.dataset.q), ci = Number(btn.dataset.c);
+      const on = s.s3.answers[qi] === ci;
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+      btn.setAttribute("aria-checked", on ? "true" : "false");
+      const q = btn.closest(".q");
+      q.classList.toggle("answered", s.s3.answers[qi] != null);
+    });
+    const n = s.s3.answers.filter(a => a != null).length;
+    $("#answeredCount").textContent = n + " / 5 선택";
+    $("#submitAnswers").disabled = n < 5 || s.s3.submitted;
+    $("#sampleAnswers").disabled = s.s3.submitted;
+  }
+
+  $("#sampleAnswers").addEventListener("click", () => {
+    S().s3.answers = SAMPLE_ANSWERS.slice();
+    persist();
+    paintChoices();
+    toast("샘플 답안을 채웠어요 (4문항 정답 · 1문항 오답). 제출해 보세요!");
+  });
+
+  function bucketOf(score){
+    if (score >= 90) return 5;
+    if (score >= 80) return 4;
+    if (score >= 70) return 3;
+    if (score >= 60) return 2;
+    if (score >= 50) return 1;
+    return 0;
+  }
+
+  function renderChart(score){
+    const b = bucketOf(score);
+    const counts = SAMPLE_DIST.slice();
+    counts[b] += 1;                       // 나 포함
+    const max = Math.max.apply(null, counts);
+    const chart = $("#distChart");
+    chart.innerHTML = counts.map((c, i) => {
+      const h = 8 + (c / max) * 96;      // px — 컬럼 높이(px)로 고정해 바닥선 정렬
+      return `<div class="bar-wrap ${i === b ? "me" : ""}">
+        ${i === b ? `<span class="me-tag">나 ${score}점</span>` : ""}
+        <span class="bar-cnt">${c}</span>
+        <div class="bar" style="height:${h.toFixed(0)}px"></div>
+        <span class="bar-x">${DIST_LABELS[i]}</span>
+      </div>`;
+    }).join("");
+    const total = counts.reduce((a, c) => a + c, 0);
+    $("#distMeta").textContent = "지엔에스 중2 " + total + "명 · 나 포함";
+  }
+
+  function submitS3(){
+    const s = S();
+    if (s.s3.answers.some(a => a == null)){
+      toast("5문항을 모두 선택해야 제출할 수 있어요.");
+      return;
+    }
+    let correct = 0;
+    QUESTIONS.forEach((q, i) => { if (s.s3.answers[i] === q.answer) correct++; });
+    s.s3.correct = correct;
+    s.s3.submitted = true;
+    persist();
+    renderS3();
+    renderGauge();
+    $("#s3Result").scrollIntoView({ behavior:"smooth", block:"start" });
+    toast(correct >= 4 ? "채점 완료 · " + (correct * 20) + "점! 응용력 통과 🎉" : "채점 완료 · " + (correct * 20) + "점. 오답을 확인해 보세요.");
+  }
+  $("#submitAnswers").addEventListener("click", submitS3);
+
+  $("#retryS3").addEventListener("click", () => {
+    S().s3.answers = [null,null,null,null,null];
+    S().s3.submitted = false;
+    S().s3.correct = 0;
+    persist();
+    renderS3();
+    renderGauge();
+    $$(".q", qList).forEach(q => q.classList.remove("answered"));
+    $("#s3Result").hidden = true;
+    toast("답안을 지웠어요. 다시 풀어 보세요.");
+  });
+
+  function renderS3(){
+    const s = S();
+    paintChoices();
+    const submitted = !!s.s3.submitted;
+    $("#s3Result").hidden = !submitted;
+    if (!submitted) return;
+
+    const score = s.s3.correct * 20;
+    const pass = score >= PASS;
+    $("#s3Score").innerHTML = score + "<small>점</small>";
+    $("#s3Pass").textContent = pass ? "✓ 통과 · 80점 기준" : "재시험 대상 · 80점 기준";
+    $("#s3Pass").style.background = pass ? "var(--gold)" : "var(--clay)";
+    $("#s3Who").textContent = current + " · 응용력 " + s.s3.correct + " / 5문항 정답";
+
+    $("#s3Review").innerHTML = QUESTIONS.map((q, i) => {
+      const mine = s.s3.answers[i];
+      const ok = mine === q.answer;
+      return `<div class="rv ${ok ? "ok" : "no"}">
+        <span class="mk">${ok ? "✓" : "✕"}</span>
+        <span class="rq">
+          <b>${i + 1}번 ${ok ? "정답" : "오답"}</b>
+          <span>내 답 <b>${"①②③④⑤"[mine] || "-"} ${q.choices[mine] || ""}</b> · 정답 <b>${"①②③④⑤"[q.answer]} ${q.choices[q.answer]}</b></span>
+        </span>
+      </div>`;
+    }).join("");
+
+    // 랭킹
+    const b = bucketOf(score);
+    let above = 0;
+    for (let i = b + 1; i < SAMPLE_DIST.length; i++) above += SAMPLE_DIST[i];
+    above += SAMPLE_DIST[b];   // 같은 구간 응시생은 나보다 높게 잡음(보수적)
+    const total = SAMPLE_DIST.reduce((a, c) => a + c, 0) + 1;
+    const rank = Math.min(total, above + 1);
+    const pct = Math.round((rank / total) * 1000) / 10;
+    $("#s3Rank").textContent = "상위 " + (pct % 1 === 0 ? pct.toFixed(0) : pct.toFixed(1)) + "%";
+    $("#s3RankText").innerHTML = "지엔에스 중2 응시생 <b>" + total + "명</b> 중 <b>" + rank + "등</b> · 이번 단원 상위 " + (pct % 1 === 0 ? pct.toFixed(0) : pct.toFixed(1)) + "%";
+
+    renderChart(score);
+  }
+
+  /* =========================================================
+     8. 초기화 · 리셋
+     ========================================================= */
+  $("#resetBtn").addEventListener("click", () => {
+    store = {};
+    STUDENTS.forEach(n => store[n] = blankState());
+    persist();
+    resetStation2Timer();
+    buildQuestions();
+    renderAll();
+    toast("이 기기의 시범 기록을 모두 지웠어요.");
+  });
+
+  /* =========================================================
+     9. 시작
+     ========================================================= */
+  resetStation2Timer();
+  renderAll();
+  selectStation(1);
+
+  // 테스트/검증용 훅
+  window.__GNS_EXAM__ = {
+    selectStation, switchStudent,
+    state: () => JSON.parse(JSON.stringify(store)),
+    current: () => current
+  };
+})();
+</script>
+</body>
+</html>
