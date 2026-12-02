@@ -4706,19 +4706,21 @@ const GNS = (function () {
     var w = 64, h = 128, c = document.createElement('canvas');
     c.width = w; c.height = h;
     var ctx = c.getContext('2d');
-    ctx.fillStyle = '#8f8f8f'; ctx.fillRect(0, 0, w, h);
-    for (var y = 6; y < h - 6; y += 9) {
-      for (var x = 5; x < w - 5; x += 11) {
+    var grd = ctx.createLinearGradient(0, 0, 0, h);
+    grd.addColorStop(0, '#b4b4b4'); grd.addColorStop(0.55, '#8c8c8c'); grd.addColorStop(1, '#606060');
+    ctx.fillStyle = grd; ctx.fillRect(0, 0, w, h);
+    for (var y = 4; y < h - 4; y += 7) {
+      for (var x = 4; x < w - 4; x += 9) {
         var lit = Math.random();
         if (lit < 0.30) continue;
         var b = 150 + Math.floor(Math.random() * 105);
         ctx.fillStyle = 'rgba(' + b + ',' + Math.min(255, b + 8) + ',' + Math.min(255, b + 20) + ',1)';
-        ctx.fillRect(x, y, 5, 4);
+        ctx.fillRect(x, y, 4, 3);
       }
     }
     var t = new THREE.CanvasTexture(c);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(1.6, 2.2);
+    t.repeat.set(2.2, 3.0);
     t.needsUpdate = true;
     return t;
   }
@@ -4870,8 +4872,8 @@ const GNS = (function () {
         u.ang = ang; u.rad = rad; u.row = row; u.col = col;
         u.sector = g.d.id;
         u.wScale = 0.92 + ((u.index * 3) % 4) * 0.06;
-        u.hBase = 3.0 + ((u.index * 7) % 5) * 0.52;
-        u.hMaster = 8.3 + ((u.index * 5) % 3) * 0.6;
+        u.hBase = 3.5 + ((u.index * 7) % 5) * 0.55;
+        u.hMaster = 9.2 + ((u.index * 5) % 3) * 0.7;
         u.curH = u.hBase; u.hTarget = u.hBase;
         u.rise = 0; u.curRise = 0; u.bob = 0;
         u.kind = 'mid'; u.dimmed = false;
@@ -4951,8 +4953,8 @@ const GNS = (function () {
      ================================================================ */
   var G_FOUND = new THREE.BoxGeometry(1.55, 1.0, 1.55);
   var G_FOUND_EDGE = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.55, 1.0, 1.55));
-  var G_TOWER = new THREE.CylinderGeometry(0.62, 0.92, 1, 6, 1);
-  var G_CAP = new THREE.CylinderGeometry(0.52, 0.74, 0.20, 6, 1);
+  var G_TOWER = new THREE.CylinderGeometry(0.50, 0.74, 1, 6, 1);
+  var G_CAP = new THREE.CylinderGeometry(0.42, 0.60, 0.18, 6, 1);
   var G_SPIRE = new THREE.ConeGeometry(0.42, 1, 6, 1);
   var G_PICK = new THREE.BoxGeometry(1.9, 9.2, 1.9);
   var G_PAD = new THREE.CylinderGeometry(1.24, 1.40, 0.16, 6, 1);
@@ -4998,10 +5000,10 @@ const GNS = (function () {
     c.underGlow = underGlow;
     for (var k = 0; k < 8; k++) {
       var ang = Math.random() * Math.PI * 2;
-      var rr = R * (0.25 + Math.random() * 0.55);
-      var sz = R * (0.045 + Math.random() * 0.065);
+      var rr = R * (0.12 + Math.random() * 0.34);
+      var sz = R * (0.035 + Math.random() * 0.045);
       var chunk = new THREE.Mesh(new THREE.IcosahedronGeometry(sz, 0), rockMat);
-      chunk.position.set(Math.cos(ang) * rr, -R * (0.22 + Math.random() * 0.35), Math.sin(ang) * rr);
+      chunk.position.set(Math.cos(ang) * rr, -R * (0.28 + Math.random() * 0.30), Math.sin(ang) * rr);
       chunk.rotation.set(Math.random(), Math.random(), Math.random());
       g.add(chunk);
     }
@@ -5059,11 +5061,11 @@ const GNS = (function () {
 
     /* 구역 저층 건물 — 도시의 거리를 채우는 작은 블록 */
     c.sectors.forEach(function (s) {
-      for (var pk = 0; pk < 3; pk++) {
-        var pa = s.mid + (pk - 1) * s.width * 0.26;
+      for (var pk = 0; pk < 2; pk++) {
+        var pa = s.mid + (pk - 0.5) * s.width * 0.30;
         var pr = R - 3.4;
-        var hh = 0.55 + ((pk * 7 + s.index * 3) % 5) * 0.22;
-        var bw = 1.1 + ((pk + s.index) % 3) * 0.22;
+        var hh = 0.45 + ((pk * 7 + s.index * 3) % 5) * 0.18;
+        var bw = 0.85 + ((pk + s.index) % 3) * 0.18;
         var blkMat = new THREE.MeshBasicMaterial({
           color: new THREE.Color(s.d.color).lerp(whiteC(), 0.42)
         });
@@ -5196,6 +5198,12 @@ const GNS = (function () {
     foundTop.visible = false;
     g.add(foundTop);
 
+    var antMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(TH.goldHi), transparent: true, opacity: 0.8 });
+    var ant = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.0, 4), antMat);
+    ant.position.y = u.curH + 1.0;
+    g.add(ant);
+    u.ant = ant;
+
     var beacon = new THREE.Sprite(new THREE.SpriteMaterial({
       map: GLOW, color: new THREE.Color(TH.goldHi), transparent: true, opacity: 0.95,
       blending: THREE.AdditiveBlending, depthWrite: false
@@ -5318,8 +5326,8 @@ const GNS = (function () {
   (function buildBridges() {
     for (var i = 0; i < TIERS.length - 1; i++) {
       var a = CITY[TIERS[i].id], b = CITY[TIERS[i + 1].id];
-      var A = new THREE.Vector3(a.px, a.py + 1.0, a.pz);
-      var B = new THREE.Vector3(b.px, b.py + 1.0, b.pz);
+      var A = new THREE.Vector3(a.px, a.py - 0.8, a.pz);
+      var B = new THREE.Vector3(b.px, b.py - 0.8, b.pz);
       var dir = B.clone().sub(A).normalize();
       var start = A.clone().addScaledVector(dir, a.R * 0.84);
       var end = B.clone().addScaledVector(dir, -b.R * 0.84);
@@ -5331,7 +5339,7 @@ const GNS = (function () {
       var body = new THREE.Mesh(new THREE.TubeGeometry(curve, 48, 0.42, 8, false), bridgeMat);
       skyRoot.add(body);
       var glowMat = new THREE.MeshBasicMaterial({
-        color: new THREE.Color(TH.roadGlow), transparent: true, opacity: 0.34,
+        color: new THREE.Color(TH.roadGlow), transparent: true, opacity: 0.24,
         blending: THREE.AdditiveBlending, depthWrite: false
       });
       var glow = new THREE.Mesh(new THREE.TubeGeometry(curve, 48, 0.60, 8, false), glowMat);
