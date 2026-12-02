@@ -4872,8 +4872,8 @@ const GNS = (function () {
         u.ang = ang; u.rad = rad; u.row = row; u.col = col;
         u.sector = g.d.id;
         u.wScale = 0.92 + ((u.index * 3) % 4) * 0.06;
-        u.hBase = 3.5 + ((u.index * 7) % 5) * 0.55;
-        u.hMaster = 9.2 + ((u.index * 5) % 3) * 0.7;
+        u.hBase = 4.4 + ((u.index * 7) % 5) * 0.58;
+        u.hMaster = 10.6 + ((u.index * 5) % 3) * 0.7;
         u.curH = u.hBase; u.hTarget = u.hBase;
         u.rise = 0; u.curRise = 0; u.bob = 0;
         u.kind = 'mid'; u.dimmed = false;
@@ -5083,14 +5083,13 @@ const GNS = (function () {
 
     /* 채움 건물 — 단원 타워 사이를 메우는 낮은 빌딩 (도시 밀도) */
     c.sectors.forEach(function (s) {
-      for (var fk = 0; fk < 4; fk++) {
-        var fa = s.start + s.width * (0.16 + 0.23 * fk);
-        var fr2 = R * (0.60 + (fk % 2) * 0.17);
-        var fh = 0.7 + ((fk * 5 + s.index * 3) % 4) * 0.38;
-        var fw = 0.62 + ((fk + s.index) % 3) * 0.16;
+      for (var fk = 0; fk < 3; fk++) {
+        var fa = s.start + s.width * (0.2 + 0.3 * fk);
+        var fr2 = R * (0.78 + (fk % 2) * 0.075);
+        var fh = 0.35 + ((fk * 5 + s.index * 3) % 4) * 0.16;
+        var fw = 0.5 + ((fk + s.index) % 3) * 0.12;
         var fmat = new THREE.MeshBasicMaterial({
-          color: new THREE.Color(s.d.color).lerp(whiteC(), 0.30),
-          map: WINDOWTEX
+          color: new THREE.Color(s.d.color).lerp(new THREE.Color(TH.islandTop), 0.45)
         });
         var fb = new THREE.Mesh(new THREE.BoxGeometry(fw, fh, fw), fmat);
         fb.position.set(Math.cos(fa) * fr2, 0.84 + fh / 2, Math.sin(fa) * fr2);
