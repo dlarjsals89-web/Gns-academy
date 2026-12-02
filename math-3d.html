@@ -1885,7 +1885,7 @@ body[data-theme="clinic"] #bg-glow{
   display:flex;flex-direction:column;gap:.10em;align-items:stretch;
   padding:.30em .64em .36em;border-radius:.62em;
   background:var(--panel-2);border:1px solid var(--line-strong);
-  box-shadow:0 .55em 1.5em rgba(20,30,40,.26), inset 0 1px 0 rgba(255,255,255,.4);
+  
   color:var(--ink);white-space:nowrap;cursor:pointer;pointer-events:auto;
   transition:box-shadow .2s,border-color .2s;
 }
@@ -4996,14 +4996,7 @@ const GNS = (function () {
     under.rotation.x = Math.PI;
     under.position.y = -R * 0.25 - 0.55;
     g.add(under);
-    var underGlow = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: GLOW, color: new THREE.Color(TH.rim), transparent: true, opacity: 0.30,
-      blending: THREE.AdditiveBlending, depthWrite: false
-    }));
-    underGlow.scale.setScalar(R * 2.6);
-    underGlow.position.y = -1.2;
-    g.add(underGlow);
-    c.underGlow = underGlow;
+
     for (var k = 0; k < 8; k++) {
       var ang = Math.random() * Math.PI * 2;
       var rr = R * (0.12 + Math.random() * 0.34);
@@ -5148,14 +5141,7 @@ const GNS = (function () {
     c.landRing.rotation.x = -Math.PI / 2;
     c.landRing.position.y = 2.2;
     g.add(c.landRing);
-    var lmGlow = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: GLOW, color: new THREE.Color(TH.glass), transparent: true, opacity: 0.5,
-      blending: THREE.AdditiveBlending, depthWrite: false
-    }));
-    lmGlow.scale.setScalar(7.5);
-    lmGlow.position.y = 4.2;
-    g.add(lmGlow);
-    c.landGlow = lmGlow;
+
 
     /* 섬 아래로 스치는 구름 — 떠 있는 느낌 */
     for (var ci = 0; ci < 2; ci++) {
@@ -5446,7 +5432,7 @@ const GNS = (function () {
   (function buildClouds() {
     var i, n;
     /* 아래를 덮는 구름 바다 */
-    n = 22;
+    n = 14;
     for (i = 0; i < n; i++) {
       var s = new THREE.Sprite(new THREE.SpriteMaterial({
         map: CLOUDTEX, color: new THREE.Color(TH.cloud), transparent: true,
@@ -5460,7 +5446,7 @@ const GNS = (function () {
       clouds.push(s);
     }
     /* 섬 사이로 흐르는 얇은 구름 */
-    n = 24;
+    n = 16;
     for (i = 0; i < n; i++) {
       var c2 = new THREE.Sprite(new THREE.SpriteMaterial({
         map: CLOUDTEX, color: new THREE.Color(TH.cloud), transparent: true,
@@ -5474,7 +5460,7 @@ const GNS = (function () {
       clouds.push(c2);
     }
     /* 수평선 너머 구름 성벽 — 깊이감 */
-    n = 14;
+    n = 8;
     for (i = 0; i < n; i++) {
       var c3 = new THREE.Sprite(new THREE.SpriteMaterial({
         map: CLOUDTEX, color: new THREE.Color(TH.cloud), transparent: true,
@@ -5508,7 +5494,7 @@ const GNS = (function () {
     map: GLOW, color: new THREE.Color(TH.sunSpot), transparent: true, opacity: TH.sunOp,
     blending: THREE.AdditiveBlending, depthWrite: false
   }));
-  sunSprite.scale.setScalar(190);
+  sunSprite.scale.setScalar(110);
   sunSprite.position.set(-430, 22, -620);
   scene.add(sunSprite);
 
@@ -5973,7 +5959,7 @@ const GNS = (function () {
       c.mats.roadA.color.setHex(TH.roadGlow);
       c.mats.roadB.color.setHex(TH.roadGlow);
       if (dimF > 0) { c.mats.roadA.color.lerp(new THREE.Color(TH.fog), dimF); c.mats.roadB.color.lerp(new THREE.Color(TH.fog), dimF); }
-      c.landGlow.material.opacity = c.active ? 0.55 : 0.32;
+      
       c.mats.landmark.color.setHex(TH.glass);
       if (dimF > 0) c.mats.landmark.color.lerp(new THREE.Color(TH.fog), dimF);
       var topC = new THREE.Color(TH.islandTop); if (dimF > 0) topC.lerp(new THREE.Color(TH.fog), dimF * 0.8);
@@ -8666,7 +8652,8 @@ const GNS = (function () {
         el.style.fontSize = fpx.toFixed(2) + 'px';
       }
       var far = kc < 3.2 && !c.active;
-      el.style.opacity = far ? '0' : (c.active || viewMode === 'region' ? '1' : '.55');
+      el.style.opacity = (c.active || viewMode === 'region' ? '1' : '.55');
+      c.regLabelObj.visible = !far;
     }
   }
 
