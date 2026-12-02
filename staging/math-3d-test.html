@@ -4796,7 +4796,7 @@ const GNS = (function () {
     return { obj: o, el: el };
   }
 
-  function buildGate(city, g, side, x, z) {
+  function buildGate(city, g, side, x, z, row) {
     var u = byId[g.id];
     var grp = new THREE.Group();
     grp.position.set(x, TILE_BASE - 0.05, z);
@@ -4831,7 +4831,7 @@ const GNS = (function () {
       '<span class="gt-m"></span>' +
       '<button type="button" class="gt-go" title="' + esc(TIER[u.tier].label) + ' 도시로 들어가기">↗</button>';
     var card = new THREE.CSS2DObject(el);
-    card.position.set(0, 1.55, 0);
+    card.position.set(0, 1.55 + (row ? 1.25 : 0), 0);
     grp.add(card);
 
     el.addEventListener('pointerenter', function () { state.hoverGate = g.id; refreshVisuals(); });
@@ -4976,7 +4976,7 @@ const GNS = (function () {
         var inRow = Math.min(plan.per, list.length - r * plan.per);
         var x = (col - (inRow - 1) / 2) * LAY.gatePitch;
         var z = baseZ + (r === 0 ? 0 : (side === 'in' ? -rowOff : rowOff));
-        buildGate(c, g, side, x, z);
+        buildGate(c, g, side, x, z, r);
       });
       return plan;
     }
