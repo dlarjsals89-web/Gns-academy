@@ -5008,7 +5008,7 @@ const GNS = (function () {
 
     /* 테두리 빛 · 순환 도로 */
     c.mats.rim = tmat('rim', 1);
-    var rim = new THREE.Mesh(new THREE.TorusGeometry(R - 0.08, 0.26, 8, 80), c.mats.rim);
+    var rim = new THREE.Mesh(new THREE.TorusGeometry(R - 0.08, 0.17, 8, 80), c.mats.rim);
     rim.rotation.x = -Math.PI / 2;
     rim.position.y = 0.82;
     g.add(rim);
@@ -5055,6 +5055,28 @@ const GNS = (function () {
         new THREE.LineBasicMaterial({ color: new THREE.Color(s.d.color), transparent: true, opacity: 0.55 })
       );
       g.add(gapLine);
+    });
+
+    /* 구역 저층 건물 — 도시의 거리를 채우는 작은 블록 */
+    c.sectors.forEach(function (s) {
+      for (var pk = 0; pk < 3; pk++) {
+        var pa = s.mid + (pk - 1) * s.width * 0.26;
+        var pr = R - 3.4;
+        var hh = 0.55 + ((pk * 7 + s.index * 3) % 5) * 0.22;
+        var bw = 1.1 + ((pk + s.index) % 3) * 0.22;
+        var blkMat = new THREE.MeshBasicMaterial({
+          color: new THREE.Color(s.d.color).lerp(whiteC(), 0.42)
+        });
+        var blk = new THREE.Mesh(new THREE.BoxGeometry(bw, hh, bw), blkMat);
+        blk.position.set(Math.cos(pa) * pr, 0.84 + hh / 2, Math.sin(pa) * pr);
+        blk.rotation.y = -pa;
+        g.add(blk);
+        var capM = new THREE.MeshBasicMaterial({ color: new THREE.Color(TH.roadGlow) });
+        var cap = new THREE.Mesh(new THREE.BoxGeometry(bw * 0.72, 0.06, bw * 0.72), capM);
+        cap.position.set(blk.position.x, 0.84 + hh + 0.03, blk.position.z);
+        cap.rotation.y = -pa;
+        g.add(cap);
+      }
     });
 
     /* 영역 이름 — 섬 가장자리의 작은 명판 */
@@ -5320,7 +5342,8 @@ const GNS = (function () {
       }));
       pulse.scale.setScalar(3.4);
       skyRoot.add(pulse);
-      BRIDGES.push({ curve: curve, pulse: pulse, glowMat: glowMat, speed: 0.045 + Math.random() * 0.02 });
+      BRIDGES.push({ curve: curve, pulse: pulse, glowMat: glowMat, body: body, glow: glow,
+                     a: a.id, b: b.id, speed: 0.045 + Math.random() * 0.02 });
     }
   })();
 
@@ -5720,6 +5743,10 @@ const GNS = (function () {
     scene.fog.near = viewMode === 'city' ? TH.fogNear * 0.20 : TH.fogNear;
     scene.fog.far = viewMode === 'city' ? TH.fogFar * 0.19 : TH.fogFar;
 
+    BRIDGES.forEach(function (b) {
+      var on = viewMode === 'region' || b.a === state.tier || b.b === state.tier;
+      b.body.visible = on; b.glow.visible = on; b.pulse.visible = on;
+    });
     document.body.classList.toggle('in-city', viewMode === 'city');
     if (viewbarEl) viewbarEl.classList.toggle('city', viewMode === 'city');
     if (vbNow) vbNow.textContent = city ? (city.tier.label + ' 도시') : '전체 하늘 리전';
