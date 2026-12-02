@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>GNS 영어수학 · 3D 수학 보드게임 여정 맵 (2022 개정)</title>
+<title>GNS 영어수학 · 3D 하늘 도시 수학 여정 맵 (2022 개정)</title>
 <meta name="description" content="2022 개정 수학 전 단원(초4~고3) 98개를 크림색 상담 테이블 위 원목 보드게임 판으로 본 학원 상담용 프레젠테이션. 초4 START에서 5개 라인이 갈라져 수능 완주 FINISH 트로피로 모이고, 라인을 누르면 그 길의 타일이 나무 디딤판 계단으로 솟아오르며, 학생을 등록하면 지금 타일 위에 금빛 역삼각형이 회전합니다. 학생별 진도는 이 PC 브라우저에만 저장됩니다.">
 <style>
 /* ===== GNS 영어수학 · 3D 수학 차트 서랍장 ===== */
@@ -1847,6 +1847,142 @@ body.in-city .progress-flag{bottom:auto;top:120px;left:286px;right:auto;transfor
 @media (max-width:1180px){body.in-city .progress-flag{display:none}}
 @media (max-width:900px){body.in-city .progress-flag{display:none}}
 
+
+/* =====================================================================
+   하늘 도시 개편 — 3D 섬 이름 · 타워 명판 · 빛의 화살표 꼬리표
+   (CSS2DRenderer 가 translate(-50%,-50%) 를 넣으므로 transform 은 쓰지 않는다)
+   ===================================================================== */
+body[data-theme="wood"] #bg-glow{
+  background:
+    radial-gradient(1000px 620px at 76% 30%, rgba(255,214,150,.85), transparent 62%),
+    radial-gradient(760px 520px at 20% 8%, rgba(255,241,214,.85), transparent 66%),
+    linear-gradient(180deg,#FDF0D8 0%,#F9DFB9 40%,#EBD9C0 70%,#CFE4E4 100%);
+}
+body[data-theme="dark"] #bg-glow{
+  background:
+    radial-gradient(1200px 820px at 18% -12%, rgba(52,86,180,.42), transparent 62%),
+    radial-gradient(940px 700px at 84% 8%, rgba(126,72,224,.28), transparent 64%),
+    linear-gradient(180deg,#050A15 0%,#071324 46%,#0A1A2C 100%);
+}
+body[data-theme="clinic"] #bg-glow{
+  background:
+    radial-gradient(920px 620px at 16% -8%, rgba(255,255,255,.95), transparent 62%),
+    radial-gradient(920px 620px at 88% 8%, rgba(168,240,232,.55), transparent 64%),
+    linear-gradient(180deg,#FAFFFE 0%,#EAF8F6 52%,#DCEFEC 100%);
+}
+
+/* 상단 — 부제가 한 글자만 떨어지지 않게, 패널이 토글을 덮지 않게 */
+.brand-txt p{max-width:660px;text-wrap:balance}
+.detail,.tier-panel{top:118px;max-height:calc(100vh - 214px)}
+@media (min-width:1400px){
+  .top-right{gap:8px}
+  .top-right .seg button{padding:8px 10px;font-size:12px}
+  .top-right .switch-wrap{padding:7px 10px}
+}
+
+/* 섬 이름 카드 */
+.isl-card{
+  display:flex;flex-direction:column;gap:.10em;align-items:stretch;
+  padding:.30em .64em .36em;border-radius:.62em;
+  background:var(--panel-2);border:1px solid var(--line-strong);
+  box-shadow:0 .55em 1.5em rgba(20,30,40,.26), inset 0 1px 0 rgba(255,255,255,.4);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  color:var(--ink);white-space:nowrap;cursor:pointer;pointer-events:auto;
+  transition:box-shadow .2s,border-color .2s;
+}
+.isl-card .ic-top{display:flex;align-items:baseline;gap:.45em}
+.isl-card .ic-top b{font-weight:850;letter-spacing:-.03em;font-size:1.15em;line-height:1.05}
+.isl-card .ic-top em{font-style:normal;font-size:.64em;font-weight:700;color:var(--ink-faint)}
+.isl-card .ic-meta{display:flex;align-items:center;gap:.4em;font-size:.60em;color:var(--ink-faint);font-weight:600;min-width:0}
+.isl-card .ic-meta .ic-line{flex:1;min-width:5em;overflow:hidden;text-overflow:ellipsis}
+.isl-card .ic-pct{font-style:normal;font-weight:850;color:var(--accent);font-variant-numeric:tabular-nums}
+.isl-card .ic-bar{display:block;height:.16em;border-radius:1em;background:var(--card-line);overflow:hidden}
+.isl-card .ic-bar i{display:block;height:100%;width:0;border-radius:1em;
+  background:linear-gradient(90deg,var(--accent),var(--gold));transition:width .5s}
+.isl-card.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 .7em 2em rgba(0,168,181,.32)}
+.isl-card.hot{box-shadow:0 0 0 1px rgba(255,255,255,.7),0 .8em 2.2em rgba(0,0,0,.3)}
+.isl-card.out{border-color:rgba(192,132,252,.55)}
+.isl-card.start .ic-top b::before{content:'START · ';font-size:.62em;color:var(--gold);letter-spacing:0}
+.isl-card.all-done .ic-bar i{background:#34D399}
+.isl-card.dim{opacity:.55}
+
+/* 타워 이름 명판 */
+.tl-card.tw{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;
+  padding:.20em .46em .24em;border-radius:.46em;
+  background:rgba(255,252,246,.90);border:1px solid rgba(90,70,45,.22);
+  border-left:.20em solid var(--dc,#C9A26E);
+  box-shadow:0 .34em .9em rgba(20,30,40,.20);
+  color:#2E2316;font-weight:800;letter-spacing:-.03em;line-height:1.16;
+  text-shadow:none;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  white-space:normal;text-align:center;cursor:pointer;pointer-events:auto;
+  overflow:visible;transition:box-shadow .18s,border-color .18s;
+}
+body[data-theme="dark"] .tl-card.tw{background:rgba(13,22,34,.84);color:#EAF4FF;border-color:rgba(120,200,230,.32);border-left-color:var(--dc,#5AC8E8)}
+body[data-theme="clinic"] .tl-card.tw{background:rgba(255,255,255,.94);color:#12333A}
+.tl-card.tw .tl-t{display:block;max-width:100%;word-break:keep-all;overflow-wrap:anywhere}
+.tl-card.tw .tl-g{display:none;width:100%;height:.18em;gap:.07em;margin-top:.12em}
+.tl-card.tw.with-cq .tl-g{display:flex}
+.tl-card.tw .tl-cq{display:none;position:absolute;right:-.42em;top:-.5em;font-size:.78em}
+.tl-card.tw.cq3 .tl-cq{display:block}
+.tl-card.tw.hide{display:none !important}
+.tl-card.tw.sel{border-color:#FFB020;border-left-color:#FFB020;
+  box-shadow:0 0 0 .10em rgba(255,176,32,.85),0 0 1.3em rgba(255,176,32,.55)}
+.tl-card.tw.hot{box-shadow:0 0 0 .10em rgba(255,255,255,.85),0 0 1.1em rgba(255,255,255,.65)}
+.tl-card.tw.pre{border-color:#2BE8D0;border-left-color:#2BE8D0;box-shadow:0 0 .9em rgba(43,232,208,.45)}
+.tl-card.tw.gap{border-color:#FF9A3C;border-left-color:#FF9A3C;box-shadow:0 0 .9em rgba(255,154,60,.55)}
+.tl-card.tw.dim{opacity:.26}
+
+/* 먼 도시로 이어지는 빛 화살표 꼬리표 */
+.arc-tag{
+  display:flex;align-items:center;gap:.42em;padding:.26em .62em;border-radius:2em;
+  background:rgba(8,16,24,.80);border:1px solid rgba(120,220,255,.55);
+  color:#EAF9FF;font-size:12px;font-weight:700;white-space:nowrap;
+  box-shadow:0 6px 20px rgba(0,0,0,.32);backdrop-filter:blur(6px);
+  pointer-events:none;
+}
+.arc-tag i{width:.55em;height:.55em;border-radius:50%;flex:0 0 auto;box-shadow:0 0 8px currentColor}
+.arc-tag b{font-weight:800;letter-spacing:-.02em}
+.arc-tag span{font-size:.80em;font-weight:600;color:#9DD7E8;letter-spacing:0}
+.arc-tag.post{border-color:rgba(255,201,77,.72)}
+.arc-tag.post span{color:#F3D69B}
+.arc-tag.pre.gap{border-color:rgba(255,154,60,.85);background:rgba(38,16,4,.82)}
+.arc-tag.pre.gap span{color:#FFC08A}
+
+/* 섬 가장자리 관문 명판 */
+.gate-chip{
+  display:flex;flex-direction:column;gap:0;align-items:flex-start;
+  padding:2px 7px;border-radius:8px;background:rgba(255,250,240,.88);
+  border:1px solid rgba(200,150,70,.55);color:#4A3620;cursor:pointer;pointer-events:auto;
+  white-space:nowrap;box-shadow:0 4px 12px rgba(60,40,10,.18);font-size:9.5px;line-height:1.25;
+}
+.gate-chip b{font-size:10px;font-weight:800;letter-spacing:-.02em}
+.gate-chip span{font-size:8px;font-weight:600;color:#8A6A3C}
+.gate-chip.hot{border-color:#FFC94D;box-shadow:0 0 12px rgba(255,201,77,.65)}
+.gate-chip.done span{color:#1E9E6A}
+.gate-chip.gap{border-color:#FF9A3C;background:rgba(255,240,228,.92)}
+body[data-theme="dark"] .gate-chip{background:rgba(10,18,28,.85);color:#EAF4FF;border-color:rgba(255,201,77,.45)}
+body[data-theme="dark"] .gate-chip span{color:#9FB6C8}
+
+/* 2028 수능 완주 아치 명판 */
+.arch-tag{
+  display:flex;flex-direction:column;align-items:center;gap:1px;
+  padding:5px 13px;border-radius:10px;
+  background:linear-gradient(160deg,rgba(64,42,10,.92),rgba(28,18,6,.92));
+  border:1px solid rgba(255,201,77,.78);color:#FFE7B0;
+  font-size:12px;font-weight:800;white-space:nowrap;
+  box-shadow:0 8px 26px rgba(0,0,0,.38),0 0 22px rgba(255,201,77,.22);
+}
+.arch-tag span{font-size:9px;font-weight:600;color:#E9C98D;letter-spacing:0}
+
+@media (max-width:900px){
+  .tl-card.tw{padding:.16em .36em .18em}
+  .arc-tag{font-size:10px;padding:.2em .5em}
+  .gate-chip{font-size:8.5px;padding:1px 5px}
+  .arch-tag{font-size:10px;padding:4px 9px}
+  .arch-tag span{font-size:8px}
+}
+
 </style>
 </head>
 <body data-theme="wood">
@@ -1860,15 +1996,15 @@ body.in-city .progress-flag{bottom:auto;top:120px;left:286px;right:auto;transfor
   <button type="button" class="vb-back" id="vb-region" title="12개 학년 리전 지도로 (키보드 ← 로도 이동)"><span>🗺</span> 전체 리전</button>
   <span class="vb-sep">›</span>
   <b class="vb-now" id="vb-now">전체 리전</b>
-  <span class="vb-hint" id="vb-hint">12개 학년 도시 · 도시를 누르면 그 학년 전용 보드로</span>
+  <span class="vb-hint" id="vb-hint">12개 학년 하늘 도시 · 섬을 누르면 그 학년 도시로 들어갑니다</span>
 </div>
 
 <header class="topbar">
   <div class="brand">
     <div class="brand-mark">GNS</div>
     <div class="brand-txt">
-      <h1>GNS 영어수학 <span>· 3D 수학 보드게임 여정 맵</span></h1>
-      <p>2022 개정 98단원 · 초4 → 수능, 12개 학년 도시가 길로 이어진 리전 · 도시를 누르면 그 학년 전용 3D 보드 · 진도는 이 PC에만 저장</p>
+      <h1>GNS 영어수학 <span>· 3D 하늘 도시 수학 여정 맵</span></h1>
+      <p>2022 개정 98단원 · 초4 → 수능, 12개 학년이 구름 위 하늘 도시로 이어집니다 · 섬을 누르면 그 학년 도시로 · 진도는 이 PC에만 저장</p>
     </div>
   </div>
 
@@ -1911,14 +2047,14 @@ body.in-city .progress-flag{bottom:auto;top:120px;left:286px;right:auto;transfor
 
     <!-- 색감(테마) 3종 -->
     <div class="seg theme-seg" role="group" aria-label="색감 선택">
-      <button data-theme="wood" class="on" title="웜 우드 보드게임 — 크림 상담 테이블 위 원목 판과 색 타일 (단축키 3)">
-        <em class="segico">🪵</em><span>웜 우드</span>
+      <button data-theme="wood" class="on" title="노을 하늘 — 금빛 구름 위 하늘 도시 (단축키 3)">
+        <em class="segico">🌅</em><span>노을 하늘</span>
       </button>
-      <button data-theme="dark" title="딥 스튜디오 — 어두운 펠트 위 흑호두 보드, 남은 타일이 빛난다 (단축키 1)">
-        <em class="segico">🌌</em><span>딥 스튜디오</span>
+      <button data-theme="dark" title="별밤 하늘 — 밤의 천공 위 네온 도시 (단축키 1)">
+        <em class="segico">🌌</em><span>별밤 하늘</span>
       </button>
-      <button data-theme="clinic" title="클린 클리닉 — 화이트·민트 상담 보드 (단축키 2)">
-        <em class="segico">🩺</em><span>클린 클리닉</span>
+      <button data-theme="clinic" title="맑은 하늘 — 아침 안개 위 화이트 시티 (단축키 2)">
+        <em class="segico">🌤</em><span>맑은 하늘</span>
       </button>
     </div>
 
@@ -2064,16 +2200,16 @@ body.in-city .progress-flag{bottom:auto;top:120px;left:286px;right:auto;transfor
     </div>
     <div class="caption idle">
       <span class="step-no">READY</span>
-      <span class="step-txt">코스를 선택하면 그 길의 타일이 나무 계단으로 솟아오르고, 지금 단원 위에 금빛 역삼각형이 섭니다.</span>
+      <span class="step-txt">코스를 선택하면 그 길의 타워가 빛나며 솟아오르고, 지금 단원 위에 금빛 역삼각형이 섭니다.</span>
     </div>
   </div>
 </footer>
 
 <div class="hint">
-  <span><kbd>←</kbd><kbd>→</kbd> 리전 ⇄ 학년 도시 넘김 · 도시를 눌러 들어가기 · 드래그 회전 · 휠 확대<br><kbd>A</kbd> 전체 리전 · <kbd>P</kbd> 진도 · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 색감</span>
+  <span><kbd>←</kbd><kbd>→</kbd> 리전 ⇄ 학년 도시 넘김 · 섬을 눌러 들어가기 · 타워를 누르면 먼 단원과 화살표로 이어집니다<br><kbd>A</kbd> 전체 리전 · <kbd>P</kbd> 진도 · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 색감</span>
 </div>
 
-<div class="credit">GNS 영어수학 · 2022 개정 수학과 교육과정을 단원 단위로 재구성한 상담용 리전 · 도시 3D 보드<br>수능 범위: 교육부 2028 대입개편 · 평가원 2028 수능 예시문항(2025.4)<br>학생 진도는 이 PC 브라우저에만 저장됩니다</div>
+<div class="credit">GNS 영어수학 · 2022 개정 수학과 교육과정을 단원 단위로 재구성한 상담용 하늘 도시 3D 보드<br>수능 범위: 교육부 2028 대입개편 · 평가원 2028 수능 예시문항(2025.4)<br>학생 진도는 이 PC 브라우저에만 저장됩니다</div>
 
 <div class="tip" id="tip"></div>
 
@@ -4451,7 +4587,7 @@ const GNS = (function () {
   var labelHost = document.getElementById('labels');
   var renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     if (!renderer.getContext()) throw new Error('no webgl context');
   } catch (e) {
     showNoWebGL();
@@ -4463,21 +4599,21 @@ const GNS = (function () {
   stage.appendChild(renderer.domElement);
 
   var scene = new THREE.Scene();
-  /* near/far 를 좁게 잡아 깊이 버퍼 정밀도를 확보한다 (판이 깜박이는 z-fighting 방지).
-     보드는 지름 80 안쪽, 카메라는 최대 330 까지만 물러난다. */
-  var camera = new THREE.PerspectiveCamera(30, window.innerWidth / window.innerHeight, 2.0, 1600);
-  camera.position.set(0, 60, 120);
+  /* 하늘 도시는 깊이가 멀다 — near/far 를 넓게 잡고 안개로 원경을 지운다 */
+  var camera = new THREE.PerspectiveCamera(32, window.innerWidth / window.innerHeight, 1.0, 4200);
+  camera.position.set(0, 70, 280);
 
   var controls = new THREE.OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.075;
-  controls.rotateSpeed = 0.66;
-  controls.zoomSpeed = 0.85;
-  controls.panSpeed = 0.7;
-  controls.minDistance = 8;
-  controls.maxDistance = 760;
+  controls.rotateSpeed = 0.52;
+  controls.zoomSpeed = 0.82;
+  controls.panSpeed = 0.62;
+  controls.minDistance = 12;
+  controls.maxDistance = 1200;
   controls.screenSpacePanning = true;
-  controls.maxPolarAngle = Math.PI * 0.495;
+  controls.minPolarAngle = 0.10;
+  controls.maxPolarAngle = Math.PI * 0.492;
 
   var labelRenderer = new THREE.CSS2DRenderer();
   labelRenderer.setSize(window.innerWidth, window.innerHeight);
@@ -4487,42 +4623,97 @@ const GNS = (function () {
   labelRenderer.domElement.style.pointerEvents = 'none';
   labelHost.appendChild(labelRenderer.domElement);
 
+  scene.fog = new THREE.Fog(0xF4D9B1, 260, 1700);
+
+  var hemi = new THREE.HemisphereLight(0xFFF3DE, 0x8A6A4C, 0.95);
+  scene.add(hemi);
+  var sunLight = new THREE.DirectionalLight(0xFFD9A0, 1.05);
+  sunLight.position.set(-160, 210, 120);
+  scene.add(sunLight);
+  var rimLight = new THREE.DirectionalLight(0x9FE6E0, 0.45);
+  rimLight.position.set(180, 80, -220);
+  scene.add(rimLight);
+
+  /* ---------------------------------------------------------- textures */
   function glowTexture() {
     var s = 128, c = document.createElement('canvas');
     c.width = c.height = s;
     var ctx = c.getContext('2d');
     var g = ctx.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
     g.addColorStop(0, 'rgba(255,255,255,1)');
-    g.addColorStop(0.18, 'rgba(255,255,255,.62)');
-    g.addColorStop(0.42, 'rgba(255,255,255,.18)');
-    g.addColorStop(0.72, 'rgba(255,255,255,.04)');
+    g.addColorStop(0.16, 'rgba(255,255,255,.66)');
+    g.addColorStop(0.40, 'rgba(255,255,255,.20)');
+    g.addColorStop(0.72, 'rgba(255,255,255,.05)');
     g.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = g; ctx.fillRect(0, 0, s, s);
-    var t = new THREE.CanvasTexture(c);
-    t.needsUpdate = true;
+    var t = new THREE.CanvasTexture(c); t.needsUpdate = true;
     return t;
   }
   var GLOW = glowTexture();
 
-  /* 타일 후광 — 가운데는 비고 테두리만 빛나는 링 (이름이 묻히지 않게) */
   function ringTexture() {
     var s = 128, c = document.createElement('canvas');
     c.width = c.height = s;
     var ctx = c.getContext('2d');
     var g = ctx.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
     g.addColorStop(0, 'rgba(255,255,255,0)');
-    g.addColorStop(0.34, 'rgba(255,255,255,0.05)');
-    g.addColorStop(0.52, 'rgba(255,255,255,0.42)');
-    g.addColorStop(0.66, 'rgba(255,255,255,0.30)');
-    g.addColorStop(0.82, 'rgba(255,255,255,0.08)');
+    g.addColorStop(0.30, 'rgba(255,255,255,0.04)');
+    g.addColorStop(0.46, 'rgba(255,255,255,0.50)');
+    g.addColorStop(0.62, 'rgba(255,255,255,0.34)');
+    g.addColorStop(0.80, 'rgba(255,255,255,0.08)');
     g.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = g; ctx.fillRect(0, 0, s, s);
-    var t = new THREE.CanvasTexture(c);
-    t.needsUpdate = true;
+    var t = new THREE.CanvasTexture(c); t.needsUpdate = true;
     return t;
   }
   var RING = ringTexture();
 
+  /* 구름 — 부드러운 덩어리 여러 개를 겹쳐 그린 스프라이트 */
+  function cloudTexture() {
+    var s = 256, c = document.createElement('canvas');
+    c.width = c.height = s;
+    var ctx = c.getContext('2d');
+    for (var i = 0; i < 26; i++) {
+      var bx = s * (0.18 + Math.random() * 0.64);
+      var by = s * (0.36 + Math.random() * 0.34);
+      var br = s * (0.10 + Math.random() * 0.20);
+      var g = ctx.createRadialGradient(bx, by, 0, bx, by, br);
+      var a = 0.14 + Math.random() * 0.16;
+      g.addColorStop(0, 'rgba(255,255,255,' + a.toFixed(3) + ')');
+      g.addColorStop(0.55, 'rgba(255,255,255,' + (a * 0.55).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill();
+    }
+    var t = new THREE.CanvasTexture(c); t.needsUpdate = true;
+    return t;
+  }
+  var CLOUDTEX = cloudTexture();
+
+  /* 타워 유리창 — 어두운 몸체에 불 켜진 창 */
+  function windowTexture() {
+    var w = 64, h = 128, c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    var ctx = c.getContext('2d');
+    ctx.fillStyle = '#2b2b2b'; ctx.fillRect(0, 0, w, h);
+    for (var y = 6; y < h - 6; y += 9) {
+      for (var x = 5; x < w - 5; x += 11) {
+        var lit = Math.random();
+        if (lit < 0.30) continue;
+        var b = 150 + Math.floor(Math.random() * 105);
+        ctx.fillStyle = 'rgba(' + b + ',' + Math.min(255, b + 8) + ',' + Math.min(255, b + 20) + ',1)';
+        ctx.fillRect(x, y, 5, 4);
+      }
+    }
+    var t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(2, 3);
+    t.needsUpdate = true;
+    return t;
+  }
+  var WINDOWTEX = windowTexture();
+
+  /* ------------------------------------------------------------- state */
   var state = {
     theme: 'wood',
     selected: null, chain: null, hover: null,
@@ -4530,161 +4721,156 @@ const GNS = (function () {
     tier: 'all', withLinks: false,
     domain: 'all',
     story: null, storySet: null, step: 0, presenting: false,
-    camYaw: 0.06, camPitch: 0.86, riseOn: false,
+    camYaw: 0.02, camPitch: 0.30, riseOn: false,
     prereqSet: null, gapSet: null, prereqInfo: null, prereqHidden: false, prereqOpen: false,
     view: 'region', gateFocus: null, hoverCity: null, hoverGate: null
   };
 
   /* ================================================================
-     색감 3종 — 3D 팔레트 (보드게임 판)
+     색감 3종 — 하늘 도시 팔레트
+     · 노을 하늘(wood) : 금빛 저녁, 구름 바다, 청록 유리
+     · 별밤 하늘(dark) : 밤의 천공, 네온 시안
+     · 맑은 하늘(clinic) : 아침 안개, 화이트·민트
      ================================================================ */
   var THEMES = {
-    /* 웜 우드 — 크림 상담 테이블 위 원목 보드게임 (기본) */
     wood: {
-      page: '#F7F1E5',
-      table: 0xEFE3CC, tableEdge: 0xDCC9A8,
-      boardTop: 0xE0C598, boardBody: 0xBE9059, boardRim: 0xA27645,
-      groove: 0xC3A075, bandLine: 0xBE9867,
-      ribbon: 0xD3BE9C, ribbonEdge: 0xBCA47F,
-      path: 0x7E5327, pathHi: 0xF6E7C8, road: 0xB08A5C,
-      riserTop: 0xD9B37E, riserSide: 0xA87B4A, riserHi: 0xEFD4A8,
-      startTop: 0xE7CDA2, startBody: 0xB98B58,
-      gold: 0xE8B34C, goldDeep: 0xB7862A, goldHi: 0xF7DE9E,
-      tileLift: 0.34, tileGlow: 1.0, done: 0xB0ABA2, doneTop: 0xB8B3AA,
-      need: 0xFF3B5C, star: 0, dimMix: 0.62, dimColor: 0xEFE3CC,
-      ink: '#4A3620', shadow: 0x8C6A45
+      fog: 0xF4D9B1, fogNear: 300, fogFar: 1900,
+      hemiSky: 0xFFF3DE, hemiGround: 0x8A6A4C, hemiInt: 1.0,
+      sunColor: 0xFFD9A0, sunInt: 1.10, rimColor: 0x9FE6E0, rimInt: 0.45,
+      sunSpot: 0xFFC879, sunOp: 0.80,
+      islandTop: 0xF8EACD, islandSide: 0xCFAF80, rock: 0x8B6C4A, rim: 0xF2BB63,
+      plaza: 0xFFEFD2, road: 0xC9A26E, roadGlow: 0xFFCE84,
+      gold: 0xF2B94E, goldDeep: 0xB87A22, goldHi: 0xFFE6A8,
+      glass: 0x9FDCD6, glassEdge: 0x3FBDB4,
+      cloud: 0xFFF7EA, sea: 0xFFF1DC, bridge: 0x8E6E4B,
+      star: 0.0, dimMix: 0.62, dimColor: 0xE7D6B8,
+      need: 0xFF3B5C
     },
-    /* 딥 스튜디오 — 어두운 펠트 테이블 위 흑호두 보드 */
     dark: {
-      page: '#0B1220',
-      table: 0x0E1826, tableEdge: 0x08101A,
-      boardTop: 0x4B3826, boardBody: 0x2E2116, boardRim: 0x1B130C,
-      groove: 0x39291A, bandLine: 0x2A1D12,
-      ribbon: 0x3A2C1F, ribbonEdge: 0x2A1F15,
-      path: 0x1B1309, pathHi: 0xD9A94E, road: 0x332612,
-      riserTop: 0x53402B, riserSide: 0x33251A, riserHi: 0x6E5638,
-      startTop: 0x5A452C, startBody: 0x2E2116,
+      fog: 0x0B1626, fogNear: 340, fogFar: 2000,
+      hemiSky: 0x9FD8FF, hemiGround: 0x111C2E, hemiInt: 0.75,
+      sunColor: 0xBFE8FF, sunInt: 0.62, rimColor: 0x6C4BFF, rimInt: 0.55,
+      sunSpot: 0xC9ECFF, sunOp: 0.55,
+      islandTop: 0x203247, islandSide: 0x101D2C, rock: 0x0A1420, rim: 0x37E0E0,
+      plaza: 0x1B3346, road: 0x1E4A5C, roadGlow: 0x46F0FF,
       gold: 0xFFC94D, goldDeep: 0xC08A1E, goldHi: 0xFFE9A8,
-      tileLift: 0.4, tileGlow: 1.6, done: 0x5B626B, doneTop: 0x6A717A,
-      need: 0xFF3B5C, star: 0.34, dimMix: 0.72, dimColor: 0x0B1220,
-      ink: '#F3E8D6', shadow: 0x000000
+      glass: 0x7FE6FF, glassEdge: 0x46F0FF,
+      cloud: 0x2A3D55, sea: 0x0A1422, bridge: 0x14212F,
+      star: 1.0, dimMix: 0.55, dimColor: 0x0A1220,
+      need: 0xFF3B5C
     },
-    /* 클린 클리닉 — 화이트·민트 상담실의 밝은 보드 */
     clinic: {
-      page: '#F2FAF8',
-      table: 0xEAF4F1, tableEdge: 0xD5E7E2,
-      boardTop: 0xFFFFFF, boardBody: 0xDCEBE6, boardRim: 0xC3DAD4,
-      groove: 0xE1EFEB, bandLine: 0xD2E4DF,
-      ribbon: 0xE4F0ED, ribbonEdge: 0xCFE1DC,
-      path: 0x7FBDB4, pathHi: 0xFFFFFF, road: 0xC9E6E1,
-      riserTop: 0xF4FBF9, riserSide: 0xD3E5E0, riserHi: 0xFFFFFF,
-      startTop: 0xEFF8F5, startBody: 0xCFE2DC,
+      fog: 0xEAF8F6, fogNear: 300, fogFar: 1900,
+      hemiSky: 0xFFFFFF, hemiGround: 0xA9CFC8, hemiInt: 1.15,
+      sunColor: 0xFFFFFF, sunInt: 0.85, rimColor: 0x7FE7DA, rimInt: 0.5,
+      sunSpot: 0xFFFFFF, sunOp: 0.7,
+      islandTop: 0xFFFFFF, islandSide: 0xCBE6E1, rock: 0x9FC7BF, rim: 0x2EC8BC,
+      plaza: 0xF2FBF9, road: 0xDFF3EF, roadGlow: 0x2ED3C4,
       gold: 0xE0A03A, goldDeep: 0xB47B1E, goldHi: 0xF6DCA4,
-      tileLift: 0.26, tileGlow: 0.6, done: 0xC6CCCE, doneTop: 0xD2D8D9,
-      need: 0xFF3B5C, star: 0, dimMix: 0.7, dimColor: 0xEAF4F1,
-      ink: '#12333A', shadow: 0x8FB3AC
+      glass: 0x8FE3DC, glassEdge: 0x2ED3C4,
+      cloud: 0xFFFFFF, sea: 0xEEF9F7, bridge: 0xA9C6C0,
+      star: 0.0, dimMix: 0.72, dimColor: 0xE8F5F2,
+      need: 0xFF3B5C
     }
   };
   var TH = THEMES.wood;
 
+  var THEME_MATS = [];
+  function tmat(key, mul) {
+    var m = new THREE.MeshBasicMaterial({ color: new THREE.Color(TH[key]).multiplyScalar(mul == null ? 1 : mul) });
+    THEME_MATS.push({ m: m, key: key, mul: mul == null ? 1 : mul });
+    return m;
+  }
+  function tlmat(key, extra) {
+    var m = new THREE.MeshLambertMaterial(Object.assign({ color: TH[key] }, extra || {}));
+    THEME_MATS.push({ m: m, key: key, mul: 1 });
+    return m;
+  }
   function whiteC() { return new THREE.Color(0xFFFFFF); }
   function domainColor(u) {
     if (!u._col) u._col = new THREE.Color(DOM[u.domain].color);
     return u._col;
   }
-  function tileTopColor(u, st, showing) {
-    var base = domainColor(u);
-    if (!showing) return base.clone().lerp(whiteC(), 0.10);
-    if (st === 'done') return new THREE.Color(TH.doneTop);
-    if (st === 'active') return base.clone().lerp(whiteC(), 0.22).lerp(new THREE.Color(TH.gold), 0.10);
-    return base.clone().lerp(whiteC(), 0.10);
-  }
-  function tileBodyColor(u, fc, st, showing) {
-    if (showing && st === 'done') return new THREE.Color(TH.done).multiplyScalar(0.86);
-    return fc.clone().multiplyScalar(0.68).lerp(new THREE.Color(TH.boardRim), 0.12);
-  }
+  function mixC(a, b, t) { return a.clone().lerp(b, t); }
 
   /* ================================================================
-     🗺 리전(REGION) + 🏙 도시(CITY) — 심시티형 2단 3D 보드
-     ────────────────────────────────────────────────────────────────
-     · 리전(페이지 0) = 12개 학년 도시가 길로 이어붙은 지도.
-       도시마다 학년 이름 · 단원 수 · 진도 · 2028 수능 범위 경계가 보인다.
-     · 도시(페이지 1~12) = 그 학년만의 전용 3D 보드.
-       앞쪽 다리 = 🔗 이전 학년 필수 관문, 뒤쪽 다리 = 다음 학년 연결.
-     · 98단원의 이름·설명·선수/후수·수능 범위·2·3단계 정복·진도는 그대로.
+     ① 하늘 리전 배치 — 12개 학년 섬이 구름 위 하늘길을 따라
+        점점 멀리, 조금씩 높이 떠 있다.
      ================================================================ */
-  THEMES.wood.water = 0xC9DCD8; THEMES.wood.land = 0xE8DBC0; THEMES.wood.landEdge = 0xD2BE9A;
-  THEMES.wood.park = 0x9BC98D; THEMES.wood.wall = 0xE0A03A;
-  THEMES.dark.water = 0x081725; THEMES.dark.land = 0x22303A; THEMES.dark.landEdge = 0x16212A;
-  THEMES.dark.park = 0x2C5A4A; THEMES.dark.wall = 0xFFC94D;
-  THEMES.clinic.water = 0xD6ECEA; THEMES.clinic.land = 0xF3FAF8; THEMES.clinic.landEdge = 0xDCEBE7;
-  THEMES.clinic.park = 0xA9DCC4; THEMES.clinic.wall = 0xDB8A18;
-
-  var LAY = {
-    TW: 5.8, TD: 4.05, GAPZ: 1.45,
-    laneGap: 2.35, boardH: 1.05, rise: 0.72,
-    gateW: 4.6, gateD: 3.0, gatePitch: 9.0,
-    frontBridge: 11.6, backBridge: 11.6, rim: 3.0
-  };
-  var TILE_BASE = LAY.boardH + 0.14;
-  var Y = { deck: LAY.boardH, tileGap: 0.14, road: LAY.boardH + 0.04 };
-  var BOARD = { W: 0, D: 0, top: LAY.boardH, trophyY: 12.0 };
-
   var CITY = {}, CITY_IDS = TIERS.map(function (t) { return t.id; });
-  var cityRoot = new THREE.Group();
-  var regionRoot = new THREE.Group();
-  var cityTableG = new THREE.Group();
-  scene.add(cityTableG); scene.add(cityRoot); scene.add(regionRoot);
+  var regionPicks = [];
+  var skyRoot = new THREE.Group();
+  scene.add(skyRoot);
 
-  var MAT = { boardTop: [], boardBody: [], rim: [], groove: [], ribbon: [], track: [], pathHi: [], road: [],
-              startTop: [], startBody: [], riser: [], riserTop: [], gold: [], goldDeep: [],
-              lane: [], plaza: [], park: [], gate: [], bld: [], water: [], land: [], wall: [], tree: [] };
-  var THEME_MATS = [];
-  function themeMat(m, key) { THEME_MATS.push({ m: m, key: key }); return m; }
-  function paintMat(kind, color) {
-    var m = new THREE.MeshBasicMaterial({ color: color == null ? 0xffffff : color });
-    if (MAT[kind]) MAT[kind].push(m);
-    return m;
-  }
-  function tmat(kind, key) {
-    var m = new THREE.MeshBasicMaterial({ color: TH[key] });
-    if (MAT[kind]) MAT[kind].push(m);
-    themeMat(m, key);
-    return m;
-  }
+  var SKY = { minX: 0, maxX: 0, minZ: 0, maxZ: 0, minY: 0, maxY: 0 };
 
-  /* ------------------------------------------------------ geometry utils */
-  function roundedRect(w, d, r) {
-    var s = new THREE.Shape();
-    r = Math.min(r, Math.min(w, d) / 2);
-    var x = -w / 2, y = -d / 2;
-    s.moveTo(x + r, y);
-    s.lineTo(x + w - r, y);
-    s.quadraticCurveTo(x + w, y, x + w, y + r);
-    s.lineTo(x + w, y + d - r);
-    s.quadraticCurveTo(x + w, y + d, x + w - r, y + d);
-    s.lineTo(x + r, y + d);
-    s.quadraticCurveTo(x, y + d, x, y + d - r);
-    s.lineTo(x, y + r);
-    s.quadraticCurveTo(x, y, x + r, y);
-    return s;
-  }
-  function slabGeo(w, d, h, r, seg) {
-    var g = new THREE.ExtrudeGeometry(roundedRect(w, d, r), {
-      depth: h, bevelEnabled: false, curveSegments: seg || 3, steps: 1
+  TIERS.forEach(function (t, i) {
+    var n = byTier[t.id].length;
+    var R = 8.9 + Math.min(4.7, n * 0.36);
+    var f = i / (TIERS.length - 1);
+    var x = 46 * Math.sin(f * 4.15 - 0.30);
+    var z = 82 - f * 372;
+    var y = 2.2 + f * 15.0;
+    var c = {
+      id: t.id, tier: t, index: i, count: n, R: R,
+      px: x, py: y, pz: z,
+      towers: [], towersById: {}, picks: [], tags: [], gates: [],
+      mats: {}, group: null, active: false, cityView: false
+    };
+    CITY[t.id] = c;
+    SKY.minX = Math.min(SKY.minX, x - R); SKY.maxX = Math.max(SKY.maxX, x + R);
+    SKY.maxZ = Math.max(SKY.maxZ, z + R); SKY.minZ = Math.min(SKY.minZ, z - R);
+    SKY.maxY = Math.max(SKY.maxY, y + 16);
+  });
+
+  /* 섬 안 배치 — 영역(5색)별 부채꼴 구역, 그 안에 단원 타워 */
+  TIERS.forEach(function (t) {
+    var c = CITY[t.id], list = byTier[t.id], total = list.length;
+    var groups = [];
+    DOMAINS.forEach(function (d) {
+      var arr = list.filter(function (u) { return u.domain === d.id; });
+      if (arr.length) groups.push({ d: d, list: arr, n: arr.length });
     });
-    g.rotateX(-Math.PI / 2);
-    return g;
-  }
-  function slab(w, d, h, r, color, x, y, z, parent, kind) {
-    var m = new THREE.Mesh(slabGeo(w, d, h, r), paintMat(kind || null, color));
-    m.position.set(x, y, z);
-    (parent || cityRoot).add(m);
-    return m;
-  }
+    c.groups = groups;
+    var gap = groups.length > 1 ? 0.15 : 0;
+    var budget = Math.PI * 2 - gap * groups.length;
+    var acc = Math.PI / 2 - (budget * groups[0].n / total) / 2;
+    c.sectors = [];
+    groups.forEach(function (g, gi) {
+      var w = budget * g.n / total;
+      g.start = acc; g.width = w; g.mid = acc + w / 2; g.index = gi;
+      c.sectors.push(g);
+      acc += w + gap;
+      var rows = Math.ceil(g.n / 3);
+      g.list.forEach(function (u, j) {
+        var row = Math.floor(j / 3), col = j % 3;
+        var inRow = Math.min(3, g.n - row * 3);
+        var fr = inRow <= 1 ? 0 : (col / (inRow - 1) - 0.5);
+        var ang = g.mid + fr * w * 0.60;
+        var rad = 5.25 + row * 2.95;
+        u.city = t.id;
+        u.x = Math.cos(ang) * rad;
+        u.z = Math.sin(ang) * rad;
+        u.ang = ang; u.rad = rad; u.row = row; u.col = col;
+        u.sector = g.d.id;
+        u.wScale = 0.92 + ((u.index * 3) % 4) * 0.06;
+        u.hBase = 2.55 + ((u.index * 7) % 5) * 0.48;
+        u.hMaster = 7.4 + ((u.index * 5) % 3) * 0.55;
+        u.curH = u.hBase; u.hTarget = u.hBase;
+        u.rise = 0; u.curRise = 0; u.bob = 0;
+        u.kind = 'mid'; u.dimmed = false;
+      });
+    });
+    /* 관문 — 이전/다음 학년에서 이어지는 길 */
+    var prev = TIERS[c.index - 1], next = TIERS[c.index + 1];
+    c.angleIn = prev ? Math.atan2(CITY[prev.id].pz - c.pz, CITY[prev.id].px - c.px) : Math.PI / 2;
+    c.angleOut = next ? Math.atan2(CITY[next.id].pz - c.pz, CITY[next.id].px - c.px) : -Math.PI / 2;
+    c.gIn = gateInSet(t);
+    c.gOut = gateOutSet(t);
+  });
 
   /* ================================================================
-     ① 관문 계산 — 이 학년에 꼭 필요한 이전 학년 단원 / 다음 학년 연결
+     ② 관문 계산 — 이 학년에 꼭 필요한 이전 학년 단원 / 다음 학년 연결
      ================================================================ */
   function gateInSet(t) {
     var idx = t.index, dep = {};
@@ -4727,1023 +4913,16 @@ const GNS = (function () {
   }
 
   /* ================================================================
-     ② 도시 크기 계산 — 학년마다 단원 수·분포가 달라 도시 크기도 다르다
+     ③ 섬 · 도시 건설
      ================================================================ */
-  TIERS.forEach(function (t) {
-    var lanes = DOMAINS.map(function (d) {
-      return { d: d, list: byTier[t.id].filter(function (u) { return u.domain === d.id; }) };
-    }).filter(function (l) { return l.list.length; });
-    var rows = 1;
-    lanes.forEach(function (l) { rows = Math.max(rows, l.list.length); });
-    var deckW = lanes.length * LAY.TW + Math.max(0, lanes.length - 1) * LAY.laneGap;
-    var deckD = rows * LAY.TD + (rows - 1) * LAY.GAPZ;
-    var gIn = gateInSet(t), gOut = gateOutSet(t);
-    function perRow(n) { return n <= 3 ? Math.max(n, 1) : Math.ceil(n / 2); }
-    var gateRowW = Math.max(perRow(gIn.length), perRow(gOut.length), 1) * LAY.gatePitch - LAY.gatePitch * 0.28;
-    var W = Math.max(deckW + LAY.rim * 2, gateRowW + 9.0, 34);
-    var D = LAY.frontBridge + 1.4 + deckD + 1.4 + LAY.backBridge;
-    var deckFront = D / 2 - LAY.frontBridge;
-    var deckBack = deckFront - 1.4 - deckD;
-    var c = {
-      id: t.id, tier: t, lanes: lanes, rows: rows, deckW: deckW, deckD: deckD, W: W, D: D,
-      gIn: gIn, gOut: gOut,
-      deckFront: deckFront, deckBack: deckBack,
-      gateInZ: (D / 2 + deckFront) / 2,
-      gateOutZ: (deckBack - D / 2) / 2,
-      gates: [], blds: [], tags: [], picks: []
-    };
-    CITY[t.id] = c;
-
-    var pitch = LAY.TW + LAY.laneGap;
-    lanes.forEach(function (lane, li) {
-      lane.x = (li - (lanes.length - 1) / 2) * pitch;
-      lane.list.forEach(function (u, j) {
-        u.city = t.id;
-        u.x = lane.x;
-        u.z = deckFront - 1.15 - LAY.TD / 2 - j * (LAY.TD + LAY.GAPZ);
-        u.row = j;
-        u.col = li;
-      });
-    });
-  });
-
-  /* ================================================================
-     ③ 도시 건설 — 판 · 길 · 관문 · 타일
-     ================================================================ */
-  var G_TILE_BODY = slabGeo(LAY.TW - 0.10, LAY.TD - 0.10, 1.0, 0.62, 3);
-  var G_TILE_TOP = slabGeo(LAY.TW - 0.34, LAY.TD - 0.34, 1.0, 0.50, 3);
-  var G_TILE_FRAME = slabGeo(LAY.TW - 0.02, LAY.TD - 0.02, 1.0, 0.60, 3);
-  var G_RISER = slabGeo(LAY.TW + 0.42, LAY.TD + 0.46, 1.0, 0.5, 3);
-  var G_GATE_BODY = slabGeo(LAY.gateW - 0.08, LAY.gateD - 0.08, 1.0, 0.42, 3);
-  var G_GATE_TOP = slabGeo(LAY.gateW - 0.52, LAY.gateD - 0.52, 1.0, 0.30, 3);
-  var G_GATE_PICK = new THREE.BoxGeometry(LAY.gateW, 2.0, LAY.gateD);
-  var G_ARROW = (function () {
-    var s = new THREE.Shape();
-    s.moveTo(0, 0.62); s.lineTo(-0.72, -0.42); s.lineTo(0.72, -0.42); s.closePath();
-    var g = new THREE.ExtrudeGeometry(s, { depth: 0.07, bevelEnabled: false });
-    g.rotateX(-Math.PI / 2);
-    return g;
-  })();
-
-  function laneTag(txt, sub, x, y, z, color) {
-    var el = document.createElement('div');
-    el.className = 'lane-tag';
-    el.innerHTML = '<i style="background:' + color + '"></i><b>' + esc(txt) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '');
-    var o = new THREE.CSS2DObject(el);
-    o.position.set(x, y, z);
-    return { obj: o, el: el };
-  }
-
-  function buildGate(city, g, side, x, z, row) {
-    var u = byId[g.id];
-    var grp = new THREE.Group();
-    grp.position.set(x, TILE_BASE - 0.05, z);
-    city.group.add(grp);
-
-    var bodyMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    var body = new THREE.Mesh(G_GATE_BODY, bodyMat);
-    body.scale.y = 0.34;
-    grp.add(body);
-    var topMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    var top = new THREE.Mesh(G_GATE_TOP, topMat);
-    top.scale.y = 0.22;
-    top.position.y = 0.34;
-    grp.add(top);
-
-    var ringMat = new THREE.MeshBasicMaterial({ color: TH.gold, transparent: true, opacity: 0.9, depthWrite: false });
-    var ring = new THREE.Mesh(new THREE.TorusGeometry(LAY.gateW * 0.72, 0.13, 8, 40), ringMat);
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.10;
-    ring.visible = false;
-    grp.add(ring);
-
-    var pick = new THREE.Mesh(G_GATE_PICK, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
-    pick.position.y = 0.5;
-    pick.userData.gate = g;
-    grp.add(pick);
-
-    var el = document.createElement('div');
-    el.className = 'gt-card ' + side;
-    el.innerHTML = '<b class="gt-t">' + esc(u.name) + '</b>' +
-      '<span class="gt-g">' + esc(TIER[u.tier].label) + '</span>' +
-      '<span class="gt-m"></span>' +
-      '<button type="button" class="gt-go" title="' + esc(TIER[u.tier].label) + ' 도시로 들어가기">↗</button>';
-    var card = new THREE.CSS2DObject(el);
-    /* 두 줄로 놓인 관문은 라벨도 위아래로 갈라 놓는다 (앞·뒤 시점에 맞춰) */
-    var lift = side === 'in' ? (row ? 3.0 : 1.0) : (row ? 1.0 : 3.0);
-    card.position.set(0, lift, 0);
-    grp.add(card);
-
-    el.addEventListener('pointerenter', function () { state.hoverGate = g.id; refreshVisuals(); });
-    el.addEventListener('pointerleave', function () { if (state.hoverGate === g.id) { state.hoverGate = null; refreshVisuals(); } });
-    el.addEventListener('click', function (ev) {
-      ev.stopPropagation();
-      if (ev.target.closest('.gt-go')) { goPage(PAGE_IX[u.tier]); return; }
-      focusGate(g);
-    });
-
-    var rec = {
-      id: u.id, u: u, side: side, city: city.id, x: x, z: z, grp: grp,
-      body: body, bodyMat: bodyMat, top: top, topMat: topMat, ring: ring, pick: pick,
-      card: el, cardObj: card, target: 0, cur: 0, deps: g.deps, n: g.n
-    };
-    city.gates.push(rec);
-    city.picks.push(pick);
-    return rec;
-  }
-
-  function archSpan(city, side, count) {
-    var span = Math.max(1, count) * LAY.gatePitch - LAY.gatePitch * 0.28 + 3.4;
-    var z = side === 'in' ? city.gateInZ : city.gateOutZ;
-    var g = new THREE.Group();
-    g.position.set(0, LAY.boardH, z);
-    city.group.add(g);
-    var postMat = tmat('gate', 'wall');
-    [-1, 1].forEach(function (s) {
-      var post = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.30, 4.4, 10), postMat);
-      post.position.set(s * span / 2, 2.2, 0);
-      g.add(post);
-      var cap = new THREE.Mesh(new THREE.SphereGeometry(0.36, 10, 8), postMat);
-      cap.position.set(s * span / 2, 4.5, 0);
-      g.add(cap);
-    });
-    var lintel = new THREE.Mesh(new THREE.BoxGeometry(span + 0.7, 0.46, 0.5), postMat);
-    lintel.position.set(0, 4.35, 0);
-    g.add(lintel);
-    return { grp: g, span: span, z: z };
-  }
-
-  function buildCity(c) {
-    var t = c.tier, W = c.W, D = c.D;
-    c.group = new THREE.Group();
-    cityRoot.add(c.group);
-
-    /* 상담 테이블 — 도시 판 아래로 넓게 깔리는 판 (모드 전환 시 하나만 보인다) */
-    if (!CITY._table) {
-      CITY._table = slab(Math.max(W + 190, 300), Math.max(D + 150, 280), 0.8, 16, TH.table, 0, -1.7, 0, cityTableG, null);
-      CITY._table.material.color.setHex(TH.table);
-    }
-
-    /* 섬처럼 떠 있는 도시 판 — 본체 + 상판 */
-    slab(W, D, LAY.boardH - 0.22, 4.6, TH.boardBody, 0, 0, 0, c.group, 'boardBody');
-    slab(W - 0.9, D - 0.9, 0.22, 4.2, TH.boardTop, 0, LAY.boardH - 0.22, 0, c.group, 'boardTop');
-
-    /* 판 가장자리 띠 (도시 외곽 도로) */
-    slab(W - 1.0, 1.3, 0.06, 0.5, TH.road, 0, LAY.boardH + 0.005, D / 2 - 1.4, c.group, 'lane');
-    slab(W - 1.0, 1.3, 0.06, 0.5, TH.road, 0, LAY.boardH + 0.005, -D / 2 + 1.4, c.group, 'lane');
-
-    /* 앞·뒤 다리 — 관문이 서는 넓은 길 */
-    function bridge(z0, z1, w) {
-      var d = Math.abs(z1 - z0), cz = (z0 + z1) / 2;
-      slab(w, d, 0.07, 0.6, TH.road, 0, LAY.boardH + 0.01, cz, c.group, 'lane');
-      var rail = tmat('lane', 'pathHi');
-      [-1, 1].forEach(function (s) {
-        var r = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.5, d), rail);
-        r.position.set(s * (w / 2 - 0.14), LAY.boardH + 0.25, cz);
-        c.group.add(r);
-      });
-      var dash = tmat('lane', 'pathHi');
-      for (var i = 0; i < Math.floor(d / 3.4); i++) {
-        var b = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.03, 1.5), dash);
-        b.position.set(0, LAY.boardH + 0.09, z0 + 1.6 + i * 3.4);
-        c.group.add(b);
-      }
-    }
-    bridge(c.deckFront, D / 2 - 0.9, W - 4.6);
-    bridge(-D / 2 + 0.9, c.deckBack, W - 4.6);
-
-    /* 라인(영역) 길 — 5개 영역이 각자 도시 안의 거리 */
-    c.lanes.forEach(function (lane, li) {
-      var d = c.deckD + 1.6;
-      var zc = (c.deckFront + c.deckBack) / 2;
-      var laneMat = themeMat(new THREE.MeshBasicMaterial({ color: TH.road }), 'road');
-      var laneRoad = new THREE.Mesh(slabGeo(LAY.TW + 1.8, d, 0.06, 0.7, 3), laneMat);
-      laneRoad.position.set(lane.x, LAY.boardH + 0.008, zc);
-      c.group.add(laneRoad);
-      lane.roadMat = laneMat;
-      var line = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.03, d - 1.0), new THREE.MeshBasicMaterial({ color: TH.pathHi, transparent: true, opacity: 0.55 }));
-      line.position.set(lane.x, LAY.boardH + 0.08, zc);
-      c.group.add(line);
-
-      var tag = laneTag(lane.d.name, lane.list.length + '단원', lane.x, 1.1, c.D / 2 + 1.6, lane.d.color);
-      c.group.add(tag.obj);
-      c.tags.push(tag);
-
-      /* 진행 화살표 — 같은 영역 안에서 다음 단원으로 */
-      for (var i = 0; i < lane.list.length - 1; i++) {
-        var ua = lane.list[i], ub = lane.list[i + 1];
-        var zmid = (ua.z + ub.z) / 2;
-        var a = new THREE.Mesh(G_ARROW, new THREE.MeshBasicMaterial({ color: new THREE.Color(lane.d.color).lerp(whiteC(), 0.35), transparent: true, opacity: 0.9 }));
-        a.position.set(lane.x, LAY.boardH + 0.075, zmid);
-        c.group.add(a);
-      }
-    });
-
-    /* 앞마당 광장 · 공원 */
-    var plaza = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.1, 0.1, 28), tmat('plaza', 'pathHi'));
-    plaza.position.set(-W / 2 + 4.2, LAY.boardH + 0.02, c.deckFront + 1.0);
-    c.group.add(plaza);
-    var parkMat = tmat('park', 'park');
-    var pk = new THREE.Mesh(slabGeo(Math.min(10, c.deckW * 0.45), 1.5, 0.1, 0.5, 3), parkMat);
-    pk.position.set(-c.deckW * 0.3, LAY.boardH + 0.03, c.deckBack - 1.2);
-    c.group.add(pk);
-    var treeMat = tmat('tree', 'park');
-    for (var ti = 0; ti < 4; ti++) {
-      var tr = new THREE.Group();
-      var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.5, 6), new THREE.MeshBasicMaterial({ color: TH.boardRim }));
-      trunk.position.y = 0.25; tr.add(trunk);
-      var crown = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.1, 7), treeMat);
-      crown.position.y = 1.0; tr.add(crown);
-      tr.position.set(-c.deckW * 0.3 - Math.min(4, c.deckW * 0.18) + ti * Math.min(2.4, c.deckW * 0.11), LAY.boardH + 0.05, c.deckBack - 1.2);
-      c.group.add(tr);
-    }
-
-    /* 관문 아치 + 관문 타일 */
-    function perRowCount(n) { return n <= 3 ? Math.max(n, 1) : Math.ceil(n / 2); }
-    var inArch = archSpan(c, 'in', perRowCount(c.gIn.length));
-    var outArch = archSpan(c, 'out', perRowCount(c.gOut.length));
-    c.inArch = inArch; c.outArch = outArch;
-
-    function gateRowPlan(n) {
-      if (n <= 3) return { per: Math.max(n, 1), rows: 1 };
-      return { per: Math.ceil(n / 2), rows: 2 };
-    }
-    function placeGates(list, side) {
-      var plan = gateRowPlan(list.length);
-      var baseZ = side === 'in' ? c.gateInZ : c.gateOutZ;
-      var rowOff = plan.rows > 1 ? 2.9 : 0;
-      list.forEach(function (g, i) {
-        var r = Math.floor(i / plan.per), col = i % plan.per;
-        var inRow = Math.min(plan.per, list.length - r * plan.per);
-        var x = (col - (inRow - 1) / 2) * LAY.gatePitch;
-        var z = baseZ + (r === 0 ? 0 : (side === 'in' ? -rowOff : rowOff));
-        buildGate(c, g, side, x, z, r);
-      });
-      return plan;
-    }
-    c.inPlan = placeGates(c.gIn, 'in');
-    c.outPlan = placeGates(c.gOut, 'out');
-
-    function plaque(html, cls, y, z) {
-      var el = document.createElement('div');
-      el.className = 'bridge-plaque ' + cls;
-      el.innerHTML = html;
-      var o = new THREE.CSS2DObject(el);
-      o.position.set(0, y, z);
-      c.group.add(o);
-      c.tags.push({ obj: o, el: el });
-    }
-    if (!c.gIn.length) {
-      plaque('<b>START</b><span>초등 4학년 · 여정의 출발</span>', 'start', 3.2, c.gateInZ);
-    }
-    if (!c.gOut.length) {
-      if (t.id === 'prob') plaque('<b>🏆 2028 수능 수학 완주</b><span>여기까지가 수능 수학 범위</span>', 'finish', 3.2, c.gateOutZ);
-      else if (!t.exam) plaque('<b>수능 범위 밖 · 심화</b><span>수능 수학은 이미 완주한 뒤의 확장</span>', 'out', 3.2, c.gateOutZ);
-    }
-
-    /* 다리 위 안내는 화면 위 viewbar가 맡는다 — 3D 글자는 관문 카드와 겹치지 않게 두지 않는다 */
-    c.signIn = null; c.signOut = null;
-  }
-
-  /* 타일 98개 — 자기 도시 위에 놓인다 */
-  var LABEL_FONT = 0.58;
-  var TW_IN = LAY.TW - 0.92, TD_IN = LAY.TD - 0.52;
-  (function uniformLabelFont() {
-    var best = 1.0;
-    units.forEach(function (u) {
-      var f = 1.0;
-      for (var i = 0; i < 40; i++) {
-        var lines = Math.max(1, Math.ceil(u.len * f * 0.95 / TW_IN));
-        if (lines <= 3 && lines * f * 1.18 <= TD_IN - 0.04) break;
-        f *= 0.94;
-      }
-      if (f < best) best = f;
-    });
-    LABEL_FONT = Math.max(0.32, Math.min(0.72, best));
-  })();
-
-  function buildTile(u) {
-    var city = CITY[u.city];
-    var g = new THREE.Group();
-    g.position.set(u.x, TILE_BASE, u.z);
-    city.group.add(g);
-
-    var bodyMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    var body = new THREE.Mesh(G_TILE_BODY, bodyMat);
-    body.scale.y = u.curH;
-    g.add(body);
-
-    var frameMat = new THREE.MeshBasicMaterial({ color: TH.need });
-    var frame = new THREE.Mesh(G_TILE_FRAME, frameMat);
-    frame.scale.y = 0.6;
-    frame.visible = !!u.need;
-    g.add(frame);
-
-    var topMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    var top = new THREE.Mesh(G_TILE_TOP, topMat);
-    top.scale.y = 0.5;
-    g.add(top);
-
-    var halo = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: RING, color: 0xffffff, transparent: true, opacity: 0.1,
-      blending: THREE.AdditiveBlending, depthWrite: false
-    }));
-    halo.scale.setScalar(LAY.TW * 1.55);
-    halo.position.y = 0.62;
-    g.add(halo);
-
-    var pick = new THREE.Mesh(new THREE.BoxGeometry(LAY.TW, 2.6, LAY.TD),
-      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
-    pick.position.y = 0.7;
-    pick.userData.unit = u;
-    g.add(pick);
-    city.picks.push(pick);
-
-    var card = document.createElement('div');
-    card.className = 'tl-card' + (u.need ? ' need' : '') + (u.noCalc ? ' cq2' : '');
-    var segHtml = u.stageIds.map(function (k) {
-      return '<i class="g' + (k === 'concept' ? '1' : (k === 'calc' ? '2' : '3')) + '" data-stage="' + k + '"></i>';
-    }).join('');
-    card.innerHTML = '<span class="tl-cq" aria-hidden="true">👑</span>' +
-      '<span class="tl-t">' + esc(u.name) + '</span>' +
-      '<span class="tl-g' + (u.noCalc ? ' two' : '') + '" aria-hidden="true">' + segHtml + '</span>' +
-      '<span class="tl-tag"></span>';
-    card.title = u.noCalc
-      ? u.name + ' · 2단계 정복 (1 개념 백지 → 2 응용·서술형) · 계산력 100제 없음'
-      : u.name + ' · 3단계 정복 (1 개념 → 2 계산력 → 3 응용)';
-    card._segs = card.querySelectorAll('.tl-g i');
-    card.addEventListener('pointerenter', function () { hoverUnit(u.id); });
-    card.addEventListener('pointerleave', function () { hoverUnit(null); });
-    card.addEventListener('pointerdown', function (ev) { card._dx = ev.clientX; card._dy = ev.clientY; });
-    card.addEventListener('click', function (ev) {
-      ev.stopPropagation();
-      if (card._dx != null) {
-        var dx = ev.clientX - card._dx, dy = ev.clientY - card._dy;
-        if (dx * dx + dy * dy > 64) return;
-      }
-      selectUnit(u.id);
-    });
-    var label = new THREE.CSS2DObject(card);
-    label.position.set(0, 0.42, 0);
-    g.add(label);
-
-    var riser = new THREE.Mesh(G_RISER, new THREE.MeshBasicMaterial({ color: TH.riserSide }));
-    riser.position.set(0, 0.001, 0);
-    riser.scale.y = 0.0001;
-    riser.visible = false;
-    g.add(riser);
-    var riserCap = new THREE.Mesh(new THREE.BoxGeometry(LAY.TW + 0.95, 0.16, LAY.TD + 0.95),
-      new THREE.MeshBasicMaterial({ color: TH.riserTop }));
-    riserCap.visible = false;
-    g.add(riserCap);
-
-    u.g = g; u.bodyMat = bodyMat; u.topMat = topMat; u.frameMat = frameMat;
-    u.body = body; u.top = top; u.frame = frame; u.halo = halo; u.pick = pick;
-    u.labelEl = card; u.label = label; u.riser = riser; u.riserCap = riserCap;
-  }
-
-  TIERS.forEach(function (t) { buildCity(CITY[t.id]); });
-  units.forEach(buildTile);
-
-  /* ================================================================
-     ④ 리전 — 12개 도시가 길로 이어붙은 심시티 지도
-     ================================================================ */
-  var REGION = {
-    x0: -80, x1: 80, z0: -104, z1: 58,
-    rowZ: [40, 0, -40], rowX: [-58.5, -19.5, 19.5, 58.5],
-    islW: 31.6, islD: 22.0,
-    boundaryZ: -64
-  };
-  REGION.cx = (REGION.x0 + REGION.x1) / 2;
-  REGION.cz = (REGION.z0 + REGION.z1) / 2;
-  REGION.w = REGION.x1 - REGION.x0;
-  REGION.d = REGION.z1 - REGION.z0;
-  var REG_POS = {
-    e4: [0, 0], e5: [1, 0], e6: [2, 0], m1: [3, 0],
-    m2: [3, 1], m3: [2, 1], ch1: [1, 1], ch2: [0, 1],
-    alg: [0, 2], cal: [1, 2], prob: [2, 2],
-    adv: [2, 3.12]
-  };
-  var ADV_Z = -88;
-  function regPos(id) {
-    var p = REG_POS[id];
-    if (!p) return { x: 0, z: 0 };
-    if (id === 'adv') return { x: REGION.rowX[2], z: ADV_Z };
-    return { x: REGION.rowX[p[0]], z: REGION.rowZ[p[1]] };
-  }
-  var regionPicks = [];
-  var beacon = null;
-
-  (function buildRegion() {
-    /* 바다 · 땅 */
-    var waterMesh = new THREE.Mesh(slabGeo(REGION.w + 120, REGION.d + 100, 0.9, 26, 5), tmat('water', 'water'));
-    waterMesh.position.set(0, -3.5, REGION.cz);
-    regionRoot.add(waterMesh);
-    var landMesh = new THREE.Mesh(slabGeo(REGION.w, REGION.d, 1.4, 12, 5), tmat('land', 'land'));
-    landMesh.position.set(0, -2.5, REGION.cz);
-    regionRoot.add(landMesh);
-    var edge = new THREE.Mesh(slabGeo(REGION.w + 1.2, REGION.d + 1.2, 0.3, 12, 4), tmat('land', 'landEdge'));
-    edge.position.set(0, -1.25, REGION.cz);
-    regionRoot.add(edge);
-
-    /* 도시 사이 길 — 초4 → … → 확률과 통계 → 심화 (구불구불) */
-    var roadSeq = [['e4', 'e5'], ['e5', 'e6'], ['e6', 'm1'], ['m1', 'm2'], ['m2', 'm3'],
-                   ['m3', 'ch1'], ['ch1', 'ch2'], ['ch2', 'alg'], ['alg', 'cal'], ['cal', 'prob'], ['prob', 'adv']];
-    var roadMat = tmat('road', 'road');
-    var dashMat = tmat('road', 'pathHi');
-    function roadSeg(x0, z0, x1, z1) {
-      var dx = x1 - x0, dz = z1 - z0;
-      var len = Math.sqrt(dx * dx + dz * dz);
-      if (len < 0.1) return;
-      var m = new THREE.Mesh(new THREE.BoxGeometry(len + 2.0, 0.10, 3.1), roadMat);
-      m.position.set((x0 + x1) / 2, -1.63, (z0 + z1) / 2);
-      m.rotation.y = -Math.atan2(dz, dx);
-      regionRoot.add(m);
-      var n = Math.floor(len / 4.6);
-      for (var i = 0; i < n; i++) {
-        var t0 = (i + 0.5) / n;
-        var b = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.05, 0.22), dashMat);
-        b.position.set(x0 + dx * t0, -1.55, z0 + dz * t0);
-        b.rotation.y = -Math.atan2(dz, dx);
-        regionRoot.add(b);
-      }
-    }
-    roadSeq.forEach(function (pr) {
-      var a = regPos(pr[0]), b = regPos(pr[1]);
-      if (Math.abs(a.x - b.x) < 0.01) roadSeg(a.x, a.z, b.x, b.z);
-      else if (Math.abs(a.z - b.z) < 0.01) roadSeg(a.x, a.z, b.x, b.z);
-      else {
-        roadSeg(a.x, a.z, b.x, a.z);
-        roadSeg(b.x, a.z, b.x, b.z);
-      }
-    });
-
-    /* 도시(섬) 12개 */
-    TIERS.forEach(function (t) {
-      var c = CITY[t.id];
-      var pos = regPos(t.id);
-      c.rx = pos.x; c.rz = pos.z;
-      var g = new THREE.Group();
-      g.position.set(pos.x, 0, pos.z);
-      regionRoot.add(g);
-      c.regGroup = g;
-
-      var islBase = new THREE.Mesh(slabGeo(REGION.islW + 1.2, REGION.islD + 1.2, 1.95, 2.8, 4), tmat('land', 'landEdge'));
-      islBase.position.set(0, -1.70, 0);
-      g.add(islBase);
-      var rim = new THREE.Mesh(slabGeo(REGION.islW - 0.4, REGION.islD - 0.4, 0.22, 2.5, 4), tmat('land', 'landEdge'));
-      rim.position.set(0, 0.17, 0);
-      g.add(rim);
-      var plate = new THREE.Mesh(slabGeo(REGION.islW - 1.0, REGION.islD - 1.0, 0.16, 2.4, 4), tmat('boardTop', 'boardTop'));
-      plate.position.set(0, 0.25, 0);
-      g.add(plate);
-
-      /* 도시 안 길 — 그 학년 도시 보드의 5 라인을 축소해 그대로 보여준다 */
-      var sc = 0.68;
-      var fieldD = c.rows * LAY.TD + (c.rows - 1) * LAY.GAPZ;
-      var zc0 = c.deckFront - 1.15 - LAY.TD / 2 - (fieldD - LAY.TD) / 2;
-      var im = tmat('lane', 'road');
-      c.lanes.forEach(function (lane) {
-        var rd = new THREE.Mesh(new THREE.BoxGeometry(LAY.TW * sc + 1.3, 0.05, fieldD * sc + 1.4), im);
-        rd.position.set(lane.x * sc, 0.43, 0);
-        g.add(rd);
-      });
-
-      /* 단원 = 건물. 단원 수만큼 타워가 서고, 영역 색을 입는다 */
-      var list = byTier[t.id];
-      list.forEach(function (u, k) {
-        var bx = u.x * sc, bz = (u.z - zc0) * sc;
-        var hgt = 1.9 + ((k * 7) % 5) * 0.5 + (u.need ? 0.9 : 0);
-        var w = LAY.TW * sc * 0.66 + ((k * 3) % 3) * 0.14;
-        var mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-        var b = new THREE.Mesh(new THREE.BoxGeometry(w, hgt, w * 0.86), mat);
-        b.position.set(bx, 0.41 + hgt / 2, bz);
-        g.add(b);
-        var capM = new THREE.MeshBasicMaterial({ color: 0xffffff });
-        var cap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.4, 0.26, w * 0.86 + 0.4), capM);
-        cap.position.set(bx, 0.41 + hgt + 0.13, bz);
-        g.add(cap);
-        c.blds.push({ u: u, mat: mat, topMat: capM, h: hgt });
-      });
-
-      /* 학교(시청) — 도시의 얼굴 */
-      var hall = new THREE.Mesh(new THREE.BoxGeometry(5.0, 2.4, 2.6), tmat('bld', 'startTop'));
-      hall.position.set(-(REGION.islW - 6) / 2 + 3.4, 0.41 + 1.2, 8.2);
-      g.add(hall);
-      var roof = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.44, 3.2), tmat('bld', 'gold'));
-      roof.position.set(-(REGION.islW - 6) / 2 + 3.4, 0.41 + 2.6, 8.2);
-      g.add(roof);
-
-      /* 진도 바 */
-      var barW = REGION.islW - 11;
-      var track = new THREE.Mesh(new THREE.BoxGeometry(barW, 0.24, 0.62), new THREE.MeshBasicMaterial({ color: TH.boardRim }));
-      track.position.set(1.2, 0.50, 9.9); g.add(track);
-      var fillMat = new THREE.MeshBasicMaterial({ color: TH.gold });
-      var fill = new THREE.Mesh(new THREE.BoxGeometry(barW, 0.32, 0.68), fillMat);
-      fill.position.set(1.2 - barW / 2, 0.54, 9.9);
-      g.add(fill);
-      c.barW = barW; c.fill = fill; c.barX = 1.2;
-
-      /* 호버 링 */
-      var ringMat = new THREE.MeshBasicMaterial({ color: TH.gold, transparent: true, opacity: 0.0, depthWrite: false });
-      var hring = new THREE.Mesh(new THREE.TorusGeometry(REGION.islW * 0.52, 0.45, 8, 52), ringMat);
-      hring.rotation.x = -Math.PI / 2;
-      hring.position.y = 0.45;
-      g.add(hring);
-      c.regRing = hring;
-
-      /* 도시 이름 카드 (누르면 그 도시로) */
-      var el = document.createElement('div');
-      el.className = 'rt-card' + (t.exam ? '' : ' out') + (t.id === 'e4' ? ' start' : '');
-      el.innerHTML = '<span class="rt-start">START</span>' +
-        '<span class="rt-top"><b>' + esc(t.label) + '</b><span class="rt-flag"></span></span>' +
-        '<span class="rt-sub"><span class="rt-n">' + list.length + '단원</span><em class="rt-pct">0%</em></span>' +
-        '<span class="rt-bar"><i></i></span>';
-      el.title = t.label + ' · ' + list.length + '단원 · 눌러서 ' + t.label + ' 도시로 들어가기';
-      var obj = new THREE.CSS2DObject(el);
-      obj.position.set(0, 11.0, 0);
-      g.add(obj);
-      el.addEventListener('pointerenter', function () { state.hoverCity = t.id; refreshVisuals(); });
-      el.addEventListener('pointerleave', function () { if (state.hoverCity === t.id) { state.hoverCity = null; refreshVisuals(); } });
-      el.addEventListener('click', function (ev) { ev.stopPropagation(); goPage(PAGE_IX[t.id]); });
-      c.regLabel = el; c.regLabelObj = obj;
-
-      /* 클릭 판 */
-      var pick = new THREE.Mesh(new THREE.BoxGeometry(REGION.islW + 1, 4.2, REGION.islD + 1),
-        new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
-      pick.position.set(0, 1.2, 0);
-      pick.userData.city = t.id;
-      g.add(pick);
-      regionPicks.push(pick);
-    });
-
-    /* 2028 수능 범위 경계 — 여기부터는 수능 밖 심화 */
-    var wallMat = new THREE.MeshBasicMaterial({ color: TH.wall, transparent: true, opacity: 0.75, depthWrite: false });
-    var goldMat = new THREE.MeshBasicMaterial({ color: TH.goldHi });
-    [-1, 1].forEach(function (s) {
-      var len = s < 0 ? (REGION.rowX[2] - 6) - REGION.x0 : REGION.x1 - (REGION.rowX[2] + 6);
-      var xc = s < 0 ? (REGION.x0 + REGION.rowX[2] - 6) / 2 : (REGION.x1 + REGION.rowX[2] + 6) / 2;
-      var wall = new THREE.Mesh(new THREE.BoxGeometry(len, 1.5, 0.5), wallMat);
-      wall.position.set(xc, -0.9, REGION.boundaryZ);
-      regionRoot.add(wall);
-    });
-    var arc = new THREE.Mesh(new THREE.TorusGeometry(5.6, 0.28, 8, 40, Math.PI), goldMat);
-    arc.position.set(REGION.rowX[2], -1.6, REGION.boundaryZ);
-    regionRoot.add(arc);
-
-    var beach = document.createElement('div');
-    beach.className = 'rt-boundary';
-    beach.innerHTML = '<b>🏆 2028 수능 수학 완주</b><span>여기부터는 수능 범위 밖 · 심화 곁가지</span>';
-    var bo = new THREE.CSS2DObject(beach);
-    bo.position.set(-30, 2.6, REGION.boundaryZ);
-    regionRoot.add(bo);
-
-    /* 지금 여기 비콘 */
-    beacon = new THREE.Group();
-    var beamMat = new THREE.MeshBasicMaterial({ color: TH.gold, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending });
-    var beam = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.6, 13, 16, 1, true), beamMat);
-    beam.position.y = 6.5;
-    beacon.add(beam);
-    var glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xFFD36A, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
-    glow.scale.setScalar(16);
-    glow.position.y = 1.4;
-    beacon.add(glow);
-    beacon.visible = false;
-    regionRoot.add(beacon);
-  })();
-
-  /* ================================================================
-     ⑤ 보기 모드 — 리전 ⇄ 도시
-     ================================================================ */
-  var viewMode = 'region';
-  var viewbarEl = document.getElementById('viewbar');
-  var vbNow = document.getElementById('vb-now');
-  var vbHint = document.getElementById('vb-hint');
-  var vbRegion = document.getElementById('vb-region');
-
-  function applyViewMode() {
-    var city = CITY[state.tier] || null;
-    viewMode = city ? 'city' : 'region';
-    state.view = viewMode;
-    regionRoot.visible = viewMode === 'region';
-    cityRoot.visible = viewMode === 'city';
-    cityTableG.visible = viewMode === 'city';
-
-    CITY_IDS.forEach(function (id) {
-      var c = CITY[id];
-      var on = viewMode === 'city' && id === state.tier;
-      c.group.visible = on;
-      c.regGroup.visible = viewMode === 'region';
-      c.regLabelObj.visible = viewMode === 'region' && window.innerWidth >= 901;
-      c.regRing.visible = viewMode === 'region';
-      if (c.signIn) c.signIn.visible = on;
-      if (c.signOut) c.signOut.visible = on;
-      c.tags.forEach(function (tg) { tg.obj.visible = on; });
-      c.gates.forEach(function (gt) { gt.cardObj.visible = on; });
-    });
-    units.forEach(function (u) {
-      var on = viewMode === 'city' && u.city === state.tier;
-      u.label.visible = on;
-      if (!on) { u.riser.visible = false; u.riserCap.visible = false; }
-    });
-
-    document.body.classList.toggle('in-city', viewMode === 'city');
-    if (viewbarEl) viewbarEl.classList.toggle('city', viewMode === 'city');
-    if (vbNow) vbNow.textContent = city ? (city.tier.label + ' 도시') : '전체 리전';
-    if (vbHint) vbHint.textContent = city
-      ? (byTier[city.id].length + '단원 · 🔗 이전 학년 필수 관문 ' + city.gIn.length + '개 · 다음 학년 연결 ' + city.gOut.length + '개')
-      : '12개 학년 도시 · 도시를 누르면 그 학년 전용 보드로';
-    if (vbRegion) vbRegion.classList.toggle('on', viewMode === 'region');
-    syncBoard();
-  }
-  function syncBoard() {
-    var c = CITY[state.tier];
-    if (c) { BOARD.W = c.W; BOARD.D = c.D; }
-    else { BOARD.W = REGION.w; BOARD.D = REGION.d; }
-  }
-
-  /* 관문 · 리전 상태를 매 갱신마다 다시 칠한다 */
-  function syncGates() {
-    var city = CITY[state.tier];
-    if (!city) return;
-    var stu = currentStudent();
-    var sel = state.selected ? byId[state.selected] : null;
-    city.gates.forEach(function (g) {
-      var u = byId[g.id];
-      var st = statuses[u.id];
-      var ok = stu ? prereqDone(stu, u.id) : null;
-      var hot = false;
-      if (sel) {
-        if (g.side === 'in') hot = sel.prereqs.indexOf(u.id) >= 0;
-        else hot = u.prereqs.indexOf(sel.id) >= 0;
-      }
-      if (state.gateFocus === u.id) hot = true;
-      g.hot = hot;
-      var showing = state.progress || !!stu;
-      var tc = tileTopColor(u, st, showing);
-      var bc = tileBodyColor(u, tc, st, showing);
-      if (hot) { tc.lerp(new THREE.Color(TH.gold), 0.45); bc.lerp(new THREE.Color(TH.gold), 0.30); }
-      if (ok === false) { tc.lerp(new THREE.Color(0xFF9A3C), 0.5); }
-      g.bodyMat.color.copy(bc);
-      g.topMat.color.copy(tc);
-      g.ring.visible = hot;
-      g.ring.material.color.setHex(g.side === 'in' ? 0x2BE8D0 : 0xFFC94D);
-      g.target = hot ? 0.62 : 0;
-      g.card.classList.toggle('ok', ok === true);
-      g.card.classList.toggle('gap', ok === false);
-      g.card.classList.toggle('hot', hot);
-      g.card.classList.toggle('hover', state.hoverGate === g.id);
-      g.card.classList.toggle('selunit', !!sel && sel.id === u.id);
-      var mark = g.card.querySelector('.gt-m');
-      if (mark) mark.textContent = ok === true ? '✓' : (ok === false ? '!' : (u.need ? '★' : ''));
-      g.card.title = TIER[u.tier].label + ' · ' + u.name +
-        (g.side === 'in' ? ' → 이 도시의 ' + g.n + '개 단원에 필요' : ' ← 이 도시에서 이어짐') +
-        (ok === true ? ' · 완료' : (ok === false ? ' · 아직 안 함 (구멍)' : '')) +
-        ' · 누르면 필요한 이 도시 단원을 짚어 줍니다';
-    });
-  }
-
-  /* 리전 카드 · 타워 · 진도 바 갱신 */
-  function updateRegion() {
-    var stu = currentStudent();
-    var nowU = studentNow();
-    var dimDom = state.domain !== 'all' ? state.domain : null;
-    CITY_IDS.forEach(function (id) {
-      var c = CITY[id], list = byTier[id];
-      var done = 0, now = 0;
-      list.forEach(function (u) { if (statuses[u.id] === 'done') done++; else if (statuses[u.id] === 'active') now++; });
-      var pct = list.length ? Math.round(done / list.length * 100) : 0;
-      c.pct = pct;
-      if (c.fill) {
-        var f = Math.max(0.001, pct / 100);
-        c.fill.scale.x = f;
-        c.fill.position.x = (c.barX || 0) - c.barW / 2 + (c.barW * f) / 2;
-        c.fill.material.color.setHex(pct >= 100 ? 0x2BD9A0 : TH.gold);
-      }
-      if (c.regLabel) {
-        var q = function (sel) { return c.regLabel.querySelector(sel); };
-        var b = q('.rt-bar i'); if (b) b.style.width = pct + '%';
-        var n = q('.rt-n'); if (n) n.textContent = list.length + '단원';
-        var pc = q('.rt-pct'); if (pc) pc.textContent = pct + '%';
-        var flag = q('.rt-flag');
-        if (flag) {
-          flag.textContent = nowU && nowU.tier === id ? '지금 여기' : (pct >= 100 ? '완주' : '');
-          flag.className = 'rt-flag' + (nowU && nowU.tier === id ? ' now' : (pct >= 100 ? ' done' : ''));
-        }
-        c.regLabel.classList.toggle('now', !!nowU && nowU.tier === id);
-        c.regLabel.classList.toggle('done', pct >= 100);
-        c.regLabel.classList.toggle('dim', !!dimDom && !list.some(function (u) { return u.domain === dimDom; }));
-        c.regLabel.classList.toggle('hover', state.hoverCity === id);
-      }
-      if (c.regRing) {
-        var on = state.hoverCity === id;
-        c.regRing.material.opacity = on ? 0.85 : 0;
-        c.regRing.visible = viewMode === 'region';
-      }
-      var showing = state.progress || !!stu;
-      c.blds.forEach(function (bd) {
-        var col = new THREE.Color(DOM[bd.u.domain].color);
-        var st = statuses[bd.u.id];
-        if (showing && st === 'done') col.lerp(new THREE.Color(TH.done), 0.75);
-        else if (showing && st === 'active') col.lerp(new THREE.Color(TH.gold), 0.55);
-        if (dimDom && bd.u.domain !== dimDom) col.lerp(new THREE.Color(TH.dimColor), 0.72);
-        bd.mat.color.copy(col);
-        bd.topMat.color.copy(col.clone().lerp(whiteC(), 0.42));
-      });
-    });
-    if (beacon) {
-      var showBeacon = viewMode === 'region' && !!nowU;
-      beacon.visible = showBeacon;
-      if (showBeacon) {
-        var cc = CITY[nowU.tier];
-        beacon.position.set(cc.rx, 0.6, cc.rz);
-      }
-    }
-  }
-
-  function gateSlide(now) {
-    var city = CITY[state.tier];
-    if (!city) return;
-    for (var i = 0; i < city.gates.length; i++) {
-      var g = city.gates[i];
-      g.cur += (g.target - g.cur) * 0.16;
-      g.grp.position.y = TILE_BASE - 0.05 + g.cur;
-      if (g.ring.visible) {
-        g.ring.rotation.z = now * 0.0009;
-        g.ring.material.opacity = 0.55 + 0.35 * Math.sin(now * 0.004);
-      }
-    }
-  }
-
-  function focusGate(g) {
-    var same = state.gateFocus === g.id;
-    if (same) { goPage(PAGE_IX[g.u.tier]); return; }
-    state.gateFocus = g.id;
-    refreshVisuals();
-    var names = (g.deps || []).map(function (id) { return byId[id] ? byId[id].name : ''; }).filter(Boolean);
-    toast('🔗 ' + TIER[g.u.tier].label + ' 「' + g.u.name + '」 → 이 도시 ' + names.length + '단원: ' + names.join(', ') +
-      ' — 한 번 더 누르면 ' + TIER[g.u.tier].label + ' 도시로');
-  }
-  /* ================================================================
-     연결선 — 같은 도시 안의 선수 → 후수 관(管), 그리고 관문 다리 연결
-     · 도시 밖(다른 학년) 관계는 다리 위 관문 타일 → 이 도시 단원으로 잇는다
-     ================================================================ */
-  var edgeGroup = new THREE.Group();
-  scene.add(edgeGroup);
-  var EDGE_R = 0.30, EDGE_L = 12, EDGE_RAD = 5;
-  var edgeItems = [], edgeShown = 0;
-  var ringT = [];
-  for (var eri = 0; eri <= EDGE_L; eri++) ringT.push(eri / EDGE_L);
-
-  function newTubeGeo(L, R, RAD) {
-    var rings = L + 1, verts = rings * (RAD + 1);
-    var geo = new THREE.BufferGeometry();
-    var pos = new Float32Array(verts * 3);
-    var col = new Float32Array(verts * 3);
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    var idx = [];
-    for (var i = 0; i < L; i++) {
-      for (var j = 0; j < RAD; j++) {
-        var a0 = i * (RAD + 1) + j, b0 = a0 + 1;
-        var c0 = (i + 1) * (RAD + 1) + j, d0 = c0 + 1;
-        idx.push(a0, c0, b0, b0, c0, d0);
-      }
-    }
-    geo.setIndex(idx);
-    return { geo: geo, pos: pos, col: col };
-  }
-
-  edges.forEach(function (e) {
-    var ua = byId[e.a], ub = byId[e.b];
-    if (!ua || !ub || ua.city !== ub.city) return;
-    var tg = newTubeGeo(EDGE_L, EDGE_RAD, EDGE_RAD);
-    var mat = new THREE.MeshBasicMaterial({
-      vertexColors: true, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false
-    });
-    var mesh = new THREE.Mesh(tg.geo, mat);
-    mesh.frustumCulled = false;
-    mesh.visible = false;
-    mesh.renderOrder = 3;
-    edgeGroup.add(mesh);
-    var base = new THREE.Color(DOM[ub.domain].color).lerp(new THREE.Color(DOM[ua.domain].color), 0.35);
-    base.lerp(new THREE.Color(0xFFFFFF), 0.06);
-    edgeItems.push({
-      e: e, a: e.a, b: e.b, city: ua.city, mesh: mesh, geo: tg.geo, pos: tg.pos, col: tg.col,
-      base: base, on: false, w: 0, built: false, dirty: true, phase: Math.random() * 1.5
-    });
-  });
-
-  var _pA = new THREE.Vector3(), _pB = new THREE.Vector3(), _pC = new THREE.Vector3();
-  var _tg = new THREE.Vector3(), _nr = new THREE.Vector3(), _bn = new THREE.Vector3();
-  var _upv = new THREE.Vector3(0, 1, 0), _altv = new THREE.Vector3(0, 0, 1);
-
-  function tubePoints(A, B, R, L, pos) {
-    var dx = B.x - A.x, dz = B.z - A.z, dy = B.y - A.y;
-    var dist = Math.sqrt(dx * dx + dz * dz + dy * dy);
-    _pC.copy(A).add(B).multiplyScalar(0.5);
-    _pC.y = Math.max(A.y, B.y) + 1.5 + Math.min(6.5, dist * 0.18);
-    _pC.x += dz * 0.04;
-    _pC.z -= dx * 0.04;
-    var k = 0, i, j;
-    for (i = 0; i <= L; i++) {
-      var t = i / L, u = 1 - t;
-      var x = u * u * A.x + 2 * u * t * _pC.x + t * t * B.x;
-      var y = u * u * A.y + 2 * u * t * _pC.y + t * t * B.y;
-      var z = u * u * A.z + 2 * u * t * _pC.z + t * t * B.z;
-      _tg.set(2 * u * (_pC.x - A.x) + 2 * t * (B.x - _pC.x),
-              2 * u * (_pC.y - A.y) + 2 * t * (B.y - _pC.y),
-              2 * u * (_pC.z - A.z) + 2 * t * (B.z - _pC.z)).normalize();
-      var ref = Math.abs(_tg.y) > 0.94 ? _altv : _upv;
-      _nr.crossVectors(_tg, ref).normalize();
-      _bn.crossVectors(_tg, _nr).normalize();
-      for (j = 0; j <= EDGE_RAD; j++) {
-        var ang = j / EDGE_RAD * Math.PI * 2, cs = Math.cos(ang), sn = Math.sin(ang);
-        pos[k] = x + (_nr.x * cs + _bn.x * sn) * R;
-        pos[k + 1] = y + (_nr.y * cs + _bn.y * sn) * R;
-        pos[k + 2] = z + (_nr.z * cs + _bn.z * sn) * R;
-        k += 3;
-      }
-    }
-  }
-
-  function edgeCurve(it) {
-    var A = byId[it.a], B = byId[it.b];
-    _pA.set(A.x, TILE_BASE + A.curRise + A.curH + 0.30, A.z);
-    _pB.set(B.x, TILE_BASE + B.curRise + B.curH + 0.30, B.z);
-    tubePoints(_pA, _pB, EDGE_R, EDGE_L, it.pos);
-    it.geo.attributes.position.needsUpdate = true;
-  }
-
-  /* 아래에서 위로 차오르는 색 */
-  function writeEdgeColors(it, now, baseCol) {
-    var p = (now * 0.00040 + it.phase) % 1.6;
-    var fill = p > 1 ? 1 : p;
-    var head = p <= 1 ? p : -1;
-    var col = it.col, k = 0, base = baseCol || it.base;
-    for (var i = 0; i <= EDGE_L; i++) {
-      var t = ringT[i];
-      var lit = t <= fill ? 1 : 0;
-      var hl = head >= 0 ? Math.max(0, 1 - Math.abs(t - head) / 0.18) : 0;
-      var kk = 0.34 + 0.66 * lit;
-      var r = Math.min(1, base.r * kk + 0.10 + hl * 0.55);
-      var g = Math.min(1, base.g * kk + 0.10 + hl * 0.55);
-      var b = Math.min(1, base.b * kk + 0.09 + hl * 0.5);
-      for (var j = 0; j <= EDGE_RAD; j++) {
-        col[k] = r; col[k + 1] = g; col[k + 2] = b; k += 3;
-      }
-    }
-    it.geo.attributes.color.needsUpdate = true;
-  }
-
-  function syncEdges() {
-    var chain = state.chain ? state.chain.all : null;
-    var dom = (state.domain !== 'all') ? state.domain : null;
-    var hov = (!chain && !dom && state.hover) ? state.hover : null;
-    for (var i = 0; i < edgeItems.length; i++) {
-      var it = edgeItems[i], on = false;
-      if (it.city === state.tier) {
-        if (chain) on = !!(chain[it.a] && chain[it.b]);
-        else if (dom) on = (byId[it.a].domain === dom && byId[it.b].domain === dom);
-        else if (hov) on = (it.a === hov || it.b === hov);
-      }
-      if (on !== it.on) { it.on = on; it.dirty = true; }
-    }
-  }
-
-  var tilesMoving = false;
-  function updateEdges(now) {
-    var n = 0;
-    for (var i = 0; i < edgeItems.length; i++) {
-      var it = edgeItems[i];
-      var target = it.on ? 1 : 0;
-      it.w += (target - it.w) * 0.22;
-      if (Math.abs(it.w - target) < 0.01) it.w = target;
-      var vis = it.w > 0.02;
-      if (it.mesh.visible !== vis) it.mesh.visible = vis;
-      if (!vis) continue;
-      n++;
-      if (tilesMoving || it.dirty || !it.built) {
-        edgeCurve(it); it.built = true; it.dirty = false;
-      }
-      writeEdgeColors(it, now);
-      it.mesh.material.opacity = 0.92 * it.w;
-    }
-    edgeShown = n;
-  }
-
-  /* --------------------------------------------------- 관문 ↔ 단원 연결관 */
-  var gateLinkGroup = new THREE.Group();
-  scene.add(gateLinkGroup);
-  var gateLinks = {}, gateLinkCount = 0;
-
-  function gateLinkPairs() {
-    var city = CITY[state.tier];
-    if (!city) return [];
-    var pairs = [], seen = {};
-    var sel = state.selected ? byId[state.selected] : null;
-    city.gates.forEach(function (g) {
-      var u = byId[g.id];
-      if (state.gateFocus === u.id) {
-        (g.deps || []).forEach(function (id) {
-          if (!byId[id] || byId[id].city !== state.tier) return;
-          var key = u.id + '>' + id;
-          if (seen[key]) return; seen[key] = 1;
-          pairs.push({ gate: g, unit: byId[id], key: key });
-        });
-      } else if (sel) {
-        var hit = g.side === 'in' ? sel.prereqs.indexOf(u.id) >= 0 : u.prereqs.indexOf(sel.id) >= 0;
-        if (!hit) return;
-        var key2 = u.id + '>' + sel.id;
-        if (seen[key2]) return; seen[key2] = 1;
-        pairs.push({ gate: g, unit: sel, key: key2 });
-      }
-    });
-    return pairs;
-  }
-
-  function syncGateLinks() {
-    var pairs = gateLinkPairs(), keys = {}, i;
-    for (i = 0; i < pairs.length; i++) keys[pairs[i].key] = pairs[i];
-    Object.keys(gateLinks).forEach(function (k) {
-      if (!keys[k]) { gateLinkGroup.remove(gateLinks[k].mesh); delete gateLinks[k]; }
-    });
-    pairs.forEach(function (p) {
-      var it = gateLinks[p.key];
-      if (!it) {
-        var tg = newTubeGeo(EDGE_L, EDGE_RAD, EDGE_RAD);
-        var mat = new THREE.MeshBasicMaterial({
-          vertexColors: true, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false
-        });
-        var mesh = new THREE.Mesh(tg.geo, mat);
-        mesh.frustumCulled = false;
-        mesh.renderOrder = 5;
-        gateLinkGroup.add(mesh);
-        var base = new THREE.Color(p.gate.side === 'in' ? 0x2BE8D0 : 0xF6C24A);
-        it = gateLinks[p.key] = { mesh: mesh, geo: tg.geo, pos: tg.pos, col: tg.col, base: base,
-                                  w: 0, built: false, phase: Math.random() * 1.2, pair: p };
-      }
-      it.pair = p;
-    });
-    gateLinkCount = pairs.length;
-  }
-
-  function updateGateLinks(now) {
-    Object.keys(gateLinks).forEach(function (k) {
-      var it = gateLinks[k], p = it.pair;
-      if (!p || !p.gate || !p.unit) return;
-      it.w += (1 - it.w) * 0.2;
-      it.mesh.material.opacity = 0.9 * it.w;
-      _pA.set(p.gate.x, TILE_BASE + p.gate.cur + 0.55, p.gate.z);
-      _pB.set(p.unit.x, TILE_BASE + p.unit.curRise + p.unit.curH + 0.30, p.unit.z);
-      tubePoints(_pA, _pB, 0.24, EDGE_L, it.pos);
-      it.geo.attributes.position.needsUpdate = true;
-      writeEdgeColors(it, now + 400, it.base);
-    });
-  }
-
-  /* 라인을 고르면 그 라인의 길이 도시 안에서 빛난다 */
-  var _lc = new THREE.Color();
-  function updateLaneFill(now) {
-    var city = CITY[state.tier];
-    if (!city) return;
-    var pulse = 0.5 + 0.5 * Math.sin(now * 0.004);
-    city.lanes.forEach(function (lane) {
-      if (!lane.roadMat) return;
-      var on = (state.domain === lane.d.id);
-      if (on) {
-        _lc.set(DOM[lane.d.id].color).lerp(whiteC(), 0.25 + 0.25 * pulse);
-        lane.roadMat.color.copy(_lc);
-      } else {
-        lane.roadMat.color.setHex(TH.road);
-      }
-    });
-  }
-  /* --------------------------------------------------------- stars (딥) */
-  var starGeo = new THREE.BufferGeometry();
-  var STAR_N = 620, starPos = new Float32Array(STAR_N * 3), starCol = new Float32Array(STAR_N * 3);
-  for (var si = 0; si < STAR_N; si++) {
-    var th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1);
-    var rad = 130 + Math.random() * 120;
-    starPos[si * 3] = rad * Math.sin(ph) * Math.cos(th);
-    starPos[si * 3 + 1] = Math.abs(rad * Math.cos(ph)) * 0.7 + 40;
-    starPos[si * 3 + 2] = rad * Math.sin(ph) * Math.sin(th);
-    var t0 = 0.45 + Math.random() * 0.55;
-    starCol[si * 3] = 0.55 * t0; starCol[si * 3 + 1] = 0.9 * t0; starCol[si * 3 + 2] = 1.0 * t0;
-  }
-  starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-  starGeo.setAttribute('color', new THREE.BufferAttribute(starCol, 3));
-  var starMat = new THREE.PointsMaterial({
-    size: 2.6, vertexColors: true, transparent: true, opacity: 0.34,
-    depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true
-  });
-  var stars = new THREE.Points(starGeo, starMat);
-  scene.add(stars);
-
-  /* ================================================================
-     보드 위 글자 — 관문·라인·다리 안내판은 각 도시 그룹 안에 붙어 있다
-     ================================================================ */
-  var rowTags = [], tagSigns = [];
+  var G_FOUND = new THREE.BoxGeometry(1.55, 1.0, 1.55);
+  var G_FOUND_EDGE = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.55, 1.0, 1.55));
+  var G_TOWER = new THREE.CylinderGeometry(0.56, 0.80, 1, 6, 1);
+  var G_CAP = new THREE.CylinderGeometry(0.46, 0.66, 0.20, 6, 1);
+  var G_SPIRE = new THREE.ConeGeometry(0.42, 1, 6, 1);
+  var G_PICK = new THREE.BoxGeometry(1.9, 9.2, 1.9);
+  var G_PAD = new THREE.CylinderGeometry(1.16, 1.30, 0.16, 6, 1);
+  var invisibleMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
 
   function css2d(el, x, y, z, parent) {
     var o = new THREE.CSS2DObject(el);
@@ -5751,19 +4930,473 @@ const GNS = (function () {
     (parent || scene).add(o);
     return o;
   }
+
+  function buildIsland(c) {
+    var R = c.R;
+    var g = new THREE.Group();
+    g.position.set(c.px, c.py, c.pz);
+    skyRoot.add(g);
+    c.group = g;
+
+    /* 상판 · 옆면 · 아래 뾰족한 바위 */
+    var sideMat = tlmat('islandSide');
+    var side = new THREE.Mesh(new THREE.CylinderGeometry(R, R * 0.90, 1.6, 48, 1, true), sideMat);
+    side.position.y = 0.0;
+    g.add(side);
+    var topMatL = tlmat('islandTop');
+    var top = new THREE.Mesh(new THREE.CircleGeometry(R, 48), topMatL);
+    top.rotation.x = -Math.PI / 2;
+    top.position.y = 0.80;
+    g.add(top);
+    c.mats.side = sideMat; c.mats.top = topMatL;
+    var rockMat = tlmat('rock');
+    var under = new THREE.Mesh(new THREE.ConeGeometry(R * 0.94, R * 1.05, 30, 1, true), rockMat);
+    under.rotation.x = Math.PI;
+    under.position.y = -R * 0.53 - 0.75;
+    g.add(under);
+    for (var k = 0; k < 7; k++) {
+      var ang = Math.random() * Math.PI * 2;
+      var rr = R * (0.28 + Math.random() * 0.55);
+      var sz = R * (0.08 + Math.random() * 0.12);
+      var chunk = new THREE.Mesh(new THREE.IcosahedronGeometry(sz, 0), rockMat);
+      chunk.position.set(Math.cos(ang) * rr, -R * (0.35 + Math.random() * 0.5), Math.sin(ang) * rr);
+      chunk.rotation.set(Math.random(), Math.random(), Math.random());
+      g.add(chunk);
+    }
+
+    /* 테두리 빛 · 순환 도로 */
+    c.mats.rim = tmat('rim', 1);
+    var rim = new THREE.Mesh(new THREE.TorusGeometry(R - 0.08, 0.17, 8, 72), c.mats.rim);
+    rim.rotation.x = -Math.PI / 2;
+    rim.position.y = 0.82;
+    g.add(rim);
+
+    c.mats.roadA = tmat('roadGlow', 1);
+    var roadA = new THREE.Mesh(new THREE.TorusGeometry(R - 1.55, 0.11, 6, 72), c.mats.roadA);
+    roadA.rotation.x = -Math.PI / 2;
+    roadA.position.y = 0.86;
+    g.add(roadA);
+    c.mats.roadB = tmat('roadGlow', 0.8);
+    var roadB = new THREE.Mesh(new THREE.TorusGeometry(4.05, 0.08, 6, 56), c.mats.roadB);
+    roadB.rotation.x = -Math.PI / 2;
+    roadB.position.y = 0.86;
+    g.add(roadB);
+
+    /* 중앙 광장 */
+    var plaza = new THREE.Mesh(new THREE.CircleGeometry(2.85, 32), tlmat('plaza'));
+    plaza.rotation.x = -Math.PI / 2;
+    plaza.position.y = 0.84;
+    g.add(plaza);
+    var plazaRing = new THREE.Mesh(new THREE.TorusGeometry(2.9, 0.13, 6, 40), c.mats.roadA);
+    plazaRing.rotation.x = -Math.PI / 2;
+    plazaRing.position.y = 0.9;
+    g.add(plazaRing);
+
+    /* 영역(도메인) 구역 판 — 5색 부채꼴 */
+    c.sectors.forEach(function (s) {
+      var plate = new THREE.Mesh(
+        new THREE.RingGeometry(3.15, R - 2.2, 26, 1, s.start + 0.02, Math.max(0.05, s.width - 0.04)),
+        new THREE.MeshBasicMaterial({
+          color: new THREE.Color(s.d.color), transparent: true, opacity: 0.16,
+          side: THREE.DoubleSide, depthWrite: false
+        })
+      );
+      plate.rotation.x = -Math.PI / 2;
+      plate.position.y = 0.83;
+      g.add(plate);
+      /* 구역 경계 빛줄기 */
+      var gapLine = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(Math.cos(s.start) * 3.3, 0.9, Math.sin(s.start) * 3.3),
+          new THREE.Vector3(Math.cos(s.start) * (R - 2.0), 0.9, Math.sin(s.start) * (R - 2.0))
+        ]),
+        new THREE.LineBasicMaterial({ color: new THREE.Color(s.d.color), transparent: true, opacity: 0.55 })
+      );
+      g.add(gapLine);
+    });
+
+    /* 중앙 랜드마크 — 학년 결정탑 */
+    var lmMat = new THREE.MeshLambertMaterial({ color: TH.glass, transparent: true, opacity: 0.85, emissive: new THREE.Color(TH.glassEdge), emissiveIntensity: 0.25 });
+    c.mats.landmark = lmMat;
+    var lm = new THREE.Mesh(new THREE.ConeGeometry(0.95, 5.6, 4, 1), lmMat);
+    lm.position.y = 3.6;
+    lm.rotation.y = Math.PI / 4;
+    g.add(lm);
+    c.mats.landmarkGlow = tmat('glassEdge', 1);
+    c.landRing = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.07, 6, 36), c.mats.landmarkGlow);
+    c.landRing.rotation.x = -Math.PI / 2;
+    c.landRing.position.y = 2.2;
+    g.add(c.landRing);
+    var lmGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: GLOW, color: new THREE.Color(TH.glass), transparent: true, opacity: 0.5,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    }));
+    lmGlow.scale.setScalar(7.5);
+    lmGlow.position.y = 4.2;
+    g.add(lmGlow);
+    c.landGlow = lmGlow;
+
+    /* 섬 클릭 판 */
+    var pick = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 9, 18, 1), invisibleMat);
+    pick.position.y = 3.4;
+    pick.userData.city = c.id;
+    g.add(pick);
+    c.islandPick = pick;
+    regionPicks.push(pick);
+
+    /* 섬 이름 카드 */
+    var el = document.createElement('div');
+    el.className = 'isl-card' + (tExam(c) ? '' : ' out') + (c.id === 'e4' ? ' start' : '');
+    el.innerHTML = '<span class="ic-top"><b>' + esc(c.tier.label) + '</b><em>' + c.count + '단원</em></span>' +
+      '<span class="ic-meta"><span class="ic-line"></span><em class="ic-pct">0%</em></span>' +
+      '<span class="ic-bar"><i></i></span>';
+    el.title = c.tier.label + ' · ' + c.count + '단원 · 눌러서 ' + c.tier.label + ' 도시로 들어가기';
+    var obj = new THREE.CSS2DObject(el);
+    obj.position.set(0, 12.6, 0);
+    g.add(obj);
+    el.addEventListener('pointerenter', function () { state.hoverCity = c.id; refreshVisuals(); });
+    el.addEventListener('pointerleave', function () { if (state.hoverCity === c.id) { state.hoverCity = null; refreshVisuals(); } });
+    el.addEventListener('click', function (ev) { ev.stopPropagation(); goPage(PAGE_IX[c.id]); });
+    c.regLabelEl = el; c.regLabelObj = obj;
+  }
+  function tExam(c) { return !!c.tier.exam; }
+
+  function buildTower(c, u) {
+    var g = new THREE.Group();
+    g.position.set(u.x, 0.84, u.z);
+    c.group.add(g);
+    u.g = g;
+
+    var padMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(DOM[u.domain].color) });
+    var pad = new THREE.Mesh(G_PAD, padMat);
+    g.add(pad);
+
+    var bodyMat = new THREE.MeshLambertMaterial({
+      color: new THREE.Color(DOM[u.domain].color).multiplyScalar(0.92),
+      map: WINDOWTEX,
+      emissive: new THREE.Color(DOM[u.domain].color),
+      emissiveIntensity: 0.18
+    });
+    var body = new THREE.Mesh(G_TOWER, bodyMat);
+    body.position.y = u.curH / 2;
+    body.scale.set(u.wScale, Math.max(0.05, u.curH), u.wScale);
+    g.add(body);
+
+    var capMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(DOM[u.domain].color).lerp(whiteC(), 0.25) });
+    var cap = new THREE.Mesh(G_CAP, capMat);
+    cap.position.y = u.curH + 0.10;
+    cap.scale.set(u.wScale, 1, u.wScale);
+    g.add(cap);
+
+    var spireMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(TH.goldHi) });
+    var spire = new THREE.Mesh(G_SPIRE, spireMat);
+    spire.position.y = u.curH + 0.95;
+    spire.scale.set(u.wScale, 1.9, u.wScale);
+    spire.visible = false;
+    g.add(spire);
+
+    var wireMat = new THREE.LineBasicMaterial({ color: new THREE.Color(TH.glassEdge), transparent: true, opacity: 0.75 });
+    var wire = new THREE.LineSegments(G_FOUND_EDGE, wireMat);
+    wire.position.y = 0.52;
+    wire.visible = false;
+    g.add(wire);
+    var foundTop = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), new THREE.MeshBasicMaterial({
+      color: new THREE.Color(TH.glass), transparent: true, opacity: 0.22, depthWrite: false
+    }));
+    foundTop.rotation.x = -Math.PI / 2;
+    foundTop.position.y = 1.03;
+    foundTop.visible = false;
+    g.add(foundTop);
+
+    var beacon = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: GLOW, color: new THREE.Color(TH.goldHi), transparent: true, opacity: 0.95,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    }));
+    beacon.scale.setScalar(6.2);
+    beacon.visible = false;
+    g.add(beacon);
+
+    var halo = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: RING, color: 0xffffff, transparent: true, opacity: 0.22,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    }));
+    halo.scale.setScalar(6.4);
+    halo.position.y = 0.3;
+    g.add(halo);
+
+    var pick = new THREE.Mesh(G_PICK, invisibleMat);
+    pick.position.y = 3.6;
+    pick.userData.unit = u;
+    g.add(pick);
+    c.picks.push(pick);
+
+    /* 단원 이름 — 타워 위 작은 유리 명판 (CSS2D) */
+    var el = document.createElement('div');
+    el.className = 'tl-card tw' + (u.need ? ' need' : '') + (u.noCalc ? ' cq2' : '');
+    var segHtml = u.stageIds.map(function (k) {
+      return '<i class="g' + (k === 'concept' ? '1' : (k === 'calc' ? '2' : '3')) + '" data-stage="' + k + '"></i>';
+    }).join('');
+    el.innerHTML = '<span class="tl-cq" aria-hidden="true">👑</span>' +
+      '<span class="tl-t">' + esc(u.name) + '</span>' +
+      '<span class="tl-g' + (u.noCalc ? ' two' : '') + '" aria-hidden="true">' + segHtml + '</span>' +
+      '<span class="tl-tag"></span>';
+    el.title = u.name + (u.noCalc ? ' · 2단계 정복' : ' · 3단계 정복');
+    el.style.setProperty('--dc', DOM[u.domain].color);
+    el._segs = el.querySelectorAll('.tl-g i');
+    el.addEventListener('pointerenter', function () { hoverUnit(u.id); });
+    el.addEventListener('pointerleave', function () { hoverUnit(null); });
+    el.addEventListener('pointerdown', function (ev) { el._dx = ev.clientX; el._dy = ev.clientY; });
+    el.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      if (el._dx != null) {
+        var dx = ev.clientX - el._dx, dy = ev.clientY - el._dy;
+        if (dx * dx + dy * dy > 64) return;
+      }
+      selectUnit(u.id);
+    });
+    var label = new THREE.CSS2DObject(el);
+    label.position.set(0, u.curH + 0.95, 0);
+    g.add(label);
+
+    u.body = body; u.cap = cap; u.spire = spire; u.wire = wire; u.foundTop = foundTop;
+    u.beacon = beacon; u.halo = halo; u.pick = pick;
+    u.bodyMat = bodyMat; u.capMat = capMat; u.padMat = padMat; u.spireMat = spireMat;
+    u.wireMat = wireMat; u.labelEl = el; u.label = label;
+    c.towers.push(u); c.towersById[u.id] = u;
+  }
+
+  function buildGates(c) {
+    function place(list, side, baseAng, count) {
+      list.forEach(function (g, i) {
+        var off = (i - (list.length - 1) / 2) * 0.20;
+        var ang = baseAng + off;
+        var rad = c.R - 0.9;
+        var x = Math.cos(ang) * rad, z = Math.sin(ang) * rad;
+        var grp = new THREE.Group();
+        grp.position.set(x, 0.86, z);
+        c.group.add(grp);
+        var pylonMat = tmat('gold', side === 'in' ? 1 : 0.82);
+        var pylon = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 1.9, 6), pylonMat);
+        pylon.position.y = 0.95;
+        grp.add(pylon);
+        var top = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: GLOW, color: new THREE.Color(TH.goldHi), transparent: true, opacity: 0.75,
+          blending: THREE.AdditiveBlending, depthWrite: false
+        }));
+        top.scale.setScalar(2.6);
+        top.position.y = 2.0;
+        grp.add(top);
+        var pick = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 3.2, 8), invisibleMat);
+        pick.position.y = 1.2;
+        pick.userData.gate = g;
+        grp.add(pick);
+        c.picks.push(pick);
+
+        var u = byId[g.id];
+        var el = document.createElement('div');
+        el.className = 'gate-chip ' + side;
+        el.innerHTML = '<b>' + esc(u.name) + '</b><span>' + esc(TIER[u.tier].label) + ' · ' + g.n + '</span>';
+        var obj = new THREE.CSS2DObject(el);
+        obj.position.set(0, 3.0, 0);
+        grp.add(obj);
+        el.addEventListener('pointerenter', function () { state.hoverGate = g.id; refreshVisuals(); });
+        el.addEventListener('pointerleave', function () { if (state.hoverGate === g.id) { state.hoverGate = null; refreshVisuals(); } });
+        el.addEventListener('click', function (ev) { ev.stopPropagation(); selectUnit(g.id); });
+
+        var rec = { id: g.id, u: u, side: side, n: g.n, deps: g.deps,
+                    grp: grp, cardEl: el, cardObj: obj, top: top, pylon: pylon };
+        c.gates.push(rec);
+      });
+    }
+    place(c.gIn, 'in', c.angleIn, c.gIn.length);
+    place(c.gOut, 'out', c.angleOut, c.gOut.length);
+  }
+
+  function buildCity(c) {
+    buildIsland(c);
+    byTier[c.id].forEach(function (u) { buildTower(c, u); });
+    buildGates(c);
+  }
+
+  TIERS.forEach(function (t) { buildCity(CITY[t.id]); });
+
   /* ================================================================
-     학생 역삼각형 — 지금 타일 위에서 계속 회전
+     ④ 하늘길 다리 · 2028 수능 완주 관문 아치
+     ================================================================ */
+  var bridgeMat = new THREE.MeshLambertMaterial({ color: TH.bridge });
+  THEME_MATS.push({ m: bridgeMat, key: 'bridge', mul: 1 });
+  var BRIDGES = [];
+  (function buildBridges() {
+    for (var i = 0; i < TIERS.length - 1; i++) {
+      var a = CITY[TIERS[i].id], b = CITY[TIERS[i + 1].id];
+      var A = new THREE.Vector3(a.px, a.py + 1.0, a.pz);
+      var B = new THREE.Vector3(b.px, b.py + 1.0, b.pz);
+      var dir = B.clone().sub(A).normalize();
+      var start = A.clone().addScaledVector(dir, a.R * 0.84);
+      var end = B.clone().addScaledVector(dir, -b.R * 0.84);
+      var span = start.distanceTo(end);
+      var mid = start.clone().add(end).multiplyScalar(0.5);
+      var ctrl = mid.clone();
+      ctrl.y += 2.0 + span * 0.075;
+      var curve = new THREE.QuadraticBezierCurve3(start, ctrl, end);
+      var body = new THREE.Mesh(new THREE.TubeGeometry(curve, 44, 0.92, 8, false), bridgeMat);
+      skyRoot.add(body);
+      var glowMat = new THREE.MeshBasicMaterial({
+        color: new THREE.Color(TH.roadGlow), transparent: true, opacity: 0.55,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      });
+      var glow = new THREE.Mesh(new THREE.TubeGeometry(curve, 44, 1.06, 8, false), glowMat);
+      skyRoot.add(glow);
+      var pulse = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: GLOW, color: new THREE.Color(TH.goldHi), transparent: true, opacity: 0.9,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      }));
+      pulse.scale.setScalar(6.0);
+      skyRoot.add(pulse);
+      BRIDGES.push({ curve: curve, pulse: pulse, glowMat: glowMat, speed: 0.045 + Math.random() * 0.02 });
+    }
+  })();
+
+  (function buildArch() {
+    var a = CITY[TIERS[9].id], b = CITY[TIERS[10].id];
+    var A = new THREE.Vector3(a.px, a.py, a.pz), B = new THREE.Vector3(b.px, b.py, b.pz);
+    var span = A.distanceTo(B) * 0.9;
+    var mid = A.clone().add(B).multiplyScalar(0.5);
+    var dir = B.clone().sub(A).normalize();
+    var side = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
+    var up = new THREE.Vector3(0, 1, 0);
+    var m4 = new THREE.Matrix4().makeBasis(side, up, new THREE.Vector3().crossVectors(side, up));
+    var archMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(TH.gold), transparent: true, opacity: 0.92 });
+    THEME_MATS.push({ m: archMat, key: 'gold', mul: 1 });
+    var arch = new THREE.Mesh(new THREE.TorusGeometry(span / 2, 0.55, 8, 60, Math.PI), archMat);
+    arch.applyMatrix4(m4);
+    arch.position.copy(mid);
+    arch.position.y += 1.0;
+    skyRoot.add(arch);
+    var archGlowMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(TH.goldHi), transparent: true, opacity: 0.22,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    THEME_MATS.push({ m: archGlowMat, key: 'goldHi', mul: 1 });
+    var glow = new THREE.Mesh(new THREE.TorusGeometry(span / 2, 1.25, 8, 60, Math.PI), archGlowMat);
+    glow.applyMatrix4(m4);
+    glow.position.copy(arch.position);
+    skyRoot.add(glow);
+
+    var el = document.createElement('div');
+    el.className = 'arch-tag';
+    el.innerHTML = '<b>🏆 2028 수능 수학 완주</b><span>여기까지가 수능 수학 범위 · 그 너머는 심화</span>';
+    var obj = new THREE.CSS2DObject(el);
+    obj.position.set(0, span / 2 + 1.6, 0);
+    arch.add(obj);
+  })();
+
+  /* ================================================================
+     ⑤ 구름 바다 · 별 · 태양
+     ================================================================ */
+  var clouds = [];
+  var seaMat = null, seaTexRef = null;
+  (function buildClouds() {
+    var i, n;
+    /* 아래를 덮는 구름 바다 */
+    n = 64;
+    for (i = 0; i < n; i++) {
+      var s = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: CLOUDTEX, color: new THREE.Color(TH.cloud), transparent: true,
+        opacity: 0.30 + Math.random() * 0.32, depthWrite: false
+      }));
+      var sc = 54 + Math.random() * 92;
+      s.scale.set(sc, sc * 0.52, 1);
+      s.position.set(-360 + Math.random() * 760, -20 + Math.random() * 12, 150 - Math.random() * 620);
+      s.userData = { x0: s.position.x, v: 0.6 + Math.random() * 0.9, range: 760, base: s.material.opacity };
+      skyRoot.add(s);
+      clouds.push(s);
+    }
+    /* 섬 사이로 흐르는 얇은 구름 */
+    n = 34;
+    for (i = 0; i < n; i++) {
+      var c2 = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: CLOUDTEX, color: new THREE.Color(TH.cloud), transparent: true,
+        opacity: 0.12 + Math.random() * 0.18, depthWrite: false
+      }));
+      var sc2 = 26 + Math.random() * 42;
+      c2.scale.set(sc2, sc2 * 0.5, 1);
+      c2.position.set(-180 + Math.random() * 380, -2 + Math.random() * 10, 90 - Math.random() * 400);
+      c2.userData = { x0: c2.position.x, v: 0.9 + Math.random() * 1.3, range: 380, base: c2.material.opacity };
+      skyRoot.add(c2);
+      clouds.push(c2);
+    }
+    /* 수평선 너머 구름 성벽 — 깊이감 */
+    n = 26;
+    for (i = 0; i < n; i++) {
+      var c3 = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: CLOUDTEX, color: new THREE.Color(TH.cloud), transparent: true,
+        opacity: 0.22 + Math.random() * 0.24, depthWrite: false
+      }));
+      var sc3 = 120 + Math.random() * 190;
+      c3.scale.set(sc3, sc3 * 0.42, 1);
+      c3.position.set(-620 + Math.random() * 1240, 8 + Math.random() * 34, -420 - Math.random() * 320);
+      c3.userData = { x0: c3.position.x, v: 0.25 + Math.random() * 0.4, range: 1240, base: c3.material.opacity };
+      skyRoot.add(c3);
+      clouds.push(c3);
+    }
+
+    var seaGeo = new THREE.PlaneGeometry(2600, 2200);
+    var seaTex = CLOUDTEX.clone();
+    seaTex.needsUpdate = true;
+    seaTex.wrapS = seaTex.wrapT = THREE.RepeatWrapping;
+    seaTex.repeat.set(10, 9);
+    seaMat = new THREE.MeshBasicMaterial({
+      map: seaTex, color: new THREE.Color(TH.sea), transparent: true, opacity: 0.55, depthWrite: false
+    });
+    var sea = new THREE.Mesh(seaGeo, seaMat);
+    sea.rotation.x = -Math.PI / 2;
+    sea.position.set(0, -26, -120);
+    skyRoot.add(sea);
+    seaTexRef = seaTex;
+  })();
+
+  var sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: GLOW, color: new THREE.Color(TH.sunSpot), transparent: true, opacity: TH.sunOp,
+    blending: THREE.AdditiveBlending, depthWrite: false
+  }));
+  sunSprite.scale.setScalar(260);
+  sunSprite.position.set(-320, 95, -640);
+  scene.add(sunSprite);
+
+  /* 별 — 밤 하늘에서만 */
+  var starGeo = new THREE.BufferGeometry();
+  var STAR_N = 760, starPos = new Float32Array(STAR_N * 3), starCol = new Float32Array(STAR_N * 3);
+  for (var si = 0; si < STAR_N; si++) {
+    var th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1);
+    var rad = 700 + Math.random() * 900;
+    starPos[si * 3] = rad * Math.sin(ph) * Math.cos(th);
+    starPos[si * 3 + 1] = Math.abs(rad * Math.cos(ph)) * 0.75 + 40;
+    starPos[si * 3 + 2] = rad * Math.sin(ph) * Math.sin(th);
+    var t0 = 0.45 + Math.random() * 0.55;
+    starCol[si * 3] = 0.62 * t0; starCol[si * 3 + 1] = 0.88 * t0; starCol[si * 3 + 2] = 1.0 * t0;
+  }
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+  starGeo.setAttribute('color', new THREE.BufferAttribute(starCol, 3));
+  var starMat = new THREE.PointsMaterial({
+    size: 3.4, vertexColors: true, transparent: true, opacity: 0, fog: false,
+    depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true
+  });
+  var stars = new THREE.Points(starGeo, starMat);
+  scene.add(stars);
+
+  /* ================================================================
+     ⑥ 학생 표식 — 지금 단원 타워 위 금빛 역삼각형
      ================================================================ */
   var marker = new THREE.Group();
   marker.visible = false;
   scene.add(marker);
-
-  var cone = new THREE.Mesh(new THREE.ConeGeometry(2.25, 3.5, 4, 1),
+  var cone = new THREE.Mesh(new THREE.ConeGeometry(1.7, 2.6, 4, 1),
     new THREE.MeshBasicMaterial({ color: TH.gold }));
-  cone.rotation.x = Math.PI;              /* ▼ 아래를 향한 역삼각형 */
+  cone.rotation.x = Math.PI;
   cone.rotation.y = Math.PI / 4;
   marker.add(cone);
-  var coneEdge = new THREE.Mesh(new THREE.ConeGeometry(2.46, 3.74, 4, 1),
+  var coneEdge = new THREE.Mesh(new THREE.ConeGeometry(1.86, 2.8, 4, 1),
     new THREE.MeshBasicMaterial({ color: TH.goldDeep }));
   coneEdge.rotation.x = Math.PI;
   coneEdge.rotation.y = Math.PI / 4;
@@ -5783,7 +5416,6 @@ const GNS = (function () {
   stuTagObj.visible = false;
   scene.add(stuTagObj);
 
-  /* -------------------------------------------------------- helper: now */
   function studentNow() {
     var st = currentStudent();
     if (!st) return null;
@@ -5806,272 +5438,311 @@ const GNS = (function () {
     return units.filter(function (u) { return u.exam && st._live[u.id] === 'planned'; })[0] || null;
   }
 
-  /* -------------------------------------------------------- out set calc */
-  function buildOutSet() {
-    var set = null;
-    function add(id) { if (!byId[id]) return; (set = set || {})[id] = 1; }
-    if (state.story && state.storySet) Object.keys(state.storySet).forEach(add);
-    if (state.chain) Object.keys(state.chain.all).forEach(add);
-    if (!set && (state.domain !== 'all' || state.tier !== 'all' || tierLinks() && Object.keys(tierLinks()).length)) {
-      set = {};
-      var links = tierLinks();
-      units.forEach(function (u) {
-        if (state.domain !== 'all' && u.domain !== state.domain) return;
-        if (state.tier !== 'all' && u.tier !== state.tier && !links[u.id]) return;
-        set[u.id] = 1;
+  function towerTop(u) {
+    var c = CITY[u.city];
+    return new THREE.Vector3(c.px + u.x, c.py + 0.84 + u.curH + u.bob, c.pz + u.z);
+  }
+  function markerSpot() {
+    var u = studentNow(), st = currentStudent();
+    if (!u || !st) return null;
+    var c = CITY[u.city];
+    if (!c) return null;
+    return {
+      u: u,
+      x: c.px + u.x,
+      y: c.py + 0.84 + u.curH + u.bob + 3.0,
+      z: c.pz + u.z,
+      onStair: u.curRise > 0.2
+    };
+  }
+  function updateMarker() {
+    var spot = markerSpot();
+    if (!spot) { marker.visible = false; stuTagObj.visible = false; return; }
+    marker.visible = viewMode === 'city' || (viewMode === 'region');
+    stuTagObj.visible = marker.visible;
+    var st = currentStudent();
+    stuTagEl.querySelector('b').textContent = st.name;
+    stuTagEl.querySelector('span').textContent = spot.u.name;
+    marker.userData.unit = spot.u;
+  }
+
+  /* ================================================================
+     ⑦ 먼 도시로 이어지는 빛의 아치 화살표
+     ================================================================ */
+  var arcGroup = new THREE.Group();
+  scene.add(arcGroup);
+  var preArcGroup = new THREE.Group();
+  scene.add(preArcGroup);
+  var arcs = [], preArcs = [], arcSig = '';
+
+  function disposeGroup(g) {
+    for (var i = g.children.length - 1; i >= 0; i--) {
+      var o = g.children[i];
+      g.remove(o);
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) o.material.dispose();
+      if (o.element && o.element.parentNode) o.element.parentNode.removeChild(o.element);
+      if (o.children && o.children.length) disposeGroup(o);
+    }
+  }
+
+  function makeArc(from, to, colorHex, opts) {
+    opts = opts || {};
+    var A = from.clone(), B = to.clone();
+    var d = A.distanceTo(B);
+    var mid = A.clone().add(B).multiplyScalar(0.5);
+    var dir = B.clone().sub(A);
+    var side = new THREE.Vector3(-dir.z, 0, dir.x);
+    if (side.lengthSq() < 0.001) side.set(1, 0, 0);
+    side.normalize();
+    var ctrl = mid.clone();
+    ctrl.y = Math.max(A.y, B.y) + 9 + d * 0.16;
+    ctrl.addScaledVector(side, d * 0.05);
+    var curve = new THREE.QuadraticBezierCurve3(A, ctrl, B);
+    var col = new THREE.Color(colorHex);
+    var tube = new THREE.Mesh(
+      new THREE.TubeGeometry(curve, 46, opts.radius || 0.33, 6, false),
+      new THREE.MeshBasicMaterial({
+        color: col, transparent: true, opacity: opts.opacity == null ? 0.85 : opts.opacity,
+        blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+      })
+    );
+    arcGroup.add(tube);
+    var glowTube = new THREE.Mesh(
+      new THREE.TubeGeometry(curve, 46, (opts.radius || 0.33) * 3.4, 6, false),
+      new THREE.MeshBasicMaterial({
+        color: col, transparent: true, opacity: 0.10,
+        blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+      })
+    );
+    arcGroup.add(glowTube);
+
+    var tangent = curve.getTangent(1).normalize();
+    var head = new THREE.Mesh(new THREE.ConeGeometry(1.05, 2.5, 8),
+      new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    head.position.copy(B).addScaledVector(tangent, -1.0);
+    head.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tangent);
+    arcGroup.add(head);
+
+    var pulse = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: GLOW, color: col, transparent: true, opacity: 0.95,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+    }));
+    pulse.scale.setScalar(6.5);
+    arcGroup.add(pulse);
+
+    var tagObj = null;
+    if (opts.tag) {
+      var el = document.createElement('div');
+      el.className = 'arc-tag ' + (opts.kind || '');
+      el.innerHTML = '<i style="background:' + opts.dot + '"></i><b>' + esc(opts.tag) + '</b><span>' + esc(opts.sub || '') + '</span>';
+      tagObj = new THREE.CSS2DObject(el);
+      var p = curve.getPoint(0.52);
+      tagObj.position.copy(p).add(new THREE.Vector3(0, 1.6, 0));
+      arcGroup.add(tagObj);
+    }
+    return { curve: curve, tube: tube, glow: glowTube, head: head, pulse: pulse, tag: tagObj, t: Math.random(), speed: 0.09 + Math.random() * 0.05 };
+  }
+
+  function prereqStatusOf(id) {
+    var st = currentStudent();
+    if (!st) return '';
+    return prereqDone(st, id) ? '완료' : '구멍';
+  }
+
+  function syncArcs() {
+    var sel = state.selected ? byId[state.selected] : (state.hover ? byId[state.hover] : null);
+    var mode = state.selected ? 'sel' : (state.hover ? 'hover' : '');
+    var sig = (sel ? sel.id : '') + '|' + mode + '|' + state.tier + '|' + (state.progress ? 1 : 0) + '|' + (currentStudent() ? currentStudent().id : '');
+    if (sig === arcSig) return;
+    arcSig = sig;
+    disposeGroup(arcGroup);
+    arcs = [];
+    disposeGroup(preArcGroup);
+    preArcs = [];
+
+    if (sel) {
+      var origin = towerTop(sel);
+      var targets = [];
+      sel.prereqs.forEach(function (id) { targets.push({ id: id, kind: 'pre' }); });
+      sel.postreqs.forEach(function (id) { targets.push({ id: id, kind: 'post' }); });
+      var seen = {};
+      targets = targets.filter(function (o) {
+        if (o.id === sel.id || seen[o.id]) return false;
+        seen[o.id] = 1;
+        return !!byId[o.id];
+      });
+      /* 가까운(직접) 연결을 먼저, 너무 많으면 10개까지 */
+      targets = targets.slice(0, 10);
+      targets.forEach(function (o) {
+        var tu = byId[o.id];
+        var stTxt = prereqStatusOf(tu.id);
+        var color = o.kind === 'pre' ? (stTxt === '구멍' ? 0xFF9A3C : 0x54E8FF) : 0xFFC94D;
+        arcs.push(makeArc(origin, towerTop(tu), color, {
+          kind: o.kind, tag: tu.name,
+          sub: TIER[tu.tier].label + (stTxt ? ' · ' + stTxt : ''),
+          dot: DOM[tu.domain].color, radius: 0.30, opacity: mode === 'hover' ? 0.6 : 0.85
+        }));
       });
     }
-    /* 🔗 필요한 저학년 단원은 학년을 골라도 가라앉지 않고 보드에 남는다 */
-    if (set && state.prereqSet) Object.keys(state.prereqSet).forEach(add);
-    return set;
-  }
-  var linkCache = { tier: null, map: null };
-  function tierLinks() {
-    if (linkCache.tier === state.tier && linkCache.links === state.withLinks) return linkCache.map;
-    var map = {};
-    if (state.tier !== 'all' && state.withLinks) {
-      byTier[state.tier].forEach(function (u) {
-        u.prereqs.concat(u.postreqs).forEach(function (id) {
-          if (byId[id].tier !== state.tier) map[id] = 1;
+
+    /* 학년 도시를 열고 진도/학생이 보이면 — 아직 안 한 필수 선수 단원을 주황으로 */
+    var city = CITY[state.tier];
+    if (!sel && city && (state.progress || currentStudent())) {
+      var st2 = currentStudent();
+      var plaza = new THREE.Vector3(city.px, city.py + 3.2, city.pz);
+      city.gIn.forEach(function (g) {
+        var u = byId[g.id];
+        if (preArcs.length >= 4) return;
+        var done = st2 ? prereqDone(st2, u.id) : statuses[u.id] === 'done';
+        if (done) return;
+        var a = towerTop(u);
+        var c2 = a.clone().add(plaza).multiplyScalar(0.5);
+        c2.y = Math.max(a.y, plaza.y) + 7 + a.distanceTo(plaza) * 0.15;
+        var curve = new THREE.QuadraticBezierCurve3(a, c2, plaza);
+        var mat = new THREE.MeshBasicMaterial({
+          color: 0xFF9A3C, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false, fog: false
         });
+        var tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.18, 5, false), mat);
+        preArcGroup.add(tube);
+        var el = document.createElement('div');
+        el.className = 'arc-tag pre gap';
+        el.innerHTML = '<i style="background:' + DOM[u.domain].color + '"></i><b>' + esc(u.name) + '</b><span>' + esc(TIER[u.tier].label) + ' · 필수 선수 · 구멍</span>';
+        var obj = new THREE.CSS2DObject(el);
+        obj.position.copy(curve.getPoint(0.52)).add(new THREE.Vector3(0, 1.2, 0));
+        preArcGroup.add(obj);
+        preArcs.push({ curve: curve, tube: tube, tag: obj });
       });
     }
-    linkCache = { tier: state.tier, links: state.withLinks, map: map };
-    return map;
   }
-  function invalidateLinks() { linkCache = { tier: null, links: null, map: null }; }
 
   /* ================================================================
-     🔗 필요한 저학년 단원 — 선택한 학년·단원의 선수 계보를 아래 학년만 추린다
-     · 학년 버튼 → 그 학년 모든 단원의 선수 (이전 학년)
-     · 단원 타일 → 그 단원의 선수 (이전 학년, 같은 학년은 카드의 '선수 단원'에 이미 있음)
+     ⑧ 보기 모드 · 화면 갱신
      ================================================================ */
-  /* 선수 단원 '완료' = 진도 완료이거나 그 단원을 완전 정복(2/2·3/3)한 상태 */
-  function prereqDone(st, id) {
-    return !!st && (statuses[id] === 'done' || cqFull(st, id));
+  var viewMode = 'region';
+  var viewbarEl = document.getElementById('viewbar');
+  var vbNow = document.getElementById('vb-now');
+  var vbHint = document.getElementById('vb-hint');
+  var vbRegion = document.getElementById('vb-region');
+
+  var _wp = new THREE.Vector3();
+  var _fc = new THREE.Color();
+
+  function cityFactor(c) {
+    return (viewMode === 'city' && c.id !== state.tier) ? 0.55 : 0;
   }
 
-  function prereqClosure(seedIds, baseTierIndex) {
-    var dist = {}, queue = [], head = 0;
-    seedIds.forEach(function (id) {
-      (byId[id].prereqs || []).forEach(function (p) {
-        if (dist[p] == null) { dist[p] = 1; queue.push(p); }
-      });
+  function applyViewMode() {
+    var city = CITY[state.tier] || null;
+    viewMode = city ? 'city' : 'region';
+    state.view = viewMode;
+
+    CITY_IDS.forEach(function (id) {
+      var c = CITY[id];
+      c.cityView = viewMode === 'city';
+      c.active = !!city && id === city.id;
+      c.regLabelObj.visible = viewMode === 'region' || c.active;
+      c.regLabelEl.classList.toggle('dim', viewMode === 'city' && !c.active);
+      c.gates.forEach(function (g) { g.cardObj.visible = viewMode === 'city' && c.active; });
+      c.landRing.visible = true;
     });
-    while (head < queue.length) {
-      var id = queue[head++];
-      byId[id].prereqs.forEach(function (p) {
-        if (dist[p] == null) { dist[p] = dist[id] + 1; queue.push(p); }
-      });
-    }
-    var ids = Object.keys(dist).filter(function (id) { return byId[id].tierIndex < baseTierIndex; });
-    ids.sort(function (a, b) {
-      var ua = byId[a], ub = byId[b];
-      return (ua.tierIndex - ub.tierIndex) || (ua.index - ub.index);
-    });
-    return { ids: ids, dist: dist };
-  }
-
-  var pqPanel = document.getElementById('prereq-panel');
-  var pqTitle = document.getElementById('pq-title');
-  var pqSub = document.getElementById('pq-sub');
-  var pqBody = document.getElementById('pq-body');
-  var pqClose = document.getElementById('pq-close');
-
-  function syncPrereq() {
-    if (state.prereqHidden) {
-      state.prereqSet = null; state.gapSet = null; state.prereqInfo = null;
-      renderPrereqPanel();
-      return;
-    }
-    var base = null;
-    if (state.selected && byId[state.selected]) {
-      var su = byId[state.selected];
-      base = { seed: [su.id], idx: su.tierIndex, title: su.name, kind: 'unit' };
-    }
-    /* 학년 페이지에서는 선수 단원 후광을 켜지 않는다 — 그 학년만 또렷하게 보이도록.
-       이전 학년 선수 단원은 학년 카드의 '🔗 이전 학년에서 필요한 단원'에서 바로 볼 수 있다. */
-    if (!base) {
-      state.prereqSet = null; state.gapSet = null; state.prereqInfo = null;
-    } else {
-      var r = prereqClosure(base.seed, base.idx);
-      var st = currentStudent(), set = {}, gap = {}, done = 0;
-      r.ids.forEach(function (id) {
-        set[id] = 1;
-        if (prereqDone(st, id)) done++;
-        else if (st) gap[id] = 1;
-      });
-      state.prereqSet = r.ids.length ? set : null;
-      state.gapSet = st && r.ids.length ? gap : null;
-      state.prereqInfo = {
-        ids: r.ids, dist: r.dist, title: base.title, kind: base.kind,
-        baseTier: base.idx, done: done, gap: Object.keys(gap).length,
-        student: st ? st.id : null
-      };
-    }
-    renderPrereqPanel();
-  }
-
-  var TIER_LABEL = {};
-  TIERS.forEach(function (t) { TIER_LABEL[t.id] = t.label; });
-
-  function prereqChipHTML(id, opts) {
-    var u = byId[id], stu = currentStudent();
-    var ok = stu ? prereqDone(stu, id) : null;
-    var cls = ok === true ? ' done' : (ok === false ? ' gap' : '');
-    var mark = ok === true ? '✓' : (ok === false ? '!' : '');
-    var cls2 = (state.selected === id) ? ' sel' : '';
-    return '<button type="button" class="pq-chip' + cls + cls2 + '" data-id="' + id + '" title="' +
-      esc(TIER_LABEL[u.tier] + ' · ' + u.name + (ok === true ? ' · 완료' : (ok === false ? ' · 아직 안 함' : ''))) + '">' +
-      '<span class="pq-c" style="background:' + DOM[u.domain].color + '"></span>' +
-      '<span class="pq-n">' + esc(u.name) + '</span>' +
-      (mark ? '<span class="pq-m">' + mark + '</span>' : '') + '</button>';
-  }
-
-  function prereqGroupsHTML(ids, dist) {
-    var html = '', last = null;
-    ids.forEach(function (id) {
-      var u = byId[id];
-      if (u.tier !== last) {
-        if (last) html += '</div>';
-        html += '<div class="pq-group"><span class="pq-g">' + esc(TIER_LABEL[u.tier]) + '</span>';
-        last = u.tier;
-      }
-      html += prereqChipHTML(id, { near: dist && dist[id] === 1 });
-    });
-    if (last) html += '</div>';
-    return html;
-  }
-
-  function renderPrereqPanel() {
-    if (!pqPanel) return;
-    var info = state.prereqInfo;
-    if (!info || !info.ids.length || !state.prereqOpen) {
-      pqPanel.hidden = true;
-      pqPanel.classList.remove('show');
-      document.body.classList.remove('pq-open');
-      return;
-    }
-    pqPanel.hidden = false;
-    pqPanel.classList.add('show');
-    document.body.classList.add('pq-open');
-    pqTitle.textContent = info.title + ' 전에 필요한 저학년 단원';
-    var head = info.ids.length + '단원';
-    if (info.student) head += ' · 완료 ' + info.done + ' · 구멍 ' + info.gap;
-    else head += ' · 학생을 선택하면 완료·구멍이 보입니다';
-    pqSub.textContent = head;
-    pqBody.innerHTML = prereqGroupsHTML(info.ids, info.dist);
-  }
-
-  if (pqClose) pqClose.addEventListener('click', function () {
-    state.prereqOpen = false;
-    renderPrereqPanel();
-    refreshVisuals();
-  });
-  if (pqBody) pqBody.addEventListener('click', function (ev) {
-    var b = ev.target.closest('.pq-chip');
-    if (!b) return;
-    selectUnit(b.dataset.id);
-  });
-
-  /* 계단으로 솟을 타일 집합 — 라인 · 의존 계보 · 발표 코스 */
-  function buildRiseSet() {
-    var set = null;
-    function add(id) { if (byId[id]) (set = set || {})[id] = 1; }
-    if (state.story && state.storySet) {
-      set = {};
-      Object.keys(state.storySet).forEach(add);
-      return set;
-    }
-    if (state.chain) Object.keys(state.chain.all).forEach(add);
-    if (!set && state.domain !== 'all') {
-      set = {};
-      units.forEach(function (u) { if (u.domain === state.domain) set[u.id] = 1; });
-    }
-    return set;
-  }
-
-  function syncRise() {
-    var set = buildRiseSet();
-    var sig = (set ? Object.keys(set).sort().join(',') : '') + '|' + state.tier;
-    if (sig === state.riseSig) return;
-    state.riseSig = sig;
-    state.riseIds = set ? Object.keys(set) : [];
-    var cityId = state.tier;
-    state.riseIds = state.riseIds.filter(function (id) { return byId[id].city === cityId; });
     units.forEach(function (u) {
-      if (set && set[u.id] && u.city === cityId) u.rise = ((u.row || 0) + 1) * LAY.rise;
-      else u.rise = 0;
+      u.label.visible = viewMode === 'city' && u.city === state.tier;
     });
-    state.riseOn = !!(set && state.riseIds.length);
-    document.body.classList.toggle('stairs', state.riseOn);
+    scene.fog.near = viewMode === 'city' ? TH.fogNear * 0.42 : TH.fogNear;
+    scene.fog.far = viewMode === 'city' ? TH.fogFar * 0.55 : TH.fogFar;
+
+    document.body.classList.toggle('in-city', viewMode === 'city');
+    if (viewbarEl) viewbarEl.classList.toggle('city', viewMode === 'city');
+    if (vbNow) vbNow.textContent = city ? (city.tier.label + ' 도시') : '전체 하늘 리전';
+    if (vbHint) vbHint.textContent = city
+      ? (byTier[city.id].length + '단원 · 필수 선수 ' + city.gIn.length + ' · 다음 학년 연결 ' + city.gOut.length + ' · 타워를 누르면 먼 단원과 이어집니다')
+      : '12개 학년이 떠 있는 하늘 도시 · 섬을 누르면 그 학년 도시로 들어갑니다';
+    if (vbRegion) vbRegion.classList.toggle('on', viewMode === 'region');
+    syncBoard();
+    syncArcs();
   }
 
-  /* ================================================================
-     visuals
-     ================================================================ */
+  var BOARD = { W: 0, D: 0, top: 0 };
+  var LAY = { rise: 0.9 };
+  function syncBoard() {
+    var c = CITY[state.tier];
+    if (c) { BOARD.W = c.R * 2.1; BOARD.D = c.R * 2.1; BOARD.top = c.py; }
+    else { BOARD.W = SKY.maxX - SKY.minX; BOARD.D = SKY.maxZ - SKY.minZ; BOARD.top = 0; }
+  }
+  syncBoard();
+
+  function statusColorFor(u, st, showing, curStu) {
+    var base = domainColor(u).clone();
+    if (!showing) return base.lerp(whiteC(), 0.06);
+    if (st === 'done') return new THREE.Color(TH.gold).lerp(whiteC(), 0.18);
+    if (st === 'active') return base.lerp(whiteC(), 0.26);
+    return base.clone().lerp(new THREE.Color(TH.dimColor), 0.35);
+  }
+
   function refreshVisuals() {
     syncPrereq();
-    var showing = state.progress;
+    var showing = state.progress || !!currentStudent();
+    var curStu = currentStudent();
     var set = buildOutSet();
     var nowU = studentNow();
-    var ids = set ? Object.keys(set) : null;
     var visCount = 0;
-    var curStu = currentStudent();
+    var fogC = new THREE.Color(TH.fog);
 
     units.forEach(function (u) {
       var st = statuses[u.id];
       var inSet = !set || !!set[u.id];
-      var dim = !!set && !inSet;
+      var dim = (!!set && !inSet) || (viewMode === 'city' && u.city !== state.tier && false);
       var inFilter = (state.domain === 'all' || u.domain === state.domain) &&
                      (state.tier === 'all' || u.tier === state.tier);
       if (inFilter) visCount++;
 
-      var tc = tileTopColor(u, st, showing);
-      var bc = tileBodyColor(u, tc, st, showing);
       var cqC = curStu ? cqOf(curStu, u.id) : null;
       var cqLv = curStu ? cqLevel(curStu, u.id) : 0;
       var cqDone = cqLv >= u.stageCount;
-      u.cqLevel = cqLv;
-      u.cqDone = cqDone;
+      u.cqLevel = cqLv; u.cqDone = cqDone;
+      var lvl = showing ? (cqDone ? u.stageCount : (cqLv > 0 ? cqLv : (st === 'active' ? 1 : 0))) : 0;
+      var hT;
+      if (!showing) hT = u.hBase;
+      else if (cqDone || st === 'done') hT = u.hMaster;
+      else if (lvl > 0) hT = Math.min(u.hMaster - 1.2, u.hBase + lvl * 1.35);
+      else hT = 0.9;
+      u.hTarget = hT;
+      u.kind = (!showing || hT > u.hBase + 0.2) ? 'mid' : 'mid';
+      if (showing && (cqDone || st === 'done')) u.kind = 'spire';
+      else if (showing && hT < 1.2) u.kind = 'found';
+
+      var col = statusColorFor(u, st, showing, curStu);
       var isPre = !!(state.prereqSet && state.prereqSet[u.id]);
       var isGap = !!(state.gapSet && state.gapSet[u.id]);
-      if (cqDone && !dim) {
-        bc.lerp(new THREE.Color(0xFFB020), 0.16);
-        tc.lerp(new THREE.Color(0xFFD479), 0.18);
-      }
-      if (dim) {
-        tc.lerp(new THREE.Color(TH.dimColor), TH.dimMix);
-        bc.lerp(new THREE.Color(TH.dimColor), TH.dimMix + 0.14);
-      }
-      u.topMat.color.copy(tc);
-      u.bodyMat.color.copy(bc);
-      u.frameMat.color.setHex(TH.need);
+      if (isGap) col.lerp(new THREE.Color(0xFF9A3C), 0.55);
+      else if (isPre) col.lerp(new THREE.Color(0x2BE8D0), 0.40);
+      if (state.selected === u.id || state.hover === u.id) col.lerp(whiteC(), 0.22);
+      var dimF = dim ? 0.62 : cityFactor(CITY[u.city]);
+      if (dimF > 0) col.lerp(fogC, dimF);
 
-      var glow;
-      if (dim) glow = 0;
-      else if (!showing) glow = 0.10;
-      else if (st === 'done') glow = 0;
-      else if (st === 'active') glow = 0.52;
-      else glow = 0.17;
-      u.halo.material.opacity = glow * TH.tileGlow * (state.hover === u.id ? 1.5 : 1);
-      u.halo.material.color.copy(showing && st === 'active' ? new THREE.Color(TH.gold) : tc);
-      if (cqDone && !dim) {
-        u.halo.material.color.setHex(0xFFB020);
-        u.halo.material.opacity = Math.max(u.halo.material.opacity, 0.30 * TH.tileGlow);
-      }
-      /* 🔗 필요한 저학년 선수 단원 — 청록 후광, 아직 안 한 단원은 주황 '구멍' */
-      if (isPre && !dim) {
-        u.halo.material.color.setHex(isGap ? 0xFF9A3C : 0x2BE8D0);
-        u.halo.material.opacity = Math.max(u.halo.material.opacity,
-          (isGap ? 0.62 : 0.40) * TH.tileGlow * (state.hover === u.id ? 1.3 : 1));
-        u.halo.scale.setScalar(LAY.TW * (isGap ? 1.70 : 1.58));
-      }
+      u.bodyMat.color.copy(col);
+      u.bodyMat.emissive.copy(col).multiplyScalar(showing && (st === 'active' || cqDone) ? 0.5 : (TH.star > 0.5 ? 0.28 : 0.14));
+      u.capMat.color.copy(col).lerp(whiteC(), 0.42);
+      u.padMat.color.copy(col).lerp(whiteC(), 0.12);
+      u.spireMat.color.setHex(TH.goldHi);
+      u.wireMat.color.setHex(isGap ? 0xFF9A3C : TH.glassEdge);
 
-      u.hTarget = (showing && st === 'done') ? 0.16 : (showing && st === 'active' ? 0.62 : 0.55);
-      if (dim) u.hTarget = 0.30;
-      u.frame.visible = !!u.need;
-      u.top.visible = true;
+      u.spire.visible = u.kind === 'spire';
+      u.beacon.visible = u.kind === 'spire';
+      u.wire.visible = u.kind === 'found';
+      u.foundTop.visible = u.kind === 'found';
+
+      var glow = 0;
+      if (!showing) glow = 0.06;
+      else if (st === 'done' || cqDone) glow = 0.0;
+      else if (st === 'active') glow = 0.5;
+      else if (lvl > 0) glow = 0.26;
+      if (isPre && !dim) glow = Math.max(glow, isGap ? 0.62 : 0.44);
+      if (state.selected === u.id || state.hover === u.id) glow = Math.max(glow, 0.7);
+      u.halo.material.opacity = glow;
+      u.halo.material.color.copy(isGap ? new THREE.Color(0xFF9A3C) : (isPre ? new THREE.Color(0x2BE8D0) : (state.hover === u.id ? whiteC() : col)));
+      u.halo.scale.setScalar(6.2 + (state.hover === u.id ? 1.2 : (isGap ? 1.0 : 0)));
 
       u.isNow = !!showing && st === 'active';
       u.inSet = inSet && !!set;
@@ -6079,7 +5750,7 @@ const GNS = (function () {
       var card = u.labelEl;
       card.classList.toggle('done', showing && st === 'done');
       card.classList.toggle('active', showing && st === 'active');
-      card.classList.toggle('dim', dim);
+      card.classList.toggle('dim', dim || (viewMode === 'city' && u.city !== state.tier));
       card.classList.toggle('sel', state.selected === u.id);
       card.classList.toggle('hot', state.hover === u.id);
       card.classList.toggle('need', !!u.need);
@@ -6099,6 +5770,11 @@ const GNS = (function () {
       else tag.textContent = showing ? (st === 'active' ? '지금' : (st === 'done' ? '✓' : '')) : '';
     });
 
+    syncIslandPlates();
+    syncGates();
+    syncArcs();
+    updateMarker();
+
     var vc = document.getElementById('vis-count');
     if (vc) vc.textContent = visCount;
     document.getElementById('all-count').textContent = units.length;
@@ -6106,61 +5782,76 @@ const GNS = (function () {
     updateProgressFlag();
 
     syncRise();
-    syncEdges();
-
     updateJourney();
     updateRail();
-    updateBandTags();
-    updateLaneTags();
-    updateMarker();
-    syncGates();
-    syncGateLinks();
-    updateRegion();
   }
 
-  function updateBandTags() {
-    var city = CITY[state.tier];
+  function syncIslandPlates() {
     CITY_IDS.forEach(function (id) {
-      var c = CITY[id], on = !!city && id === city.id;
-      c.tags.forEach(function (t) { t.obj.visible = on; });
-      if (c.signIn) c.signIn.visible = on;
-      if (c.signOut) c.signOut.visible = on;
+      var c = CITY[id], list = byTier[id];
+      var done = 0, now = 0;
+      list.forEach(function (u) {
+        var s = statuses[u.id];
+        if (s === 'done') done++; else if (s === 'active') now++;
+      });
+      var pct = list.length ? Math.round(done / list.length * 100) : 0;
+      var el = c.regLabelEl;
+      if (!el) return;
+      el.querySelector('.ic-pct').textContent = pct + '%';
+      el.querySelector('.ic-bar i').style.width = pct + '%';
+      var nm = el.querySelector('.ic-meta .ic-line');
+      if (nm) nm.textContent = done + '/' + list.length + ' 완료' + (now ? ' · ' + now + ' 진행' : '');
+      el.classList.toggle('on', c.id === state.tier);
+      el.classList.toggle('hot', state.hoverCity === c.id);
+      var isDoneAll = done === list.length;
+      el.classList.toggle('all-done', isDoneAll);
+
+      /* 섬 테두리 색 · 밝기 */
+      var dimF = cityFactor(c);
+      var rimC = new THREE.Color(c.active || viewMode === 'region' ? (state.hoverCity === id ? 0xFFFFFF : TH.rim) : TH.rim);
+      if (dimF > 0) rimC.lerp(new THREE.Color(TH.fog), dimF);
+      c.mats.rim.color.copy(rimC);
+      c.mats.roadA.color.setHex(TH.roadGlow);
+      c.mats.roadB.color.setHex(TH.roadGlow);
+      if (dimF > 0) { c.mats.roadA.color.lerp(new THREE.Color(TH.fog), dimF); c.mats.roadB.color.lerp(new THREE.Color(TH.fog), dimF); }
+      c.landGlow.material.opacity = c.active ? 0.55 : 0.32;
+      c.mats.landmark.color.setHex(TH.glass);
+      if (dimF > 0) c.mats.landmark.color.lerp(new THREE.Color(TH.fog), dimF);
+      var topC = new THREE.Color(TH.islandTop); if (dimF > 0) topC.lerp(new THREE.Color(TH.fog), dimF * 0.8);
+      var sideC = new THREE.Color(TH.islandSide); if (dimF > 0) sideC.lerp(new THREE.Color(TH.fog), dimF * 0.8);
+      c.mats.top.color.copy(topC);
+      c.mats.side.color.copy(sideC);
     });
   }
-  function updateLaneTags() {}
 
-  function tileTopWorld(u) {
-    return TILE_BASE + u.curRise + u.curH + u.bob;
-  }
-  function markerSpot() {
-    var u = studentNow(), st = currentStudent();
-    if (!u || !st) return null;
-    if (viewMode === 'region') {
-      var rc = CITY[u.tier];
-      return { u: u, region: true, onStair: false, x: rc.rx, y: 19.5, z: rc.rz };
-    }
-    if (u.city !== state.tier) return null;
-    return { u: u, onStair: u.curRise > 0.25, x: u.x, y: tileTopWorld(u) + 2.55, z: u.z };
-  }
-  function updateMarker() {
-    var spot = markerSpot();
-    if (!spot) { marker.visible = false; stuTagObj.visible = false; return; }
-    marker.visible = true;
-    stuTagObj.visible = true;
-    var st = currentStudent();
-    stuTagEl.querySelector('b').textContent = st.name;
-    stuTagEl.querySelector('span').textContent = spot.u.name;
-    marker.userData.unit = spot.u;
-    marker.userData.onStair = spot.onStair;
+  function syncGates() {
+    var city = CITY[state.tier];
+    if (!city) return;
+    var stu = currentStudent();
+    var sel = state.selected ? byId[state.selected] : null;
+    city.gates.forEach(function (g) {
+      var u = byId[g.id];
+      var st = statuses[u.id];
+      var ok = stu ? prereqDone(stu, u.id) : null;
+      var hot = false;
+      if (sel) {
+        if (g.side === 'in') hot = sel.prereqs.indexOf(u.id) >= 0;
+        else hot = u.prereqs.indexOf(sel.id) >= 0;
+      }
+      if (state.hoverGate === u.id) hot = true;
+      g.cardEl.classList.toggle('hot', hot);
+      g.cardEl.classList.toggle('done', ok === true);
+      g.cardEl.classList.toggle('gap', ok === false);
+      g.top.material.opacity = hot ? 1.0 : 0.55;
+    });
   }
 
   /* ================================================================
-     camera — 보드 전체 ↔ 나무 계단 (3/4 대각선)
+     ⑨ 카메라 — 리전 ⇄ 도시 ⇄ 단원
      ================================================================ */
   var camTween = null;
   var easeIO = function (t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
-
-  var HOME_VIEW = { yaw: 0.0, pitch: 0.96 };
+  var HOME_VIEW = { yaw: 0.02, pitch: 0.30 };
 
   function aspectFactor() {
     var a = window.innerWidth / window.innerHeight;
@@ -6185,17 +5876,15 @@ const GNS = (function () {
       fromT: controls.target.clone(), toT: tgt
     };
   }
-
   function safeRect() {
     var vw = window.innerWidth, vh = window.innerHeight;
     var mobile = vw < 900;
-    var L = mobile ? 8 : 274;
-    var R = mobile ? 8 : (panelOpen() ? 374 : 24);
-    var T = mobile ? 150 : 96;
-    var B = mobile ? 208 : Math.max(150, dockBottom() + 30);
+    var L = mobile ? 8 : 272;
+    var R = mobile ? 8 : (panelOpen() ? 372 : 24);
+    var T = mobile ? 132 : 104;
+    var B = mobile ? 200 : Math.max(150, dockBottom() + 30);
     return { l: L, t: T, w: Math.max(140, vw - L - R), h: Math.max(140, vh - T - B), vw: vw, vh: vh };
   }
-
   function frameBox(box, yaw, pitch, pad, dur) {
     var center = box.getCenter(new THREE.Vector3());
     var dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).normalize();
@@ -6212,10 +5901,10 @@ const GNS = (function () {
         (ci & 4) ? box.max.z : box.min.z
       ));
     }
-    var d = Math.max(20, box.getSize(new THREE.Vector3()).length() * 1.3);
+    var d = Math.max(20, box.getSize(new THREE.Vector3()).length() * 1.25);
     var target = center.clone();
     var safeCx = sr.l + sr.w / 2 - vw / 2, safeCy = sr.t + sr.h / 2 - vh / 2;
-    for (var it = 0; it < 7; it++) {
+    for (var it = 0; it < 8; it++) {
       var camPos = target.clone().addScaledVector(dir, d);
       var minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
       for (var i2 = 0; i2 < corners.length; i2++) {
@@ -6234,12 +5923,12 @@ const GNS = (function () {
       var wpp = (2 * d * tanV) / vh;
       var dxPx = safeCx - cxp, dyPx = safeCy - cyp;
       var doneScale = Math.abs(scale - 1) < 0.004;
-      if (!doneScale) d = Math.max(14, Math.min(760, d * scale));
+      if (!doneScale) d = Math.max(14, Math.min(1600, d * scale));
       target.addScaledVector(right, -dxPx * wpp);
       target.addScaledVector(upv, dyPx * wpp);
       if (doneScale && Math.abs(dxPx) < 2 && Math.abs(dyPx) < 2) break;
     }
-    d = Math.max(14, Math.min(760, d));
+    d = Math.max(14, Math.min(1600, d));
     state.camYaw = yaw;
     state.camPitch = pitch;
     camTween = {
@@ -6250,24 +5939,23 @@ const GNS = (function () {
     };
   }
 
-  function cityPitch() { return window.innerWidth < 900 ? 0.98 : 0.80; }
-
+  function cityPitch() { return window.innerWidth < 900 ? 0.62 : 0.46; }
   function cityBox(c) {
     return new THREE.Box3(
-      new THREE.Vector3(-c.W / 2 - 1.4, -0.5, -c.D / 2 - 1.8),
-      new THREE.Vector3(c.W / 2 + 1.4, 5.2, c.D / 2 + 2.4)
+      new THREE.Vector3(c.px - c.R - 2, c.py - 6.5, c.pz - c.R - 2),
+      new THREE.Vector3(c.px + c.R + 2, c.py + 12.0, c.pz + c.R + 2)
     );
   }
   function regionBox() {
     return new THREE.Box3(
-      new THREE.Vector3(REGION.x0 - 2, -3.4, REGION.z0 - 2),
-      new THREE.Vector3(REGION.x1 + 2, 9.0, REGION.z1 + 2)
+      new THREE.Vector3(SKY.minX - 6, -18, SKY.minZ - 8),
+      new THREE.Vector3(SKY.maxX + 6, SKY.maxY + 8, SKY.maxZ + 8)
     );
   }
   function boardBox() { var c = CITY[state.tier]; return c ? cityBox(c) : regionBox(); }
   function frameAll(dur) {
     var c = CITY[state.tier];
-    if (c) frameBox(cityBox(c), 0.0, cityPitch(), 1.0, dur);
+    if (c) frameBox(cityBox(c), 0.05, cityPitch(), 1.02, dur);
     else frameBox(regionBox(), HOME_VIEW.yaw, HOME_VIEW.pitch, 1.0, dur);
   }
 
@@ -6278,46 +5966,47 @@ const GNS = (function () {
     units.forEach(function (u) {
       if (u.city !== c.id || u.rise <= 0.001) return;
       any = true;
-      box.expandByPoint(new THREE.Vector3(u.x - LAY.TW / 2, TILE_BASE, u.z - LAY.TD / 2));
-      box.expandByPoint(new THREE.Vector3(u.x + LAY.TW / 2, TILE_BASE + u.rise + 0.9, u.z + LAY.TD / 2));
+      box.expandByPoint(new THREE.Vector3(c.px + u.x - 1.4, c.py, c.pz + u.z - 1.4));
+      box.expandByPoint(new THREE.Vector3(c.px + u.x + 1.4, c.py + u.curH + u.rise + 3, c.pz + u.z + 1.4));
     });
     return any ? box : null;
   }
-  function stairYaw(cx) {
-    return (cx < -4) ? 0.5 : -0.5;
-  }
+  function stairYaw(cx) { return (cx < -4) ? 0.42 : -0.42; }
   function frameStairs(dur, yaw, pitch, pad) {
+    var c = CITY[state.tier];
     var box = riseBox();
     if (!box) { frameAll(dur); return; }
     var mobile = window.innerWidth < 900;
-    var c = box.getCenter(new THREE.Vector3());
+    var ctr = box.getCenter(new THREE.Vector3());
     var sz = box.getSize(new THREE.Vector3());
-    var minW = mobile ? 34 : 30, minD = mobile ? 30 : 24;
-    if (sz.x < minW) { box.min.x = c.x - minW / 2; box.max.x = c.x + minW / 2; }
-    if (sz.z < minD) { box.min.z = c.z - minD / 2; box.max.z = c.z + minD / 2; }
-    box.min.x -= 4; box.max.x += 4;
-    box.min.z -= 3; box.max.z += 3;
-    box.min.y -= 0.8;
-    var yv = yaw == null ? stairYaw(c.x) : yaw;
-    var pv = pitch == null ? (mobile ? 0.56 : 0.66) : pitch;
-    frameBox(box, yv, pv, pad || (mobile ? 1.02 : 1.05), dur);
+    var minW = mobile ? 26 : 24, minD = mobile ? 22 : 18;
+    if (sz.x < minW) { box.min.x = ctr.x - minW / 2; box.max.x = ctr.x + minW / 2; }
+    if (sz.z < minD) { box.min.z = ctr.z - minD / 2; box.max.z = ctr.z + minD / 2; }
+    box.min.x -= 5; box.max.x += 5;
+    box.min.z -= 4; box.max.z += 4;
+    box.min.y -= 2;
+    box.max.y = Math.max(box.max.y, c ? c.py + 12 : box.max.y);
+    var yv = yaw == null ? stairYaw(ctr.x) : yaw;
+    var pv = pitch == null ? (mobile ? 0.60 : 0.56) : pitch;
+    frameBox(box, yv, pv, pad || 1.03, dur);
   }
-
   function frameTierBand(tid, dur) {
     var c = CITY[tid];
     if (!c) { frameAll(dur); return; }
-    frameBox(cityBox(c), -0.02, cityPitch(), 0.97, dur);
+    frameBox(cityBox(c), 0.05, cityPitch(), 1.0, dur);
+  }
+  function frameUnitFocus(u, dur) {
+    var c = CITY[u.city];
+    if (!c) { frameAll(dur); return; }
+    var box = new THREE.Box3();
+    var rx = Math.max(16, c.R * 1.5), rz = Math.max(14, c.R * 1.4);
+    box.expandByPoint(new THREE.Vector3(c.px + u.x - rx, c.py - 2, c.pz + u.z - rz));
+    box.expandByPoint(new THREE.Vector3(c.px + u.x + rx, c.py + 13, c.pz + u.z + rz));
+    frameBox(box, stairYaw(u.x), 0.52, 1.02, dur);
   }
 
-  function frameUnitFocus(u, dur) {
-    var box = new THREE.Box3();
-    var rx = Math.max(LAY.TW * 3.2, 19), rz = Math.max(LAY.TD * 2.8, 14);
-    box.expandByPoint(new THREE.Vector3(u.x - rx, LAY.boardH - 0.4, u.z - rz));
-    box.expandByPoint(new THREE.Vector3(u.x + rx, LAY.boardH + 3.2, u.z + rz));
-    frameBox(box, stairYaw(u.x), 0.58, 1.04, dur);
-  }
   /* ================================================================
-     selection / tier / line
+     ⑩ 선택 · 학년 · 라인
      ================================================================ */
   function computeChain(id, depth) {
     var maxD = depth == null ? Infinity : depth;
@@ -6406,7 +6095,7 @@ const GNS = (function () {
     if (id === 'all') {
       closeTierPanel();
       if (!opts.keepCamera) frameAll(opts.dur);
-      toast('🗺 전체 리전 · 12개 학년 도시 · ' + units.length + '단원');
+      toast('🗺 전체 하늘 리전 · 12개 학년 도시 · ' + units.length + '단원');
     } else {
       openTierPanel();
       if (!opts.keepCamera) frameTierBand(id, opts.dur);
@@ -6434,11 +6123,236 @@ const GNS = (function () {
     } else {
       frameStairs(opts.dur);
       var n = units.filter(function (u) { return u.domain === id; }).length;
-      toast(DOM[id].name + ' 라인 · ' + n + '단원 — 타일이 나무 계단으로 솟아올랐습니다');
+      toast(DOM[id].name + ' 라인 · ' + n + '단원 — 해당 타워가 빛나며 떠오릅니다');
     }
   }
 
   /* ================================================================
+     ⑪ 선수 단원 후광 · 계보
+     ================================================================ */
+  function prereqDone(st, id) {
+    return !!st && (statuses[id] === 'done' || cqFull(st, id));
+  }
+  function prereqClosure(seedIds, baseTierIndex) {
+    var dist = {}, queue = [], head = 0;
+    seedIds.forEach(function (id) {
+      (byId[id].prereqs || []).forEach(function (p) {
+        if (dist[p] == null) { dist[p] = 1; queue.push(p); }
+      });
+    });
+    while (head < queue.length) {
+      var id = queue[head++];
+      byId[id].prereqs.forEach(function (p) {
+        if (dist[p] == null) { dist[p] = dist[id] + 1; queue.push(p); }
+      });
+    }
+    var ids = Object.keys(dist).filter(function (id) { return byId[id].tierIndex < baseTierIndex; });
+    ids.sort(function (a, b) {
+      var ua = byId[a], ub = byId[b];
+      return (ua.tierIndex - ub.tierIndex) || (ua.index - ub.index);
+    });
+    return { ids: ids, dist: dist };
+  }
+
+  var pqPanel = document.getElementById('prereq-panel');
+  var pqTitle = document.getElementById('pq-title');
+  var pqSub = document.getElementById('pq-sub');
+  var pqBody = document.getElementById('pq-body');
+  var pqClose = document.getElementById('pq-close');
+
+  function syncPrereq() {
+    if (state.prereqHidden) {
+      state.prereqSet = null; state.gapSet = null; state.prereqInfo = null;
+      renderPrereqPanel();
+      return;
+    }
+    var base = null;
+    if (state.selected && byId[state.selected]) {
+      var su = byId[state.selected];
+      base = { seed: [su.id], idx: su.tierIndex, title: su.name, kind: 'unit' };
+    }
+    if (!base) {
+      state.prereqSet = null; state.gapSet = null; state.prereqInfo = null;
+    } else {
+      var r = prereqClosure(base.seed, base.idx);
+      var st = currentStudent(), set = {}, gap = {}, done = 0;
+      r.ids.forEach(function (id) {
+        set[id] = 1;
+        if (prereqDone(st, id)) done++;
+        else if (st) gap[id] = 1;
+      });
+      state.prereqSet = r.ids.length ? set : null;
+      state.gapSet = st && r.ids.length ? gap : null;
+      state.prereqInfo = {
+        ids: r.ids, dist: r.dist, title: base.title, kind: base.kind,
+        baseTier: base.idx, done: done, gap: Object.keys(gap).length,
+        student: st ? st.id : null
+      };
+    }
+    renderPrereqPanel();
+  }
+
+  var TIER_LABEL = {};
+  TIERS.forEach(function (t) { TIER_LABEL[t.id] = t.label; });
+
+  function prereqChipHTML(id, opts) {
+    var u = byId[id], stu = currentStudent();
+    var ok = stu ? prereqDone(stu, id) : null;
+    var cls = ok === true ? ' done' : (ok === false ? ' gap' : '');
+    var mark = ok === true ? '✓' : (ok === false ? '!' : '');
+    var cls2 = (state.selected === id) ? ' sel' : '';
+    return '<button type="button" class="pq-chip' + cls + cls2 + '" data-id="' + id + '" title="' +
+      esc(TIER_LABEL[u.tier] + ' · ' + u.name + (ok === true ? ' · 완료' : (ok === false ? ' · 아직 안 함' : ''))) + '">' +
+      '<span class="pq-c" style="background:' + DOM[u.domain].color + '"></span>' +
+      '<span class="pq-n">' + esc(u.name) + '</span>' +
+      (mark ? '<span class="pq-m">' + mark + '</span>' : '') + '</button>';
+  }
+  function prereqGroupsHTML(ids, dist) {
+    var html = '', last = null;
+    ids.forEach(function (id) {
+      var u = byId[id];
+      if (u.tier !== last) {
+        if (last) html += '</div>';
+        html += '<div class="pq-group"><span class="pq-g">' + esc(TIER_LABEL[u.tier]) + '</span>';
+        last = u.tier;
+      }
+      html += prereqChipHTML(id, { near: dist && dist[id] === 1 });
+    });
+    if (last) html += '</div>';
+    return html;
+  }
+  function renderPrereqPanel() {
+    if (!pqPanel) return;
+    var info = state.prereqInfo;
+    if (!info || !info.ids.length || !state.prereqOpen) {
+      pqPanel.hidden = true;
+      pqPanel.classList.remove('show');
+      document.body.classList.remove('pq-open');
+      return;
+    }
+    pqPanel.hidden = false;
+    pqPanel.classList.add('show');
+    document.body.classList.add('pq-open');
+    pqTitle.textContent = info.title + ' 전에 필요한 저학년 단원';
+    var head = info.ids.length + '단원';
+    if (info.student) head += ' · 완료 ' + info.done + ' · 구멍 ' + info.gap;
+    else head += ' · 학생을 선택하면 완료·구멍이 보입니다';
+    pqSub.textContent = head;
+    pqBody.innerHTML = prereqGroupsHTML(info.ids, info.dist);
+  }
+  if (pqClose) pqClose.addEventListener('click', function () {
+    state.prereqOpen = false;
+    renderPrereqPanel();
+    refreshVisuals();
+  });
+  if (pqBody) pqBody.addEventListener('click', function (ev) {
+    var b = ev.target.closest('.pq-chip');
+    if (!b) return;
+    selectUnit(b.dataset.id);
+  });
+
+  /* ================================================================
+     ⑫ 강조 집합 — 선택 계보 · 라인 · 발표 코스
+     ================================================================ */
+  function buildRiseSet() {
+    var set = null;
+    function add(id) { if (byId[id]) (set = set || {})[id] = 1; }
+    if (state.story && state.storySet) {
+      set = {};
+      Object.keys(state.storySet).forEach(add);
+      return set;
+    }
+    if (state.chain) Object.keys(state.chain.all).forEach(add);
+    if (!set && state.domain !== 'all') {
+      set = {};
+      units.forEach(function (u) { if (u.domain === state.domain) set[u.id] = 1; });
+    }
+    return set;
+  }
+  function syncRise() {
+    var set = buildRiseSet();
+    var sig = (set ? Object.keys(set).sort().join(',') : '') + '|' + state.tier;
+    if (sig === state.riseSig) return;
+    state.riseSig = sig;
+    state.riseIds = set ? Object.keys(set) : [];
+    var cityId = state.tier;
+    state.riseIds = state.riseIds.filter(function (id) { return byId[id].city === cityId; });
+    units.forEach(function (u) {
+      if (set && set[u.id] && u.city === cityId) u.rise = ((u.row || 0) + 1) * LAY.rise;
+      else u.rise = 0;
+    });
+    state.riseOn = !!(set && state.riseIds.length);
+    document.body.classList.toggle('stairs', state.riseOn);
+  }
+
+  function buildOutSet() {
+    var set = null;
+    function add(id) { if (!byId[id]) return; (set = set || {})[id] = 1; }
+    if (state.story && state.storySet) Object.keys(state.storySet).forEach(add);
+    if (state.chain) Object.keys(state.chain.all).forEach(add);
+    if (!set && (state.domain !== 'all' || state.tier !== 'all' || tierLinks() && Object.keys(tierLinks()).length)) {
+      set = {};
+      var links = tierLinks();
+      units.forEach(function (u) {
+        if (state.domain !== 'all' && u.domain !== state.domain) return;
+        if (state.tier !== 'all' && u.tier !== state.tier && !links[u.id]) return;
+        set[u.id] = 1;
+      });
+    }
+    if (set && state.prereqSet) Object.keys(state.prereqSet).forEach(add);
+    return set;
+  }
+  var linkCache = { tier: null, map: null };
+  function tierLinks() {
+    if (linkCache.tier === state.tier && linkCache.links === state.withLinks) return linkCache.map;
+    var map = {};
+    if (state.tier !== 'all' && state.withLinks) {
+      byTier[state.tier].forEach(function (u) {
+        u.prereqs.concat(u.postreqs).forEach(function (id) {
+          if (byId[id].tier !== state.tier) map[id] = 1;
+        });
+      });
+    }
+    linkCache = { tier: state.tier, links: state.withLinks, map: map };
+    return map;
+  }
+  function invalidateLinks() { linkCache = { tier: null, links: null, map: null }; }
+
+  function focusGate(g) {
+    if (!g) return;
+    state.gateFocus = g.id;
+    selectUnit(g.id, { focus: 'unit' });
+  }
+
+  /* 테마 적용 — 하늘·안개·섬·타워 색을 한 번에 */
+  function applySceneTheme() {
+    scene.fog.color.setHex(TH.fog);
+    scene.fog.near = viewMode === 'city' ? TH.fogNear * 0.42 : TH.fogNear;
+    scene.fog.far = viewMode === 'city' ? TH.fogFar * 0.55 : TH.fogFar;
+    hemi.color.setHex(TH.hemiSky);
+    hemi.groundColor.setHex(TH.hemiGround);
+    hemi.intensity = TH.hemiInt;
+    sunLight.color.setHex(TH.sunColor);
+    sunLight.intensity = TH.sunInt;
+    rimLight.color.setHex(TH.rimColor);
+    rimLight.intensity = TH.rimInt;
+    sunSprite.material.color.setHex(TH.sunSpot);
+    sunSprite.material.opacity = TH.sunOp;
+    THEME_MATS.forEach(function (o) { o.m.color.setHex(TH[o.key]).multiplyScalar(o.mul); });
+    clouds.forEach(function (s) {
+      s.material.color.setHex(TH.cloud);
+      s.material.opacity = s.userData.base;
+    });
+    if (seaMat) seaMat.color.setHex(TH.sea);
+    starMat.opacity = TH.star;
+    stars.visible = TH.star > 0.01;
+    cone.material.color.setHex(TH.gold);
+    coneEdge.material.color.setHex(TH.goldDeep);
+    coreGlow.material.color.setHex(TH.goldHi);
+    refreshVisuals();
+  }
+
+    /* ================================================================
      detail card
      ================================================================ */
   var card = document.getElementById('detail');
@@ -6793,7 +6707,7 @@ const GNS = (function () {
     if (!s) {
       captionBox.classList.add('idle');
       capNo.textContent = 'READY';
-      capTxt.innerHTML = '코스를 고르면 그 길의 타일이 나무 계단으로 솟아오르고, 지금 단원 위에 금빛 역삼각형이 섭니다.';
+      capTxt.innerHTML = '코스를 고르면 그 길의 타워가 빛나며 솟아오르고, 지금 단원 위에 금빛 역삼각형이 섭니다.';
       btnPrev.disabled = true; btnNext.disabled = true;
       return;
     }
@@ -7048,7 +6962,7 @@ const GNS = (function () {
       });
     });
     tpList.innerHTML = html;
-    tpFoot.textContent = '단원을 누르면 그 의존 계보가 보드 위에 나무 계단으로 솟아오릅니다';
+    tpFoot.textContent = '단원을 누르면 그 의존 계보가 하늘 도시 위에서 빛의 화살표로 이어집니다';
     if (tpPrereq) tpPrereq.innerHTML = tierPrereqHTML(state.tier);
     highlightList(state.selected);
   }
@@ -7158,35 +7072,6 @@ const GNS = (function () {
     e.stopPropagation(); resetProgress();
   });
 
-  function applySceneTheme() {
-    MAT.boardTop.forEach(function (m) { m.color.setHex(TH.boardTop); });
-    MAT.boardBody.forEach(function (m) { m.color.setHex(TH.boardBody); });
-    MAT.ribbon.forEach(function (m) { m.color.setHex(TH.ribbon); });
-    MAT.track.forEach(function (m) { m.color.setHex(TH.path); });
-    MAT.road.forEach(function (m) { m.color.setHex(TH.road); });
-    MAT.pathHi.forEach(function (m) { m.color.setHex(TH.pathHi); });
-    MAT.startTop.forEach(function (m) { m.color.setHex(TH.startTop); });
-    MAT.startBody.forEach(function (m) { m.color.setHex(TH.startBody); });
-    MAT.gold.forEach(function (m) { m.color.setHex(TH.gold); });
-    MAT.goldDeep.forEach(function (m) { m.color.setHex(TH.goldDeep); });
-    starMat.opacity = TH.star;
-    stars.visible = TH.star > 0.01;
-    units.forEach(function (u) {
-      if (u.riser) u.riser.material.color.setHex(TH.riserSide);
-      if (u.riserCap) u.riserCap.material.color.setHex(TH.riserTop);
-    });
-    MAT.lane.forEach(function (m) { m.color.setHex(TH.road); });
-    THEME_MATS.forEach(function (o) { o.m.color.setHex(TH[o.key]); });
-    if (CITY._table) CITY._table.material.color.setHex(TH.table);
-    if (beacon) {
-      beacon.children[0].material.color.setHex(TH.gold);
-      beacon.children[1].material.color.setHex(TH.goldHi);
-    }
-    cone.material.color.setHex(TH.gold);
-    coneEdge.material.color.setHex(TH.goldDeep);
-    coreGlow.material.color.setHex(TH.goldHi);
-  }
-
   function setTheme(name, opts) {
     if (!THEMES[name]) return;
     opts = opts || {};
@@ -7199,9 +7084,9 @@ const GNS = (function () {
     applySceneTheme();
     refreshVisuals();
     if (!opts.silent) {
-      toast(name === 'dark' ? '🌌 딥 스튜디오 — 어두운 펠트 위 흑호두 보드'
-          : (name === 'clinic' ? '🩺 클린 클리닉 — 화이트·민트 상담 보드'
-             : '🪵 웜 우드 보드게임 — 크림 테이블 위 원목 판'));
+      toast(name === 'dark' ? '🌌 별밤 하늘 — 밤의 천공 위 네온 도시'
+          : (name === 'clinic' ? '🌤 맑은 하늘 — 아침 안개 위 화이트 시티'
+             : '🌅 노을 하늘 — 금빛 구름 위 하늘 도시'));
     }
   }
   document.querySelectorAll('.theme-seg button').forEach(function (b) {
@@ -8542,91 +8427,164 @@ const GNS = (function () {
   var easeOut = function (t) { return 1 - Math.pow(1 - t, 3); };
 
   /* 타일 이름 — 월드 크기 하나를 거리(px)로만 환산 → 98개 모두 같은 크기 */
+
+  /* ================================================================
+     라벨 — 거리(px)로만 크기를 정해 모든 타워 이름이 같은 결로 보이게
+     겹치는 라벨은 우선순위가 낮은 쪽을 잠시 숨긴다.
+     ================================================================ */
+  var lastFit = 0, last = performance.now(), loopBroken = false;
+  var _proj = new THREE.Vector3();
+  var easeOut = function (t) { return 1 - Math.pow(1 - t, 3); };
+
+  function labelWorldW(u) {
+    var n = u.name.length;
+    return Math.max(2.6, Math.min(7.0, 0.34 * n + 1.1));
+  }
+
   function fitLabels(now) {
     if (now - lastFit < 90) return;
     lastFit = now;
-    var h = window.innerHeight;
+    var vw = window.innerWidth, vh = window.innerHeight;
     var tanH = Math.tan(camera.fov * Math.PI / 360);
-    var k, d, card;
-    for (var i = 0; i < units.length; i++) {
-      var u = units[i];
-      if (viewMode !== 'city' || u.city !== state.tier) continue;
-      _wp.set(u.x, TILE_BASE + u.curRise + u.curH, u.z);
-      d = camera.position.distanceTo(_wp);
-      k = (h * 0.5) / (Math.max(6, d) * tanH);
-      var wpx = (LAY.TW - 0.62) * k;
-      var fpx = LABEL_FONT * k;
-      if (window.innerWidth < 900) { fpx = Math.max(fpx, 6.6); wpx = Math.max(wpx, 58); }
-      if (Math.abs(fpx - u.lastFpx) < 0.05 && Math.abs(wpx - (u.lastWpx || 0)) < 0.3) continue;
-      u.lastFpx = fpx; u.lastWpx = wpx;
-      card = u.labelEl;
-      card.style.width = wpx.toFixed(1) + 'px';
-      card.style.fontSize = fpx.toFixed(2) + 'px';
-      card.style.maxHeight = ((LAY.TD - 0.10) * k).toFixed(1) + 'px';
-      card.style.lineHeight = '1.14';
-      card.style.whiteSpace = 'normal';
+
+    /* 1) 타워 이름 — 지금 도시만 */
+    var active = CITY[state.tier];
+    if (viewMode === 'city' && active) {
+      var items = [];
+      for (var i = 0; i < units.length; i++) {
+        var u = units[i];
+        if (u.city !== state.tier) continue;
+        _wp.set(active.px + u.x, active.py + 0.84 + u.curH + u.curRise + 0.95, active.pz + u.z);
+        var d = camera.position.distanceTo(_wp);
+        var k = (vh * 0.5) / (Math.max(3, d) * tanH);
+        _proj.copy(_wp).project(camera);
+        var px = (_proj.x * 0.5 + 0.5) * vw;
+        var py = (-_proj.y * 0.5 + 0.5) * vh;
+        var pr = (state.selected === u.id) ? 100 : (state.hover === u.id) ? 90 :
+                 (u.isNow ? 80 : (state.chain && state.chain.all[u.id] ? 60 : (u.inSet ? 40 : 20)));
+        items.push({ u: u, k: k, px: px, py: py, pr: pr, ahead: _proj.z < 1 });
+      }
+      items.sort(function (a, b) { return b.pr - a.pr; });
+      var taken = [];
+      for (var j = 0; j < items.length; j++) {
+        var it = items[j], uu = it.u, card = uu.labelEl;
+        var font = Math.max(0.001, 0.30 * it.k);
+        var wpx = labelWorldW(uu) * it.k;
+        if (window.innerWidth < 900) { font = Math.max(font, 7.2); wpx = Math.max(wpx, 52); }
+        font = Math.min(font, 21);
+        var show = it.ahead && it.px > -120 && it.px < vw + 120 && it.py > -80 && it.py < vh + 80 && it.k > 6.2;
+        if (show) {
+          for (var t2 = 0; t2 < taken.length && show; t2++) {
+            var o = taken[t2];
+            if (Math.abs(o.px - it.px) < (o.w + wpx) * 0.46 && Math.abs(o.py - it.py) < 20) show = false;
+          }
+        }
+        card.classList.toggle('hide', !show);
+        if (!show) continue;
+        taken.push({ px: it.px, py: it.py, w: wpx });
+        if (Math.abs(font - (uu.lastFpx || 0)) > 0.06 || Math.abs(wpx - (uu.lastWpx || 0)) > 0.6) {
+          uu.lastFpx = font; uu.lastWpx = wpx;
+          card.style.fontSize = font.toFixed(2) + 'px';
+          card.style.width = wpx.toFixed(1) + 'px';
+        }
+      }
+    }
+
+    /* 2) 섬 이름 — 리전 전체, 도시에서는 지금 섬만 크게 */
+    for (var m = 0; m < TIERS.length; m++) {
+      var c = CITY[TIERS[m].id];
+      var el = c.regLabelEl;
+      if (!el) continue;
+      _wp.set(c.px, c.py + 12.6, c.pz);
+      var dc = camera.position.distanceTo(_wp);
+      var kc = (vh * 0.5) / (Math.max(6, dc) * tanH);
+      var fpx = Math.max(9.5, Math.min(19, 0.32 * kc) + (c.active ? 3.2 : 0));
+      if (window.innerWidth < 900) fpx = Math.min(fpx, 14);
+      if (Math.abs(fpx - (c._fpx || 0)) > 0.1) {
+        c._fpx = fpx;
+        el.style.fontSize = fpx.toFixed(2) + 'px';
+      }
+      var far = kc < 5.5 && !c.active;
+      el.style.opacity = far ? '0' : (c.active || viewMode === 'region' ? '1' : '.55');
     }
   }
 
   function frame(now) {
-    var dt = Math.min(0.05, (now - last) / 1000); last = now;
-    var pulse = 0.5 + 0.5 * Math.sin(now * 0.0052);
-    var moving = false;
+    var dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
 
+    /* 타워 높이·떠오름 */
     for (var j = 0; j < units.length; j++) {
       var u = units[j];
-      var hov = (state.hover === u.id) ? 0.24 : 0;
-      u.bob += (hov - u.bob) * Math.min(1, dt * 10);
-      u.curRise += (u.rise - u.curRise) * Math.min(1, dt * 5.0);
-      if (Math.abs(u.curRise - u.rise) < 0.004) u.curRise = u.rise;
-      u.curH += (u.hTarget - u.curH) * Math.min(1, dt * 7.0);
+      var hov = (state.hover === u.id) ? 0.55 : 0;
+      u.bob += (hov - u.bob) * Math.min(1, dt * 9);
+      u.curH += (u.hTarget - u.curH) * Math.min(1, dt * 5.2);
       if (Math.abs(u.curH - u.hTarget) < 0.004) u.curH = u.hTarget;
-      if (Math.abs(u.curRise - u.rise) > 0.004 || Math.abs(u.curH - u.hTarget) > 0.004 || Math.abs(u.bob) > 0.008) moving = true;
+      u.curRise += (u.rise - u.curRise) * Math.min(1, dt * 4.2);
+      if (Math.abs(u.curRise - u.rise) < 0.003) u.curRise = u.rise;
 
-      var y = TILE_BASE + u.curRise + u.bob;
-      u.g.position.set(u.x, y, u.z);
-      u.body.scale.y = Math.max(0.05, u.curH);
-      u.top.scale.y = 0.5;
-      u.top.position.y = u.curH - 0.02;
-      u.frame.scale.y = Math.max(0.02, u.curH - 0.02);
-      u.frame.position.y = 0.01;
-      u.label.position.y = u.curH + 0.04;
-      u.halo.position.y = u.curH + 0.09;
+      var h = Math.max(0.05, u.curH);
+      u.g.position.y = 0.84 + u.curRise + u.bob;
+      u.body.scale.y = h;
+      u.body.position.y = h / 2;
+      u.cap.position.y = h + 0.10;
+      u.spire.position.y = h + 0.95;
+      u.wire.position.y = 0.52;
+      u.foundTop.position.y = 1.03;
+      u.beacon.position.y = h + 1.95;
+      u.halo.position.y = 0.28;
+      u.label.position.y = h + 0.95;
 
-      /* 나무 디딤판 */
-      if (u.curRise > 0.02 && u.city === state.tier) {
-        u.riser.visible = true;
-        u.riser.position.set(0, -(u.curRise + Y.tileGap), 0);
-        u.riser.scale.y = u.curRise + Y.tileGap;
-        u.riserCap.visible = true;
-        u.riserCap.position.set(0, -0.09, 0);
-      } else {
-        u.riser.visible = false;
-        u.riserCap.visible = false;
-      }
-
-      /* 지금 진도 — 깜박깜박 */
-      if (u.isNow) {
-        u.halo.material.opacity = (0.26 + 0.40 * pulse) * TH.tileGlow;
-        u.halo.scale.setScalar(LAY.TW * (1.55 + 0.30 * pulse));
-      } else if (u.halo.scale.x > LAY.TW * 1.6) {
-        u.halo.scale.setScalar(LAY.TW * 1.55);
+      if (u.beacon.visible) {
+        u.beacon.material.opacity = 0.65 + 0.30 * Math.sin(now * 0.003 + u.index);
       }
     }
 
+    /* 구름 흐름 */
+    for (var ci = 0; ci < clouds.length; ci++) {
+      var s = clouds[ci], ud = s.userData;
+      s.position.x += ud.v * dt;
+      if (s.position.x > ud.x0 + ud.range / 2) s.position.x = ud.x0 - ud.range / 2;
+    }
+
+    /* 다리 위 빛 입자 */
+    for (var bi = 0; bi < BRIDGES.length; bi++) {
+      var b = BRIDGES[bi];
+      b.t = (b.t == null ? Math.random() : b.t) + dt * b.speed;
+      if (b.t > 1) b.t -= 1;
+      b.pulse.position.copy(b.curve.getPoint(b.t));
+      b.pulse.material.opacity = 0.55 + 0.35 * Math.sin(now * 0.004 + bi);
+    }
+
+    /* 먼 도시로 뻗는 빛 화살표 — 흐르는 입자 */
+    for (var ai = 0; ai < arcs.length; ai++) {
+      var a = arcs[ai];
+      a.t += dt * a.speed;
+      if (a.t > 1) a.t -= 1;
+      a.pulse.position.copy(a.curve.getPoint(a.t));
+      a.pulse.material.opacity = 0.45 + 0.5 * Math.sin(now * 0.005 + ai * 1.7);
+    }
+    for (var pi = 0; pi < preArcs.length; pi++) {
+      var pa = preArcs[pi];
+      pa.tube.material.opacity = 0.28 + 0.16 * Math.sin(now * 0.003 + pi);
+    }
+
+    /* 랜드마크 링 회전 */
+    for (var li = 0; li < TIERS.length; li++) {
+      var cc = CITY[TIERS[li].id];
+      if (cc.landRing) cc.landRing.rotation.z = now * 0.0004 * (li % 2 ? -1 : 1);
+      if (cc.landGlow) cc.landGlow.material.opacity = (cc.active ? 0.5 : 0.3) + 0.12 * Math.sin(now * 0.0025 + li);
+    }
+
+    /* 학생 표식 */
     if (marker.visible && marker.userData.unit) {
       var spot = markerSpot();
       if (spot) {
-        var by = spot.y + 0.18 * Math.sin(now * 0.0024);
-        _mv.set(spot.x, by, spot.z);
-        marker.position.lerp(_mv, Math.min(1, dt * 6.0));
-        marker.rotation.y += dt * 1.7;
-        var md = camera.position.distanceTo(marker.position);
-        var mk = (window.innerHeight * 0.5) / (Math.max(6, md) * Math.tan(camera.fov * Math.PI / 360));
-        var mw = Math.max(10, 1.55 * 2.6 * mk);
-        stuTagObj.position.set(marker.position.x, marker.position.y + 4.45, marker.position.z);
-        coreGlow.material.opacity = 0.26 + 0.16 * Math.sin(now * 0.0032);
-        if (marker.userData._mw !== mw) { marker.userData._mw = mw; }
+        _mv.set(spot.x, spot.y + 0.30 * Math.sin(now * 0.0022), spot.z);
+        marker.position.lerp(_mv, Math.min(1, dt * 5.5));
+        marker.rotation.y += dt * 1.6;
+        stuTagObj.position.set(marker.position.x, marker.position.y + 4.1, marker.position.z);
+        coreGlow.material.opacity = 0.55 + 0.22 * Math.sin(now * 0.0032);
       }
     }
 
@@ -8639,15 +8597,11 @@ const GNS = (function () {
     }
 
     fitLabels(now);
-    tilesMoving = moving;
-    gateSlide(now);
-    updateGateLinks(now);
-    updateEdges(now);
-    updateLaneFill(now);
     controls.update();
     renderer.render(scene, camera);
     labelRenderer.render(scene, camera);
   }
+  var _mv = new THREE.Vector3();
 
   function tick(now) {
     requestAnimationFrame(tick);
@@ -8663,9 +8617,9 @@ const GNS = (function () {
   stuStore.selected = null;
   useStatuses(baseLive);
   updateStudentUI();
-  applySceneTheme();
   setTheme('wood', { silent: true });
   applyViewMode();
+  applySceneTheme();
   refreshVisuals();
   renderTierPanel();
   renderStep();
@@ -8676,10 +8630,9 @@ const GNS = (function () {
   window.GNS_MAP = {
     state: state, units: units, byId: byId, edges: edges, statuses: statuses,
     camera: camera, controls: controls, goal: GOAL, tiers: TIERS, examN: EXAM_N,
-    board: BOARD, layout: LAY, bands: [], cities: CITY, region: REGION, cityIds: CITY_IDS,
+    board: BOARD, layout: LAY, bands: [], cities: CITY, region: SKY, cityIds: CITY_IDS,
     view: function () { return { mode: viewMode, city: state.tier }; },
     gates: function (tid) { var c = CITY[tid]; return c ? c.gates.map(function (g) { return { id: g.id, side: g.side, n: g.n }; }) : []; },
-    tileGeom: { body: G_TILE_BODY, top: G_TILE_TOP },
     need: EXAM_NEED, needSources: NEED_SOURCES,
     select: selectUnit, tier: setTier, line: setLine, theme: setTheme,
     frameStairs: frameStairs, frameAll: frameAll, frameTierBand: frameTierBand,
@@ -8691,35 +8644,26 @@ const GNS = (function () {
     camYaw: function () { return state.camYaw; },
     camPitch: function () { return state.camPitch; },
     studentNow: function () { var u = studentNow(); return u ? u.id : null; },
-    labels: function () { return document.querySelectorAll('.tl-card').length; },
-    labelFont: function () { return LABEL_FONT; },
-    tileSize: function () { return { w: LAY.TW, d: LAY.TD, h: 0.55, rise: LAY.rise }; },
+    labels: function () { return document.querySelectorAll('.tl-card.tw').length; },
+    labelFont: function () { return 0.30; },
+    towerInfo: function (id) {
+      var u = byId[id]; if (!u) return null;
+      return { x: u.x, z: u.z, h: u.curH, target: u.hTarget, kind: u.kind,
+               arcs: arcs.length, city: u.city };
+    },
     boardSize: function () {
       var c = CITY[state.tier];
-      return { w: BOARD.W, d: BOARD.D, top: LAY.boardH, city: c ? c.id : null, deckW: c ? c.deckW : REGION.w };
+      return { w: BOARD.W, d: BOARD.D, top: BOARD.top, city: c ? c.id : null, R: c ? c.R : null };
     },
-    tileTop: function (id) { var u = byId[id]; return u ? TILE_BASE + u.curRise + u.curH : null; },
+    tileTop: function (id) { var u = byId[id]; var c = u && CITY[u.city]; return c ? c.py + 0.84 + u.curH : null; },
     tilePos: function (id) {
-      var u = byId[id];
-      return u ? { x: u.x, y: TILE_BASE + u.curRise, z: u.z } : null;
+      var u = byId[id]; var c = u && CITY[u.city];
+      return c ? { x: c.px + u.x, y: c.py + 0.84 + u.curRise, z: c.pz + u.z } : null;
     },
+    arcCount: function () { return arcs.length; },
     stairs: function () {
       var ids = (state.riseIds || []).slice();
-      var steps = {};
-      ids.forEach(function (id) {
-        var u = byId[id];
-        var key = u.row || 0;
-        if (!steps[key]) steps[key] = { band: key, tier: u.tier, y: TILE_BASE + u.rise, ids: [], names: [] };
-        steps[key].ids.push(id);
-        steps[key].names.push(u.name);
-      });
-      var list = Object.keys(steps).map(Number).sort(function (a, b) { return a - b; }).map(function (k) { return steps[k]; });
-      return {
-        on: !!state.riseOn, count: ids.length,
-        maxY: ids.reduce(function (m, id) { return Math.max(m, TILE_BASE + byId[id].rise); }, 0),
-        steps: list,
-        risers: units.filter(function (u) { return u.curRise > 0.02; }).length
-      };
+      return { on: !!state.riseOn, count: ids.length, risers: units.filter(function (u) { return u.curRise > 0.05; }).length };
     },
     markerSpot: function () {
       var s = markerSpot();
@@ -8773,7 +8717,6 @@ const GNS = (function () {
       }
     },
 
-    /* ── 단원 정복 · 패드 평가실 API (검증·스크린샷용) ── */
     stages: STAGES,
     stageIds: function (unitId) { return byId[unitId] ? byId[unitId].stageIds.slice() : null; },
     stageCount: function (unitId) { return byId[unitId] ? byId[unitId].stageCount : null; },
@@ -8849,8 +8792,8 @@ const GNS = (function () {
       store: function () { return examStore; }
     }
   };
-  console.log('[GNS] region + city map ready:', units.length, 'tiles in', CITY_IDS.length, 'grade cities,',
-    edges.length, 'intra-city links,', EXAM_N, 'exam units,', Object.keys(EXAM_NEED).length, 'need-marked');
+  console.log('[GNS] sky city ready:', units.length, 'towers in', CITY_IDS.length, 'floating islands,',
+    edges.length, 'curriculum links,', EXAM_N, 'exam units,', Object.keys(EXAM_NEED).length, 'need-marked');
 
   function showNoWebGL() {
     var wrap = document.createElement('div');
