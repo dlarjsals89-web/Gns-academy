@@ -2232,7 +2232,7 @@ body[data-theme="dark"] .sector-tag{background:rgba(12,20,32,.82);color:#E6F3FF;
         <span class="pad-ico">📝</span>
         <div class="pad-htxt">
           <h2 id="pad-title">패드 단원 평가실</h2>
-          <p id="pad-sub">답안을 찍으면 <b>즉시 채점</b>되고 <b>응시생 상위 %</b>가 나옵니다 · 통과하면 3D 보드 타일의 <b>단계별 게이지</b>가 바로 채워집니다</p>
+          <p id="pad-sub">답안을 찍으면 <b>즉시 채점</b>되고 <b>응시생 상위 %</b>가 나옵니다 · 통과하면 3D 타워의 <b>단계별 게이지</b>가 바로 채워집니다</p>
         </div>
       </div>
       <button class="detail-close" id="pad-close" aria-label="닫기">✕</button>
@@ -5613,7 +5613,7 @@ const GNS = (function () {
     if (side.lengthSq() < 0.001) side.set(1, 0, 0);
     side.normalize();
     var ctrl = mid.clone();
-    ctrl.y = Math.max(A.y, B.y) + 7 + d * 0.10;
+    ctrl.y = Math.max(A.y, B.y) + 5.5 + d * 0.075;
     ctrl.addScaledVector(side, d * 0.05);
     var curve = new THREE.QuadraticBezierCurve3(A, ctrl, B);
     var col = new THREE.Color(colorHex);
@@ -5654,8 +5654,8 @@ const GNS = (function () {
       el.className = 'arc-tag ' + (opts.kind || '');
       el.innerHTML = '<i style="background:' + opts.dot + '"></i><b>' + esc(opts.tag) + '</b><span>' + esc(opts.sub || '') + '</span>';
       tagObj = new THREE.CSS2DObject(el);
-      var p = curve.getPoint(0.58);
-      tagObj.position.copy(p).add(new THREE.Vector3(0, 1.4 + (opts.tagLift || 0), 0));
+      var p = curve.getPoint(0.42);
+      tagObj.position.copy(p).add(new THREE.Vector3(0, 1.2 + (opts.tagLift || 0), 0));
       arcGroup.add(tagObj);
     }
     return { curve: curve, tube: tube, glow: glowTube, head: head, pulse: pulse, tag: tagObj, t: Math.random(), speed: 0.09 + Math.random() * 0.05 };
@@ -5699,7 +5699,7 @@ const GNS = (function () {
           kind: o.kind, tag: tu.name,
           sub: TIER[tu.tier].label + (stTxt ? ' · ' + stTxt : ''),
           dot: DOM[tu.domain].color, radius: 0.22, opacity: mode === 'hover' ? 0.70 : 1.0,
-          tagLift: (ti % 4) * 1.5
+          tagLift: (ti % 4) * 2.2
         }));
       });
     }
