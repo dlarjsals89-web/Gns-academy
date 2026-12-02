@@ -3805,7 +3805,9 @@ const GNS = (function () {
           pin: st.pin ? { salt: st.pin.salt, hash: st.pin.hash, alg: st.pin.alg || 'sha256', at: st.pin.at } : null,
           demo: !!st.demo
         };
-      })
+      }),
+      /* 누적 채점 기록(백분위 계산용) — 샘플 응시생은 빼고 실제 기록만 */
+      examLog: examStore.records.filter(function (r) { return !r.demo; })
     };
   }
   var storageWarned = false;
@@ -6429,6 +6431,21 @@ const GNS = (function () {
     }, 4000);
     toast('학생 ' + stuStore.students.length + '명 진도를 ' + fname + '(으)로 저장했습니다');
   }
+  function normExamLog(raw) {
+    if (!Array.isArray(raw)) return [];
+    return raw.filter(function (r) {
+      return r && byId[r.unit] && STAGE[r.stage];
+    }).map(function (r) {
+      return {
+        id: String(r.id || ('ex-' + Math.random().toString(36).slice(2, 8))),
+        unit: r.unit, stage: r.stage,
+        score: Math.max(0, Math.min(100, Math.round(+r.score || 0))),
+        total: 100, correct: +r.correct || 0, items: +r.items || 0,
+        at: +r.at || 0, studentId: r.studentId || null,
+        name: String(r.name || ''), demo: false, pass: !!r.pass
+      };
+    });
+  }
   function normalizeImport(raw) {
     if (!raw || typeof raw !== 'object') return null;
     var arr = Array.isArray(raw.students) ? raw.students : (Array.isArray(raw) ? raw : null);
@@ -6446,6 +6463,16 @@ const GNS = (function () {
   function applyImport() {
     if (!pendingImport) return;
     var list = pendingImport.list;
+    if (pendingImport.examLog && pendingImport.examLog.length) {
+      var seen = {};
+      examStore.records.forEach(function (r) { seen[r.id] = 1; });
+      pendingImport.examLog.forEach(function (r) {
+        if (!r || !byId[r.unit] || !STAGE[r.stage] || seen[r.id]) return;
+        seen[r.id] = 1;
+        examStore.records.push(r);
+      });
+      persistExams();
+    }
     stuStore.students = list;
     stuStore.selected = null;
     forgetUnlocks();
@@ -6605,7 +6632,7 @@ const GNS = (function () {
       try { data = JSON.parse(String(reader.result)); } catch (err) { data = null; }
       var list = normalizeImport(data);
       if (!list) { toast('이 파일에서는 학생 진도를 찾지 못했습니다 (백업 JSON 파일인지 확인해 주세요)'); return; }
-      pendingImport = { name: f.name, list: list };
+      pendingImport = { name: f.name, list: list, examLog: normExamLog(data && data.examLog) };
       stuImportText.textContent = f.name + ' · 학생 ' + list.length + '명 — 지금 목록을 이 내용으로 바꿀까요?';
       stuImportBar.hidden = false;
     };
@@ -7319,7 +7346,7 @@ const GNS = (function () {
       importPayload: function (raw) {
         var l = normalizeImport(raw);
         if (!l) return 0;
-        pendingImport = { name: 'payload', list: l };
+        pendingImport = { name: 'payload', list: l, examLog: normExamLog(raw && raw.examLog) };
         applyImport();
         return l.length;
       },
