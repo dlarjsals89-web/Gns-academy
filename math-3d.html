@@ -1145,7 +1145,7 @@ body[data-theme="dark"] .cq-step.on.st-app .cs{color:#FFD479}
 
 /* 타일 이름 아래 3등분 게이지 (CSS2D · 글자 크기에 비례) */
 .tl-card .tl-g{
-  display:none;width:74%;height:.2em;margin-top:.15em;gap:.05em;padding:.035em;
+  display:none;width:76%;height:.24em;margin-top:.15em;gap:.055em;padding:.035em;
   border-radius:.09em;overflow:hidden;flex:0 0 auto;
   background:rgba(255,251,244,.78);box-shadow:0 .02em .09em rgba(70,45,20,.3), inset 0 0 0 .02em rgba(120,80,40,.22);
 }
@@ -1449,6 +1449,98 @@ body[data-theme="dark"] .pr-ans i{color:#7CF3CB}
   .cq-pad-btn{font-size:12px}
 }
 
+/* =====================================================================
+   2단계 정복 단원 · 필요한 저학년 단원 (2026-12-03)
+   · 계산력 100제가 없는 단원은 타일 게이지가 2칸 (개념 | 응용)
+   · 학년·단원을 고르면 선수 단원이 청록 후광, 아직 안 한 단원은 주황 '구멍'
+   ===================================================================== */
+
+/* 타일 위 선수 단원 표시 — 청록 후광 / 구멍 주황 */
+.tl-card.pre .tl-t{color:#0B5C55;text-shadow:0 0 .30em rgba(43,232,208,.95),0 1px 0 rgba(255,255,255,.5)}
+.tl-card.gap .tl-t{color:#7A3505;text-shadow:0 0 .32em rgba(255,154,60,.95),0 1px 0 rgba(255,255,255,.45)}
+body[data-theme="dark"] .tl-card.pre .tl-t{color:#D3FDF8}
+body[data-theme="dark"] .tl-card.gap .tl-t{color:#FFD3AC}
+.tl-card.pre .tl-tag{display:inline-block;background:rgba(43,232,208,.9);color:#03302C;font-weight:900}
+.tl-card.gap .tl-tag{display:inline-block;background:linear-gradient(160deg,#FFB56B,#F97316);color:#3A1B00;font-weight:900}
+.tl-card .tl-g.two{width:70%}
+
+/* 단원 카드 — 2단계 정복 · 필요한 저학년 단원 */
+.cq-block.two{background:linear-gradient(155deg,rgba(43,217,160,.12),rgba(56,189,248,.08) 55%,rgba(255,176,32,.12))}
+.cq-head .cq-tag{font-style:normal;font-size:9px;font-weight:800;color:#0B7A5A;background:rgba(43,217,160,.18);border-radius:5px;padding:2px 5px;margin-left:4px}
+body[data-theme="dark"] .cq-head .cq-tag{color:#7CF3CB}
+.cq-why{display:block;font-style:normal;font-size:9.5px;font-weight:600;color:var(--ink-faint);margin-top:5px;line-height:1.5}
+
+.pr-block{
+  margin:12px 0 2px;padding:10px 11px;border-radius:12px;
+  border:1px solid rgba(43,180,190,.4);
+  background:linear-gradient(155deg,rgba(43,232,208,.11),rgba(56,189,248,.06));
+}
+.pr-block.empty{background:var(--card);border-color:var(--card-line)}
+.pr-head{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:800;letter-spacing:-.02em}
+.pr-cnt{margin-left:auto;font-size:9.5px;font-weight:800;color:var(--ink-faint)}
+.pr-body{margin-top:7px;display:flex;flex-direction:column;gap:5px;max-height:158px;overflow-y:auto;overscroll-behavior:contain}
+.pr-note{margin:7px 0 0;font-size:9.5px;font-weight:600;line-height:1.5;color:var(--ink-faint)}
+.pr-block .pq-chip{font-size:10px;padding:3px 6px}
+.pr-block .pq-group{grid-template-columns:1fr}
+
+/* 떠 있는 '필요한 저학년 단원' 패널 */
+.prereq-panel{
+  position:fixed;left:286px;bottom:152px;z-index:19;width:394px;max-height:min(42vh,344px);
+  display:flex;flex-direction:column;padding:10px 11px 9px;
+  background:var(--panel);border:1px solid rgba(43,180,190,.5);border-radius:16px;
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  box-shadow:var(--shadow),inset 0 0 0 1px rgba(43,232,208,.14);
+  opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity .22s,transform .22s;
+}
+.prereq-panel.show{opacity:1;transform:none;pointer-events:auto}
+.prereq-panel[hidden]{display:none}
+.pq-head{display:flex;align-items:center;gap:8px}
+.pq-ico{
+  flex:0 0 auto;width:26px;height:26px;border-radius:9px;display:grid;place-items:center;
+  background:linear-gradient(160deg,#2BE8D0,#0EA5A5);color:#022E2B;font-size:13px;
+  box-shadow:0 4px 12px rgba(43,232,208,.35);
+}
+.pq-ht{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}
+.pq-ht b{font-size:12px;font-weight:900;letter-spacing:-.02em}
+.pq-ht em{font-style:normal;font-size:9.5px;font-weight:700;color:var(--ink-faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pq-x{
+  flex:0 0 auto;width:26px;height:26px;border-radius:8px;border:1px solid var(--card-line);
+  background:var(--card);color:var(--ink-faint);font:inherit;font-size:11px;font-weight:900;cursor:pointer;
+}
+.pq-x:hover{color:var(--ink);border-color:var(--line-strong)}
+.pq-title{margin:6px 0 0;font-size:10px;font-weight:700;color:var(--ink-dim);line-height:1.4}
+.pq-body{margin-top:6px;display:flex;flex-direction:column;gap:6px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.pq-group{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;align-items:start}
+.pq-g{
+  grid-column:1/-1;justify-self:start;min-width:36px;text-align:center;
+  font-size:9px;font-weight:900;letter-spacing:.02em;
+  color:var(--ink-faint);background:var(--card);border-radius:5px;padding:2px 5px;
+}
+.pq-chip{
+  display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border-radius:7px;min-width:0;
+  border:1px solid var(--card-line);background:var(--card);font:inherit;
+  font-size:10.5px;font-weight:700;letter-spacing:-.02em;color:var(--ink);cursor:pointer;transition:.15s;
+}
+.pq-chip:hover{border-color:var(--line-strong);background:var(--card-hover);transform:translateY(-1px)}
+.pq-chip.done{border-color:rgba(43,217,160,.55);background:rgba(43,217,160,.14)}
+.pq-chip.gap{border-color:rgba(249,115,22,.6);background:rgba(249,115,22,.14);color:#8A3B00}
+body[data-theme="dark"] .pq-chip.gap{color:#FFC08A}
+.pq-c{flex:0 0 auto;width:6px;height:6px;border-radius:2px}
+.pq-n{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pq-m{font-size:9px;font-weight:900;color:#0EA47A}
+.pq-chip.gap .pq-m{color:#C2410C}
+body[data-theme="dark"] .pq-chip.gap .pq-m{color:#FFB27A}
+.pq-chip.sel{outline:2px solid rgba(43,232,208,.8);outline-offset:1px}
+
+/* 2단계 단원 패드 — 단계 탭 2개 */
+.pad-stages.two{grid-template-columns:repeat(2,1fr)}
+
+@media (max-width:900px){
+  .prereq-panel{left:8px;right:8px;width:auto;bottom:116px;max-height:36vh}
+  body.card-open #prereq-panel,body.tier-open #prereq-panel{display:none}
+  .pad-stages.two{grid-template-columns:1fr}
+}
+
 </style>
 </head>
 <body data-theme="wood">
@@ -1595,6 +1687,7 @@ body[data-theme="dark"] .pr-ans i{color:#7CF3CB}
     <div id="detail-need"></div>
     <div id="detail-journey"></div>
     <div id="detail-conquest"></div>
+    <div id="detail-prereq"></div>
 
     <p class="sec-title">선수 단원 <b>PREREQUISITE</b></p>
     <div class="link-chips" id="pre-chips"></div>
@@ -1614,6 +1707,20 @@ body[data-theme="dark"] .pr-ans i{color:#7CF3CB}
       <p class="status-hint" id="status-hint">상담 중에 눌러 <b>우리 학원 진도</b>를 바로 표시할 수 있습니다. 기록은 이 브라우저에만 저장되고, 학생 이름·성적은 쓰지 않습니다.</p>
     </div>
   </div>
+</aside>
+
+<!-- 🔗 필요한 저학년 단원 — 학년·단원을 고르면 선수 단원이 청록 후광으로, 아직 안 한 단원은 구멍으로 -->
+<aside class="prereq-panel" id="prereq-panel" hidden aria-live="polite">
+  <div class="pq-head">
+    <span class="pq-ico">🔗</span>
+    <div class="pq-ht">
+      <b>필요한 저학년 단원</b>
+      <em id="pq-sub"></em>
+    </div>
+    <button type="button" class="pq-x" id="pq-close" aria-label="닫기">✕</button>
+  </div>
+  <p class="pq-title" id="pq-title"></p>
+  <div class="pq-body" id="pq-body"></div>
 </aside>
 
 <div class="progress-flag" id="progress-flag">
@@ -3378,7 +3485,8 @@ const GNS = (function () {
      개념(백지) → 계산력(100제) → 응용·서술형. 세 단계를 모두 80점 이상으로
      통과해야 그 단원을 '완전 정복'으로 본다. (원장님 교육과정설명서 2p Balance 삼각형)
      · mode 'omr'   = 1~5 오답노트형 답안 찍기 (문항당 per 점)
-     · mode 'count' = 맞은 개수 입력 (100문항 1점씩, 타임어택)  */
+     · mode 'count' = 맞은 개수 입력 (100문항 1점씩, 타임어택)
+     계산력(calc) 단계가 없는 단원은 아래 NO_CALC 목록 — 개념 → 응용 2단계로 정복합니다. */
   const EXAM_STAGES = [
     { id: 'concept', name: '개념 백지 시험', short: '개념', icon: '📘',
       mode: 'omr', items: 10, per: 10, pass: 80, color: '#2BD9A0',
@@ -3391,6 +3499,28 @@ const GNS = (function () {
       how: '인근 학교 기출·모의고사 변형 + 서술형 3문항 (10문항 × 10점)' }
   ];
 
+  /* ── 계산력 100제 없이 2단계로 정복하는 단원 ─────────────────────
+     개념 백지 → 응용·서술형 두 단계만 치르는 단원. 연산 100제 타임어택이
+     중심이 되는 단원(수·식·방정식·함수·미적분, 넓이·부피·단위 환산,
+     도형의 방정식)은 3단계 그대로 둔다.
+       · 도형의 성질·작도·증명 — 각, 합동, 다각형, 닮음, 피타고라스, 원, 삼각비, 공간도형
+       · 자료·통계 — 그래프, 평균, 산포도, 통계적 문제해결
+       · 경우의 수·확률·집합과 명제 — 세고 따지는 단원
+     여기 없는 단원은 모두 3단계(개념·계산력·응용력)입니다. */
+  const NO_CALC = [
+    /* 초4 */ 'e34-plane', 'e34-angle', 'e34-circle', 'e34-tri', 'e34-graph',
+    /* 초5 */ 'e56-cong', 'e56-cuboid', 'e56-poly', 'e56-avg', 'e56-prob',
+    /* 초6 */ 'e56-prism', 'e56-round', 'e56-line',
+    /* 중1 */ 'm1-basic', 'm1-construct', 'm1-planefig', 'm1-stat',
+    /* 중2 */ 'm2-trig', 'm2-quad', 'm2-sim', 'm2-pyth', 'm2-case', 'm2-prob', 'm2-stat',
+    /* 중3 */ 'm3-sin', 'm3-circle', 'm3-stat',
+    /* 공통수학1 · 2 */ 'h1-perm', 'h2-set',
+    /* 확률과 통계 */ 'p-prob', 'p-cond', 'p-dist', 'p-est',
+    /* 기하 (수능 밖 심화) */ 'g-conic', 'g-vector', 'g-space'
+  ];
+  const UNIT_NO_CALC = {};
+  NO_CALC.forEach(function (id) { UNIT_NO_CALC[id] = true; });
+
   const NEED_SOURCES = [
     { label: '교육부 2028 대입제도 개편안', note: '수학 출제범위 = 대수 · 미적분Ⅰ · 확률과 통계' },
     { label: '평가원 2028 수능 예시문항 안내 (2025.4)', note: '공통수학1·2는 간접 출제 범위' },
@@ -3398,7 +3528,7 @@ const GNS = (function () {
   ];
 
   return { DOMAINS, TIERS, GOAL, UNITS, EDGES, STORIES, SAMPLE_ACTIVE,
-           EXAM_NEED, NEED, NEED_SOURCES, EXAM_STAGES };
+           EXAM_NEED, NEED, NEED_SOURCES, EXAM_STAGES, NO_CALC, UNIT_NO_CALC };
 })();
 </script>
 <script>/* =====================================================================
@@ -3463,6 +3593,20 @@ const GNS = (function () {
     edges.push({ a: a.id, b: b.id });
   });
 
+  /* 2단계 정복 단원 — 계산력 100제 없이 개념 → 응용 (data.js NO_CALC) */
+  var NO_CALC = GNS.UNIT_NO_CALC || {};
+  units.forEach(function (u) {
+    u.noCalc = !!NO_CALC[u.id];
+    u.stageIds = u.noCalc ? ['concept', 'app'] : STAGE_IDS.slice();
+    u.stageCount = u.stageIds.length;
+  });
+  function unitStages(u) {
+    return (u.stageIds || STAGE_IDS).map(function (k) { return STAGE[k]; });
+  }
+  function unitStageNo(u, stageId) {
+    return (u.stageIds || STAGE_IDS).indexOf(stageId) + 1;
+  }
+
   var byTier = {};
   TIERS.forEach(function (t) { byTier[t.id] = []; });
   units.forEach(function (u) { byTier[u.tier].push(u); });
@@ -3494,7 +3638,7 @@ const GNS = (function () {
     Object.keys(src).forEach(function (id) {
       if (!byId[id]) return;
       var v = src[id] || {}, o = {};
-      STAGE_IDS.forEach(function (k) { if (v[k]) o[k] = true; });
+      byId[id].stageIds.forEach(function (k) { if (v[k]) o[k] = true; });
       if (Object.keys(o).length) out[id] = o;
     });
     return out;
@@ -3504,22 +3648,25 @@ const GNS = (function () {
     Object.keys(src).forEach(function (id) {
       if (!byId[id]) return;
       var v = src[id] || {}, o = {};
-      STAGE_IDS.forEach(function (k) { if (v[k]) o[k] = true; });
+      byId[id].stageIds.forEach(function (k) { if (v[k]) o[k] = true; });
       if (Object.keys(o).length) out[id] = o;
     });
     return out;
   }
   function cqOf(st, unitId) { return (st && st.conquest && st.conquest[unitId]) || null; }
   function cqLevel(st, unitId) {
-    var c = cqOf(st, unitId);
-    if (!c) return 0;
-    return STAGE_IDS.reduce(function (n, k) { return n + (c[k] ? 1 : 0); }, 0);
+    var c = cqOf(st, unitId), u = byId[unitId];
+    if (!c || !u) return 0;
+    return u.stageIds.reduce(function (n, k) { return n + (c[k] ? 1 : 0); }, 0);
+  }
+  function cqFull(st, unitId) {
+    var u = byId[unitId];
+    return !!u && cqLevel(st, unitId) >= u.stageCount;
   }
   function cqDoneCount(st) {
     var n = 0;
     Object.keys((st && st.conquest) || {}).forEach(function (id) {
-      var c = st.conquest[id];
-      if (c && c.concept && c.calc && c.app) n++;
+      if (cqFull(st, id)) n++;
     });
     return n;
   }
@@ -4057,7 +4204,8 @@ const GNS = (function () {
     tier: 'all', withLinks: false,
     domain: 'all',
     story: null, storySet: null, step: 0, presenting: false,
-    camYaw: 0.06, camPitch: 0.86, riseOn: false
+    camYaw: 0.06, camPitch: 0.86, riseOn: false,
+    prereqSet: null, gapSet: null, prereqInfo: null, prereqHidden: false
   };
 
   /* ================================================================
@@ -4553,11 +4701,17 @@ const GNS = (function () {
     /* 이름 — 타일에 인쇄된 것처럼 (CSS2D, 월드 크기 고정)
        3등분 정복 게이지 (개념 | 계산력 | 응용력) 와 완전 정복 왕관 배지를 함께 단다 */
     var card = document.createElement('div');
-    card.className = 'tl-card' + (u.need ? ' need' : '');
+    card.className = 'tl-card' + (u.need ? ' need' : '') + (u.noCalc ? ' cq2' : '');
+    var segHtml = u.stageIds.map(function (k) {
+      return '<i class="g' + (k === 'concept' ? '1' : (k === 'calc' ? '2' : '3')) + '" data-stage="' + k + '"></i>';
+    }).join('');
     card.innerHTML = '<span class="tl-cq" aria-hidden="true">👑</span>' +
       '<span class="tl-t">' + esc(u.name) + '</span>' +
-      '<span class="tl-g" aria-hidden="true"><i class="g1"></i><i class="g2"></i><i class="g3"></i></span>' +
+      '<span class="tl-g' + (u.noCalc ? ' two' : '') + '" aria-hidden="true">' + segHtml + '</span>' +
       '<span class="tl-tag"></span>';
+    card.title = u.noCalc
+      ? u.name + ' · 2단계 정복 (1 개념 백지 → 2 응용·서술형) · 계산력 100제 없음'
+      : u.name + ' · 3단계 정복 (1 개념 → 2 계산력 → 3 응용)';
     card._segs = card.querySelectorAll('.tl-g i');
     card.addEventListener('pointerenter', function () { hoverUnit(u.id); });
     card.addEventListener('pointerleave', function () { hoverUnit(null); });
@@ -4905,6 +5059,8 @@ const GNS = (function () {
         set[u.id] = 1;
       });
     }
+    /* 🔗 필요한 저학년 단원은 학년을 골라도 가라앉지 않고 보드에 남는다 */
+    if (set && state.prereqSet) Object.keys(state.prereqSet).forEach(add);
     return set;
   }
   var linkCache = { tier: null, map: null };
@@ -4922,6 +5078,143 @@ const GNS = (function () {
     return map;
   }
   function invalidateLinks() { linkCache = { tier: null, links: null, map: null }; }
+
+  /* ================================================================
+     🔗 필요한 저학년 단원 — 선택한 학년·단원의 선수 계보를 아래 학년만 추린다
+     · 학년 버튼 → 그 학년 모든 단원의 선수 (이전 학년)
+     · 단원 타일 → 그 단원의 선수 (이전 학년, 같은 학년은 카드의 '선수 단원'에 이미 있음)
+     ================================================================ */
+  /* 선수 단원 '완료' = 진도 완료이거나 그 단원을 완전 정복(2/2·3/3)한 상태 */
+  function prereqDone(st, id) {
+    return !!st && (statuses[id] === 'done' || cqFull(st, id));
+  }
+
+  function prereqClosure(seedIds, baseTierIndex) {
+    var dist = {}, queue = [], head = 0;
+    seedIds.forEach(function (id) {
+      (byId[id].prereqs || []).forEach(function (p) {
+        if (dist[p] == null) { dist[p] = 1; queue.push(p); }
+      });
+    });
+    while (head < queue.length) {
+      var id = queue[head++];
+      byId[id].prereqs.forEach(function (p) {
+        if (dist[p] == null) { dist[p] = dist[id] + 1; queue.push(p); }
+      });
+    }
+    var ids = Object.keys(dist).filter(function (id) { return byId[id].tierIndex < baseTierIndex; });
+    ids.sort(function (a, b) {
+      var ua = byId[a], ub = byId[b];
+      return (ua.tierIndex - ub.tierIndex) || (ua.index - ub.index);
+    });
+    return { ids: ids, dist: dist };
+  }
+
+  var pqPanel = document.getElementById('prereq-panel');
+  var pqTitle = document.getElementById('pq-title');
+  var pqSub = document.getElementById('pq-sub');
+  var pqBody = document.getElementById('pq-body');
+  var pqClose = document.getElementById('pq-close');
+
+  function syncPrereq() {
+    if (state.prereqHidden) {
+      state.prereqSet = null; state.gapSet = null; state.prereqInfo = null;
+      renderPrereqPanel();
+      return;
+    }
+    var base = null;
+    if (state.selected && byId[state.selected]) {
+      var su = byId[state.selected];
+      base = { seed: [su.id], idx: su.tierIndex, title: su.name, kind: 'unit' };
+    } else if (state.tier !== 'all' && TIER[state.tier]) {
+      base = {
+        seed: byTier[state.tier].map(function (u) { return u.id; }),
+        idx: TIER[state.tier].index, title: TIER[state.tier].label, kind: 'tier'
+      };
+    }
+    if (!base) {
+      state.prereqSet = null; state.gapSet = null; state.prereqInfo = null;
+    } else {
+      var r = prereqClosure(base.seed, base.idx);
+      var st = currentStudent(), set = {}, gap = {}, done = 0;
+      r.ids.forEach(function (id) {
+        set[id] = 1;
+        if (prereqDone(st, id)) done++;
+        else if (st) gap[id] = 1;
+      });
+      state.prereqSet = r.ids.length ? set : null;
+      state.gapSet = st && r.ids.length ? gap : null;
+      state.prereqInfo = {
+        ids: r.ids, dist: r.dist, title: base.title, kind: base.kind,
+        baseTier: base.idx, done: done, gap: Object.keys(gap).length,
+        student: st ? st.id : null
+      };
+    }
+    renderPrereqPanel();
+  }
+
+  var TIER_LABEL = {};
+  TIERS.forEach(function (t) { TIER_LABEL[t.id] = t.label; });
+
+  function prereqChipHTML(id, opts) {
+    var u = byId[id], stu = currentStudent();
+    var ok = stu ? prereqDone(stu, id) : null;
+    var cls = ok === true ? ' done' : (ok === false ? ' gap' : '');
+    var mark = ok === true ? '✓' : (ok === false ? '!' : '');
+    var cls2 = (state.selected === id) ? ' sel' : '';
+    return '<button type="button" class="pq-chip' + cls + cls2 + '" data-id="' + id + '" title="' +
+      esc(TIER_LABEL[u.tier] + ' · ' + u.name + (ok === true ? ' · 완료' : (ok === false ? ' · 아직 안 함' : ''))) + '">' +
+      '<span class="pq-c" style="background:' + DOM[u.domain].color + '"></span>' +
+      '<span class="pq-n">' + esc(u.name) + '</span>' +
+      (mark ? '<span class="pq-m">' + mark + '</span>' : '') + '</button>';
+  }
+
+  function prereqGroupsHTML(ids, dist) {
+    var html = '', last = null;
+    ids.forEach(function (id) {
+      var u = byId[id];
+      if (u.tier !== last) {
+        if (last) html += '</div>';
+        html += '<div class="pq-group"><span class="pq-g">' + esc(TIER_LABEL[u.tier]) + '</span>';
+        last = u.tier;
+      }
+      html += prereqChipHTML(id, { near: dist && dist[id] === 1 });
+    });
+    if (last) html += '</div>';
+    return html;
+  }
+
+  function renderPrereqPanel() {
+    if (!pqPanel) return;
+    var info = state.prereqInfo;
+    if (!info || !info.ids.length) {
+      pqPanel.hidden = true;
+      pqPanel.classList.remove('show');
+      document.body.classList.remove('pq-open');
+      return;
+    }
+    pqPanel.hidden = false;
+    pqPanel.classList.add('show');
+    document.body.classList.add('pq-open');
+    pqTitle.textContent = info.title + ' 전에 필요한 저학년 단원';
+    var head = info.ids.length + '단원';
+    if (info.student) head += ' · 완료 ' + info.done + ' · 구멍 ' + info.gap;
+    else head += ' · 학생을 선택하면 완료·구멍이 보입니다';
+    pqSub.textContent = head;
+    pqBody.innerHTML = prereqGroupsHTML(info.ids, info.dist);
+  }
+
+  if (pqClose) pqClose.addEventListener('click', function () {
+    state.prereqHidden = true;
+    state.prereqSet = null; state.gapSet = null; state.prereqInfo = null;
+    renderPrereqPanel();
+    refreshVisuals();
+  });
+  if (pqBody) pqBody.addEventListener('click', function (ev) {
+    var b = ev.target.closest('.pq-chip');
+    if (!b) return;
+    selectUnit(b.dataset.id);
+  });
 
   /* 계단으로 솟을 타일 집합 — 라인 · 의존 계보 · 발표 코스 */
   function buildRiseSet() {
@@ -4964,6 +5257,7 @@ const GNS = (function () {
      visuals
      ================================================================ */
   function refreshVisuals() {
+    syncPrereq();
     var showing = state.progress;
     var set = buildOutSet();
     var nowU = studentNow();
@@ -4983,8 +5277,12 @@ const GNS = (function () {
       var bc = tileBodyColor(u, tc, st, showing);
       var cqC = curStu ? cqOf(curStu, u.id) : null;
       var cqLv = curStu ? cqLevel(curStu, u.id) : 0;
+      var cqDone = cqLv >= u.stageCount;
       u.cqLevel = cqLv;
-      if (cqLv >= 3 && !dim) {
+      u.cqDone = cqDone;
+      var isPre = !!(state.prereqSet && state.prereqSet[u.id]);
+      var isGap = !!(state.gapSet && state.gapSet[u.id]);
+      if (cqDone && !dim) {
         bc.lerp(new THREE.Color(0xFFB020), 0.16);
         tc.lerp(new THREE.Color(0xFFD479), 0.18);
       }
@@ -5004,9 +5302,16 @@ const GNS = (function () {
       else glow = 0.17;
       u.halo.material.opacity = glow * TH.tileGlow * (state.hover === u.id ? 1.5 : 1);
       u.halo.material.color.copy(showing && st === 'active' ? new THREE.Color(TH.gold) : tc);
-      if (cqLv >= 3 && !dim) {
+      if (cqDone && !dim) {
         u.halo.material.color.setHex(0xFFB020);
         u.halo.material.opacity = Math.max(u.halo.material.opacity, 0.30 * TH.tileGlow);
+      }
+      /* 🔗 필요한 저학년 선수 단원 — 청록 후광, 아직 안 한 단원은 주황 '구멍' */
+      if (isPre && !dim) {
+        u.halo.material.color.setHex(isGap ? 0xFF9A3C : 0x2BE8D0);
+        u.halo.material.opacity = Math.max(u.halo.material.opacity,
+          (isGap ? 0.62 : 0.40) * TH.tileGlow * (state.hover === u.id ? 1.3 : 1));
+        u.halo.scale.setScalar(LAY.TW * (isGap ? 1.70 : 1.58));
       }
 
       u.hTarget = (showing && st === 'done') ? 0.16 : (showing && st === 'active' ? 0.62 : 0.55);
@@ -5026,15 +5331,18 @@ const GNS = (function () {
       card.classList.toggle('need', !!u.need);
       card.classList.toggle('now', u.isNow);
       card.classList.toggle('with-cq', !!curStu);
-      card.classList.toggle('cq3', cqLv >= 3);
+      card.classList.toggle('cq3', cqDone);
+      card.classList.toggle('pre', isPre && !dim);
+      card.classList.toggle('gap', isGap && !dim);
       var segs = card._segs;
-      if (segs && segs.length === 3) {
-        segs[0].classList.toggle('on', !!(cqC && cqC.concept));
-        segs[1].classList.toggle('on', !!(cqC && cqC.calc));
-        segs[2].classList.toggle('on', !!(cqC && cqC.app));
+      if (segs) {
+        [].forEach.call(segs, function (el) {
+          el.classList.toggle('on', !!(cqC && cqC[el.getAttribute('data-stage')]));
+        });
       }
       var tag = card.querySelector('.tl-tag');
-      tag.textContent = showing ? (st === 'active' ? '지금' : (st === 'done' ? '✓' : '')) : '';
+      if (isGap && !dim && st !== 'active' && st !== 'done') tag.textContent = '구멍';
+      else tag.textContent = showing ? (st === 'active' ? '지금' : (st === 'done' ? '✓' : '')) : '';
     });
 
     var vc = document.getElementById('vis-count');
@@ -5095,7 +5403,8 @@ const GNS = (function () {
     return a >= 1.0 ? 1 : Math.sqrt(1.15 / a);
   }
   function panelOpen() {
-    return tierPanel.classList.contains('show') || card.classList.contains('show');
+    return tierPanel.classList.contains('show') || card.classList.contains('show') ||
+      !!(pqPanel && pqPanel.classList.contains('show'));
   }
   function flyTo(center, yaw, pitch, dist, dur) {
     var dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).normalize();
@@ -5272,6 +5581,7 @@ const GNS = (function () {
   function selectUnit(id, opts) {
     opts = opts || {};
     if (!byId[id]) return;
+    state.prereqHidden = false;
     state.selected = id;
     state.chain = computeChain(id, opts.depth);
     refreshVisuals();
@@ -5285,6 +5595,7 @@ const GNS = (function () {
 
   function deselect(opts) {
     opts = opts || {};
+    state.prereqHidden = false;
     state.selected = null;
     state.chain = null;
     state.story = null;
@@ -5309,6 +5620,7 @@ const GNS = (function () {
   function setTier(id, opts) {
     opts = opts || {};
     if (!TIER[id] && id !== 'all') return;
+    state.prereqHidden = false;
     state.tier = id;
     state.chain = null; state.selected = null; state.story = null; state.storySet = null;
     closeDetail();
@@ -5330,6 +5642,7 @@ const GNS = (function () {
   function setLine(id, opts) {
     opts = opts || {};
     if (id !== 'all' && !DOM[id]) return;
+    state.prereqHidden = false;
     state.domain = id;
     state.chain = null; state.selected = null; state.story = null; state.storySet = null;
     closeDetail();
@@ -5357,6 +5670,7 @@ const GNS = (function () {
   var cardNeed = document.getElementById('detail-need');
   var cardJourney = document.getElementById('detail-journey');
   var cardConquest = document.getElementById('detail-conquest');
+  var cardPrereq = document.getElementById('detail-prereq');
   var preWrap = document.getElementById('pre-chips');
   var postWrap = document.getElementById('post-chips');
   var preNote = document.getElementById('pre-note');
@@ -5398,11 +5712,13 @@ const GNS = (function () {
       '</div>';
   }
 
-  function cqGaugeHTML(c) {
-    return '<div class="cq-bar">' +
-      '<i class="c1' + (c && c.concept ? ' on' : '') + '"></i>' +
-      '<i class="c2' + (c && c.calc ? ' on' : '') + '"></i>' +
-      '<i class="c3' + (c && c.app ? ' on' : '') + '"></i></div>';
+  function cqGaugeHTML(c, u) {
+    var ids = (u && u.stageIds) || STAGE_IDS;
+    var cls = { concept: 'c1', calc: 'c2', app: 'c3' };
+    return '<div class="cq-bar' + (ids.length === 2 ? ' two' : '') + '">' +
+      ids.map(function (k) {
+        return '<i class="' + cls[k] + (c && c[k] ? ' on' : '') + '"></i>';
+      }).join('') + '</div>';
   }
   function lastExamOf(st, unitId, stageId) {
     if (!st || !st.exams) return null;
@@ -5412,22 +5728,26 @@ const GNS = (function () {
   }
   function conquestBlock(u) {
     var st = currentStudent(), c = cqOf(st, u.id), lv = cqLevel(st, u.id);
-    var html = '<div class="cq-block">' +
-      '<div class="cq-head"><span class="ci">' + (lv >= 3 ? '👑' : '🗺️') + '</span>' +
-      '<span>단원 3단계 정복</span><span class="cq-lv"><b>' + lv + '</b> / 3</span></div>' +
-      cqGaugeHTML(c) +
+    var n = u.stageCount, two = u.noCalc;
+    var names = u.stageIds.map(function (k) { return STAGE[k].short; }).join(' · ');
+    var html = '<div class="cq-block' + (two ? ' two' : '') + '">' +
+      '<div class="cq-head"><span class="ci">' + (lv >= n ? '👑' : '🗺️') + '</span>' +
+      '<span>단원 ' + n + '단계 정복' + (two ? ' <em class="cq-tag">계산력 없음</em>' : '') + '</span>' +
+      '<span class="cq-lv"><b>' + lv + '</b> / ' + n + '</span></div>' +
+      cqGaugeHTML(c, u) +
       '<p class="cq-sub">' +
-        (lv >= 3 ? '<b>개념 · 계산력 · 응용력을 모두 통과했습니다 — 이 단원 완전 정복!</b>'
-          : (st ? '개념 → 계산력 → 응용력 순서로 통과하면 타일 아래 3등분 게이지가 차례대로 채워집니다.'
+        (lv >= n ? '<b>' + names.replace(/ · /g, ' · ') + '을 모두 통과했습니다 — 이 단원 완전 정복!</b>'
+          : (st ? names + ' 순서로 통과하면 타일 아래 ' + n + '등분 게이지가 차례대로 채워집니다.'
                 : '학생을 선택하면 이 단원의 통과 도장과 타일 게이지가 보입니다.')) +
+      (two ? '<em class="cq-why">도형·자료·경우의 수처럼 연산 100제 타임어택이 맞지 않는 단원은 개념 · 응용 2단계로 정복합니다.</em>' : '') +
       '</p><div class="cq-steps">';
-    STAGES.forEach(function (s) {
+    unitStages(u).forEach(function (s) {
       var on = !!(c && c[s.id]);
       var last = lastExamOf(st, u.id, s.id);
       html += '<button type="button" class="cq-step st-' + s.id + (on ? ' on' : '') + '" data-cq="' + s.id + '"' +
         (st ? '' : ' disabled') + '>' +
         '<span class="csi">' + (on ? '✓' : s.icon) + '</span>' +
-        '<span class="cst"><b>' + (s.index + 1) + '단계 ' + s.name + '</b>' +
+        '<span class="cst"><b>' + unitStageNo(u, s.id) + '단계 ' + s.name + '</b>' +
         '<em>' + s.how + (last ? ' · 최근 ' + last.score + '점' : '') + '</em></span>' +
         '<span class="cs">' + (on ? '통과' : '미통과') + '</span></button>';
     });
@@ -5437,6 +5757,29 @@ const GNS = (function () {
         (st ? esc(st.name) + ' 학생 기록으로 저장됩니다 · 단계를 직접 눌러 통과/미통과를 바꿀 수도 있습니다.'
             : '학생을 선택하지 않으면 채점 기록이 남지 않습니다.') +
       '</p></div>';
+    return html;
+  }
+
+  /* 🔗 필요한 저학년 단원 — 단원 카드 안 목록 */
+  function prereqBlock(u) {
+    var r = prereqClosure([u.id], u.tierIndex);
+    if (!r.ids.length) {
+      return '<div class="pr-block empty"><div class="pr-head"><span class="pr-i">🔗</span>' +
+        '<b>필요한 저학년 단원</b><span class="pr-cnt">없음</span></div>' +
+        '<p class="pr-note">이 단원이 과정의 출발점입니다 — 아래 학년 선수 단원이 없습니다.</p></div>';
+    }
+    var st = currentStudent(), done = 0, gap = 0;
+    r.ids.forEach(function (id) {
+      if (prereqDone(st, id)) done++;
+      else if (st) gap++;
+    });
+    var html = '<div class="pr-block"><div class="pr-head"><span class="pr-i">🔗</span>' +
+      '<b>필요한 저학년 단원</b><span class="pr-cnt">' + r.ids.length + '단원' +
+      (st ? ' · ✓ ' + done + ' · 구멍 ' + gap : '') + '</span></div>' +
+      '<div class="pr-body">' + prereqGroupsHTML(r.ids, r.dist) + '</div>' +
+      '<p class="pr-note">' + (st
+        ? '✓ 완료 · 구멍 = 이 학생이 아직 정복하지 않은 선수 단원 — 누르면 그 단원으로 이동합니다.'
+        : '학생을 선택하면 이 선수 단원 중 무엇이 완료·구멍인지 표시됩니다.') + '</p></div>';
     return html;
   }
 
@@ -5453,6 +5796,7 @@ const GNS = (function () {
     cardNeed.innerHTML = needBlock(u);
     cardJourney.innerHTML = journeyBlock(u);
     cardConquest.innerHTML = conquestBlock(u);
+    if (cardPrereq) cardPrereq.innerHTML = prereqBlock(u);
 
     if (u.prereqs.length) {
       preWrap.innerHTML = u.prereqs.map(function (p) { return chipFor(p, '◂'); }).join('');
@@ -5487,6 +5831,8 @@ const GNS = (function () {
   card.addEventListener('click', function (ev) {
     var chip = ev.target.closest('.link-chip');
     if (chip) { selectUnit(chip.dataset.id); return; }
+    var pq = ev.target.closest('.pq-chip');
+    if (pq) { selectUnit(pq.dataset.id); return; }
     var cqStep = ev.target.closest('.cq-step');
     if (cqStep && state.selected) { toggleConquest(state.selected, cqStep.dataset.cq); return; }
     if (ev.target.closest('#cq-pad-btn')) { openPad({ unit: state.selected }); return; }
@@ -6693,8 +7039,9 @@ const GNS = (function () {
   function padCurrentStudent() { return findStudent(pad.studentId) || currentStudent(); }
   function defaultStageFor(studentId, unitId) {
     var st = findStudent(studentId), c = st ? cqOf(st, unitId) : null;
-    for (var i = 0; i < STAGES.length; i++) if (!(c && c[STAGES[i].id])) return STAGES[i].id;
-    return STAGES[STAGES.length - 1].id;
+    var list = unitStages(byId[unitId] || { stageIds: STAGE_IDS });
+    for (var i = 0; i < list.length; i++) if (!(c && c[list[i].id])) return list[i].id;
+    return list[list.length - 1].id;
   }
 
   function openPad(opts) {
@@ -6705,7 +7052,8 @@ const GNS = (function () {
     pad.studentId = want;
     pad.unit = (opts.unit && byId[opts.unit]) ? opts.unit
       : (state.selected || (cur && studentNow() ? studentNow().id : units[0].id));
-    pad.stage = (opts.stage && STAGE[opts.stage]) ? opts.stage : defaultStageFor(pad.studentId, pad.unit);
+    pad.stage = (opts.stage && STAGE[opts.stage] && byId[pad.unit].stageIds.indexOf(opts.stage) >= 0)
+      ? opts.stage : defaultStageFor(pad.studentId, pad.unit);
     pad.picks = {}; pad.count = 0; pad.countSet = false; pad.keyShown = false; pad.submitted = null;
     padStudentSel.innerHTML = padStudentOptions();
     padStudentSel.value = pad.studentId || '';
@@ -6726,30 +7074,36 @@ const GNS = (function () {
   }
 
   function renderPadMini() {
-    var st = padCurrentStudent();
+    var st = padCurrentStudent(), u = byId[pad.unit];
     var c = cqOf(st, pad.unit), lv = cqLevel(st, pad.unit);
-    padCqMini.innerHTML = '<span class="pm-t">이 단원 정복</span><span class="pm-g">' +
-      (c && c.concept ? '<i class="on g1"></i>' : '<i></i>') +
-      (c && c.calc ? '<i class="on g2"></i>' : '<i></i>') +
-      (c && c.app ? '<i class="on g3"></i>' : '<i></i>') +
-      '</span><span class="pm-n">' + lv + ' / 3</span>';
+    padCqMini.innerHTML = '<span class="pm-t">이 단원 정복</span><span class="pm-g' +
+      (u.stageCount === 2 ? ' two' : '') + '">' +
+      u.stageIds.map(function (k) {
+        return '<i class="' + (c && c[k] ? 'on g' + (k === 'concept' ? '1' : (k === 'calc' ? '2' : '3')) : '') + '"></i>';
+      }).join('') +
+      '</span><span class="pm-n">' + lv + ' / ' + u.stageCount + '</span>';
   }
 
   function renderPad() {
+    var u0 = byId[pad.unit];
+    if (u0 && u0.stageIds.indexOf(pad.stage) < 0) pad.stage = defaultStageFor(pad.studentId, pad.unit);
     renderPadMini();
     var st = padCurrentStudent();
     var c = cqOf(st, pad.unit);
-    padStagesEl.innerHTML = STAGES.map(function (s) {
+    var u = byId[pad.unit];
+    padStagesEl.className = 'pad-stages' + (u.stageCount === 2 ? ' two' : '');
+    padStagesEl.innerHTML = unitStages(u).map(function (s) {
       var done = !!(c && c[s.id]);
       return '<button type="button" class="pad-stage' + (done ? ' done' : '') + (pad.stage === s.id ? ' on' : '') +
         '" data-stage="' + s.id + '" role="tab" aria-selected="' + (pad.stage === s.id ? 'true' : 'false') + '">' +
-        '<span class="ps-no">' + (s.index + 1) + '</span>' +
+        '<span class="ps-no">' + unitStageNo(u, s.id) + '</span>' +
         '<span class="ps-t"><b>' + s.name + '</b><em>' + s.how + '</em></span>' +
         '<span class="ps-ok" title="통과">✓</span></button>';
     }).join('');
     var stage = STAGE[pad.stage];
-    padStageNote.innerHTML = '<b>' + (stage.index + 1) + '단계 ' + stage.name + '</b> · ' + stage.pass +
-      '점 이상 통과 · ' + stage.how + (c && c[stage.id] ? ' · <b style="color:#0EA47A">이미 통과</b>' : '');
+    padStageNote.innerHTML = '<b>' + unitStageNo(u, stage.id) + '단계 ' + stage.name + '</b> · ' + stage.pass +
+      '점 이상 통과 · ' + stage.how + (c && c[stage.id] ? ' · <b style="color:#0EA47A">이미 통과</b>' : '') +
+      (u.noCalc ? ' · <b>2단계 단원</b> — 계산력 100제 없음' : '');
     renderPadSheet();
     if (!pad.submitted || pad.submitted.unit !== pad.unit || pad.submitted.stage !== pad.stage) {
       padResult.hidden = true; padResult.innerHTML = '';
@@ -6844,13 +7198,13 @@ const GNS = (function () {
   }
 
   function toggleConquest(unitId, stageId) {
-    var st = currentStudent();
-    if (!st || !STAGE[stageId]) return false;
+    var st = currentStudent(), u = byId[unitId];
+    if (!st || !u || !STAGE[stageId] || u.stageIds.indexOf(stageId) < 0) return false;
     st.conquest = st.conquest || {};
     var c = st.conquest[unitId] || (st.conquest[unitId] = {});
     if (c[stageId]) delete c[stageId]; else c[stageId] = true;
     if (!Object.keys(c).length) delete st.conquest[unitId];
-    else if (c.concept && c.calc && c.app) st._live[unitId] = 'done';
+    else if (cqFull(st, unitId)) st._live[unitId] = 'done';
     persistStudents();
     useStatuses(st._live);
     refreshVisuals();
@@ -6858,8 +7212,8 @@ const GNS = (function () {
     renderTierPanel();
     updateStudentUI();
     var lv = cqLevel(st, unitId);
-    toast(st.name + ' · ' + byId[unitId].name + ' ' + STAGE[stageId].short + ' ' +
-      (c[stageId] ? '통과' : '미통과') + ' · 3등분 ' + lv + '/3');
+    toast(st.name + ' · ' + u.name + ' ' + STAGE[stageId].short + ' ' +
+      (c[stageId] ? '통과' : '미통과') + ' · ' + u.stageCount + '등분 ' + lv + '/' + u.stageCount);
     return true;
   }
 
@@ -6905,7 +7259,7 @@ const GNS = (function () {
     if (pass) {
       var c = st.conquest[u.id] || (st.conquest[u.id] = {});
       c[s.id] = true;
-      if (c.concept && c.calc && c.app) st._live[u.id] = 'done';
+      if (cqFull(st, u.id)) st._live[u.id] = 'done';
     }
     persistStudents();
     if (stuStore.selected === st.id) useStatuses(st._live);
@@ -6921,7 +7275,7 @@ const GNS = (function () {
     renderPadResult();
     if (padBody) padBody.scrollTop = 0;
     toast(pass
-      ? '🎉 ' + score + '점 통과! ' + s.short + ' 완료 — 3D 보드 타일 3등분이 채워졌습니다'
+      ? '🎉 ' + score + '점 통과! ' + s.short + ' 완료 — 3D 보드 타일 ' + u.stageCount + '등분이 채워졌습니다'
       : score + '점 · ' + s.pass + '점 미만이라 아직 통과가 아닙니다 (다시 도전!)');
   }
 
@@ -6932,7 +7286,8 @@ const GNS = (function () {
     var st = findStudent(r.rec.studentId) || padCurrentStudent();
     var rank = rankingFor(r.unit, r.stage, r.score);
     var lv = st ? cqLevel(st, r.unit) : r.level;
-    var nextS = STAGES[s.index + 1] || null;
+    var stageList = unitStages(u);
+    var nextS = stageList[stageList.indexOf(s) + 1] || null;
     var miss = Math.max(1, s.pass - r.score + 1);
 
     var conf = '';
@@ -6988,9 +7343,9 @@ const GNS = (function () {
       '<div class="pr-score" style="--p:' + r.score + '"><div class="pss"><b>' + r.score + '</b><span>/ 100점</span></div></div>' +
       '<div class="pr-info">' +
       '<div class="pr-badges">' +
-      '<span class="pr-badge ' + (r.pass ? 'pass' : 'fail') + '">' + (r.pass ? '✓ 통과 · ' + (s.index + 1) + '단계 완료' : '✕ ' + s.pass + '점까지 ' + miss + '점') + '</span>' +
-      '<span class="pr-badge stage">3등분 ' + lv + ' / 3</span>' +
-      (lv >= 3 ? '<span class="pr-badge pass">👑 완전 정복</span>' : '') +
+      '<span class="pr-badge ' + (r.pass ? 'pass' : 'fail') + '">' + (r.pass ? '✓ 통과 · ' + unitStageNo(u, s.id) + '단계 완료' : '✕ ' + s.pass + '점까지 ' + miss + '점') + '</span>' +
+      '<span class="pr-badge stage">' + u.stageCount + '등분 ' + lv + ' / ' + u.stageCount + '</span>' +
+      (lv >= u.stageCount ? '<span class="pr-badge pass">👑 완전 정복</span>' : '') +
       '</div>' +
       '<p class="pr-name">' + esc(st ? st.name : r.rec.name) + ' <span>' + TIER[u.tier].label + ' · ' + esc(u.name) + ' · ' + s.short + '</span></p>' +
       '<p class="pr-rank">지엔에스 응시생 <b>' + rank.n + '명</b> 중 상위 <b>' + rank.topPct + '%</b> (전체 ' + rank.rank + '등)' +
@@ -7362,8 +7717,28 @@ const GNS = (function () {
       }
     },
 
-    /* ── 단원 3단계 정복 · 패드 평가실 API (검증·스크린샷용) ── */
+    /* ── 단원 정복 · 패드 평가실 API (검증·스크린샷용) ── */
     stages: STAGES,
+    stageIds: function (unitId) { return byId[unitId] ? byId[unitId].stageIds.slice() : null; },
+    stageCount: function (unitId) { return byId[unitId] ? byId[unitId].stageCount : null; },
+    noCalcUnits: function () { return units.filter(function (u) { return u.noCalc; }).map(function (u) { return u.id; }); },
+    prereq: {
+      info: function () {
+        var i = state.prereqInfo;
+        if (!i) return null;
+        return { ids: i.ids.slice(), n: i.ids.length, done: i.done, gap: i.gap, title: i.title, kind: i.kind,
+                 student: i.student, shown: !!(pqPanel && pqPanel.classList.contains('show')) };
+      },
+      of: function (id) {
+        if (!byId[id]) return null;
+        return prereqClosure([id], byId[id].tierIndex).ids;
+      },
+      close: function () {
+        state.prereqHidden = true;
+        state.prereqSet = null; state.gapSet = null; state.prereqInfo = null;
+        renderPrereqPanel(); refreshVisuals();
+      }
+    },
     pad: {
       open: openPad, close: closePad, submit: submitPad, sample: fillPadSample,
       state: function () {
@@ -7400,9 +7775,12 @@ const GNS = (function () {
         if (!u) return null;
         var segs = u.labelEl.querySelectorAll('.tl-g i');
         return {
-          level: u.cqLevel || 0,
+          level: u.cqLevel || 0, total: u.stageCount, stages: u.stageIds.slice(),
+          noCalc: !!u.noCalc,
           withCq: u.labelEl.classList.contains('with-cq'),
           crown: u.labelEl.classList.contains('cq3'),
+          pre: u.labelEl.classList.contains('pre'),
+          gap: u.labelEl.classList.contains('gap'),
           segs: [].map.call(segs, function (s) { return s.classList.contains('on'); })
         };
       }
