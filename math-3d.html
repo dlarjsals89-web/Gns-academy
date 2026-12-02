@@ -4749,7 +4749,7 @@ const GNS = (function () {
       hemiSky: 0xFFF3DE, hemiGround: 0x8A6A4C, hemiInt: 1.0,
       sunColor: 0xFFD9A0, sunInt: 1.10, rimColor: 0x9FE6E0, rimInt: 0.45,
       sunSpot: 0xFFC879, sunOp: 0.80,
-      islandTop: 0xF8EACD, islandSide: 0xCFAF80, rock: 0x8B6C4A, rim: 0xF2BB63,
+      islandTop: 0xF3E3C4, islandSide: 0xC9A778, rock: 0x8B6C4A, rim: 0xF2BB63,
       plaza: 0xFFEFD2, road: 0xC9A26E, roadGlow: 0xFFCE84,
       gold: 0xF2B94E, goldDeep: 0xB87A22, goldHi: 0xFFE6A8,
       glass: 0x9FDCD6, glassEdge: 0x3FBDB4,
@@ -5039,7 +5039,7 @@ const GNS = (function () {
       var plate = new THREE.Mesh(
         new THREE.RingGeometry(3.15, R - 2.2, 26, 1, s.start + 0.02, Math.max(0.05, s.width - 0.04)),
         new THREE.MeshBasicMaterial({
-          color: new THREE.Color(s.d.color), transparent: true, opacity: 0.30,
+          color: new THREE.Color(s.d.color), transparent: true, opacity: 0.38,
           side: THREE.DoubleSide, depthWrite: false
         })
       );
@@ -5221,7 +5221,7 @@ const GNS = (function () {
       selectUnit(u.id);
     });
     var label = new THREE.CSS2DObject(el);
-    label.position.set(0, u.curH + 0.95, 0);
+    label.position.set(0, u.curH + 0.95 + (u.row || 0) * 0.55, 0);
     g.add(label);
 
     u.body = body; u.cap = cap; u.spire = spire; u.wire = wire; u.foundTop = foundTop;
@@ -5306,13 +5306,13 @@ const GNS = (function () {
       var ctrl = mid.clone();
       ctrl.y += 2.0 + span * 0.075;
       var curve = new THREE.QuadraticBezierCurve3(start, ctrl, end);
-      var body = new THREE.Mesh(new THREE.TubeGeometry(curve, 48, 0.55, 8, false), bridgeMat);
+      var body = new THREE.Mesh(new THREE.TubeGeometry(curve, 48, 0.42, 8, false), bridgeMat);
       skyRoot.add(body);
       var glowMat = new THREE.MeshBasicMaterial({
-        color: new THREE.Color(TH.roadGlow), transparent: true, opacity: 0.55,
+        color: new THREE.Color(TH.roadGlow), transparent: true, opacity: 0.34,
         blending: THREE.AdditiveBlending, depthWrite: false
       });
-      var glow = new THREE.Mesh(new THREE.TubeGeometry(curve, 48, 0.74, 8, false), glowMat);
+      var glow = new THREE.Mesh(new THREE.TubeGeometry(curve, 48, 0.60, 8, false), glowMat);
       skyRoot.add(glow);
       var pulse = new THREE.Sprite(new THREE.SpriteMaterial({
         map: GLOW, color: new THREE.Color(TH.goldHi), transparent: true, opacity: 0.9,
@@ -5709,15 +5709,15 @@ const GNS = (function () {
       c.active = !!city && id === city.id;
       c.regLabelObj.visible = viewMode === 'region' || c.active;
       c.regLabelEl.classList.toggle('dim', viewMode === 'city' && !c.active);
-      c.gates.forEach(function (g) { g.cardObj.visible = viewMode === 'city' && c.active && g.labelShown; });
+      c.gates.forEach(function (g) { g.cardObj.visible = viewMode === 'city' && c.active && g.labelShown && state.withLinks; });
       c.landRing.visible = true;
       if (c.sectorTags) c.sectorTags.forEach(function (o) { o.visible = viewMode === 'city' && c.active; });
     });
     units.forEach(function (u) {
       u.label.visible = viewMode === 'city' && u.city === state.tier;
     });
-    scene.fog.near = viewMode === 'city' ? TH.fogNear * 0.24 : TH.fogNear;
-    scene.fog.far = viewMode === 'city' ? TH.fogFar * 0.30 : TH.fogFar;
+    scene.fog.near = viewMode === 'city' ? TH.fogNear * 0.20 : TH.fogNear;
+    scene.fog.far = viewMode === 'city' ? TH.fogFar * 0.19 : TH.fogFar;
 
     document.body.classList.toggle('in-city', viewMode === 'city');
     if (viewbarEl) viewbarEl.classList.toggle('city', viewMode === 'city');
@@ -6394,8 +6394,8 @@ const GNS = (function () {
   /* 테마 적용 — 하늘·안개·섬·타워 색을 한 번에 */
   function applySceneTheme() {
     scene.fog.color.setHex(TH.fog);
-    scene.fog.near = viewMode === 'city' ? TH.fogNear * 0.24 : TH.fogNear;
-    scene.fog.far = viewMode === 'city' ? TH.fogFar * 0.30 : TH.fogFar;
+    scene.fog.near = viewMode === 'city' ? TH.fogNear * 0.20 : TH.fogNear;
+    scene.fog.far = viewMode === 'city' ? TH.fogFar * 0.19 : TH.fogFar;
     hemi.color.setHex(TH.hemiSky);
     hemi.groundColor.setHex(TH.hemiGround);
     hemi.intensity = TH.hemiInt;
@@ -8565,7 +8565,7 @@ const GNS = (function () {
       _wp.set(c.px, c.py + 11 + (c.R - 10) * 0.9, c.pz);
       var dc = camera.position.distanceTo(_wp);
       var kc = (vh * 0.5) / (Math.max(6, dc) * tanH);
-      var fpx = Math.max(8.6, Math.min(20, 0.34 * kc) + (c.active ? 3.0 : 0));
+      var fpx = Math.max(9.6, Math.min(22, 0.40 * kc) + (c.active ? 5.0 : 0));
       if (window.innerWidth < 900) fpx = Math.min(fpx, 14);
       if (Math.abs(fpx - (c._fpx || 0)) > 0.1) {
         c._fpx = fpx;
