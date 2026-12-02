@@ -1886,7 +1886,6 @@ body[data-theme="clinic"] #bg-glow{
   padding:.30em .64em .36em;border-radius:.62em;
   background:var(--panel-2);border:1px solid var(--line-strong);
   box-shadow:0 .55em 1.5em rgba(20,30,40,.26), inset 0 1px 0 rgba(255,255,255,.4);
-  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
   color:var(--ink);white-space:nowrap;cursor:pointer;pointer-events:auto;
   transition:box-shadow .2s,border-color .2s;
 }
@@ -1914,7 +1913,7 @@ body[data-theme="clinic"] #bg-glow{
   border-left:.20em solid var(--dc,#C9A26E);
   box-shadow:0 .34em .9em rgba(20,30,40,.20);
   color:#2E2316;font-weight:800;letter-spacing:-.03em;line-height:1.16;
-  text-shadow:none;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  text-shadow:none;
   white-space:normal;text-align:center;cursor:pointer;pointer-events:auto;
   overflow:visible;transition:box-shadow .18s,border-color .18s;
 }
@@ -1938,7 +1937,7 @@ body[data-theme="clinic"] .tl-card.tw{background:rgba(255,255,255,.94);color:#12
   display:flex;align-items:center;gap:.42em;padding:.26em .62em;border-radius:2em;
   background:rgba(8,16,24,.80);border:1px solid rgba(120,220,255,.55);
   color:#EAF9FF;font-size:12px;font-weight:700;white-space:nowrap;
-  box-shadow:0 6px 20px rgba(0,0,0,.32);backdrop-filter:blur(6px);
+  box-shadow:0 6px 20px rgba(0,0,0,.32);
   pointer-events:none;
 }
 .arc-tag i{width:.55em;height:.55em;border-radius:50%;flex:0 0 auto;box-shadow:0 0 8px currentColor}
@@ -1981,7 +1980,7 @@ body[data-theme="dark"] .gate-chip span{color:#9FB6C8}
   display:flex;align-items:center;gap:.35em;padding:.18em .5em;border-radius:2em;
   background:rgba(255,252,246,.85);border:1px solid rgba(90,70,45,.2);
   color:#4A3620;font-size:9px;font-weight:800;letter-spacing:-.02em;white-space:nowrap;
-  box-shadow:0 3px 10px rgba(30,40,50,.16);pointer-events:none;backdrop-filter:blur(4px);
+  box-shadow:0 3px 10px rgba(30,40,50,.16);pointer-events:none;
 }
 .sector-tag i{width:.5em;height:.5em;border-radius:50%;flex:0 0 auto}
 body[data-theme="dark"] .sector-tag{background:rgba(12,20,32,.82);color:#E6F3FF;border-color:rgba(120,200,230,.28)}
@@ -4604,7 +4603,7 @@ const GNS = (function () {
     showNoWebGL();
     return;
   }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.setClearAlpha(0);
   stage.appendChild(renderer.domElement);
@@ -5088,27 +5087,41 @@ const GNS = (function () {
       }
     });
 
-    /* 채움 건물 — 단원 타워 사이를 메우는 낮은 빌딩 (도시 밀도) */
+    /* 채움 건물 — 단원 타워 사이를 메우는 낮은 빌딩 (한 번에 그리는 인스턴스) */
+    var fillN = c.sectors.length * 5;
+    var fillGeo = new THREE.BoxGeometry(1, 1, 1);
+    var fillMesh = new THREE.InstancedMesh(fillGeo,
+      new THREE.MeshBasicMaterial({ color: 0xffffff }), fillN);
+    fillMesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+    var mi = 0, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), vp = new THREE.Vector3(), vs = new THREE.Vector3(), colTmp = new THREE.Color();
     c.sectors.forEach(function (s) {
+      var items = [];
       for (var fk = 0; fk < 3; fk++) {
-        var fa = s.start + s.width * (0.2 + 0.3 * fk);
-        var fr2 = R * (0.78 + (fk % 2) * 0.075);
-        var fh = 0.35 + ((fk * 5 + s.index * 3) % 4) * 0.16;
-        var fw = 0.5 + ((fk + s.index) % 3) * 0.12;
-        var fmat = new THREE.MeshBasicMaterial({
-          color: new THREE.Color(s.d.color).lerp(new THREE.Color(TH.islandTop), 0.45)
-        });
-        var fb = new THREE.Mesh(new THREE.BoxGeometry(fw, fh, fw), fmat);
-        fb.position.set(Math.cos(fa) * fr2, 0.84 + fh / 2, Math.sin(fa) * fr2);
-        fb.rotation.y = -fa;
-        g.add(fb);
-        var ftop = new THREE.Mesh(new THREE.BoxGeometry(fw * 0.7, 0.05, fw * 0.7),
-          new THREE.MeshBasicMaterial({ color: new THREE.Color(TH.roadGlow), transparent: true, opacity: 0.7 }));
-        ftop.position.set(fb.position.x, 0.84 + fh + 0.02, fb.position.z);
-        ftop.rotation.y = -fa;
-        g.add(ftop);
+        items.push({ a: s.start + s.width * (0.2 + 0.3 * fk), rad: R * (0.78 + (fk % 2) * 0.075),
+                     h: 0.35 + ((fk * 5 + s.index * 3) % 4) * 0.16, w: 0.5 + ((fk + s.index) % 3) * 0.12,
+                     tone: 0.45 });
       }
+      for (var pk = 0; pk < 2; pk++) {
+        items.push({ a: s.mid + (pk - 0.5) * s.width * 0.30, rad: R - 3.4,
+                     h: 0.45 + ((pk * 7 + s.index * 3) % 5) * 0.18, w: 0.85 + ((pk + s.index) % 3) * 0.18,
+                     tone: 0.30 });
+      }
+      items.forEach(function (it) {
+        q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -it.a);
+        vp.set(Math.cos(it.a) * it.rad, 0.84 + it.h / 2, Math.sin(it.a) * it.rad);
+        vs.set(it.w, it.h, it.w);
+        m4.compose(vp, q, vs);
+        fillMesh.setMatrixAt(mi, m4);
+        colTmp.set(s.d.color).lerp(new THREE.Color(TH.islandTop), it.tone);
+        fillMesh.setColorAt(mi, colTmp);
+        mi++;
+      });
     });
+    fillMesh.count = mi;
+    fillMesh.instanceMatrix.needsUpdate = true;
+    if (fillMesh.instanceColor) fillMesh.instanceColor.needsUpdate = true;
+    g.add(fillMesh);
+    c.fillMesh = fillMesh;
 
     /* 영역 이름 — 섬 가장자리의 작은 명판 */
     c.sectorTags = [];
@@ -5145,7 +5158,7 @@ const GNS = (function () {
     c.landGlow = lmGlow;
 
     /* 섬 아래로 스치는 구름 — 떠 있는 느낌 */
-    for (var ci = 0; ci < 3; ci++) {
+    for (var ci = 0; ci < 2; ci++) {
       var ca = Math.random() * Math.PI * 2, cr = R * (0.7 + Math.random() * 0.6);
       var cs = new THREE.Sprite(new THREE.SpriteMaterial({
         map: CLOUDTEX, color: new THREE.Color(TH.cloud), transparent: true,
@@ -5227,12 +5240,6 @@ const GNS = (function () {
     foundTop.visible = false;
     g.add(foundTop);
 
-    var antMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(TH.goldHi), transparent: true, opacity: 0.8 });
-    var ant = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.0, 4), antMat);
-    ant.position.y = u.curH + 1.0;
-    g.add(ant);
-    u.ant = ant;
-
     var beacon = new THREE.Sprite(new THREE.SpriteMaterial({
       map: GLOW, color: new THREE.Color(TH.goldHi), transparent: true, opacity: 0.95,
       blending: THREE.AdditiveBlending, depthWrite: false
@@ -5259,11 +5266,8 @@ const GNS = (function () {
     halo.position.y = 0.3;
     g.add(halo);
 
-    var pick = new THREE.Mesh(G_PICK, invisibleMat);
-    pick.position.y = 3.6;
-    pick.userData.unit = u;
-    g.add(pick);
-    c.picks.push(pick);
+    body.userData.unit = u;
+    c.picks.push(body);
 
     /* 단원 이름 — 타워 위 작은 유리 명판 (CSS2D) */
     var el = document.createElement('div');
@@ -5303,7 +5307,7 @@ const GNS = (function () {
     u.lead = lead; u.leadGeo = leadGeo;
 
     u.body = body; u.cap = cap; u.spire = spire; u.wire = wire; u.foundTop = foundTop;
-    u.beacon = beacon; u.halo = halo; u.pick = pick;
+    u.beacon = beacon; u.halo = halo;
     u.bodyMat = bodyMat; u.capMat = capMat; u.padMat = padMat; u.spireMat = spireMat;
     u.wireMat = wireMat; u.labelEl = el; u.label = label;
     c.towers.push(u); c.towersById[u.id] = u;
@@ -5323,6 +5327,7 @@ const GNS = (function () {
         var pylon = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.26, side === 'in' ? 1.5 : 0.8, 6), pylonMat);
         pylon.position.y = side === 'in' ? 0.75 : 0.4;
         grp.add(pylon);
+        if (side === 'out') { pylon.visible = false; }
         var top = new THREE.Sprite(new THREE.SpriteMaterial({
           map: GLOW, color: new THREE.Color(TH.goldHi), transparent: true, opacity: 0.75,
           blending: THREE.AdditiveBlending, depthWrite: false
@@ -5330,11 +5335,8 @@ const GNS = (function () {
         top.scale.setScalar(side === 'in' ? 2.2 : 1.2);
         top.position.y = side === 'in' ? 1.7 : 0.9;
         grp.add(top);
-        var pick = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 3.2, 8), invisibleMat);
-        pick.position.y = 1.2;
-        pick.userData.gate = g;
-        grp.add(pick);
-        c.picks.push(pick);
+        pylon.userData.gate = g;
+        c.picks.push(pylon);
 
         var u = byId[g.id];
         var el = document.createElement('div');
@@ -5444,7 +5446,7 @@ const GNS = (function () {
   (function buildClouds() {
     var i, n;
     /* 아래를 덮는 구름 바다 */
-    n = 64;
+    n = 22;
     for (i = 0; i < n; i++) {
       var s = new THREE.Sprite(new THREE.SpriteMaterial({
         map: CLOUDTEX, color: new THREE.Color(TH.cloud), transparent: true,
@@ -5458,7 +5460,7 @@ const GNS = (function () {
       clouds.push(s);
     }
     /* 섬 사이로 흐르는 얇은 구름 */
-    n = 46;
+    n = 24;
     for (i = 0; i < n; i++) {
       var c2 = new THREE.Sprite(new THREE.SpriteMaterial({
         map: CLOUDTEX, color: new THREE.Color(TH.cloud), transparent: true,
@@ -5472,7 +5474,7 @@ const GNS = (function () {
       clouds.push(c2);
     }
     /* 수평선 너머 구름 성벽 — 깊이감 */
-    n = 26;
+    n = 14;
     for (i = 0; i < n; i++) {
       var c3 = new THREE.Sprite(new THREE.SpriteMaterial({
         map: CLOUDTEX, color: new THREE.Color(TH.cloud), transparent: true,
@@ -5486,7 +5488,7 @@ const GNS = (function () {
       clouds.push(c3);
     }
 
-    n = 18;
+    n = 0;
     for (i = 0; i < n; i++) {
       var c4 = new THREE.Sprite(new THREE.SpriteMaterial({
         map: CLOUDTEX, color: new THREE.Color(TH.cloud), transparent: true,
@@ -5500,19 +5502,6 @@ const GNS = (function () {
       clouds.push(c4);
     }
 
-    var seaGeo = new THREE.PlaneGeometry(2600, 2200);
-    var seaTex = CLOUDTEX.clone();
-    seaTex.needsUpdate = true;
-    seaTex.wrapS = seaTex.wrapT = THREE.RepeatWrapping;
-    seaTex.repeat.set(10, 9);
-    seaMat = new THREE.MeshBasicMaterial({
-      map: seaTex, color: new THREE.Color(TH.sea), transparent: true, opacity: 0.62, depthWrite: false, fog: false
-    });
-    var sea = new THREE.Mesh(seaGeo, seaMat);
-    sea.rotation.x = -Math.PI / 2;
-    sea.position.set(0, -26, -120);
-    skyRoot.add(sea);
-    seaTexRef = seaTex;
   })();
 
   var sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -5905,6 +5894,7 @@ const GNS = (function () {
       if (isPre && !dim) glow = Math.max(glow, isGap ? 0.62 : 0.44);
       if (state.selected === u.id || state.hover === u.id) glow = Math.max(glow, 0.7);
       u.halo.material.opacity = glow;
+      u.halo.visible = glow > 0.02;
       u.halo.material.color.copy(isGap ? new THREE.Color(0xFF9A3C) : (isPre ? new THREE.Color(0x2BE8D0) : (state.hover === u.id ? whiteC() : col)));
       u.halo.scale.setScalar(6.2 + (state.hover === u.id ? 1.2 : (isGap ? 1.0 : 0)) + (state.selected === u.id ? 2.4 : 0));
       var sel = state.selected === u.id;
