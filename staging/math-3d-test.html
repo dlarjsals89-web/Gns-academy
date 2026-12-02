@@ -4581,7 +4581,7 @@ const GNS = (function () {
   var LAY = {
     TW: 5.8, TD: 4.05, GAPZ: 1.45,
     laneGap: 2.35, boardH: 1.05, rise: 0.72,
-    gateW: 4.6, gateD: 3.0, gatePitch: 7.3,
+    gateW: 4.6, gateD: 3.0, gatePitch: 9.0,
     frontBridge: 9.8, backBridge: 9.8, rim: 3.0
   };
   var TILE_BASE = LAY.boardH + 0.14;
@@ -4697,7 +4697,7 @@ const GNS = (function () {
     var deckD = rows * LAY.TD + (rows - 1) * LAY.GAPZ;
     var gIn = gateInSet(t), gOut = gateOutSet(t);
     function perRow(n) { return n <= 3 ? Math.max(n, 1) : Math.ceil(n / 2); }
-    var gateRowW = Math.max(perRow(gIn.length), perRow(gOut.length), 1) * LAY.gatePitch - LAY.gatePitch * 0.2;
+    var gateRowW = Math.max(perRow(gIn.length), perRow(gOut.length), 1) * LAY.gatePitch - LAY.gatePitch * 0.28;
     var W = Math.max(deckW + LAY.rim * 2, gateRowW + 9.0, 34);
     var D = LAY.frontBridge + 2.2 + deckD + 2.2 + LAY.backBridge;
     var deckFront = D / 2 - LAY.frontBridge;
@@ -4809,7 +4809,7 @@ const GNS = (function () {
   }
 
   function archSpan(city, side, count) {
-    var span = Math.max(1, count) * LAY.gatePitch - LAY.gatePitch * 0.2 + 3.2;
+    var span = Math.max(1, count) * LAY.gatePitch - LAY.gatePitch * 0.28 + 3.4;
     var z = side === 'in' ? city.gateInZ : city.gateOutZ;
     var g = new THREE.Group();
     g.position.set(0, LAY.boardH, z);
@@ -4939,28 +4939,8 @@ const GNS = (function () {
     c.inPlan = placeGates(c.gIn, 'in');
     c.outPlan = placeGates(c.gOut, 'out');
 
-    /* 다리 위 안내판 */
-    var signIn = document.createElement('div');
-    signIn.className = 'bridge-sign in';
-    signIn.innerHTML = t.index === 0
-      ? '<b>START</b><span>초등 4학년 · 여정의 출발</span>'
-      : '<b>🔗 이전 학년 필수 관문</b><span>' + (c.gIn.length ? c.gIn.length + '개 · 이 학년 진도에 꼭 필요한 저학년 단원' : '이전 학년 단원 없음') + '</span>';
-    var oIn = new THREE.CSS2DObject(signIn);
-    oIn.position.set(0, 5.9, c.gateInZ + LAY.gateD * 0.9 + 1.0);
-    c.group.add(oIn);
-    c.signIn = oIn; c.signInEl = signIn;
-
-    var signOut = document.createElement('div');
-    signOut.className = 'bridge-sign out';
-    signOut.innerHTML = !t.exam
-      ? '<b>수능 범위 밖 · 심화 곁가지</b><span>수능 수학은 이미 완주한 뒤의 확장</span>'
-      : (t.id === 'prob'
-        ? '<b>🏆 2028 수능 수학 완주</b><span>여기까지가 수능 범위</span>'
-        : '<b>다음 학년 연결</b><span>' + (c.gOut.length ? c.gOut.length + '개 · 이 단원들이 다음 학년으로 이어집니다' : '마지막 단원') + '</span>');
-    var oOut = new THREE.CSS2DObject(signOut);
-    oOut.position.set(0, 5.9, c.gateOutZ - LAY.gateD * 0.9 - 1.0);
-    c.group.add(oOut);
-    c.signOut = oOut; c.signOutEl = signOut;
+    /* 다리 위 안내는 화면 위 viewbar가 맡는다 — 3D 글자는 관문 카드와 겹치지 않게 두지 않는다 */
+    c.signIn = null; c.signOut = null;
   }
 
   /* 타일 98개 — 자기 도시 위에 놓인다 */
@@ -5294,8 +5274,8 @@ const GNS = (function () {
       c.regGroup.visible = viewMode === 'region';
       c.regLabelObj.visible = viewMode === 'region';
       c.regRing.visible = viewMode === 'region';
-      c.signIn.visible = on;
-      c.signOut.visible = on;
+      if (c.signIn) c.signIn.visible = on;
+      if (c.signOut) c.signOut.visible = on;
       c.tags.forEach(function (tg) { tg.obj.visible = on; });
       c.gates.forEach(function (gt) { gt.cardObj.visible = on; });
     });
@@ -5309,7 +5289,7 @@ const GNS = (function () {
     if (viewbarEl) viewbarEl.classList.toggle('city', viewMode === 'city');
     if (vbNow) vbNow.textContent = city ? (city.tier.label + ' 도시') : '전체 리전';
     if (vbHint) vbHint.textContent = city
-      ? (byTier[city.id].length + '단원 · 앞 다리 = 이전 학년 필수 관문')
+      ? (byTier[city.id].length + '단원 · 🔗 이전 학년 필수 관문 ' + city.gIn.length + '개 · 다음 학년 연결 ' + city.gOut.length + '개')
       : '12개 학년 도시 · 도시를 누르면 그 학년 전용 보드로';
     if (vbRegion) vbRegion.classList.toggle('on', viewMode === 'region');
     syncBoard();
@@ -6081,8 +6061,8 @@ const GNS = (function () {
     CITY_IDS.forEach(function (id) {
       var c = CITY[id], on = !!city && id === city.id;
       c.tags.forEach(function (t) { t.obj.visible = on; });
-      c.signIn.visible = on;
-      c.signOut.visible = on;
+      if (c.signIn) c.signIn.visible = on;
+      if (c.signOut) c.signOut.visible = on;
     });
   }
   function updateLaneTags() {}
@@ -6213,7 +6193,7 @@ const GNS = (function () {
   function cityBox(c) {
     return new THREE.Box3(
       new THREE.Vector3(-c.W / 2 - 1.4, -0.5, -c.D / 2 - 1.8),
-      new THREE.Vector3(c.W / 2 + 1.4, 6.3, c.D / 2 + 2.6)
+      new THREE.Vector3(c.W / 2 + 1.4, 5.2, c.D / 2 + 2.4)
     );
   }
   function regionBox() {
