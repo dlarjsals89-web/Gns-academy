@@ -5242,15 +5242,15 @@ const GNS = (function () {
         grp.position.set(x, 0.86, z);
         c.group.add(grp);
         var pylonMat = tmat('gold', side === 'in' ? 1 : 0.82);
-        var pylon = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 1.9, 6), pylonMat);
-        pylon.position.y = 0.95;
+        var pylon = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.26, side === 'in' ? 1.5 : 0.8, 6), pylonMat);
+        pylon.position.y = side === 'in' ? 0.75 : 0.4;
         grp.add(pylon);
         var top = new THREE.Sprite(new THREE.SpriteMaterial({
           map: GLOW, color: new THREE.Color(TH.goldHi), transparent: true, opacity: 0.75,
           blending: THREE.AdditiveBlending, depthWrite: false
         }));
-        top.scale.setScalar(2.6);
-        top.position.y = 2.0;
+        top.scale.setScalar(side === 'in' ? 2.2 : 1.2);
+        top.position.y = side === 'in' ? 1.7 : 0.9;
         grp.add(top);
         var pick = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 3.2, 8), invisibleMat);
         pick.position.y = 1.2;
@@ -5567,7 +5567,7 @@ const GNS = (function () {
     var curve = new THREE.QuadraticBezierCurve3(A, ctrl, B);
     var col = new THREE.Color(colorHex);
     var tube = new THREE.Mesh(
-      new THREE.TubeGeometry(curve, 46, opts.radius || 0.33, 6, false),
+      new THREE.TubeGeometry(curve, 46, opts.radius || 0.16, 6, false),
       new THREE.MeshBasicMaterial({
         color: col, transparent: true, opacity: opts.opacity == null ? 0.85 : opts.opacity,
         blending: THREE.AdditiveBlending, depthWrite: false, fog: false
@@ -5575,18 +5575,18 @@ const GNS = (function () {
     );
     arcGroup.add(tube);
     var glowTube = new THREE.Mesh(
-      new THREE.TubeGeometry(curve, 46, (opts.radius || 0.33) * 3.4, 6, false),
+      new THREE.TubeGeometry(curve, 46, (opts.radius || 0.16) * 2.6, 6, false),
       new THREE.MeshBasicMaterial({
-        color: col, transparent: true, opacity: 0.10,
+        color: col, transparent: true, opacity: 0.09,
         blending: THREE.AdditiveBlending, depthWrite: false, fog: false
       })
     );
     arcGroup.add(glowTube);
 
     var tangent = curve.getTangent(1).normalize();
-    var head = new THREE.Mesh(new THREE.ConeGeometry(1.05, 2.5, 8),
+    var head = new THREE.Mesh(new THREE.ConeGeometry(0.72, 1.7, 8),
       new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-    head.position.copy(B).addScaledVector(tangent, -1.0);
+    head.position.copy(B).addScaledVector(tangent, -0.7);
     head.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tangent);
     arcGroup.add(head);
 
@@ -5594,7 +5594,7 @@ const GNS = (function () {
       map: GLOW, color: col, transparent: true, opacity: 0.95,
       blending: THREE.AdditiveBlending, depthWrite: false, fog: false
     }));
-    pulse.scale.setScalar(6.5);
+    pulse.scale.setScalar(3.8);
     arcGroup.add(pulse);
 
     var tagObj = null;
@@ -5603,8 +5603,8 @@ const GNS = (function () {
       el.className = 'arc-tag ' + (opts.kind || '');
       el.innerHTML = '<i style="background:' + opts.dot + '"></i><b>' + esc(opts.tag) + '</b><span>' + esc(opts.sub || '') + '</span>';
       tagObj = new THREE.CSS2DObject(el);
-      var p = curve.getPoint(0.52);
-      tagObj.position.copy(p).add(new THREE.Vector3(0, 1.6, 0));
+      var p = curve.getPoint(0.58);
+      tagObj.position.copy(p).add(new THREE.Vector3(0, 1.4 + (opts.tagLift || 0), 0));
       arcGroup.add(tagObj);
     }
     return { curve: curve, tube: tube, glow: glowTube, head: head, pulse: pulse, tag: tagObj, t: Math.random(), speed: 0.09 + Math.random() * 0.05 };
@@ -5640,14 +5640,15 @@ const GNS = (function () {
       });
       /* 가까운(직접) 연결을 먼저, 너무 많으면 10개까지 */
       targets = targets.slice(0, 10);
-      targets.forEach(function (o) {
+      targets.forEach(function (o, ti) {
         var tu = byId[o.id];
         var stTxt = prereqStatusOf(tu.id);
         var color = o.kind === 'pre' ? (stTxt === '구멍' ? 0xFF9A3C : 0x54E8FF) : 0xFFC94D;
         arcs.push(makeArc(origin, towerTop(tu), color, {
           kind: o.kind, tag: tu.name,
           sub: TIER[tu.tier].label + (stTxt ? ' · ' + stTxt : ''),
-          dot: DOM[tu.domain].color, radius: 0.30, opacity: mode === 'hover' ? 0.6 : 0.85
+          dot: DOM[tu.domain].color, radius: 0.16, opacity: mode === 'hover' ? 0.55 : 0.85,
+          tagLift: (ti % 4) * 1.5
         }));
       });
     }
@@ -6053,9 +6054,9 @@ const GNS = (function () {
     box.min.z -= 4; box.max.z += 4;
     box.min.y -= 2;
     box.max.y = Math.max(box.max.y, c ? c.py + 12 : box.max.y);
-    var yv = yaw == null ? stairYaw(ctr.x) : yaw;
-    var pv = pitch == null ? (mobile ? 0.60 : 0.56) : pitch;
-    frameBox(box, yv, pv, pad || 1.03, dur);
+    var yv = yaw == null ? cityYaw(c) : yaw;
+    var pv = pitch == null ? cityPitch() : pitch;
+    frameBox(box, yv, pv, pad || 0.96, dur);
   }
   function frameTierBand(tid, dur) {
     var c = CITY[tid];
