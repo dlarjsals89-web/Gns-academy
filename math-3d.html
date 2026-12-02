@@ -5414,7 +5414,7 @@ const GNS = (function () {
     var m4 = new THREE.Matrix4().makeBasis(side, up, new THREE.Vector3().crossVectors(side, up));
     var archMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(TH.gold), transparent: true, opacity: 0.92 });
     THEME_MATS.push({ m: archMat, key: 'gold', mul: 1 });
-    var arch = new THREE.Mesh(new THREE.TorusGeometry(span / 2, 0.55, 8, 60, Math.PI), archMat);
+    var arch = new THREE.Mesh(new THREE.TorusGeometry(span / 2, 0.95, 10, 64, Math.PI), archMat);
     arch.applyMatrix4(m4);
     arch.position.copy(mid);
     arch.position.y += 1.0;
@@ -5424,7 +5424,7 @@ const GNS = (function () {
       blending: THREE.AdditiveBlending, depthWrite: false
     });
     THEME_MATS.push({ m: archGlowMat, key: 'goldHi', mul: 1 });
-    var glow = new THREE.Mesh(new THREE.TorusGeometry(span / 2, 1.25, 8, 60, Math.PI), archGlowMat);
+    var glow = new THREE.Mesh(new THREE.TorusGeometry(span / 2, 2.1, 8, 64, Math.PI), archGlowMat);
     glow.applyMatrix4(m4);
     glow.position.copy(arch.position);
     skyRoot.add(glow);
@@ -5486,6 +5486,20 @@ const GNS = (function () {
       clouds.push(c3);
     }
 
+    n = 18;
+    for (i = 0; i < n; i++) {
+      var c4 = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: CLOUDTEX, color: new THREE.Color(TH.cloud), transparent: true,
+        opacity: 0.34 + Math.random() * 0.30, depthWrite: false, fog: false
+      }));
+      var sc4 = 70 + Math.random() * 100;
+      c4.scale.set(sc4, sc4 * 0.36, 1);
+      c4.position.set(-420 + Math.random() * 900, -24 + Math.random() * 12, 60 - Math.random() * 260);
+      c4.userData = { x0: c4.position.x, v: 0.5 + Math.random() * 0.7, range: 900, base: c4.material.opacity };
+      skyRoot.add(c4);
+      clouds.push(c4);
+    }
+
     var seaGeo = new THREE.PlaneGeometry(2600, 2200);
     var seaTex = CLOUDTEX.clone();
     seaTex.needsUpdate = true;
@@ -5505,8 +5519,8 @@ const GNS = (function () {
     map: GLOW, color: new THREE.Color(TH.sunSpot), transparent: true, opacity: TH.sunOp,
     blending: THREE.AdditiveBlending, depthWrite: false
   }));
-  sunSprite.scale.setScalar(260);
-  sunSprite.position.set(-520, 120, -700);
+  sunSprite.scale.setScalar(190);
+  sunSprite.position.set(-430, 22, -620);
   scene.add(sunSprite);
 
   /* 별 — 밤 하늘에서만 */
@@ -6112,7 +6126,7 @@ const GNS = (function () {
   function frameAll(dur) {
     var c = CITY[state.tier];
     if (c) frameBox(cityBox(c), cityYaw(c), cityPitch(), 1.04, dur);
-    else frameBox(regionBox(), HOME_VIEW.yaw, HOME_VIEW.pitch, 0.94, dur);
+    else frameBox(regionBox(), HOME_VIEW.yaw, HOME_VIEW.pitch, 0.86, dur);
   }
 
   function riseBox() {
