@@ -5116,9 +5116,9 @@ const GNS = (function () {
       var el = document.createElement('div');
       el.className = 'sector-tag';
       el.innerHTML = '<i style="background:' + s.d.color + '"></i>' + esc(s.d.name);
-      var ox = Math.cos(s.mid) * (R - 1.1), oz = Math.sin(s.mid) * (R - 1.1);
+      var ox = Math.cos(s.mid) * (R - 2.3), oz = Math.sin(s.mid) * (R - 2.3);
       var obj = new THREE.CSS2DObject(el);
-      obj.position.set(ox, 2.0, oz);
+      obj.position.set(ox, 1.0, oz);
       g.add(obj);
       c.sectorTags.push(obj);
     });
@@ -5240,6 +5240,16 @@ const GNS = (function () {
     beacon.scale.setScalar(8.4);
     beacon.visible = false;
     g.add(beacon);
+
+    var beamMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(TH.goldHi), transparent: true, opacity: 0.0,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    var beam = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.35, 16, 10, 1, true), beamMat);
+    beam.position.y = 8;
+    beam.visible = false;
+    g.add(beam);
+    u.beam = beam;
 
     var halo = new THREE.Sprite(new THREE.SpriteMaterial({
       map: RING, color: 0xffffff, transparent: true, opacity: 0.22,
@@ -5636,7 +5646,7 @@ const GNS = (function () {
     var curve = new THREE.QuadraticBezierCurve3(A, ctrl, B);
     var col = new THREE.Color(colorHex);
     var tube = new THREE.Mesh(
-      new THREE.TubeGeometry(curve, 46, opts.radius || 0.16, 6, false),
+      new THREE.TubeGeometry(curve, 46, opts.radius || 0.22, 6, false),
       new THREE.MeshBasicMaterial({
         color: col, transparent: true, opacity: opts.opacity == null ? 0.85 : opts.opacity,
         blending: THREE.AdditiveBlending, depthWrite: false, fog: false
@@ -5712,11 +5722,11 @@ const GNS = (function () {
       targets.forEach(function (o, ti) {
         var tu = byId[o.id];
         var stTxt = prereqStatusOf(tu.id);
-        var color = o.kind === 'pre' ? (stTxt === '구멍' ? 0xFF9A3C : 0x54E8FF) : 0xFFC94D;
+        var color = o.kind === 'pre' ? (stTxt === '구멍' ? 0xFF8A2C : 0x18C8F0) : 0xFFB020;
         arcs.push(makeArc(origin, towerTop(tu), color, {
           kind: o.kind, tag: tu.name,
           sub: TIER[tu.tier].label + (stTxt ? ' · ' + stTxt : ''),
-          dot: DOM[tu.domain].color, radius: 0.16, opacity: mode === 'hover' ? 0.55 : 0.85,
+          dot: DOM[tu.domain].color, radius: 0.22, opacity: mode === 'hover' ? 0.70 : 1.0,
           tagLift: (ti % 4) * 1.5
         }));
       });
@@ -5859,7 +5869,7 @@ const GNS = (function () {
       if (isGap) col.lerp(new THREE.Color(0xFF9A3C), 0.55);
       else if (isPre) col.lerp(new THREE.Color(0x2BE8D0), 0.40);
       if (state.selected === u.id || state.hover === u.id) col.lerp(whiteC(), 0.22);
-      var dimF = dim ? 0.62 : cityFactor(CITY[u.city]);
+      var dimF = dim ? 0.50 : cityFactor(CITY[u.city]);
       if (dimF > 0) col.lerp(fogC, dimF);
 
       u.bodyMat.color.copy(col).lerp(whiteC(), 0.16);
@@ -5882,7 +5892,10 @@ const GNS = (function () {
       if (state.selected === u.id || state.hover === u.id) glow = Math.max(glow, 0.7);
       u.halo.material.opacity = glow;
       u.halo.material.color.copy(isGap ? new THREE.Color(0xFF9A3C) : (isPre ? new THREE.Color(0x2BE8D0) : (state.hover === u.id ? whiteC() : col)));
-      u.halo.scale.setScalar(6.2 + (state.hover === u.id ? 1.2 : (isGap ? 1.0 : 0)));
+      u.halo.scale.setScalar(6.2 + (state.hover === u.id ? 1.2 : (isGap ? 1.0 : 0)) + (state.selected === u.id ? 2.4 : 0));
+      var sel = state.selected === u.id;
+      u.beam.visible = sel;
+      u.beam.material.opacity = sel ? 0.16 + 0.06 * Math.sin(performance.now() * 0.003) : 0;
 
       u.isNow = !!showing && st === 'active';
       u.inSet = inSet && !!set;
@@ -6115,21 +6128,12 @@ const GNS = (function () {
   function stairYaw(cx) { return (cx < -4) ? 0.42 : -0.42; }
   function frameStairs(dur, yaw, pitch, pad) {
     var c = CITY[state.tier];
-    var box = riseBox();
-    if (!box) { frameAll(dur); return; }
-    var mobile = window.innerWidth < 900;
-    var ctr = box.getCenter(new THREE.Vector3());
-    var sz = box.getSize(new THREE.Vector3());
-    var minW = mobile ? 26 : 24, minD = mobile ? 22 : 18;
-    if (sz.x < minW) { box.min.x = ctr.x - minW / 2; box.max.x = ctr.x + minW / 2; }
-    if (sz.z < minD) { box.min.z = ctr.z - minD / 2; box.max.z = ctr.z + minD / 2; }
-    box.min.x -= 5; box.max.x += 5;
-    box.min.z -= 4; box.max.z += 4;
-    box.min.y -= 2;
-    box.max.y = Math.max(box.max.y, c ? c.py + 12 : box.max.y);
+    if (!c) { frameAll(dur); return; }
+    var box = cityBox(c);
+    box.min.z -= 2; box.max.z += 2;
     var yv = yaw == null ? cityYaw(c) : yaw;
     var pv = pitch == null ? cityPitch() : pitch;
-    frameBox(box, yv, pv, pad || 0.96, dur);
+    frameBox(box, yv, pv, pad || 0.94, dur);
   }
   function frameTierBand(tid, dur) {
     var c = CITY[tid];
