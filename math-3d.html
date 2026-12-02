@@ -5768,8 +5768,8 @@ const GNS = (function () {
     units.forEach(function (u) {
       u.label.visible = viewMode === 'city' && u.city === state.tier;
     });
-    scene.fog.near = viewMode === 'city' ? TH.fogNear * 0.16 : TH.fogNear;
-    scene.fog.far = viewMode === 'city' ? TH.fogFar * 0.105 : TH.fogFar;
+    scene.fog.near = viewMode === 'city' ? TH.fogNear * 0.30 : TH.fogNear;
+    scene.fog.far = viewMode === 'city' ? TH.fogFar * 0.26 : TH.fogFar;
 
     BRIDGES.forEach(function (b) {
       var on = viewMode === 'region' || b.a === state.tier || b.b === state.tier;
@@ -6096,7 +6096,7 @@ const GNS = (function () {
   function boardBox() { var c = CITY[state.tier]; return c ? cityBox(c) : regionBox(); }
   function frameAll(dur) {
     var c = CITY[state.tier];
-    if (c) frameBox(cityBox(c), cityYaw(c), cityPitch(), 1.04, dur);
+    if (c) frameBox(cityBox(c), cityYaw(c), cityPitch(), 0.92, dur);
     else frameBox(regionBox(), HOME_VIEW.yaw, HOME_VIEW.pitch, 0.78, dur);
   }
 
@@ -6120,12 +6120,12 @@ const GNS = (function () {
     box.min.z -= 2; box.max.z += 2;
     var yv = yaw == null ? cityYaw(c) : yaw;
     var pv = pitch == null ? cityPitch() : pitch;
-    frameBox(box, yv, pv, pad || 0.94, dur);
+    frameBox(box, yv, pv, pad || 0.90, dur);
   }
   function frameTierBand(tid, dur) {
     var c = CITY[tid];
     if (!c) { frameAll(dur); return; }
-    frameBox(cityBox(c), cityYaw(c), cityPitch(), 1.04, dur);
+    frameBox(cityBox(c), cityYaw(c), cityPitch(), 0.92, dur);
   }
   function frameUnitFocus(u, dur) {
     var c = CITY[u.city];
@@ -6459,8 +6459,8 @@ const GNS = (function () {
   /* 테마 적용 — 하늘·안개·섬·타워 색을 한 번에 */
   function applySceneTheme() {
     scene.fog.color.setHex(TH.fog);
-    scene.fog.near = viewMode === 'city' ? TH.fogNear * 0.16 : TH.fogNear;
-    scene.fog.far = viewMode === 'city' ? TH.fogFar * 0.105 : TH.fogFar;
+    scene.fog.near = viewMode === 'city' ? TH.fogNear * 0.30 : TH.fogNear;
+    scene.fog.far = viewMode === 'city' ? TH.fogFar * 0.26 : TH.fogFar;
     hemi.color.setHex(TH.hemiSky);
     hemi.groundColor.setHex(TH.hemiGround);
     hemi.intensity = TH.hemiInt;
@@ -8610,7 +8610,7 @@ const GNS = (function () {
       var taken = [];
       for (var j = 0; j < items.length; j++) {
         var it = items[j], uu = it.u, card = uu.labelEl;
-        var font = Math.max(0.001, 0.52 * it.k);
+        var font = Math.max(0.001, (window.innerWidth < 1600 ? 0.60 : 0.52) * it.k);
         var wpx = labelWorldW(uu) * it.k;
         if (window.innerWidth < 900) { font = Math.max(font, 7.2); wpx = Math.max(wpx, 52); }
         font = Math.min(font, 22);
