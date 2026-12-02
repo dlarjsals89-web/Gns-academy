@@ -5142,9 +5142,14 @@ const GNS = (function () {
       /* 도로 두 줄 (도시 안 미로) */
       var im = tmat('lane', 'road');
       var rd1 = new THREE.Mesh(new THREE.BoxGeometry(REGION.islW - 5, 0.05, 2.2), im);
-      rd1.position.set(0, 0.40, 0.4); g.add(rd1);
+      rd1.position.set(0, 0.43, 0.4); g.add(rd1);
       var rd2 = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.05, REGION.islD - 6), im);
-      rd2.position.set(-8.6, 0.40, -1.2); g.add(rd2);
+      rd2.position.set(-8.6, 0.43, -1.2); g.add(rd2);
+      /* 공원 한 칸 — 도시에 여백을 준다 */
+      var parkPad = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.08, 4.2), tmat('park', 'park'));
+      parkPad.position.set(10.6, 0.43, 5.4); g.add(parkPad);
+      var pkTree = new THREE.Mesh(new THREE.ConeGeometry(1.0, 2.0, 7), tmat('tree', 'park'));
+      pkTree.position.set(10.6, 1.45, 5.4); g.add(pkTree);
 
       /* 단원 = 건물. 단원 수만큼 타워가 서고, 영역 색을 입는다 */
       var list = byTier[t.id];
@@ -5203,7 +5208,7 @@ const GNS = (function () {
         '<span class="rt-flag"></span>';
       el.title = t.label + ' · ' + list.length + '단원 · 눌러서 ' + t.label + ' 도시로 들어가기';
       var obj = new THREE.CSS2DObject(el);
-      obj.position.set(0, 6.6, 0.5);
+      obj.position.set(0, 3.2, REGION.islD / 2 + 2.6);
       g.add(obj);
       el.addEventListener('pointerenter', function () { state.hoverCity = t.id; refreshVisuals(); });
       el.addEventListener('pointerleave', function () { if (state.hoverCity === t.id) { state.hoverCity = null; refreshVisuals(); } });
@@ -5237,7 +5242,7 @@ const GNS = (function () {
     beach.className = 'rt-boundary';
     beach.innerHTML = '<b>🏆 2028 수능 수학 완주</b><span>여기부터는 수능 범위 밖 · 심화 곁가지</span>';
     var bo = new THREE.CSS2DObject(beach);
-    bo.position.set(REGION.rowX[2] - 26, 2.2, REGION.boundaryZ);
+    bo.position.set(-30, 2.6, REGION.boundaryZ);
     regionRoot.add(bo);
 
     /* 지금 여기 비콘 */
