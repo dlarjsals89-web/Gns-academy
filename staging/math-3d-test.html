@@ -4926,7 +4926,7 @@ const GNS = (function () {
     function placeGates(list, side) {
       var plan = gateRowPlan(list.length);
       var baseZ = side === 'in' ? c.gateInZ : c.gateOutZ;
-      var rowOff = plan.rows > 1 ? 2.05 : 0;
+      var rowOff = plan.rows > 1 ? 2.9 : 0;
       list.forEach(function (g, i) {
         var r = Math.floor(i / plan.per), col = i % plan.per;
         var inRow = Math.min(plan.per, list.length - r * plan.per);
@@ -6229,8 +6229,12 @@ const GNS = (function () {
     if (!box) { frameAll(dur); return; }
     var mobile = window.innerWidth < 900;
     var c = box.getCenter(new THREE.Vector3());
-    box.min.x -= 7; box.max.x += 7;
-    box.min.z -= 4; box.max.z += 4;
+    var sz = box.getSize(new THREE.Vector3());
+    var minW = mobile ? 34 : 30, minD = mobile ? 30 : 24;
+    if (sz.x < minW) { box.min.x = c.x - minW / 2; box.max.x = c.x + minW / 2; }
+    if (sz.z < minD) { box.min.z = c.z - minD / 2; box.max.z = c.z + minD / 2; }
+    box.min.x -= 4; box.max.x += 4;
+    box.min.z -= 3; box.max.z += 3;
     box.min.y -= 0.8;
     var yv = yaw == null ? stairYaw(c.x) : yaw;
     var pv = pitch == null ? (mobile ? 0.56 : 0.66) : pitch;
