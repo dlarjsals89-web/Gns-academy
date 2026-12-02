@@ -5278,12 +5278,9 @@ const GNS = (function () {
     if (state.selected && byId[state.selected]) {
       var su = byId[state.selected];
       base = { seed: [su.id], idx: su.tierIndex, title: su.name, kind: 'unit' };
-    } else if (state.tier !== 'all' && TIER[state.tier]) {
-      base = {
-        seed: byTier[state.tier].map(function (u) { return u.id; }),
-        idx: TIER[state.tier].index, title: TIER[state.tier].label, kind: 'tier'
-      };
     }
+    /* 학년 페이지에서는 선수 단원 후광을 켜지 않는다 — 그 학년만 또렷하게 보이도록.
+       이전 학년 선수 단원은 학년 카드의 '🔗 이전 학년에서 필요한 단원'에서 바로 볼 수 있다. */
     if (!base) {
       state.prereqSet = null; state.gapSet = null; state.prereqInfo = null;
     } else {
