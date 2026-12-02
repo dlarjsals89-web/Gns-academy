@@ -1558,7 +1558,7 @@ body[data-theme="dark"] .pq-chip.gap .pq-m{color:#FFB27A}
   appearance:none;position:relative;flex:0 0 auto;cursor:pointer;white-space:nowrap;
   font:inherit;font-size:11px;font-weight:700;letter-spacing:-.02em;line-height:1;
   color:var(--ink-dim);background:var(--card);border:1px solid var(--card-line);
-  padding:7px 9px;border-radius:8px;transition:.16s;
+  padding:7px 8px;border-radius:8px;transition:.16s;
 }
 .pg-pill:hover{color:var(--ink);background:var(--card-hover);border-color:var(--line-strong)}
 .pg-pill .pg-bar{position:absolute;left:6px;right:6px;bottom:3px;height:2px;border-radius:2px;background:var(--card-line);overflow:hidden}
@@ -1668,6 +1668,17 @@ body[data-theme="dark"] .pr-pin{color:#7CF3DB}
   .hint,.credit{display:none}
   .left-panel{top:82px;max-height:calc(100vh - 82px - 46px)}
   .detail,.tier-panel{top:82px}
+}
+
+/* 폰·태블릿 세로 — 페이지 줄이 더해진 독 높이에 맞춰 카드를 올린다 */
+@media (max-width:900px){
+  .page-row{padding-bottom:6px;gap:4px}
+  .pg-pill{font-size:10px;padding:5px 7px}
+  .pg-btn{font-size:10.5px;padding:6px 8px}
+  .page-count{min-width:38px;font-size:9.5px}
+  .detail,.tier-panel{bottom:172px}
+  .progress-flag{bottom:172px}
+  .prereq-panel{bottom:172px}
 }
 
 </style>
@@ -1885,7 +1896,7 @@ body[data-theme="dark"] .pr-pin{color:#7CF3DB}
 </footer>
 
 <div class="hint">
-  <span><kbd>←</kbd><kbd>→</kbd> 학년 페이지 넘김 · 드래그 회전 · 휠 확대<br><kbd>A</kbd> 전체 · <kbd>P</kbd> 진도 · <kbd>1</kbd> 딥 · <kbd>2</kbd> 클리닉 · <kbd>3</kbd> 우드</span>
+  <span><kbd>←</kbd><kbd>→</kbd> 학년 넘김 · 드래그 회전 · 휠 확대<br><kbd>A</kbd> 전체 · <kbd>P</kbd> 진도 · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 색감</span>
 </div>
 
 <div class="credit">GNS 영어수학 · 2022 개정 수학과 교육과정을 단원 단위로 재구성한 상담용 보드게임 시안<br>수능 범위: 교육부 2028 대입개편 · 평가원 2028 수능 예시문항(2025.4)<br>학생 진도는 이 PC 브라우저에만 저장됩니다</div>
@@ -6194,6 +6205,7 @@ const GNS = (function () {
     b.dataset.page = p.id;
     b.setAttribute('role', 'tab');
     b.setAttribute('aria-selected', 'false');
+    b.setAttribute('aria-label', p.label + (p.id === 'all' ? ' · 98단원 전체 지도' : ' · ' + byTier[p.id].length + '단원') + ' 페이지');
     b.title = p.label + ' · ' + (p.id === 'all' ? units.length + '단원 전체 지도' : byTier[p.id].length + '단원') +
       (TIER[p.id] && !TIER[p.id].exam ? ' (수능 범위 밖)' : '') + ' — 키보드 ← →';
     b.innerHTML = esc(p.short) + '<span class="pg-bar"><b></b></span>';
