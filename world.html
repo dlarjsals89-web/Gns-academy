@@ -770,6 +770,196 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
 #transSkip{position:absolute;right:18px;bottom:18px;z-index:2;border:1px solid rgba(90,230,245,.4);background:rgba(10,30,48,.7);color:#DFF9FF;border-radius:99px;padding:8px 15px;font-size:11px;font-weight:800;cursor:pointer}
 #transSkip:hover{background:rgba(20,60,84,.85)}
 
+/* ============================================================
+   ✦ 홀로그램 각성 컷인 — 화면 전체 1.6초 시스템창
+   ============================================================ */
+#cutin{position:fixed;inset:0;z-index:160;display:none;overflow:hidden;pointer-events:none;isolation:isolate}
+#cutin.on{display:block;pointer-events:auto;cursor:pointer}
+#cutin .ci-veil{
+  position:absolute;inset:0;opacity:0;transition:opacity .2s linear;
+  background:
+    radial-gradient(54% 48% at 50% 50%,rgba(12,34,58,.30) 0%,rgba(4,10,20,.72) 54%,rgba(2,6,12,.95) 100%),
+    radial-gradient(86% 64% at 50% 50%,rgba(30,150,190,.16),transparent 72%);
+}
+#cutin.on .ci-veil{opacity:1}
+#cutin.out .ci-veil{opacity:0;transition:opacity .46s ease-out}
+#cutin .ci-veil::after{
+  content:"";position:absolute;inset:0;opacity:.75;
+  background:repeating-linear-gradient(180deg,rgba(140,240,255,.055) 0 1px,transparent 1px 4px);
+  animation:ciScanMove 1.6s linear both
+}
+@keyframes ciScanMove{from{background-position:0 0}to{background-position:0 32px}}
+#ciCanvas{position:absolute;inset:0;pointer-events:none}
+#cutin .ci-flash{
+  position:absolute;inset:0;pointer-events:none;opacity:0;
+  background:radial-gradient(58% 50% at 50% 50%,rgba(236,254,255,.92),rgba(120,240,255,.46) 40%,rgba(60,220,240,0) 72%)
+}
+#cutin.p2 .ci-flash{animation:ciFlash .52s ease-out both}
+@keyframes ciFlash{0%{opacity:0;transform:scale(.72)}8%{opacity:.95}26%{opacity:.5}100%{opacity:0;transform:scale(1.3)}}
+
+/* 파동 — 화면 전체 충격파 */
+#cutin .ci-shock{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
+#cutin .ci-shock i{
+  position:absolute;left:50%;top:50%;width:46vmax;height:46vmax;margin:-23vmax 0 0 -23vmax;border-radius:50%;
+  border:2px solid rgba(130,246,255,.9);opacity:0;transform:scale(.05);
+  box-shadow:0 0 44px rgba(90,230,245,.55),inset 0 0 40px rgba(255,214,110,.26)
+}
+#cutin .ci-shock i:nth-child(2){border-color:rgba(255,214,110,.85);box-shadow:0 0 44px rgba(255,200,90,.45),inset 0 0 40px rgba(90,230,245,.3)}
+#cutin .ci-shock i:nth-child(3){border-color:rgba(160,250,255,.6);border-style:dashed;border-width:1px}
+#cutin.p2 .ci-shock i{animation:ciShock .82s cubic-bezier(.16,.72,.2,1) both}
+#cutin.p2 .ci-shock i:nth-child(2){animation-delay:.12s}
+#cutin.p2 .ci-shock i:nth-child(3){animation-delay:.27s}
+@keyframes ciShock{0%{transform:scale(.05);opacity:0}10%{opacity:1}62%{opacity:.42}100%{transform:scale(1.55);opacity:0}}
+
+/* 시스템 프레임 */
+#cutin .ci-stage{position:absolute;inset:0;display:grid;place-items:center;padding:16px;pointer-events:none}
+#cutin .ci-frame{
+  position:relative;width:min(744px,90vw);opacity:0;
+  padding:clamp(18px,2.9vw,30px) clamp(18px,3.4vw,38px) clamp(16px,2.5vw,26px);
+  text-align:center;
+  background:linear-gradient(168deg,rgba(7,26,44,.92),rgba(3,11,22,.96) 58%,rgba(8,24,42,.93));
+  border:1px solid rgba(122,242,255,.6);
+  box-shadow:0 0 0 1px rgba(255,214,110,.16),0 0 46px rgba(60,220,240,.34),
+    inset 0 0 54px rgba(48,190,220,.10),inset 0 1px 0 rgba(200,252,255,.4)
+}
+#cutin .ci-frame::before{
+  content:"";position:absolute;left:-8%;right:-8%;top:-1px;height:2px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(140,248,255,.95),rgba(255,226,150,.95),rgba(140,248,255,.95),transparent);
+  box-shadow:0 0 18px rgba(120,240,255,.8)
+}
+#cutin .ci-frame::after{
+  content:"";position:absolute;left:0;right:0;bottom:0;height:34%;pointer-events:none;opacity:.45;
+  background:repeating-linear-gradient(180deg,rgba(120,240,255,.10) 0 1px,transparent 1px 3px)
+}
+#cutin .ci-c{position:absolute;width:20px;height:20px;border:2px solid rgba(255,214,110,.85);pointer-events:none}
+#cutin .ci-c.tl{left:-2px;top:-2px;border-right:0;border-bottom:0}
+#cutin .ci-c.tr{right:-2px;top:-2px;border-left:0;border-bottom:0}
+#cutin .ci-c.bl{left:-2px;bottom:-2px;border-right:0;border-top:0}
+#cutin .ci-c.br{right:-2px;bottom:-2px;border-left:0;border-top:0}
+#cutin .ci-inner{position:absolute;inset:5px;border:1px solid rgba(120,240,255,.13);pointer-events:none}
+#cutin .ci-rail{position:absolute;top:12px;bottom:12px;width:3px;pointer-events:none;opacity:.55;
+  background:repeating-linear-gradient(180deg,rgba(150,246,255,.5) 0 1px,transparent 1px 6px)}
+#cutin .ci-rail.l{left:2px}
+#cutin .ci-rail.r{right:2px}
+#cutin .ci-scan{
+  position:absolute;left:0;right:0;top:0;height:24%;pointer-events:none;opacity:0;mix-blend-mode:screen;
+  background:linear-gradient(180deg,transparent,rgba(150,246,255,.16) 62%,rgba(220,255,255,.5) 88%,transparent)
+}
+#cutin.p2 .ci-scan{animation:ciScanSweep 1.05s cubic-bezier(.3,.1,.3,1) .08s both}
+@keyframes ciScanSweep{0%{opacity:0;transform:translateY(-130%)}9%{opacity:.62}78%{opacity:.34}100%{opacity:0;transform:translateY(430%)}}
+
+/* 상단 캡션 */
+#cutin .ci-cap{
+  position:relative;z-index:2;display:flex;align-items:center;justify-content:center;gap:9px;flex-wrap:wrap;
+  font-family:var(--mono);font-size:clamp(8.6px,1.1vw,11px);font-weight:800;letter-spacing:.3em;color:#7CF0FF
+}
+#cutin .ci-cap .ci-dot{width:6px;height:6px;border-radius:50%;background:#7CF0FF;box-shadow:0 0 10px #38E6FF;animation:ciBlink .9s steps(2,end) infinite}
+@keyframes ciBlink{50%{opacity:.22}}
+#cutin .ci-cap .ci-sep{color:rgba(140,240,255,.35);letter-spacing:0}
+#cutin .ci-cap .ci-code{color:rgba(255,222,158,.88);letter-spacing:.16em}
+
+/* 대형 타이틀 */
+#cutin .ci-title{
+  position:relative;z-index:2;margin:clamp(7px,1.5vw,14px) 0 0;
+  font-size:clamp(25px,4.6vw,52px);font-weight:900;letter-spacing:-.05em;line-height:1.14;color:#F4FEFF;word-break:keep-all;
+  text-shadow:0 0 4px rgba(214,253,255,.85),0 0 12px rgba(80,230,250,.48),0 0 26px rgba(60,210,235,.18),0 2px 0 rgba(3,12,22,.9)
+}
+#cutin .ci-title .ci-done{color:#FFE4A8;text-shadow:0 0 5px rgba(255,214,110,.8),0 0 14px rgba(255,180,60,.34),0 2px 0 rgba(24,14,3,.55)}
+#cutin.p2 .ci-title{animation:ciTitleIn .74s cubic-bezier(.15,.8,.2,1) .1s both}
+@keyframes ciTitleIn{
+  0%{opacity:0;filter:blur(12px) brightness(2.4);transform:scale(1.16) translateY(8px)}
+  26%{opacity:1;filter:blur(1px) brightness(1.55)}
+  44%{transform:scale(1.01) translateX(-3px)}
+  58%{transform:translateX(3px)}
+  100%{opacity:1;filter:none;transform:none}
+}
+
+/* 구분선 */
+#cutin .ci-rule{
+  position:relative;z-index:2;height:1px;width:min(88%,560px);margin:clamp(10px,1.7vw,16px) auto;
+  background:linear-gradient(90deg,transparent,rgba(120,240,255,.5),rgba(255,226,150,.65),rgba(120,240,255,.5),transparent)
+}
+#cutin .ci-rule i{position:absolute;left:0;top:0;height:100%;width:100%;transform-origin:left;
+  background:linear-gradient(90deg,transparent,rgba(200,250,255,.95),transparent)}
+#cutin.p2 .ci-rule i{animation:ciRule 1.1s ease-out .2s both}
+@keyframes ciRule{0%{transform:scaleX(0);opacity:0}18%{opacity:1}46%{transform:scaleX(1)}100%{transform:scaleX(1);opacity:.18}}
+
+/* 보상 칩 */
+#cutin .ci-chips{position:relative;z-index:2;display:flex;align-items:center;justify-content:center;gap:clamp(6px,1.1vw,10px);flex-wrap:wrap}
+#cutin .ci-chip{
+  display:inline-flex;align-items:center;gap:6px;padding:clamp(5px,.85vw,7px) clamp(9px,1.35vw,13px);border-radius:999px;
+  font-family:var(--mono);font-size:clamp(9.5px,1.2vw,12px);font-weight:800;letter-spacing:.06em;white-space:nowrap;
+  border:1px solid rgba(120,240,255,.34);background:rgba(12,34,54,.72);color:#DDF6FF
+}
+#cutin .ci-chip.coin{
+  border-color:rgba(255,214,110,.62);color:#FFE6AE;
+  background:linear-gradient(160deg,rgba(66,48,14,.75),rgba(28,20,8,.75));box-shadow:0 0 20px rgba(255,200,90,.22)
+}
+#cutin .ci-chip.coin b{font-size:1.3em;letter-spacing:0;color:#FFF6DA}
+#cutin .ci-chip.pow{border-color:rgba(62,240,174,.46);color:#CFFBEA}
+#cutin .ci-chip.open{border-color:rgba(140,240,255,.46);color:#E6FCFF;font-family:var(--sans);font-weight:800;letter-spacing:-.01em}
+#cutin .ci-chip em{font-style:normal;color:#FFD88A}
+#cutin.p2 .ci-chip{animation:ciChipIn .36s cubic-bezier(.2,.9,.24,1) both}
+#cutin.p2 .ci-chip:nth-child(1){animation-delay:.12s}
+#cutin.p2 .ci-chip:nth-child(2){animation-delay:.18s}
+#cutin.p2 .ci-chip:nth-child(3){animation-delay:.24s}
+@keyframes ciChipIn{0%{opacity:0;transform:translateY(9px) scale(.94)}100%{opacity:1;transform:none}}
+
+/* 열림 · 닫힘 */
+#cutin.p2 .ci-frame{animation:ciOpen .46s cubic-bezier(.12,.72,.18,1) both}
+@keyframes ciOpen{
+  0%{opacity:0;clip-path:inset(49.6% 0 49.6% 0);transform:scaleX(1.2) scaleY(.05);filter:brightness(2.6)}
+  16%{opacity:1}
+  54%{clip-path:inset(5% 0 5% 0);transform:scaleX(1.015) scaleY(1.05);filter:brightness(1.35)}
+  100%{opacity:1;clip-path:inset(0 0 0 0);transform:none;filter:none}
+}
+#cutin.p3 .ci-frame{animation:ciClose .5s cubic-bezier(.5,0,.8,.3) both}
+@keyframes ciClose{
+  0%{opacity:1;clip-path:inset(0);transform:none;filter:none}
+  34%{opacity:1;clip-path:inset(2% 0 2% 0);transform:scaleY(1.06) scaleX(1.02);filter:brightness(1.9)}
+  100%{opacity:0;clip-path:inset(49.4% 0 49.4% 0);transform:scaleX(1.18);filter:brightness(2.6) blur(2px)}
+}
+
+/* 스크린 셰이크 */
+#app.ci-shake{animation:ciShakeApp .52s cubic-bezier(.36,.07,.19,.97) both}
+@keyframes ciShakeApp{
+  0%{transform:translate3d(0,0,0)}
+  8%{transform:translate3d(-9px,5px,0) rotate(-.22deg)}
+  18%{transform:translate3d(9px,-6px,0) rotate(.2deg)}
+  28%{transform:translate3d(-7px,-4px,0)}
+  40%{transform:translate3d(7px,4px,0)}
+  52%{transform:translate3d(-5px,3px,0)}
+  64%{transform:translate3d(4px,-2px,0)}
+  76%{transform:translate3d(-2px,1px,0)}
+  88%{transform:translate3d(2px,0,0)}
+  100%{transform:none}
+}
+#cutin.p2 .ci-stage{animation:ciShakeStage .46s cubic-bezier(.36,.07,.19,.97) both}
+@keyframes ciShakeStage{
+  0%{transform:translate3d(0,0,0)}
+  10%{transform:translate3d(-6px,3px,0) scale(1.012)}
+  22%{transform:translate3d(6px,-4px,0) scale(1.008)}
+  36%{transform:translate3d(-4px,-2px,0)}
+  50%{transform:translate3d(4px,3px,0)}
+  66%{transform:translate3d(-3px,1px,0)}
+  82%{transform:translate3d(2px,-1px,0)}
+  100%{transform:none}
+}
+
+#cutin .ci-skip{
+  position:absolute;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);
+  font-family:var(--mono);font-size:9.5px;font-weight:800;letter-spacing:.28em;
+  color:rgba(190,240,255,.55);pointer-events:none;white-space:nowrap
+}
+@media (max-width:560px){
+  #cutin .ci-frame{width:min(93vw,430px);padding:16px 15px 15px}
+  #cutin .ci-title{font-size:clamp(22px,7.2vw,34px)}
+  #cutin .ci-cap{letter-spacing:.2em;gap:6px;font-size:9px}
+  #cutin .ci-chips{gap:6px}
+  #cutin .ci-chip{font-size:10px;padding:5px 9px}
+  #cutin .ci-skip{letter-spacing:.2em;font-size:8.5px}
+}
+
 /* ---------- toast ---------- */
 #toast{
   position:fixed;left:50%;bottom:24px;z-index:200;transform:translate(-50%,24px);
@@ -1095,6 +1285,37 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
 </div>
 
 <div id="toast" role="status" aria-live="polite"></div>
+
+<!-- ================= 홀로그램 각성 컷인 (화면 전체 1.6초) ================= -->
+<div id="cutin" aria-hidden="true">
+  <div class="ci-veil"></div>
+  <canvas id="ciCanvas" aria-hidden="true"></canvas>
+  <div class="ci-flash" aria-hidden="true"></div>
+  <div class="ci-shock" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="ci-stage">
+    <div class="ci-frame" role="dialog" aria-label="단원 정복 완료">
+      <span class="ci-c tl" aria-hidden="true"></span><span class="ci-c tr" aria-hidden="true"></span>
+      <span class="ci-c bl" aria-hidden="true"></span><span class="ci-c br" aria-hidden="true"></span>
+      <div class="ci-scan" aria-hidden="true"></div>
+      <span class="ci-inner" aria-hidden="true"></span>
+      <span class="ci-rail l" aria-hidden="true"></span><span class="ci-rail r" aria-hidden="true"></span>
+      <div class="ci-cap">
+        <span class="ci-dot" aria-hidden="true"></span>
+        <span id="ciKicker">[ SYSTEM · UNIT CONQUERED ]</span>
+        <span class="ci-sep" aria-hidden="true">/</span>
+        <span class="ci-code" id="ciCode"></span>
+      </div>
+      <h2 class="ci-title" id="ciTitle"></h2>
+      <div class="ci-rule" aria-hidden="true"><i></i></div>
+      <div class="ci-chips">
+        <span class="ci-chip coin" id="ciCoin"></span>
+        <span class="ci-chip pow" id="ciPow"></span>
+        <span class="ci-chip open" id="ciOpen"></span>
+      </div>
+    </div>
+  </div>
+  <div class="ci-skip">TAP · CLICK TO SKIP</div>
+</div>
 
 <script>
 /* ===== GNS 2022 개정 수학 98단원 — 기존 world.html/math-3d.html 데이터 그대로 ===== */
@@ -2664,16 +2885,288 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
       var cn = unitNodeOf(cid);
       if (cn) openedNodes.push({ u: cu, n: cn }); else otherUnits.push(cu);
     });
-    if (n) {
-      fxBurst(n);
-      n.pop = { t0: performance.now() + 30, t1: performance.now() + 560 };
-    }
-    openedNodes.forEach(function (o, i) {
-      fxOrb(n, o.n, 200 + i * 90);
-      fxUnlock(o.n, 250 + i * 100);
-    });
+    /* 컷인 0.95s 지점 — 맵 위 노드 폭발 · 후속 에너지 전류 · 자물쇠 해제 */
+    var mapFx = function () {
+      if (n) {
+        fxBurst(n);
+        n.pop = { t0: performance.now() + 30, t1: performance.now() + 560 };
+      }
+      openedNodes.forEach(function (o, i) {
+        fxOrb(n, o.n, 120 + i * 90);
+        fxUnlock(o.n, 170 + i * 100);
+      });
+    };
+    var gain = (opts && typeof opts.gain === 'number') ? opts.gain : cutinUnitReward(st, u);
+    var openedNames = openedNodes.map(function (o) { return o.u.n; })
+      .concat(otherUnits.map(function (c) { return c.n; }));
+    var played = playCutin({ unit: u, demo: demo, gain: gain, opened: openedNames }, mapFx);
+    if (!played) mapFx();
     showPassNotice(u, openedNodes, otherUnits, demo);
     return { opened: openedNodes, other: otherUnits, demo: demo };
+  }
+
+  /* ================================================================
+     ✦ 홀로그램 각성 컷인 — 화면 전체 1.6초 시스템창
+     0.00-0.25 화면 암전 + 빛줄기 수렴 / 0.25-0.95 프레임 슬래시 등장·셰이크·폭발
+     0.95-1.60 빛줄기로 해산 → 맵 노드 폭발·자물쇠 해제 연계 / 클릭·터치 즉시 스킵
+     ================================================================ */
+  var CUT = { on: false, t0: 0, raf: 0, timers: [], canvas: null, g: null,
+              w: 0, h: 0, dpr: 1, streaks: [], sparks: [], veins: [],
+              reveal: null, revealed: false, bound: false };
+
+  function cutEl(id) { return document.getElementById(id); }
+  /* 미리보기·클라우드 동기화처럼 실제 코인 차이를 모를 때 쓰는 예상 보상 */
+  function cutinUnitReward(st, u) {
+    if (!st || !u) return 0;
+    var sg = stageOfUnit(u), info = STAGE_INFO[sg], cnt = stageIdsOf(u).length;
+    var p = progressOf(st, u);
+    var v = Math.max(0, cnt - p.pass) * info.coin + (p.full ? 0 : info.finish);
+    if (!v) v = info.coin * cnt + info.finish;
+    return Math.round(v * coinMultOf(st));
+  }
+
+  function playCutin(info, onReveal) {
+    var host = cutEl('cutin');
+    if (!host) return false;
+    if (CUT.on) endCutin(true);
+    CUT.reveal = onReveal || null;
+    CUT.revealed = false;
+    CUT.on = true;
+    CUT.t0 = performance.now();
+
+    var u = info.unit;
+    cutEl('ciKicker').textContent = info.demo ? '[ SYSTEM · DEMO PREVIEW ]' : '[ SYSTEM · UNIT CONQUERED ]';
+    cutEl('ciCode').textContent = (GRADE_LABEL[u.t] || '') + ' · ' + (LINE_NAME[lineKeyOf(u.id)] || '');
+    cutEl('ciTitle').innerHTML = '「' + esc(u.n) + '」 <span class="ci-done">정복 완료!</span>';
+    cutEl('ciCoin').innerHTML = '<b>+' + fmt(info.gain || 0) + '</b> COIN';
+    cutEl('ciPow').textContent = '⚡ 전투력 상승';
+    var openEl = cutEl('ciOpen'), names = (info.opened || []).slice(0);
+    if (names.length) openEl.innerHTML = '🔓 ' + esc(names.slice(0, 2).join(' · ')) +
+      (names.length > 2 ? ' <em>+' + (names.length - 2) + '</em>' : '');
+    else openEl.innerHTML = '🏁 최종 단원 완공';
+
+    host.className = 'on';
+    host.setAttribute('aria-hidden', 'false');
+    CUT.canvas = cutEl('ciCanvas');
+    CUT.g = CUT.canvas && CUT.canvas.getContext ? CUT.canvas.getContext('2d') : null;
+    sizeCutinCanvas();
+    buildCutinParticles();
+    if (!CUT.bound) { bindCutinEvents(); CUT.bound = true; }
+    if (!reduceMotion && CUT.g) CUT.raf = requestAnimationFrame(cutinLoop);
+
+    var t2 = reduceMotion ? 24 : 250;
+    var t3 = reduceMotion ? 520 : 950;
+    var t4 = reduceMotion ? 1400 : 1520;
+    CUT.timers.push(setTimeout(function () { cutinBurstPhase(); }, t2));
+    CUT.timers.push(setTimeout(function () { cutinExitPhase(); }, t3));
+    CUT.timers.push(setTimeout(function () { endCutin(false); }, t4));
+    return true;
+  }
+
+  function cutinBurstPhase() {
+    var host = cutEl('cutin');
+    if (!host || !CUT.on) return;
+    host.classList.add('p2');
+    var app = document.getElementById('app');
+    if (app && !reduceMotion) {
+      app.classList.remove('ci-shake');
+      void app.offsetWidth;
+      app.classList.add('ci-shake');
+    }
+  }
+  function cutinExitPhase() {
+    var host = cutEl('cutin');
+    if (!host || !CUT.on) return;
+    host.classList.add('p3');   /* 프레임이 빛줄기로 접히며 사라짐 */
+    host.classList.add('out');  /* 암전도 같이 걷혀 맵 연출이 드러남 */
+    cutinReveal();
+  }
+  function cutinReveal() {
+    if (CUT.revealed) return;
+    CUT.revealed = true;
+    var fn = CUT.reveal;
+    CUT.reveal = null;
+    if (fn) { try { fn(); } catch (e) { } }
+  }
+  function endCutin(fast) {
+    if (!CUT.on) return;
+    cutinReveal();
+    CUT.timers.forEach(function (t) { clearTimeout(t); });
+    CUT.timers.length = 0;
+    if (CUT.raf) { cancelAnimationFrame(CUT.raf); CUT.raf = 0; }
+    clearCutinCanvas();
+    var app = document.getElementById('app');
+    if (app) app.classList.remove('ci-shake');
+    CUT.on = false;
+    var host = cutEl('cutin');
+    if (!host) return;
+    if (fast) {
+      host.className = '';
+      host.setAttribute('aria-hidden', 'true');
+      return;
+    }
+    host.classList.add('p3');
+    host.classList.add('out');
+    setTimeout(function () {
+      host.className = '';
+      host.setAttribute('aria-hidden', 'true');
+    }, 300);
+  }
+  function bindCutinEvents() {
+    var host = cutEl('cutin');
+    if (!host) return;
+    var skip = function (e) {
+      if (!CUT.on) return;
+      e.preventDefault(); e.stopPropagation();
+      endCutin(true);
+    };
+    host.addEventListener('pointerdown', skip, { passive: false });
+    host.addEventListener('click', skip);
+    document.addEventListener('keydown', function (e) {
+      if (!CUT.on) return;
+      if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        endCutin(true);
+      }
+    });
+  }
+
+  function sizeCutinCanvas() {
+    var c = CUT.canvas; if (!c) return;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    CUT.dpr = dpr;
+    CUT.w = window.innerWidth || document.documentElement.clientWidth || 1;
+    CUT.h = window.innerHeight || document.documentElement.clientHeight || 1;
+    c.width = Math.round(CUT.w * dpr);
+    c.height = Math.round(CUT.h * dpr);
+    c.style.width = CUT.w + 'px';
+    c.style.height = CUT.h + 'px';
+  }
+  function clearCutinCanvas() {
+    var g = CUT.g;
+    if (!g || !CUT.canvas) return;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, CUT.canvas.width, CUT.canvas.height);
+  }
+  function buildCutinParticles() {
+    CUT.streaks = []; CUT.sparks = []; CUT.veins = [];
+    var w = CUT.w, h = CUT.h;
+    var R = Math.hypot(w, h) * 0.62, i, n;
+    for (i = 0, n = 46; i < n; i++) {
+      CUT.streaks.push({
+        a: (i / n) * Math.PI * 2 + Math.random() * 0.14,
+        r: R * (0.72 + Math.random() * 0.5),
+        delay: Math.random() * 110,
+        len: 60 + Math.random() * 190,
+        w: 0.8 + Math.random() * 1.9,
+        gold: Math.random() < 0.34
+      });
+    }
+    for (i = 0, n = 88; i < n; i++) {
+      var ang = Math.random() * Math.PI * 2, sp = 0.6 + Math.random() * 2.1;
+      CUT.sparks.push({
+        vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp * 0.86,
+        life: 380 + Math.random() * 520, delay: Math.random() * 130,
+        size: 1.2 + Math.random() * 2.6, gold: Math.random() < 0.5
+      });
+    }
+    for (i = 0, n = 34; i < n; i++) {
+      CUT.veins.push({
+        a: Math.random() * Math.PI * 2, sp: 0.5 + Math.random() * 1.6,
+        delay: Math.random() * 190, w: 1 + Math.random() * 2, gold: Math.random() < 0.4
+      });
+    }
+  }
+  function cutinLoop(now) {
+    if (!CUT.on) { CUT.raf = 0; return; }
+    drawCutin(now - CUT.t0);
+    CUT.raf = requestAnimationFrame(cutinLoop);
+  }
+  function drawCutin(t) {
+    var g = CUT.g; if (!g) return;
+    var dpr = CUT.dpr, w = CUT.w, h = CUT.h, cx = w / 2, cy = h / 2;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    g.globalCompositeOperation = 'lighter';
+
+    /* 1) 수렴 — 사방의 시안·골드 빛줄기가 중앙으로 */
+    if (t < 430) {
+      CUT.streaks.forEach(function (s) {
+        var p = clamp((t - s.delay) / 190, 0, 1);
+        if (p <= 0) return;
+        var e = 1 - Math.pow(1 - p, 2);
+        var rr = s.r * (1 - e);
+        var len = s.len * (0.28 + 0.72 * (1 - e));
+        var a1 = Math.sin(Math.PI * Math.min(1, p * 1.02));
+        if (t > 262) a1 *= Math.max(0, 1 - (t - 262) / 165);
+        if (a1 <= 0.01) return;
+        var px = cx + Math.cos(s.a) * rr, py = cy + Math.sin(s.a) * rr;
+        var qx = cx + Math.cos(s.a) * (rr + len), qy = cy + Math.sin(s.a) * (rr + len);
+        var col = s.gold ? '255,214,120' : '130,242,255';
+        var lg = g.createLinearGradient(qx, qy, px, py);
+        lg.addColorStop(0, 'rgba(' + col + ',0)');
+        lg.addColorStop(0.72, 'rgba(' + col + ',' + (a1 * 0.5) + ')');
+        lg.addColorStop(1, 'rgba(255,255,255,' + a1 + ')');
+        g.strokeStyle = lg;
+        g.lineWidth = s.w * (0.55 + 0.95 * p);
+        g.lineCap = 'round';
+        g.beginPath(); g.moveTo(qx, qy); g.lineTo(px, py); g.stroke();
+        g.fillStyle = 'rgba(255,255,255,' + (a1 * 0.9) + ')';
+        g.beginPath(); g.arc(px, py, 1.3 + 1.7 * (1 - p), 0, 7); g.fill();
+      });
+      var ca = t < 250 ? Math.min(1, t / 190) : Math.max(0, 1 - (t - 250) / 210);
+      if (ca > 0) {
+        var rad = 24 + 86 * Math.min(1, t / 250);
+        var rg = g.createRadialGradient(cx, cy, 0, cx, cy, rad);
+        rg.addColorStop(0, 'rgba(255,255,255,' + (0.92 * ca) + ')');
+        rg.addColorStop(0.34, 'rgba(150,248,255,' + (0.5 * ca) + ')');
+        rg.addColorStop(1, 'rgba(60,220,240,0)');
+        g.fillStyle = rg;
+        g.beginPath(); g.arc(cx, cy, rad, 0, 7); g.fill();
+      }
+    }
+
+    /* 2) 폭발 — 화면 전체로 퍼지는 황금·시안 스파크 */
+    if (t >= 250) {
+      var et = t - 250;
+      CUT.sparks.forEach(function (s) {
+        var p = (et - s.delay) / s.life;
+        if (p < 0 || p > 1) return;
+        var e = 1 - Math.pow(1 - p, 2.4);
+        var x = cx + s.vx * e * w * 0.46;
+        var y = cy + s.vy * e * h * 0.52 + e * e * 24;
+        var a = Math.pow(1 - p, 1.5);
+        var col = s.gold ? '255,214,120' : '140,248,255';
+        g.strokeStyle = 'rgba(' + col + ',' + (a * 0.55) + ')';
+        g.lineWidth = Math.max(0.7, s.size * 0.8);
+        g.lineCap = 'round';
+        g.beginPath(); g.moveTo(x - s.vx * 13, y - s.vy * 13); g.lineTo(x, y); g.stroke();
+        g.fillStyle = 'rgba(' + (s.gold ? '255,242,208' : '214,253,255') + ',' + a + ')';
+        g.beginPath(); g.arc(x, y, Math.max(0.7, s.size * (1 - p * 0.35)), 0, 7); g.fill();
+      });
+    }
+
+    /* 3) 해산 — 프레임이 빛줄기로 흩어짐 */
+    if (t >= 950) {
+      var dt = t - 950;
+      CUT.veins.forEach(function (v) {
+        var p = (dt - v.delay) / 560;
+        if (p < 0 || p > 1) return;
+        var e = 1 - Math.pow(1 - p, 2);
+        var r0 = 36 + e * w * 0.55 * v.sp;
+        var r1 = r0 + 60 + 150 * e;
+        var a = Math.pow(1 - p, 1.3) * 0.8;
+        var col = v.gold ? '255,220,140' : '150,246,255';
+        g.strokeStyle = 'rgba(' + col + ',' + a + ')';
+        g.lineWidth = v.w * (1 - p * 0.5);
+        g.lineCap = 'round';
+        g.beginPath();
+        g.moveTo(cx + Math.cos(v.a) * r0, cy + Math.sin(v.a) * r0 * 0.68);
+        g.lineTo(cx + Math.cos(v.a) * r1, cy + Math.sin(v.a) * r1 * 0.68);
+        g.stroke();
+      });
+    }
+    g.globalCompositeOperation = 'source-over';
   }
 
   /* ---------- ✨ 연출 보기 — 학생 진도(gns-students-v1)는 건드리지 않는 미리보기 ---------- */
@@ -2719,7 +3212,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
       before[cid] = progressOf(st, cu).full ? 'done' : 'lock';
     });
     var run = function () {
-      var res = celebrate(pick.u.id, before, { demo: true });
+      var res = celebrate(pick.u.id, before, { demo: true, gain: cutinUnitReward(st, pick.u) });
       if (res && !res.opened.length) toast('✨ 연출 미리보기 · 이 단원의 후속이 이미 모두 완공입니다');
     };
     var wait = revealMapPanel();
@@ -2763,7 +3256,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     var after = progressOf(st, u);
     var gain = balanceOf(st) - balBefore;
     if (turningOn && after.full) {
-      setTimeout(function () { celebrate(uid, before); }, 280);
+      setTimeout(function () { celebrate(uid, before, { gain: gain }); }, 280);
       addLog(st, 'clear', u.n + ' 완공');
       toast('🏁 ' + u.n + ' 완공! 후속 단원이 열렸습니다' + (gain > 0 ? ' · 🪙 +' + fmt(gain) : ''));
       return 'full';
@@ -2792,7 +3285,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     paintAll();
     fxSuppress = false;
     var gain = balanceOf(st) - balBefore;
-    setTimeout(function () { celebrate(uid, before); }, 280);
+    setTimeout(function () { celebrate(uid, before, { gain: gain }); }, 280);
     addLog(st, 'clear', u.n + ' 완공');
     toast('🏁 ' + u.n + ' 완공! 후속 단원이 열렸습니다' + (gain > 0 ? ' · 🪙 +' + fmt(gain) : ''));
     return true;
@@ -4475,6 +4968,27 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     complete: function (uid) { return completeUnit(uid); },
     celebrate: function (uid) { return celebrate(uid); },
     demoFx: demoFx,
+    cutinState: function () {
+      var host = cutEl('cutin');
+      var r = host ? host.getBoundingClientRect() : null;
+      return {
+        on: CUT.on, revealed: CUT.revealed, cls: host ? host.className : '',
+        title: cutEl('ciTitle') ? cutEl('ciTitle').textContent : '',
+        kicker: cutEl('ciKicker') ? cutEl('ciKicker').textContent : '',
+        coin: cutEl('ciCoin') ? cutEl('ciCoin').textContent : '',
+        open: cutEl('ciOpen') ? cutEl('ciOpen').textContent : '',
+        visible: !!(r && r.width > 0 && r.height > 0),
+        canvas: CUT.canvas ? { w: CUT.w, h: CUT.h } : null,
+        parts: CUT.streaks.length + CUT.sparks.length + CUT.veins.length
+      };
+    },
+    skipCutin: function () { endCutin(true); return true; },
+    holdCutin: function () {
+      CUT.timers.forEach(function (t) { clearTimeout(t); });
+      CUT.timers.length = 0;
+      if (CUT.raf) { cancelAnimationFrame(CUT.raf); CUT.raf = 0; }
+      return CUT.on;
+    },
     demoPick: function () {
       var pick = demoPickOf(currentStudent());
       return pick ? { id: pick.u.id, name: pick.u.n, stage: pick.stage, rank: pick.rank } : null;
