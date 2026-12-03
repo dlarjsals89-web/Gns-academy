@@ -1,0 +1,1800 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>GNS · 수학자 위인 카드 배틀 — 12종 시범</title>
+<meta name="description" content="지엔에스영어수학학원 수학자·과학자 위인 카드 배틀 시범 프로토타입. 3속성 12인의 위인, 공격 순서·리더·인연 시너지·속성 상성으로 겨루는 두뇌 전략 카드 배틀.">
+<meta name="theme-color" content="#050A14">
+<link rel="icon" type="image/png" href="icon-192.png">
+<style>
+/* ============================================================
+   GNS · MATH LEGEND ARENA  (battle-proto)
+   dark holo system UI + card battle
+   ============================================================ */
+:root{
+  --bg:#050A14; --bg2:#081120; --panel:#0A1526; --panel2:#0C1A2E;
+  --line:rgba(72,196,224,.18); --line2:rgba(72,196,224,.34);
+  --cyan:#5AE6F5; --cyan2:#26C6DC; --emerald:#3EF0AE; --rose:#FF7C9E;
+  --amber:#FFC868; --gold:#F4C861; --violet:#9A8CF5;
+  --text:#DCEBFA; --text2:#A6C1D8; --muted:#6E8AA5;
+  --fire:#FF8A4C; --fire2:#FF4E5B;
+  --wood:#3EF0AE; --wood2:#14B983;
+  --water:#5AC8FF; --water2:#3570FF;
+  --mono:ui-monospace,"SFMono-Regular","Cascadia Mono","Roboto Mono","IBM Plex Mono",Menlo,Consolas,monospace;
+  --sans:"Pretendard","Pretendard Variable",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic","맑은 고딕",system-ui,sans-serif;
+  --sp:1;
+  --grid:rgba(70,170,210,.07);
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);
+  font-size:14px;line-height:1.45;letter-spacing:-.01em;word-break:keep-all;
+  -webkit-tap-highlight-color:transparent;overflow:hidden;
+}
+button{font:inherit;color:inherit;cursor:pointer}
+img,svg{max-width:100%}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+
+#app{
+  position:relative;display:flex;flex-direction:column;height:100vh;height:100dvh;min-height:0;overflow:hidden;
+  background:
+    radial-gradient(1100px 620px at 10% -10%,rgba(30,150,185,.22),transparent 62%),
+    radial-gradient(900px 560px at 100% 0%,rgba(120,80,220,.15),transparent 60%),
+    radial-gradient(1100px 760px at 50% 120%,rgba(20,120,150,.18),transparent 64%),
+    var(--bg);
+}
+#app::before{
+  content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+  background-image:
+    linear-gradient(var(--grid) 1px,transparent 1px),
+    linear-gradient(90deg,var(--grid) 1px,transparent 1px),
+    linear-gradient(rgba(70,170,210,.035) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(70,170,210,.035) 1px,transparent 1px);
+  background-size:88px 88px,88px 88px,22px 22px,22px 22px;
+  -webkit-mask-image:radial-gradient(ellipse 120% 100% at 50% 40%,#000 35%,rgba(0,0,0,.3) 100%);
+  mask-image:radial-gradient(ellipse 120% 100% at 50% 40%,#000 35%,rgba(0,0,0,.3) 100%);
+  opacity:.8;
+}
+#app::after{
+  content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+  background:repeating-linear-gradient(180deg,rgba(120,230,255,.026) 0 1px,transparent 1px 3px);
+  mix-blend-mode:screen;opacity:.45;
+}
+::-webkit-scrollbar{width:7px;height:7px}
+::-webkit-scrollbar-thumb{background:rgba(90,230,245,.22);border-radius:9px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ---------------- topbar ---------------- */
+#topbar{
+  position:relative;z-index:40;flex:0 0 auto;display:flex;align-items:center;gap:12px;
+  padding:9px 16px;min-height:58px;
+  background:linear-gradient(180deg,rgba(10,20,36,.97),rgba(7,14,26,.86));
+  border-bottom:1px solid var(--line);
+  box-shadow:0 10px 30px rgba(0,0,0,.45),inset 0 1px 0 rgba(120,230,255,.08);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+}
+.brand{display:flex;align-items:center;gap:9px;flex:0 0 auto;min-width:0}
+.brand-mark{
+  width:36px;height:36px;border-radius:11px;display:grid;place-items:center;flex:0 0 auto;
+  font-family:var(--mono);font-size:11px;font-weight:900;letter-spacing:.02em;color:#04141C;
+  background:linear-gradient(155deg,#8CF6FF,#33C3DF 62%,#1B90AC);
+  box-shadow:0 0 0 1px rgba(140,246,255,.55),0 0 22px rgba(60,220,240,.4);
+}
+.brand-tx{display:flex;flex-direction:column;line-height:1.15;min-width:0}
+.brand-tx b{font-size:13.5px;font-weight:900;letter-spacing:.01em;color:#EAFBFF;white-space:nowrap}
+.brand-tx span{font-family:var(--mono);font-size:8.5px;font-weight:700;letter-spacing:.14em;color:#7FA8BE;white-space:nowrap}
+.hdr-mid{display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0;overflow:hidden}
+.chip{
+  display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;
+  font-size:10.5px;font-weight:800;color:#CBE8F6;padding:5px 8px;border-radius:8px;
+  border:1px solid var(--line);background:rgba(10,22,40,.7);white-space:nowrap;
+}
+.chip i{font-family:var(--mono);font-style:normal;font-size:8px;font-weight:800;letter-spacing:.16em;color:#6E8AA5}
+.chip b{font-family:var(--mono);font-size:10.5px;font-weight:900;color:var(--cyan);letter-spacing:.02em}
+.chip b.gold{color:var(--gold)}
+.hdr-right{display:flex;align-items:center;gap:8px;flex:0 0 auto;margin-left:auto}
+.speedseg{display:flex;gap:2px;padding:3px;border-radius:10px;border:1px solid var(--line);background:rgba(8,18,32,.82)}
+.speedseg button{
+  font-family:var(--mono);font-size:11px;font-weight:900;padding:5px 10px;border-radius:7px;
+  border:0;background:transparent;color:var(--muted);transition:.15s;
+}
+.speedseg button.on{
+  background:linear-gradient(150deg,rgba(90,230,245,.24),rgba(38,198,220,.12));color:#EAFBFF;
+  box-shadow:0 0 0 1px rgba(90,230,245,.45),0 0 14px rgba(90,230,245,.25);
+}
+.hdr-btn{
+  font-size:11.5px;font-weight:900;padding:7px 12px;border-radius:9px;
+  border:1px solid var(--line2);background:rgba(12,30,50,.8);color:#D7F3FF;transition:.15s;
+}
+.hdr-btn:hover{background:rgba(90,230,245,.16);box-shadow:0 0 16px rgba(90,230,245,.25)}
+
+/* ---------------- stage / screens ---------------- */
+#stage{position:relative;z-index:1;flex:1 1 auto;min-height:0;overflow:hidden}
+.screen{
+  position:absolute;inset:0;display:none;overflow-y:auto;overflow-x:hidden;
+  padding:14px 14px 26px;-webkit-overflow-scrolling:touch;
+}
+.screen.on{display:block}
+@media(min-width:900px){.screen{padding:16px 20px 22px}}
+
+/* ---------------- panels ---------------- */
+.panel{
+  position:relative;border:1px solid var(--line);border-radius:14px;padding:11px 12px 12px;
+  background:linear-gradient(180deg,rgba(12,26,46,.93),rgba(7,16,30,.95));
+  box-shadow:0 18px 40px rgba(0,0,0,.34),inset 0 1px 0 rgba(120,230,255,.07);
+}
+.panel::after{
+  content:"";position:absolute;inset:0;border-radius:14px;pointer-events:none;
+  background:
+    linear-gradient(135deg,rgba(90,230,245,.5) 0 0) left top/12px 1px no-repeat,
+    linear-gradient(135deg,rgba(90,230,245,.5) 0 0) left top/1px 12px no-repeat,
+    linear-gradient(315deg,rgba(90,230,245,.35) 0 0) right bottom/12px 1px no-repeat,
+    linear-gradient(315deg,rgba(90,230,245,.35) 0 0) right bottom/1px 12px no-repeat;
+  opacity:.9;
+}
+.panel-hd{display:flex;align-items:center;gap:7px;margin-bottom:9px;padding-bottom:8px;border-bottom:1px solid rgba(72,196,224,.13)}
+.panel-hd .cap{font-family:var(--mono);font-size:8px;font-weight:900;letter-spacing:.2em;color:var(--cyan2);white-space:nowrap}
+.panel-hd h2{margin:0;font-size:13.5px;font-weight:900;letter-spacing:-.02em;color:#EAFBFF;white-space:nowrap}
+.panel-hd .hint{margin-left:auto;font-size:9.5px;font-weight:800;color:var(--muted);white-space:nowrap}
+
+/* ---------------- setup grid ---------------- */
+.setup-grid{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);max-width:1500px;margin:0 auto;align-items:start}
+@media(min-width:900px){
+  .setup-grid{grid-template-columns:minmax(300px,362px) minmax(0,1fr);gap:14px}
+  .col-deck{grid-column:1;grid-row:1}
+  .col-mid{grid-column:2;grid-row:1}
+  .col-lib{grid-column:1 / -1;grid-row:2}
+}
+@media(min-width:1260px){
+  .setup-grid{grid-template-columns:352px 322px minmax(0,1fr)}
+  .col-lib{grid-column:3;grid-row:1 / span 2}
+}
+.col{display:flex;flex-direction:column;gap:12px;min-width:0}
+
+/* ---------------- deck slots ---------------- */
+.deck{display:flex;flex-direction:column;gap:7px}
+.slot{
+  --ac:#5AE6F5;--ac2:#26C6DC;
+  position:relative;display:grid;grid-template-columns:26px 50px minmax(0,1fr) auto;
+  align-items:center;gap:8px;padding:8px 8px 8px 7px;border-radius:11px;
+  border:1px solid color-mix(in srgb,var(--ac) 38%,transparent);
+  background:linear-gradient(100deg,color-mix(in srgb,var(--ac) 13%,rgba(9,20,36,.95)),rgba(8,17,31,.97) 58%);
+  transition:transform .16s,box-shadow .18s,border-color .18s;cursor:pointer;text-align:left;
+}
+.slot:hover{transform:translateX(2px);border-color:color-mix(in srgb,var(--ac) 62%,transparent)}
+.slot.sel{box-shadow:0 0 0 2px var(--cyan),0 0 22px rgba(90,230,245,.3)}
+.slot.sel .slot-ord{background:rgba(90,230,245,.22);color:#EAFDFF}
+.slot.lead{border-color:rgba(244,200,97,.55);background:linear-gradient(100deg,rgba(244,200,97,.14),rgba(9,20,36,.96) 62%)}
+.slot-ord{
+  font-family:var(--mono);font-size:14px;font-weight:900;width:26px;height:26px;border-radius:8px;
+  display:grid;place-items:center;background:rgba(4,12,22,.85);
+  border:1px solid color-mix(in srgb,var(--ac) 52%,transparent);
+  color:color-mix(in srgb,var(--ac) 88%,#fff);
+}
+.slot-art{width:50px;height:50px;flex:0 0 auto}
+.slot-art .por{width:100%;height:100%;display:block;border-radius:50%}
+.slot-tx{min-width:0}
+.slot-nm{display:flex;align-items:center;gap:5px;min-width:0}
+.slot-nm b{font-size:13px;font-weight:900;color:#F2FDFF;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slot-nm .gr{font-family:var(--mono);font-size:7.5px;font-weight:900;letter-spacing:.06em;padding:1.5px 4px;border-radius:4px;flex:0 0 auto}
+.slot-meta{display:flex;align-items:center;gap:5px;margin-top:2px;font-family:var(--mono);font-size:8.5px;font-weight:800;color:#8FB0C2;white-space:nowrap;overflow:hidden}
+.slot-meta .at{color:color-mix(in srgb,var(--ac) 90%,#fff)}
+.slot-combo{
+  margin-top:5px;display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border-radius:5px;
+  font-family:var(--mono);font-size:8.5px;font-weight:800;letter-spacing:.01em;
+  color:#A9C6D6;background:rgba(4,12,22,.7);border:1px solid rgba(120,170,200,.16);
+}
+.slot-combo.hot{color:#FFE0A0;border-color:rgba(244,200,97,.36);background:rgba(70,50,14,.5)}
+.slot-btns{display:flex;flex-direction:column;gap:3px}
+.slot-btns button{
+  width:22px;height:17px;display:grid;place-items:center;border-radius:5px;border:1px solid rgba(120,170,200,.22);
+  background:rgba(6,16,28,.8);color:#9FC3D6;font-size:8px;line-height:1;transition:.14s;
+}
+.slot-btns button:hover{background:rgba(90,230,245,.2);color:#EAFDFF;border-color:rgba(90,230,245,.5)}
+.slot-btns button:disabled{opacity:.3;cursor:default}
+.lead-tag{
+  position:absolute;top:-7px;left:30px;z-index:2;
+  font-family:var(--mono);font-size:7.5px;font-weight:900;letter-spacing:.1em;
+  color:#241706;background:linear-gradient(150deg,#FFE9AE,#F4C861);padding:2px 6px;border-radius:5px;
+  box-shadow:0 0 14px rgba(244,200,97,.55);
+}
+.deck-foot{margin-top:9px;padding-top:8px;border-top:1px dashed rgba(72,196,224,.16);font-size:9.5px;line-height:1.6;color:#7E9CB0}
+.deck-foot b{color:var(--cyan);font-weight:800}
+
+/* ---------------- synergy ---------------- */
+.syn{display:flex;flex-direction:column;gap:5px}
+.synrow{
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:7px;
+  padding:6px 8px;border-radius:8px;border:1px solid rgba(120,160,190,.13);
+  background:rgba(8,17,30,.66);transition:background .3s,border-color .3s,box-shadow .3s;
+}
+.synrow .dot{width:7px;height:7px;border-radius:50%;background:#2C3D52;transition:.3s;flex:0 0 auto}
+.synrow .txt{min-width:0}
+.synrow .nm{font-size:11px;font-weight:900;color:#B9CFDE;letter-spacing:-.01em;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.synrow .who{font-family:var(--mono);font-size:8px;font-weight:700;color:#5F7C91;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.synrow .ef{font-family:var(--mono);font-size:9px;font-weight:900;color:#7E9CB0;white-space:nowrap}
+.synrow .st{
+  display:none;font-family:var(--mono);font-size:7.5px;font-weight:900;letter-spacing:.08em;
+  color:#2A1C05;background:#FFD98A;padding:1.5px 5px;border-radius:4px;margin-left:4px;
+}
+.synrow.on{
+  border-color:rgba(255,214,130,.5);
+  background:linear-gradient(100deg,rgba(255,200,104,.15),rgba(8,17,30,.72));
+  box-shadow:0 0 20px rgba(255,196,90,.14),inset 0 0 18px rgba(255,196,90,.07);
+}
+.synrow.on .dot{background:#FFD98A;box-shadow:0 0 10px #FFC868,0 0 20px rgba(255,200,104,.55);animation:dotPulse 1.7s ease-in-out infinite}
+.synrow.on .nm{color:#FFEDC4}
+.synrow.on .ef{color:#FFD98A}
+.synrow.on .st{display:inline-block}
+@keyframes dotPulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.35);opacity:.75}}
+
+/* ---------------- element cycle ---------------- */
+.cycle{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.el{
+  display:inline-flex;align-items:center;gap:4px;padding:5px 8px;border-radius:8px;
+  font-size:11px;font-weight:900;white-space:nowrap;border:1px solid currentColor;
+}
+.el small{font-family:var(--mono);font-size:7.5px;font-weight:800;letter-spacing:.08em;opacity:.8}
+.el.fire{color:#FF9A62;background:rgba(255,110,70,.13)}
+.el.wood{color:#4BF0B4;background:rgba(40,220,150,.12)}
+.el.water{color:#69CFFF;background:rgba(60,170,255,.12)}
+.cycle .arw{font-family:var(--mono);font-size:11px;font-weight:900;color:#5F7C91}
+.cycle-note{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.cycle-note span{font-family:var(--mono);font-size:8.5px;font-weight:800;padding:3px 6px;border-radius:5px;color:#9FC3D6;background:rgba(6,16,28,.7);border:1px solid rgba(120,170,200,.16)}
+.cycle-note span b{color:var(--amber)}
+
+/* ---------------- leader + totals + start ---------------- */
+.leadbox{
+  display:flex;align-items:center;gap:9px;padding:8px;border-radius:10px;
+  border:1px solid rgba(244,200,97,.32);background:linear-gradient(100deg,rgba(244,200,97,.12),rgba(8,17,30,.55));
+}
+.leadbox .por{width:42px;height:42px;flex:0 0 auto;border-radius:50%}
+.leadbox .tx{min-width:0}
+.leadbox .cap2{font-family:var(--mono);font-size:7.5px;font-weight:900;letter-spacing:.16em;color:#C9A25A}
+.leadbox b{display:block;font-size:12px;font-weight:900;color:#FFEDC4;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.leadbox span{font-size:10px;font-weight:700;color:#C3A469;line-height:1.35}
+.totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:8px}
+.totals div{padding:6px;border-radius:8px;background:rgba(6,16,28,.7);border:1px solid rgba(120,170,200,.14)}
+.totals i{display:block;font-family:var(--mono);font-style:normal;font-size:7.5px;font-weight:800;letter-spacing:.12em;color:#6E8AA5}
+.totals b{font-family:var(--mono);font-size:12.5px;font-weight:900;color:#EAF7FF}
+.totals b.up{color:var(--emerald)}
+.startbtn{
+  width:100%;display:flex;align-items:center;justify-content:center;gap:9px;margin-top:9px;
+  padding:13px;border-radius:12px;border:1px solid rgba(90,230,245,.5);
+  background:linear-gradient(150deg,rgba(90,230,245,.3),rgba(20,120,160,.22));
+  color:#EAFDFF;font-size:14.5px;font-weight:900;letter-spacing:.01em;
+  box-shadow:0 14px 30px rgba(0,0,0,.4),0 0 26px rgba(60,220,240,.25);transition:.16s;
+}
+.startbtn span{font-family:var(--mono);font-size:9px;font-weight:800;letter-spacing:.14em;color:#9FE8F7}
+.startbtn:hover{transform:translateY(-2px);box-shadow:0 18px 36px rgba(0,0,0,.45),0 0 34px rgba(60,220,240,.42)}
+.startbtn:active{transform:translateY(0)}
+
+/* ---------------- library ---------------- */
+.libgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(142px,1fr));gap:8px}
+.libhead{grid-column:1 / -1;display:flex;align-items:center;gap:7px;margin-top:2px;padding:3px 1px 4px;border-bottom:1px solid rgba(72,196,224,.12)}
+.libhead:first-child{margin-top:0}
+.libhead b{font-size:11px;font-weight:900;letter-spacing:-.01em}
+.libhead span{font-family:var(--mono);font-size:8px;font-weight:800;letter-spacing:.14em;color:#6E8AA5}
+.libhead i{margin-left:auto;font-family:var(--mono);font-style:normal;font-size:8px;font-weight:800;color:#4E6A80;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:58%}
+.libcard{
+  --ac:#5AE6F5;--ac2:#26C6DC;
+  position:relative;display:flex;flex-direction:column;gap:5px;padding:8px;border-radius:11px;
+  border:1px solid color-mix(in srgb,var(--ac) 28%,transparent);text-align:left;
+  background:linear-gradient(165deg,color-mix(in srgb,var(--ac) 9%,rgba(10,21,38,.96)),rgba(6,14,26,.98) 68%);
+  transition:transform .16s,border-color .16s,box-shadow .16s;
+}
+.libcard:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--ac) 68%,transparent);box-shadow:0 14px 26px rgba(0,0,0,.45)}
+.libcard .lc-top{display:flex;align-items:center;gap:6px}
+.libcard .por{width:34px;height:34px;flex:0 0 auto;border-radius:50%}
+.libcard .lc-nm{min-width:0;flex:1 1 auto}
+.libcard .lc-nm b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:11.5px;font-weight:900;color:#F0FCFF;letter-spacing:-.03em;white-space:normal;overflow:hidden;line-height:1.18;word-break:normal;overflow-wrap:anywhere}
+.libcard .lc-nm span{display:block;font-family:var(--mono);font-size:7px;font-weight:800;letter-spacing:.06em;color:#6E8AA5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grade{font-family:var(--mono);font-size:7px;font-weight:900;letter-spacing:.06em;padding:1.5px 4px;border-radius:4px;border:1px solid currentColor;flex:0 0 auto}
+.grade.legend{color:#FFD98A;background:rgba(244,200,97,.14)}
+.grade.ssr{color:#C4A8FF;background:rgba(154,140,245,.14)}
+.grade.sr{color:#7FE3FF;background:rgba(90,200,255,.12)}
+.libcard .lc-chips{display:flex;gap:4px;flex-wrap:wrap}
+.lc-chips span{font-family:var(--mono);font-size:7.5px;font-weight:800;padding:1.5px 4px;border-radius:4px;background:rgba(4,12,22,.75);border:1px solid rgba(120,170,200,.15);color:#9FC3D6;white-space:nowrap}
+.lc-chips span.at{color:color-mix(in srgb,var(--ac) 90%,#fff);border-color:color-mix(in srgb,var(--ac) 36%,transparent)}
+.libcard .lc-stats{display:flex;gap:6px;font-family:var(--mono);font-size:8px;font-weight:800;color:#7E9CB0}
+.libcard .lc-stats b{color:#DDF1FB;font-weight:900}
+.libcard .lc-skill{font-size:9px;font-weight:800;color:#BBD6E6;line-height:1.35;padding-top:4px;border-top:1px dashed rgba(120,170,200,.16)}
+.libcard .lc-skill b{color:var(--gold);font-weight:900}
+.liblegend{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:9px;padding-top:8px;border-top:1px dashed rgba(72,196,224,.16);font-size:9px;font-weight:700;color:#7E9CB0}
+.liblegend .grade{margin-left:2px}
+.libtip{margin-top:8px;padding:7px 9px;border-radius:8px;border:1px dashed rgba(244,200,97,.32);background:rgba(70,50,14,.22);font-size:9.5px;font-weight:700;color:#C0A87A;line-height:1.45}
+.libtip b{color:#FFD98A;font-weight:900}
+.liblegend .lg-right{margin-left:auto;font-family:var(--mono);font-size:8px;font-weight:800;letter-spacing:.06em;color:#5F7C91}
+.libcard.indeck{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ac) 55%,transparent),0 0 18px color-mix(in srgb,var(--ac) 16%,transparent)}
+.libcard.indeck::after{
+  content:"출전";position:absolute;right:6px;top:6px;font-family:var(--mono);
+  font-size:7px;font-weight:900;letter-spacing:.1em;color:#04140E;background:var(--emerald);
+  padding:1.5px 5px;border-radius:4px;
+}
+
+/* ============================================================
+   BATTLE
+   ============================================================ */
+#scBattle.on{display:flex;flex-direction:column;overflow:hidden;padding:12px}
+.battle-wrap{display:flex;flex-direction:column;gap:10px;flex:1 1 auto;min-height:0;max-width:1000px;width:100%;margin:0 auto}
+.rules{display:flex;flex-direction:column;gap:5px}
+.rule{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:8px;align-items:center;padding:5px 7px;border-radius:8px;background:rgba(6,16,28,.62);border:1px solid rgba(120,170,200,.12)}
+.rule b{font-family:var(--mono);font-size:10.5px;font-weight:900;color:#04121C;background:linear-gradient(150deg,#8CF6FF,#33C3DF);border-radius:5px;display:grid;place-items:center;height:18px}
+.rule.hot b{background:linear-gradient(150deg,#FFE9AE,#F4C861)}
+.rule strong{display:block;font-size:10.5px;font-weight:900;color:#DDF1FB;line-height:1.25}
+.rule span{display:block;font-size:9px;color:#7E9CB0;font-weight:700;line-height:1.3}
+.rule em{font-family:var(--mono);font-style:normal;font-size:7.5px;font-weight:900;letter-spacing:.08em;color:#FFD98A;white-space:nowrap}
+.battle-top{
+  flex:0 0 auto;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;
+  padding:7px 10px;border-radius:11px;border:1px solid var(--line);
+  background:linear-gradient(180deg,rgba(12,26,46,.92),rgba(7,16,30,.9));
+}
+.roundbox{display:flex;align-items:baseline;gap:4px}
+.roundbox .cap{font-family:var(--mono);font-size:8px;font-weight:900;letter-spacing:.18em;color:var(--cyan2)}
+.roundbox b{font-family:var(--mono);font-size:19px;font-weight:900;color:#EAFDFF;line-height:1}
+.roundbox .rsep{font-family:var(--mono);font-size:11px;color:#4E6A80}
+.roundbox .rmax{font-family:var(--mono);font-size:11px;font-weight:800;color:#6E8AA5}
+.logline{
+  font-size:11.5px;font-weight:800;color:#BBD6E6;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  padding-left:10px;border-left:1px solid rgba(72,196,224,.18);
+}
+.logline b{color:var(--cyan);font-weight:900}
+.logline em{font-style:normal;color:var(--amber);font-weight:900}
+.logline s{text-decoration:none;color:var(--rose);font-weight:900}
+.bt-side{display:flex;align-items:center;gap:6px}
+.bt-side .cap{font-family:var(--mono);font-size:7.5px;font-weight:900;letter-spacing:.14em;color:#6E8AA5}
+.hpstack{width:74px;height:6px;border-radius:4px;background:rgba(255,255,255,.09);overflow:hidden}
+.hpstack i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#44E8F5,#2FA8E8);box-shadow:0 0 12px rgba(70,220,245,.5);transition:width .45s cubic-bezier(.2,.8,.2,1)}
+.bt-side b{font-family:var(--mono);font-size:10px;font-weight:900;color:#9FC3D6;min-width:42px;text-align:right}
+
+.arena{flex:1 1 auto;min-height:0;width:100%;align-self:center;max-height:700px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;padding:2px 0 4px}
+.teamlabel{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:8.5px;font-weight:800;letter-spacing:.04em;color:#7E9CB0;padding:0 2px;white-space:nowrap;overflow:hidden}
+.teamlabel span{font-size:7.5px;font-weight:900;letter-spacing:.16em;padding:2px 5px;border-radius:4px;background:rgba(6,16,28,.8);border:1px solid rgba(120,170,200,.18);color:#9FC3D6}
+.teamlabel.foe span{color:#FFC3D2;border-color:rgba(255,124,158,.35);background:rgba(40,10,20,.6)}
+.teamlabel em{font-style:normal;color:#DDF1FB;font-weight:900}
+.teamlabel b{margin-left:auto;color:#FFD98A;font-weight:900}
+.toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,14px);z-index:140;padding:9px 14px;border-radius:10px;font-size:11.5px;font-weight:800;color:#EAFDFF;background:rgba(10,26,44,.97);border:1px solid rgba(90,230,245,.45);box-shadow:0 12px 28px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .22s,transform .22s;max-width:88vw;text-align:center}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.teamrow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;min-width:0}
+@media(min-width:900px){.teamrow{gap:10px}}
+
+.bcard{
+  --ac:#5AE6F5;--ac2:#26C6DC;
+  position:relative;display:flex;flex-direction:column;gap:5px;padding:7px;border-radius:12px;min-width:0;
+  background:
+    radial-gradient(90% 60% at 50% 30%,color-mix(in srgb,var(--ac) 17%,transparent),transparent 72%),
+    linear-gradient(170deg,color-mix(in srgb,var(--ac) 8%,rgba(9,20,38,.97)),rgba(5,11,22,.99) 68%);
+  border:1.4px solid color-mix(in srgb,var(--ac) 46%,transparent);
+  box-shadow:0 12px 26px rgba(0,0,0,.42),inset 0 0 24px color-mix(in srgb,var(--ac) 8%,transparent);
+  transition:transform .18s,box-shadow .18s,border-color .18s,filter .3s;
+}
+.bcard.foe{
+  background:
+    radial-gradient(90% 60% at 50% 30%,rgba(255,110,150,.16),transparent 72%),
+    linear-gradient(170deg,rgba(46,14,28,.95),rgba(14,6,14,.99) 68%);
+  border-color:rgba(255,124,158,.42);
+}
+.bcard.acting{
+  border-color:var(--ac);
+  box-shadow:0 0 0 1px var(--ac),0 0 34px color-mix(in srgb,var(--ac) 55%,transparent),inset 0 0 30px color-mix(in srgb,var(--ac) 16%,transparent);
+  z-index:3;
+}
+.bcard.leader::before{
+  content:"👑";position:absolute;top:-8px;left:-4px;font-size:12px;
+  filter:drop-shadow(0 0 6px rgba(244,200,97,.9));z-index:4;
+}
+.bcard.dead{filter:grayscale(.92) brightness(.52);opacity:.6;transform:scale(.96)}
+.bcard.dead .bc-art::after{content:"전투불능";position:absolute;inset:0;display:grid;place-items:center;font-family:var(--mono);font-size:9px;font-weight:900;letter-spacing:.1em;color:#FF9FB8;background:rgba(4,8,14,.55);border-radius:8px}
+.bc-head{display:flex;align-items:center;gap:4px;min-width:0}
+.bc-ord{
+  font-family:var(--mono);font-size:9px;font-weight:900;width:15px;height:15px;border-radius:4px;
+  display:grid;place-items:center;flex:0 0 auto;color:#04121C;background:color-mix(in srgb,var(--ac) 82%,#fff);
+}
+.bc-attr{font-size:9px;line-height:1;flex:0 0 auto}
+.bc-nm{font-size:11.5px;font-weight:900;color:#F2FDFF;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.bc-st{margin-left:auto;font-family:var(--mono);font-size:9px;font-weight:900;color:#FFE0A0;flex:0 0 auto}
+.bc-art{position:relative;display:grid;place-items:center;min-height:0}
+.bc-art .por{width:100%;max-width:142px;aspect-ratio:1;display:block;border-radius:50%}
+.bc-bars{display:flex;flex-direction:column;gap:3px}
+.hpline{position:relative;height:12px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden;border:1px solid rgba(120,170,200,.16)}
+.hpfill{position:absolute;inset:0;width:100%;background:linear-gradient(90deg,#44E8F5,#2FA8E8);transition:width .4s cubic-bezier(.2,.8,.2,1)}
+.foe .hpfill{background:linear-gradient(90deg,#FF7C9E,#E24D72)}
+.hpline.low .hpfill{background:linear-gradient(90deg,#FFB05C,#FF5A5A);animation:lowhp 1s ease-in-out infinite}
+@keyframes lowhp{0%,100%{filter:brightness(1)}50%{filter:brightness(1.45)}}
+.hptx{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--mono);font-size:8px;font-weight:900;color:#04121C;text-shadow:0 0 4px rgba(255,255,255,.35);letter-spacing:.02em}
+.gapline{height:4px;border-radius:3px;background:rgba(255,255,255,.07);overflow:hidden}
+.gfill{display:block;height:100%;width:0;background:linear-gradient(90deg,#FFD98A,#FF9A4C);box-shadow:0 0 8px rgba(255,190,90,.6);transition:width .35s ease}
+.bc-foot{display:flex;align-items:center;gap:4px;font-family:var(--mono);font-size:7.5px;font-weight:800;color:#8FB0C2;white-space:nowrap;overflow:hidden}
+.bc-foot .role{padding:1px 4px;border-radius:3px;background:rgba(4,12,22,.7);border:1px solid rgba(120,170,200,.16);color:color-mix(in srgb,var(--ac) 88%,#fff);flex:0 0 auto}
+.bc-foot .skname{overflow:hidden;text-overflow:ellipsis;min-width:0;color:#A9C6D6}
+.bc-buffs{position:absolute;left:2px;top:2px;display:flex;flex-direction:column;gap:2px;z-index:3}
+.bc-buffs span{font-family:var(--mono);font-size:6.5px;font-weight:900;letter-spacing:.02em;padding:1px 3px;border-radius:3px;background:rgba(4,12,22,.82);border:1px solid rgba(120,200,230,.3);color:#8FE6FF;white-space:nowrap}
+.bc-buffs span.up{color:#8BFFD0;border-color:rgba(62,240,174,.4)}
+.bc-buffs span.down{color:#FFB0C4;border-color:rgba(255,124,158,.4)}
+.bc-buffs span.shield{color:#FFE0A0;border-color:rgba(255,200,104,.45)}
+.bc-art .shieldfx{position:absolute;inset:-2px;border-radius:50%;border:1.5px dashed rgba(255,214,130,.6);box-shadow:0 0 18px rgba(255,200,104,.35) inset;animation:spin 7s linear infinite;pointer-events:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.bc-art .por{position:relative;z-index:1}
+
+/* dash + hit */
+.bcard.dash-mine{animation:dashMine calc(.36s * var(--sp)) cubic-bezier(.3,.9,.3,1.15)}
+.bcard.dash-foe{animation:dashFoe calc(.36s * var(--sp)) cubic-bezier(.3,.9,.3,1.15)}
+@keyframes dashMine{0%{transform:none}32%{transform:translate(16px,-6px) scale(1.055)}60%{transform:translate(9px,-2px) scale(1.02)}100%{transform:none}}
+@keyframes dashFoe{0%{transform:none}32%{transform:translate(-16px,6px) scale(1.055)}60%{transform:translate(-9px,2px) scale(1.02)}100%{transform:none}}
+.bcard.hit{animation:hitShake calc(.34s * var(--sp)) ease-out}
+@keyframes hitShake{0%,100%{transform:translate(0,0)}18%{transform:translate(-6px,2px) rotate(-1.2deg)}38%{transform:translate(5px,-2px) rotate(1deg)}58%{transform:translate(-4px,1px)}76%{transform:translate(3px,0)}}
+
+.dmg{
+  position:absolute;left:50%;top:26%;transform:translateX(-50%);z-index:8;pointer-events:none;
+  font-family:var(--mono);font-size:19px;font-weight:900;letter-spacing:-.02em;color:#FFE7EF;
+  text-shadow:0 0 10px rgba(255,90,120,.95),0 2px 3px rgba(0,0,0,.75);
+  white-space:nowrap;animation:dmgFloat calc(1s * var(--sp)) cubic-bezier(.2,.8,.3,1) forwards;
+}
+.dmg.crit{font-size:24px;color:#FFE7A8;text-shadow:0 0 14px rgba(255,190,70,1),0 2px 3px rgba(0,0,0,.8)}
+.dmg.weak{color:#B6F4FF;text-shadow:0 0 12px rgba(90,230,245,1),0 2px 3px rgba(0,0,0,.8)}
+.dmg.heal{color:#9BFFD2;text-shadow:0 0 12px rgba(62,240,174,.95),0 2px 3px rgba(0,0,0,.8)}
+.dmg small{display:block;font-size:7.5px;font-weight:900;letter-spacing:.14em;text-align:center;opacity:.9}
+@keyframes dmgFloat{
+  0%{opacity:0;transform:translate(-50%,10px) scale(.7)}
+  18%{opacity:1;transform:translate(-50%,-4px) scale(1.08)}
+  55%{opacity:1;transform:translate(-50%,-24px) scale(1)}
+  100%{opacity:0;transform:translate(-50%,-52px) scale(.96)}
+}
+
+/* mid strip / ladder */
+.midrow{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:4px;min-height:34px;flex:1 1 auto;max-height:170px}
+.midline{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;max-width:100%}
+.history{display:flex;flex-direction:column;gap:2px;align-items:center;max-width:min(680px,94%);min-height:0}
+.history .h{font-family:var(--sans);font-size:10px;font-weight:700;color:#8FB0C2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.history .h b{color:#BFE8F7;font-weight:900}
+.history .h em{font-style:normal;color:var(--amber)}
+.history .h s{text-decoration:none;color:var(--rose)}
+.vsring{
+  font-family:var(--mono);font-size:10px;font-weight:900;letter-spacing:.1em;color:#9FE8F7;
+  padding:4px 9px;border-radius:7px;border:1px solid rgba(90,230,245,.4);background:rgba(10,30,48,.8);
+  box-shadow:0 0 18px rgba(90,230,245,.22);flex:0 0 auto;
+}
+.ladder{display:flex;align-items:center;gap:4px;flex-wrap:nowrap;min-width:0;overflow:hidden}
+.ld{
+  display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border-radius:6px;flex:0 0 auto;
+  font-family:var(--mono);font-size:8.5px;font-weight:900;color:#6E8AA5;
+  border:1px solid rgba(120,170,200,.16);background:rgba(6,16,28,.7);transition:.2s;
+}
+.ld b{color:#9FC3D6;font-weight:900}
+.ld.hot{color:#FFE0A0;border-color:rgba(244,200,97,.55);background:rgba(70,50,14,.6);box-shadow:0 0 14px rgba(244,200,97,.25)}
+.ld.done{color:#4E6A80;opacity:.55}
+.ld-arrow{font-family:var(--mono);font-size:9px;color:#3C5364;flex:0 0 auto}
+
+/* ============================================================
+   CUT-IN
+   ============================================================ */
+.cutin{position:fixed;inset:0;z-index:120;display:none;pointer-events:none;overflow:hidden}
+.cutin.on{display:block}
+.cutin .veil{position:absolute;inset:0;background:radial-gradient(ellipse 80% 70% at 50% 50%,rgba(2,6,12,.55),rgba(2,6,12,.84))}
+.cutin .flash{
+  position:absolute;inset:0;
+  background:radial-gradient(ellipse 70% 60% at 50% 50%,color-mix(in srgb,var(--c) 32%,transparent),transparent 72%);
+  animation:flashIn calc(.95s * var(--sp)) ease-out both;
+}
+@keyframes flashIn{0%{opacity:0}16%{opacity:1}70%{opacity:.5}100%{opacity:0}}
+.cutin .band{
+  position:absolute;left:0;width:100%;top:50%;height:clamp(200px,38vh,340px);margin-top:calc(clamp(200px,38vh,340px) / -2);
+  display:block;padding:0;
+  background:
+    linear-gradient(100deg,color-mix(in srgb,var(--c) 42%,rgba(6,12,22,.94)) 0%,rgba(6,12,22,.97) 44%,color-mix(in srgb,var(--c2) 34%,rgba(6,12,22,.96)) 100%);
+  border-top:2px solid color-mix(in srgb,var(--c) 88%,#fff);border-bottom:2px solid color-mix(in srgb,var(--c2) 85%,transparent);
+  box-shadow:0 0 90px color-mix(in srgb,var(--c) 55%,transparent),inset 0 0 110px color-mix(in srgb,var(--c) 20%,transparent);
+  animation:bandIn calc(1.15s * var(--sp)) cubic-bezier(.2,.85,.15,1) both;
+}
+.cutin .band::before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(100deg,rgba(255,255,255,.055) 0 2px,transparent 2px 9px);
+  mix-blend-mode:screen;opacity:.5;
+}
+.cutin .band::after{
+  content:"";position:absolute;top:0;bottom:0;width:46%;left:-20%;
+  background:linear-gradient(100deg,transparent,rgba(255,255,255,.28),transparent);
+  animation:sweep calc(1.05s * var(--sp)) ease-in-out both;
+}
+@keyframes sweep{0%{left:-24%;opacity:0}30%{opacity:1}100%{left:90%;opacity:0}}
+@keyframes bandIn{
+  0%{transform:translateX(-102%) skewX(-7deg);opacity:0}
+  16%{transform:translateX(0) skewX(-7deg);opacity:1}
+  72%{transform:translateX(0) skewX(-7deg);opacity:1}
+  100%{transform:translateX(102%) skewX(-7deg);opacity:0}
+}
+.cutin .band-in{position:relative;display:flex;align-items:center;justify-content:flex-start;gap:clamp(14px,3.2vw,38px);height:100%;padding:0 clamp(20px,8vw,148px)}
+.cutin .ghost{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;font-family:var(--mono);font-size:clamp(72px,15vw,240px);font-weight:900;letter-spacing:.01em;line-height:1;color:transparent;-webkit-text-stroke:1.5px color-mix(in srgb,var(--c) 75%,transparent);opacity:.1;white-space:nowrap;overflow:hidden;pointer-events:none;z-index:0}
+.cutin .cut-art{position:relative;z-index:1;width:clamp(104px,14.5vw,188px);aspect-ratio:1;flex:0 0 auto}
+.cutin .cut-art::before{content:"";position:absolute;inset:-14%;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--c) 42%,transparent),transparent 68%);z-index:-1}
+.cutin .band-corner{position:absolute;font-family:var(--mono);font-size:8px;font-weight:900;letter-spacing:.28em;color:color-mix(in srgb,var(--c) 70%,#fff);opacity:.75;white-space:nowrap;z-index:2}
+.cutin .band-corner.tl{left:clamp(14px,3vw,40px);top:14px}
+.cutin .band-corner.bl{left:clamp(14px,3vw,40px);bottom:14px;color:#8FAEC2;letter-spacing:.2em}
+.cutin .band-corner.tr{right:clamp(14px,3vw,40px);top:14px;color:#8FAEC2;letter-spacing:.2em}
+.cutin .cut-art .por{width:100%;height:100%;border-radius:50%;filter:drop-shadow(0 0 24px color-mix(in srgb,var(--c) 75%,transparent))}
+.cutin .cut-meta{position:absolute;right:clamp(18px,6vw,110px);top:50%;transform:translateY(-50%);z-index:2;display:flex;flex-direction:column;align-items:flex-end;gap:3px;text-align:right;font-family:var(--mono)}
+.cutin .cut-meta .cm-k{font-size:8.5px;font-weight:900;letter-spacing:.18em;color:color-mix(in srgb,var(--c) 88%,#fff)}
+.cutin .cut-meta b{font-size:clamp(26px,3.4vw,44px);font-weight:900;line-height:1;color:#F4FDFF;text-shadow:0 0 24px color-mix(in srgb,var(--c) 65%,transparent)}
+.cutin .cut-meta .cm-s{font-size:8.5px;font-weight:900;letter-spacing:.16em;color:#9FBECE}
+@media(max-width:900px){.cutin .cut-meta{display:none}}
+.cutin .cut-tx{position:relative;z-index:1;min-width:0;max-width:min(660px,58vw)}
+.cutin .cut-tag{
+  display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:9.5px;font-weight:900;letter-spacing:.24em;
+  color:var(--c);border:1px solid color-mix(in srgb,var(--c) 55%,transparent);border-radius:5px;padding:2px 7px;
+  background:rgba(4,10,18,.6);
+}
+.cutin .cut-name{
+  font-size:clamp(30px,5.4vw,62px);font-weight:900;letter-spacing:-.04em;line-height:1.05;color:#F7FEFF;
+  margin:6px 0 2px;text-shadow:0 0 26px color-mix(in srgb,var(--c) 60%,transparent),0 2px 4px rgba(0,0,0,.6);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.cutin .cut-skill{
+  display:inline-block;font-size:clamp(13px,1.9vw,23px);font-weight:900;letter-spacing:-.02em;color:#1A1206;
+  background:linear-gradient(100deg,color-mix(in srgb,var(--c) 92%,#fff),var(--c));padding:2px 9px;border-radius:5px;
+  box-shadow:0 0 22px color-mix(in srgb,var(--c) 55%,transparent);
+}
+.cutin .cut-en{font-family:var(--mono);font-size:8.5px;font-weight:800;letter-spacing:.2em;color:#8FAEC2;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cutin .cut-eff{font-size:clamp(10px,1.2vw,12.5px);font-weight:800;color:#D7EFFA;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cutin .spark{
+  position:absolute;left:50%;top:50%;width:5px;height:5px;border-radius:50%;
+  background:var(--c);box-shadow:0 0 10px var(--c);
+  animation:sparkOut calc(.9s * var(--sp)) ease-out forwards;
+}
+@keyframes sparkOut{
+  0%{transform:translate(-50%,-50%) scale(.4);opacity:0}
+  20%{opacity:1}
+  100%{transform:translate(calc(-50% + var(--sx)),calc(-50% + var(--sy))) scale(1.6);opacity:0}
+}
+.cutin .ring{
+  position:absolute;left:50%;top:50%;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;
+  border:2px solid var(--c);animation:ringOut calc(.85s * var(--sp)) ease-out forwards;
+}
+@keyframes ringOut{0%{transform:scale(.3);opacity:.9}100%{transform:scale(5.5);opacity:0}}
+
+/* ============================================================
+   RESULT
+   ============================================================ */
+.result{position:fixed;inset:0;z-index:130;display:none;place-items:center;padding:18px;background:rgba(3,7,14,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.result.on{display:grid}
+.result-card{
+  position:relative;width:100%;max-width:460px;padding:20px;border-radius:18px;text-align:center;
+  border:1px solid color-mix(in srgb,var(--rc,#5AE6F5) 55%,transparent);
+  background:linear-gradient(170deg,color-mix(in srgb,var(--rc,#5AE6F5) 14%,rgba(9,20,38,.98)),rgba(5,11,22,.99) 70%);
+  box-shadow:0 30px 70px rgba(0,0,0,.65),0 0 60px color-mix(in srgb,var(--rc,#5AE6F5) 26%,transparent);
+  animation:popIn calc(.45s * var(--sp)) cubic-bezier(.2,1.2,.35,1) both;
+}
+@keyframes popIn{0%{opacity:0;transform:scale(.92) translateY(10px)}100%{opacity:1;transform:none}}
+.result-card .rs-tag{font-family:var(--mono);font-size:8.5px;font-weight:900;letter-spacing:.3em;color:#8FB0C2}
+.result-card h3{margin:6px 0 2px;font-size:38px;font-weight:900;letter-spacing:-.05em;line-height:1;color:var(--rc);text-shadow:0 0 30px color-mix(in srgb,var(--rc) 55%,transparent)}
+.result-card .rs-sub{font-size:12px;font-weight:800;color:#BDD8E8;margin-bottom:12px}
+.rs-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:11px}
+.rs-stats div{padding:8px;border-radius:9px;background:rgba(4,12,22,.66);border:1px solid rgba(120,170,200,.16);text-align:left}
+.rs-stats i{display:block;font-family:var(--mono);font-style:normal;font-size:7.5px;font-weight:800;letter-spacing:.14em;color:#6E8AA5}
+.rs-stats b{font-family:var(--mono);font-size:14px;font-weight:900;color:#EAF7FF}
+.rs-syn{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin-bottom:13px}
+.rs-syn span{font-family:var(--mono);font-size:8px;font-weight:900;padding:3px 6px;border-radius:5px;color:#FFD98A;background:rgba(244,200,97,.13);border:1px solid rgba(244,200,97,.4)}
+.rs-btns{display:flex;gap:7px}
+.rs-btns button{flex:1 1 0;padding:11px;border-radius:10px;font-size:12.5px;font-weight:900;border:1px solid var(--line2);background:rgba(12,30,50,.85);color:#D7F3FF;transition:.15s}
+.rs-btns button.primary{border-color:rgba(90,230,245,.55);background:linear-gradient(150deg,rgba(90,230,245,.3),rgba(20,120,160,.22));color:#EAFDFF;box-shadow:0 0 22px rgba(60,220,240,.28)}
+.rs-btns button:hover{transform:translateY(-2px)}
+
+/* ---------------- responsive ---------------- */
+@media(max-width:899px){
+  .hdr-mid{display:none}
+  .brand-tx span{display:none}
+  .battle-top{grid-template-columns:auto minmax(0,1fr);row-gap:4px}
+  .bt-side{display:none}
+}
+@media(max-width:640px){
+  #topbar{padding:8px 11px;min-height:54px;gap:8px}
+  .brand-mark{width:32px;height:32px;font-size:10px;border-radius:9px}
+  .brand-tx b{font-size:12px}
+  .speedseg button{padding:5px 8px;font-size:10px}
+  .hdr-btn{padding:6px 9px;font-size:10.5px}
+  .screen{padding:10px 10px 22px}
+  #scBattle.on{padding:8px 8px 10px}
+  .panel{padding:10px;border-radius:12px}
+  .libgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .libcard{padding:7px}
+  .libcard .por{width:32px;height:32px}
+  .libcard .lc-skill{display:none}
+  .libcard .lc-stats{font-size:7px;gap:4px}
+  .slot{grid-template-columns:22px 44px minmax(0,1fr) auto;gap:6px;padding:7px 7px}
+  .slot-art{width:44px;height:44px}
+  .slot-ord{width:22px;height:22px;font-size:12px}
+  .slot-nm b{font-size:12px}
+  .slot-meta{font-size:7.5px}
+  .slot-combo{font-size:7.5px;padding:1.5px 5px}
+  .teamrow{gap:5px}
+  .bcard{padding:5px;border-radius:10px;gap:4px}
+  .arena{max-height:none}
+  .history .h{font-size:9px}
+  .midrow{max-height:150px}
+  .bc-nm{font-size:9.5px}
+  .bc-st{display:none}
+  .bc-ord{width:13px;height:13px;font-size:8px}
+  .bc-art .por{max-width:92px}
+  .bc-foot{display:none}
+  .hptx{font-size:6.5px}
+  .hpline{height:11px}
+  .dmg{font-size:15px;top:20%}
+  .dmg.crit{font-size:19px}
+  .cutin .band{height:clamp(170px,32vh,250px);margin-top:calc(clamp(170px,32vh,250px) / -2)}
+  .cutin .band-in{padding:0 16px;gap:12px}
+  .cutin .ghost,.cutin .band-corner.tr,.cutin .band-corner.bl{display:none}
+  .cutin .band-corner.tl{font-size:7px;top:10px;left:12px}
+  .cutin .cut-art{width:82px}
+  .cutin .cut-en{display:none}
+  .cutin .cut-eff{display:none}
+  .ladder .ld{font-size:7px;padding:2px 4px}
+  .vsring{font-size:8px;padding:3px 6px}
+  .battle-top{padding:6px 8px}
+  .roundbox b{font-size:16px}
+  .logline{font-size:10px;padding-left:8px}
+  .result-card{padding:16px}
+  .result-card h3{font-size:30px}
+  .setup-grid{gap:10px}
+  .col{gap:10px}
+}
+@media(max-width:380px){
+  .libgrid{grid-template-columns:repeat(1,minmax(0,1fr))}
+  .bc-nm{font-size:8.5px}
+}
+@media(prefers-reduced-motion:reduce){
+  .synrow.on .dot,.hpline.low .hpfill,.bc-art .shieldfx{animation:none}
+}
+</style>
+</head>
+<body data-screen="setup">
+<div id="app">
+  <header id="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">GNS</span>
+      <div class="brand-tx">
+        <b>수학자 위인 카드 배틀</b>
+        <span>MATH LEGEND ARENA · 12 HEROES</span>
+      </div>
+    </div>
+    <div class="hdr-mid">
+      <span class="chip"><i>PHASE</i><b id="phaseTx">01 덱 편성</b></span>
+      <span class="chip"><i>DECK</i><b>4 / 12</b></span>
+      <span class="chip"><i>SYNERGY</i><b class="gold" id="synCountTx">0 / 5</b></span>
+    </div>
+    <div class="hdr-right">
+      <div class="speedseg" id="speedSeg" role="group" aria-label="전투 배속">
+        <button type="button" data-sp="1" class="on" aria-pressed="true">1×</button>
+        <button type="button" data-sp="2" aria-pressed="false">2×</button>
+      </div>
+      <button type="button" id="btnBack" class="hdr-btn" hidden>덱 편성</button>
+    </div>
+  </header>
+
+  <main id="stage">
+    <!-- ================= SETUP ================= -->
+    <section id="scSetup" class="screen on" aria-label="덱 편성">
+      <div class="setup-grid">
+        <div class="col col-deck">
+          <section class="panel">
+            <div class="panel-hd">
+              <span class="cap">SECTION 01</span>
+              <h2>내 덱 · 공격 순서</h2>
+              <span class="hint">카드 2장 클릭 = 자리 교체</span>
+            </div>
+            <div class="deck" id="deckList"></div>
+            <div class="deck-foot">
+              <b>1번이 리더</b>가 되어 팀 전체에 리더 버프가 걸립니다. · <b>1→4번</b> 순서대로 공격하며 3·4번은 콤보·피니시 배율이 붙습니다.
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-hd">
+              <span class="cap">BATTLE RULES</span>
+              <h2>순서가 곧 전략</h2>
+              <span class="hint">타이밍 터치 없음</span>
+            </div>
+            <div class="rules">
+              <div class="rule"><b>1</b><div><strong>선타 · 방깎</strong><span>가장 먼저 때리고 대상 방어 −20%</span></div><em>LEADER</em></div>
+              <div class="rule"><b>2</b><div><strong>속성 약점 노림</strong><span>상성이 유리하면 추가 ×1.15</span></div><em>×1.0</em></div>
+              <div class="rule hot"><b>3</b><div><strong>콤보</strong><span>2연타 뒤 세 번째 공격</span></div><em>×1.3</em></div>
+              <div class="rule hot"><b>4</b><div><strong>피니시</strong><span>마지막 한 방으로 마무리</span></div><em>×1.6</em></div>
+            </div>
+          </section>
+        </div>
+
+        <div class="col col-mid">
+          <section class="panel">
+            <div class="panel-hd">
+              <span class="cap">LINK</span>
+              <h2>인연 시너지</h2>
+              <span class="hint" id="synHint">0 / 5 발동</span>
+            </div>
+            <div class="syn" id="synList"></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-hd">
+              <span class="cap">ELEMENT</span>
+              <h2>3속성 상성</h2>
+              <span class="hint">유리 ×1.5 · 불리 ×0.7</span>
+            </div>
+            <div class="cycle" id="cycleDiagram">
+              <span class="el fire">🔥 연산 <small>맹장</small></span>
+              <span class="arw">▶</span>
+              <span class="el wood">🌿 도형 <small>책사</small></span>
+              <span class="arw">▶</span>
+              <span class="el water">💧 응용 <small>수성</small></span>
+              <span class="arw">↻</span>
+            </div>
+            <div class="cycle-note">
+              <span>연산 ▶ 도형 <b>×1.5</b></span>
+              <span>도형 ▶ 응용 <b>×1.5</b></span>
+              <span>응용 ▶ 연산 <b>×1.5</b></span>
+              <span>역상성 <b>×0.7</b></span>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-hd">
+              <span class="cap">STRATEGY</span>
+              <h2>리더 · 팀 전력</h2>
+            </div>
+            <div class="leadbox" id="leadBox"></div>
+            <div class="totals" id="totalsBox"></div>
+            <button type="button" class="startbtn" id="btnStart">전투 시작 <span>ENTER ARENA ▸</span></button>
+          </section>
+        </div>
+
+        <div class="col col-lib">
+          <section class="panel">
+            <div class="panel-hd">
+              <span class="cap">ARCHIVE</span>
+              <h2>위인 도감 · 12종</h2>
+              <span class="hint">카드를 눌러 선택한 자리에 배치</span>
+            </div>
+            <div class="libgrid" id="libGrid"></div>
+            <div class="liblegend">
+              <span class="grade legend">LEGEND</span> 전설
+              <span class="grade ssr">SSR</span> 영웅
+              <span class="grade sr">SR</span> 정예
+              <span class="lg-right">3속성 × 4명 · 인연 시너지 5종</span>
+            </div>
+            <div class="libtip">TIP · <b>피타고라스 + 유클리드</b>를 함께 넣으면 「기하학의 정석」이 점등 — 팀 공격력 +25%</div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= BATTLE ================= -->
+    <section id="scBattle" class="screen" aria-label="전투">
+      <div class="battle-wrap">
+        <div class="battle-top">
+          <div class="roundbox">
+            <span class="cap">ROUND</span><b id="roundNo">1</b><span class="rsep">/</span><span class="rmax">14</span>
+          </div>
+          <div class="logline" id="log">전투 개시</div>
+          <div class="bt-side">
+            <span class="cap">MY HP</span>
+            <div class="hpstack"><i id="myHpBar"></i></div>
+            <b id="myHpTx">0</b>
+          </div>
+        </div>
+
+        <div class="arena">
+          <div class="teamlabel foe"><span>ENEMY</span> 무한의 군단 · 아카데미아 <b>인연 1</b></div>
+          <div class="teamrow foe" id="foeRow"></div>
+          <div class="midrow">
+            <div class="history" id="logHist" aria-hidden="true"></div>
+            <div class="midline">
+              <div class="vsring">VS</div>
+              <div class="ladder" id="ladder"></div>
+            </div>
+          </div>
+          <div class="teamrow mine" id="myRow"></div>
+          <div class="teamlabel mine"><span>MY DECK</span> 지엔에스 원정대 · 리더 <em id="myLeadTx">—</em></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="cutin" class="cutin" aria-hidden="true"></div>
+<div id="result" class="result" aria-hidden="true"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script>
+/* ============================================================
+   GNS · MATH LEGEND ARENA — battle prototype logic
+   ============================================================ */
+(function(){
+'use strict';
+
+/* ---------------- element table ---------------- */
+const ATTR = {
+  fire : {key:'fire',  ko:'연산', role:'맹장', icon:'🔥', color:'#FF8A4C', color2:'#FF4E5B', beats:'wood' },
+  wood : {key:'wood',  ko:'도형', role:'책사', icon:'🌿', color:'#3EF0AE', color2:'#14B983', beats:'water'},
+  water: {key:'water', ko:'응용', role:'수성', icon:'💧', color:'#5AC8FF', color2:'#3570FF', beats:'fire' }
+};
+const ATTR_ORDER = ['fire','wood','water'];
+
+/* ---------------- emblems (SVG symbols) ---------------- */
+const EMBLEM = {
+  gauss: c => `<path d="M12 76h76" stroke-width="1.1"/>
+    <path d="M16 76c13.5 0 10.5-46 34-46s20.5 46 34 46" stroke-width="1.9"/>
+    <path d="M50 24v54" stroke-width=".9" stroke-dasharray="3 4" opacity=".85"/>
+    <path d="M21 68h9M70 68h9" stroke-width="1.2"/>`,
+  euler: c => `<path d="M12 74c9-13 21-13 30 0"/><path d="M28 74c9-13 21-13 30 0"/><path d="M44 74c9-13 21-13 30 0"/>
+    <circle cx="12" cy="74" r="3" fill="${c}" stroke="none"/><circle cx="44" cy="74" r="3" fill="${c}" stroke="none"/><circle cx="76" cy="74" r="3" fill="${c}" stroke="none"/>
+    <path d="M20 26h30v18M50 26v18" stroke-width="1.1" stroke-dasharray="2 3"/>`,
+  fermat: c => `<path d="M50 52c0-5.5 7.6-5.5 7.6 0 0 7-9 12-16 12-10 0-17-8-17-17 0-12 10-21 23-21 15 0 26 11 26 25" stroke-width="1.7"/>`,
+  riemann: c => `<circle cx="50" cy="50" r="29"/>
+    <ellipse cx="50" cy="50" rx="29" ry="10.5"/><ellipse cx="50" cy="50" rx="11.5" ry="29"/>
+    <path d="M50 21v58M21 50h58" stroke-width="1" stroke-dasharray="2 4"/>`,
+  pythagoras: c => `<path d="M26 76V31l46 45z" stroke-width="1.6"/>
+    <path d="M50 21l17 52.5-44.6-32.5h55.2l-44.6 32.5z" stroke-width="1.2" opacity=".8"/>`,
+  euclid: c => `<circle cx="50" cy="50" r="29"/>
+    <path d="M50 21l27.6 20-10.5 32.5H32.9L22.4 41z"/>
+    <path d="M50 50L50 21M50 50l27.6 20M50 50l-10.5 32.5M50 50l-27.6-9M50 50l10.5-9" stroke-width=".9" opacity=".75"/>`,
+  descartes: c => `<path d="M13 50h74M50 13v74" stroke-width="1.3"/>
+    <path d="M19 70c13 0 15-33 27-33s12 21 21 21 8-9 14-9" stroke-width="1.6"/>
+    <path d="M46 46h8v8h-8z" stroke-width="1" opacity=".8"/>
+    <path d="M13 46l4 4-4 4M46 13l4 4 4-4" stroke-width="1"/>`,
+  archimedes: c => `<circle cx="50" cy="52" r="17"/>
+    <path d="M33 52h34M31 26v52M69 26v52M24 26h52M24 78h52" stroke-width="1.1" opacity=".85"/>
+    <path d="M9 84l82-24" stroke-width="1.7"/>
+    <path d="M43 89h14l-7-11z" fill="${c}" stroke="none"/>`,
+  newton: c => `<path d="M47 26L27 65h40z" stroke-width="1.6"/>
+    <path d="M8 40h19M70 45h21M72 57h19" stroke-width="1.3"/>
+    <circle cx="82" cy="23" r="6"/><path d="M82 16v-4" stroke-width="1.2"/>`,
+  pascal: c => {
+    const rows = [[30,[50]],[39,[45,55]],[48,[40,50,60]],[57,[35,45,55,65]],[66,[30,40,50,60,70]]];
+    return rows.map(r=>r[1].map(x=>`<circle cx="${x}" cy="${r[0]}" r="2.3" fill="${c}" stroke="none"/>`).join('')).join('') +
+      `<path d="M50 22v56" stroke-width=".7" opacity=".35" stroke-dasharray="2 4"/>`;
+  },
+  einstein: c => `<ellipse cx="50" cy="50" rx="31" ry="12"/><ellipse cx="50" cy="50" rx="31" ry="12" transform="rotate(60 50 50)"/><ellipse cx="50" cy="50" rx="31" ry="12" transform="rotate(-60 50 50)"/>
+    <circle cx="50" cy="50" r="3.6" fill="${c}" stroke="none"/>`,
+  ada: c => `<circle cx="37" cy="61" r="13"/><circle cx="37" cy="61" r="5"/>
+    <path d="M37 44v-5M37 82v-5M20 61h-5M59 61h-5M49 49l3.6-3.6M25 73l-3.6 3.6M25.4 49.4L21.8 46M49.4 72.6l3.6 3.6" stroke-width="1.4"/>
+    <rect x="56" y="23" width="32" height="20" rx="3"/><path d="M60 30h8M60 36h15" stroke-width="1.2"/>`
+};
+
+/* ---------------- silhouettes ---------------- */
+function bust(look){
+  const L = look || {};
+  let hair = '';
+  if(L.hair === 'short') hair = `<path d="M35.5 44c-1-13 6-20 14.5-20s15.5 7 14.5 20c-1.8-8.5-7-12.5-14.5-12.5s-12.7 4-14.5 12.5z"/>`;
+  if(L.hair === 'curl') hair = `<path d="M35 45c-2-14 6-22 15-22s17 8 15 22c-2.2-9-7-13-15-13s-12.8 4-15 13z"/><circle cx="34.6" cy="49" r="6.2"/><circle cx="65.4" cy="49" r="6.2"/><circle cx="35.4" cy="60" r="4.6"/><circle cx="64.6" cy="60" r="4.6"/>`;
+  if(L.hair === 'long') hair = `<path d="M34 44c0-12 7-19 16-19s16 7 16 19v27c0 4.5-3.4 6.4-6.4 5.2 2-9.5 0-16.5-2-21-2.2 6-6 9-7.6 9s-5.4-3-7.6-9c-2 4.5-4 11.5-2 21-3 1.2-6.4-.7-6.4-5.2z"/>`;
+  if(L.hair === 'messy') hair = `<path d="M34 43c-1-13 7-19 16-19 10 0 17 6 16 19-3-6-5-4-8-8-2 4-6 3-9 6-3-4-7-2-9 2-2-2-4-2-6 0z"/><path d="M35 34l-5-8 7 2 1-7 5 7"/><path d="M62 30l4-8 1 8 6-2-4 8"/>`;
+  if(L.hair === 'bald') hair = `<path d="M36.5 41c1.2-9.5 6-14 13.5-14s12.3 4.5 13.5 14c-3-5.5-7.2-8-13.5-8s-10.5 2.5-13.5 8z" opacity=".95"/>`;
+  if(L.hair === 'desk') hair = `<path d="M35 45c-1-13 6-20 15-20s16 7 15 20c-2.2-8-6.4-12-15-12s-12.8 4-15 12z"/><path d="M35.5 46c-2.4 8-1.6 16 1 21.5-3.4-2-5.6-8-5.6-14 0-3.4.8-6 2-8.5z"/><path d="M64.5 46c2.4 8 1.6 16-1 21.5 3.4-2 5.6-8 5.6-14 0-3.4-.8-6-2-8.5z"/>`;
+  if(L.hair === 'ada') hair = `<path d="M33 45c-1-14 7-22 17-22s18 8 17 22v15c0 6.5-2.4 9.6-5.6 10.6 1.2-10.5-1-18.6-3-22.8-3 5.2-6 7.2-8.4 7.2s-5.4-2-8.4-7.2c-2 4.2-4.2 12.3-3 22.8-3.2-1-5.6-4.1-5.6-10.6z"/>`;
+  const beard = L.beard ? `<path d="M40.5 51c.5 10 4.4 16.5 9.5 16.5S59 61 59.5 51c-3 4.2-5.8 5.6-9.5 5.6s-6.5-1.4-9.5-5.6z"/>` : '';
+  const stache = L.stache ? `<path d="M42.5 53.5c2.4-2 4.6-2 7.5-1.1 2.9-.9 5.1-.9 7.5 1.1-2.6 1.4-5 1.6-7.5 1.6s-4.9-.2-7.5-1.6z"/>` : '';
+  return `<path d="M13 100c1.6-19.5 14.5-30.5 37-30.5S85.4 80.5 87 100z"/>
+    <path d="M43.5 55h13v12h-13z"/>
+    <ellipse cx="50" cy="45" rx="14.2" ry="16.6"/>
+    ${hair}${beard}${stache}`;
+}
+
+let uidSeq = 0;
+function portrait(h){
+  const a = ATTR[h.attr];
+  const uid = 'p' + (++uidSeq);
+  const em = (EMBLEM[h.id] || (()=>''))(a.color);
+  return `<svg class="por" viewBox="0 0 100 100" role="img" aria-label="${h.name} 초상">
+    <defs>
+      <radialGradient id="g-${uid}" cx="50%" cy="38%" r="64%">
+        <stop offset="0" stop-color="${a.color}" stop-opacity=".46"/>
+        <stop offset=".62" stop-color="${a.color}" stop-opacity=".10"/>
+        <stop offset="1" stop-color="${a.color}" stop-opacity="0"/>
+      </radialGradient>
+      <clipPath id="c-${uid}"><circle cx="50" cy="50" r="47"/></clipPath>
+    </defs>
+    <circle cx="50" cy="50" r="47" fill="#040C18"/>
+    <circle cx="50" cy="50" r="47" fill="url(#g-${uid})"/>
+    <g clip-path="url(#c-${uid})">
+      <g opacity=".38" fill="none" stroke="${a.color}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${em}</g>
+      <g fill="#0A2036" stroke="${a.color}" stroke-opacity=".95" stroke-width="1.4" stroke-linejoin="round">${bust(h.look)}</g>
+      <rect x="0" y="66" width="100" height="34" fill="url(#g-${uid})" opacity=".5"/>
+    </g>
+    <circle cx="50" cy="50" r="46.5" fill="none" stroke="${a.color}" stroke-opacity=".55" stroke-width="1.6"/>
+    <circle cx="50" cy="50" r="41.5" fill="none" stroke="${a.color}" stroke-opacity=".16" stroke-width=".8" stroke-dasharray="2 4"/>
+    ${h.glyph ? `<g><rect x="66" y="71" width="30" height="16" rx="4" fill="#04101C" stroke="${a.color}" stroke-opacity=".5"/><text x="81" y="83" text-anchor="middle" font-family="ui-monospace,monospace" font-size="8.5" font-weight="700" fill="${a.color}">${h.glyph}</text></g>` : ''}
+  </svg>`;
+}
+
+/* ---------------- 12 heroes ---------------- */
+const HEROES = [
+  /* ---- 🔥 연산 · 맹장 ---- */
+  { id:'gauss', name:'가우스', en:'C. F. GAUSS', life:'1777–1855', field:'정수론 · 정규분포',
+    attr:'fire', role:'폭딜', grade:'LEGEND', atk:272, def:76, hp:1480, crit:.18, look:{hair:'short'}, glyph:'Σ',
+    skill:{name:'등차수열 一撃', kind:'burst', mult:2.3, ignoreDef:.25, desc:'적 1명에게 공격력 230% 폭딜 · 방어 25% 무시'},
+    leader:{name:'수열의 지배자', desc:'팀 공격력 +12%', mods:{atk:.12}} },
+
+  { id:'euler', name:'오일러', en:'L. EULER', life:'1707–1783', field:'해석학 · 그래프 이론',
+    attr:'fire', role:'연쇄', grade:'SSR', atk:238, def:84, hp:1620, crit:.12, look:{hair:'curl'}, glyph:'e^iπ',
+    skill:{name:'쾨니히스베르크 다리', kind:'chain', mult:1.45, chain:.62, desc:'한 붓 그리기로 이어지듯 적 3명에게 145% 연쇄 피해'},
+    leader:{name:'오일러의 표기법', desc:'팀 스킬 게이지 시작 +25', mods:{startGauge:25}} },
+
+  { id:'fermat', name:'페르마', en:'P. DE FERMAT', life:'1601–1665', field:'정수론 · 확률',
+    attr:'fire', role:'폭딜', grade:'SR', atk:258, def:72, hp:1420, crit:.22, look:{hair:'desk'}, glyph:'aⁿ+bⁿ',
+    skill:{name:'최후의 정리', kind:'burst', mult:2.0, ignoreDef:.35, desc:'350년을 버틴 난제의 한 방 · 200% 폭딜에 방어 35% 무시'},
+    leader:{name:'여백의 미', desc:'팀 치명타 +10%', mods:{crit:.10}} },
+
+  { id:'riemann', name:'리만', en:'B. RIEMANN', life:'1826–1866', field:'해석학 · 리만 기하',
+    attr:'fire', role:'약화', grade:'SR', atk:218, def:90, hp:1700, crit:.10, look:{hair:'curl',beard:true}, glyph:'ζ(s)',
+    skill:{name:'리만 가설', kind:'weaken', mult:.95, debuff:{atk:-.25}, turns:2, all:true, desc:'풀리지 않는 난제로 적 전체 공격력 −25% (2라운드) + 95% 피해'},
+    leader:{name:'곡면의 시야', desc:'팀 방어력 +12%', mods:{def:.12}} },
+
+  /* ---- 🌿 도형 · 책사 ---- */
+  { id:'pythagoras', name:'피타고라스', en:'PYTHAGORAS', life:'BC 570–495', field:'기하학 · 수의 조화',
+    attr:'wood', role:'리더 · 밸런스', grade:'LEGEND', atk:246, def:98, hp:1760, crit:.12, look:{hair:'long',beard:true}, glyph:'√2',
+    skill:{name:'황금비의 균형', kind:'buff', mult:.9, team:{atk:.18}, healAll:.10, turns:2, desc:'아군 전체 공격력 +18% (2R) · 아군 HP 10% 회복'},
+    leader:{name:'수와 조화', desc:'팀 공격력 +10% · 방어력 +10%', mods:{atk:.10, def:.10}} },
+
+  { id:'euclid', name:'유클리드', en:'EUCLID', life:'BC 300', field:'기하학 원론',
+    attr:'wood', role:'방어', grade:'SSR', atk:206, def:128, hp:1980, crit:.08, look:{hair:'long',beard:true}, glyph:'∠',
+    skill:{name:'원론 5공준', kind:'guard', mult:.7, shield:.18, reduce:.35, turns:1, desc:'아군 전체에 최대 HP 18% 보호막 · 받는 피해 −35% (1R)'},
+    leader:{name:'기하학의 뼈대', desc:'팀 방어력 +18%', mods:{def:.18}} },
+
+  { id:'descartes', name:'데카르트', en:'R. DESCARTES', life:'1596–1650', field:'좌표기하 · 철학',
+    attr:'wood', role:'약화', grade:'SR', atk:226, def:94, hp:1660, crit:.12, look:{hair:'desk'}, glyph:'x·y',
+    skill:{name:'좌표의 족쇄', kind:'weaken', mult:.9, debuff:{atk:-.30,def:-.25}, turns:2, all:false, desc:'적 1명 공격력 −30% · 방어력 −25% (2R) + 90% 피해'},
+    leader:{name:'나는 생각한다', desc:'팀 스킬 피해 +10%', mods:{skillDmg:.10}} },
+
+  { id:'archimedes', name:'아르키메데스', en:'ARCHIMEDES', life:'BC 287–212', field:'기하 · 역학',
+    attr:'wood', role:'연쇄', grade:'SSR', atk:242, def:100, hp:1760, crit:.10, look:{hair:'bald',beard:true}, glyph:'π',
+    skill:{name:'지렛대의 반격', kind:'chain', mult:1.55, chain:.55, desc:'지렛대로 튕기듯 적 3명에게 155% 연쇄 피해'},
+    leader:{name:'부력의 원리', desc:'팀 최대 HP +12%', mods:{hp:.12}} },
+
+  /* ---- 💧 응용 · 수성 ---- */
+  { id:'newton', name:'뉴턴', en:'I. NEWTON', life:'1643–1727', field:'역학 · 미적분',
+    attr:'water', role:'폭딜', grade:'LEGEND', atk:284, def:74, hp:1500, crit:.20, look:{hair:'curl'}, glyph:'F=ma',
+    skill:{name:'프린키피아 강타', kind:'burst', mult:2.6, ignoreDef:.20, desc:'만유인력으로 끌어당겨 적 1명에게 260% 폭딜 · 방어 20% 무시'},
+    leader:{name:'만유인력', desc:'팀 공격력 +13%', mods:{atk:.13}} },
+
+  { id:'pascal', name:'파스칼', en:'B. PASCAL', life:'1623–1662', field:'확률 · 유체압',
+    attr:'water', role:'지원 · 회복', grade:'SSR', atk:208, def:92, hp:1820, crit:.08, look:{hair:'long'}, glyph:'C(n,k)',
+    skill:{name:'파스칼의 기도', kind:'heal', mult:.6, heal:.30, regen:.08, turns:2, desc:'가장 위험한 아군 HP 30% 회복 · 2라운드 재생'},
+    leader:{name:'확률의 은총', desc:'팀 최대 HP +14% · 회복 +10%', mods:{hp:.14, heal:.10}} },
+
+  { id:'einstein', name:'아인슈타인', en:'A. EINSTEIN', life:'1879–1955', field:'상대성이론',
+    attr:'water', role:'연쇄', grade:'LEGEND', atk:262, def:82, hp:1600, crit:.14, look:{hair:'messy',stache:true}, glyph:'E=mc²',
+    skill:{name:'상대성 폭풍', kind:'chain', mult:1.60, chain:.60, desc:'시공을 휘어 적 3명에게 160% 연쇄 피해'},
+    leader:{name:'시공의 법칙', desc:'팀 치명타 +12%', mods:{crit:.12}} },
+
+  { id:'ada', name:'에이다 러브레이스', en:'A. LOVELACE', life:'1815–1852', field:'프로그래밍 · 해석기관',
+    attr:'water', role:'지원 · 버프', grade:'SSR', atk:214, def:88, hp:1640, crit:.10, look:{hair:'ada'}, glyph:'0101',
+    skill:{name:'최초의 알고리즘', kind:'buff', mult:.8, team:{atk:.22}, gauge:20, turns:2, desc:'아군 전체 공격력 +22% (2R) · 스킬 게이지 +20'},
+    leader:{name:'해석기관의 설계자', desc:'팀 스킬 게이지 시작 +30', mods:{startGauge:30}} }
+];
+const BY = {};
+HEROES.forEach(h => BY[h.id] = h);
+
+/* ---------------- synergies ---------------- */
+const SYNS = [
+  { id:'geo', name:'기하학의 정석', heroes:['pythagoras','euclid'], effect:'공격력 +25%', mods:{atk:.25} },
+  { id:'spc', name:'시공의 법칙', heroes:['newton','einstein'], effect:'치명타 +30%', mods:{crit:.30} },
+  { id:'ana', name:'해석학의 제왕', heroes:['gauss','euler'], effect:'스킬 피해 +25%', mods:{skillDmg:.25} },
+  { id:'prb', name:'기대값의 도박사', heroes:['fermat','pascal'], effect:'치명타 피해 +40%', mods:{critDmg:.40} },
+  { id:'non', name:'비유클리드 시공', heroes:['riemann','einstein'], effect:'방어 관통 +20%', mods:{ignoreDef:.20} }
+];
+
+const GRADE_KO = {LEGEND:'전설', SSR:'SSR', SR:'SR'};
+
+/* ---------------- state ---------------- */
+let deck = ['gauss','euler','euclid','newton'];
+let sel = -1;
+let speed = 1;
+let screenNow = 'setup';
+let B = null;
+let bid = 0;
+
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const deckList = $('#deckList');
+const libGrid = $('#libGrid');
+const synList = $('#synList');
+const leadBox = $('#leadBox');
+const totalsBox = $('#totalsBox');
+const myRow = $('#myRow');
+const foeRow = $('#foeRow');
+const ladderEl = $('#ladder');
+const logEl = $('#log');
+const roundNoEl = $('#roundNo');
+const myHpBar = $('#myHpBar');
+const myHpTx = $('#myHpTx');
+
+const sleep = ms => new Promise(r => setTimeout(r, Math.max(40, ms / speed)));
+
+/* ---------------- team math ---------------- */
+function teamCalc(ids){
+  const hs = ids.map(id => BY[id]);
+  const mods = {atk:0, def:0, hp:0, crit:0, critDmg:0, skillDmg:0, ignoreDef:0, startGauge:0, heal:0};
+  const lead = hs[0];
+  if(lead && lead.leader.mods) for(const k in lead.leader.mods) mods[k] = (mods[k]||0) + lead.leader.mods[k];
+  const syns = SYNS.filter(s => s.heroes.every(id => ids.indexOf(id) >= 0));
+  syns.forEach(s => { for(const k in s.mods) mods[k] = (mods[k]||0) + s.mods[k]; });
+  const totalAtk = hs.reduce((a,h) => a + h.atk * (1 + mods.atk), 0);
+  const totalHp  = hs.reduce((a,h) => a + h.hp * (1 + mods.hp), 0);
+  const avgDef   = hs.reduce((a,h) => a + h.def * (1 + mods.def), 0) / hs.length;
+  return {hs, lead, syns, mods, totalAtk:Math.round(totalAtk), totalHp:Math.round(totalHp), avgDef:Math.round(avgDef)};
+}
+
+/* ---------------- setup rendering ---------------- */
+const COMBO_LABEL = [
+  ['선타 · 방깎', '대상 방어 −20%'],
+  ['약점 노림', '상성 유리 시 ×1.15'],
+  ['콤보 ×1.3', '세 번째 공격'],
+  ['피니시 ×1.6', '마지막 한 방']
+];
+
+function slotHTML(id, i, mods, synIds){
+  const h = BY[id], a = ATTR[h.attr];
+  const atk = Math.round(h.atk * (1 + mods.atk));
+  const hot = i >= 2;
+  return `<div class="slot${i===0?' lead':''}${sel===i?' sel':''}" data-slot="${i}" role="button" tabindex="0"
+      aria-label="${i+1}번 자리 ${h.name}" style="--ac:${a.color};--ac2:${a.color2}">
+    ${i===0?'<span class="lead-tag">👑 LEADER</span>':''}
+    <span class="slot-ord">${i+1}</span>
+    <span class="slot-art">${portrait(h)}</span>
+    <div class="slot-tx">
+      <div class="slot-nm"><b>${h.name}</b><span class="grade ${h.grade.toLowerCase()}">${h.grade}</span></div>
+      <div class="slot-meta"><span class="at">${a.icon} ${a.ko}</span><span>·</span><span>${h.role}</span><span>·</span><span>ATK ${atk}</span></div>
+      <span class="slot-combo${hot?' hot':''}">${COMBO_LABEL[i][0]} · ${COMBO_LABEL[i][1]}</span>
+    </div>
+    <div class="slot-btns">
+      <button type="button" data-mv="-1" data-from="${i}" ${i===0?'disabled':''} aria-label="${h.name} 위로 이동">▲</button>
+      <button type="button" data-mv="1" data-from="${i}" ${i===3?'disabled':''} aria-label="${h.name} 아래로 이동">▼</button>
+    </div>
+  </div>`;
+}
+
+function renderDeck(){
+  const c = teamCalc(deck);
+  deckList.innerHTML = deck.map((id,i) => slotHTML(id, i, c.mods, c.syns)).join('');
+}
+
+function libCardHTML(h){
+  const a = ATTR[h.attr];
+  const inDeck = deck.indexOf(h.id) >= 0;
+  return `<button type="button" class="libcard${inDeck?' indeck':''}" data-hero="${h.id}"
+     style="--ac:${a.color};--ac2:${a.color2}" aria-label="${h.name} ${GRADE_KO[h.grade]} ${a.ko} ${h.role}">
+    <div class="lc-top">
+      ${portrait(h)}
+      <div class="lc-nm"><b>${h.name}</b><span>${h.en}</span></div>
+    </div>
+    <div class="lc-chips"><span class="grade ${h.grade.toLowerCase()}">${h.grade}</span><span class="at">${a.icon} ${a.ko}</span><span>${h.role}</span><span>${h.life}</span></div>
+    <div class="lc-stats"><span>ATK <b>${h.atk}</b></span><span>DEF <b>${h.def}</b></span><span>HP <b>${h.hp}</b></span></div>
+    <div class="lc-skill"><b>${h.skill.name}</b> · ${h.skill.desc}</div>
+  </button>`;
+}
+
+function renderLib(){
+  libGrid.innerHTML = ATTR_ORDER.map(k => {
+    const a = ATTR[k];
+    const list = HEROES.filter(h => h.attr === k);
+    return `<div class="libhead" style="color:${a.color}"><b>${a.icon} ${a.ko} · ${a.role}</b>
+        <span>${list.length} HEROES</span><i>${list.map(h => h.name).join(' · ')}</i></div>`
+      + list.map(libCardHTML).join('');
+  }).join('');
+}
+
+function renderSyn(){
+  const c = teamCalc(deck);
+  synList.innerHTML = SYNS.map(s => {
+    const on = c.syns.indexOf(s) >= 0;
+    return `<div class="synrow${on?' on':''}" data-syn="${s.id}">
+      <span class="dot"></span>
+      <div class="txt">
+        <div class="nm">${s.name}<span class="st">발동</span></div>
+        <div class="who">${s.heroes.map(id=>BY[id].name).join(' + ')}</div>
+      </div>
+      <span class="ef">${s.effect}</span>
+    </div>`;
+  }).join('');
+  const n = c.syns.length;
+  $('#synHint').textContent = n + ' / 5 발동';
+  $('#synCountTx').textContent = n + ' / 5';
+}
+
+function renderLead(){
+  const c = teamCalc(deck);
+  const L = c.lead, a = ATTR[L.attr];
+  leadBox.innerHTML = `<span class="por" style="display:block;width:42px;height:42px">${portrait(L)}</span>
+    <div class="tx">
+      <span class="cap2">👑 LEADER · ${a.icon} ${a.ko}</span>
+      <b>${L.name} — ${L.leader.name}</b>
+      <span>${L.leader.desc}</span>
+    </div>`;
+  const upAtk = c.mods.atk > 0, upHp = c.mods.hp > 0;
+  totalsBox.innerHTML = `
+    <div><i>TEAM ATK</i><b class="${upAtk?'up':''}">${c.totalAtk.toLocaleString()}</b></div>
+    <div><i>TOTAL HP</i><b class="${upHp?'up':''}">${c.totalHp.toLocaleString()}</b></div>
+    <div><i>AVG DEF</i><b>${c.avgDef}</b></div>`;
+}
+
+function renderSetup(){
+  renderDeck(); renderLib(); renderSyn(); renderLead();
+}
+
+/* ---------------- setup interactions ---------------- */
+deckList.addEventListener('click', e => {
+  const mv = e.target.closest('[data-mv]');
+  if(mv){
+    const from = +mv.dataset.from, dir = +mv.dataset.mv, to = from + dir;
+    if(to < 0 || to > 3) return;
+    const t = deck[from]; deck[from] = deck[to]; deck[to] = t;
+    sel = to;
+    renderSetup();
+    return;
+  }
+  const slot = e.target.closest('.slot');
+  if(!slot) return;
+  const i = +slot.dataset.slot;
+  if(sel < 0){ sel = i; renderSetup(); return; }
+  if(sel === i){ sel = -1; renderSetup(); return; }
+  const t = deck[sel]; deck[sel] = deck[i]; deck[i] = t;
+  sel = -1;
+  renderSetup();
+});
+
+deckList.addEventListener('keydown', e => {
+  if(e.key !== 'Enter' && e.key !== ' ') return;
+  const slot = e.target.closest('.slot');
+  if(!slot) return;
+  e.preventDefault();
+  slot.click();
+});
+
+libGrid.addEventListener('click', e => {
+  const card = e.target.closest('.libcard');
+  if(!card) return;
+  const id = card.dataset.hero;
+  const inDeck = deck.indexOf(id);
+  if(inDeck >= 0){
+    sel = inDeck;
+    renderSetup();
+    const el = deckList.querySelector(`.slot[data-slot="${sel}"]`);
+    if(el) el.scrollIntoView({block:'nearest', behavior:'smooth'});
+    toast(`${sel+1}번 자리의 ${BY[id].name} 선택`);
+    return;
+  }
+  if(sel < 0){
+    toast('바꿀 자리를 먼저 눌러 주세요');
+    deckList.animate ? deckList.animate([{transform:'translateX(0)'},{transform:'translateX(-4px)'},{transform:'translateX(4px)'},{transform:'translateX(0)'}], {duration:260}) : null;
+    return;
+  }
+  deck[sel] = id;
+  renderSetup();
+  toast(`${sel+1}번 자리에 ${BY[id].name} 배치`);
+});
+
+$('#btnStart').addEventListener('click', () => startBattle());
+$('#btnBack').addEventListener('click', () => {
+  if(B) B.aborted = true;
+  B = null;
+  showScreen('setup');
+});
+$('#speedSeg').addEventListener('click', e => {
+  const b = e.target.closest('button[data-sp]');
+  if(!b) return;
+  setSpeed(+b.dataset.sp);
+});
+
+function setSpeed(n){
+  speed = n;
+  document.documentElement.style.setProperty('--sp', String(1/n));
+  $$('#speedSeg button').forEach(b => {
+    const on = +b.dataset.sp === n;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+}
+
+function showScreen(name){
+  screenNow = name;
+  document.body.dataset.screen = name;
+  $('#scSetup').classList.toggle('on', name === 'setup');
+  $('#scBattle').classList.toggle('on', name === 'battle');
+  $('#btnBack').hidden = name !== 'battle';
+  $('#phaseTx').textContent = name === 'setup' ? '01 덱 편성' : '02 전투';
+  try{ window.scrollTo(0,0); }catch(err){}
+}
+
+/* ============================================================
+   BATTLE
+   ============================================================ */
+const FOE_DECK = ['einstein','riemann','euler','descartes'];
+const FOE_POWER = 1.08;   // 무한의 군단 보정 — 덱 구성·순서가 나쁘면 질 수 있는 난이도
+const MAX_ROUND = 14;
+const LADDER = {mine:[1, 1, 1.3, 1.6], foe:[1, 1.06, 1.12, 1.2]};
+
+function mkUnit(h, idx, side, mods, myId){
+  const pw = side === 'foe' ? FOE_POWER : 1;
+  const st = {
+    atk: h.atk * (1 + mods.atk) * pw,
+    def: h.def * (1 + mods.def) * (1 + (pw - 1) * .5),
+    maxHp: Math.round(h.hp * (1 + mods.hp) * pw),
+    crit: Math.min(.75, h.crit + mods.crit),
+    critDmg: 1.6 + mods.critDmg,
+    skillDmg: 1 + mods.skillDmg,
+    ignoreDef: mods.ignoreDef,
+    heal: mods.heal
+  };
+  return {
+    uid: side + '-' + idx + '-' + myId, h, idx, side, st,
+    hp: st.maxHp, shield: 0, shieldTurns: 0,
+    gauge: Math.min(100, mods.startGauge || 0),
+    buffs: [], mods: {atk:0, def:0, reduce:0, regen:0, crit:0},
+    alive: true, dealt: 0, skills: 0, el: null
+  };
+}
+
+function recalc(u){
+  const m = {atk:0, def:0, reduce:0, regen:0, crit:0};
+  u.buffs.forEach(b => {
+    if(b.k === 'reduce' || b.k === 'regen') m[b.k] = Math.max(m[b.k], b.v);
+    else m[b.k] += b.v;
+  });
+  u.mods = m;
+}
+
+function addBuff(u, k, v, turns){
+  u.buffs.push({k, v, turns});
+  recalc(u);
+  updateUnit(u);
+}
+
+function buildBattle(){
+  const myCalc = teamCalc(deck);
+  const foeCalc = teamCalc(FOE_DECK);
+  const seq = ++bid;
+  const my = {calc:myCalc, cards:deck.map((id,i) => mkUnit(BY[id], i, 'mine', myCalc.mods, seq))};
+  const foe = {calc:foeCalc, cards:FOE_DECK.map((id,i) => mkUnit(BY[id], i, 'foe', foeCalc.mods, seq))};
+  B = {
+    seq, round:0, over:false, aborted:false, result:null,
+    my, foe, stats:{dmg:{mine:0, foe:0}, skills:{mine:0, foe:0}, maxChain:0}
+  };
+  return B;
+}
+
+function cardHTML(u){
+  const h = u.h, a = ATTR[h.attr];
+  return `<div class="bcard ${u.side}${u.idx===0?' leader':''}" data-uid="${u.uid}"
+      style="--ac:${a.color};--ac2:${a.color2}" aria-label="${h.name} ${a.ko} ${h.role}">
+    <div class="bc-head">
+      <span class="bc-ord">${u.idx+1}</span>
+      <span class="bc-attr" aria-hidden="true">${a.icon}</span>
+      <span class="bc-nm">${h.name}</span>
+      <span class="bc-st">${Math.round(u.st.atk)}</span>
+    </div>
+    <div class="bc-art">${portrait(h)}<div class="bc-buffs"></div></div>
+    <div class="bc-bars">
+      <div class="hpline"><i class="hpfill"></i><span class="hptx"></span></div>
+      <div class="gapline"><i class="gfill"></i></div>
+    </div>
+    <div class="bc-foot"><span class="role">${h.role}</span><span class="skname">${h.skill.name}</span></div>
+  </div>`;
+}
+
+function renderBattle(){
+  myRow.innerHTML = B.my.cards.map(cardHTML).join('');
+  foeRow.innerHTML = B.foe.cards.map(cardHTML).join('');
+  B.my.cards.forEach(u => u.el = myRow.querySelector(`[data-uid="${u.uid}"]`));
+  B.foe.cards.forEach(u => u.el = foeRow.querySelector(`[data-uid="${u.uid}"]`));
+  ladderEl.innerHTML = COMBO_LABEL.map((c,i) =>
+    `<span class="ld" data-k="${i}"><b>${i+1}</b> ${['선타','약점','콤보 ×1.3','피니시 ×1.6'][i]}</span>`
+    + (i < 3 ? '<span class="ld-arrow">›</span>' : '')).join('');
+  B.my.cards.concat(B.foe.cards).forEach(updateUnit);
+  updateHpTotal();
+  roundNoEl.textContent = '1';
+  const lt = $('#myLeadTx');
+  if(lt) lt.textContent = B.my.calc.lead.name + ' (' + B.my.calc.lead.leader.desc + ')';
+}
+
+function updateUnit(u){
+  if(!u.el) return;
+  const p = Math.max(0, Math.min(1, u.hp / u.st.maxHp));
+  const fill = u.el.querySelector('.hpfill');
+  const tx = u.el.querySelector('.hptx');
+  if(fill) fill.style.width = (p * 100).toFixed(1) + '%';
+  if(tx) tx.textContent = Math.max(0, Math.ceil(u.hp)) + ' / ' + u.st.maxHp;
+  const hl = u.el.querySelector('.hpline');
+  if(hl) hl.classList.toggle('low', p < .32 && p > 0);
+  const g = u.el.querySelector('.gfill');
+  if(g) g.style.width = Math.min(100, u.gauge) + '%';
+  const arts = u.el.querySelector('.bc-art');
+  if(arts){
+    const sh = arts.querySelector('.shieldfx');
+    if(u.shield > 0 && !sh) arts.insertAdjacentHTML('afterbegin', '<span class="shieldfx"></span>');
+    if(u.shield <= 0 && sh) sh.remove();
+  }
+  const bx = u.el.querySelector('.bc-buffs');
+  if(bx){
+    const chips = [];
+    if(u.mods.atk > 0.001) chips.push(`<span class="up">공 +${Math.round(u.mods.atk*100)}%</span>`);
+    if(u.mods.atk < -0.001) chips.push(`<span class="down">공 −${Math.round(-u.mods.atk*100)}%</span>`);
+    if(u.mods.def > 0.001) chips.push(`<span class="up">방 +${Math.round(u.mods.def*100)}%</span>`);
+    if(u.mods.def < -0.001) chips.push(`<span class="down">방 −${Math.round(-u.mods.def*100)}%</span>`);
+    if(u.mods.reduce > 0.001) chips.push(`<span class="up">피해 −${Math.round(u.mods.reduce*100)}%</span>`);
+    if(u.mods.regen > 0.001) chips.push(`<span class="up">재생</span>`);
+    if(u.shield > 0) chips.push(`<span class="shield">🛡 ${Math.round(u.shield)}</span>`);
+    bx.innerHTML = chips.slice(0, 3).join('');
+  }
+  u.el.classList.toggle('dead', !u.alive);
+}
+
+function updateHpTotal(){
+  if(!B) return;
+  const sum = t => Math.max(0, t.cards.reduce((a,c) => a + (c.alive ? c.hp : 0), 0));
+  const max = t => t.cards.reduce((a,c) => a + c.st.maxHp, 0);
+  const m = sum(B.my), mm = max(B.my);
+  myHpBar.style.width = (m / mm * 100).toFixed(1) + '%';
+  myHpTx.textContent = Math.round(m).toLocaleString();
+}
+
+let hist = [];
+function setLog(html){
+  logEl.innerHTML = html;
+  hist.unshift(html);
+  if(hist.length > 3) hist.pop();
+  const h = $('#logHist');
+  if(h) h.innerHTML = hist.map((t, i) => `<div class="h" style="opacity:${(1 - i * 0.3).toFixed(2)}">${t}</div>`).join('');
+}
+
+let toastTimer = null;
+function toast(msg){
+  const el = $('#toast');
+  if(!el) return;
+  el.textContent = msg;
+  el.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('on'), 1900);
+}
+
+function markLadder(idx, mode){
+  Array.from(ladderEl.children).forEach(el => {
+    if(!el.classList.contains('ld')) return;
+    const k = +el.dataset.k;
+    el.classList.remove('hot');
+    if(mode === 'my'){
+      el.classList.toggle('done', k < idx);
+      el.classList.toggle('hot', k === idx);
+    } else {
+      el.classList.toggle('done', false);
+    }
+  });
+}
+
+function popup(u, text, cls, sub){
+  if(!u.el) return;
+  const art = u.el.querySelector('.bc-art');
+  if(!art) return;
+  const el = document.createElement('div');
+  el.className = 'dmg ' + (cls || '');
+  el.innerHTML = text + (sub ? `<small>${sub}</small>` : '');
+  art.appendChild(el);
+  setTimeout(() => el.remove(), 1150 / speed);
+}
+
+function aliveFoes(side){ return (side === 'mine' ? B.foe.cards : B.my.cards).filter(c => c.alive); }
+function frontFoe(side){ return aliveFoes(side)[0] || null; }
+function allies(side){ return (side === 'mine' ? B.my.cards : B.foe.cards); }
+
+function rollHit(src, tgt, mult, ignoreDef){
+  const def = Math.max(0, tgt.st.def * (1 + tgt.mods.def)) * (1 - Math.min(.8, ignoreDef || 0));
+  const red = def / (def + 340);
+  let d = src.st.atk * (1 + src.mods.atk) * mult * (1 - red);
+  let tag = '', attrMul = 1;
+  if(ATTR[src.h.attr].beats === tgt.h.attr){ attrMul = 1.5; tag = '약점'; }
+  else if(ATTR[tgt.h.attr].beats === src.h.attr){ attrMul = .7; tag = '저항'; }
+  d *= attrMul;
+  d *= (1 - tgt.mods.reduce);
+  const crit = Math.random() < (src.st.crit + (src.mods.crit || 0));
+  if(crit) d *= src.st.critDmg;
+  d = Math.max(3, Math.round(d * (.94 + Math.random() * .12)));
+  return {d, crit, tag, attrMul};
+}
+
+function damage(tgt, amount){
+  let left = amount;
+  if(tgt.shield > 0){
+    const ab = Math.min(tgt.shield, left);
+    tgt.shield -= ab; left -= ab;
+    if(tgt.shield <= .5) tgt.shield = 0;
+  }
+  tgt.hp = Math.max(0, tgt.hp - left);
+  if(tgt.hp <= 0) kill(tgt);
+  updateUnit(tgt);
+  updateHpTotal();
+}
+
+function kill(u){
+  u.alive = false;
+  u.hp = 0;
+  if(u.el) u.el.classList.add('dead');
+}
+
+function heal(u, amount){
+  if(!u.alive) return 0;
+  const before = u.hp;
+  u.hp = Math.min(u.st.maxHp, u.hp + amount);
+  updateUnit(u); updateHpTotal();
+  return Math.round(u.hp - before);
+}
+
+/* ---------------- cut-in ---------------- */
+async function cutIn(u){
+  const h = u.h, a = ATTR[h.attr], s = h.skill;
+  const el = $('#cutin');
+  el.style.setProperty('--c', a.color);
+  el.style.setProperty('--c2', a.color2);
+  let sparks = '';
+  for(let i = 0; i < 20; i++){
+    const ang = Math.random() * Math.PI * 2;
+    const dist = 90 + Math.random() * 240;
+    sparks += `<span class="spark" style="--sx:${(Math.cos(ang)*dist).toFixed(0)}px;--sy:${(Math.sin(ang)*dist).toFixed(0)}px;animation-delay:${(Math.random()*.12).toFixed(2)}s"></span>`;
+  }
+  let big = '', small = h.role;
+  if(s.kind === 'burst'){ big = '×' + s.mult.toFixed(1); small = '폭딜'; }
+  else if(s.kind === 'chain'){ big = '×' + s.mult.toFixed(2); small = '연쇄 3명'; }
+  else if(s.kind === 'weaken'){ big = Math.round(Math.abs((s.debuff || {}).atk || 0) * 100) + '%'; small = '약화'; }
+  else if(s.kind === 'guard'){ big = Math.round(s.shield * 100) + '%'; small = '보호막'; }
+  else if(s.kind === 'heal'){ big = Math.round(s.heal * 100) + '%'; small = '회복'; }
+  else if(s.kind === 'buff'){ big = '+' + Math.round(((s.team || {}).atk || 0) * 100) + '%'; small = '공격 버프'; }
+  el.innerHTML = `<div class="veil"></div><div class="flash"></div><div class="ring"></div>
+    <div class="band">
+      <div class="ghost">${h.en}</div>
+      <div class="band-corner tl">SKILL CUT-IN</div>
+      <div class="band-corner tr">${a.icon} ${a.ko} · ${h.role} · ${h.grade}</div>
+      <div class="band-corner bl">MATH LEGEND ARENA — GNS</div>
+      <div class="band-in">
+        <div class="cut-art">${portrait(h)}</div>
+        <div class="cut-tx">
+          <span class="cut-tag">SKILL · ${a.icon} ${a.ko} ${a.role} · ${h.role}</span>
+          <div class="cut-name">${h.name}</div>
+          <span class="cut-skill">${s.name}</span>
+          <div class="cut-eff">${s.desc}</div>
+          <div class="cut-en">${h.en} — ${h.grade} · ${h.life}</div>
+        </div>
+      </div>
+      <div class="cut-meta">
+        <span class="cm-k">${a.icon} ${a.ko} ${a.role}</span>
+        <b>${big}</b>
+        <span class="cm-s">${small}</span>
+      </div>
+    </div>${sparks}`;
+  el.classList.add('on');
+  setLog(`<em>${h.name}</em> 스킬 발동 — <b>${s.name}</b>`);
+  await sleep(1120);
+  el.classList.remove('on');
+  await sleep(120);
+}
+
+/* ---------------- one attack ---------------- */
+async function attackTurn(u){
+  if(!u.alive || !B || B.over || B.aborted) return;
+  const target = frontFoe(u.side);
+  if(!target) return;
+  const mySeq = u.side === 'mine';
+  const a = ATTR[u.h.attr], ta = ATTR[target.h.attr];
+  const adv = a.beats === target.h.attr, dis = ta.beats === u.h.attr;
+
+  let mult = LADDER[u.side][u.idx] || 1;
+  let note = u.idx === 2 ? '콤보 ×1.3' : u.idx === 3 ? '피니시 ×1.6' : u.idx === 0 ? '선타' : '약점 노림';
+
+  if(mySeq){
+    markLadder(u.idx, 'my');
+    if(u.idx === 0){
+      addBuff(target, 'def', -0.2, 1);
+      setLog(`<b>${u.h.name}</b> 선타 → ${target.h.name} <em>방어 −20%</em>`);
+    } else if(u.idx === 1){
+      if(adv){ mult *= 1.15; setLog(`<b>${u.h.name}</b> 약점 노림 → ${target.h.name} <em>${a.ko} ▶ ${ta.ko} ×1.5</em>`); }
+      else setLog(`<b>${u.h.name}</b> 공격 → ${target.h.name}${dis?' <s>상성 불리 ×0.7</s>':''}`);
+    } else {
+      setLog(`<b>${u.h.name}</b> ${note} → ${target.h.name}`);
+    }
+  } else {
+    setLog(`적 <s>${u.h.name}</s> 반격 → ${target.h.name}`);
+  }
+
+  const isSkill = u.gauge >= 100 && u.alive;
+  if(isSkill){
+    u.gauge = 0;
+    u.skills++;
+    B.stats.skills[u.side]++;
+    updateUnit(u);
+    await cutIn(u);
+    if(!B || B.over || B.aborted) return;
+    await resolveSkill(u, target);
+    return;
+  }
+
+  // normal attack
+  u.el.classList.add(u.side === 'mine' ? 'dash-mine' : 'dash-foe');
+  await sleep(150);
+  if(!B || B.over || B.aborted) return;
+  const hit = rollHit(u, target, mult, u.st.ignoreDef);
+  impact(u, target, hit, note);
+  await sleep(200);
+  u.el.classList.remove('dash-mine', 'dash-foe');
+  u.gauge = Math.min(100, u.gauge + 26);
+  updateUnit(u);
+  await sleep(80);
+}
+
+function impact(src, tgt, hit, note){
+  if(!B || B.aborted || !tgt.el) return;
+  damage(tgt, hit.d);
+  src.dealt += hit.d;
+  B.stats.dmg[src.side] += hit.d;
+  tgt.el.classList.remove('hit');
+  void tgt.el.offsetWidth;
+  tgt.el.classList.add('hit');
+  setTimeout(() => tgt.el && tgt.el.classList.remove('hit'), 420 / speed);
+  const cls = hit.crit ? 'crit' : (hit.tag === '약점' ? 'weak' : '');
+  const sub = [hit.crit ? 'CRITICAL' : '', hit.tag, note].filter(Boolean).join(' · ');
+  popup(tgt, '−' + hit.d.toLocaleString(), cls, sub);
+  if(hit.crit && src.el){
+    src.el.classList.remove('acting');
+    void src.el.offsetWidth;
+    src.el.classList.add('acting');
+    setTimeout(() => src.el && src.el.classList.remove('acting'), 420 / speed);
+  }
+}
+
+/* ---------------- skills ---------------- */
+async function resolveSkill(u, primary){
+  const s = u.h.skill;
+  const a = ATTR[u.h.attr];
+  u.el.classList.add(u.side === 'mine' ? 'dash-mine' : 'dash-foe');
+  await sleep(180);
+  if(!B || B.aborted) return;
+
+  const foes = aliveFoes(u.side);
+  const myAllies = allies(u.side).filter(c => c.alive);
+
+  if(s.kind === 'burst'){
+    const t = primary && primary.alive ? primary : foes[0];
+    if(t){
+      const hit = rollHit(u, t, s.mult * u.st.skillDmg, u.st.ignoreDef + (s.ignoreDef || 0));
+      impact(u, t, hit, '스킬 폭딜');
+      setLog(`<b>${u.h.name}</b> <em>${s.name}</em> → ${t.h.name} <em>${hit.d.toLocaleString()}</em>`);
+    }
+  } else if(s.kind === 'chain'){
+    const ts = foes.slice(0, 3);
+    for(let i = 0; i < ts.length; i++){
+      const t = ts[i];
+      const m = (i === 0 ? s.mult : s.mult * (s.chain || .6)) * u.st.skillDmg;
+      const hit = rollHit(u, t, m, u.st.ignoreDef);
+      impact(u, t, hit, i === 0 ? '스킬 연쇄' : '연쇄 확산');
+      await sleep(90);
+    }
+    setLog(`<b>${u.h.name}</b> <em>${s.name}</em> — ${ts.length}명 연쇄`);
+  } else if(s.kind === 'weaken'){
+    const ts = s.all ? foes : [primary].filter(t => t && t.alive);
+    ts.forEach(t => {
+      for(const k in s.debuff) addBuff(t, k, s.debuff[k], s.turns);
+      const hit = rollHit(u, t, s.mult * u.st.skillDmg, u.st.ignoreDef);
+      impact(u, t, hit, '약화');
+    });
+    setLog(`<b>${u.h.name}</b> <em>${s.name}</em> — ${s.all ? '적 전체' : primary.h.name} 약화 ${s.turns}R`);
+  } else if(s.kind === 'guard'){
+    myAllies.forEach(t => {
+      t.shield = Math.round(t.st.maxHp * s.shield);
+      t.shieldTurns = 2;
+      addBuff(t, 'reduce', s.reduce, s.turns);
+      updateUnit(t);
+    });
+    const t = primary && primary.alive ? primary : foes[0];
+    if(t){
+      const hit = rollHit(u, t, s.mult * u.st.skillDmg, u.st.ignoreDef);
+      impact(u, t, hit, '방어진');
+    }
+    setLog(`<b>${u.h.name}</b> <em>${s.name}</em> — 아군 보호막 ${Math.round(s.shield*100)}%`);
+  } else if(s.kind === 'heal'){
+    const hurt = myAllies.slice().sort((x,y) => (x.hp/x.st.maxHp) - (y.hp/y.st.maxHp))[0];
+    if(hurt){
+      const amt = Math.round(hurt.st.maxHp * (s.heal + (u.st.heal || 0)) + hurt.st.atk * s.mult);
+      const got = heal(hurt, amt);
+      addBuff(hurt, 'regen', s.regen, s.turns);
+      popup(hurt, '+' + got.toLocaleString(), 'heal', '회복');
+      setLog(`<b>${u.h.name}</b> <em>${s.name}</em> — ${hurt.h.name} <em>+${got.toLocaleString()}</em>`);
+    }
+    const t = primary && primary.alive ? primary : foes[0];
+    if(t){
+      const hit = rollHit(u, t, .5 * u.st.skillDmg, u.st.ignoreDef);
+      impact(u, t, hit, '성수');
+    }
+  } else if(s.kind === 'buff'){
+    myAllies.forEach(t => {
+      if(s.team && s.team.atk) addBuff(t, 'atk', s.team.atk, s.turns);
+      if(s.gauge) t.gauge = Math.min(100, t.gauge + s.gauge);
+      if(s.healAll) {
+        const got = heal(t, Math.round(t.st.maxHp * s.healAll));
+        if(got > 0) popup(t, '+' + got, 'heal', '');
+      }
+      updateUnit(t);
+    });
+    const t = primary && primary.alive ? primary : foes[0];
+    if(t){
+      const hit = rollHit(u, t, s.mult * u.st.skillDmg, u.st.ignoreDef);
+      impact(u, t, hit, '버프');
+    }
+    setLog(`<b>${u.h.name}</b> <em>${s.name}</em> — 아군 강화${s.team&&s.team.atk?' 공격력 +'+Math.round(s.team.atk*100)+'%':''}`);
+  }
+
+  await sleep(220);
+  u.el.classList.remove('dash-mine', 'dash-foe');
+  u.gauge = Math.min(100, u.gauge + 20);
+  updateUnit(u);
+  await sleep(120);
+}
+
+/* ---------------- round / battle loop ---------------- */
+function endRound(){
+  if(!B || B.aborted) return;
+  [B.my, B.foe].forEach(team => {
+    team.cards.forEach(u => {
+      if(!u.alive) return;
+      u.buffs = u.buffs.map(b => ({k:b.k, v:b.v, turns:b.turns - 1})).filter(b => b.turns > 0);
+      recalc(u);
+      if(u.shield > 0){
+        u.shieldTurns--;
+        if(u.shieldTurns <= 0) u.shield = 0;
+      }
+      if(u.mods.regen > 0){
+        const got = heal(u, Math.round(u.st.maxHp * u.mods.regen));
+        if(got > 0) popup(u, '+' + got, 'heal', '재생');
+      }
+      u.gauge = Math.min(100, u.gauge + 8);
+      updateUnit(u);
+    });
+  });
+  updateHpTotal();
+}
+
+function sideAlive(side){ return (side === 'mine' ? B.my.cards : B.foe.cards).filter(c => c.alive).length; }
+
+function judge(){
+  if(!B || B.aborted) return null;
+  if(sideAlive('foe') === 0) return 'win';
+  if(sideAlive('mine') === 0) return 'lose';
+  if(B.round >= MAX_ROUND){
+    const ratio = t => t.cards.reduce((a,c) => a + Math.max(0,c.hp), 0) / t.cards.reduce((a,c) => a + c.st.maxHp, 0);
+    return ratio(B.my) >= ratio(B.foe) ? 'win' : 'lose';
+  }
+  return null;
+}
+
+async function startBattle(){
+  buildBattle();
+  renderBattle();
+  showScreen('battle');
+  hist = [];
+  setLog('전투 개시 — <b>' + B.my.calc.lead.name + '</b> 리더 버프 적용');
+  const myId = B.seq;
+
+  await sleep(520);
+  for(let r = 1; r <= MAX_ROUND; r++){
+    if(!B || B.aborted || B.seq !== myId) return;
+    B.round = r;
+    roundNoEl.textContent = String(r);
+    setLog(`<b>ROUND ${r}</b> — 내 공격 순서 1 → 4`);
+    await sleep(380);
+    if(!B || B.aborted) return;
+
+    const chain = B.my.cards.filter(c => c.alive).length;
+    B.stats.maxChain = Math.max(B.stats.maxChain, chain);
+
+    for(const u of B.my.cards){
+      if(!B || B.aborted) return;
+      await attackTurn(u);
+      const end = judge();
+      if(end){ finish(end); return; }
+    }
+
+    if(!B || B.aborted) return;
+    markLadder(-1, 'foe');
+    setLog('적군 반격 — <s>무한의 군단</s>');
+    await sleep(220);
+    if(!B || B.aborted) return;
+
+    for(const u of B.foe.cards){
+      if(!B || B.aborted) return;
+      await attackTurn(u);
+      const end = judge();
+      if(end){ finish(end); return; }
+    }
+
+    endRound();
+    await sleep(240);
+  }
+  finish(judge() || 'lose');
+}
+
+function finish(result){
+  if(!B || B.over) return;
+  B.over = true;
+  B.result = result;
+  markLadder(-1, 'end');
+  setTimeout(() => showResult(result), 320 / speed);
+}
+
+function showResult(result){
+  const win = result === 'win';
+  const el = $('#result');
+  const survivors = B.my.cards.filter(c => c.alive).length;
+  const syns = B.my.calc.syns;
+  el.style.setProperty('--rc', win ? '#5AE6F5' : '#FF7C9E');
+  el.innerHTML = `<div class="result-card">
+    <div class="rs-tag">BATTLE RESULT · ROUND ${B.round}</div>
+    <h3>${win ? 'VICTORY' : 'DEFEAT'}</h3>
+    <div class="rs-sub">${win ? '무한의 군단을 격파했습니다 — 덱 순서가 만든 승리' : '패배 — 리더와 공격 순서를 바꿔 다시 도전해 보세요'}</div>
+    <div class="rs-stats">
+      <div><i>내 총 피해</i><b>${Math.round(B.stats.dmg.mine).toLocaleString()}</b></div>
+      <div><i>발동 스킬</i><b>${B.stats.skills.mine}회</b></div>
+      <div><i>최대 연계</i><b>${B.stats.maxChain} / 4</b></div>
+      <div><i>생존 위인</i><b>${survivors} / 4</b></div>
+    </div>
+    <div class="rs-syn">${syns.length ? syns.map(s => `<span>✦ ${s.name} ${s.effect}</span>`).join('') : '<span>인연 시너지 없음</span>'}</div>
+    <div class="rs-btns">
+      <button type="button" id="rsAgain" class="primary">다시 전투</button>
+      <button type="button" id="rsDeck">덱 편성</button>
+    </div>
+  </div>`;
+  el.classList.add('on');
+  el.setAttribute('aria-hidden', 'false');
+  $('#rsAgain').addEventListener('click', () => {
+    el.classList.remove('on');
+    el.setAttribute('aria-hidden', 'true');
+    startBattle();
+  });
+  $('#rsDeck').addEventListener('click', () => {
+    el.classList.remove('on');
+    el.setAttribute('aria-hidden', 'true');
+    if(B) B.aborted = true;
+    B = null;
+    showScreen('setup');
+    renderSetup();
+  });
+}
+
+/* ---------------- boot ---------------- */
+function boot(){
+  setSpeed(1);
+  renderSetup();
+  showScreen('setup');
+}
+boot();
+
+/* ---------------- debug / test API ---------------- */
+window.__arena = {
+  get deck(){ return deck.slice(); },
+  get screen(){ return screenNow; },
+  get speed(){ return speed; },
+  setDeck(ids){ deck = ids.slice(0,4); sel = 0; renderSetup(); },
+  swap(i,j){ const t = deck[i]; deck[i] = deck[j]; deck[j] = t; renderSetup(); },
+  select(i){ sel = i; renderSetup(); },
+  synergies(){ return teamCalc(deck).syns.map(s => s.id); },
+  calc(){ const c = teamCalc(deck); return {atk:c.totalAtk, hp:c.totalHp, def:c.avgDef, mods:c.mods, syns:c.syns.map(s=>s.id)}; },
+  start(){ startBattle(); },
+  setSpeed(n){ setSpeed(n); },
+  state(){
+    if(!B) return null;
+    return {
+      round: B.round, over: B.over, result: B.result,
+      stats: B.stats,
+      my: B.my.cards.map(c => ({id:c.h.id, hp:Math.round(c.hp), max:c.st.maxHp, alive:c.alive, gauge:Math.round(c.gauge), skills:c.skills})),
+      foe: B.foe.cards.map(c => ({id:c.h.id, hp:Math.round(c.hp), max:c.st.maxHp, alive:c.alive, gauge:Math.round(c.gauge), skills:c.skills}))
+    };
+  },
+  heroes(){ return HEROES.map(h => ({id:h.id, name:h.name, attr:h.attr, role:h.role, grade:h.grade})); }
+};
+})();
+</script>
+</body>
+</html>
