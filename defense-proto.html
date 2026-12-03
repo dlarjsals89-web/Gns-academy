@@ -1395,7 +1395,12 @@ function pickKind(){
 function spawnMonster(kind){
   const b=MTYPE[kind], scale=Math.pow(1.28,S.wave-1);
   const hp=Math.round(b.hp*scale);
-  S.monsters.push({kind, hp, max:hp, d:-12-Math.random()*26,
+  const gapd = b.sz*cw*0.85;
+  const near = S.monsters.filter(m=>!m.dead && m.d<110).sort((a,c)=>a.d-c.d);
+  let d0 = -6;
+  if(near.length){ d0 = Math.min(-6, near[near.length-1].d - gapd); }
+  d0 = Math.max(d0, -cw*5.5);
+  S.monsters.push({kind, hp, max:hp, d:d0,
     spd:b.spd*(0.94+Math.random()*0.12)*(1+S.wave*0.012),
     sz:b.sz*cw, seed:Math.random()*9, flash:0, dead:false, x:0, y:0,
     off:(Math.random()-.5)*(track.rw*0.55)});
