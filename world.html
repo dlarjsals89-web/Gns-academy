@@ -1004,6 +1004,19 @@ img{max-width:100%}
   function loadExams() {
     var o = readJSON(EXAM_KEY);
     examRaw = (o && Array.isArray(o.records)) ? o : { version: 1, records: [] };
+    rebuildExamBest();
+  }
+  /* 시험 기록이 많아도 매 단원마다 전체를 훑지 않도록 학생·단원별 최고점을 미리 모은다 */
+  var examBest = {};
+  function rebuildExamBest() {
+    examBest = {};
+    (examRaw.records || []).forEach(function (r) {
+      if (!r || !r.unit || r.studentId == null) return;
+      var sid = String(r.studentId), sc = +r.score || 0;
+      var m = examBest[sid] || (examBest[sid] = {});
+      var cur = m[r.unit];
+      if (!cur || sc > cur.score) m[r.unit] = { score: sc, at: +r.at || 0 };
+    });
   }
   function loadWallet() {
     var o = readJSON(COIN_KEY);
@@ -1032,11 +1045,9 @@ img{max-width:100%}
       });
     }
     if (st) {
-      examRaw.records.forEach(function (r) {
-        if (r && r.unit === unitId && String(r.studentId) === String(st.id) && (+r.score || 0) > best) {
-          best = +r.score; at = +r.at || 0;
-        }
-      });
+      var m = examBest[String(st.id)];
+      var x = m && m[unitId];
+      if (x && x.score > best) { best = x.score; at = x.at; }
     }
     return { score: Math.round(best), at: at };
   }
