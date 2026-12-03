@@ -494,9 +494,18 @@ img{max-width:100%}
   background:rgba(255,255,255,.9);border:1px solid rgba(26,158,160,.2);color:#5B7375;
   opacity:0;transition:opacity .16s;pointer-events:none}
 .bld:hover .line-tag{opacity:1}
-.patrol{position:absolute;left:0;top:0;width:56px;pointer-events:none;will-change:transform;
-  filter:drop-shadow(0 6px 7px rgba(20,50,45,.26));z-index:1500}
-.patrol.s3{width:40px;filter:drop-shadow(0 6px 12px rgba(90,200,255,.5))}
+.patrol{position:absolute;left:0;top:0;width:62px;pointer-events:none;will-change:transform;
+  filter:drop-shadow(0 6px 8px rgba(20,50,45,.3));z-index:1500}
+.patrol.cap{width:76px}
+.patrol.s3{width:46px;filter:drop-shadow(0 6px 12px rgba(90,200,255,.55))}
+.patrol img{width:100%;display:block}
+/* 지도 위를 늘 떠도는 빛 입자 — Lv.1 건물 1개만 있어도 맵이 살아 있게 */
+.speck{position:absolute;left:0;top:0;width:6px;height:6px;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,rgba(255,255,255,.95),rgba(255,238,168,.65) 45%,rgba(255,238,168,0) 70%);
+  animation:speckFloat 6s linear infinite;z-index:1400}
+.speck.s3{background:radial-gradient(circle,rgba(220,248,255,.95),rgba(120,220,255,.6) 45%,rgba(120,220,255,0) 70%)}
+@keyframes speckFloat{0%{opacity:0;transform:translate3d(0,0,0) scale(.5)}12%{opacity:.95}
+  70%{opacity:.75}100%{opacity:0;transform:translate3d(14px,-58px,0) scale(1.25)}}
 /* 특화 건물은 계통별로 밑동 그림자 색을 살짝 달리한다 */
 .bld.role-geo .b-img{filter:drop-shadow(0 8px 8px rgba(60,70,50,.3))}
 .bld.stage3.role-geo .b-img{filter:drop-shadow(0 8px 10px rgba(3,16,44,.5))}
@@ -600,6 +609,171 @@ img{max-width:100%}
   .bstat b{font-size:12.5px}
   .bsheet{max-height:92dvh}
 }
+
+/* ---------------- 스테이지 쑥~ 전환 ---------------- */
+.warp{position:absolute;inset:0;z-index:28;overflow:hidden;pointer-events:none;opacity:0;transition:opacity .16s}
+.warp.on{opacity:1}
+.warp .band{position:absolute;left:-30%;width:160%;height:32%;border-radius:50%;will-change:transform,opacity;
+  background:radial-gradient(ellipse at 50% 50%,rgba(255,255,255,.97),rgba(255,255,255,.6) 42%,rgba(255,255,255,0) 72%);
+  filter:blur(4px)}
+.warp .band.b1{top:4%}
+.warp .band.b2{top:34%;height:26%;background:radial-gradient(ellipse at 50% 50%,rgba(190,232,255,.92),rgba(190,232,255,0) 70%)}
+.warp .band.b3{top:60%;height:38%;background:radial-gradient(ellipse at 50% 50%,rgba(255,241,198,.9),rgba(255,241,198,0) 70%)}
+.warp.up .band{animation:warpUp .54s cubic-bezier(.4,.02,.3,1) both}
+.warp.down .band{animation:warpDown .54s cubic-bezier(.4,.02,.3,1) both}
+.warp.up .band.b2,.warp.down .band.b2{animation-delay:.05s}
+.warp.up .band.b3,.warp.down .band.b3{animation-delay:.1s}
+@keyframes warpUp{0%{transform:translateY(56%) scale(1.2);opacity:0}22%{opacity:.98}100%{transform:translateY(-180%) scale(.96);opacity:0}}
+@keyframes warpDown{0%{transform:translateY(-160%) scale(.96);opacity:0}22%{opacity:.95}100%{transform:translateY(86%) scale(1.14);opacity:0}}
+.warp .flash{position:absolute;inset:0;opacity:0;
+  background:radial-gradient(circle at 50% 46%,rgba(255,255,255,.9),rgba(255,255,255,0) 62%)}
+.warp.up .flash{animation:warpFlash .5s ease-out both}
+.warp.down .flash{animation:warpFlash .46s ease-in both}
+@keyframes warpFlash{0%{opacity:0}40%{opacity:.8}100%{opacity:0}}
+#stageWrap.warping #map{filter:blur(1.2px) saturate(1.08)}
+
+/* ---------------- 우주 기지 조립 · 발광 파이프 ---------------- */
+#pipes{position:absolute;left:0;top:0;width:1536px;height:1024px;z-index:3;pointer-events:none;overflow:visible}
+#pipes .pp-glow{fill:none;stroke:rgba(110,220,255,.3);stroke-width:11;stroke-linecap:round;filter:blur(4px)}
+#pipes .pp-core{fill:none;stroke:rgba(170,244,255,.92);stroke-width:3.4;stroke-linecap:round;
+  stroke-dasharray:9 13;animation:ppFlow 1.5s linear infinite}
+#pipes .pp-ghost{fill:none;stroke:rgba(160,228,255,.7);stroke-width:2.6;stroke-linecap:round;stroke-dasharray:4 10}
+@keyframes ppFlow{to{stroke-dashoffset:-44}}
+.s3core{position:absolute;width:190px;height:110px;transform:translate(-50%,-50%);pointer-events:none;z-index:1180}
+.s3core .cg{position:absolute;left:50%;top:50%;width:150px;height:58px;transform:translate(-50%,-50%);
+  border-radius:50%;background:radial-gradient(ellipse,rgba(120,230,255,.5),rgba(120,230,255,0) 70%);
+  box-shadow:0 0 26px rgba(110,220,255,.6);animation:corePulse 3s ease-in-out infinite}
+.s3core .cr{position:absolute;left:50%;top:50%;width:132px;height:46px;transform:translate(-50%,-50%);
+  border:2px solid rgba(170,244,255,.85);border-radius:50%;
+  box-shadow:0 0 16px rgba(120,230,255,.8),inset 0 0 14px rgba(120,230,255,.5)}
+.s3core .cb{position:absolute;left:50%;top:calc(50% + 26px);transform:translate(-50%,0);white-space:nowrap;
+  padding:2px 10px;border-radius:999px;background:rgba(8,26,46,.85);border:1px solid rgba(140,230,255,.5);
+  color:#DFF6FF;font-size:10.5px;font-weight:900;letter-spacing:-.02em;box-shadow:0 0 14px rgba(90,200,255,.45)}
+.s3core .cb b{color:#8FE9FF}
+@keyframes corePulse{0%,100%{opacity:.6;transform:translate(-50%,-50%) scale(.95)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.06)}}
+.bld.holo .b-img{opacity:.55;filter:brightness(1.5) saturate(.45) drop-shadow(0 0 14px rgba(120,225,255,.95))}
+.bld.holo::before{content:"";position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);
+  width:150%;height:190%;border-radius:50%;z-index:-1;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 78%,rgba(120,225,255,.4),rgba(120,225,255,0) 66%);
+  animation:holoGlow 2.6s ease-in-out infinite}
+@keyframes holoGlow{0%,100%{opacity:.55}50%{opacity:1}}
+.bld.holo .bld-in{animation:holoBob 2.6s ease-in-out infinite}
+.bld.holo .bld-in::after{content:"";position:absolute;left:0;right:0;top:0;height:20%;
+  background:linear-gradient(180deg,rgba(150,235,255,0),rgba(150,235,255,.5));
+  animation:holoScan 2.4s ease-in-out infinite;pointer-events:none}
+@keyframes holoScan{0%{transform:translateY(0);opacity:.15}50%{opacity:.9}100%{transform:translateY(360%);opacity:.15}}
+.bld.holo .b-name{opacity:1;background:rgba(8,26,46,.92);color:#DFF6FF;border-color:rgba(150,235,255,.6)}
+.bld.holo .badge{background:rgba(120,220,255,.28);color:#C8F2FF;border-color:rgba(170,240,255,.7)}
+.bld.holo .halo{display:none}
+.bld.holo::after{content:"";position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);
+  width:78%;height:15px;border-radius:50%;border:1.5px dashed rgba(140,230,255,.9);
+  box-shadow:0 0 14px rgba(110,220,255,.7);animation:ring 2.4s ease-in-out infinite}
+@keyframes holoBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+.bld.s3off{display:none}
+
+/* ---------------- 침공 3초 전투 연출 ---------------- */
+.bfx{position:fixed;inset:0;z-index:95;display:none;overflow:hidden;font-weight:900}
+.bfx.on{display:block;animation:bfxIn .18s ease-out both}
+@keyframes bfxIn{from{opacity:0}to{opacity:1}}
+.bfx .bsky{position:absolute;inset:0;background:
+  radial-gradient(760px 340px at 16% 98%,rgba(255,168,72,.3),rgba(255,168,72,0) 70%),
+  radial-gradient(720px 320px at 86% 96%,rgba(128,86,255,.32),rgba(128,86,255,0) 70%),
+  linear-gradient(180deg,#0b1430 0%,#070b18 62%,#04060e 100%)}
+.bfx .bstars{position:absolute;inset:0;opacity:.85;background-image:
+  radial-gradient(1.6px 1.6px at 12% 18%,#fff,transparent),radial-gradient(1.4px 1.4px at 34% 8%,#cfe6ff,transparent),
+  radial-gradient(1.8px 1.8px at 62% 22%,#fff,transparent),radial-gradient(1.2px 1.2px at 78% 12%,#bfe0ff,transparent),
+  radial-gradient(1.5px 1.5px at 88% 30%,#fff,transparent),radial-gradient(1.3px 1.3px at 46% 30%,#dff0ff,transparent),
+  radial-gradient(1.1px 1.1px at 24% 34%,#fff,transparent),radial-gradient(1.3px 1.3px at 70% 36%,#dff0ff,transparent)}
+.bfx .bground{position:absolute;left:0;right:0;bottom:0;height:30%;
+  background:linear-gradient(180deg,rgba(10,20,40,0),rgba(4,8,18,.94))}
+.bfx .bground::after{content:"";position:absolute;left:0;right:0;bottom:0;height:62%;
+  background:
+    linear-gradient(180deg,rgba(4,8,18,0),rgba(4,8,18,.9)),
+    repeating-linear-gradient(90deg,rgba(70,120,190,.16) 0 26px,rgba(0,0,0,0) 26px 46px);
+  mask-image:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.9));
+  -webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.9))}
+.bfx .side{position:absolute;bottom:27%;width:36%;max-width:430px;display:flex;flex-direction:column;
+  align-items:center;gap:7px}
+.bfx .me{left:3%;animation:bfxSlideL .5s cubic-bezier(.2,1.2,.35,1) both}
+.bfx .foe{right:3%;animation:bfxSlideR .5s cubic-bezier(.2,1.2,.35,1) both}
+@keyframes bfxSlideL{from{transform:translateX(-70px);opacity:0}to{transform:none;opacity:1}}
+@keyframes bfxSlideR{from{transform:translateX(70px);opacity:0}to{transform:none;opacity:1}}
+.bfx .craft{width:clamp(88px,13vw,142px);height:auto;display:block;
+  filter:drop-shadow(0 16px 26px rgba(0,0,0,.7));animation:craftBob 2.6s ease-in-out infinite}
+.bfx .me .craft{transform:rotate(6deg)}
+.bfx .foe .craft{transform:rotate(-4deg)}
+@keyframes craftBob{0%,100%{translate:0 0}50%{translate:0 -9px}}
+.bfx .me .craftwrap{animation:bfxLunge 2.9s ease-in-out both}
+.bfx .foe .craftwrap{animation:bfxShake 2.9s ease-in-out both}
+@keyframes bfxLunge{0%,100%{transform:translateX(0)}45%{transform:translateX(18px)}}
+@keyframes bfxShake{0%,30%,100%{transform:translateX(0)}33%{transform:translateX(-7px) rotate(-2deg)}
+  39%{transform:translateX(6px)}45%{transform:translateX(-5px)}51%{transform:translateX(4px)}57%{transform:translateX(0)}}
+.bfx .nm{font-size:12px;color:#e8f4ff;text-shadow:0 2px 8px #000;white-space:nowrap;max-width:100%;
+  overflow:hidden;text-overflow:ellipsis}
+.bfx .hp{position:relative;width:88%;height:10px;border-radius:999px;background:rgba(255,255,255,.14);
+  border:1px solid rgba(255,255,255,.28);overflow:hidden;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.bfx .hp i{position:absolute;inset:0;border-radius:999px;transition:width .5s cubic-bezier(.3,.9,.3,1)}
+.bfx .me .hp i{width:100%;background:linear-gradient(90deg,#2abb74,#8af5b9)}
+.bfx .foe .hp i{width:100%;background:linear-gradient(90deg,#ff6a4a,#ffbe6a)}
+.bfx .hp b{position:absolute;right:6px;top:-17px;font-size:9.5px;font-weight:900;color:#cfe2f2}
+.bfx .bolt{position:absolute;width:88px;height:6px;border-radius:999px;opacity:0;
+  background:linear-gradient(90deg,rgba(120,240,255,0),#d8f8ff 62%,#fff);
+  box-shadow:0 0 12px rgba(150,240,255,.95),0 0 30px rgba(90,210,255,.7);
+  animation:boltR 2.9s linear var(--d,0s) both}
+@keyframes boltR{0%{opacity:0;transform:translateX(0) scaleX(.5)}
+  4%{opacity:1;transform:translateX(0) scaleX(.8)}
+  20%{opacity:1;transform:translateX(var(--tx,60vw)) scaleX(1)}
+  24%{opacity:0;transform:translateX(var(--tx,60vw)) scaleX(1.3)}
+  100%{opacity:0}}
+.bfx .impact{position:absolute;width:120px;height:120px;border-radius:50%;
+  transform:translate(-50%,-50%) scale(.2);opacity:0;
+  background:radial-gradient(circle,#fff 0 10%,rgba(255,236,170,.95) 26%,rgba(255,150,70,.55) 44%,rgba(255,140,60,0) 66%)}
+.bfx .impact.i1{animation:impactPulse .62s ease-out .82s both}
+.bfx .impact.i2{animation:impactPulse .62s ease-out 1.2s both}
+@keyframes impactPulse{0%{opacity:0;transform:translate(-50%,-50%) scale(.2)}
+  28%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.55)}}
+.bfx .dmg{position:absolute;font-size:clamp(14px,2.2vw,22px);color:#fff;white-space:nowrap;
+  text-shadow:0 3px 12px rgba(0,0,0,.85),0 0 18px rgba(255,190,110,.7);opacity:0}
+.bfx .dmg.d1{animation:dmgUp 1.3s ease-out .8s both}
+.bfx .dmg.d2{animation:dmgUp 1.3s ease-out 1.18s both}
+@keyframes dmgUp{0%{opacity:0;transform:translateY(8px) scale(.8)}
+  18%{opacity:1;transform:translateY(-4px) scale(1.08)}100%{opacity:0;transform:translateY(-48px) scale(1)}}
+.bfx .shield{position:absolute;right:5%;bottom:30%;width:240px;height:150px;border-radius:50%;opacity:0;
+  border:2px solid rgba(150,220,255,.9);
+  box-shadow:0 0 26px rgba(120,210,255,.85),inset 0 0 30px rgba(120,210,255,.5);
+  background:radial-gradient(ellipse at 50% 50%,rgba(120,210,255,.16),rgba(120,210,255,0) 70%)}
+.bfx.me-lose .shield{animation:shieldOn 2.9s ease-out .62s both}
+@keyframes shieldOn{0%{opacity:0;transform:scale(.7)}22%{opacity:1;transform:scale(1.06)}
+  55%{opacity:.85;transform:scale(1)}100%{opacity:0;transform:scale(1.12)}}
+.bfx .coin-fly{position:absolute;width:16px;height:16px;border-radius:50%;opacity:0;
+  background:radial-gradient(circle at 34% 30%,#fff6cf,#f2b233 55%,#c8860a);
+  box-shadow:0 0 12px rgba(255,205,110,.85);animation:coinPop 1.6s ease-out var(--d,2s) both}
+@keyframes coinPop{0%{opacity:0;transform:translate(0,0) scale(.4)}
+  20%{opacity:1;transform:translate(0,-18px) scale(1)}
+  100%{opacity:0;transform:translate(var(--dx,0px),-130px) scale(.9)}}
+.bfx .res{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%) scale(.6);opacity:0;
+  padding:15px 28px;border-radius:22px;text-align:center;white-space:nowrap;
+  background:linear-gradient(160deg,rgba(255,250,232,.98),rgba(255,224,155,.98));
+  border:2px solid rgba(255,255,255,.92);
+  box-shadow:0 26px 64px rgba(0,0,0,.55),0 0 0 7px rgba(255,205,110,.25),inset 0 1px 0 rgba(255,255,255,.9);
+  color:#5A3600;animation:resPop 2.9s cubic-bezier(.2,1.5,.35,1) 1.9s both}
+.bfx .res b{display:block;font-size:clamp(20px,3.8vw,31px);letter-spacing:-.04em}
+.bfx .res span{display:block;margin-top:4px;font-size:clamp(10px,1.6vw,13px);font-weight:800;color:#8A5A04}
+.bfx.lost .res{background:linear-gradient(160deg,rgba(230,246,255,.98),rgba(158,204,238,.98));color:#123A56;
+  box-shadow:0 26px 64px rgba(0,0,0,.55),0 0 0 7px rgba(150,214,255,.28),inset 0 1px 0 rgba(255,255,255,.9)}
+.bfx.lost .res span{color:#2F5E7C}
+@keyframes resPop{0%{opacity:0;transform:translate(-50%,-50%) scale(.55) rotate(-4deg)}
+  20%{opacity:1;transform:translate(-50%,-50%) scale(1.09) rotate(1.5deg)}
+  38%{transform:translate(-50%,-50%) scale(1)}86%{opacity:1;transform:translate(-50%,-50%) scale(1)}
+  100%{opacity:0;transform:translate(-50%,-50%) scale(1.05)}}
+.bfx .cap{position:absolute;left:50%;top:7%;transform:translateX(-50%);font-size:11.5px;color:#cfe6ff;
+  letter-spacing:.07em;opacity:.88;text-shadow:0 2px 10px #000;white-space:nowrap}
+.bfx .vs{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);font-size:clamp(18px,3vw,26px);
+  color:rgba(200,230,255,.55);letter-spacing:.1em;text-shadow:0 0 22px rgba(120,210,255,.6)}
+.bfx .skip{position:absolute;right:14px;bottom:14px;border:1px solid rgba(255,255,255,.3);
+  background:rgba(255,255,255,.12);color:#eaf4ff;border-radius:999px;padding:6px 12px;font-size:11px;
+  font-weight:900;cursor:pointer}
+.bfx .skip:hover{background:rgba(255,255,255,.22)}
 
 /* ---------------- 반응형 ---------------- */
 @media (max-width:1200px){
@@ -734,6 +908,10 @@ img{max-width:100%}
       </div>
     </div>
 
+    <div class="warp" id="warp" aria-hidden="true">
+      <div class="band b1"></div><div class="band b2"></div><div class="band b3"></div><div class="flash"></div>
+    </div>
+
     <div class="trail" id="trail">
       <button class="rec" id="recChip" type="button">
         <b>🎯 오늘의 최적 공략</b><span id="recTxt">학생을 선택하면 추천이 시작됩니다</span><span class="rec-go">바로 가기 →</span>
@@ -802,6 +980,8 @@ img{max-width:100%}
       <div id="battleBody" class="bbody"></div>
     </div>
   </div>
+
+  <div class="bfx" id="battleFx" aria-hidden="true"></div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </div>
@@ -877,49 +1057,56 @@ img{max-width:100%}
              '완공! 이 기지 위로 로켓이 떠오릅니다. 🚀']
     }
   };
+  /* 슬롯 오프셋 — 한 터 안에서 건물이 겹치지 않게 하는 간격 (건물 폭과 짝)
+     땅 120 · 하늘 92 · 우주 112 (도킹 패드 1개 폭에 맞춤) */
+  var SLOT1 = { 1: [[0, 0]], 2: [[-60, 0], [60, 0]], 3: [[-120, 7], [0, 0], [120, 7]] };
+  var SLOT2 = { 1: [[0, 0]], 2: [[-46, 0], [46, 0]], 3: [[-92, 7], [0, 0], [92, 7]] };
+  var SLOT3 = { 1: [[0, 0]], 2: [[-68, 0], [68, 0]], 3: [[-74, 7], [0, -10], [74, 7]] };
+
   var STAGE_INFO = {
     1: { key: 'land', title: '🌿 초등 · 땅의 도시', bg: 'assets/world/stage1-land-bg.png',
-         w: 112, spr: SPRITE, ship: 'assets/world/airship.png', tiers: ['e4', 'e5', 'e6'],
-         hint: '드래그로 이동 · 휠·핀치로 확대 · 건물을 눌러 단원 보기' },
+         w: 104, spr: SPRITE, ship: 'assets/world/airship.png', tiers: ['e4', 'e5', 'e6'],
+         slot: SLOT1, hint: '드래그로 이동 · 휠·핀치로 확대 · 건물을 눌러 단원 보기' },
     2: { key: 'land', title: '☁️ 중등 · 하늘 섬', bg: 'assets/world/stage2-sky-bg.png',
-         w: 96, spr: SPRITE, ship: 'assets/world/airship.png', tiers: ['m1', 'm2', 'm3'],
-         hint: '드래그로 이동 · 휠·핀치로 확대 · 건물을 눌러 단원 보기' },
+         w: 76, spr: SPRITE, ship: 'assets/world/airship.png', tiers: ['m1', 'm2', 'm3'],
+         slot: SLOT2, hint: '드래그로 이동 · 휠·핀치로 확대 · 건물을 눌러 단원 보기' },
     3: { key: 'space', title: '🚀 고등 · 우주 기지', bg: 'assets/world/stage3-space-bg.png',
-         w: 68, spr: SPRITE_SPACE, ship: 'assets/world/rocket.png', scale: [1.38, 1, 1.06, 0.92],
-         slot: { 2: [[-40, 0], [40, 8]], 3: [[-50, 6], [0, -16], [50, 6]] },
+         w: 64, spr: SPRITE_SPACE, ship: 'assets/world/rocket.png', slot: SLOT3,
+         core: { x: 807, y: 508 },
          tiers: ['ch1', 'ch2', 'alg', 'cal', 'prob', 'adv'],
          hint: '드래그로 이동 · 휠·핀치로 확대 · 도킹 패드를 눌러 단원 보기' },
     4: { key: 'temple', title: '🏛️ 수능 · 만물의 신전', bg: 'assets/world/final-temple-bg.png',
          w: 0, spr: SPRITE_SPACE, ship: 'assets/world/rocket.png', tiers: [],
          hint: '드래그로 이동 · 휠·핀치로 확대 · 등급이 오르면 단상이 빛납니다' }
   };
-  /* 부지(플롯) 좌표 — 배경 이미지 1536×1024 기준, 건물 발밑 중심 */
+  /* 부지(플롯) 좌표 — 배경 이미지 1536×1024 기준, 건물 발밑 중심.
+     새 STAGE 1 배경의 빈 터 15곳과 STAGE 2 하늘 섬의 빈 터 18곳을 픽셀 단위로
+     재서 넣은 값이다 (work/world-tools/make_stage1.py · make_stage2.py). */
   var PLOTS = {
     1: [
-      { x: 435, y: 175, n: 2 }, { x: 795, y: 140, n: 2 }, { x: 980, y: 158, n: 2 }, { x: 1205, y: 136, n: 2 },
-      { x: 205, y: 288, n: 3 }, { x: 1160, y: 334, n: 3 }, { x: 255, y: 564, n: 3 }, { x: 1135, y: 568, n: 3 },
-      { x: 920, y: 478, n: 3 }, { x: 835, y: 694, n: 3 }, { x: 600, y: 806, n: 3 }, { x: 1125, y: 872, n: 3 }
+      { x: 760, y: 300, n: 3 }, { x: 1090, y: 215, n: 2 }, { x: 1350, y: 330, n: 2 }, { x: 445, y: 235, n: 2 },
+      { x: 760, y: 520, n: 3 }, { x: 1080, y: 560, n: 2 }, { x: 1330, y: 620, n: 2 }, { x: 420, y: 420, n: 2 },
+      { x: 600, y: 760, n: 3 }, { x: 900, y: 900, n: 3 }, { x: 1270, y: 880, n: 3 }, { x: 260, y: 940, n: 1 },
+      { x: 1420, y: 480, n: 1 }, { x: 560, y: 130, n: 2 }, { x: 1000, y: 700, n: 1 }
     ],
     2: [
-      { x: 380, y: 336, n: 5 }, { x: 535, y: 326, n: 3 }, { x: 1125, y: 238, n: 5 }, { x: 1190, y: 450, n: 5 },
-      { x: 455, y: 578, n: 5 }, { x: 890, y: 788, n: 5 }, { x: 1300, y: 652, n: 4 }
+      { x: 342, y: 300, n: 3 }, { x: 390, y: 385, n: 2 }, { x: 555, y: 350, n: 1 }, { x: 400, y: 592, n: 3 },
+      { x: 342, y: 690, n: 3 }, { x: 690, y: 452, n: 1 }, { x: 852, y: 452, n: 1 }, { x: 1125, y: 248, n: 1 },
+      { x: 1030, y: 270, n: 1 }, { x: 1160, y: 452, n: 2 }, { x: 1310, y: 450, n: 1 }, { x: 1230, y: 696, n: 2 },
+      { x: 1250, y: 798, n: 2 }, { x: 1390, y: 700, n: 1 }, { x: 925, y: 690, n: 3 }, { x: 970, y: 780, n: 3 },
+      { x: 745, y: 785, n: 1 }, { x: 200, y: 810, n: 1 }
     ],
     /* 우주 정거장 도킹 패드 — 배열 순서가 단원(공통수학1→공통수학2→대수→미적분1→확률과통계→기하·미적분2) 순서와 같다 */
     3: [
       { x: 718, y: 185, n: 3 }, { x: 1055, y: 230, n: 3 }, { x: 700, y: 325, n: 3 },
-      { x: 1040, y: 375, n: 2 }, { x: 1300, y: 490, n: 2 },
-      { x: 340, y: 390, n: 3 }, { x: 430, y: 550, n: 3 },
-      { x: 620, y: 650, n: 3 }, { x: 1100, y: 575, n: 2 },
+      { x: 1040, y: 375, n: 3 }, { x: 1300, y: 490, n: 2 },
+      { x: 340, y: 390, n: 3 }, { x: 430, y: 550, n: 2 },
+      { x: 620, y: 650, n: 3 }, { x: 1100, y: 575, n: 3 },
       { x: 935, y: 765, n: 2 }, { x: 1310, y: 720, n: 2 },
-      { x: 280, y: 750, n: 3 }, { x: 540, y: 900, n: 3 }
+      { x: 280, y: 750, n: 3 }, { x: 540, y: 900, n: 2 }
     ]
   };
-  var SLOT = {
-    2: [[-52, -4], [52, 10]],
-    3: [[-64, 8], [0, -20], [64, 8]],
-    4: [[-60, -18], [0, -26], [60, -18], [0, 16]],
-    5: [[-62, -14], [0, -26], [62, -14], [-32, 18], [32, 18]]
-  };
+  var SLOT = SLOT1;
   var STAGE_NAME = { concept: '개념', calc: '계산', app: '응용' };
   var STAGE_ICON = { concept: '📘', calc: '🧮', app: '🧩' };
 
@@ -1300,9 +1487,11 @@ img{max-width:100%}
   function buildStage(n) {
     var def = STAGE_INFO[n];
     stopPatrol();
+    clearPipes();
     layer.innerHTML = '';
     bldEls = {};
     lastLvl = {};
+    s3VisibleKey = '';
 
     bgImg.classList.add('loading');
     var pre = new Image();
@@ -1320,9 +1509,11 @@ img{max-width:100%}
 
     var list = STAGE_UNITS[n];
     var slots = [];
-    var slotSet = def.slot || SLOT;
-    PLOTS[n].forEach(function (p) {
-      (slotSet[p.n] || slotSet[2] || SLOT[2]).forEach(function (o) { slots.push({ x: p.x + o[0], y: p.y + o[1] }); });
+    var slotSet = def.slot || SLOT1;
+    PLOTS[n].forEach(function (p, pi) {
+      (slotSet[p.n] || slotSet[2] || SLOT1[2]).forEach(function (o) {
+        slots.push({ x: p.x + o[0], y: p.y + o[1], pad: pi });
+      });
     });
 
     list.forEach(function (u, i) {
@@ -1338,6 +1529,7 @@ img{max-width:100%}
       el.style.top = pos.y + 'px';
       el.style.width = Math.round(def.w * line.fit) + 'px';
       el.style.zIndex = String(Math.round(pos.y * 10) + (i % 3));
+      el.dataset.pad = String(pos.pad);
       el.innerHTML =
         '<span class="bld-in">' +
           '<span class="halo"></span>' +
@@ -1360,7 +1552,104 @@ img{max-width:100%}
     selectedUnit = null;
     panel.classList.remove('open');
     panel.setAttribute('aria-hidden', 'true');
+    if (n === 3) buildCore();
+    if (n === 3) updateStage3(currentStudent());
     startPatrol();
+  }
+
+  /* ---------- STAGE 3 · 중앙 코어 + 발광 파이프 조립 ---------- */
+  var s3VisibleKey = '';
+  function clearPipes() {
+    var p = document.getElementById('pipes');
+    if (p && p.parentNode) p.parentNode.removeChild(p);
+  }
+  function buildCore() {
+    var c = STAGE_INFO[3].core;
+    var el = document.createElement('div');
+    el.className = 's3core';
+    el.style.left = c.x + 'px';
+    el.style.top = c.y + 'px';
+    el.innerHTML = '<span class="cg"></span><span class="cr"></span>' +
+      '<span class="cb">🛰️ 사령부 코어 · 모듈 <b id="s3Cnt">0</b>/34</span>';
+    layer.appendChild(el);
+    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.id = 'pipes';
+    svg.setAttribute('viewBox', '0 0 1536 1024');
+    svg.setAttribute('aria-hidden', 'true');
+    map.insertBefore(svg, layer);
+  }
+  function updateStage3(st) {
+    var list = STAGE_UNITS[3] || [];
+    var nextId = null;
+    for (var i = 0; i < list.length; i++) {
+      var u = list[i], p = progressOf(st, u);
+      if (p.lvl >= 1) continue;
+      if (isLockedOf(u, st)) continue;
+      nextId = u.id;
+      break;
+    }
+    var parts = [], built = 0;
+    list.forEach(function (u) {
+      var el = bldEls[u.id];
+      if (!el) return;
+      var p = progressOf(st, u);
+      var isBuilt = p.lvl >= 1;
+      var holo = !isBuilt && u.id === nextId;
+      el.classList.toggle('s3off', !isBuilt && !holo);
+      el.classList.toggle('holo', holo);
+      if (holo) {
+        var bd = el.querySelector('.badge');
+        if (bd) { bd.textContent = '🔷 설계'; bd.className = 'badge lv2'; }
+      }
+      if (isBuilt) built++;
+      if (isBuilt || holo) parts.push(u.id + (holo ? 'h' : 'b'));
+    });
+    var cnt = document.getElementById('s3Cnt');
+    if (cnt) cnt.textContent = String(built);
+    var key = parts.join(',');
+    if (key !== s3VisibleKey) {
+      s3VisibleKey = key;
+      drawPipes(st, list, nextId);
+    }
+  }
+  function drawPipes(st, list, nextId) {
+    var svg = document.getElementById('pipes');
+    if (!svg) return;
+    var c = STAGE_INFO[3].core;
+    var groups = {};
+    list.forEach(function (u) {
+      var el = bldEls[u.id];
+      if (!el || el.classList.contains('s3off')) return;
+      var p = progressOf(st, u);
+      var isBuilt = p.lvl >= 1;
+      var holo = u.id === nextId;
+      if (!isBuilt && !holo) return;
+      var x = parseFloat(el.style.left) || 0, y = parseFloat(el.style.top) || 0;
+      var key = el.dataset.pad != null ? 'p' + el.dataset.pad : 'u' + u.id;
+      var g = groups[key] || (groups[key] = { x: 0, y: 0, n: 0, holo: true });
+      g.x += x; g.y += y; g.n++;
+      if (!holo) g.holo = false;
+    });
+    var html = '';
+    Object.keys(groups).forEach(function (k) {
+      var g = groups[k];
+      var x = g.x / g.n, y = g.y / g.n - 14;
+      var dx = x - c.x, dy = y - c.y;
+      var len = Math.sqrt(dx * dx + dy * dy) || 1;
+      var bend = (dx >= 0 ? 1 : -1) * len * 0.12;
+      var cx = (c.x + x) / 2 - dy / len * bend;
+      var cy = (c.y + y) / 2 + dx / len * bend;
+      var d = 'M' + c.x.toFixed(1) + ' ' + c.y.toFixed(1) +
+              ' Q' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ' ' + x.toFixed(1) + ' ' + y.toFixed(1);
+      if (g.holo) {
+        html += '<path class="pp-ghost" d="' + d + '"></path>';
+      } else {
+        var w = Math.min(3, g.n);
+        html += '<path class="pp-glow" d="' + d + '" style="stroke-width:' + (7 + w * 1.4) + '"></path>' +
+                '<path class="pp-core" d="' + d + '" style="stroke-width:' + (2.4 + w * 0.4) + '"></path>';
+      }
+    });
+    svg.innerHTML = html;
   }
 
   function updateBuildings() {
@@ -1374,7 +1663,7 @@ img{max-width:100%}
       var role = LINE_BY_KEY[lineKeyOf(u.id)];
       var locked = isLockedOf(u, st);
       var img = el.querySelector('.b-img');
-      var grow = lvl === 0 ? 1 : lvl === 1 ? 0.9 : lvl === 2 ? 1 : 1.08;
+      var grow = lvl === 0 ? 1 : lvl === 1 ? 0.92 : lvl === 2 ? 1 : 1.04;
       el.style.width = Math.round(def.w * role.fit * grow) + 'px';
       var src = lvl === 0 ? def.spr[0] : role.spr;
       if (el.dataset.src !== src) { img.src = src; el.dataset.src = src; }
@@ -1403,6 +1692,7 @@ img{max-width:100%}
         u.n + ' · ' + (GRADE[u.t] || '') + ' · ' + (locked ? '잠김 · 선수 단원을 먼저 통과해야 합니다' : lvName(u, lvl)) +
         (p.pass ? ' · ' + p.pass + '/' + p.total + '단계 통과' : ' · 아직 시작 전'));
     });
+    if (currentStage === 3) updateStage3(st);
   }
 
   function updateHUD() {
@@ -1417,7 +1707,7 @@ img{max-width:100%}
     lgBar.style.width = (list.length ? (done / list.length * 100) : 0) + '%';
 
     lgKeys.innerHTML = currentStage === 3
-      ? '<span><i class="d0"></i>도킹 패드</span><span><i class="d1"></i>Lv.1 모듈</span><span><i class="d2"></i>Lv.2 돔</span><span><i class="d3"></i>Lv.3 코어</span><span>🚀 로켓</span>'
+      ? '<span><i class="d0"></i>대기 패드</span><span><i class="d1"></i>도킹 모듈</span><span><i class="d2"></i>Lv.2 돔</span><span><i class="d3"></i>Lv.3 코어</span><span>🛰️ 사령부 코어</span><span>🔷 설계 홀로그램</span>'
       : currentStage === 4
       ? '<span>🔬 수습</span><span>🛰️ 선임</span><span>🏅 수석</span><span>👑 명예</span>'
       : '<span><i class="d0"></i>터</span><span><i class="d1"></i>Lv.1</span><span><i class="d2"></i>Lv.2</span><span><i class="d3"></i>Lv.3</span><span>🛩 비행선</span>';
@@ -1804,14 +2094,49 @@ img{max-width:100%}
   }
 
   /* ---------- 스테이지 이동 · 건물로 날아가기 ---------- */
+  function reduceMotion() {
+    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+  var warping = false;
   function switchStage(n) {
-    if (n === currentStage) return;
+    if (n === currentStage || warping) return;
+    var up = n > currentStage;
     document.querySelectorAll('.stab').forEach(function (x) { x.classList.toggle('on', +x.dataset.stage === n); });
-    currentStage = n;
-    buildStage(n);
-    updateBuildings();
-    updateHUD();
-    fitView(true);
+    function apply() {
+      currentStage = n;
+      buildStage(n);
+      updateBuildings();
+      updateHUD();
+      fitView(false);
+      landMap(up);
+    }
+    if (reduceMotion()) { apply(); return; }
+    warping = true;
+    stageWrap.classList.add('warping');
+    var warp = document.getElementById('warp');
+    if (warp) {
+      warp.className = 'warp';
+      void warp.offsetWidth;
+      warp.className = 'warp on ' + (up ? 'up' : 'down');
+    }
+    setTimeout(apply, 240);
+    setTimeout(function () {
+      if (warp) warp.className = 'warp';
+      stageWrap.classList.remove('warping');
+      warping = false;
+    }, 560);
+  }
+  /* 새 스테이지가 아래·위에서 쑥 밀려 들어오는 착지 연출 */
+  function landMap(up) {
+    if (reduceMotion()) return;
+    var base = map.style.transform || '';
+    if (!base) return;
+    map.classList.remove('anim');
+    map.style.transform = base + ' translateY(' + (up ? 64 : -56) + 'px)';
+    void map.offsetWidth;
+    map.classList.add('anim');
+    map.style.transform = base;
+    setTimeout(function () { map.classList.remove('anim'); }, 380);
   }
   function focusUnit(u) {
     if (!u) return;
@@ -1841,39 +2166,54 @@ img{max-width:100%}
     if (patrolRAF) cancelAnimationFrame(patrolRAF);
     patrolRAF = 0;
     patrols = [];
-    var old = layer.querySelectorAll('.patrol');
+    var old = layer.querySelectorAll('.patrol, .speck');
     for (var i = 0; i < old.length; i++) if (old[i].parentNode) old[i].parentNode.removeChild(old[i]);
   }
   function startPatrol() {
     stopPatrol();
     if (currentStage === 4) return;
-    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (reduceMotion()) return;
+    var def = STAGE_INFO[currentStage];
     var st = currentStudent();
-    if (!st) return;
+    var base = def.w || 80;
     var nodes = [];
-    var base = STAGE_INFO[currentStage].w;
-    STAGE_UNITS[currentStage].forEach(function (u) {
+    (STAGE_UNITS[currentStage] || []).forEach(function (u) {
       var p = progressOf(st, u);
-      if (p.lvl < 2) return;
+      if (p.lvl < 1) return;
       var el = bldEls[u.id];
-      if (!el) return;
-      nodes.push({ x: (+el.style.left || 0), y: (+el.style.top || 0) - base * 0.9 });
+      if (!el || el.classList.contains('s3off')) return;
+      nodes.push({ x: (+el.style.left || 0), y: (+el.style.top || 0) - base * 0.74 });
     });
-    if (nodes.length < 2) return;
+    /* 지은 건물이 하나도 없어도 맵 위를 크게 한 바퀴 순찰한다 */
+    var wide = nodes.length < 2;
+    if (wide) {
+      nodes = [{ x: 330, y: 320 }, { x: 800, y: 235 }, { x: 1230, y: 350 },
+               { x: 1290, y: 700 }, { x: 880, y: 835 }, { x: 380, y: 690 }];
+    }
     nodes.sort(function (a, b) { return a.x - b.x; });
-    var ship = STAGE_INFO[currentStage].ship;
-    var count = nodes.length > 8 ? 2 : 2;
+    var ship = def.ship;
+    var count = nodes.length > 6 ? 3 : 2;
     for (var i = 0; i < count; i++) {
       var img = document.createElement('img');
-      img.className = 'patrol' + (currentStage === 3 ? ' s3' : '');
+      img.className = 'patrol cap' + (currentStage === 3 ? ' s3' : '');
       img.src = ship;
       img.alt = '';
       img.draggable = false;
       layer.appendChild(img);
       patrols.push({
         el: img, t: i / count, idx: Math.floor(i * nodes.length / count),
-        speed: currentStage === 3 ? 0.2 : 0.1
+        speed: (currentStage === 3 ? 0.19 : 0.1) * (wide ? 1.25 : 1)
       });
+    }
+    /* 반짝이는 빛 입자 */
+    for (var k = 0; k < 11; k++) {
+      var sp = document.createElement('i');
+      sp.className = 'speck' + (currentStage === 3 ? ' s3' : '');
+      sp.style.left = Math.round(110 + Math.random() * 1320) + 'px';
+      sp.style.top = Math.round(150 + Math.random() * 740) + 'px';
+      sp.style.animationDelay = (Math.random() * 6).toFixed(2) + 's';
+      sp.style.animationDuration = (5 + Math.random() * 3.5).toFixed(2) + 's';
+      layer.appendChild(sp);
     }
     var last = 0;
     function tick(ts) {
@@ -1884,8 +2224,8 @@ img{max-width:100%}
         pt.t += pt.speed * dt / 1000;
         while (pt.t >= 1) { pt.t -= 1; pt.idx = (pt.idx + 1) % nodes.length; }
         var a = nodes[pt.idx], b = nodes[(pt.idx + 1) % nodes.length];
-        var x = a.x + (b.x - a.x) * pt.t - 28;
-        var y = a.y + (b.y - a.y) * pt.t - Math.sin(pt.t * Math.PI) * 34;
+        var x = a.x + (b.x - a.x) * pt.t - 34;
+        var y = a.y + (b.y - a.y) * pt.t - Math.sin(pt.t * Math.PI) * 40;
         pt.el.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0) rotate(' +
           (b.x >= a.x ? 3 : -7) + 'deg)';
       });
@@ -2173,7 +2513,70 @@ img{max-width:100%}
     toast((kind === 'atk' ? '⚔️ 공격력' : '🛡️ 방어력') + ' Lv.' + (lv + 1) + ' 업그레이드 · -' + fmt(cost) + '코인');
   }
 
+  /* ---------- 침공 3초 전투 연출 ---------- */
+  var bfxBusy = false, bfxTimer = 0;
+  function playBattleFx(info, done) {
+    var fx = document.getElementById('battleFx');
+    if (!fx || reduceMotion()) { done(); return; }
+    bfxBusy = true;
+    var myHp = info.win ? Math.max(56, 100 - Math.round(34 * info.def / Math.max(info.atk, 1))) : 30;
+    var foeHp = info.win ? 0 : Math.min(84, Math.round(100 - 52 * info.atk / Math.max(info.def, 1)));
+    var foeDmg = Math.round(info.atk * 1.15), myDmg = Math.round(info.def * 0.45);
+    var bolts = '', i;
+    for (i = 0; i < 5; i++) {
+      bolts += '<i class="bolt" style="left:20%;top:' + (44 + i * 3) + '%;--tx:60vw;--d:' +
+        (0.26 + i * 0.11).toFixed(2) + 's"></i>';
+    }
+    var coins = '';
+    if (info.win) {
+      for (i = 0; i < 7; i++) {
+        coins += '<i class="coin-fly" style="left:' + (66 + (i % 3) * 5) + '%;top:' + (34 + (i % 4) * 4) +
+          '%;--dx:' + ((i % 3) - 1) * 46 + 'px;--d:' + (1.95 + i * 0.07).toFixed(2) + 's"></i>';
+      }
+    }
+    fx.className = 'bfx on ' + (info.win ? 'me-win' : 'me-lose');
+    fx.setAttribute('aria-hidden', 'false');
+    fx.innerHTML =
+      '<div class="bsky"></div><div class="bstars"></div><div class="bground"></div>' +
+      '<div class="cap">⚔️ ' + esc(info.name) + ' 침공전 · 3초 배틀</div>' +
+      '<div class="side me"><span class="craftwrap"><img class="craft" src="assets/world/airship.png" alt=""></span>' +
+        '<span class="nm">' + esc(info.me) + '의 함대 · 공격력 ' + fmt(info.atk) + '</span>' +
+        '<div class="hp"><b>HP</b><i id="fxHpMe"></i></div></div>' +
+      '<div class="side foe"><span class="craftwrap"><img class="craft" src="assets/world/role-fortress.png" alt=""></span>' +
+        '<span class="nm">' + esc(info.name) + ' 요새 · 방어력 ' + fmt(info.def) + '</span>' +
+        '<div class="hp"><b>실드</b><i id="fxHpFoe"></i></div></div>' +
+      '<div class="vs">VS</div>' + bolts +
+      '<div class="impact i1" style="left:80%;top:46%"></div>' +
+      '<div class="impact i2" style="left:78%;top:50%"></div>' +
+      '<div class="dmg d1" style="left:73%;top:38%">-' + fmt(foeDmg) + '</div>' +
+      '<div class="dmg d2" style="left:70%;top:43%">-' + fmt(foeDmg) + '</div>' +
+      '<div class="shield"></div>' + coins +
+      '<div class="res"><b>' + (info.win ? '💥 돌파 성공!' : '🛡️ 방어막에 막혔습니다') + '</b>' +
+        '<span>' + (info.win ? '+' + fmt(info.loot) + ' 코인 획득' :
+          '공격력 ' + fmt(Math.max(0, info.def - info.atk + 1)) + ' 더 필요해요') + '</span></div>' +
+      '<button class="skip" type="button">건너뛰기</button>';
+    var meBar = document.getElementById('fxHpMe'), foeBar = document.getElementById('fxHpFoe');
+    if (meBar) meBar.style.width = '100%';
+    if (foeBar) foeBar.style.width = '100%';
+    setTimeout(function () {
+      if (meBar) meBar.style.width = myHp + '%';
+      if (foeBar) foeBar.style.width = foeHp + '%';
+    }, 820);
+    function finish() {
+      if (!bfxBusy) return;
+      bfxBusy = false;
+      clearTimeout(bfxTimer);
+      fx.className = 'bfx';
+      fx.innerHTML = '';
+      fx.setAttribute('aria-hidden', 'true');
+      done();
+    }
+    fx.querySelector('.skip').addEventListener('click', finish);
+    bfxTimer = setTimeout(finish, 3000);
+  }
+
   function doRaid(i) {
+    if (bfxBusy) return;
     var t = raidList[i];
     var st = currentStudent();
     if (!t || !st) return;
@@ -2188,10 +2591,21 @@ img{max-width:100%}
       toast('🛡️ ' + tName + ' 도시에 보호막이 켜져 있습니다');
       return;
     }
+    var win = my.atk > tDef;
+    var tbal = t.kind === 'student' ? balanceOf(t.st) : rivalCoins(t.r);
+    var loot = Math.max(0, Math.round(tbal * 0.1));
+    playBattleFx({
+      win: win, name: tName, atk: my.atk, def: tDef, loot: loot, me: st.name,
+      em: t.kind === 'rival' ? (t.r.em || '🏯') : '🏙️'
+    }, function () { applyRaid(t, my, tDef, win, loot); });
+  }
+
+  function applyRaid(t, my, tDef, win, loot) {
+    var st = currentStudent();
+    if (!st) return;
+    var tName = t.name;
     var c = combatOf(st, true);
-    if (my.atk > tDef) {
-      var tbal = t.kind === 'student' ? balanceOf(t.st) : rivalCoins(t.r);
-      var loot = Math.max(0, Math.round(tbal * 0.1));
+    if (win) {
       c.coinGained += loot;
       if (t.kind === 'student') {
         var tw = walletOf(t.st);
