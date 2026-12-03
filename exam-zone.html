@@ -789,7 +789,7 @@ footer .reset{
 .set-block h4{margin:0;font-size:13px;font-weight:900;letter-spacing:-.01em;display:flex;align-items:center;gap:6px}
 .set-block p{margin:0;font-size:11.5px;line-height:1.6;color:var(--muted);font-weight:600}
 .set-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.set-row input[type=password],.set-row input[type=text],.set-row select{
+.set-row input[type=password],.set-row input[type=text],.set-row input[type=url],.set-row select{
   flex:1 1 220px;min-height:44px;padding:8px 12px;border-radius:11px;border:1.5px solid var(--line-2);
   font:inherit;font-size:13.5px;color:var(--ink);background:#fff;min-width:0;
 }
@@ -801,6 +801,18 @@ footer .reset{
 .set-note b{color:var(--ink-2)}
 .set-check{display:flex;gap:8px;align-items:flex-start;font-size:12px;font-weight:700;color:var(--ink-2)}
 .set-check input{margin-top:2px;width:18px;height:18px;accent-color:var(--mint)}
+
+/* ☁️ 클라우드 DB (Supabase) */
+.set-state{white-space:nowrap}
+.set-sql summary{cursor:pointer;font-size:11.5px;font-weight:800;color:var(--ink-2);list-style:none}
+.set-sql summary::-webkit-details-marker{display:none}
+.set-sql summary::before{content:'▸ ';color:var(--wood-dark)}
+.set-sql[open] summary::before{content:'▾ '}
+.set-sql pre{
+  margin:6px 0 0;padding:10px 12px;border-radius:10px;background:#F4EFE4;border:1px solid var(--line);
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:10.5px;line-height:1.6;
+  color:#4A3524;overflow:auto;max-height:200px;white-space:pre;
+}
 
 /* 웹캠 */
 .cam-stage{position:relative;background:#20180F;border-radius:14px;overflow:hidden;aspect-ratio:4/3;display:grid;place-items:center}
@@ -1258,6 +1270,38 @@ footer .reset{
           <span>확정할 때 <b>gns-students-v1</b> 저장소에 단원 3단계(개념·계산·응용) 진도를 바로 기록합니다.</span>
         </div>
         <p class="set-note">기록되면 <b>math-3d.html</b>을 열었을 때 그 단원 건물 층수가 올라가 있습니다. (같은 브라우저 기준)</p>
+      </div>
+
+      <div class="set-block">
+        <h4>☁️ 클라우드 DB 동기화 (Supabase) <span class="set-state" id="cloudState">로컬만 사용</span></h4>
+        <p>무료 Supabase에 저장소를 하나 만들면 3자리 패드와 원장님 화면이 <b>같은 학생 진도·채점 기록</b>을 함께 씁니다. 설정은 이 브라우저의 <b>gns-cloud-v1</b>에 저장되어 <b>math-3d.html</b>과 그대로 공유됩니다.</p>
+        <div class="set-row">
+          <input type="url" id="cloudUrlInput" placeholder="Supabase URL — https://xxxx.supabase.co" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="set-row">
+          <input type="password" id="cloudKeyInput" placeholder="Supabase anon key (eyJ… 또는 sb_publishable_…)" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="set-row">
+          <button class="btn btn-ghost" type="button" id="cloudSave">저장</button>
+          <button class="btn btn-ghost" type="button" id="cloudTest">연결 테스트</button>
+          <button class="btn btn-ghost" type="button" id="cloudSync">지금 동기화</button>
+          <button class="btn btn-ghost" type="button" id="cloudClear">지우기</button>
+        </div>
+        <div class="link-banner" id="cloudBadge">☁️ <b>로컬만 사용</b> — 이 기기에만 저장합니다. URL과 anon key를 넣고 <b>저장</b>을 누르면 3자리 패드가 같은 진도를 봅니다.</div>
+        <details class="set-sql">
+          <summary>처음 한 번 — Supabase SQL Editor에서 실행할 표 만들기 SQL</summary>
+          <pre id="cloudSql">create table if not exists public.gns_state (
+  id text primary key,
+  students jsonb not null default '{}'::jsonb,
+  exams    jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+alter table public.gns_state enable row level security;
+drop policy if exists gns_state_rw on public.gns_state;
+create policy gns_state_rw on public.gns_state
+  for all to anon using (true) with check (true);</pre>
+        </details>
+        <p class="set-note">URL과 anon key는 <b>학원 내부용</b>입니다 — 블로그·메신저에 그대로 올리지 마세요. (anon key는 공개용 키지만 이 표를 열어 둔 정책이라 아무나 읽고 쓸 수 있습니다)</p>
       </div>
     </div>
     <div class="mcard-foot">
@@ -2105,11 +2149,22 @@ footer .reset{
         responseSchema: GEMINI_SCHEMA
       }, thinkingConfigFor(model))
     };
-    const res = await fetchTimeout(url, {
+    const res0 = await fetchTimeout(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body)
     }, 60000);
+    /* 503(서버 혼잡)·429(요청 몰림)은 잠깐 기다렸다가 한 번만 다시 보낸다 */
+    let res = res0;
+    if (res0.status === 503 || res0.status === 429) {
+      toast("서버가 바빠 다시 시도 중… (HTTP " + res0.status + ")");
+      await new Promise(r => setTimeout(r, 2000));
+      res = await fetchTimeout(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      }, 60000);
+    }
     if (!res.ok) {
       let msg = "";
       try { const j = await res.json(); msg = (j.error && j.error.message) || ""; } catch (err) {}
@@ -2405,6 +2460,8 @@ footer .reset{
     renderResult(k);
     renderGauge();
     if (k === 2) renderStation2();
+    /* 확정 → 클라우드에도 바로 올린다 (설정이 있을 때만) */
+    cloudPushSoon(400);
     const u = UNIT[e.unit];
     const stg = STAGE_DEF[e.stage] || {};
     if (link.ok) {
@@ -2667,6 +2724,8 @@ footer .reset{
   function openSettings() {
     if (!settingsSheet) return;
     paintKeyState();
+    paintCloudState();
+    fillCloudInputs();
     const inp = $("#apiKeyInput");
     if (inp) inp.value = settings.apiKey;
     const u = $("#setUnit");
@@ -2802,6 +2861,290 @@ footer .reset{
   });
 
   /* =========================================================
+     13.5 ☁️ 클라우드 DB (Supabase) — 무료 REST API 직접 호출
+     · 표 하나(gns_state)에 students·exams JSON을 통째로 저장한다
+     · 같은 도메인의 math-3d.html과 localStorage("gns-cloud-v1") 설정을 공유한다
+     · 기준 시각(baseAt)·지문(baseSig)으로 "서버가 더 새것인지 / 내가 바꾼 것이 있는지"를 가린다
+     ========================================================= */
+  const CLOUD = { on: false, busy: false, timer: null };
+  const CFG_KEY = "gns-cloud-v1";
+  const META_KEY = "gns-cloud-meta-v1";
+  const CLOUD_TABLE = "gns_state";
+  const CLOUD_ROW = "gns-main";
+
+  function cloudNormUrl(v) {
+    let s = String(v == null ? "" : v).trim();
+    if (!s) return "";
+    s = s.replace(/\s+/g, "").replace(/\/+$/, "");
+    s = s.replace(/\/rest\/v1(\/.*)?$/i, "");
+    if (!/^https?:\/\//i.test(s)) s = "https://" + s;
+    return s;
+  }
+  function cloudCfg() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(CFG_KEY) || "null") || {};
+      return { url: cloudNormUrl(raw.url), key: String(raw.key == null ? "" : raw.key).trim() };
+    } catch (e) { return { url: "", key: "" }; }
+  }
+  function cloudConfigured() { const c = cloudCfg(); return !!(c.url && c.key); }
+  function cloudSaveCfg(url, key) {
+    try { localStorage.setItem(CFG_KEY, JSON.stringify({ v: 1, url: cloudNormUrl(url), key: String(key == null ? "" : key).trim() })); return true; }
+    catch (e) { return false; }
+  }
+  function cloudMeta() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(META_KEY) || "null");
+      if (raw && typeof raw === "object") {
+        return { baseAt: +raw.baseAt || 0, baseSig: String(raw.baseSig || ""), lastSyncAt: String(raw.lastSyncAt || ""), lastError: String(raw.lastError || "") };
+      }
+    } catch (e) {}
+    return { baseAt: 0, baseSig: "", lastSyncAt: "", lastError: "" };
+  }
+  function cloudSetMeta(patch) {
+    const m = Object.assign(cloudMeta(), patch || {});
+    try { localStorage.setItem(META_KEY, JSON.stringify(m)); } catch (e) {}
+    paintCloudState();
+    return m;
+  }
+  function cloudHeaders(key, extra) {
+    return Object.assign({
+      apikey: key,
+      Authorization: "Bearer " + key,
+      "Content-Type": "application/json"
+    }, extra || {});
+  }
+  function cloudErrText(status, text) {
+    if (status === 401 || status === 403) return "키가 맞지 않거나 표 정책(RLS)이 막았습니다 (HTTP " + status + ")";
+    if (status === 404) return "gns_state 표가 없습니다 — 설정 안내의 SQL을 Supabase SQL Editor에서 한 번 실행해 주세요 (HTTP 404)";
+    let m = "";
+    try { const j = JSON.parse(text); m = (j && (j.message || j.hint || (j.error && j.error.message))) || ""; } catch (e) { m = String(text || ""); }
+    return "HTTP " + status + (m ? " · " + m.replace(/\s+/g, " ").slice(0, 150) : "");
+  }
+  async function cloudPull() {
+    const c = cloudCfg();
+    const url = c.url + "/rest/v1/" + CLOUD_TABLE + "?id=eq." + encodeURIComponent(CLOUD_ROW) + "&select=students,exams,updated_at";
+    const res = await fetchTimeout(url, { method: "GET", headers: cloudHeaders(c.key), cache: "no-store" }, 15000);
+    if (!res.ok) throw new Error(cloudErrText(res.status, await res.text().catch(() => "")));
+    const list = await res.json();
+    return (Array.isArray(list) && list[0]) ? list[0] : null;
+  }
+  async function cloudPush(doc) {
+    const c = cloudCfg();
+    const url = c.url + "/rest/v1/" + CLOUD_TABLE + "?on_conflict=id";
+    const res = await fetchTimeout(url, {
+      method: "POST",
+      headers: cloudHeaders(c.key, { Prefer: "resolution=merge-duplicates,return=representation" }),
+      body: JSON.stringify({ id: CLOUD_ROW, students: doc.students, exams: doc.exams, updated_at: new Date().toISOString() })
+    }, 20000);
+    const text = await res.text().catch(() => "");
+    if (!res.ok) throw new Error(cloudErrText(res.status, text));
+    let row = null;
+    try { const j = JSON.parse(text); row = Array.isArray(j) ? j[0] : j; } catch (e) {}
+    return row || {};
+  }
+  /* 저장소 두 곳(학생 진도 · 채점 기록)을 한 문서로 묶는다 — 샘플 응시생은 올리지 않는다 */
+  function cloudLocalDoc() {
+    let stu = null, ex = null;
+    try { stu = JSON.parse(localStorage.getItem(MAP_STU_KEY) || "null"); } catch (e) {}
+    if (!stu || typeof stu !== "object" || !Array.isArray(stu.students)) {
+      stu = { app: "GNS 수학 교육과정 3D 보드게임 여정 맵 · 학생 진도 백업", version: 4, students: [] };
+    }
+    try { ex = JSON.parse(localStorage.getItem(MAP_EXAM_KEY) || "null"); } catch (e) {}
+    const recs = (ex && Array.isArray(ex.records)) ? ex.records.filter(r => r && r.id && !r.demo) : [];
+    return { students: stu, exams: { version: 1, records: recs } };
+  }
+  function cloudSig(doc) {
+    const s = JSON.stringify(doc);
+    return s.length + "|" + hashStr(s);
+  }
+  function cloudMergeStudents(localStu, cloudStu) {
+    const seen = {};
+    const out = [];
+    const push = s => { if (!s || !s.id) return; const k = String(s.id); if (seen[k]) return; seen[k] = 1; out.push(s); };
+    (Array.isArray(localStu.students) ? localStu.students : []).forEach(push);
+    (Array.isArray(cloudStu.students) ? cloudStu.students : []).forEach(s => {
+      if (!s || !s.id) return;
+      const k = String(s.id);
+      if (!seen[k]) { push(s); return; }
+      /* 같은 학생이 양쪽에 있으면 단계 통과 도장을 합친다 */
+      const mine = out.find(x => String(x.id) === k);
+      mine.conquest = mine.conquest || {};
+      const cq = (s.conquest && typeof s.conquest === "object") ? s.conquest : {};
+      Object.keys(cq).forEach(uid => {
+        const a = mine.conquest[uid] || (mine.conquest[uid] = {});
+        Object.keys(cq[uid] || {}).forEach(st => { if (cq[uid][st]) a[st] = true; });
+      });
+    });
+    return Object.assign({}, cloudStu, localStu, { students: out });
+  }
+  function cloudApplyDoc(doc, opts) {
+    opts = opts || {};
+    if (doc && doc.students && Array.isArray(doc.students.students)) {
+      const next = opts.mergeStudents ? cloudMergeStudents(cloudLocalDoc().students, doc.students) : doc.students;
+      try { localStorage.setItem(MAP_STU_KEY, JSON.stringify(next)); } catch (e) {}
+    }
+    if (doc && doc.exams && Array.isArray(doc.exams.records)) {
+      let cur = null;
+      try { cur = JSON.parse(localStorage.getItem(MAP_EXAM_KEY) || "null"); } catch (e) {}
+      const seen = {}, out = [];
+      const push = r => { if (!r || !r.id || seen[r.id]) return; seen[r.id] = 1; out.push(r); };
+      ((cur && Array.isArray(cur.records)) ? cur.records : []).forEach(push);
+      doc.exams.records.forEach(push);
+      out.sort((a, b) => (+a.at || 0) - (+b.at || 0));
+      try { localStorage.setItem(MAP_EXAM_KEY, JSON.stringify({ version: 1, records: out.slice(-1500) })); } catch (e) {}
+    }
+  }
+  async function cloudSync(opts) {
+    opts = opts || {};
+    if (!CLOUD.on) return { ok: false, reason: "off" };
+    if (!cloudConfigured()) {
+      paintCloudState();
+      if (!opts.silent) toast("먼저 Supabase URL과 anon key를 넣고 ‘저장’을 눌러 주세요");
+      return { ok: false, reason: "nocfg" };
+    }
+    if (CLOUD.busy) return { ok: false, reason: "busy" };
+    CLOUD.busy = true;
+    paintCloudState("syncing");
+    let mode = "same";
+    try {
+      const row = await cloudPull();
+      const meta = cloudMeta();
+      const local = cloudLocalDoc();
+      const sig = cloudSig(local);
+      const cloudAt = row && row.updated_at ? (Date.parse(row.updated_at) || 0) : 0;
+      const dirty = !meta.baseSig || sig !== meta.baseSig;
+      if (!row) {
+        const r = await cloudPush(local);
+        cloudSetMeta({ baseAt: Date.parse(r.updated_at) || Date.now(), baseSig: sig, lastSyncAt: new Date().toISOString(), lastError: "" });
+        mode = "push";
+      } else if (!meta.baseSig) {
+        /* 이 브라우저에서 처음 연결 — 쌍방을 합쳐 올린다(한쪽 자료가 지워지지 않게) */
+        cloudApplyDoc(row, { mergeStudents: true });
+        const merged = cloudLocalDoc();
+        const r = await cloudPush(merged);
+        cloudSetMeta({ baseAt: Date.parse(r.updated_at) || Date.now(), baseSig: cloudSig(merged), lastSyncAt: new Date().toISOString(), lastError: "" });
+        mode = "merge";
+        loadStudents(); renderAll();
+      } else if (!dirty && cloudAt > meta.baseAt + 500) {
+        cloudApplyDoc(row, {});
+        cloudSetMeta({ baseAt: cloudAt, baseSig: cloudSig(cloudLocalDoc()), lastSyncAt: new Date().toISOString(), lastError: "" });
+        mode = "pull";
+        loadStudents(); renderAll();
+      } else if (dirty) {
+        const r = await cloudPush(local);
+        cloudSetMeta({ baseAt: Date.parse(r.updated_at) || Date.now(), baseSig: sig, lastSyncAt: new Date().toISOString(), lastError: "" });
+        mode = "push";
+      } else {
+        cloudSetMeta({ baseAt: Math.max(cloudAt, meta.baseAt), lastSyncAt: new Date().toISOString(), lastError: "" });
+      }
+      if (!opts.silent) {
+        toast(mode === "pull" || mode === "merge"
+          ? "☁️ 클라우드에서 최신 기록을 받아왔습니다"
+          : "☁️ 클라우드 저장 완료 · " + cloudFmtTime(cloudMeta().lastSyncAt));
+      }
+      return { ok: true, mode };
+    } catch (e) {
+      const msg = String((e && e.message) || e);
+      cloudSetMeta({ lastError: msg });
+      if (!opts.silent) toast("☁️ 클라우드 동기화 실패 · " + msg.slice(0, 100));
+      return { ok: false, reason: "error", error: msg };
+    } finally {
+      CLOUD.busy = false;
+      paintCloudState();
+    }
+  }
+  /* 확정 직후처럼 곧바로 올리고 싶을 때 — 연속 저장은 0.9초로 묶는다 */
+  function cloudPushSoon(delay) {
+    if (!CLOUD.on || !cloudConfigured()) return;
+    clearTimeout(CLOUD.timer);
+    CLOUD.timer = setTimeout(async () => {
+      const doc = cloudLocalDoc();
+      if (cloudMeta().baseSig && cloudSig(doc) === cloudMeta().baseSig) return;
+      const r = await cloudSync({ silent: true });
+      if (r && r.ok && r.mode === "push") toast("☁️ 클라우드 저장 완료");
+      else if (r && r.reason === "error") toast("☁️ 클라우드 저장 실패 · " + (r.error || "").slice(0, 80));
+    }, delay || 900);
+  }
+  function cloudFmtTime(iso) {
+    const d = new Date(iso || "");
+    if (!d || isNaN(d.getTime())) return "";
+    return pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + ":" + pad2(d.getSeconds());
+  }
+  function paintCloudState(state) {
+    const el = $("#cloudState"), badge = $("#cloudBadge");
+    const m = cloudMeta();
+    let text, cls = "set-state", line, bcls = "link-banner";
+    if (!cloudConfigured()) {
+      text = "로컬만 사용";
+      line = "☁️ <b>로컬만 사용</b> — 이 기기에만 저장합니다. URL과 anon key를 넣고 <b>저장</b>을 누르면 3자리 패드가 같은 진도를 봅니다.";
+    } else if (state === "syncing") {
+      text = "☁️ 동기화 중…"; cls += " ok";
+      line = "☁️ <b>동기화 중…</b> 잠시만 기다려 주세요.";
+    } else if (m.lastError) {
+      text = "☁️ 연결 오류"; cls += " no"; bcls += " warn";
+      line = "⚠ <b>클라우드 오류</b> — " + esc(m.lastError).slice(0, 150) + "<br>URL·anon key·표 정책을 확인해 주세요.";
+    } else {
+      text = "☁️ 클라우드 연결됨" + (m.lastSyncAt ? " · 마지막 저장 " + cloudFmtTime(m.lastSyncAt) : ""); cls += " ok";
+      line = "☁️ <b>클라우드 연결됨</b>" + (m.lastSyncAt ? " · 마지막 저장 <b>" + cloudFmtTime(m.lastSyncAt) + "</b>" : "") +
+        " — 확정할 때마다 Supabase에 바로 저장하고, 열 때 최신 기록을 받아옵니다.";
+    }
+    if (el) { el.textContent = text.length > 46 ? text.slice(0, 46) : text; el.className = cls; }
+    if (badge) { badge.className = bcls; badge.innerHTML = line; }
+  }
+  function fillCloudInputs() {
+    const c = cloudCfg();
+    const u = $("#cloudUrlInput"), k = $("#cloudKeyInput");
+    if (u) u.value = c.url;
+    if (k) k.value = c.key;
+  }
+  function bindCloudUI() {
+    const save = $("#cloudSave");
+    if (save) save.addEventListener("click", () => {
+      const url = cloudNormUrl(($("#cloudUrlInput") || {}).value);
+      const key = (($("#cloudKeyInput") || {}).value || "").trim();
+      if (!url) { toast("Supabase URL을 넣어 주세요 (https://xxxx.supabase.co)"); return; }
+      if (!/^https?:\/\/[^\s]+$/i.test(url)) { toast("URL 형식이 아닙니다 — https://xxxx.supabase.co 전체 주소를 붙여 주세요"); return; }
+      if (key.length < 20) { toast("anon key가 짧습니다 — Supabase 프로젝트 설정의 anon/public 키를 통째로 붙여 주세요"); return; }
+      cloudSaveCfg(url, key);
+      CLOUD.on = true;
+      cloudSetMeta({ baseSig: "", baseAt: 0, lastError: "" });
+      fillCloudInputs();
+      toast("클라우드 설정을 저장했습니다 · 연결을 확인합니다");
+      cloudSync({});
+    });
+    const test = $("#cloudTest");
+    if (test) test.addEventListener("click", async () => {
+      if (!cloudConfigured()) { toast("먼저 URL과 anon key를 저장해 주세요"); return; }
+      const old = test.textContent;
+      test.disabled = true; test.textContent = "확인 중…";
+      try {
+        const row = await cloudPull();
+        toast(row
+          ? "✓ 연결됨 · gns_state 응답 OK" + (row.updated_at ? " (마지막 " + cloudFmtTime(new Date(row.updated_at).toISOString()) + ")" : " (아직 저장된 기록 없음)")
+          : "✓ 연결됨 · 아직 저장된 기록이 없습니다 (첫 동기화 때 만들어집니다)");
+        cloudSetMeta({ lastError: "" });
+      } catch (e) {
+        const msg = String((e && e.message) || e);
+        cloudSetMeta({ lastError: msg });
+        toast("연결 실패 · " + msg.slice(0, 110));
+      }
+      test.disabled = false; test.textContent = old;
+    });
+    const sync = $("#cloudSync");
+    if (sync) sync.addEventListener("click", () => {
+      if (!cloudConfigured()) { toast("먼저 URL과 anon key를 저장해 주세요"); return; }
+      cloudSync({});
+    });
+    const clr = $("#cloudClear");
+    if (clr) clr.addEventListener("click", () => {
+      try { localStorage.removeItem(CFG_KEY); localStorage.removeItem(META_KEY); } catch (e) {}
+      fillCloudInputs();
+      paintCloudState();
+      toast("클라우드 설정을 지웠습니다 · 이 기기에만 저장합니다 (서버 기록은 그대로)");
+    });
+  }
+
+  /* =========================================================
      14. 초기화 · 시작
      ========================================================= */
   const resetBtn = $("#resetBtn");
@@ -2825,6 +3168,12 @@ footer .reset{
   renderAll();
   paintKeyState();
   selectStation(1);
+
+  /* ☁️ 클라우드 DB — 설정이 있으면 열자마자 최신 학생·채점 기록을 받아 온다 */
+  CLOUD.on = true;
+  bindCloudUI();
+  paintCloudState();
+  if (cloudConfigured()) cloudSync({ silent: true });
 
   /* 다른 탭에서 하늘 도시 진도가 바뀌면 게이지도 따라간다 */
   window.addEventListener("storage", e => {
@@ -2857,6 +3206,18 @@ footer .reset{
     current: () => currentId,
     unit: () => currentUnitId,
     camState: () => ({ open: !!(camSheet && camSheet.classList.contains("show")), devices: camList.map(d => d.label || d.deviceId), video: !!(camVideo && camVideo.videoWidth) }),
+    cloud: {
+      cfg: cloudCfg,
+      configured: cloudConfigured,
+      meta: cloudMeta,
+      doc: cloudLocalDoc,
+      sig: () => cloudSig(cloudLocalDoc()),
+      sync: cloudSync,
+      state: () => {
+        const el = $("#cloudState");
+        return { badge: el ? el.textContent : "", cls: el ? el.className : "", configured: cloudConfigured(), meta: cloudMeta() };
+      }
+    },
     mapState: () => {
       const s = readMap();
       const stu = (s.students || []).find(x => String(x.id) === String(currentId));
