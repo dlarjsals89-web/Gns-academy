@@ -6572,7 +6572,8 @@ const GNS = (function () {
         u.bodyMat.needsUpdate = true;
       }
       if (u.hqRoot) u.hqRoot.visible = QUALITY.detail && u.kind !== 'empty';
-      if (u.hqRoof) u.hqRoof.visible = QUALITY.detail && u.kind === 'done';
+      /* 옥상 정원·금빛 돔은 지금 열어 둔 도시에서만 — 전경(리전)에서는 draw call을 아낀다 */
+      if (u.hqRoof) u.hqRoof.visible = QUALITY.detail && u.kind === 'done' && viewMode === 'city' && state.tier === u.city;
 
       var col;
       if (u.kind === 'done') col = new THREE.Color(TH.slate).lerp(domainColor(u), 0.12);
