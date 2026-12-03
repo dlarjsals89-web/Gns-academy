@@ -2407,10 +2407,10 @@ body.city-lite #bg-grid{opacity:.35}
 
     <!-- ✨ 고화질 / ⚡ 가벼운 모드 -->
     <div class="seg mode-seg" id="mode-seg" role="group" aria-label="그래픽 모드">
-      <button type="button" data-mode="hq" class="on" aria-pressed="true" title="고화질 — PC 상담실: 입체 뭉게구름 · 유리 커튼월 · 옥상 정원 · 금빛 돔 · 빛 번짐">
+      <button type="button" data-mode="hq" class="on" aria-pressed="true" title="고화질 — PC 상담실: 입체 뭉게구름 · 유리 커튼월 · 옥상 정원 · 금빛 돔 (선명하게, 눈부심 없이)">
         <em class="segico">✨</em><span>고화질</span>
       </button>
-      <button type="button" data-mode="lite" aria-pressed="false" title="가벼운 모드 — 보급형 패드에서도 60fps (구름·디테일·빛 번짐 최소)">
+      <button type="button" data-mode="lite" aria-pressed="false" title="가벼운 모드 — 보급형 패드에서도 60fps (구름·디테일 최소)">
         <em class="segico">⚡</em><span>가벼운 모드</span>
       </button>
     </div>
@@ -5068,128 +5068,30 @@ const GNS = (function () {
   scene.add(rimLight);
 
   /* ==================================================================
-     ✨ 고화질 모드 빛 번짐(Bloom) — three.js 코어만으로 만든 후처리 글로우
-       ① 장면을 반해상도로 한 번 더 그려 밝은 곳만 뽑고
-       ② 가로·세로 블러를 두 번 건 뒤
-       ③ 지금 그린 화면 위에 가산(Additive)으로 빛만 더한다.
-       기존 색은 그대로 두고 빛이 번지는 느낌만 얹으므로 톤이 망가지지 않는다.
-       ⚡ 가벼운 모드에서는 통째로 건너뛴다(추가 그리기 0회).
+     ✨ 고화질 모드는 후처리 없이 그대로 그린다
+       예전엔 가산(Additive) 빛 번짐(Bloom)을 한 겹 얹었는데, 밝은 하늘과
+       파스텔 톤 씬에서는 화면 전체가 하얗게 날아가 도시가 보이지 않았다.
+       이제 고화질의 차이는 후처리가 아니라
+       · 모니터 실해상도(devicePixelRatio)로 또렷하게
+       · 유리 커튼월 · 옥상 정원(나무·돔) · 입체 뭉게구름 같은 디테일
+       로만 낸다. (빛 번짐 0 = 눈부심 없음)
      ================================================================== */
-  var bloomFX = (function () {
-    var rtScene = null, rtA = null, rtB = null;
-    var quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-    var quadScene = new THREE.Scene();
-    var quad = new THREE.Mesh(new THREE.PlaneBufferGeometry(2, 2), null);
-    quad.frustumCulled = false;
-    quadScene.add(quad);
-    var VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
-    var brightMat = new THREE.ShaderMaterial({
-      uniforms: { tDiffuse: { value: null }, threshold: { value: 0.66 } },
-      vertexShader: VS,
-      fragmentShader: 'uniform sampler2D tDiffuse; uniform float threshold; varying vec2 vUv;\n' +
-        'void main(){ vec4 c = texture2D(tDiffuse, vUv);\n' +
-        '  float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));\n' +
-        '  float w = smoothstep(threshold, threshold + 0.24, l);\n' +
-        '  gl_FragColor = vec4(c.rgb * w, 1.0); }',
-      depthTest: false, depthWrite: false
-    });
-    var blurMat = new THREE.ShaderMaterial({
-      uniforms: { tDiffuse: { value: null }, dir: { value: new THREE.Vector2(0.001, 0) } },
-      vertexShader: VS,
-      fragmentShader: 'uniform sampler2D tDiffuse; uniform vec2 dir; varying vec2 vUv;\n' +
-        'void main(){ vec4 s = texture2D(tDiffuse, vUv) * 0.1633;\n' +
-        '  s += texture2D(tDiffuse, vUv - dir * 1.0) * 0.1531;\n' +
-        '  s += texture2D(tDiffuse, vUv + dir * 1.0) * 0.1531;\n' +
-        '  s += texture2D(tDiffuse, vUv - dir * 2.0) * 0.12245;\n' +
-        '  s += texture2D(tDiffuse, vUv + dir * 2.0) * 0.12245;\n' +
-        '  s += texture2D(tDiffuse, vUv - dir * 3.0) * 0.0918;\n' +
-        '  s += texture2D(tDiffuse, vUv + dir * 3.0) * 0.0918;\n' +
-        '  s += texture2D(tDiffuse, vUv - dir * 4.0) * 0.051;\n' +
-        '  s += texture2D(tDiffuse, vUv + dir * 4.0) * 0.051;\n' +
-        '  gl_FragColor = s; }',
-      depthTest: false, depthWrite: false
-    });
-    var compMat = new THREE.ShaderMaterial({
-      uniforms: { tBloom: { value: null }, strength: { value: 0.78 } },
-      vertexShader: VS,
-      fragmentShader: 'uniform sampler2D tBloom; uniform float strength; varying vec2 vUv;\n' +
-        'void main(){ vec3 c = texture2D(tBloom, vUv).rgb; gl_FragColor = vec4(c * strength, 1.0); }',
-      transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false
-    });
-
-    function size(w, h) {
-      var sw = Math.max(2, Math.floor(w * 0.5)), sh = Math.max(2, Math.floor(h * 0.5));
-      var qw = Math.max(2, Math.floor(w * 0.25)), qh = Math.max(2, Math.floor(h * 0.25));
-      if (!rtScene) {
-        var opt = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat };
-        rtScene = new THREE.WebGLRenderTarget(sw, sh, opt);
-        rtA = new THREE.WebGLRenderTarget(qw, qh, opt);
-        rtB = new THREE.WebGLRenderTarget(qw, qh, opt);
-      } else {
-        rtScene.setSize(sw, sh); rtA.setSize(qw, qh); rtB.setSize(qw, qh);
-      }
-    }
-
-    function pass(mat, target) {
-      quad.material = mat;
-      renderer.setRenderTarget(target);
-      renderer.render(quadScene, quadCam);
-    }
-
-    var failed = false;
-    function render() {
-      if (!rtScene || failed) return false;
-      try {
-        /* ① 장면 → 반해상도 */
-        quad.material = null;
-        renderer.setRenderTarget(rtScene);
-        renderer.render(scene, camera);
-        /* ② 밝은 곳 추출 */
-        brightMat.uniforms.tDiffuse.value = rtScene.texture;
-        pass(brightMat, rtA);
-        /* ③ 가로 블러 → 세로 블러 */
-        blurMat.uniforms.tDiffuse.value = rtA.texture;
-        blurMat.uniforms.dir.value.set(1 / rtA.width, 0);
-        pass(blurMat, rtB);
-        blurMat.uniforms.tDiffuse.value = rtB.texture;
-        blurMat.uniforms.dir.value.set(0, 1 / rtB.height);
-        pass(blurMat, rtA);
-        /* ④ 화면에 그대로 그리고, 빛만 가산 */
-        renderer.setRenderTarget(null);
-        renderer.render(scene, camera);
-        compMat.uniforms.tBloom.value = rtA.texture;
-        renderer.autoClear = false;
-        pass(compMat, null);
-        renderer.autoClear = true;
-        return true;
-      } catch (e) {
-        /* 셰이더·드라이버 문제로 번짐이 실패해도 3D 화면은 그대로 보이게 */
-        failed = true;
-        try { renderer.setRenderTarget(null); renderer.autoClear = true; } catch (e2) {}
-        console.warn('[GNS] 빛 번짐(Bloom)을 끄고 기본 화면으로 그립니다:', e);
-        return false;
-      }
-    }
-
-    size(window.innerWidth, window.innerHeight);
-    return { resize: size, render: render };
-  })();
 
   /* ==================================================================
      ✨ 고화질 / ⚡ 가벼운 모드 — 같은 코드, 두 가지 화면 품질
      ================================================================== */
   var QUALITY_KEY = 'gns-city-quality-v1';
   var QUALITY = {
-    mode: 'hq', bloom: true, detail: true, cumulus: true,
+    mode: 'hq', detail: true, cumulus: true,
     extraClouds: 1, pixelRatio: 1.5, fpsAvg: 60
   };
   var MODE_PRESET = {
     hq: {
-      bloom: true, detail: true, cumulus: true, extraClouds: 1,
+      detail: true, cumulus: true, extraClouds: 1,
       pr: function () { return Math.min(window.devicePixelRatio || 1, 2); }
     },
     lite: {
-      bloom: false, detail: false, cumulus: false, extraClouds: 0.4,
+      detail: false, cumulus: false, extraClouds: 0.4,
       pr: function () { return Math.min(window.devicePixelRatio || 1, 1); }
     }
   };
@@ -8297,7 +8199,6 @@ const GNS = (function () {
     opts = opts || {};
     var p = MODE_PRESET[mode] || MODE_PRESET.hq;
     QUALITY.mode = mode;
-    QUALITY.bloom = p.bloom;
     QUALITY.detail = p.detail;
     QUALITY.cumulus = p.cumulus;
     QUALITY.extraClouds = p.extraClouds;
@@ -8311,15 +8212,14 @@ const GNS = (function () {
     });
     renderer.setPixelRatio(QUALITY.pixelRatio);
     renderer.setSize(window.innerWidth, window.innerHeight);
-    if (bloomFX) bloomFX.resize(window.innerWidth, window.innerHeight);
     applyCloudVisibility();
     refreshVisuals();
     if (state.selected) openDetail(byId[state.selected]);
     try { localStorage.setItem(QUALITY_KEY, mode); } catch (e) {}
     if (opts.silent) return;
     toast(mode === 'hq'
-      ? '✨ 고화질 모드 — 입체 구름 · 유리 커튼월 · 옥상 정원 · 빛 번짐'
-      : '⚡ 가벼운 모드 — 보급형 패드에서도 부드럽게 (디테일·빛 번짐 최소)');
+      ? '✨ 고화질 모드 — 입체 구름 · 유리 커튼월 · 옥상 정원 (눈부심 없이 또렷하게)'
+      : '⚡ 가벼운 모드 — 보급형 패드에서도 부드럽게 (디테일 최소)');
   }
   document.querySelectorAll('#mode-seg button').forEach(function (b) {
     b.addEventListener('click', function () {
@@ -9672,7 +9572,6 @@ const GNS = (function () {
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
     labelRenderer.setSize(window.innerWidth, window.innerHeight);
-    if (bloomFX) bloomFX.resize(window.innerWidth, window.innerHeight);
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(function () {
       syncChrome();
@@ -9867,7 +9766,7 @@ const GNS = (function () {
 
     fitLabels(now);
     controls.update();
-    if (!QUALITY.bloom || !bloomFX.render()) renderer.render(scene, camera);
+    renderer.render(scene, camera);
     labelRenderer.render(scene, camera);
   }
   var _mv = new THREE.Vector3();
@@ -9953,7 +9852,7 @@ const GNS = (function () {
     /* ✨ 고화질 / ⚡ 가벼운 모드 · 단원별 2~3단계 진도 등록 — 검증용 공개 API */
     quality: applyQuality,
     qualityMode: function () { return QUALITY.mode; },
-    qualityInfo: function () { return { mode: QUALITY.mode, bloom: QUALITY.bloom, detail: QUALITY.detail, cumulus: QUALITY.cumulus, pixelRatio: QUALITY.pixelRatio }; },
+    qualityInfo: function () { return { mode: QUALITY.mode, bloom: false, detail: QUALITY.detail, cumulus: QUALITY.cumulus, pixelRatio: QUALITY.pixelRatio }; },
     conquest: toggleConquest, bulk: runBulk,
     floors: function (id) { var u = byId[id]; return u ? { floors: u.floorsTarget, h: u.curH, kind: u.kind, stageCount: u.stageCount } : null; },
     student: selectStudent,
