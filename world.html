@@ -960,6 +960,89 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
   #cutin .ci-skip{letter-spacing:.2em;font-size:8.5px}
 }
 
+/* ---------- 단원 상세 · 선수 단원 칩 ---------- */
+.preqs{display:flex;flex-direction:column;gap:6px}
+.preq{
+  display:flex;align-items:center;gap:7px;width:100%;text-align:left;cursor:pointer;
+  border:1px solid rgba(120,240,255,.26);border-radius:9px;padding:8px 9px;
+  background:linear-gradient(160deg,rgba(18,44,64,.66),rgba(9,20,34,.7));
+  transition:border-color .15s,box-shadow .15s,transform .15s
+}
+.preq:hover{border-color:rgba(140,246,255,.6);box-shadow:0 0 16px rgba(60,220,240,.18);transform:translateX(1px)}
+.preq .pq-g{flex:0 0 auto;font-size:9px;font-weight:900;color:#9FE7F3;border:1px solid rgba(120,240,255,.3);border-radius:5px;padding:1px 5px;white-space:nowrap}
+.preq .pq-n{flex:1 1 auto;min-width:0;font-size:12px;font-weight:900;color:#EAFBFF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.preq .pq-f{flex:0 0 auto;font-family:var(--mono);font-size:8.5px;font-weight:800;color:#B99A64}
+.preq .pq-s{flex:0 0 auto;font-family:var(--mono);font-size:8.5px;font-weight:800;color:#7AFFCC;white-space:nowrap}
+.preq .pq-go{flex:0 0 auto;font-size:11px;font-weight:900;color:#7FA8BE}
+.preq.miss{border-color:rgba(255,168,80,.5);background:linear-gradient(160deg,rgba(62,34,10,.62),rgba(26,15,6,.72))}
+.preq.miss .pq-g{color:#FFC27A;border-color:rgba(255,168,80,.45)}
+.preq.miss .pq-s{color:#FFA24F}
+.preq.miss .pq-go{color:#FFA24F}
+.preq-none{margin:0;font-size:10.5px;font-weight:700;color:#7E9AAF}
+
+/* ---------- 미니 각성 컷인 — 1/3 · 2/3 통과 (약 0.9초) ---------- */
+#minicut{
+  position:fixed;left:50%;top:max(112px,21vh);z-index:190;transform:translateX(-50%);
+  pointer-events:none;opacity:0;max-width:94vw
+}
+#minicut.on{animation:mcLife .9s cubic-bezier(.16,.84,.24,1) both}
+@keyframes mcLife{
+  0%{opacity:0;transform:translateX(-50%) translateY(-12px) scale(.93);filter:blur(7px) brightness(2.4)}
+  11%{opacity:1;transform:translateX(-50%) translateY(0) scale(1);filter:none}
+  72%{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}
+  84%{opacity:.9;transform:translateX(-50%) translateY(0) scale(1.012)}
+  100%{opacity:0;transform:translateX(-50%) translateY(-8px) scale(.985);filter:blur(5px)}
+}
+#minicut .mc-frame{
+  position:relative;display:flex;align-items:center;gap:11px;overflow:hidden;
+  padding:10px 15px 10px 12px;border-radius:12px;
+  background:linear-gradient(152deg,rgba(11,34,54,.95),rgba(4,12,24,.97));
+  border:1px solid rgba(122,242,255,.72);
+  box-shadow:0 0 0 1px rgba(255,214,110,.24),0 0 30px rgba(60,220,240,.38),
+    inset 0 0 34px rgba(48,190,220,.12),0 16px 40px rgba(0,0,0,.5)
+}
+#minicut .mc-frame::before{
+  content:"";position:absolute;left:-6%;right:-6%;top:0;height:2px;
+  background:linear-gradient(90deg,transparent,rgba(140,248,255,.95),rgba(255,226,150,.95),rgba(140,248,255,.95),transparent);
+  box-shadow:0 0 16px rgba(120,240,255,.8)
+}
+#minicut .mc-frame::after{
+  content:"";position:absolute;inset:0;pointer-events:none;opacity:.35;
+  background:repeating-linear-gradient(180deg,rgba(120,240,255,.10) 0 1px,transparent 1px 3px)
+}
+#minicut .mc-bolt{
+  position:relative;z-index:2;flex:0 0 auto;width:30px;height:30px;display:grid;place-items:center;border-radius:9px;
+  font-size:15px;background:linear-gradient(155deg,rgba(255,226,140,.22),rgba(60,220,240,.16));
+  border:1px solid rgba(255,226,140,.55);box-shadow:0 0 16px rgba(255,200,90,.35)
+}
+#minicut .mc-tx{position:relative;z-index:2;display:flex;flex-direction:column;gap:2px;min-width:0}
+#minicut .mc-kick{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:8.5px;font-weight:800;letter-spacing:.22em;color:#7CF0FF}
+#minicut .mc-kick i{width:5px;height:5px;border-radius:50%;background:#7CF0FF;box-shadow:0 0 8px #38E6FF}
+#minicut .mc-kick .mc-code{color:rgba(255,222,158,.9);letter-spacing:.12em}
+#minicut .mc-title{font-size:clamp(13px,1.5vw,16px);font-weight:900;letter-spacing:-.03em;color:#F4FEFF;white-space:nowrap;text-shadow:0 0 14px rgba(80,230,250,.5)}
+#minicut .mc-title em{font-style:normal;color:#FFE4A8;text-shadow:0 0 10px rgba(255,200,90,.55)}
+#minicut .mc-chips{position:relative;z-index:2;display:flex;align-items:center;gap:6px;flex:0 0 auto}
+#minicut .mc-chip{
+  display:inline-flex;align-items:center;gap:4px;padding:5px 9px;border-radius:999px;white-space:nowrap;
+  font-family:var(--mono);font-size:10px;font-weight:800;letter-spacing:.04em;
+  border:1px solid rgba(120,240,255,.38);background:rgba(12,34,54,.75);color:#DDF6FF
+}
+#minicut .mc-chip.coin{border-color:rgba(255,214,110,.6);color:#FFE6AE;background:linear-gradient(160deg,rgba(66,48,14,.75),rgba(28,20,8,.75));box-shadow:0 0 14px rgba(255,200,90,.2)}
+#minicut .mc-sweep{
+  position:absolute;top:0;bottom:0;width:34%;pointer-events:none;z-index:1;opacity:0;mix-blend-mode:screen;
+  background:linear-gradient(90deg,transparent,rgba(210,255,255,.55),transparent)
+}
+#minicut.on .mc-sweep{animation:mcSweep .78s cubic-bezier(.3,.1,.3,1) .06s both}
+@keyframes mcSweep{0%{opacity:0;transform:translateX(-120%)}20%{opacity:.9}100%{opacity:0;transform:translateX(320%)}}
+@media (max-width:560px){
+  #minicut{top:max(150px,23vh)}
+  #minicut .mc-frame{flex-direction:column;justify-content:center;gap:5px;padding:9px 12px;text-align:center}
+  #minicut .mc-bolt{width:26px;height:26px;font-size:13px}
+  #minicut .mc-title{font-size:13px;white-space:normal}
+  #minicut .mc-kick{font-size:7.5px;letter-spacing:.14em;justify-content:center}
+  #minicut .mc-chip{font-size:9px;padding:4px 7px}
+}
+
 /* ---------- toast ---------- */
 #toast{
   position:fixed;left:50%;bottom:24px;z-index:200;transform:translate(-50%,24px);
@@ -1286,6 +1369,22 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
 
 <div id="toast" role="status" aria-live="polite"></div>
 
+<!-- ================= 미니 각성 컷인 (1단계·2단계 통과, 약 0.9초) ================= -->
+<div id="minicut" aria-hidden="true">
+  <div class="mc-frame">
+    <span class="mc-bolt" aria-hidden="true">⚡</span>
+    <div class="mc-tx">
+      <span class="mc-kick"><i aria-hidden="true"></i><span id="mcKick">SYSTEM · MILESTONE 1/3</span><span class="mc-code" id="mcCode"></span></span>
+      <b class="mc-title" id="mcTitle"></b>
+    </div>
+    <div class="mc-chips">
+      <span class="mc-chip" id="mcProg"></span>
+      <span class="mc-chip coin" id="mcCoin"></span>
+    </div>
+    <span class="mc-sweep" aria-hidden="true"></span>
+  </div>
+</div>
+
 <!-- ================= 홀로그램 각성 컷인 (화면 전체 1.6초) ================= -->
 <div id="cutin" aria-hidden="true">
   <div class="ci-veil"></div>
@@ -1406,7 +1505,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     2: { no: 2, tag: 'STAGE 2', name: '도약', tier: '중등', icon: '🛰️', tiers: ['m1', 'm2', 'm3'],
          sub: '식과 함수, 도형의 성질을 잇다', coin: 40, finish: 60 },
     3: { no: 3, tag: 'STAGE 3', name: '심화', tier: '고등', icon: '🌌', tiers: ['ch1', 'ch2', 'alg', 'cal', 'prob', 'adv'],
-         sub: '수능 범위 92단원의 실전 구간', coin: 150, finish: 220 },
+         sub: '수능 범위 34단원의 실전 구간', coin: 150, finish: 220 },
     4: { no: 4, tag: 'FINAL', name: '수능', tier: '완주', icon: '🏛️', tiers: [],
          sub: '98단원의 정점 — 명예의 전당', coin: 0, finish: 0 }
   };
@@ -2625,16 +2724,28 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
   var drag = { on: false, moved: 0, sx: 0, sy: 0, cx: 0, cy: 0 };
   var pinch = null, touchPts = {};
 
-  function nodeR() { return MAP.portrait ? 28 : 42; }
+  function nodeR() { return MAP.laneR || (MAP.portrait ? 28 : 42); }
 
-  /* ---------- 4계통 레인 테크트리 — 계통 · 선수→후속 ---------- */
-  var LANE_ORDER = ['alg', 'fn', 'geo', 'stat'];
-  var LANE_META = {
-    alg:  { n: '연산·수',        ico: '⚗️', col: '#F0B64C', sub: '수와 식의 기초' },
-    fn:   { n: '방정식·함수',    ico: '🔬', col: '#4FA8F0', sub: '식·함수·미적분' },
-    geo:  { n: '도형·기하',      ico: '🏰', col: '#8FA6C4', sub: '평면·입체·벡터' },
-    stat: { n: '확률·통계·심화', ico: '🚩', col: '#48C98A', sub: '확률·통계·심화' }
+  /* ---------- 학년별 레인 — STAGE 1 초4·5·6 / STAGE 2 중1·2·3 / STAGE 3 고1·2·3 ---------- */
+  var GRADE_META = {
+    e4: { n: '초4', ico: '🌱', col: '#5AE6F5' },
+    e5: { n: '초5', ico: '🌿', col: '#4FDCC0' },
+    e6: { n: '초6', ico: '🌳', col: '#5FE08A' },
+    m1: { n: '중1', ico: '🧭', col: '#6FA8F0' },
+    m2: { n: '중2', ico: '🛰️', col: '#8F94F5' },
+    m3: { n: '중3', ico: '🌌', col: '#B78CF5' },
+    g1: { n: '고1', ico: '📐', col: '#FFC868' },
+    g2: { n: '고2', ico: '📈', col: '#FF9F7A' },
+    g3: { n: '고3', ico: '🪐', col: '#FF7C9E' }
   };
+  var GRADE_ROWS = { 1: ['e4', 'e5', 'e6'], 2: ['m1', 'm2', 'm3'], 3: ['g1', 'g2', 'g3'] };
+  var ROW_TIERS = { g1: ['ch1', 'ch2'], g2: ['alg', 'cal'], g3: ['prob', 'adv'] };
+  function rowTiersOf(k) { return ROW_TIERS[k] || [k]; }
+  function gradeRowUnits(stage, key) {
+    var t = rowTiersOf(key);
+    return (STAGE_UNITS[stage] || []).filter(function (u) { return t.indexOf(u.t) >= 0; });
+  }
+  var LANE_META = GRADE_META;
   var CHILDREN = {};
   Object.keys(PREREQ).forEach(function (cid) {
     (PREREQ[cid] || []).forEach(function (pid) { (CHILDREN[pid] || (CHILDREN[pid] = [])).push(cid); });
@@ -2644,9 +2755,8 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     var stage = currentStage;
     MAP.stage = stage;
     MAP.portrait = !!(mapWrap && mapWrap.clientWidth < 560);
-    var R = nodeR();
     var nodes = [], core = { x: 0, y: 0 };
-    MAP.edges = []; MAP.lanes = null; MAP.hl = null; MAP.lastDone = null;
+    MAP.edges = []; MAP.lanes = null; MAP.hl = null; MAP.lastDone = null; MAP.laneR = null;
 
     if (stage === 4) {
       var tt = templeStats(currentStudent());
@@ -2671,8 +2781,9 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
       MAP.nodes = nodes; MAP.core = core;
       computeBBox();
     } else {
-      /* 4계통 레인 — 왼쪽(기초) → 오른쪽(심화) */
-      var laid = layoutTree(STAGE_UNITS[stage], R);
+      /* 학년별 레인 — 초4~고3 세 줄, 왼쪽(기초) → 오른쪽(심화) */
+      var laid = layoutGrades(stage);
+      MAP.laneR = laid.R;
       nodes = laid.nodes;
       MAP.lanes = laid.lanes;
       MAP.edges = laid.edges;
@@ -2688,86 +2799,55 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     fitMap(false);
   }
 
-  /* ---------- 레인 배치 — 노드 겹침 0 을 좌표 계산으로 보장 ---------- */
-  function layoutTree(units, R) {
+  /* ---------- 학년별 레인 배치 — 노드 겹침 0 을 좌표 계산으로 보장 ---------- */
+  function layoutGrades(stage) {
     var portrait = MAP.portrait;
-    var lanesIn = LANE_ORDER.map(function (k) {
-      return { key: k, list: units.filter(function (u) { return lineKeyOf(u.id) === k; }) };
+    var rows = GRADE_ROWS[stage].map(function (k) {
+      return { key: k, meta: GRADE_META[k], list: gradeRowUnits(stage, k) };
     });
-    var nodes = [], lanes = [], edges = [];
     var maxN = 1;
-    lanesIn.forEach(function (l) { maxN = Math.max(maxN, l.list.length); });
-    var bbox;
+    rows.forEach(function (r) { if (r.list.length > maxN) maxN = r.list.length; });
 
+    var availW = Math.max(180, (mapWrap ? mapWrap.clientWidth : 820) - 28);
+    var availH = Math.max(180, (mapWrap ? mapWrap.clientHeight : 640) - 28);
+    var COLS_X = 2.24;                        /* 이웃 노드 중심 간격 = 노드 지름 + 여백 */
+    var R, cols = 0, rowsMax = 1;
+
+    var headK = portrait ? 1.05 : 1.5, gapK = portrait ? 0.5 : 1.55;
     if (portrait) {
-      var STEPX = 2.06, STEPY = 1.98, PADX = 0.35, HEAD = 0.94, GAP = 0.38, PAD = 0.14;
-      var maxCols = 1;
-      lanesIn.forEach(function (l) {
-        var n = l.list.length;
-        l.cols = Math.max(1, Math.min(n, Math.ceil(n / 2), 6));
-        l.rows = Math.ceil(n / l.cols);
-        maxCols = Math.max(maxCols, l.cols);
-      });
-      var Wp = (maxCols - 1) * STEPX + 1.9 + 2 * PADX;
-      var yp = 0;
-      lanesIn.forEach(function (l) {
-        var bandH = HEAD + (l.rows - 1) * STEPY + 2 + PAD;
-        var cx = Wp / 2;
-        lanes.push({ key: l.key, meta: LANE_META[l.key], n: l.list.length, rows: l.rows, cols: l.cols,
-          x0: 0, y0: yp, w: Wp, h: bandH, head: HEAD });
-        l.list.forEach(function (u, k) {
-          var row = Math.floor(k / l.cols), col = k % l.cols;
-          var rowN = Math.min(l.cols, l.list.length - row * l.cols);
-          nodes.push({ kind: 'unit', unit: u, label: u.n, lane: l.key, li: k,
-            x: cx + (col - (rowN - 1) / 2) * STEPX,
-            y: yp + HEAD + 1 + row * STEPY });
-        });
-        yp += bandH + GAP;
-      });
-      nodes.forEach(function (n) { n.x *= R; n.y *= R; });
-      lanes.forEach(function (L) { L.x0 *= R; L.y0 *= R; L.w *= R; L.h *= R; L.head *= R; });
-      bbox = { x0: 0, y0: 0, x1: Wp * R, y1: (yp - GAP) * R };
+      cols = Math.min(5, Math.max(2, Math.ceil(maxN / 3)));
+      rowsMax = Math.ceil(maxN / cols);
+      var wKp = 1.6 + (cols - 1) * COLS_X;
+      var hKp = 1.2 + 3 * (headK + rowsMax * COLS_X + 0.34) + 2 * gapK + 0.4;
+      R = Math.min(availW / wKp, availH / hKp);
     } else {
-      var NEED = 1.74, LABEL = 4.0, TOP = 0.95, BOT = 1.5, RIGHT = 1.1, GAPY = 0.5, PAD = 0.26;
-      var availW = Math.max(160, (mapWrap ? mapWrap.clientWidth : 800) - 34);
-      var availH = Math.max(160, (mapWrap ? mapWrap.clientHeight : 600) - 34 - 42);
-      var scanFrom = Math.max(5.4, (maxN - 1) * 0.42);
-
-      function cfgFor(cand) {
-        return lanesIn.map(function (l) {
-          var n = l.list.length;
-          var step = n > 1 ? cand / (n - 1) : 0;
-          var rows = n > 1 ? clamp(Math.ceil(NEED / step), 1, 4) : 1;
-          var sep = rows > 1 ? clamp((3.52 - step) / 1.732, 1.4, 2.3) : 0;
-          var bandH = 2 + (rows - 1) * sep + PAD;
-          return { step: step, rows: rows, sep: sep, bandH: bandH, n: n };
-        });
-      }
-      var bestW = scanFrom, bestScore = -1, bestCfg = cfgFor(scanFrom);
-      for (var cand = scanFrom; cand <= 30; cand += 0.25) {
-        var cfg = cfgFor(cand);
-        var hh = TOP + BOT + (cfg.length - 1) * GAPY;
-        cfg.forEach(function (c) { hh += c.bandH; });
-        var sc = Math.min(availW / ((LABEL + cand + RIGHT) * R), availH / (hh * R));
-        if (sc > bestScore + 0.002) { bestScore = sc; bestW = cand; bestCfg = cfg; }
-      }
-      var W = bestW, yl = TOP;
-      lanesIn.forEach(function (l, li) {
-        var cfg = bestCfg[li];
-        var cy = yl + cfg.bandH / 2;
-        lanes.push({ key: l.key, meta: LANE_META[l.key], n: cfg.n, rows: cfg.rows, step: cfg.step, sep: cfg.sep,
-          x0: 0, y0: yl, w: LABEL + W + RIGHT, h: cfg.bandH, cy: cy, labelW: LABEL });
-        l.list.forEach(function (u, k) {
-          nodes.push({ kind: 'unit', unit: u, label: u.n, lane: l.key, li: k,
-            x: LABEL + (cfg.n > 1 ? k * cfg.step : W / 2),
-            y: cy + (cfg.rows > 1 ? ((k % cfg.rows) - (cfg.rows - 1) / 2) * cfg.sep : 0) });
-        });
-        yl += cfg.bandH + GAPY;
-      });
-      nodes.forEach(function (n) { n.x *= R; n.y *= R; });
-      lanes.forEach(function (L) { L.x0 *= R; L.y0 *= R; L.w *= R; L.h *= R; L.cy *= R; L.labelW *= R; });
-      bbox = { x0: 0, y0: 0, x1: (LABEL + W + RIGHT) * R, y1: (yl - GAPY + BOT) * R };
+      var wKl = 1.6 + (maxN - 1) * COLS_X;
+      var hKl = 1.2 + 3 * (headK + COLS_X + 0.34) + 2 * gapK + 0.4;
+      R = Math.min(availW / wKl, availH / hKl);
     }
+    R = clamp(R, 12, 46);
+
+    var nodes = [], lanes = [], edges = [];
+    var PAD = R * 0.32, GAP = R * gapK, headH = R * headK;
+    var span = portrait ? (cols - 1) : (maxN - 1);
+    var W = PAD * 2 + R * 2 + span * COLS_X * R;
+    var top = R * 1.2;                        /* 상단 진행 축 자리 */
+
+    rows.forEach(function (row) {
+      var n = row.list.length;
+      var subRows = portrait ? Math.ceil(n / cols) : 1;
+      var bandH = headH + subRows * COLS_X * R + R * 0.34;
+      lanes.push({ key: row.key, meta: row.meta, n: n, rows: subRows, cols: portrait ? cols : n,
+        head: headH, x0: 0, y0: top, w: W, h: bandH, done: 0 });
+      row.list.forEach(function (u, k) {
+        var ci = portrait ? (k % cols) : k;
+        var ri = portrait ? Math.floor(k / cols) : 0;
+        nodes.push({ kind: 'unit', unit: u, label: u.n, lane: row.key, li: k,
+          x: PAD + R + ci * COLS_X * R,
+          y: top + headH + R * 0.34 + R + ri * COLS_X * R });
+      });
+      top += bandH + GAP;
+    });
 
     var byId = {};
     nodes.forEach(function (n, i) { n.i = i; byId[n.unit.id] = n; });
@@ -2781,7 +2861,8 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
       });
       n.linked = hasIn;
     });
-    return { nodes: nodes, lanes: lanes, edges: edges, bbox: bbox };
+    var bbox = { x0: 0, y0: 0, x1: W, y1: top - GAP + R * 0.35 };
+    return { nodes: nodes, lanes: lanes, edges: edges, bbox: bbox, R: R };
   }
 
   function computeBBox() {
@@ -2818,6 +2899,13 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     });
     var meta = document.getElementById('noticeMeta');
     if (meta) meta.textContent = STAGE_INFO[currentStage].tag + (currentStage === 4 ? ' · ' + tt.overall + '%' : ' · ' + STAGE_UNITS[currentStage].filter(function (u) { return st && progressOf(st, u).full; }).length + '/' + STAGE_UNITS[currentStage].length);
+    /* 학년 줄별 완공 수 — 학년 라벨 우측 '3/11' */
+    (MAP.lanes || []).forEach(function (L) {
+      var d = 0;
+      MAP.nodes.forEach(function (n) { if (n.kind === 'unit' && n.lane === L.key && n.done) d++; });
+      L.done = d;
+    });
+    if (MAP.hl && MAP.hl.id) setHighlight(MAP.hl.id);
     var snap = {};
     MAP.nodes.forEach(function (n) { if (n.kind === 'unit') snap[n.unit.id] = n.state; });
     MAP.prevState = snap;
@@ -2839,21 +2927,35 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
   }
   function setHighlight(uid) {
     if (!uid || !MAP.nodeById || !MAP.nodeById[uid]) { MAP.hl = null; return; }
-    var up = {}, down = {}, set = {};
+    var st = currentStudent();
+    var up = {}, down = {}, set = {}, miss = {};
     function walk(id, map, nextFn) {
       (nextFn(id) || []).forEach(function (c) {
         if (c === uid || map[c] || !MAP.nodeById[c]) return;
-        map[c] = true; set[c] = true; walk(c, map, nextFn);
+        map[c] = true; walk(c, map, nextFn);
       });
     }
     walk(uid, up, function (id) { return PREREQ[id] || []; });
     walk(uid, down, function (id) { return CHILDREN[id] || []; });
-    var edges = {};
+    /* 직접 닿는 선수·후속만 링/화살표로 켠다 — 나머지는 가라앉힌다 */
+    set[uid] = true;
+    (PREREQ[uid] || []).forEach(function (pid) {
+      var pu = UNIT_BY_ID[pid];
+      if (!pu || !MAP.nodeById[pid]) return;
+      set[pid] = true;
+      if (!st || !progressOf(st, pu).full) miss[pid] = true;
+    });
+    (CHILDREN[uid] || []).forEach(function (cid) {
+      if (MAP.nodeById[cid]) set[cid] = true;
+    });
+    /* 이 단원에 직접 닿는 연결선만 — pre: 선수→나 / post: 나→후속 */
+    var dir = {};
     (MAP.edges || []).forEach(function (e) {
       var s = e.s.unit.id, t = e.t.unit.id;
-      if (s === uid || t === uid || (up[t] && up[s]) || (down[s] && down[t])) edges[s + '>' + t] = true;
+      if (t === uid) dir[s + '>' + t] = 'pre';
+      else if (s === uid) dir[s + '>' + t] = 'post';
     });
-    MAP.hl = { id: uid, up: up, down: down, set: set, edges: edges };
+    MAP.hl = { id: uid, up: up, down: down, set: set, miss: miss, dir: dir, edges: dir };
   }
   function showPassNotice(u, openedNodes, otherUnits, demo) {
     NOTICE_FX = {
@@ -3169,6 +3271,68 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     g.globalCompositeOperation = 'source-over';
   }
 
+  /* ================================================================
+     ⚡ 미니 각성 컷인 — 1단계(개념) / 2단계(계산력) 통과, 약 0.9초
+     ================================================================ */
+  var STEP_LABEL = { concept: '개념', calc: '계산력', app: '응용' };
+  var MINI = { on: false, timers: [] };
+  function miniTextOf(u, p, stepId, gain) {
+    return {
+      step: STEP_LABEL[stepId] || '개념',
+      prog: p.total ? (p.pass + '/' + p.total + ' 완료') : '통과',
+      coin: '+' + fmt(Math.max(0, gain || 0)) + ' COIN'
+    };
+  }
+  function playMiniCutin(info) {
+    var host = cutEl('minicut');
+    if (!host || reduceMotion) return false;
+    MINI.timers.forEach(function (t) { clearTimeout(t); });
+    MINI.timers.length = 0;
+    var u = info.unit, p = info.p || progressOf(currentStudent(), info.unit);
+    var tx = miniTextOf(u, p, info.step, info.gain);
+    cutEl('mcKick').textContent = 'SYSTEM · MILESTONE ' + p.pass + '/' + p.total;
+    cutEl('mcCode').textContent = (GRADE_LABEL[u.t] || '') + ' · ' + (LINE_NAME[lineKeyOf(u.id)] || '');
+    cutEl('mcTitle').innerHTML = '「' + esc(u.n) + '」 ' + esc(tx.step) + ' <em>돌파!</em>';
+    cutEl('mcProg').textContent = tx.prog;
+    cutEl('mcCoin').textContent = tx.coin;
+    host.className = '';
+    void host.offsetWidth;
+    host.className = 'on';
+    host.setAttribute('aria-hidden', 'false');
+    MINI.on = true;
+    MINI.timers.push(setTimeout(function () { if (host) host.classList.add('out'); }, 640));
+    MINI.timers.push(setTimeout(function () { endMiniCutin(); }, 940));
+    return true;
+  }
+  function endMiniCutin() {
+    MINI.timers.forEach(function (t) { clearTimeout(t); });
+    MINI.timers.length = 0;
+    MINI.on = false;
+    var host = cutEl('minicut');
+    if (!host) return;
+    host.className = '';
+    host.setAttribute('aria-hidden', 'true');
+  }
+  /* 단원 노드 — 작은 스파크 + 게이지 점등 (완공 대폭발보다 한 단계 가볍게) */
+  function nodeMilestoneFx(n, pass, total) {
+    if (!n || reduceMotion) return;
+    var t0 = performance.now();
+    n.pop = { t0: t0 + 20, t1: t0 + 460 };
+    n.gauge = { t0: t0 + 60, t1: t0 + 900, frac: pass / Math.max(1, total) };
+    n.flash = { t0: t0, t1: t0 + 780, color: '255,214,110' };
+    FX.items.push({ kind: 'flash', n: n, t0: t0, dur: 460, color: '255,226,140' });
+    FX.items.push({ kind: 'ring', n: n, t0: t0 + 30, dur: 560, r0: .9, r1: 2.3, w: 3.0, color: '255,214,110' });
+    for (var i = 0; i < 16; i++) {
+      var ang = Math.random() * Math.PI * 2;
+      var sp = 0.03 + Math.random() * 0.08;
+      FX.items.push({ kind: 'spark', x: n.x, y: n.y,
+        vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 0.01,
+        t0: t0 + Math.random() * 70, dur: 380 + Math.random() * 320,
+        color: Math.random() < .5 ? '255,240,190' : '255,204,110',
+        size: 1.2 + Math.random() * 1.5 });
+    }
+  }
+
   /* ---------- ✨ 연출 보기 — 학생 진도(gns-students-v1)는 건드리지 않는 미리보기 ---------- */
   function demoCandidatesOf(st, stage) {
     return (STAGE_UNITS[stage] || []).filter(function (u) {
@@ -3192,11 +3356,14 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     }
     return null;
   }
-  function demoFx() {
+  var demoFlip = 0;
+  function demoFx(mode) {
     var st = currentStudent();
     if (!st) { toast('학생을 먼저 선택해 주세요'); return false; }
     var pick = demoPickOf(st);
     if (!pick) { toast('연출을 보여 줄 단원이 없습니다'); return false; }
+    /* mode: 'mini' | 'full' | 생략하면 맥락에 맞춰 번갈아 (첫 번째는 완공 대폭발) */
+    var useMini = mode === 'mini' ? true : mode === 'full' ? false : (demoFlip++ % 2 === 1);
     if (pick.stage !== currentStage) {
       goStage(pick.stage, true);
       toast('✨ ' + STAGE_INFO[pick.stage].tag + ' 연출 미리보기 · 학생 진도는 바뀌지 않습니다');
@@ -3204,6 +3371,22 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     var n = unitNodeOf(pick.u.id);
     if (!n) return false;
     focusUnit(pick.u.id, false);
+
+    if (useMini) {
+      var pp = pick.p;
+      var nextId = (pp.ids.filter(function (k) { return !pp.cq[k]; })[0]) || pp.ids[0];
+      var fake = { pass: Math.min(pp.total, pp.pass + 1), total: pp.total, ids: pp.ids, cq: pp.cq, best: pp.best, full: false };
+      nodeMilestoneFx(n, fake.pass, fake.total);
+      var mgain = Math.round(STAGE_INFO[pick.stage].coin * coinMultOf(st));
+      var played = playMiniCutin({ unit: pick.u, p: fake, step: nextId, gain: mgain });
+      if (!played) {
+        toast('⚡ 「' + pick.u.n + '」 ' + (STEP_LABEL[nextId] || '개념') + ' 돌파! · ' + fake.pass + '/' + fake.total + ' 완료 (진도 변화 없음)');
+      } else {
+        toast('⚡ 미니 각성 연출 · ' + (STEP_LABEL[nextId] || '개념') + ' 단계 통과 미리보기 (학생 진도는 바뀌지 않습니다)');
+      }
+      return true;
+    }
+
     var before = stateSnapshot();
     before[pick.u.id] = pick.p.full ? 'done' : (pick.rank === 0 ? 'target' : 'open');
     (CHILDREN[pick.u.id] || []).forEach(function (cid) {
@@ -3262,7 +3445,9 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
       return 'full';
     } else if (turningOn) {
       var n = node || unitNodeOf(uid);
-      if (n && !reduceMotion) { fxBurst(n); n.pop = { t0: performance.now() + 20, t1: performance.now() + 520 }; }
+      /* 1/3 · 2/3 — 미니 각성 컷인 + 노드 스파크 · 게이지 점등 */
+      nodeMilestoneFx(n, after.pass, after.total);
+      playMiniCutin({ unit: u, p: after, step: stageId, gain: gain });
       addLog(st, 'pass', u.n + ' ' + stageId + ' 통과');
       toast('✅ ' + u.n + ' 단계 통과 · ' + after.pass + '/' + after.total + (gain > 0 ? ' · 🪙 +' + fmt(gain) : ''));
       return 'pass';
@@ -3418,7 +3603,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
         g.restore();
       }
       g.save();
-      if (dimmed) g.globalAlpha = .24;
+      if (dimmed) g.globalAlpha = .3;
 
       if (done || isTarget || isHover) {
         g.save();
@@ -3447,14 +3632,35 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
         : done ? 'rgba(62,240,174,.22)' : isTarget ? 'rgba(255,150,190,.3)' : 'rgba(90,200,230,.12)';
       g.lineWidth = 1; g.stroke();
 
-      /* 연관 노드 표시 링 */
+      /* 연관 노드 표시 링 — 미완료 선수는 주황(보완 필요) */
       if (rel && !isHover) {
+        var isMiss = !!(hl && hl.miss && hl.miss[n.unit.id]);
         roundHex(g, p.x, p.y, r * 1.08, .04);
-        g.strokeStyle = 'rgba(140,246,255,.72)';
+        g.strokeStyle = isMiss ? 'rgba(255,168,92,.9)' : 'rgba(140,246,255,.72)';
         g.lineWidth = Math.max(1, 1.6 * CAM.scale);
-        g.shadowColor = 'rgba(120,240,255,.8)'; g.shadowBlur = 10;
+        g.shadowColor = isMiss ? 'rgba(255,160,80,.9)' : 'rgba(120,240,255,.8)';
+        g.shadowBlur = 10;
         g.stroke();
         g.shadowBlur = 0;
+      }
+
+      /* 단계 게이지 점등 — 1/3 · 2/3 통과 순간 노드 둘레가 차오른다 */
+      if (n.gauge && now < n.gauge.t1) {
+        var gt = clamp((now - n.gauge.t0) / Math.max(1, n.gauge.t1 - n.gauge.t0), 0, 1);
+        if (gt > 0) {
+          var frac = clamp(n.gauge.frac, 0, 1) * easeOut(gt);
+          var r0a = -Math.PI / 2;
+          g.save();
+          g.lineCap = 'round';
+          g.strokeStyle = 'rgba(255,214,110,.18)';
+          g.lineWidth = Math.max(2.2, 3.6 * CAM.scale);
+          g.beginPath(); g.arc(p.x, p.y, r * 1.15, 0, Math.PI * 2); g.stroke();
+          g.strokeStyle = 'rgba(255,224,150,.98)';
+          g.shadowColor = 'rgba(255,200,90,.95)';
+          g.shadowBlur = 14 * (1 - gt * .45);
+          g.beginPath(); g.arc(p.x, p.y, r * 1.15, r0a, r0a + Math.PI * 2 * frac); g.stroke();
+          g.restore();
+        }
       }
 
       if (r < 16) { g.restore(); return; }
@@ -3462,7 +3668,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
       var showText = r > 21;
       if (showText) {
         var font = '700 ' + Math.max(7, Math.min(13, (MAP.portrait ? 8.8 : 10.2) * CAM.scale)) + 'px ' + getComputedStyle(document.body).fontFamily;
-        var lines = wrapName(g, n.label || '', r * (MAP.portrait ? 1.48 : 1.5), MAP.portrait ? 2 : (r > 30 ? 2 : 1), font);
+        var lines = wrapName(g, n.label || '', r * (MAP.portrait ? 1.52 : 1.62), (MAP.lanes && !MAP.portrait) ? 2 : (MAP.portrait ? 2 : (r > 30 ? 2 : 1)), font);
         g.font = font;
         g.textAlign = 'center'; g.textBaseline = 'middle';
         g.fillStyle = done ? '#DFFFF2' : isTarget ? '#FFE9F0' : lock ? '#A2B8CA' : '#CDEFFA';
@@ -3507,12 +3713,15 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     var dx = pb.x - pa.x, dy = pb.y - pa.y;
     var d = Math.hypot(dx, dy) || 1;
     var ux = dx / d, uy = dy / d;
-    var p0 = { x: pa.x + ux * R * .92, y: pa.y + uy * R * .92 };
-    var p1 = { x: pb.x - ux * R * 1.12, y: pb.y - uy * R * 1.12 };
+    /* 꼬리는 출발 노드 속에서 시작(노드가 덮어 줌) → 이웃한 두 칸 사이에서도 화살촉이 보인다 */
+    var p0 = { x: pa.x + ux * R * .64, y: pa.y + uy * R * .64 };
+    var p1 = { x: pb.x - ux * R * 1.04, y: pb.y - uy * R * 1.04 };
     var mx = (p0.x + p1.x) / 2, my = (p0.y + p1.y) / 2;
     var bow;
     if (b.x < a.x - 1) bow = -Math.min(90, d * .3) * (a.y < b.y ? 1 : -1);   /* 뒤로 가는 연결은 크게 휘어 보이게 */
-    else bow = Math.min(26, d * .085) * (a.lane && b.lane && a.lane !== b.lane ? (a.y < b.y ? 1 : -1) : 1);
+    else if (a.lane && a.lane === b.lane && d > R * 2.9) bow = R * 2.4;       /* 같은 줄에서 건너뛸 때는 줄 아래 여백으로 크게 휘어 */
+    else if (a.lane && b.lane && a.lane !== b.lane) bow = Math.min(26, d * .10) * (a.y < b.y ? -1 : 1);
+    else bow = d < R * 3.2 ? 0 : Math.min(26, d * .10);
     var c = { x: mx - uy * bow, y: my + ux * bow };
     return { p0: p0, c: c, p1: p1 };
   }
@@ -3525,37 +3734,47 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
   }
   function drawTreeEdges(g, now) {
     var hl = MAP.hl;
+    MAP.edgeDrawn = 0;
+    /* 평소에는 선을 그리지 않는다 — 학년별 보드를 시원하게 */
+    if (!hl || !hl.dir) return;
     var s = CAM.scale;
     MAP.edges.forEach(function (e) {
-      var gm = edgeGeom(e.s, e.t);
       var key = e.s.unit.id + '>' + e.t.unit.id;
-      var isHl = !!(hl && hl.edges && hl.edges[key]);
-      var active = e.t.state === 'target';
-      var done = e.s.state === 'done';
-      var base = LANE_META[e.t.lane] ? LANE_META[e.t.lane].col : '#5AE6F5';
-      var alpha = 0.21, width = 1.15 * s, dash = null, glow = 0;
-      if (isHl) { alpha = 1; width = 2.8 * s; dash = [7 * s, 5 * s]; glow = 15; base = '#8CF6FF'; }
-      else if (active) { alpha = .62; width = 1.6 * s; dash = [5 * s, 6 * s]; glow = 6; }
-      else if (done) { alpha = .34; width = 1.35 * s; base = '#3EF0AE'; }
-      if (hl && !isHl) alpha *= .28;
+      var kind = hl.dir[key];
+      if (!kind) return;                       /* 선택한 단원에 직접 닿는 연결만 */
+      MAP.edgeDrawn++;
+      var gm = edgeGeom(e.s, e.t);
+      var pre = kind === 'pre';                /* 선수 → 이 단원 */
+      var hole = pre && !e.s.done;             /* 아직 안 된 선수 = 구멍 */
+      var col = pre ? (hole ? '#FFA24F' : '#FFD88A') : '#8CF6FF';
+      var alpha = pre ? (hole ? 1 : .84) : .96;
+      var width = (pre ? 2.6 : 2.3) * s;
+      var glow = pre ? (hole ? 18 : 11) : 14;
       g.save();
-      g.strokeStyle = hexA(base, alpha);
-      g.lineWidth = Math.max(.8, width);
-      if (glow) { g.shadowColor = hexA(base, .8); g.shadowBlur = glow; }
-      if (dash) { g.setLineDash(dash); g.lineDashOffset = -(now / 34) % 400; }
+      /* 바탕 광로 */
+      g.strokeStyle = hexA(col, alpha * .16);
+      g.lineWidth = Math.max(3, width * 4.2);
+      g.shadowColor = hexA(col, .5); g.shadowBlur = glow * 1.5;
+      g.beginPath(); g.moveTo(gm.p0.x, gm.p0.y); g.quadraticCurveTo(gm.c.x, gm.c.y, gm.p1.x, gm.p1.y); g.stroke();
+      /* 본선 — 흐르는 빛 */
+      g.strokeStyle = hexA(col, alpha);
+      g.lineWidth = Math.max(1.2, width);
+      g.shadowColor = hexA(col, .9); g.shadowBlur = glow;
+      g.setLineDash([6 * s, 5 * s]);
+      g.lineDashOffset = -((now / 26) % 220);
       g.beginPath(); g.moveTo(gm.p0.x, gm.p0.y); g.quadraticCurveTo(gm.c.x, gm.c.y, gm.p1.x, gm.p1.y); g.stroke();
       g.setLineDash([]);
       /* 화살표 촉 */
       var tx = gm.p1.x - gm.c.x, ty = gm.p1.y - gm.c.y;
       var td = Math.hypot(tx, ty) || 1;
       tx /= td; ty /= td;
-      var ah = Math.max(3.2, 5.2 * s);
+      var ah = Math.max(3.6, 5.6 * s);
       g.beginPath();
       g.moveTo(gm.p1.x, gm.p1.y);
-      g.lineTo(gm.p1.x - tx * ah * 1.5 - ty * ah * .62, gm.p1.y - ty * ah * 1.5 + tx * ah * .62);
-      g.lineTo(gm.p1.x - tx * ah * 1.5 + ty * ah * .62, gm.p1.y - ty * ah * 1.5 - tx * ah * .62);
+      g.lineTo(gm.p1.x - tx * ah * 1.6 - ty * ah * .62, gm.p1.y - ty * ah * 1.6 + tx * ah * .62);
+      g.lineTo(gm.p1.x - tx * ah * 1.6 + ty * ah * .62, gm.p1.y - ty * ah * 1.6 - tx * ah * .62);
       g.closePath();
-      g.fillStyle = hexA(base, Math.min(1, alpha + .12));
+      g.fillStyle = hexA(col, 1);
       g.fill();
       g.restore();
     });
@@ -3672,77 +3891,84 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     g.closePath();
   }
 
-  /* ---------- 4계통 레인 배경 · 계통 라벨 · 기초→심화 축 ---------- */
+  /* ---------- 학년별 레인 배경 · 학년 라벨 · 기초→심화 축 ---------- */
   function drawLanes(g, now) {
     if (!MAP.lanes || !MAP.lanes.length) return;
     var s = CAM.scale, R = nodeR(), portrait = MAP.portrait;
     var fam = getComputedStyle(document.body).fontFamily;
 
     /* 상단 진행 축 — 왼쪽 기초 / 오른쪽 심화 */
-    var ax0 = w2s(MAP.lanes[0].x0 + (portrait ? 2 : R * 3.15), MAP.bbox.y0 + R * 0.38);
-    var ax1 = w2s(MAP.bbox.x1 - R * 0.5, MAP.bbox.y0 + R * 0.38);
+    var ax0 = w2s(R * 0.25, R * 0.5), ax1 = w2s(MAP.bbox.x1 - R * 0.25, R * 0.5);
     g.save();
     var ag = g.createLinearGradient(ax0.x, 0, ax1.x, 0);
-    ag.addColorStop(0, 'rgba(90,230,245,.42)');
-    ag.addColorStop(1, 'rgba(255,124,158,.42)');
+    ag.addColorStop(0, 'rgba(90,230,245,.40)');
+    ag.addColorStop(.5, 'rgba(154,140,245,.34)');
+    ag.addColorStop(1, 'rgba(255,124,158,.40)');
     g.strokeStyle = ag; g.lineWidth = Math.max(1, 1.2 * s);
     g.beginPath(); g.moveTo(ax0.x, ax0.y); g.lineTo(ax1.x, ax1.y); g.stroke();
     g.beginPath(); g.moveTo(ax1.x, ax1.y);
     g.lineTo(ax1.x - 7 * s, ax1.y - 4 * s); g.lineTo(ax1.x - 7 * s, ax1.y + 4 * s);
     g.closePath(); g.fillStyle = 'rgba(255,124,158,.55)'; g.fill();
     g.font = '800 ' + Math.max(7, 8.4 * s) + 'px ui-monospace,monospace';
-    g.fillStyle = 'rgba(150,220,240,.62)'; g.textAlign = 'left'; g.textBaseline = 'middle';
-    g.fillText('기초', ax0.x, ax0.y - 8 * s);
+    g.fillStyle = 'rgba(150,220,240,.62)'; g.textAlign = 'left'; g.textBaseline = 'bottom';
+    g.fillText('기초', ax0.x, ax0.y - 4 * s);
     g.textAlign = 'right';
-    g.fillStyle = 'rgba(255,160,185,.68)';
-    g.fillText('심화 · 수능', ax1.x, ax1.y - 8 * s);
+    g.fillStyle = 'rgba(255,160,185,.7)';
+    g.fillText('심화 · 수능', ax1.x, ax1.y - 4 * s);
     g.restore();
 
     MAP.lanes.forEach(function (L) {
+      var meta = L.meta || GRADE_META[L.key] || { n: L.key, col: '#5AE6F5', ico: '·' };
+      var col = meta.col;
       var a = w2s(L.x0, L.y0), b = w2s(L.x0 + L.w, L.y0 + L.h);
       var w = b.x - a.x, h = b.y - a.y;
       if (w < 2 || h < 2) return;
-      var meta = L.meta;
+
+      /* 학년 밴드 */
       g.save();
-      roundRectPath(g, a.x + 2, a.y + 2, w - 4, h - 4, Math.min(18 * s, h * .3));
+      roundRectPath(g, a.x, a.y, w, h, Math.min(16 * s, h * .24));
       var lg = g.createLinearGradient(a.x, 0, a.x + w, 0);
-      lg.addColorStop(0, hexA(meta.col, .085));
-      lg.addColorStop(.5, hexA(meta.col, .035));
-      lg.addColorStop(1, hexA(meta.col, .008));
+      lg.addColorStop(0, hexA(col, .10));
+      lg.addColorStop(.55, hexA(col, .04));
+      lg.addColorStop(1, hexA(col, .012));
       g.fillStyle = lg; g.fill();
-      g.strokeStyle = hexA(meta.col, .17);
+      g.strokeStyle = hexA(col, .22);
       g.lineWidth = 1; g.stroke();
-      /* 레인 왼쪽 시작 표시 */
-      g.fillStyle = hexA(meta.col, .5);
-      g.fillRect(a.x + 2, a.y + 2, Math.max(2, 2.4 * s), h - 4);
+      g.fillStyle = hexA(col, .72);
+      g.fillRect(a.x, a.y, Math.max(2, 3 * s), h);
       g.restore();
 
-      /* 라벨 */
+      /* 왼쪽 라벨 — 초4 (11단원) · 완공 3/11 */
+      var hp = w2s(L.x0 + R * 0.62, L.y0 + L.head * 0.52);
       g.save();
-      g.textBaseline = 'middle';
-      if (!portrait) {
-        var lx = a.x + 12 * s, ly = a.y + h / 2;
-        g.font = Math.max(9, 12 * s) + 'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
-        g.textAlign = 'left';
-        g.fillText(meta.ico, lx, ly - 9 * s);
-        g.font = '900 ' + Math.max(8, 10.6 * s) + 'px ' + fam;
-        g.fillStyle = hexA(meta.col, .95);
-        g.fillText(meta.n, lx + 18 * s, ly - 9 * s);
-        g.font = '800 ' + Math.max(6, 7.6 * s) + 'px ui-monospace,monospace';
-        g.fillStyle = 'rgba(160,196,216,.72)';
-        g.fillText(L.n + '단원', lx + 18 * s, ly + 5 * s);
-      } else {
-        var px = a.x + 10 * s, py = a.y + L.head * .62;
-        g.font = Math.max(9, 11 * s) + 'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
-        g.textAlign = 'left';
-        g.fillText(meta.ico, px, py);
-        g.font = '900 ' + Math.max(8, 9.6 * s) + 'px ' + fam;
-        g.fillStyle = hexA(meta.col, .95);
-        g.fillText(meta.n, px + 17 * s, py);
-        g.font = '800 ' + Math.max(6, 7.2 * s) + 'px ui-monospace,monospace';
-        g.fillStyle = 'rgba(160,196,216,.66)';
-        g.textAlign = 'right';
-        g.fillText(L.n + '단원', b.x - 10 * s, py);
+      g.textBaseline = 'middle'; g.textAlign = 'left';
+      g.font = Math.max(10, 12.6 * s) + 'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+      g.fillText(meta.ico, hp.x, hp.y);
+      var nx = hp.x + Math.max(15, 19 * s);
+      g.font = '900 ' + Math.max(10.5, 13.4 * s) + 'px ' + fam;
+      g.fillStyle = hexA(col, .98);
+      g.fillText(meta.n, nx, hp.y);
+      var nw = g.measureText(meta.n).width;
+      g.font = '800 ' + Math.max(8, 9.6 * s) + 'px ui-monospace,monospace';
+      g.fillStyle = 'rgba(168,204,222,.8)';
+      g.fillText('(' + L.n + '단원)', nx + nw + 8 * s, hp.y + 0.6 * s);
+      /* 오른쪽 — 완공 수 */
+      g.textAlign = 'right';
+      g.font = '900 ' + Math.max(9, 11 * s) + 'px ui-monospace,monospace';
+      g.fillStyle = L.done >= L.n ? 'rgba(122,255,204,.95)' : 'rgba(160,214,234,.85)';
+      g.fillText((L.done || 0) + '/' + L.n, b.x - 10 * s, hp.y);
+      g.restore();
+
+      /* 학년 진행 게이지 */
+      var gx0 = a.x + 8 * s, gx1 = b.x - 8 * s, gy = a.y + L.head - 3.5 * s;
+      g.save();
+      g.strokeStyle = hexA(col, .16); g.lineWidth = Math.max(1.5, 2.4 * s); g.lineCap = 'round';
+      g.beginPath(); g.moveTo(gx0, gy); g.lineTo(gx1, gy); g.stroke();
+      if (L.done > 0) {
+        g.strokeStyle = hexA(col, .9);
+        g.shadowColor = hexA(col, .8); g.shadowBlur = 8 * s;
+        g.beginPath(); g.moveTo(gx0, gy);
+        g.lineTo(gx0 + (gx1 - gx0) * (L.done / Math.max(1, L.n)), gy); g.stroke();
       }
       g.restore();
     });
@@ -4065,6 +4291,17 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     setHighlight(n.unit.id);
     if (open !== false) openNode(n);
     return true;
+  }
+  /* 선수 단원 칩 → 다른 학년(다른 STAGE)이면 학년 판을 먼저 바꾸고 그 노드로 점프 */
+  function jumpToUnit(unitId) {
+    var u = UNIT_BY_ID[unitId];
+    if (!u) return false;
+    var sg = stageOfUnit(u);
+    if (sg !== currentStage) goStage(sg, true);
+    var ok = focusUnit(unitId, true);
+    if (!ok) { buildMap(); ok = focusUnit(unitId, true); }
+    if (ok) toast('🔗 선수 단원 「' + u.n + '」 · ' + (GRADE_LABEL[u.t] || '') + '로 이동');
+    return ok;
   }
   /* ================================================================
      9. 화면 — STATUS · SYSTEM NOTICE · PARTNER · DECK · 단원 상세
@@ -4453,10 +4690,28 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     }).join('');
     var pct = Math.round(p.pass / Math.max(1, p.total) * 100);
     var coinNow = p.pass * info.coin + (p.full ? info.finish : 0);
+    /* 🔗 필요한 선수 단원 — 미완료는 주황 '구멍 · 보완 필요', 누르면 그 단원으로 점프 */
+    var preIds = (PREREQ[u.id] || []);
+    var preDone = 0;
+    var preHTML = preIds.length ? preIds.map(function (pid) {
+      var pu = UNIT_BY_ID[pid];
+      if (!pu) return '';
+      var pp = progressOf(st, pu);
+      if (pp.full) preDone++;
+      return '<button class="preq' + (pp.full ? '' : ' miss') + '" type="button" data-jump="' + esc(pid) + '" title="' + esc(pu.n) + '로 이동">' +
+        '<span class="pq-g">' + esc(GRADE_LABEL[pu.t] || '') + '</span>' +
+        '<span class="pq-n">' + esc(pu.n) + '</span>' +
+        (pp.full ? '' : '<span class="pq-f">' + pp.pass + '/' + pp.total + '</span>') +
+        '<span class="pq-s">' + (pp.full ? '✓ 완료' : '구멍 · 보완 필요') + '</span>' +
+        '<span class="pq-go" aria-hidden="true">→</span></button>';
+    }).join('') : '<p class="preq-none">첫 단원 — 필요한 선수 단원이 없습니다. 여기서 시작합니다.</p>';
+    var preBlk = '<div class="ublk"><h3>🔗 필요한 선수 단원 <em style="font-style:normal;font-weight:800;font-size:9.5px;color:' + (preDone === preIds.length ? '#7AFFCC' : '#FFA24F') + '">' + preDone + '/' + preIds.length + ' 완료</em></h3>' +
+      '<div class="preqs">' + preHTML + '</div></div>';
     var html = '<div class="ublk"><h3>단원 진행 <em style="font-style:normal;font-weight:800;font-size:9.5px;color:#7E9AAF">— 칸을 누르면 통과</em></h3><div class="lvline">' + lvRows + '</div>' +
       '<div class="prog" style="margin-top:10px"><i style="width:' + pct + '%"></i></div>' +
       (p.full ? '' : '<div class="u-pass"><button class="btn emerald" type="button" id="uComplete"' + (locked ? ' disabled title="선수 단원을 먼저 완공해 주세요"' : '') + '>🏁 이 단원 완공 — 전체 통과</button></div>') +
       '</div>' +
+      preBlk +
       '<div class="ublk"><h3>기록 · 수확</h3><div class="kv">' +
         '<span>시험 최고점</span><b>' + (p.best.score ? p.best.score + '점' : '—') + '</b>' +
         '<span>이 단원 수확</span><b class="gold">🪙 ' + fmt(coinNow) + '</b>' +
@@ -4487,6 +4742,9 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     }
     var sb = document.getElementById('stampBtn');
     if (sb) sb.addEventListener('click', function () { giveStamp(st); openUnitSheet(n); });
+    body.querySelectorAll('[data-jump]').forEach(function (b) {
+      b.addEventListener('click', function () { jumpToUnit(b.dataset.jump); });
+    });
     body.querySelectorAll('[data-pass]').forEach(function (b) {
       b.addEventListener('click', function () {
         var res = togglePass(u.id, b.dataset.pass, n);
@@ -4949,6 +5207,49 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
       document.getElementById('infoModal').classList.remove('open');
     },
     mapInfo: function () { return { bbox: MAP.bbox, cam: { x: CAM.x, y: CAM.y, scale: CAM.scale, w: CAM.w, h: CAM.h }, portrait: MAP.portrait }; },
+    layout: function () {
+      var R = nodeR(), units = MAP.nodes.filter(function (n) { return n.kind === 'unit'; });
+      var min = Infinity, minPair = null, over = 0;
+      for (var i = 0; i < units.length; i++) {
+        for (var j = i + 1; j < units.length; j++) {
+          var d = Math.hypot(units[i].x - units[j].x, units[i].y - units[j].y);
+          if (d < min) { min = d; minPair = [units[i].unit.id, units[j].unit.id]; }
+          if (d < R * 2 - 0.01) over++;
+        }
+      }
+      return {
+        rows: (MAP.lanes || []).map(function (L) { return { key: L.key, name: (L.meta || {}).n || L.key, n: L.n, subRows: L.rows, done: L.done || 0 }; }),
+        nodeR: +R.toFixed(2), nodes: units.length,
+        minDist: isFinite(min) ? +min.toFixed(2) : null,
+        minDistInR: isFinite(min) ? +(min / R).toFixed(3) : null,
+        minPair: minPair, overlapping: over,
+        edgesDrawn: MAP.edgeDrawn || 0, edgesTotal: (MAP.edges || []).length,
+        hl: MAP.hl ? { id: MAP.hl.id, dir: Object.keys(MAP.hl.dir || {}), miss: Object.keys(MAP.hl.miss || {}) } : null,
+        bbox: MAP.bbox, scale: +CAM.scale.toFixed(3)
+      };
+    },
+    miniState: function () {
+      var host = cutEl('minicut');
+      var r = host ? host.getBoundingClientRect() : null;
+      return {
+        on: MINI.on, cls: host ? host.className : '',
+        kicker: cutEl('mcKick') ? cutEl('mcKick').textContent : '',
+        title: cutEl('mcTitle') ? cutEl('mcTitle').textContent : '',
+        prog: cutEl('mcProg') ? cutEl('mcProg').textContent : '',
+        coin: cutEl('mcCoin') ? cutEl('mcCoin').textContent : '',
+        visible: !!(r && r.width > 0 && r.height > 0 && getComputedStyle(host).opacity !== '0')
+      };
+    },
+    jumpTo: jumpToUnit,
+    highlight: function (uid) { setHighlight(uid); return !!(MAP.hl && MAP.hl.id === uid); },
+    sheetInfo: function () {
+      var body = document.getElementById('uBody');
+      if (!body) return null;
+      var chips = Array.prototype.slice.call(body.querySelectorAll('.preq')).map(function (b) {
+        return { id: b.dataset.jump, text: b.textContent.replace(/\s+/g, ' ').trim(), miss: b.classList.contains('miss') };
+      });
+      return { open: document.getElementById('unitSheet').classList.contains('open'), title: (document.getElementById('uTitle') || {}).textContent || '', chips: chips };
+    },
     hlInfo: function () {
       if (!MAP.hl) return null;
       return { id: MAP.hl.id, up: Object.keys(MAP.hl.up), down: Object.keys(MAP.hl.down),
