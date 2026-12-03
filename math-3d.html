@@ -4,6 +4,42 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GNS 영어수학 · 3D 하늘 도시 수학 여정 맵 (2022 개정)</title>
+<!-- 앱(PWA) — 태블릿·PC 크롬에서 '앱으로 설치 / 홈 화면에 추가'로 주소창 없는 전체화면 실행 -->
+<meta name="theme-color" content="#F6EDDD">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="GNS 하늘 도시">
+<meta name="application-name" content="GNS 하늘 도시">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='38' fill='%23F6EDDD'/%3E%3Ccircle cx='42' cy='126' r='16' fill='%23F2C98A'/%3E%3Ccircle cx='128' cy='118' r='12' fill='%23F2C98A'/%3E%3Crect x='66' y='58' width='22' height='58' rx='4' fill='%23B4703C'/%3E%3Crect x='94' y='76' width='22' height='40' rx='4' fill='%23C98A2E'/%3E%3Crect x='62' y='44' width='30' height='8' rx='3' fill='%2338BDF8'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23B4703C'/%3E%3Ctext x='32' y='44' font-family='Helvetica,Arial,sans-serif' font-size='24' font-weight='bold' fill='%23FFFDF9' text-anchor='middle'%3EGNS%3C/text%3E%3C/svg%3E">
+<script>
+/* 인라인 매니베스트스트 — file:// 처럼 상대 경로를 못 읽는 자리에서도 앱으로 설치된다 */
+(function () {
+  var mf = {
+    name: 'GNS 하늘 도시 수학 여정',
+    short_name: 'GNS 하늘 도시',
+    description: '2022 개정 수학 98단원을 구름 위 하늘 도시로 보는 상담용 3D 지도',
+    start_url: '.',
+    scope: '.',
+    display: 'standalone',
+    orientation: 'any',
+    background_color: '#F6EDDD',
+    theme_color: '#F6EDDD',
+    lang: 'ko',
+    icons: [{ src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }]
+  };
+  var json = JSON.stringify(mf);
+  var link = document.createElement('link');
+  link.rel = 'manifest'; link.id = 'app-manifest';
+  if (location.protocol === 'http:' || location.protocol === 'https:') {
+    link.href = 'manifest.webmanifest';
+  } else {
+    try { link.href = 'data:application/manifest+json,' + encodeURIComponent(json); } catch (e) { return; }
+  }
+  document.head.appendChild(link);
+})();
+</script>
 <meta name="description" content="2022 개정 수학 전 단원(초4~고3) 98개를 구름 위 하늘 도시로 본 학원 상담용 3D 프레젠테이션. 초4 START 섬에서 2028 수능 FINISH 결정탑까지 12개 학년이 하늘길로 비스듬히 올라가고, 단원 건물은 단계 진도만큼 층이 올라가며 아직 안 한 단원은 빈 터의 청사진으로 빛납니다. 지금 하는 단원에는 금빛 기둥이 서고, 학생별 진도는 이 PC 브라우저에만 저장됩니다.">
 <style>
 /* ===== GNS 영어수학 · 3D 수학 차트 서랍장 ===== */
@@ -2206,6 +2242,48 @@ header.topbar{
   .menu-btn{padding:6px 8px}
 }
 
+/* ============================================================
+   ✨ 고화질 / ⚡ 가벼운 모드  (상단 퀵 토글)
+   ============================================================ */
+.mode-seg{border-radius:10px;padding:2px}
+.mode-seg button{padding:5px 9px;gap:4px;font-size:11px;border-radius:8px;font-weight:750}
+.mode-seg .segico{font-size:12px}
+.mode-seg button[data-mode="hq"].on{background:linear-gradient(135deg,#F7CE79,#DD9A32);color:#3F2803;box-shadow:0 2px 12px rgba(221,154,50,.42)}
+.mode-seg button[data-mode="lite"].on{background:linear-gradient(135deg,#93E9D5,#38BDF8);color:#04303C;box-shadow:0 2px 12px rgba(56,189,248,.38)}
+@media (max-width:1420px){ .mode-seg button span{display:none} .mode-seg button{padding:6px 7px} }
+@media (max-width:560px){ .mode-seg button{padding:5px 5px} }
+/* 가벼운 모드 — 화면 가장자리 빛 번짐·배경 격자를 줄여 GPU 부담을 낮춘다 */
+body.city-lite #bg-glow{opacity:.55}
+body.city-lite #bg-grid{opacity:.35}
+
+/* ============================================================
+   단원별 2~3단계 진도 바로 등록 (학년 서랍 · 학생 관리)
+   ============================================================ */
+:root{ --cq1:#2BD9A0; --cq2:#38BDF8; --cq3:#FFB020; }
+.tl-row{display:flex;flex-direction:column;gap:0}
+.tl-cqrow{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:0 4px 7px 24px}
+.tl-cqbtn{
+  appearance:none;cursor:pointer;font:inherit;font-size:10.5px;font-weight:800;letter-spacing:-.01em;
+  display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;
+  color:var(--ink-dim);background:var(--card);border:1px dashed var(--card-line);
+  transition:.15s;line-height:1.5;
+}
+.tl-cqbtn:hover{background:var(--card-hover);color:var(--ink)}
+.tl-cqbtn.on{color:#062A20;border-style:solid;background:var(--cq1);border-color:var(--cq1)}
+.tl-cqbtn[data-cq="calc"].on{color:#04293F;background:var(--cq2);border-color:var(--cq2)}
+.tl-cqbtn[data-cq="app"].on{color:#3B2503;background:var(--cq3);border-color:var(--cq3)}
+.tl-cqbtn.dis{opacity:.35;cursor:not-allowed;text-decoration:line-through}
+.tl-cqnote{padding:6px 4px 8px 24px;font-size:10.5px;color:var(--ink-faint);font-weight:600;line-height:1.5}
+.tl-bulk{display:flex;flex-wrap:wrap;gap:6px;padding:2px 2px 8px}
+.tl-bulk button{
+  appearance:none;cursor:pointer;font:inherit;font-size:11px;font-weight:750;letter-spacing:-.01em;
+  padding:6px 10px;border-radius:9px;color:var(--ink);background:var(--card);border:1px solid var(--card-line);
+}
+.tl-bulk button:hover{background:var(--card-hover)}
+.tl-bulk button.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.tl-bulk button.warn{color:#C0341B;border-color:#C0341B55}
+.tl-bulk .tl-bulk-lbl{font-size:10.5px;font-weight:800;color:var(--ink-faint);align-self:center;padding-right:2px}
+.stu-prog-btn{color:var(--accent) !important;border-color:var(--accent) !important}
 </style>
 </head>
 <body data-theme="wood">
@@ -2260,6 +2338,16 @@ header.topbar{
         <div class="sm-sep"></div>
         <button class="sm-add" id="student-menu-add" role="menuitem">＋ 학생 등록 · 진도 저장</button>
       </div>
+    </div>
+
+    <!-- ✨ 고화질 / ⚡ 가벼운 모드 -->
+    <div class="seg mode-seg" id="mode-seg" role="group" aria-label="그래픽 모드">
+      <button type="button" data-mode="hq" class="on" aria-pressed="true" title="고화질 — PC 상담실: 입체 뭉게구름 · 유리 커튼월 · 옥상 정원 · 금빛 돔 · 빛 번짐">
+        <em class="segico">✨</em><span>고화질</span>
+      </button>
+      <button type="button" data-mode="lite" aria-pressed="false" title="가벼운 모드 — 보급형 패드에서도 60fps (구름·디테일·빛 번짐 최소)">
+        <em class="segico">⚡</em><span>가벼운 모드</span>
+      </button>
     </div>
 
     <!-- 색감(테마) 3종 -->
@@ -2507,7 +2595,7 @@ header.topbar{
     <div class="modal-body">
       <div class="stu-block">
         <h3>등록된 학생 <em id="stu-count">0명</em></h3>
-        <p class="stu-tip">이름을 누르면 그 학생 진도로 바로 전환됩니다 · 단원별 예정/진행중/완료가 저장됩니다</p>
+        <p class="stu-tip">이름을 누르면 그 학생 진도로 바로 전환됩니다 · <b>진도 등록</b>을 누르면 학년 단원마다 개념/계산/응용 도장을 바로 찍을 수 있습니다</p>
         <div class="stu-list" id="stu-list"></div>
       </div>
 
@@ -4815,13 +4903,27 @@ const GNS = (function () {
   /* ------------------------------------------------------------- three.js */
   var stage = document.getElementById('stage');
   var labelHost = document.getElementById('labels');
-  var renderer;
+  var renderer, RENDER_OK = true;
   try {
     renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     if (!renderer.getContext()) throw new Error('no webgl context');
   } catch (e) {
+    /* 3D를 못 그리는 브라우저에서도 진도 등록·학생 관리 화면은 그대로 쓸 수 있도록
+       그리기만 비켜 둔 빈 렌더러로 계속 진행한다 (장면·라벨·진도 계산은 모두 동작). */
+    RENDER_OK = false;
+    renderer = {
+      domElement: document.createElement('canvas'),
+      autoClear: true,
+      info: { render: { calls: 0, triangles: 0 }, memory: { geometries: 0, textures: 0 } },
+      getContext: function () { return null; },
+      getPixelRatio: function () { return 1; },
+      setPixelRatio: function () {},
+      setSize: function () {},
+      setClearAlpha: function () {},
+      setRenderTarget: function () {},
+      render: function () {}
+    };
     showNoWebGL();
-    return;
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setSize(window.innerWidth, window.innerHeight);
@@ -4863,6 +4965,142 @@ const GNS = (function () {
   var rimLight = new THREE.DirectionalLight(0x9FE6E0, 0.45);
   rimLight.position.set(180, 80, -220);
   scene.add(rimLight);
+
+  /* ==================================================================
+     ✨ 고화질 모드 빛 번짐(Bloom) — three.js 코어만으로 만든 후처리 글로우
+       ① 장면을 반해상도로 한 번 더 그려 밝은 곳만 뽑고
+       ② 가로·세로 블러를 두 번 건 뒤
+       ③ 지금 그린 화면 위에 가산(Additive)으로 빛만 더한다.
+       기존 색은 그대로 두고 빛이 번지는 느낌만 얹으므로 톤이 망가지지 않는다.
+       ⚡ 가벼운 모드에서는 통째로 건너뛴다(추가 그리기 0회).
+     ================================================================== */
+  var bloomFX = (function () {
+    var rtScene = null, rtA = null, rtB = null;
+    var quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    var quadScene = new THREE.Scene();
+    var quad = new THREE.Mesh(new THREE.PlaneBufferGeometry(2, 2), null);
+    quad.frustumCulled = false;
+    quadScene.add(quad);
+    var VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+    var brightMat = new THREE.ShaderMaterial({
+      uniforms: { tDiffuse: { value: null }, threshold: { value: 0.66 } },
+      vertexShader: VS,
+      fragmentShader: 'uniform sampler2D tDiffuse; uniform float threshold; varying vec2 vUv;\n' +
+        'void main(){ vec4 c = texture2D(tDiffuse, vUv);\n' +
+        '  float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));\n' +
+        '  float w = smoothstep(threshold, threshold + 0.24, l);\n' +
+        '  gl_FragColor = vec4(c.rgb * w, 1.0); }',
+      depthTest: false, depthWrite: false
+    });
+    var blurMat = new THREE.ShaderMaterial({
+      uniforms: { tDiffuse: { value: null }, dir: { value: new THREE.Vector2(0.001, 0) } },
+      vertexShader: VS,
+      fragmentShader: 'uniform sampler2D tDiffuse; uniform vec2 dir; varying vec2 vUv;\n' +
+        'void main(){ vec4 s = texture2D(tDiffuse, vUv) * 0.1633;\n' +
+        '  s += texture2D(tDiffuse, vUv - dir * 1.0) * 0.1531;\n' +
+        '  s += texture2D(tDiffuse, vUv + dir * 1.0) * 0.1531;\n' +
+        '  s += texture2D(tDiffuse, vUv - dir * 2.0) * 0.12245;\n' +
+        '  s += texture2D(tDiffuse, vUv + dir * 2.0) * 0.12245;\n' +
+        '  s += texture2D(tDiffuse, vUv - dir * 3.0) * 0.0918;\n' +
+        '  s += texture2D(tDiffuse, vUv + dir * 3.0) * 0.0918;\n' +
+        '  s += texture2D(tDiffuse, vUv - dir * 4.0) * 0.051;\n' +
+        '  s += texture2D(tDiffuse, vUv + dir * 4.0) * 0.051;\n' +
+        '  gl_FragColor = s; }',
+      depthTest: false, depthWrite: false
+    });
+    var compMat = new THREE.ShaderMaterial({
+      uniforms: { tBloom: { value: null }, strength: { value: 0.78 } },
+      vertexShader: VS,
+      fragmentShader: 'uniform sampler2D tBloom; uniform float strength; varying vec2 vUv;\n' +
+        'void main(){ vec3 c = texture2D(tBloom, vUv).rgb; gl_FragColor = vec4(c * strength, 1.0); }',
+      transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false
+    });
+
+    function size(w, h) {
+      var sw = Math.max(2, Math.floor(w * 0.5)), sh = Math.max(2, Math.floor(h * 0.5));
+      var qw = Math.max(2, Math.floor(w * 0.25)), qh = Math.max(2, Math.floor(h * 0.25));
+      if (!rtScene) {
+        var opt = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat };
+        rtScene = new THREE.WebGLRenderTarget(sw, sh, opt);
+        rtA = new THREE.WebGLRenderTarget(qw, qh, opt);
+        rtB = new THREE.WebGLRenderTarget(qw, qh, opt);
+      } else {
+        rtScene.setSize(sw, sh); rtA.setSize(qw, qh); rtB.setSize(qw, qh);
+      }
+    }
+
+    function pass(mat, target) {
+      quad.material = mat;
+      renderer.setRenderTarget(target);
+      renderer.render(quadScene, quadCam);
+    }
+
+    var failed = false;
+    function render() {
+      if (!rtScene || failed) return false;
+      try {
+        /* ① 장면 → 반해상도 */
+        quad.material = null;
+        renderer.setRenderTarget(rtScene);
+        renderer.render(scene, camera);
+        /* ② 밝은 곳 추출 */
+        brightMat.uniforms.tDiffuse.value = rtScene.texture;
+        pass(brightMat, rtA);
+        /* ③ 가로 블러 → 세로 블러 */
+        blurMat.uniforms.tDiffuse.value = rtA.texture;
+        blurMat.uniforms.dir.value.set(1 / rtA.width, 0);
+        pass(blurMat, rtB);
+        blurMat.uniforms.tDiffuse.value = rtB.texture;
+        blurMat.uniforms.dir.value.set(0, 1 / rtB.height);
+        pass(blurMat, rtA);
+        /* ④ 화면에 그대로 그리고, 빛만 가산 */
+        renderer.setRenderTarget(null);
+        renderer.render(scene, camera);
+        compMat.uniforms.tBloom.value = rtA.texture;
+        renderer.autoClear = false;
+        pass(compMat, null);
+        renderer.autoClear = true;
+        return true;
+      } catch (e) {
+        /* 셰이더·드라이버 문제로 번짐이 실패해도 3D 화면은 그대로 보이게 */
+        failed = true;
+        try { renderer.setRenderTarget(null); renderer.autoClear = true; } catch (e2) {}
+        console.warn('[GNS] 빛 번짐(Bloom)을 끄고 기본 화면으로 그립니다:', e);
+        return false;
+      }
+    }
+
+    size(window.innerWidth, window.innerHeight);
+    return { resize: size, render: render };
+  })();
+
+  /* ==================================================================
+     ✨ 고화질 / ⚡ 가벼운 모드 — 같은 코드, 두 가지 화면 품질
+     ================================================================== */
+  var QUALITY_KEY = 'gns-city-quality-v1';
+  var QUALITY = {
+    mode: 'hq', bloom: true, detail: true, cumulus: true,
+    extraClouds: 1, pixelRatio: 1.5, fpsAvg: 60
+  };
+  var MODE_PRESET = {
+    hq: {
+      bloom: true, detail: true, cumulus: true, extraClouds: 1,
+      pr: function () { return Math.min(window.devicePixelRatio || 1, 2); }
+    },
+    lite: {
+      bloom: false, detail: false, cumulus: false, extraClouds: 0.4,
+      pr: function () { return Math.min(window.devicePixelRatio || 1, 1); }
+    }
+  };
+  function detectQuality() {
+    try {
+      var v = localStorage.getItem(QUALITY_KEY);
+      if (v === 'hq' || v === 'lite') return v;
+    } catch (e) {}
+    var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    var small = Math.min(window.innerWidth, window.innerHeight) < 820;
+    return (coarse || small) ? 'lite' : 'hq';
+  }
 
   /* ---------------------------------------------------------- textures */
   function glowTexture() {
@@ -4944,6 +5182,118 @@ const GNS = (function () {
     return t;
   }
   var WINDOWTEX = windowTexture();
+
+  /* 고화질 전용 — 유리 커튼월 텍스처 (완공 건물 몸체에 입힌다) */
+  function glassTexture() {
+    var w = 128, h = 256, c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    var ctx = c.getContext('2d');
+    var grd = ctx.createLinearGradient(0, 0, w, h);
+    grd.addColorStop(0, '#ffffff');
+    grd.addColorStop(0.30, '#dfeffc');
+    grd.addColorStop(0.58, '#b6dbf2');
+    grd.addColorStop(0.78, '#eaf6ff');
+    grd.addColorStop(1, '#cfe7f7');
+    ctx.fillStyle = grd; ctx.fillRect(0, 0, w, h);
+    /* 멀리언(창틀) — 하얀 격자 */
+    ctx.strokeStyle = 'rgba(255,255,255,0.94)';
+    ctx.lineWidth = 3;
+    for (var y = 0; y <= h; y += 26) { ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(w, y + 0.5); ctx.stroke(); }
+    for (var x = 0; x <= w; x += 26) { ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, h); ctx.stroke(); }
+    /* 유리에 비치는 하늘 반사 띠 */
+    ctx.strokeStyle = 'rgba(255,255,255,0.60)'; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.moveTo(-12, h * 0.80); ctx.lineTo(w + 12, h * 0.28); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.30)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-12, h * 0.94); ctx.lineTo(w + 12, h * 0.42); ctx.stroke();
+    var t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(2.0, 3.2);
+    t.needsUpdate = true;
+    return t;
+  }
+  var GLASSTEX = glassTexture();
+
+  /* 부드러운 그림자 — 건물 발치에 까는 타원형 그라데이션 */
+  function softShadowTexture() {
+    var s = 128, c = document.createElement('canvas');
+    c.width = c.height = s;
+    var ctx = c.getContext('2d');
+    var g = ctx.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+    g.addColorStop(0, 'rgba(0,0,0,0.55)');
+    g.addColorStop(0.45, 'rgba(0,0,0,0.28)');
+    g.addColorStop(0.75, 'rgba(0,0,0,0.08)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, s, s);
+    var t = new THREE.CanvasTexture(c);
+    t.needsUpdate = true;
+    return t;
+  }
+  var SOFT_SHADOW = softShadowTexture();
+
+  /* 입체 뭉게구름 — 위가 부푸른 쿠뮬러스 실루엣 */
+  function cumulusTexture() {
+    var s = 256, c = document.createElement('canvas');
+    c.width = s; c.height = s;
+    var ctx = c.getContext('2d');
+    var puffs = [
+      [0.50, 0.62, 0.30], [0.30, 0.66, 0.22], [0.70, 0.66, 0.22],
+      [0.40, 0.50, 0.20], [0.60, 0.50, 0.19], [0.50, 0.44, 0.15]
+    ];
+    for (var i = 0; i < puffs.length; i++) {
+      var px = s * puffs[i][0], py = s * puffs[i][1], pr = s * puffs[i][2];
+      var g = ctx.createRadialGradient(px, py - pr * 0.25, 0, px, py, pr);
+      g.addColorStop(0, 'rgba(255,255,255,1)');
+      g.addColorStop(0.55, 'rgba(255,255,255,0.92)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI * 2); ctx.fill();
+    }
+    /* 아래쪽 그늘 — 입체감 */
+    var sh = ctx.createLinearGradient(0, s * 0.55, 0, s * 0.92);
+    sh.addColorStop(0, 'rgba(186,204,224,0)');
+    sh.addColorStop(1, 'rgba(150,172,196,0.55)');
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.fillStyle = sh; ctx.fillRect(0, s * 0.5, s, s * 0.5);
+    ctx.globalCompositeOperation = 'source-over';
+    var t = new THREE.CanvasTexture(c);
+    t.needsUpdate = true;
+    return t;
+  }
+  var CUMULUSTEX = cumulusTexture();
+
+  /* ✨ 고화질 배경 — 하늘 도시를 감싸는 입체 뭉게구름 띠 (가벼운 모드에서는 통째로 숨김) */
+  var cumulusRoot = new THREE.Group();
+  cumulusRoot.visible = false;
+  scene.add(cumulusRoot);
+  var cumulusSprites = [];
+  (function buildCumulus() {
+    var rnd = (function (seed) {
+      var a = seed >>> 0;
+      return function () {
+        a = (a + 0x6D2B79F5) | 0;
+        var t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    })(20261203);
+    for (var i = 0; i < 16; i++) {
+      var ang = (i / 16) * Math.PI * 2 + rnd() * 0.22;
+      var rad = 380 + rnd() * 300;
+      var y = -10 + rnd() * 210;
+      var sc = 90 + rnd() * 130;
+      var mat = new THREE.SpriteMaterial({
+        map: CUMULUSTEX, color: new THREE.Color(0xFFFFFF),
+        transparent: true, opacity: 0.55 + rnd() * 0.30, depthWrite: false, fog: false
+      });
+      var sp = new THREE.Sprite(mat);
+      sp.position.set(-105 + Math.cos(ang) * rad, y, 88 + Math.sin(ang) * rad);
+      sp.scale.set(sc * 1.9, sc, 1);
+      sp.userData.baseOp = mat.opacity;
+      sp.userData.ph = rnd() * Math.PI * 2;
+      cumulusRoot.add(sp);
+      cumulusSprites.push(sp);
+    }
+  })();
 
   /* ------------------------------------------------------------- state */
   var state = {
@@ -5519,6 +5869,51 @@ const GNS = (function () {
     spire.visible = false;
     g.add(spire);
 
+    /* ④-2 ✨ 고화질 디테일 — 부드러운 그림자 · 옥상 정원 · 금빛 돔
+       가벼운 모드에서는 hqRoot 통째로 숨겨 draw call을 아긴다. */
+    var hqRoot = new THREE.Group();
+    hqRoot.visible = false;
+    g.add(hqRoot);
+
+    var shadowMat = new THREE.MeshBasicMaterial({
+      map: SOFT_SHADOW, color: 0x533A22, transparent: true, opacity: 0.26,
+      depthWrite: false, fog: false
+    });
+    var shadow = new THREE.Mesh(new THREE.CircleGeometry(TOWER_FOOT * 0.92, 20), shadowMat);
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.y = 0.035;
+    shadow.scale.set(u.wScale * 1.10, u.wScale * 1.10, 1);
+    hqRoot.add(shadow);
+
+    /* 옥상 정원 · 금빛 돔 — 완공 건물 지붕 위에만 */
+    var roof = new THREE.Group();
+    roof.visible = false;
+    hqRoot.add(roof);
+    var soilMat = new THREE.MeshBasicMaterial({ color: 0x4C8B58, fog: false });
+    var soil = new THREE.Mesh(new THREE.BoxGeometry(TOWER_FOOT * 0.94, 0.10, TOWER_FOOT * 0.94), soilMat);
+    soil.position.y = 0.05;
+    roof.add(soil);
+    var trunkMat = new THREE.MeshBasicMaterial({ color: 0x7A5232, fog: false });
+    var leafMat = new THREE.MeshBasicMaterial({ color: 0x3FA45E, fog: false });
+    for (var ti = 0; ti < 3; ti++) {
+      var ta = ti * (Math.PI * 2 / 3) + 0.5;
+      var tx = Math.cos(ta) * TOWER_FOOT * 0.30, tz = Math.sin(ta) * TOWER_FOOT * 0.30;
+      var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.042, 0.16, 5), trunkMat);
+      trunk.position.set(tx, 0.17, tz);
+      roof.add(trunk);
+      var leaf = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.30, 7), leafMat);
+      leaf.position.set(tx, 0.38, tz);
+      roof.add(leaf);
+    }
+    var domeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(TH.gold), fog: false });
+    var dome = new THREE.Mesh(
+      new THREE.SphereGeometry(TOWER_FOOT * 0.18, 14, 9, 0, Math.PI * 2, 0, Math.PI / 2), domeMat);
+    dome.position.y = 0.10;
+    roof.add(dome);
+    var domeTip = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), domeMat);
+    domeTip.position.y = 0.10 + TOWER_FOOT * 0.18;
+    roof.add(domeTip);
+
     /* ③ 공사중 철골 — 1·2층짜리 건물을 감싸는 와이어 */
     var wireMat = new THREE.LineBasicMaterial({ color: new THREE.Color(TH.blueprint), transparent: true, opacity: 0.55, fog: false });
     var wire = new THREE.LineSegments(G_SCAF, wireMat);
@@ -5605,6 +6000,7 @@ const GNS = (function () {
     u.beacon = beacon; u.beam = beam; u.beamCore = beamCore; u.beamMat = beamMat; u.halo = halo;
     u.plot = plot; u.plotMat = plotMat;
     u.bodyMat = bodyMat; u.capMat = capMat; u.padMat = padMat; u.spireMat = spireMat;
+    u.hqRoot = hqRoot; u.hqRoof = roof; u.hqShadow = shadow;
     u.wireMat = wireMat; u.labelEl = el; u.label = label;
     c.towers.push(u); c.towersById[u.id] = u;
   }
@@ -6167,6 +6563,16 @@ const GNS = (function () {
       u.kind = !showing ? 'done'
              : ((cqDone || st === 'done') ? 'done'
                 : (st === 'active' ? 'now' : (lvl > 0 ? 'build' : 'empty')));
+
+      /* ✨ 고화질 디테일 · 유리 커튼월 — 완공 건물에만 입힌다 (⚡ 가벼운 모드에서는 끔) */
+      var glassOn = QUALITY.detail && u.kind === 'done';
+      if (u._glassOn !== glassOn) {
+        u._glassOn = glassOn;
+        u.bodyMat.map = glassOn ? GLASSTEX : WINDOWTEX;
+        u.bodyMat.needsUpdate = true;
+      }
+      if (u.hqRoot) u.hqRoot.visible = QUALITY.detail && u.kind !== 'empty';
+      if (u.hqRoof) u.hqRoof.visible = QUALITY.detail && u.kind === 'done';
 
       var col;
       if (u.kind === 'done') col = new THREE.Color(TH.slate).lerp(domainColor(u), 0.12);
@@ -7557,21 +7963,50 @@ const GNS = (function () {
       (list.length - done - now) + '</b>';
 
     var html = '';
+    var stu = currentStudent();
+    /* ── 학년 일괄 등록 — 단원을 하나씩 열지 않고 학년 전체 3단계를 바로 ── */
+    html += '<div class="tl-bulk">' +
+      '<span class="tl-bulk-lbl">학년 일괄</span>' +
+      '<button type="button" data-bulk="stage" data-stage="concept" title="이 학년 모든 단원의 1단계 개념을 통과로">개념 전체 ✓</button>' +
+      '<button type="button" data-bulk="stage" data-stage="calc" title="이 학년 모든 단원의 2단계 계산력을 통과로">계산 전체 ✓</button>' +
+      '<button type="button" data-bulk="stage" data-stage="app" title="이 학년 모든 단원의 3단계 응용력을 통과로">응용 전체 ✓</button>' +
+      '<button type="button" class="primary" data-bulk="all" title="이 학년 단원을 모두 3단계 정복으로">이 학년 전부 정복 👑</button>' +
+      '<button type="button" class="warn" data-bulk="clear" title="이 학년 단원의 단계 도장을 모두 지우기">이 학년 초기화</button>' +
+      '</div>';
+    if (!stu) {
+      html += '<p class="tl-cqnote">학생을 선택하면 단원마다 <b>개념 · 계산 · 응용</b> 도장을 바로 눌러 등록할 수 있습니다.</p>';
+    }
     DOMAINS.forEach(function (d) {
       var arr = list.filter(function (u) { return u.domain === d.id; });
       if (!arr.length) return;
       html += '<div class="tl-group"><span class="tl-gd" style="background:' + d.color + '"></span>' + d.name + '</div>';
       arr.forEach(function (u) {
         var st = statuses[u.id];
-        html += '<button class="tl-item" data-id="' + u.id + '">' +
+        var c = stu ? cqOf(stu, u.id) : null;
+        html += '<div class="tl-row">' +
+          '<button class="tl-item" data-id="' + u.id + '">' +
           '<span class="tl-dot" style="background:' + d.color + '"></span>' +
           '<span class="tl-name">' + u.name + (u.need ? ' <b style="color:#FF3B5C">·</b>' : '') + '</span>' +
           '<span class="tl-st ' + st + '">' +
           (st === 'done' ? '나간' : (st === 'active' ? '지금' : '남음')) + '</span></button>';
+        if (stu) {
+          html += '<div class="tl-cqrow" data-id="' + u.id + '">' +
+            unitStages(u).map(function (s) {
+              var on = !!(c && c[s.id]);
+              return '<button type="button" class="tl-cqbtn' + (on ? ' on' : '') + '" data-cq="' + s.id + '" data-id="' + u.id + '"' +
+                ' aria-pressed="' + (on ? 'true' : 'false') + '" title="' + s.name + ' · ' + s.how + ' — 눌러서 통과/미통과">' +
+                (on ? '✓ ' : '') + s.short + '</button>';
+            }).join('') +
+            (u.noCalc ? '<span class="tl-cqnote" style="padding:0;font-size:10px">2단계</span>' : '') +
+            '</div>';
+        }
+        html += '</div>';
       });
     });
     tpList.innerHTML = html;
-    tpFoot.textContent = '단원을 누르면 그 의존 계보가 하늘 도시 위에서 빛의 화살표로 이어집니다';
+    tpFoot.textContent = stu
+      ? stu.name + ' · 단원마다 개념/계산/응용 도장을 눌러 바로 등록 · 단원을 누르면 의존 계보가 빛의 화살표로 이어집니다'
+      : '단원을 누르면 그 의존 계보가 하늘 도시 위에서 빛의 화살표로 이어집니다';
     if (tpPrereq) tpPrereq.innerHTML = tierPrereqHTML(state.tier);
     highlightList(state.selected);
   }
@@ -7590,10 +8025,53 @@ const GNS = (function () {
   }
 
   tpList.addEventListener('click', function (ev) {
+    var cqBtn = ev.target.closest('.tl-cqbtn[data-cq]');
+    if (cqBtn) { ev.preventDefault(); toggleConquest(cqBtn.dataset.id, cqBtn.dataset.cq); return; }
+    var bulk = ev.target.closest('[data-bulk]');
+    if (bulk) { ev.preventDefault(); runBulk(bulk.dataset.bulk, bulk.dataset.stage); return; }
     var item = ev.target.closest('.tl-item');
     if (!item) return;
     selectUnit(item.dataset.id);
   });
+
+  /* 학년 일괄 등록 — 단원별 2~3단계를 한 번에 */
+  function runBulk(kind, stageId) {
+    var st = currentStudent(), tid = state.tier;
+    if (!st) { toast('먼저 학생을 선택해 주세요 — 상단 학생 선택 → 학생 등록'); return; }
+    if (!tid || tid === 'all') { toast('학년을 고른 뒤에 일괄 등록할 수 있습니다'); return; }
+    var list = byTier[tid], changed = 0;
+    st.conquest = st.conquest || {};
+    list.forEach(function (u) {
+      var c = st.conquest[u.id] || (st.conquest[u.id] = {});
+      var before = Object.keys(c).length;
+      if (kind === 'stage') {
+        if (u.stageIds.indexOf(stageId) < 0) return;
+        c[stageId] = true;
+      } else if (kind === 'all') {
+        u.stageIds.forEach(function (k) { c[k] = true; });
+      } else {
+        delete st.conquest[u.id];
+      }
+      var after = st.conquest[u.id] ? Object.keys(st.conquest[u.id]).length : 0;
+      if (after !== before) changed++;
+      if (kind === 'clear') {
+        st._live[u.id] = 'planned';
+      } else if (cqFull(st, u.id)) {
+        st._live[u.id] = 'done';
+      } else if (cqLevel(st, u.id) > 0 && st._live[u.id] !== 'done') {
+        st._live[u.id] = 'active';
+      }
+    });
+    persistStudents();
+    useStatuses(st._live);
+    refreshVisuals();
+    if (state.selected) openDetail(byId[state.selected]);
+    renderTierPanel();
+    updateStudentUI();
+    toast(kind === 'clear'
+      ? st.name + ' · ' + TIER[tid].label + ' ' + changed + '단원 단계 도장을 지웠습니다'
+      : st.name + ' · ' + TIER[tid].label + ' ' + changed + '단원 단계를 일괄 등록했습니다');
+  }
   document.getElementById('tp-close').addEventListener('click', function () { closeTierPanel(); });
 
   var linkSwitch = document.getElementById('links-switch');
@@ -7700,6 +8178,52 @@ const GNS = (function () {
   }
   document.querySelectorAll('.theme-seg button').forEach(function (b) {
     b.addEventListener('click', function () { setTheme(b.dataset.theme); });
+  });
+
+  /* ==================================================================
+     ✨ 고화질 / ⚡ 가벼운 모드
+     ================================================================== */
+  function applyCloudVisibility() {
+    cumulusRoot.visible = !!QUALITY.cumulus;
+    var keep = QUALITY.extraClouds;
+    for (var i = 0; i < clouds.length; i++) {
+      clouds[i].visible = keep >= 1 ? true : (i % 2 === 0);
+    }
+  }
+
+  function applyQuality(mode, opts) {
+    opts = opts || {};
+    var p = MODE_PRESET[mode] || MODE_PRESET.hq;
+    QUALITY.mode = mode;
+    QUALITY.bloom = p.bloom;
+    QUALITY.detail = p.detail;
+    QUALITY.cumulus = p.cumulus;
+    QUALITY.extraClouds = p.extraClouds;
+    QUALITY.pixelRatio = p.pr();
+    document.body.classList.toggle('city-hq', mode === 'hq');
+    document.body.classList.toggle('city-lite', mode === 'lite');
+    document.querySelectorAll('#mode-seg button').forEach(function (b) {
+      var on = b.dataset.mode === mode;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    renderer.setPixelRatio(QUALITY.pixelRatio);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    if (bloomFX) bloomFX.resize(window.innerWidth, window.innerHeight);
+    applyCloudVisibility();
+    refreshVisuals();
+    if (state.selected) openDetail(byId[state.selected]);
+    try { localStorage.setItem(QUALITY_KEY, mode); } catch (e) {}
+    if (opts.silent) return;
+    toast(mode === 'hq'
+      ? '✨ 고화질 모드 — 입체 구름 · 유리 커튼월 · 옥상 정원 · 빛 번짐'
+      : '⚡ 가벼운 모드 — 보급형 패드에서도 부드럽게 (디테일·빛 번짐 최소)');
+  }
+  document.querySelectorAll('#mode-seg button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (b.dataset.mode === QUALITY.mode) return;
+      applyQuality(b.dataset.mode);
+    });
   });
 
   /* ---------------------------------------------------------------- toast */
@@ -7874,6 +8398,7 @@ const GNS = (function () {
         '</span>' +
         '<span class="sr-pct">' + examPct(st._live) + '%</span>' +
         '<span class="sr-btns">' +
+        '<button type="button" class="sr-btn stu-prog-btn" data-act="progress" data-id="' + st.id + '">진도 등록</button>' +
         '<button type="button" class="sr-btn" data-act="edit" data-id="' + st.id + '">수정</button>' +
         '<button type="button" class="sr-btn del" data-act="del" data-id="' + st.id + '">삭제</button>' +
         '</span></div>';
@@ -8346,6 +8871,13 @@ const GNS = (function () {
       return;
     }
     if (act === 'pick' && st) { closeStudentModal(); selectStudent(id); }
+    if (act === 'progress' && st) {
+      closeStudentModal();
+      if (!selectStudent(id, { silent: true })) return;   /* 비밀번호가 걸려 있으면 열기 창이 뜼다 */
+      setTier(st.grade, { dur: 0 });
+      toast(st.name + ' · ' + TIER[st.grade].label + ' — 단원마다 개념/계산/응용 도장을 눌러 바로 등록하세요');
+      return;
+    }
   });
 
   stuForm.addEventListener('submit', function (e) {
@@ -8717,6 +9249,7 @@ const GNS = (function () {
     if (c[stageId]) delete c[stageId]; else c[stageId] = true;
     if (!Object.keys(c).length) delete st.conquest[unitId];
     else if (cqFull(st, unitId)) st._live[unitId] = 'done';
+    else if (st._live[unitId] === 'done') st._live[unitId] = 'active';
     persistStudents();
     useStatuses(st._live);
     refreshVisuals();
@@ -9037,6 +9570,7 @@ const GNS = (function () {
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
     labelRenderer.setSize(window.innerWidth, window.innerHeight);
+    if (bloomFX) bloomFX.resize(window.innerWidth, window.innerHeight);
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(function () {
       syncChrome();
@@ -9144,7 +9678,7 @@ const GNS = (function () {
       u.body.position.y = h / 2;
       u.cap.visible = fl > 0.30;
       u.cap.position.y = h + 0.085;
-      u.spire.visible = u.kind === 'done' && fl > 1.4;
+      u.spire.visible = u.kind === 'done' && fl > 1.4 && !QUALITY.detail;
       u.spire.position.y = h + 0.76;
       for (var fi = 0; fi < u.floorLines.length; fi++) {
         var lf = u.floorLines[fi];
@@ -9162,6 +9696,7 @@ const GNS = (function () {
       u.beamCore.position.y = u.beam.position.y;
       u.beamCore.scale.y = BEAM_H * 0.98;
       u.halo.position.y = 0.28;
+      if (u.hqRoof) u.hqRoof.position.y = h + 0.14;
 
       if (u.beacon.visible) {
         u.beacon.material.opacity = 0.65 + 0.30 * Math.sin(now * 0.003 + u.index);
@@ -9230,7 +9765,7 @@ const GNS = (function () {
 
     fitLabels(now);
     controls.update();
-    renderer.render(scene, camera);
+    if (!QUALITY.bloom || !bloomFX.render()) renderer.render(scene, camera);
     labelRenderer.render(scene, camera);
   }
   var _mv = new THREE.Vector3();
@@ -9245,13 +9780,36 @@ const GNS = (function () {
     }
   }
 
+  /* ==================================================================
+     시험 앱(exam-zone.html)과 같은 브라우저 저장소를 쓴다 —
+     다른 탭에서 채점·확정하면 이 화면의 층수도 바로 따라 올라간다.
+     ================================================================== */
+  window.addEventListener('storage', function (e) {
+    if (!e.key || (e.key !== STU_KEY && e.key !== EXAM_KEY)) return;
+    stuStore = loadStuStore();
+    if (stuStore.selected) {
+      var cur2 = findStudent(stuStore.selected);
+      if (cur2) {
+        useStatuses(cur2._live);
+        refreshVisuals();
+        renderTierPanel();
+        updateStudentUI();
+        if (state.selected) openDetail(byId[state.selected]);
+      }
+    }
+    if (e.key === EXAM_KEY) examStore = loadExamStore();
+    toast('시험 앱에서 진도가 갱신되었습니다 · 건물 층수를 다시 올렸습니다');
+  });
+
   /* ------------------------------------------------------------------ boot */
+  if (!RENDER_OK) { var labelHostNoGL = document.getElementById('labels'); if (labelHostNoGL) labelHostNoGL.style.display = 'none'; }
   stuStore.selected = null;
   useStatuses(baseLive);
   document.getElementById('progress-switch').classList.add('on');
   document.body.classList.add('prg-on');
   updateStudentUI();
   setTheme('wood', { silent: true });
+  applyQuality(detectQuality(), { silent: true });
   applyViewMode();
   applySceneTheme();
   refreshVisuals();
@@ -9260,6 +9818,24 @@ const GNS = (function () {
   updatePager({ scroll: false });
   frameAll(0);
   requestAnimationFrame(tick);
+
+  /* 시험 앱(exam-zone.html)에서 넘어온 링크 — ?student=…&unit=… 이면 그 학생·단원으로 바로 연다 */
+  (function () {
+    var q = {};
+    (location.search || '').replace(/^\?/, '').split('&').forEach(function (kv) {
+      if (!kv) return;
+      var i = kv.indexOf('=');
+      var k = decodeURIComponent(i < 0 ? kv : kv.slice(0, i));
+      var v = decodeURIComponent(i < 0 ? '' : kv.slice(i + 1));
+      if (k) q[k] = v;
+    });
+    try {
+      if (q.student && findStudent(q.student)) selectStudent(q.student, { silent: true });
+      if (q.unit && byId[q.unit]) {
+        setTimeout(function () { if (byId[q.unit]) selectUnit(q.unit, { focus: 'unit' }); }, 420);
+      }
+    } catch (e) {}
+  })();
 
   window.GNS_MAP = {
     state: state, units: units, byId: byId, edges: edges, statuses: statuses,
@@ -9272,6 +9848,13 @@ const GNS = (function () {
     frameStairs: frameStairs, frameAll: frameAll, frameTierBand: frameTierBand,
     progress: setProgress, links: setLinks, journey: journeyStats,
     unitJourney: unitJourney, home: frameAll, story: startStory, stepBy: stepBy,
+    /* ✨ 고화질 / ⚡ 가벼운 모드 · 단원별 2~3단계 진도 등록 — 검증용 공개 API */
+    quality: applyQuality,
+    qualityMode: function () { return QUALITY.mode; },
+    qualityInfo: function () { return { mode: QUALITY.mode, bloom: QUALITY.bloom, detail: QUALITY.detail, cumulus: QUALITY.cumulus, pixelRatio: QUALITY.pixelRatio }; },
+    conquest: toggleConquest, bulk: runBulk,
+    floors: function (id) { var u = byId[id]; return u ? { floors: u.floorsTarget, h: u.curH, kind: u.kind, stageCount: u.stageCount } : null; },
+    student: selectStudent,
     deselect: deselect, marker: marker, ready: true,
     refreshAll: refreshVisuals,
     themeName: function () { return state.theme; },
@@ -9432,14 +10015,15 @@ const GNS = (function () {
 
   function showNoWebGL() {
     var wrap = document.createElement('div');
-    wrap.style.cssText = 'position:fixed;inset:0;display:grid;place-items:center;padding:32px;text-align:center;z-index:99;';
+    wrap.style.cssText = 'position:fixed;left:0;right:0;bottom:calc(var(--bar-h,64px) + 10px);display:grid;place-items:center;padding:0 14px;text-align:center;z-index:80;pointer-events:none;';
     wrap.innerHTML =
-      '<div style="max-width:520px;background:rgba(48,34,20,.94);border:1px solid rgba(233,211,172,.35);' +
-      'border-radius:18px;padding:30px 28px;box-shadow:0 30px 80px rgba(0,0,0,.35)">' +
-      '<div style="font-size:11px;font-weight:800;letter-spacing:.16em;color:#E9D3AC;margin-bottom:10px">GNS 영어수학</div>' +
-      '<h2 style="margin:0 0 12px;font-size:19px;color:#FBF4E9">이 브라우저에서는 3D 화면을 켤 수 없습니다</h2>' +
-      '<p style="margin:0;font-size:13px;line-height:1.7;color:#D9C7AC">Chrome·Edge·Safari 최신 버전으로 다시 열어 주세요. ' +
-      '(브라우저 설정에서 하드웨어 가속이 꺼져 있어도 3D가 표시되지 않을 수 있습니다.)</p></div>';
+      '<div style="max-width:560px;background:rgba(48,34,20,.94);border:1px solid rgba(233,211,172,.35);' +
+      'border-radius:16px;padding:16px 20px;box-shadow:0 24px 60px rgba(0,0,0,.32)">' +
+      '<div style="font-size:10.5px;font-weight:800;letter-spacing:.16em;color:#E9D3AC;margin-bottom:6px">GNS 영어수학</div>' +
+      '<h2 style="margin:0 0 8px;font-size:16px;color:#FBF4E9">이 브라우저에서는 3D 화면을 켤 수 없습니다</h2>' +
+      '<p style="margin:0;font-size:12.5px;line-height:1.65;color:#D9C7AC">Chrome·Edge·Safari 최신 버전으로 다시 열면 3D 하늘 도시가 나타납니다. ' +
+      '(브라우저 설정에서 하드웨어 가속이 꺼져 있어도 3D가 표시되지 않을 수 있습니다.)<br>' +
+      '<b style="color:#F3DCAE">지금도 학생·단원 진도 등록과 학년 서랍은 그대로 쓸 수 있습니다.</b></p></div>';
     document.body.appendChild(wrap);
   }
 })();

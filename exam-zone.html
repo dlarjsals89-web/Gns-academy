@@ -3,10 +3,38 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>GNS 자습실 3자리 시험 존 (시범)</title>
-<meta name="description" content="GNS 영어수학 자습실 3자리 시험 존 시범 화면. 개념(백지)·서술형 AI 채점, 스피드 계산력 100제 타이머, 응용력 패드 시험과 즉시 랭킹.">
+<title>GNS 자습실 3자리 시험 존 v2 · 사진 AI 채점 · 하늘 도시 연동</title>
+<meta name="description" content="GNS 영어수학 자습실 3자리 시험 존 v2. 1번 개념·서술형, 2번 스피드 계산, 3번 응용 — 세 자리 모두 종이 시험지를 찍어 올리면 Gemini AI가 문항별 O/X와 점수를 매기고, 확정하면 하늘 도시 3D 단원 건물의 층수가 올라갑니다.">
 <meta name="theme-color" content="#FAF6EE">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="GNS 시험 존">
+<meta name="application-name" content="GNS 시험 존">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='38' fill='%23FAF6EE'/%3E%3Crect x='26' y='30' width='128' height='120' rx='10' fill='%23FFFDF9' stroke='%23DCC9AC' stroke-width='3'/%3E%3Crect x='44' y='52' width='92' height='7' rx='3' fill='%23B4703C'/%3E%3Crect x='44' y='72' width='74' height='6' rx='3' fill='%23E8DCC8'/%3E%3Crect x='44' y='90' width='84' height='6' rx='3' fill='%23E8DCC8'/%3E%3Ccircle cx='118' cy='122' r='18' fill='%232E9E7B'/%3E%3Cpath d='M110 122l6 7 12-14' stroke='%23fff' stroke-width='4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23B4703C'/%3E%3Ctext x='32' y='43' font-family='Helvetica,Arial,sans-serif' font-size='24' font-weight='bold' fill='%23FFFDF9' text-anchor='middle'%3EGNS%3C/text%3E%3C/svg%3E">
+<script>
+(function () {
+  var mf = {
+    name: 'GNS 자습실 3자리 시험 존',
+    short_name: 'GNS 시험 존',
+    description: '종이 시험지를 찍어 AI 채점 · 하늘 도시 진도 연동',
+    start_url: 'exam-zone.html',
+    scope: '.',
+    display: 'standalone',
+    orientation: 'any',
+    background_color: '#FAF6EE',
+    theme_color: '#FAF6EE',
+    lang: 'ko',
+    icons: [{ src: 'icon-exam-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }]
+  };
+  var link = document.createElement('link');
+  link.rel = 'manifest'; link.id = 'app-manifest';
+  if (location.protocol === 'http:' || location.protocol === 'https:') link.href = 'manifest-exam.webmanifest';
+  else { try { link.href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(mf)); } catch (e) { return; } }
+  document.head.appendChild(link);
+})();
+</script>
 <style>
 /* ============================================================
    GNS 자습실 3자리 시험 존 · 시범 데모
@@ -676,47 +704,970 @@ footer .reset{
 @media (prefers-reduced-motion:reduce){
   *{animation-duration:.001ms !important;transition-duration:.001ms !important}
 }
+
+/* ============================================================
+   v2 — 사진 등록 · 웹캠 촬영 · AI 채점 · 하늘 도시 연동
+   ============================================================ */
+
+/* 상단 설정 · 단원 버튼 */
+.gear-btn{
+  display:inline-flex;align-items:center;gap:6px;
+  min-height:34px;padding:4px 12px;border-radius:999px;cursor:pointer;font:inherit;
+  font-size:12.5px;font-weight:800;letter-spacing:-.01em;
+  background:var(--paper);border:1px solid var(--line-2);color:var(--ink-2);
+  box-shadow:var(--shadow-sm);transition:.15s;
+}
+.gear-btn:hover{background:#FCF7EF;border-color:var(--wood);color:var(--wood-dark)}
+.gear-btn.on{background:var(--mint-soft);border-color:var(--mint);color:var(--mint-dark)}
+.gear-dot{width:8px;height:8px;border-radius:50%;background:var(--clay);flex:none}
+.gear-dot.ok{background:var(--mint)}
+
+.unit-btn{cursor:pointer;font:inherit;transition:.15s}
+.unit-btn:hover{background:#F3E3CC;border-color:var(--wood)}
+
+/* 단계 선택 */
+.stage-pick{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0 12px}
+.stage-pick .sp-lbl{font-size:11.5px;font-weight:800;color:var(--muted);align-self:center;margin-right:2px}
+.stage-chip{
+  display:inline-flex;align-items:center;gap:5px;cursor:pointer;font:inherit;
+  min-height:36px;padding:5px 12px;border-radius:999px;
+  background:var(--paper);border:1.5px dashed var(--line-2);color:var(--ink-2);
+  font-size:12.5px;font-weight:800;transition:.15s;
+}
+.stage-chip:hover{border-color:var(--wood);color:var(--wood-dark)}
+.stage-chip.on[data-stage="concept"]{background:#E4F5EE;border:1.5px solid var(--mint);color:var(--mint-dark)}
+.stage-chip.on[data-stage="calc"]{background:#E6F2FC;border:1.5px solid var(--sky);color:var(--sky-dark)}
+.stage-chip.on[data-stage="app"]{background:#FBF0DA;border:1.5px solid var(--gold);color:#8A5A10}
+.stage-chip.dis{opacity:.4;cursor:not-allowed;text-decoration:line-through}
+
+/* 사진 */
+.photo-frame.short{min-height:180px}
+.photo-wrap img{max-height:430px;object-fit:contain;background:#fff}
+.photo-cap{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:8px}
+.photo-cap .pc-meta{font-size:11.5px;font-weight:700;color:var(--muted)}
+.photo-cap .pc-btns{display:flex;gap:6px}
+.mini-btn{
+  cursor:pointer;font:inherit;font-size:11.5px;font-weight:800;
+  padding:5px 10px;border-radius:9px;background:var(--paper);
+  border:1px solid var(--line-2);color:var(--ink-2);
+}
+.mini-btn:hover{background:#FCF7EF;border-color:var(--wood)}
+
+/* 결과 */
+.sum{margin:10px 0 12px;font-size:13.5px;line-height:1.65;color:var(--ink-2);background:#FBF6EC;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.bd-items .bd-item .txt em{display:block;font-size:11.5px;color:var(--muted);font-weight:700;margin-top:2px}
+.bd-items .bd-item{white-space:normal}
+.bd-items .bd-item .txt b{font-size:12.5px}
+.bd-item .why{display:block;margin-top:3px;font-size:11.5px;color:var(--clay);font-weight:700}
+.bd-item .ans{display:inline-block;margin-top:3px;font-size:11px;color:var(--muted);font-weight:700}
+.weak{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px}
+.weak span{font-size:11.5px;font-weight:800;padding:4px 10px;border-radius:999px;background:var(--clay-soft);color:#8E3B25;border:1px solid #EFD2C8}
+.score-adjust{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0 4px;padding:10px 12px;border-radius:12px;background:#FBF6EC;border:1px solid var(--line)}
+.score-adjust label{font-size:12px;font-weight:800;color:var(--ink-2);display:flex;align-items:center;gap:7px}
+.score-adjust input{width:76px;min-height:38px;padding:4px 10px;border-radius:10px;border:1.5px solid var(--line-2);font:inherit;font-weight:800;text-align:center;color:var(--ink);background:#fff}
+.grade-src{margin-left:auto;font-size:10.5px;font-weight:800;color:var(--muted);letter-spacing:.02em}
+.grade-src.ai{color:var(--mint-dark)}
+.grade-src.sample{color:var(--wood-dark)}
+.link-city{display:inline-flex;align-items:center;gap:6px;margin-left:10px;font-size:12px;font-weight:800;color:var(--sky-dark);text-decoration:none}
+.link-city:hover{text-decoration:underline}
+
+/* 모달 공통 */
+.msheet{position:fixed;inset:0;z-index:120;display:none;align-items:center;justify-content:center;padding:16px}
+.msheet.show{display:flex}
+.msheet .veil{position:absolute;inset:0;background:rgba(48,34,20,.46);backdrop-filter:blur(3px)}
+.mcard{position:relative;width:min(560px,100%);max-height:calc(100dvh - 32px);overflow:auto;background:var(--paper);border:1px solid var(--line-2);border-radius:20px;box-shadow:var(--shadow-lg)}
+.mcard.wide{width:min(760px,100%)}
+.mcard-head{display:flex;align-items:center;gap:10px;padding:15px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--paper);z-index:2}
+.mcard-head b{font-size:16px;font-weight:900;letter-spacing:-.02em}
+.mcard-head .mh-sub{font-size:11.5px;color:var(--muted);font-weight:700}
+.mcard-head .x{margin-left:auto;cursor:pointer;border:1px solid var(--line-2);background:#fff;border-radius:10px;width:34px;height:34px;font-size:14px;color:var(--ink-2)}
+.mcard-body{padding:16px 18px 18px;display:flex;flex-direction:column;gap:14px}
+.mcard-foot{padding:12px 18px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--paper)}
+
+/* 설정 */
+.set-block{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:14px;background:#FDFAF4}
+.set-block h4{margin:0;font-size:13px;font-weight:900;letter-spacing:-.01em;display:flex;align-items:center;gap:6px}
+.set-block p{margin:0;font-size:11.5px;line-height:1.6;color:var(--muted);font-weight:600}
+.set-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.set-row input[type=password],.set-row input[type=text],.set-row select{
+  flex:1 1 220px;min-height:44px;padding:8px 12px;border-radius:11px;border:1.5px solid var(--line-2);
+  font:inherit;font-size:13.5px;color:var(--ink);background:#fff;min-width:0;
+}
+.set-row .btn{min-height:44px;padding:8px 14px;font-size:13px}
+.set-state{font-size:11.5px;font-weight:800}
+.set-state.ok{color:var(--mint-dark)}
+.set-state.no{color:var(--clay)}
+.set-note{font-size:11px;line-height:1.6;color:var(--muted);font-weight:600}
+.set-note b{color:var(--ink-2)}
+.set-check{display:flex;gap:8px;align-items:flex-start;font-size:12px;font-weight:700;color:var(--ink-2)}
+.set-check input{margin-top:2px;width:18px;height:18px;accent-color:var(--mint)}
+
+/* 웹캠 */
+.cam-stage{position:relative;background:#20180F;border-radius:14px;overflow:hidden;aspect-ratio:4/3;display:grid;place-items:center}
+.cam-stage video{width:100%;height:100%;object-fit:cover;display:block;background:#20180F}
+.cam-stage .cam-msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:#F2E5D2;font-size:12.5px;font-weight:700;line-height:1.6}
+.cam-grid{position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(rgba(255,255,255,.18) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.18) 1px,transparent 1px);
+  background-size:33.33% 33.33%;}
+.cam-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.cam-actions .btn{min-height:48px;font-size:14px}
+.cam-shoot{background:linear-gradient(180deg,#3AAF89,#24866A);color:#fff;box-shadow:0 8px 20px rgba(36,134,106,.26)}
+.cam-hint{font-size:11.5px;line-height:1.65;color:var(--muted);font-weight:600;margin:0}
+
+/* 단원 고르기 */
+.unit-list{max-height:min(56vh,440px);overflow:auto;border:1px solid var(--line);border-radius:14px}
+.unit-grp{padding:8px 10px;font-size:11.5px;font-weight:900;color:var(--wood-dark);background:var(--wood-soft);position:sticky;top:0;letter-spacing:.02em}
+.unit-opt{display:flex;align-items:center;gap:8px;width:100%;padding:9px 12px;border:0;border-bottom:1px solid var(--line);background:#fff;cursor:pointer;font:inherit;text-align:left;font-size:13px;font-weight:700;color:var(--ink-2)}
+.unit-opt:hover{background:#FCF7EF}
+.unit-opt.on{background:var(--mint-soft);color:var(--mint-dark);font-weight:900}
+.unit-opt .uo-tag{margin-left:auto;font-size:10px;font-weight:800;color:var(--muted);border:1px solid var(--line-2);border-radius:999px;padding:1px 7px}
+.unit-opt .uo-tag.two{color:#8A5A10;border-color:#EAD3A4;background:#FBF0DA}
+
+/* 연동 안내 */
+.link-banner{display:flex;gap:9px;align-items:flex-start;padding:10px 12px;border-radius:12px;border:1px dashed #C4DFF3;background:#F2F9FF;font-size:11.5px;line-height:1.6;color:#1E6D9F;font-weight:700}
+.link-banner.warn{border-color:#EAD3A4;background:#FFFBF0;color:#8A5A10}
+.link-banner b{font-weight:900}
+
+@media (max-width:760px){
+  .student-box{gap:7px}
+  .gear-btn,.unit-btn{flex:1 1 auto;justify-content:center}
+  .stage-pick{gap:6px}
+  .mcard{width:100%}
+  .cam-stage{aspect-ratio:3/4}
+}
+
+
+/* ============================================================
+   v2 — 사진 등록 · 웹캠 촬영 · AI 채점 · 하늘 도시 연동
+   ============================================================ */
+
+/* 상단 설정 · 단원 버튼 */
+.gear-btn{
+  display:inline-flex;align-items:center;gap:6px;
+  min-height:34px;padding:4px 12px;border-radius:999px;cursor:pointer;font:inherit;
+  font-size:12.5px;font-weight:800;letter-spacing:-.01em;
+  background:var(--paper);border:1px solid var(--line-2);color:var(--ink-2);
+  box-shadow:var(--shadow-sm);transition:.15s;
+}
+.gear-btn:hover{background:#FCF7EF;border-color:var(--wood);color:var(--wood-dark)}
+.gear-btn.on{background:var(--mint-soft);border-color:var(--mint);color:var(--mint-dark)}
+.gear-dot{width:8px;height:8px;border-radius:50%;background:var(--clay);flex:none}
+.gear-dot.ok{background:var(--mint)}
+
+.unit-btn{cursor:pointer;font:inherit;transition:.15s}
+.unit-btn:hover{background:#F3E3CC;border-color:var(--wood)}
+
+/* 단계 선택 */
+.stage-pick{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0 12px}
+.stage-pick .sp-lbl{font-size:11.5px;font-weight:800;color:var(--muted);align-self:center;margin-right:2px}
+.stage-chip{
+  display:inline-flex;align-items:center;gap:5px;cursor:pointer;font:inherit;
+  min-height:36px;padding:5px 12px;border-radius:999px;
+  background:var(--paper);border:1.5px dashed var(--line-2);color:var(--ink-2);
+  font-size:12.5px;font-weight:800;transition:.15s;
+}
+.stage-chip:hover{border-color:var(--wood);color:var(--wood-dark)}
+.stage-chip.on[data-stage="concept"]{background:#E4F5EE;border:1.5px solid var(--mint);color:var(--mint-dark)}
+.stage-chip.on[data-stage="calc"]{background:#E6F2FC;border:1.5px solid var(--sky);color:var(--sky-dark)}
+.stage-chip.on[data-stage="app"]{background:#FBF0DA;border:1.5px solid var(--gold);color:#8A5A10}
+.stage-chip.dis{opacity:.4;cursor:not-allowed;text-decoration:line-through}
+
+/* 사진 */
+.photo-frame.short{min-height:180px}
+.photo-wrap img{max-height:430px;object-fit:contain;background:#fff}
+.photo-cap{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:8px}
+.photo-cap .pc-meta{font-size:11.5px;font-weight:700;color:var(--muted)}
+.photo-cap .pc-btns{display:flex;gap:6px}
+.mini-btn{
+  cursor:pointer;font:inherit;font-size:11.5px;font-weight:800;
+  padding:5px 10px;border-radius:9px;background:var(--paper);
+  border:1px solid var(--line-2);color:var(--ink-2);
+}
+.mini-btn:hover{background:#FCF7EF;border-color:var(--wood)}
+
+/* 결과 */
+.sum{margin:10px 0 12px;font-size:13.5px;line-height:1.65;color:var(--ink-2);background:#FBF6EC;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.bd-items .bd-item .txt em{display:block;font-size:11.5px;color:var(--muted);font-weight:700;margin-top:2px}
+.bd-items .bd-item{white-space:normal}
+.bd-items .bd-item .txt b{font-size:12.5px}
+.bd-item .why{display:block;margin-top:3px;font-size:11.5px;color:var(--clay);font-weight:700}
+.bd-item .ans{display:inline-block;margin-top:3px;font-size:11px;color:var(--muted);font-weight:700}
+.weak{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px}
+.weak span{font-size:11.5px;font-weight:800;padding:4px 10px;border-radius:999px;background:var(--clay-soft);color:#8E3B25;border:1px solid #EFD2C8}
+.score-adjust{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0 4px;padding:10px 12px;border-radius:12px;background:#FBF6EC;border:1px solid var(--line)}
+.score-adjust label{font-size:12px;font-weight:800;color:var(--ink-2);display:flex;align-items:center;gap:7px}
+.score-adjust input{width:76px;min-height:38px;padding:4px 10px;border-radius:10px;border:1.5px solid var(--line-2);font:inherit;font-weight:800;text-align:center;color:var(--ink);background:#fff}
+.grade-src{margin-left:auto;font-size:10.5px;font-weight:800;color:var(--muted);letter-spacing:.02em}
+.grade-src.ai{color:var(--mint-dark)}
+.grade-src.sample{color:var(--wood-dark)}
+.link-city{display:inline-flex;align-items:center;gap:6px;margin-left:10px;font-size:12px;font-weight:800;color:var(--sky-dark);text-decoration:none}
+.link-city:hover{text-decoration:underline}
+
+/* 모달 공통 */
+.msheet{position:fixed;inset:0;z-index:120;display:none;align-items:center;justify-content:center;padding:16px}
+.msheet.show{display:flex}
+.msheet .veil{position:absolute;inset:0;background:rgba(48,34,20,.46);backdrop-filter:blur(3px)}
+.mcard{position:relative;width:min(560px,100%);max-height:calc(100dvh - 32px);overflow:auto;background:var(--paper);border:1px solid var(--line-2);border-radius:20px;box-shadow:var(--shadow-lg)}
+.mcard.wide{width:min(760px,100%)}
+.mcard-head{display:flex;align-items:center;gap:10px;padding:15px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--paper);z-index:2}
+.mcard-head b{font-size:16px;font-weight:900;letter-spacing:-.02em}
+.mcard-head .mh-sub{font-size:11.5px;color:var(--muted);font-weight:700}
+.mcard-head .x{margin-left:auto;cursor:pointer;border:1px solid var(--line-2);background:#fff;border-radius:10px;width:34px;height:34px;font-size:14px;color:var(--ink-2)}
+.mcard-body{padding:16px 18px 18px;display:flex;flex-direction:column;gap:14px}
+.mcard-foot{padding:12px 18px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--paper)}
+
+/* 설정 */
+.set-block{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:14px;background:#FDFAF4}
+.set-block h4{margin:0;font-size:13px;font-weight:900;letter-spacing:-.01em;display:flex;align-items:center;gap:6px}
+.set-block p{margin:0;font-size:11.5px;line-height:1.6;color:var(--muted);font-weight:600}
+.set-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.set-row input[type=password],.set-row input[type=text],.set-row select{
+  flex:1 1 220px;min-height:44px;padding:8px 12px;border-radius:11px;border:1.5px solid var(--line-2);
+  font:inherit;font-size:13.5px;color:var(--ink);background:#fff;min-width:0;
+}
+.set-row .btn{min-height:44px;padding:8px 14px;font-size:13px}
+.set-state{font-size:11.5px;font-weight:800}
+.set-state.ok{color:var(--mint-dark)}
+.set-state.no{color:var(--clay)}
+.set-note{font-size:11px;line-height:1.6;color:var(--muted);font-weight:600}
+.set-note b{color:var(--ink-2)}
+.set-check{display:flex;gap:8px;align-items:flex-start;font-size:12px;font-weight:700;color:var(--ink-2)}
+.set-check input{margin-top:2px;width:18px;height:18px;accent-color:var(--mint)}
+
+/* 웹캠 */
+.cam-stage{position:relative;background:#20180F;border-radius:14px;overflow:hidden;aspect-ratio:4/3;display:grid;place-items:center}
+.cam-stage video{width:100%;height:100%;object-fit:cover;display:block;background:#20180F}
+.cam-stage .cam-msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:#F2E5D2;font-size:12.5px;font-weight:700;line-height:1.6}
+.cam-grid{position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(rgba(255,255,255,.18) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.18) 1px,transparent 1px);
+  background-size:33.33% 33.33%;}
+.cam-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.cam-actions .btn{min-height:48px;font-size:14px}
+.cam-shoot{background:linear-gradient(180deg,#3AAF89,#24866A);color:#fff;box-shadow:0 8px 20px rgba(36,134,106,.26)}
+.cam-hint{font-size:11.5px;line-height:1.65;color:var(--muted);font-weight:600;margin:0}
+
+/* 단원 고르기 */
+.unit-list{max-height:min(56vh,440px);overflow:auto;border:1px solid var(--line);border-radius:14px}
+.unit-grp{padding:8px 10px;font-size:11.5px;font-weight:900;color:var(--wood-dark);background:var(--wood-soft);position:sticky;top:0;letter-spacing:.02em}
+.unit-opt{display:flex;align-items:center;gap:8px;width:100%;padding:9px 12px;border:0;border-bottom:1px solid var(--line);background:#fff;cursor:pointer;font:inherit;text-align:left;font-size:13px;font-weight:700;color:var(--ink-2)}
+.unit-opt:hover{background:#FCF7EF}
+.unit-opt.on{background:var(--mint-soft);color:var(--mint-dark);font-weight:900}
+.unit-opt .uo-tag{margin-left:auto;font-size:10px;font-weight:800;color:var(--muted);border:1px solid var(--line-2);border-radius:999px;padding:1px 7px}
+.unit-opt .uo-tag.two{color:#8A5A10;border-color:#EAD3A4;background:#FBF0DA}
+
+/* 연동 안내 */
+.link-banner{display:flex;gap:9px;align-items:flex-start;padding:10px 12px;border-radius:12px;border:1px dashed #C4DFF3;background:#F2F9FF;font-size:11.5px;line-height:1.6;color:#1E6D9F;font-weight:700}
+.link-banner.warn{border-color:#EAD3A4;background:#FFFBF0;color:#8A5A10}
+.link-banner b{font-weight:900}
+
+@media (max-width:760px){
+  .student-box{gap:7px}
+  .gear-btn,.unit-btn{flex:1 1 auto;justify-content:center}
+  .stage-pick{gap:6px}
+  .mcard{width:100%}
+  .cam-stage{aspect-ratio:3/4}
+}
+
+
+/* ============================================================
+   v2 — 사진 등록 · 웹캠 촬영 · AI 채점 · 하늘 도시 연동
+   ============================================================ */
+
+/* 상단 설정 · 단원 버튼 */
+.gear-btn{
+  display:inline-flex;align-items:center;gap:6px;
+  min-height:34px;padding:4px 12px;border-radius:999px;cursor:pointer;font:inherit;
+  font-size:12.5px;font-weight:800;letter-spacing:-.01em;
+  background:var(--paper);border:1px solid var(--line-2);color:var(--ink-2);
+  box-shadow:var(--shadow-sm);transition:.15s;
+}
+.gear-btn:hover{background:#FCF7EF;border-color:var(--wood);color:var(--wood-dark)}
+.gear-btn.on{background:var(--mint-soft);border-color:var(--mint);color:var(--mint-dark)}
+.gear-dot{width:8px;height:8px;border-radius:50%;background:var(--clay);flex:none}
+.gear-dot.ok{background:var(--mint)}
+
+.unit-btn{cursor:pointer;font:inherit;transition:.15s}
+.unit-btn:hover{background:#F3E3CC;border-color:var(--wood)}
+
+/* 단계 선택 */
+.stage-pick{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0 12px}
+.stage-pick .sp-lbl{font-size:11.5px;font-weight:800;color:var(--muted);align-self:center;margin-right:2px}
+.stage-chip{
+  display:inline-flex;align-items:center;gap:5px;cursor:pointer;font:inherit;
+  min-height:36px;padding:5px 12px;border-radius:999px;
+  background:var(--paper);border:1.5px dashed var(--line-2);color:var(--ink-2);
+  font-size:12.5px;font-weight:800;transition:.15s;
+}
+.stage-chip:hover{border-color:var(--wood);color:var(--wood-dark)}
+.stage-chip.on[data-stage="concept"]{background:#E4F5EE;border:1.5px solid var(--mint);color:var(--mint-dark)}
+.stage-chip.on[data-stage="calc"]{background:#E6F2FC;border:1.5px solid var(--sky);color:var(--sky-dark)}
+.stage-chip.on[data-stage="app"]{background:#FBF0DA;border:1.5px solid var(--gold);color:#8A5A10}
+.stage-chip.dis{opacity:.4;cursor:not-allowed;text-decoration:line-through}
+
+/* 사진 */
+.photo-frame.short{min-height:180px}
+.photo-wrap img{max-height:430px;object-fit:contain;background:#fff}
+.photo-cap{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:8px}
+.photo-cap .pc-meta{font-size:11.5px;font-weight:700;color:var(--muted)}
+.photo-cap .pc-btns{display:flex;gap:6px}
+.mini-btn{
+  cursor:pointer;font:inherit;font-size:11.5px;font-weight:800;
+  padding:5px 10px;border-radius:9px;background:var(--paper);
+  border:1px solid var(--line-2);color:var(--ink-2);
+}
+.mini-btn:hover{background:#FCF7EF;border-color:var(--wood)}
+
+/* 결과 */
+.sum{margin:10px 0 12px;font-size:13.5px;line-height:1.65;color:var(--ink-2);background:#FBF6EC;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.bd-items .bd-item .txt em{display:block;font-size:11.5px;color:var(--muted);font-weight:700;margin-top:2px}
+.bd-items .bd-item{white-space:normal}
+.bd-items .bd-item .txt b{font-size:12.5px}
+.bd-item .why{display:block;margin-top:3px;font-size:11.5px;color:var(--clay);font-weight:700}
+.bd-item .ans{display:inline-block;margin-top:3px;font-size:11px;color:var(--muted);font-weight:700}
+.weak{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px}
+.weak span{font-size:11.5px;font-weight:800;padding:4px 10px;border-radius:999px;background:var(--clay-soft);color:#8E3B25;border:1px solid #EFD2C8}
+.score-adjust{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0 4px;padding:10px 12px;border-radius:12px;background:#FBF6EC;border:1px solid var(--line)}
+.score-adjust label{font-size:12px;font-weight:800;color:var(--ink-2);display:flex;align-items:center;gap:7px}
+.score-adjust input{width:76px;min-height:38px;padding:4px 10px;border-radius:10px;border:1.5px solid var(--line-2);font:inherit;font-weight:800;text-align:center;color:var(--ink);background:#fff}
+.grade-src{margin-left:auto;font-size:10.5px;font-weight:800;color:var(--muted);letter-spacing:.02em}
+.grade-src.ai{color:var(--mint-dark)}
+.grade-src.sample{color:var(--wood-dark)}
+.link-city{display:inline-flex;align-items:center;gap:6px;margin-left:10px;font-size:12px;font-weight:800;color:var(--sky-dark);text-decoration:none}
+.link-city:hover{text-decoration:underline}
+
+/* 모달 공통 */
+.msheet{position:fixed;inset:0;z-index:120;display:none;align-items:center;justify-content:center;padding:16px}
+.msheet.show{display:flex}
+.msheet .veil{position:absolute;inset:0;background:rgba(48,34,20,.46);backdrop-filter:blur(3px)}
+.mcard{position:relative;width:min(560px,100%);max-height:calc(100dvh - 32px);overflow:auto;background:var(--paper);border:1px solid var(--line-2);border-radius:20px;box-shadow:var(--shadow-lg)}
+.mcard.wide{width:min(760px,100%)}
+.mcard-head{display:flex;align-items:center;gap:10px;padding:15px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--paper);z-index:2}
+.mcard-head b{font-size:16px;font-weight:900;letter-spacing:-.02em}
+.mcard-head .mh-sub{font-size:11.5px;color:var(--muted);font-weight:700}
+.mcard-head .x{margin-left:auto;cursor:pointer;border:1px solid var(--line-2);background:#fff;border-radius:10px;width:34px;height:34px;font-size:14px;color:var(--ink-2)}
+.mcard-body{padding:16px 18px 18px;display:flex;flex-direction:column;gap:14px}
+.mcard-foot{padding:12px 18px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--paper)}
+
+/* 설정 */
+.set-block{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:14px;background:#FDFAF4}
+.set-block h4{margin:0;font-size:13px;font-weight:900;letter-spacing:-.01em;display:flex;align-items:center;gap:6px}
+.set-block p{margin:0;font-size:11.5px;line-height:1.6;color:var(--muted);font-weight:600}
+.set-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.set-row input[type=password],.set-row input[type=text],.set-row select{
+  flex:1 1 220px;min-height:44px;padding:8px 12px;border-radius:11px;border:1.5px solid var(--line-2);
+  font:inherit;font-size:13.5px;color:var(--ink);background:#fff;min-width:0;
+}
+.set-row .btn{min-height:44px;padding:8px 14px;font-size:13px}
+.set-state{font-size:11.5px;font-weight:800}
+.set-state.ok{color:var(--mint-dark)}
+.set-state.no{color:var(--clay)}
+.set-note{font-size:11px;line-height:1.6;color:var(--muted);font-weight:600}
+.set-note b{color:var(--ink-2)}
+.set-check{display:flex;gap:8px;align-items:flex-start;font-size:12px;font-weight:700;color:var(--ink-2)}
+.set-check input{margin-top:2px;width:18px;height:18px;accent-color:var(--mint)}
+
+/* 웹캠 */
+.cam-stage{position:relative;background:#20180F;border-radius:14px;overflow:hidden;aspect-ratio:4/3;display:grid;place-items:center}
+.cam-stage video{width:100%;height:100%;object-fit:cover;display:block;background:#20180F}
+.cam-stage .cam-msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:#F2E5D2;font-size:12.5px;font-weight:700;line-height:1.6}
+.cam-grid{position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(rgba(255,255,255,.18) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.18) 1px,transparent 1px);
+  background-size:33.33% 33.33%;}
+.cam-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.cam-actions .btn{min-height:48px;font-size:14px}
+.cam-shoot{background:linear-gradient(180deg,#3AAF89,#24866A);color:#fff;box-shadow:0 8px 20px rgba(36,134,106,.26)}
+.cam-hint{font-size:11.5px;line-height:1.65;color:var(--muted);font-weight:600;margin:0}
+
+/* 단원 고르기 */
+.unit-list{max-height:min(56vh,440px);overflow:auto;border:1px solid var(--line);border-radius:14px}
+.unit-grp{padding:8px 10px;font-size:11.5px;font-weight:900;color:var(--wood-dark);background:var(--wood-soft);position:sticky;top:0;letter-spacing:.02em}
+.unit-opt{display:flex;align-items:center;gap:8px;width:100%;padding:9px 12px;border:0;border-bottom:1px solid var(--line);background:#fff;cursor:pointer;font:inherit;text-align:left;font-size:13px;font-weight:700;color:var(--ink-2)}
+.unit-opt:hover{background:#FCF7EF}
+.unit-opt.on{background:var(--mint-soft);color:var(--mint-dark);font-weight:900}
+.unit-opt .uo-tag{margin-left:auto;font-size:10px;font-weight:800;color:var(--muted);border:1px solid var(--line-2);border-radius:999px;padding:1px 7px}
+.unit-opt .uo-tag.two{color:#8A5A10;border-color:#EAD3A4;background:#FBF0DA}
+
+/* 연동 안내 */
+.link-banner{display:flex;gap:9px;align-items:flex-start;padding:10px 12px;border-radius:12px;border:1px dashed #C4DFF3;background:#F2F9FF;font-size:11.5px;line-height:1.6;color:#1E6D9F;font-weight:700}
+.link-banner.warn{border-color:#EAD3A4;background:#FFFBF0;color:#8A5A10}
+.link-banner b{font-weight:900}
+
+@media (max-width:760px){
+  .student-box{gap:7px}
+  .gear-btn,.unit-btn{flex:1 1 auto;justify-content:center}
+  .stage-pick{gap:6px}
+  .mcard{width:100%}
+  .cam-stage{aspect-ratio:3/4}
+}
+
+
+/* ============================================================
+   v2 — 사진 등록 · 웹캠 촬영 · AI 채점 · 하늘 도시 연동
+   ============================================================ */
+
+/* 상단 설정 · 단원 버튼 */
+.gear-btn{
+  display:inline-flex;align-items:center;gap:6px;
+  min-height:34px;padding:4px 12px;border-radius:999px;cursor:pointer;font:inherit;
+  font-size:12.5px;font-weight:800;letter-spacing:-.01em;
+  background:var(--paper);border:1px solid var(--line-2);color:var(--ink-2);
+  box-shadow:var(--shadow-sm);transition:.15s;
+}
+.gear-btn:hover{background:#FCF7EF;border-color:var(--wood);color:var(--wood-dark)}
+.gear-btn.on{background:var(--mint-soft);border-color:var(--mint);color:var(--mint-dark)}
+.gear-dot{width:8px;height:8px;border-radius:50%;background:var(--clay);flex:none}
+.gear-dot.ok{background:var(--mint)}
+
+.unit-btn{cursor:pointer;font:inherit;transition:.15s}
+.unit-btn:hover{background:#F3E3CC;border-color:var(--wood)}
+
+/* 단계 선택 */
+.stage-pick{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0 12px}
+.stage-pick .sp-lbl{font-size:11.5px;font-weight:800;color:var(--muted);align-self:center;margin-right:2px}
+.stage-chip{
+  display:inline-flex;align-items:center;gap:5px;cursor:pointer;font:inherit;
+  min-height:36px;padding:5px 12px;border-radius:999px;
+  background:var(--paper);border:1.5px dashed var(--line-2);color:var(--ink-2);
+  font-size:12.5px;font-weight:800;transition:.15s;
+}
+.stage-chip:hover{border-color:var(--wood);color:var(--wood-dark)}
+.stage-chip.on[data-stage="concept"]{background:#E4F5EE;border:1.5px solid var(--mint);color:var(--mint-dark)}
+.stage-chip.on[data-stage="calc"]{background:#E6F2FC;border:1.5px solid var(--sky);color:var(--sky-dark)}
+.stage-chip.on[data-stage="app"]{background:#FBF0DA;border:1.5px solid var(--gold);color:#8A5A10}
+.stage-chip.dis{opacity:.4;cursor:not-allowed;text-decoration:line-through}
+
+/* 사진 */
+.photo-frame.short{min-height:180px}
+.photo-wrap img{max-height:430px;object-fit:contain;background:#fff}
+.photo-cap{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:8px}
+.photo-cap .pc-meta{font-size:11.5px;font-weight:700;color:var(--muted)}
+.photo-cap .pc-btns{display:flex;gap:6px}
+.mini-btn{
+  cursor:pointer;font:inherit;font-size:11.5px;font-weight:800;
+  padding:5px 10px;border-radius:9px;background:var(--paper);
+  border:1px solid var(--line-2);color:var(--ink-2);
+}
+.mini-btn:hover{background:#FCF7EF;border-color:var(--wood)}
+
+/* 결과 */
+.sum{margin:10px 0 12px;font-size:13.5px;line-height:1.65;color:var(--ink-2);background:#FBF6EC;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.bd-items .bd-item .txt em{display:block;font-size:11.5px;color:var(--muted);font-weight:700;margin-top:2px}
+.bd-items .bd-item{white-space:normal}
+.bd-items .bd-item .txt b{font-size:12.5px}
+.bd-item .why{display:block;margin-top:3px;font-size:11.5px;color:var(--clay);font-weight:700}
+.bd-item .ans{display:inline-block;margin-top:3px;font-size:11px;color:var(--muted);font-weight:700}
+.weak{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px}
+.weak span{font-size:11.5px;font-weight:800;padding:4px 10px;border-radius:999px;background:var(--clay-soft);color:#8E3B25;border:1px solid #EFD2C8}
+.score-adjust{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0 4px;padding:10px 12px;border-radius:12px;background:#FBF6EC;border:1px solid var(--line)}
+.score-adjust label{font-size:12px;font-weight:800;color:var(--ink-2);display:flex;align-items:center;gap:7px}
+.score-adjust input{width:76px;min-height:38px;padding:4px 10px;border-radius:10px;border:1.5px solid var(--line-2);font:inherit;font-weight:800;text-align:center;color:var(--ink);background:#fff}
+.grade-src{margin-left:auto;font-size:10.5px;font-weight:800;color:var(--muted);letter-spacing:.02em}
+.grade-src.ai{color:var(--mint-dark)}
+.grade-src.sample{color:var(--wood-dark)}
+.link-city{display:inline-flex;align-items:center;gap:6px;margin-left:10px;font-size:12px;font-weight:800;color:var(--sky-dark);text-decoration:none}
+.link-city:hover{text-decoration:underline}
+
+/* 모달 공통 */
+.msheet{position:fixed;inset:0;z-index:120;display:none;align-items:center;justify-content:center;padding:16px}
+.msheet.show{display:flex}
+.msheet .veil{position:absolute;inset:0;background:rgba(48,34,20,.46);backdrop-filter:blur(3px)}
+.mcard{position:relative;width:min(560px,100%);max-height:calc(100dvh - 32px);overflow:auto;background:var(--paper);border:1px solid var(--line-2);border-radius:20px;box-shadow:var(--shadow-lg)}
+.mcard.wide{width:min(760px,100%)}
+.mcard-head{display:flex;align-items:center;gap:10px;padding:15px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--paper);z-index:2}
+.mcard-head b{font-size:16px;font-weight:900;letter-spacing:-.02em}
+.mcard-head .mh-sub{font-size:11.5px;color:var(--muted);font-weight:700}
+.mcard-head .x{margin-left:auto;cursor:pointer;border:1px solid var(--line-2);background:#fff;border-radius:10px;width:34px;height:34px;font-size:14px;color:var(--ink-2)}
+.mcard-body{padding:16px 18px 18px;display:flex;flex-direction:column;gap:14px}
+.mcard-foot{padding:12px 18px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--paper)}
+
+/* 설정 */
+.set-block{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:14px;background:#FDFAF4}
+.set-block h4{margin:0;font-size:13px;font-weight:900;letter-spacing:-.01em;display:flex;align-items:center;gap:6px}
+.set-block p{margin:0;font-size:11.5px;line-height:1.6;color:var(--muted);font-weight:600}
+.set-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.set-row input[type=password],.set-row input[type=text],.set-row select{
+  flex:1 1 220px;min-height:44px;padding:8px 12px;border-radius:11px;border:1.5px solid var(--line-2);
+  font:inherit;font-size:13.5px;color:var(--ink);background:#fff;min-width:0;
+}
+.set-row .btn{min-height:44px;padding:8px 14px;font-size:13px}
+.set-state{font-size:11.5px;font-weight:800}
+.set-state.ok{color:var(--mint-dark)}
+.set-state.no{color:var(--clay)}
+.set-note{font-size:11px;line-height:1.6;color:var(--muted);font-weight:600}
+.set-note b{color:var(--ink-2)}
+.set-check{display:flex;gap:8px;align-items:flex-start;font-size:12px;font-weight:700;color:var(--ink-2)}
+.set-check input{margin-top:2px;width:18px;height:18px;accent-color:var(--mint)}
+
+/* 웹캠 */
+.cam-stage{position:relative;background:#20180F;border-radius:14px;overflow:hidden;aspect-ratio:4/3;display:grid;place-items:center}
+.cam-stage video{width:100%;height:100%;object-fit:cover;display:block;background:#20180F}
+.cam-stage .cam-msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:#F2E5D2;font-size:12.5px;font-weight:700;line-height:1.6}
+.cam-grid{position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(rgba(255,255,255,.18) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.18) 1px,transparent 1px);
+  background-size:33.33% 33.33%;}
+.cam-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.cam-actions .btn{min-height:48px;font-size:14px}
+.cam-shoot{background:linear-gradient(180deg,#3AAF89,#24866A);color:#fff;box-shadow:0 8px 20px rgba(36,134,106,.26)}
+.cam-hint{font-size:11.5px;line-height:1.65;color:var(--muted);font-weight:600;margin:0}
+
+/* 단원 고르기 */
+.unit-list{max-height:min(56vh,440px);overflow:auto;border:1px solid var(--line);border-radius:14px}
+.unit-grp{padding:8px 10px;font-size:11.5px;font-weight:900;color:var(--wood-dark);background:var(--wood-soft);position:sticky;top:0;letter-spacing:.02em}
+.unit-opt{display:flex;align-items:center;gap:8px;width:100%;padding:9px 12px;border:0;border-bottom:1px solid var(--line);background:#fff;cursor:pointer;font:inherit;text-align:left;font-size:13px;font-weight:700;color:var(--ink-2)}
+.unit-opt:hover{background:#FCF7EF}
+.unit-opt.on{background:var(--mint-soft);color:var(--mint-dark);font-weight:900}
+.unit-opt .uo-tag{margin-left:auto;font-size:10px;font-weight:800;color:var(--muted);border:1px solid var(--line-2);border-radius:999px;padding:1px 7px}
+.unit-opt .uo-tag.two{color:#8A5A10;border-color:#EAD3A4;background:#FBF0DA}
+
+/* 연동 안내 */
+.link-banner{display:flex;gap:9px;align-items:flex-start;padding:10px 12px;border-radius:12px;border:1px dashed #C4DFF3;background:#F2F9FF;font-size:11.5px;line-height:1.6;color:#1E6D9F;font-weight:700}
+.link-banner.warn{border-color:#EAD3A4;background:#FFFBF0;color:#8A5A10}
+.link-banner b{font-weight:900}
+
+@media (max-width:760px){
+  .student-box{gap:7px}
+  .gear-btn,.unit-btn{flex:1 1 auto;justify-content:center}
+  .stage-pick{gap:6px}
+  .mcard{width:100%}
+  .cam-stage{aspect-ratio:3/4}
+}
+
+
+/* ============================================================
+   v2 — 사진 등록 · 웹캠 촬영 · AI 채점 · 하늘 도시 연동
+   ============================================================ */
+
+/* 상단 설정 · 단원 버튼 */
+.gear-btn{
+  display:inline-flex;align-items:center;gap:6px;
+  min-height:34px;padding:4px 12px;border-radius:999px;cursor:pointer;font:inherit;
+  font-size:12.5px;font-weight:800;letter-spacing:-.01em;
+  background:var(--paper);border:1px solid var(--line-2);color:var(--ink-2);
+  box-shadow:var(--shadow-sm);transition:.15s;
+}
+.gear-btn:hover{background:#FCF7EF;border-color:var(--wood);color:var(--wood-dark)}
+.gear-btn.on{background:var(--mint-soft);border-color:var(--mint);color:var(--mint-dark)}
+.gear-dot{width:8px;height:8px;border-radius:50%;background:var(--clay);flex:none}
+.gear-dot.ok{background:var(--mint)}
+
+.unit-btn{cursor:pointer;font:inherit;transition:.15s}
+.unit-btn:hover{background:#F3E3CC;border-color:var(--wood)}
+
+/* 단계 선택 */
+.stage-pick{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0 12px}
+.stage-pick .sp-lbl{font-size:11.5px;font-weight:800;color:var(--muted);align-self:center;margin-right:2px}
+.stage-chip{
+  display:inline-flex;align-items:center;gap:5px;cursor:pointer;font:inherit;
+  min-height:36px;padding:5px 12px;border-radius:999px;
+  background:var(--paper);border:1.5px dashed var(--line-2);color:var(--ink-2);
+  font-size:12.5px;font-weight:800;transition:.15s;
+}
+.stage-chip:hover{border-color:var(--wood);color:var(--wood-dark)}
+.stage-chip.on[data-stage="concept"]{background:#E4F5EE;border:1.5px solid var(--mint);color:var(--mint-dark)}
+.stage-chip.on[data-stage="calc"]{background:#E6F2FC;border:1.5px solid var(--sky);color:var(--sky-dark)}
+.stage-chip.on[data-stage="app"]{background:#FBF0DA;border:1.5px solid var(--gold);color:#8A5A10}
+.stage-chip.dis{opacity:.4;cursor:not-allowed;text-decoration:line-through}
+
+/* 사진 */
+.photo-frame.short{min-height:180px}
+.photo-wrap img{max-height:430px;object-fit:contain;background:#fff}
+.photo-cap{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:8px}
+.photo-cap .pc-meta{font-size:11.5px;font-weight:700;color:var(--muted)}
+.photo-cap .pc-btns{display:flex;gap:6px}
+.mini-btn{
+  cursor:pointer;font:inherit;font-size:11.5px;font-weight:800;
+  padding:5px 10px;border-radius:9px;background:var(--paper);
+  border:1px solid var(--line-2);color:var(--ink-2);
+}
+.mini-btn:hover{background:#FCF7EF;border-color:var(--wood)}
+
+/* 결과 */
+.sum{margin:10px 0 12px;font-size:13.5px;line-height:1.65;color:var(--ink-2);background:#FBF6EC;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.bd-items .bd-item .txt em{display:block;font-size:11.5px;color:var(--muted);font-weight:700;margin-top:2px}
+.bd-items .bd-item{white-space:normal}
+.bd-items .bd-item .txt b{font-size:12.5px}
+.bd-item .why{display:block;margin-top:3px;font-size:11.5px;color:var(--clay);font-weight:700}
+.bd-item .ans{display:inline-block;margin-top:3px;font-size:11px;color:var(--muted);font-weight:700}
+.weak{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px}
+.weak span{font-size:11.5px;font-weight:800;padding:4px 10px;border-radius:999px;background:var(--clay-soft);color:#8E3B25;border:1px solid #EFD2C8}
+.score-adjust{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0 4px;padding:10px 12px;border-radius:12px;background:#FBF6EC;border:1px solid var(--line)}
+.score-adjust label{font-size:12px;font-weight:800;color:var(--ink-2);display:flex;align-items:center;gap:7px}
+.score-adjust input{width:76px;min-height:38px;padding:4px 10px;border-radius:10px;border:1.5px solid var(--line-2);font:inherit;font-weight:800;text-align:center;color:var(--ink);background:#fff}
+.grade-src{margin-left:auto;font-size:10.5px;font-weight:800;color:var(--muted);letter-spacing:.02em}
+.grade-src.ai{color:var(--mint-dark)}
+.grade-src.sample{color:var(--wood-dark)}
+.link-city{display:inline-flex;align-items:center;gap:6px;margin-left:10px;font-size:12px;font-weight:800;color:var(--sky-dark);text-decoration:none}
+.link-city:hover{text-decoration:underline}
+
+/* 모달 공통 */
+.msheet{position:fixed;inset:0;z-index:120;display:none;align-items:center;justify-content:center;padding:16px}
+.msheet.show{display:flex}
+.msheet .veil{position:absolute;inset:0;background:rgba(48,34,20,.46);backdrop-filter:blur(3px)}
+.mcard{position:relative;width:min(560px,100%);max-height:calc(100dvh - 32px);overflow:auto;background:var(--paper);border:1px solid var(--line-2);border-radius:20px;box-shadow:var(--shadow-lg)}
+.mcard.wide{width:min(760px,100%)}
+.mcard-head{display:flex;align-items:center;gap:10px;padding:15px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--paper);z-index:2}
+.mcard-head b{font-size:16px;font-weight:900;letter-spacing:-.02em}
+.mcard-head .mh-sub{font-size:11.5px;color:var(--muted);font-weight:700}
+.mcard-head .x{margin-left:auto;cursor:pointer;border:1px solid var(--line-2);background:#fff;border-radius:10px;width:34px;height:34px;font-size:14px;color:var(--ink-2)}
+.mcard-body{padding:16px 18px 18px;display:flex;flex-direction:column;gap:14px}
+.mcard-foot{padding:12px 18px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--paper)}
+
+/* 설정 */
+.set-block{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:14px;background:#FDFAF4}
+.set-block h4{margin:0;font-size:13px;font-weight:900;letter-spacing:-.01em;display:flex;align-items:center;gap:6px}
+.set-block p{margin:0;font-size:11.5px;line-height:1.6;color:var(--muted);font-weight:600}
+.set-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.set-row input[type=password],.set-row input[type=text],.set-row select{
+  flex:1 1 220px;min-height:44px;padding:8px 12px;border-radius:11px;border:1.5px solid var(--line-2);
+  font:inherit;font-size:13.5px;color:var(--ink);background:#fff;min-width:0;
+}
+.set-row .btn{min-height:44px;padding:8px 14px;font-size:13px}
+.set-state{font-size:11.5px;font-weight:800}
+.set-state.ok{color:var(--mint-dark)}
+.set-state.no{color:var(--clay)}
+.set-note{font-size:11px;line-height:1.6;color:var(--muted);font-weight:600}
+.set-note b{color:var(--ink-2)}
+.set-check{display:flex;gap:8px;align-items:flex-start;font-size:12px;font-weight:700;color:var(--ink-2)}
+.set-check input{margin-top:2px;width:18px;height:18px;accent-color:var(--mint)}
+
+/* 웹캠 */
+.cam-stage{position:relative;background:#20180F;border-radius:14px;overflow:hidden;aspect-ratio:4/3;display:grid;place-items:center}
+.cam-stage video{width:100%;height:100%;object-fit:cover;display:block;background:#20180F}
+.cam-stage .cam-msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:#F2E5D2;font-size:12.5px;font-weight:700;line-height:1.6}
+.cam-grid{position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(rgba(255,255,255,.18) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.18) 1px,transparent 1px);
+  background-size:33.33% 33.33%;}
+.cam-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.cam-actions .btn{min-height:48px;font-size:14px}
+.cam-shoot{background:linear-gradient(180deg,#3AAF89,#24866A);color:#fff;box-shadow:0 8px 20px rgba(36,134,106,.26)}
+.cam-hint{font-size:11.5px;line-height:1.65;color:var(--muted);font-weight:600;margin:0}
+
+/* 단원 고르기 */
+.unit-list{max-height:min(56vh,440px);overflow:auto;border:1px solid var(--line);border-radius:14px}
+.unit-grp{padding:8px 10px;font-size:11.5px;font-weight:900;color:var(--wood-dark);background:var(--wood-soft);position:sticky;top:0;letter-spacing:.02em}
+.unit-opt{display:flex;align-items:center;gap:8px;width:100%;padding:9px 12px;border:0;border-bottom:1px solid var(--line);background:#fff;cursor:pointer;font:inherit;text-align:left;font-size:13px;font-weight:700;color:var(--ink-2)}
+.unit-opt:hover{background:#FCF7EF}
+.unit-opt.on{background:var(--mint-soft);color:var(--mint-dark);font-weight:900}
+.unit-opt .uo-tag{margin-left:auto;font-size:10px;font-weight:800;color:var(--muted);border:1px solid var(--line-2);border-radius:999px;padding:1px 7px}
+.unit-opt .uo-tag.two{color:#8A5A10;border-color:#EAD3A4;background:#FBF0DA}
+
+/* 연동 안내 */
+.link-banner{display:flex;gap:9px;align-items:flex-start;padding:10px 12px;border-radius:12px;border:1px dashed #C4DFF3;background:#F2F9FF;font-size:11.5px;line-height:1.6;color:#1E6D9F;font-weight:700}
+.link-banner.warn{border-color:#EAD3A4;background:#FFFBF0;color:#8A5A10}
+.link-banner b{font-weight:900}
+
+@media (max-width:760px){
+  .student-box{gap:7px}
+  .gear-btn,.unit-btn{flex:1 1 auto;justify-content:center}
+  .stage-pick{gap:6px}
+  .mcard{width:100%}
+  .cam-stage{aspect-ratio:3/4}
+}
+
+
+/* ============================================================
+   v2 — 사진 등록 · 웹캠 촬영 · AI 채점 · 하늘 도시 연동
+   ============================================================ */
+
+/* 상단 설정 · 단원 버튼 */
+.gear-btn{
+  display:inline-flex;align-items:center;gap:6px;
+  min-height:34px;padding:4px 12px;border-radius:999px;cursor:pointer;font:inherit;
+  font-size:12.5px;font-weight:800;letter-spacing:-.01em;
+  background:var(--paper);border:1px solid var(--line-2);color:var(--ink-2);
+  box-shadow:var(--shadow-sm);transition:.15s;
+}
+.gear-btn:hover{background:#FCF7EF;border-color:var(--wood);color:var(--wood-dark)}
+.gear-btn.on{background:var(--mint-soft);border-color:var(--mint);color:var(--mint-dark)}
+.gear-dot{width:8px;height:8px;border-radius:50%;background:var(--clay);flex:none}
+.gear-dot.ok{background:var(--mint)}
+
+.unit-btn{cursor:pointer;font:inherit;transition:.15s}
+.unit-btn:hover{background:#F3E3CC;border-color:var(--wood)}
+
+/* 단계 선택 */
+.stage-pick{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0 12px}
+.stage-pick .sp-lbl{font-size:11.5px;font-weight:800;color:var(--muted);align-self:center;margin-right:2px}
+.stage-chip{
+  display:inline-flex;align-items:center;gap:5px;cursor:pointer;font:inherit;
+  min-height:36px;padding:5px 12px;border-radius:999px;
+  background:var(--paper);border:1.5px dashed var(--line-2);color:var(--ink-2);
+  font-size:12.5px;font-weight:800;transition:.15s;
+}
+.stage-chip:hover{border-color:var(--wood);color:var(--wood-dark)}
+.stage-chip.on[data-stage="concept"]{background:#E4F5EE;border:1.5px solid var(--mint);color:var(--mint-dark)}
+.stage-chip.on[data-stage="calc"]{background:#E6F2FC;border:1.5px solid var(--sky);color:var(--sky-dark)}
+.stage-chip.on[data-stage="app"]{background:#FBF0DA;border:1.5px solid var(--gold);color:#8A5A10}
+.stage-chip.dis{opacity:.4;cursor:not-allowed;text-decoration:line-through}
+
+/* 사진 */
+.photo-frame.short{min-height:180px}
+.photo-wrap img{max-height:430px;object-fit:contain;background:#fff}
+.photo-cap{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:8px}
+.photo-cap .pc-meta{font-size:11.5px;font-weight:700;color:var(--muted)}
+.photo-cap .pc-btns{display:flex;gap:6px}
+.mini-btn{
+  cursor:pointer;font:inherit;font-size:11.5px;font-weight:800;
+  padding:5px 10px;border-radius:9px;background:var(--paper);
+  border:1px solid var(--line-2);color:var(--ink-2);
+}
+.mini-btn:hover{background:#FCF7EF;border-color:var(--wood)}
+
+/* 결과 */
+.sum{margin:10px 0 12px;font-size:13.5px;line-height:1.65;color:var(--ink-2);background:#FBF6EC;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.bd-items .bd-item .txt em{display:block;font-size:11.5px;color:var(--muted);font-weight:700;margin-top:2px}
+.bd-items .bd-item{white-space:normal}
+.bd-items .bd-item .txt b{font-size:12.5px}
+.bd-item .why{display:block;margin-top:3px;font-size:11.5px;color:var(--clay);font-weight:700}
+.bd-item .ans{display:inline-block;margin-top:3px;font-size:11px;color:var(--muted);font-weight:700}
+.weak{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px}
+.weak span{font-size:11.5px;font-weight:800;padding:4px 10px;border-radius:999px;background:var(--clay-soft);color:#8E3B25;border:1px solid #EFD2C8}
+.score-adjust{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0 4px;padding:10px 12px;border-radius:12px;background:#FBF6EC;border:1px solid var(--line)}
+.score-adjust label{font-size:12px;font-weight:800;color:var(--ink-2);display:flex;align-items:center;gap:7px}
+.score-adjust input{width:76px;min-height:38px;padding:4px 10px;border-radius:10px;border:1.5px solid var(--line-2);font:inherit;font-weight:800;text-align:center;color:var(--ink);background:#fff}
+.grade-src{margin-left:auto;font-size:10.5px;font-weight:800;color:var(--muted);letter-spacing:.02em}
+.grade-src.ai{color:var(--mint-dark)}
+.grade-src.sample{color:var(--wood-dark)}
+.link-city{display:inline-flex;align-items:center;gap:6px;margin-left:10px;font-size:12px;font-weight:800;color:var(--sky-dark);text-decoration:none}
+.link-city:hover{text-decoration:underline}
+
+/* 모달 공통 */
+.msheet{position:fixed;inset:0;z-index:120;display:none;align-items:center;justify-content:center;padding:16px}
+.msheet.show{display:flex}
+.msheet .veil{position:absolute;inset:0;background:rgba(48,34,20,.46);backdrop-filter:blur(3px)}
+.mcard{position:relative;width:min(560px,100%);max-height:calc(100dvh - 32px);overflow:auto;background:var(--paper);border:1px solid var(--line-2);border-radius:20px;box-shadow:var(--shadow-lg)}
+.mcard.wide{width:min(760px,100%)}
+.mcard-head{display:flex;align-items:center;gap:10px;padding:15px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--paper);z-index:2}
+.mcard-head b{font-size:16px;font-weight:900;letter-spacing:-.02em}
+.mcard-head .mh-sub{font-size:11.5px;color:var(--muted);font-weight:700}
+.mcard-head .x{margin-left:auto;cursor:pointer;border:1px solid var(--line-2);background:#fff;border-radius:10px;width:34px;height:34px;font-size:14px;color:var(--ink-2)}
+.mcard-body{padding:16px 18px 18px;display:flex;flex-direction:column;gap:14px}
+.mcard-foot{padding:12px 18px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--paper)}
+
+/* 설정 */
+.set-block{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:14px;background:#FDFAF4}
+.set-block h4{margin:0;font-size:13px;font-weight:900;letter-spacing:-.01em;display:flex;align-items:center;gap:6px}
+.set-block p{margin:0;font-size:11.5px;line-height:1.6;color:var(--muted);font-weight:600}
+.set-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.set-row input[type=password],.set-row input[type=text],.set-row select{
+  flex:1 1 220px;min-height:44px;padding:8px 12px;border-radius:11px;border:1.5px solid var(--line-2);
+  font:inherit;font-size:13.5px;color:var(--ink);background:#fff;min-width:0;
+}
+.set-row .btn{min-height:44px;padding:8px 14px;font-size:13px}
+.set-state{font-size:11.5px;font-weight:800}
+.set-state.ok{color:var(--mint-dark)}
+.set-state.no{color:var(--clay)}
+.set-note{font-size:11px;line-height:1.6;color:var(--muted);font-weight:600}
+.set-note b{color:var(--ink-2)}
+.set-check{display:flex;gap:8px;align-items:flex-start;font-size:12px;font-weight:700;color:var(--ink-2)}
+.set-check input{margin-top:2px;width:18px;height:18px;accent-color:var(--mint)}
+
+/* 웹캠 */
+.cam-stage{position:relative;background:#20180F;border-radius:14px;overflow:hidden;aspect-ratio:4/3;display:grid;place-items:center}
+.cam-stage video{width:100%;height:100%;object-fit:cover;display:block;background:#20180F}
+.cam-stage .cam-msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:#F2E5D2;font-size:12.5px;font-weight:700;line-height:1.6}
+.cam-grid{position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(rgba(255,255,255,.18) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.18) 1px,transparent 1px);
+  background-size:33.33% 33.33%;}
+.cam-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.cam-actions .btn{min-height:48px;font-size:14px}
+.cam-shoot{background:linear-gradient(180deg,#3AAF89,#24866A);color:#fff;box-shadow:0 8px 20px rgba(36,134,106,.26)}
+.cam-hint{font-size:11.5px;line-height:1.65;color:var(--muted);font-weight:600;margin:0}
+
+/* 단원 고르기 */
+.unit-list{max-height:min(56vh,440px);overflow:auto;border:1px solid var(--line);border-radius:14px}
+.unit-grp{padding:8px 10px;font-size:11.5px;font-weight:900;color:var(--wood-dark);background:var(--wood-soft);position:sticky;top:0;letter-spacing:.02em}
+.unit-opt{display:flex;align-items:center;gap:8px;width:100%;padding:9px 12px;border:0;border-bottom:1px solid var(--line);background:#fff;cursor:pointer;font:inherit;text-align:left;font-size:13px;font-weight:700;color:var(--ink-2)}
+.unit-opt:hover{background:#FCF7EF}
+.unit-opt.on{background:var(--mint-soft);color:var(--mint-dark);font-weight:900}
+.unit-opt .uo-tag{margin-left:auto;font-size:10px;font-weight:800;color:var(--muted);border:1px solid var(--line-2);border-radius:999px;padding:1px 7px}
+.unit-opt .uo-tag.two{color:#8A5A10;border-color:#EAD3A4;background:#FBF0DA}
+
+/* 연동 안내 */
+.link-banner{display:flex;gap:9px;align-items:flex-start;padding:10px 12px;border-radius:12px;border:1px dashed #C4DFF3;background:#F2F9FF;font-size:11.5px;line-height:1.6;color:#1E6D9F;font-weight:700}
+.link-banner.warn{border-color:#EAD3A4;background:#FFFBF0;color:#8A5A10}
+.link-banner b{font-weight:900}
+
+@media (max-width:760px){
+  .student-box{gap:7px}
+  .gear-btn,.unit-btn{flex:1 1 auto;justify-content:center}
+  .stage-pick{gap:6px}
+  .mcard{width:100%}
+  .cam-stage{aspect-ratio:3/4}
+}
+
+
+/* ============================================================
+   v2 — 사진 등록 · 웹캠 촬영 · AI 채점 · 하늘 도시 연동
+   ============================================================ */
+
+/* 상단 설정 · 단원 버튼 */
+.gear-btn{
+  display:inline-flex;align-items:center;gap:6px;
+  min-height:34px;padding:4px 12px;border-radius:999px;cursor:pointer;font:inherit;
+  font-size:12.5px;font-weight:800;letter-spacing:-.01em;
+  background:var(--paper);border:1px solid var(--line-2);color:var(--ink-2);
+  box-shadow:var(--shadow-sm);transition:.15s;
+}
+.gear-btn:hover{background:#FCF7EF;border-color:var(--wood);color:var(--wood-dark)}
+.gear-btn.on{background:var(--mint-soft);border-color:var(--mint);color:var(--mint-dark)}
+.gear-dot{width:8px;height:8px;border-radius:50%;background:var(--clay);flex:none}
+.gear-dot.ok{background:var(--mint)}
+
+.unit-btn{cursor:pointer;font:inherit;transition:.15s}
+.unit-btn:hover{background:#F3E3CC;border-color:var(--wood)}
+
+/* 단계 선택 */
+.stage-pick{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0 12px}
+.stage-pick .sp-lbl{font-size:11.5px;font-weight:800;color:var(--muted);align-self:center;margin-right:2px}
+.stage-chip{
+  display:inline-flex;align-items:center;gap:5px;cursor:pointer;font:inherit;
+  min-height:36px;padding:5px 12px;border-radius:999px;
+  background:var(--paper);border:1.5px dashed var(--line-2);color:var(--ink-2);
+  font-size:12.5px;font-weight:800;transition:.15s;
+}
+.stage-chip:hover{border-color:var(--wood);color:var(--wood-dark)}
+.stage-chip.on[data-stage="concept"]{background:#E4F5EE;border:1.5px solid var(--mint);color:var(--mint-dark)}
+.stage-chip.on[data-stage="calc"]{background:#E6F2FC;border:1.5px solid var(--sky);color:var(--sky-dark)}
+.stage-chip.on[data-stage="app"]{background:#FBF0DA;border:1.5px solid var(--gold);color:#8A5A10}
+.stage-chip.dis{opacity:.4;cursor:not-allowed;text-decoration:line-through}
+
+/* 사진 */
+.photo-frame.short{min-height:180px}
+.photo-wrap img{max-height:430px;object-fit:contain;background:#fff}
+.photo-cap{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:8px}
+.photo-cap .pc-meta{font-size:11.5px;font-weight:700;color:var(--muted)}
+.photo-cap .pc-btns{display:flex;gap:6px}
+.mini-btn{
+  cursor:pointer;font:inherit;font-size:11.5px;font-weight:800;
+  padding:5px 10px;border-radius:9px;background:var(--paper);
+  border:1px solid var(--line-2);color:var(--ink-2);
+}
+.mini-btn:hover{background:#FCF7EF;border-color:var(--wood)}
+
+/* 결과 */
+.sum{margin:10px 0 12px;font-size:13.5px;line-height:1.65;color:var(--ink-2);background:#FBF6EC;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.bd-items .bd-item .txt em{display:block;font-size:11.5px;color:var(--muted);font-weight:700;margin-top:2px}
+.bd-items .bd-item{white-space:normal}
+.bd-items .bd-item .txt b{font-size:12.5px}
+.bd-item .why{display:block;margin-top:3px;font-size:11.5px;color:var(--clay);font-weight:700}
+.bd-item .ans{display:inline-block;margin-top:3px;font-size:11px;color:var(--muted);font-weight:700}
+.weak{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px}
+.weak span{font-size:11.5px;font-weight:800;padding:4px 10px;border-radius:999px;background:var(--clay-soft);color:#8E3B25;border:1px solid #EFD2C8}
+.score-adjust{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0 4px;padding:10px 12px;border-radius:12px;background:#FBF6EC;border:1px solid var(--line)}
+.score-adjust label{font-size:12px;font-weight:800;color:var(--ink-2);display:flex;align-items:center;gap:7px}
+.score-adjust input{width:76px;min-height:38px;padding:4px 10px;border-radius:10px;border:1.5px solid var(--line-2);font:inherit;font-weight:800;text-align:center;color:var(--ink);background:#fff}
+.grade-src{margin-left:auto;font-size:10.5px;font-weight:800;color:var(--muted);letter-spacing:.02em}
+.grade-src.ai{color:var(--mint-dark)}
+.grade-src.sample{color:var(--wood-dark)}
+.link-city{display:inline-flex;align-items:center;gap:6px;margin-left:10px;font-size:12px;font-weight:800;color:var(--sky-dark);text-decoration:none}
+.link-city:hover{text-decoration:underline}
+
+/* 모달 공통 */
+.msheet{position:fixed;inset:0;z-index:120;display:none;align-items:center;justify-content:center;padding:16px}
+.msheet.show{display:flex}
+.msheet .veil{position:absolute;inset:0;background:rgba(48,34,20,.46);backdrop-filter:blur(3px)}
+.mcard{position:relative;width:min(560px,100%);max-height:calc(100dvh - 32px);overflow:auto;background:var(--paper);border:1px solid var(--line-2);border-radius:20px;box-shadow:var(--shadow-lg)}
+.mcard.wide{width:min(760px,100%)}
+.mcard-head{display:flex;align-items:center;gap:10px;padding:15px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--paper);z-index:2}
+.mcard-head b{font-size:16px;font-weight:900;letter-spacing:-.02em}
+.mcard-head .mh-sub{font-size:11.5px;color:var(--muted);font-weight:700}
+.mcard-head .x{margin-left:auto;cursor:pointer;border:1px solid var(--line-2);background:#fff;border-radius:10px;width:34px;height:34px;font-size:14px;color:var(--ink-2)}
+.mcard-body{padding:16px 18px 18px;display:flex;flex-direction:column;gap:14px}
+.mcard-foot{padding:12px 18px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--paper)}
+
+/* 설정 */
+.set-block{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:14px;background:#FDFAF4}
+.set-block h4{margin:0;font-size:13px;font-weight:900;letter-spacing:-.01em;display:flex;align-items:center;gap:6px}
+.set-block p{margin:0;font-size:11.5px;line-height:1.6;color:var(--muted);font-weight:600}
+.set-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.set-row input[type=password],.set-row input[type=text],.set-row select{
+  flex:1 1 220px;min-height:44px;padding:8px 12px;border-radius:11px;border:1.5px solid var(--line-2);
+  font:inherit;font-size:13.5px;color:var(--ink);background:#fff;min-width:0;
+}
+.set-row .btn{min-height:44px;padding:8px 14px;font-size:13px}
+.set-state{font-size:11.5px;font-weight:800}
+.set-state.ok{color:var(--mint-dark)}
+.set-state.no{color:var(--clay)}
+.set-note{font-size:11px;line-height:1.6;color:var(--muted);font-weight:600}
+.set-note b{color:var(--ink-2)}
+.set-check{display:flex;gap:8px;align-items:flex-start;font-size:12px;font-weight:700;color:var(--ink-2)}
+.set-check input{margin-top:2px;width:18px;height:18px;accent-color:var(--mint)}
+
+/* 웹캠 */
+.cam-stage{position:relative;background:#20180F;border-radius:14px;overflow:hidden;aspect-ratio:4/3;display:grid;place-items:center}
+.cam-stage video{width:100%;height:100%;object-fit:cover;display:block;background:#20180F}
+.cam-stage .cam-msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:#F2E5D2;font-size:12.5px;font-weight:700;line-height:1.6}
+.cam-grid{position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(rgba(255,255,255,.18) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.18) 1px,transparent 1px);
+  background-size:33.33% 33.33%;}
+.cam-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.cam-actions .btn{min-height:48px;font-size:14px}
+.cam-shoot{background:linear-gradient(180deg,#3AAF89,#24866A);color:#fff;box-shadow:0 8px 20px rgba(36,134,106,.26)}
+.cam-hint{font-size:11.5px;line-height:1.65;color:var(--muted);font-weight:600;margin:0}
+
+/* 단원 고르기 */
+.unit-list{max-height:min(56vh,440px);overflow:auto;border:1px solid var(--line);border-radius:14px}
+.unit-grp{padding:8px 10px;font-size:11.5px;font-weight:900;color:var(--wood-dark);background:var(--wood-soft);position:sticky;top:0;letter-spacing:.02em}
+.unit-opt{display:flex;align-items:center;gap:8px;width:100%;padding:9px 12px;border:0;border-bottom:1px solid var(--line);background:#fff;cursor:pointer;font:inherit;text-align:left;font-size:13px;font-weight:700;color:var(--ink-2)}
+.unit-opt:hover{background:#FCF7EF}
+.unit-opt.on{background:var(--mint-soft);color:var(--mint-dark);font-weight:900}
+.unit-opt .uo-tag{margin-left:auto;font-size:10px;font-weight:800;color:var(--muted);border:1px solid var(--line-2);border-radius:999px;padding:1px 7px}
+.unit-opt .uo-tag.two{color:#8A5A10;border-color:#EAD3A4;background:#FBF0DA}
+
+/* 연동 안내 */
+.link-banner{display:flex;gap:9px;align-items:flex-start;padding:10px 12px;border-radius:12px;border:1px dashed #C4DFF3;background:#F2F9FF;font-size:11.5px;line-height:1.6;color:#1E6D9F;font-weight:700}
+.link-banner.warn{border-color:#EAD3A4;background:#FFFBF0;color:#8A5A10}
+.link-banner b{font-weight:900}
+
+@media (max-width:760px){
+  .student-box{gap:7px}
+  .gear-btn,.unit-btn{flex:1 1 auto;justify-content:center}
+  .stage-pick{gap:6px}
+  .mcard{width:100%}
+  .cam-stage{aspect-ratio:3/4}
+}
+
 </style>
 </head>
 <body>
-
 <header class="topbar">
   <div class="topbar-inner">
     <div class="brand">
       <div class="logo" aria-hidden="true">GNS</div>
       <div class="brand-text">
-        <h1>자습실 3자리 시험 존 <span class="chip">시범</span></h1>
-        <p class="sub">GNS 영어수학 · 대구 봉무동 · 중2 일차함수와 그래프</p>
+        <h1>자습실 3자리 시험 존 <span class="chip">v2</span></h1>
+        <p class="sub">GNS 영어수학 · 대구 봉무동 · <b id="brandUnit">중2 일차함수와 그래프</b></p>
       </div>
     </div>
     <div class="student-box">
       <label for="studentSelect">응시 학생</label>
       <div class="select-wrap">
-        <select id="studentSelect" aria-label="응시 학생 선택">
-          <option value="김서연">김서연 · 중2</option>
-          <option value="박준호">박준호 · 중2</option>
-          <option value="이서준">이서준 · 중2</option>
-          <option value="최하윤">최하윤 · 중2</option>
-        </select>
+        <select id="studentSelect" aria-label="응시 학생 선택"></select>
       </div>
-      <span class="unit-tag" id="unitTag">📘 일차함수와 그래프</span>
+      <button type="button" class="unit-tag unit-btn" id="unitBtn" aria-haspopup="dialog" title="단원을 바꿉니다">
+        📘 <span id="unitTag">일차함수와 그래프</span> ▾
+      </button>
+      <button type="button" class="gear-btn" id="settingsBtn" title="원장님 설정 — Gemini API 키 · 학생 · 하늘 도시 연동">
+        <span class="gear-dot" id="gearDot"></span>⚙ 원장님 설정
+      </button>
     </div>
   </div>
 
   <nav class="tabs" role="tablist" aria-label="자리 선택">
     <button class="tab" id="tab1" role="tab" data-station="1" aria-selected="true" aria-controls="panel1">
       <span class="tab-num">1</span>
-      <span class="tab-labels"><b>1번 자리</b><span>개념(백지)·서술형</span></span>
+      <span class="tab-labels"><b>1번 자리</b><span>개념(백지)·서술형 · 사진</span></span>
       <span class="tab-check" aria-hidden="true">✓</span>
     </button>
     <button class="tab" id="tab2" role="tab" data-station="2" aria-selected="false" aria-controls="panel2">
       <span class="tab-num">2</span>
-      <span class="tab-labels"><b>2번 자리</b><span>스피드 계산력 100제</span></span>
+      <span class="tab-labels"><b>2번 자리</b><span>스피드 계산 · 사진+타이머</span></span>
       <span class="tab-check" aria-hidden="true">✓</span>
     </button>
     <button class="tab" id="tab3" role="tab" data-station="3" aria-selected="false" aria-controls="panel3">
       <span class="tab-num">3</span>
-      <span class="tab-labels"><b>3번 자리</b><span>응용력 (패드 시험)</span></span>
+      <span class="tab-labels"><b>3번 자리</b><span>응용 시험지 · 사진</span></span>
       <span class="tab-check" aria-hidden="true">✓</span>
     </button>
   </nav>
@@ -736,131 +1687,111 @@ footer .reset{
 </header>
 
 <main>
-  <!-- ============ 1번 자리 ============ -->
+  <!-- ============================ 1번 자리 ============================ -->
   <section class="panel" id="panel1" role="tabpanel" aria-labelledby="tab1">
     <div class="panel-head">
       <div>
         <span class="badge mint">1번 자리</span>
         <h2>개념(백지) · 서술형</h2>
-        <p class="lead">종이에 푼 백지·서술형 시험지를 패드 카메라로 찍으면 AI가 1차 채점하고, 원장님이 확인만 누르면 점수가 반영됩니다.</p>
+        <p class="lead">종이에 푼 시험지를 찍어 올리면 AI가 문항별 O/X와 점수를 매기고, 원장님이 확인만 누르면 하늘 도시 진도에 바로 반영됩니다.</p>
       </div>
       <div class="side">
-        <span class="pill">📄 백지 4문항 + 서술형 2문항</span>
+        <span class="pill">📄 백지 + 서술형</span>
         <span class="pill">✅ 통과 기준 80점</span>
       </div>
     </div>
 
     <div class="grid-2">
-      <!-- 왼쪽: 촬영 -->
       <div class="card">
-        <h3><span class="num">1</span>시험지 올리기</h3>
-        <p class="hint">책상 거치대에 시험지를 세워 두고 <b>촬영</b>하거나, 갤러리에서 사진을 골라 주세요.</p>
+        <h3><span class="num">1</span>시험지 사진 등록</h3>
+        <p class="hint">거치대에 시험지를 세워 두고 <b>찍거나</b>, 연결된 <b>USB 웹캠</b>으로 실시간 화면을 보며 찍으세요.</p>
         <div class="s1-actions">
-          <label class="btn btn-wood big" for="fileInput">📷 시험지 촬영 / 사진 올리기</label>
-          <input type="file" id="fileInput" accept="image/*" capture="environment" hidden>
-          <button class="btn btn-ghost big" id="sampleSheetBtn" type="button">🖼 샘플 백지시험 사진 불러오기</button>
+          <label class="btn btn-wood big" for="fileInput1">📷 촬영 / 사진 올리기</label>
+          <input type="file" id="fileInput1" accept="image/*" capture="environment" hidden>
+          <button class="btn btn-sky big" type="button" id="camBtn1">🎥 웹캠으로 촬영</button>
+          <button class="btn btn-ghost big" type="button" id="sampleBtn1">🖼 샘플 시험지</button>
         </div>
-
+        <div class="stage-pick" id="stagePick1" role="group" aria-label="시험 단계 선택"></div>
         <div class="photo-frame">
-          <div class="photo-empty" id="photoEmpty">
+          <div class="photo-empty" id="photoEmpty1">
             아직 시험지 사진이 없어요.
-            <span>샘플 버튼을 누르면 실제 백지·서술형 답안지가 나타납니다.</span>
+            <span>사진을 올리거나 <b>샘플 시험지</b>를 눌러 채점 흐름을 먼저 확인해 보세요.</span>
           </div>
-          <div class="photo-wrap" id="photoWrap" hidden>
-            <div id="sheetHolder" style="width:100%;display:flex;justify-content:center"></div>
-            <div class="scan-line" id="scanLine" hidden></div>
+          <div class="photo-wrap" id="photoWrap1" hidden>
+            <img id="photoImg1" alt="1번 자리 시험지 사진">
+            <div class="scan-line" id="scanLine1" hidden></div>
           </div>
         </div>
+        <div class="photo-cap" id="photoCap1" hidden>
+          <span class="pc-meta" id="photoMeta1"></span>
+          <span class="pc-btns">
+            <button class="mini-btn" type="button" data-cam="1">🎥 다시 찍기</button>
+            <button class="mini-btn" type="button" data-clear="1">✕ 사진 지우기</button>
+          </span>
+        </div>
 
-        <div class="analyze" id="analyzeBox" hidden>
+        <div class="analyze" id="analyzeBox1" hidden>
           <ol>
-            <li id="an1">손글씨 인식 · 답안 영역 분리</li>
-            <li id="an2">개념 키워드 대조 (기울기 · y절편 · 평행조건)</li>
-            <li id="an3">서술형 풀이 구조 · 논리 단계 확인</li>
+            <li id="an1-1">손글씨 인식 · 답안 영역 분리</li>
+            <li id="an1-2">문항별 답 대조 (O / X)</li>
+            <li id="an1-3">오답 원인 · 서술형 논리 단계 확인</li>
           </ol>
         </div>
 
         <div class="btn-row">
-          <button class="btn btn-primary big" id="gradeBtn" type="button" disabled>✨ AI 1차 채점 실행</button>
+          <button class="btn btn-primary big" id="gradeBtn1" type="button" disabled>✨ AI 채점 실행</button>
         </div>
-        <p class="hint" id="gradeHint" style="margin-top:8px">사진을 먼저 올리면 채점 버튼이 열려요.</p>
+        <p class="hint" id="gradeHint1" style="margin-top:8px">사진을 먼저 올리면 채점 버튼이 열려요.</p>
       </div>
 
-      <!-- 오른쪽: 결과 -->
       <div class="card">
-        <h3><span class="num">2</span>AI 1차 채점 결과</h3>
-        <div class="result-empty" id="s1Empty">
+        <h3><span class="num">2</span>채점 결과 <span class="grade-src" id="src1"></span></h3>
+        <div class="result-empty" id="empty1">
           <div>
             <span class="big-emoji">🧮</span>
-            채점을 실행하면<br>키워드 일치 · 서술형 점수 · 총점이 여기에 나옵니다.
+            채점을 실행하면<br>문항별 O/X · 총점 · 오답 원인이 여기에 나옵니다.
           </div>
         </div>
-        <div id="s1Result" hidden>
+        <div id="res1" hidden>
           <div class="score-hero">
-            <div class="score-num" id="s1Score">88<small>점</small></div>
+            <div class="score-num" id="score1">0<small>점</small></div>
             <div class="score-meta">
-              <span class="pass-badge" id="s1Pass">✓ 통과 · 80점 기준</span>
-              <span class="who" id="s1Who">김서연 · 중2 일차함수와 그래프</span>
+              <span class="pass-badge" id="pass1">—</span>
+              <span class="who" id="who1"></span>
             </div>
           </div>
-
-          <div class="breakdown">
-            <div class="bd-block">
-              <div class="bd-head"><span>백지 개념 · 4문항</span><span class="pt" id="s1P1">18 / 20</span></div>
-              <div class="bd-items">
-                <div class="bd-item"><span class="mark ok">✓</span><span class="txt"><b>기울기 구하기</b><em>5 / 5 · 정확</em></span></div>
-                <div class="bd-item"><span class="mark ok">✓</span><span class="txt"><b>y절편 읽기</b><em>5 / 5 · 정확</em></span></div>
-                <div class="bd-item"><span class="mark ok">✓</span><span class="txt"><b>두 직선의 평행 조건</b><em>5 / 5 · 정확</em></span></div>
-                <div class="bd-item"><span class="mark half">△</span><span class="txt"><b>그래프 개형 그리기</b><em>3 / 5 · 절편 표시 일부 누락</em></span></div>
-              </div>
-            </div>
-
-            <div class="bd-block">
-              <div class="bd-head"><span>서술형 · 2문항</span><span class="pt" id="s1P2">70 / 80</span></div>
-              <div class="bd-items">
-                <div class="bd-item">
-                  <span class="mark ok">✓</span>
-                  <span class="txt">
-                    <b>1번 · y = -2x + 4 그래프 그리는 과정</b>
-                    <em>35 / 40 · 풀이 순서 정확</em>
-                    <span class="kw"><span>기울기 -2</span><span>y절편 4</span><span>두 점 찍기</span><span class="miss">축 방향 설명 보완</span></span>
-                  </span>
-                </div>
-                <div class="bd-item">
-                  <span class="mark ok">✓</span>
-                  <span class="txt">
-                    <b>2번 · 평행 조건과 직선의 식</b>
-                    <em>35 / 40 · 결론 y = 2x + 1 일치</em>
-                    <span class="kw"><span>평행 → 기울기 같음</span><span>y = 2x + b</span><span>대입</span></span>
-                  </span>
-                </div>
-              </div>
-            </div>
+          <p class="sum" id="sum1"></p>
+          <div class="bd-items" id="items1"></div>
+          <div class="weak" id="weak1"></div>
+          <div class="score-adjust" id="adjust1" hidden>
+            <label>원장님 점수 직접 조정
+              <input type="number" id="adjInput1" min="0" max="100" step="1" inputmode="numeric">
+            </label>
+            <button class="mini-btn" id="adjApply1" type="button">적용</button>
           </div>
-
-          <div class="btn-row" id="s1ConfirmRow">
-            <button class="btn btn-mint big" id="s1Confirm" type="button">원장님 최종 확정 · 점수 반영</button>
+          <div class="btn-row" id="confirmRow1">
+            <button class="btn btn-mint big" id="confirm1" type="button">원장님 최종 확정 · 하늘 도시 반영</button>
           </div>
-          <p class="demo-note">시범 화면이라 실제 사진 대신 <b>샘플 답안 기준 결과</b>를 보여줍니다. 실제 연동 시 AI 채점 API가 문항별 점수를 계산합니다.</p>
-          <div class="confirmed-box" id="s1ConfirmedBox" hidden>
+          <div class="confirmed-box" id="confirmed1" hidden>
             <span class="ck">✓</span>
-            <span id="s1ConfirmText">88점이 김서연 학생 기록에 반영되었어요. 1단계 개념 통과!</span>
+            <span id="confirmedText1"></span>
           </div>
+          <p class="demo-note" id="note1"></p>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- ============ 2번 자리 ============ -->
+  <!-- ============================ 2번 자리 ============================ -->
   <section class="panel" id="panel2" role="tabpanel" aria-labelledby="tab2" hidden>
     <div class="panel-head">
       <div>
         <span class="badge sky">2번 자리</span>
-        <h2>스피드 계산력 100제</h2>
-        <p class="lead">책상 위 USB 빅버튼을 탁 눌러 시작하고, 다 풀고 다시 누르면 걸린 시간이 자동으로 기록됩니다.</p>
+        <h2>스피드 계산력 · 사진 + 타이머</h2>
+        <p class="lead">계산력 시험지를 찍어 올리고, 시간은 타이머로 잽니다. AI가 맞은 개수를 읽어 주고, 원장님이 확인하면 계산 단계가 통과됩니다.</p>
       </div>
       <div class="side">
-        <span class="pill">⏱ 시간 + 점수 동시 기록</span>
+        <span class="pill">⏱ 시간 + 사진 + 점수</span>
         <span class="pill">✅ 통과 기준 80문제</span>
       </div>
     </div>
@@ -882,91 +1813,175 @@ footer .reset{
       </div>
 
       <div class="card">
-        <h3><span class="num">2</span>맞은 개수 입력</h3>
-        <p class="hint">OMR 답안지 스캔 결과가 들어오기 전에는 <b>손으로 빠르게</b> 조정할 수 있어요.</p>
-        <div class="score-big"><span id="scoreValue">94</span><span class="unit">/ 100</span></div>
+        <h3><span class="num">2</span>시험지 사진 · 맞은 개수</h3>
+        <div class="s1-actions">
+          <label class="btn btn-wood big" for="fileInput2">📷 촬영 / 사진 올리기</label>
+          <input type="file" id="fileInput2" accept="image/*" capture="environment" hidden>
+          <button class="btn btn-sky big" type="button" id="camBtn2">🎥 웹캠으로 촬영</button>
+          <button class="btn btn-ghost big" type="button" id="sampleBtn2">🖼 샘플 시험지</button>
+        </div>
+        <div class="stage-pick" id="stagePick2" role="group" aria-label="시험 단계 선택"></div>
+        <div class="photo-frame short">
+          <div class="photo-empty" id="photoEmpty2">
+            계산력 100제 시험지 사진이 없어요.
+            <span>사진을 올리면 AI가 채점한 <b>맞은 개수</b>를 읽어 옵니다.</span>
+          </div>
+          <div class="photo-wrap" id="photoWrap2" hidden>
+            <img id="photoImg2" alt="2번 자리 시험지 사진">
+            <div class="scan-line" id="scanLine2" hidden></div>
+          </div>
+        </div>
+        <div class="photo-cap" id="photoCap2" hidden>
+          <span class="pc-meta" id="photoMeta2"></span>
+          <span class="pc-btns">
+            <button class="mini-btn" type="button" data-cam="2">🎥 다시 찍기</button>
+            <button class="mini-btn" type="button" data-clear="2">✕ 사진 지우기</button>
+          </span>
+        </div>
+
+        <div class="analyze" id="analyzeBox2" hidden>
+          <ol>
+            <li id="an2-1">답안 번호 · O/X 표시 인식</li>
+            <li id="an2-2">맞은 개수 합산 (100문항)</li>
+            <li id="an2-3">틀린 유형 묶어 오답 정리</li>
+          </ol>
+        </div>
+
+        <div class="score-big" style="margin-top:12px"><span id="scoreValue">0</span><span class="unit">/ 100</span></div>
         <div class="score-btns">
           <button type="button" data-delta="-5" aria-label="5개 빼기">−5</button>
           <button type="button" data-delta="-1" aria-label="1개 빼기">−1</button>
           <button type="button" data-delta="1" aria-label="1개 더하기">+1</button>
           <button type="button" data-delta="5" aria-label="5개 더하기">+5</button>
         </div>
-        <input type="range" id="scoreSlider" min="0" max="100" step="1" value="94" aria-label="맞은 개수">
+        <input type="range" id="scoreSlider" min="0" max="100" step="1" value="0" aria-label="맞은 개수">
         <div class="btn-row" style="margin-top:2px">
-          <button class="btn btn-ghost big" id="sampleSpeed" type="button">🎲 샘플 완료 (4분 12초 · 96점)</button>
-          <button class="btn btn-sky big" id="saveSpeed" type="button">기록 저장 · 점수 반영</button>
+          <button class="btn btn-primary big" id="gradeBtn2" type="button" disabled>✨ AI로 사진 채점</button>
+          <button class="btn btn-sky big" id="saveSpeed" type="button">최종 확정 · 하늘 도시 반영</button>
         </div>
+        <p class="hint" id="gradeHint2" style="margin-top:8px">사진을 올리거나 맞은 개수를 직접 넣어 주세요.</p>
       </div>
     </div>
 
     <div class="card speed-result" id="speedResult" hidden>
-      <h3><span class="num">3</span>측정 결과</h3>
+      <h3><span class="num">3</span>측정 결과 <span class="grade-src" id="src2"></span></h3>
       <div class="stat-grid">
-        <div class="stat"><div class="k">소요 시간</div><div class="v" id="stTime">04:12.0 <small>(4분 12초)</small></div></div>
-        <div class="stat"><div class="k">점수 (100제)</div><div class="v" id="stScore">96 <small>/ 100</small></div></div>
+        <div class="stat"><div class="k">소요 시간</div><div class="v" id="stTime">—</div></div>
+        <div class="stat"><div class="k">점수 (100제)</div><div class="v" id="stScore">—</div></div>
       </div>
       <div class="rank-line">
-        <span class="rk" id="stRank">A+</span>
-        <span id="stRankText">스피드 등급 A+ · 지엔에스 중2 응시생 45명 중 상위 13% (6등) · <b>통과</b></span>
+        <span class="rk" id="stRank">—</span>
+        <span id="stRankText">아직 기록이 없습니다.</span>
       </div>
-      <div class="confirmed-box" style="background:linear-gradient(135deg,#EAF6FF,#DCEEFB);border-color:#C4DFF3;color:#1E6D9F">
+      <div class="confirmed-box" style="background:linear-gradient(135deg,#EAF6FF,#DCEEFB);border-color:#C4DFF3;color:#1E6D9F" id="speedConfirmBox" hidden>
         <span class="ck" style="background:var(--sky)">✓</span>
-        <span id="speedConfirmText">기록이 2번 자리에 반영되었어요. 2단계 계산력 통과!</span>
+        <span id="speedConfirmText"></span>
       </div>
+      <p class="demo-note" id="note2"></p>
     </div>
   </section>
 
-  <!-- ============ 3번 자리 ============ -->
+  <!-- ============================ 3번 자리 ============================ -->
   <section class="panel" id="panel3" role="tabpanel" aria-labelledby="tab3" hidden>
     <div class="panel-head">
       <div>
         <span class="badge gold">3번 자리</span>
-        <h2>응용력 · 패드 시험</h2>
-        <p class="lead">단원별 모의고사 · 경시 · 인근 학교 기출 변형 5문항. 제출하는 순간 채점과 상위 % 랭킹이 함께 나옵니다.</p>
+        <h2>응용 시험지 · 사진 채점</h2>
+        <p class="lead">단원별 모의고사·기출 변형 시험지를 찍으면 AI가 문항별로 채점하고, 확정하는 순간 점수·상위 % 랭킹과 하늘 도시 진도가 함께 갱신됩니다.</p>
       </div>
       <div class="side">
-        <span class="pill">📝 5문항 · 각 20점</span>
-        <span class="pill">🏆 즉시 채점 + 랭킹</span>
+        <span class="pill">📝 응용 10문항</span>
+        <span class="pill">🏆 즉시 랭킹</span>
       </div>
     </div>
 
-    <div class="card">
-      <h3><span class="num">1</span>문제 풀기 <span style="margin-left:auto;font-size:12px;color:var(--muted);font-weight:700" id="answeredCount">0 / 5 선택</span></h3>
-      <div class="q-list" id="qList"></div>
+    <div class="grid-2">
+      <div class="card">
+        <h3><span class="num">1</span>응용 시험지 사진</h3>
+        <p class="hint">시험지를 펴서 찍어 주세요. 10문항이 한 장에 들어오면 인식이 가장 정확합니다.</p>
+        <div class="s1-actions">
+          <label class="btn btn-wood big" for="fileInput3">📷 촬영 / 사진 올리기</label>
+          <input type="file" id="fileInput3" accept="image/*" capture="environment" hidden>
+          <button class="btn btn-sky big" type="button" id="camBtn3">🎥 웹캠으로 촬영</button>
+          <button class="btn btn-ghost big" id="sampleBtn3" type="button">🖼 샘플 시험지</button>
+        </div>
+        <div class="stage-pick" id="stagePick3" role="group" aria-label="시험 단계 선택"></div>
+        <div class="photo-frame">
+          <div class="photo-empty" id="photoEmpty3">
+            응용 시험지 사진이 없어요.
+            <span>사진을 올리면 문항별 O/X와 상위 % 랭킹이 나옵니다.</span>
+          </div>
+          <div class="photo-wrap" id="photoWrap3" hidden>
+            <img id="photoImg3" alt="3번 자리 시험지 사진">
+            <div class="scan-line" id="scanLine3" hidden></div>
+          </div>
+        </div>
+        <div class="photo-cap" id="photoCap3" hidden>
+          <span class="pc-meta" id="photoMeta3"></span>
+          <span class="pc-btns">
+            <button class="mini-btn" type="button" data-cam="3">🎥 다시 찍기</button>
+            <button class="mini-btn" type="button" data-clear="3">✕ 사진 지우기</button>
+          </span>
+        </div>
 
-      <div class="submit-bar">
-        <button class="btn btn-ghost big" id="sampleAnswers" type="button">🎲 샘플 답안 채우기</button>
-        <button class="btn btn-gold big" id="submitAnswers" type="button" disabled>제출 및 즉시 채점</button>
+        <div class="analyze" id="analyzeBox3" hidden>
+          <ol>
+            <li id="an3-1">문항 번호 · 손글씨 답 인식</li>
+            <li id="an3-2">정답 대조 · 배점 합산</li>
+            <li id="an3-3">오답 유형 · 상위 % 계산</li>
+          </ol>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-gold big" id="gradeBtn3" type="button" disabled>✨ AI 채점 실행</button>
+        </div>
+        <p class="hint" id="gradeHint3" style="margin-top:8px">사진을 먼저 올리면 채점 버튼이 열려요.</p>
       </div>
-    </div>
 
-    <div class="card s3-result" id="s3Result" hidden>
-      <h3><span class="num">2</span>즉시 채점 결과</h3>
-      <div class="score-hero" style="background:linear-gradient(135deg,#FFFAF0,#FBF0DA);border-color:#EAD3A4">
-        <div class="score-num" id="s3Score" style="color:#8A5A10">80<small>점</small></div>
-        <div class="score-meta">
-          <span class="pass-badge" id="s3Pass" style="background:var(--gold)">✓ 통과 · 80점 기준</span>
-          <span class="who" id="s3Who" style="color:#8A5A10">김서연 · 응용력 4 / 5문항 정답</span>
+      <div class="card s3-result">
+        <h3><span class="num">2</span>즉시 채점 결과 <span class="grade-src" id="src3"></span></h3>
+        <div class="result-empty" id="empty3">
+          <div>
+            <span class="big-emoji">🏆</span>
+            응용 시험지를 채점하면<br>점수 · 오답 · 상위 % 랭킹이 여기에 나옵니다.
+          </div>
+        </div>
+        <div id="res3" hidden>
+          <div class="score-hero" style="background:linear-gradient(135deg,#FFFAF0,#FBF0DA);border-color:#EAD3A4">
+            <div class="score-num" id="score3" style="color:#8A5A10">0<small>점</small></div>
+            <div class="score-meta">
+              <span class="pass-badge" id="pass3" style="background:var(--gold)">—</span>
+              <span class="who" id="who3" style="color:#8A5A10"></span>
+            </div>
+          </div>
+          <p class="sum" id="sum3"></p>
+          <div class="bd-items" id="items3"></div>
+          <div class="weak" id="weak3"></div>
+          <div class="score-adjust" id="adjust3" hidden>
+            <label>원장님 점수 직접 조정
+              <input type="number" id="adjInput3" min="0" max="100" step="1" inputmode="numeric">
+            </label>
+            <button class="mini-btn" id="adjApply3" type="button">적용</button>
+          </div>
+          <div class="dist">
+            <div class="dist-head"><b>이 단원 응시생 점수 분포</b><span id="distMeta">—</span></div>
+            <div class="chart" id="distChart"></div>
+            <div class="legend"><span class="l1"><i></i>다른 응시생</span><span class="l2"><i></i>내 점수</span></div>
+          </div>
+          <div class="rank-line" style="background:var(--gold-soft);border-color:#EAD3A4;color:#7C4E0B;margin-top:12px">
+            <span class="rk" id="s3Rank">—</span>
+            <span id="s3RankText">아직 기록이 없습니다.</span>
+          </div>
+          <div class="btn-row" id="confirmRow3">
+            <button class="btn btn-mint big" id="confirm3" type="button">원장님 최종 확정 · 하늘 도시 반영</button>
+          </div>
+          <div class="confirmed-box" id="confirmed3" hidden>
+            <span class="ck">✓</span>
+            <span id="confirmedText3"></span>
+          </div>
+          <p class="demo-note" id="note3"></p>
         </div>
       </div>
-
-      <div class="review" id="s3Review"></div>
-
-      <div class="dist">
-        <div class="dist-head"><b>이 단원 응시생 점수 분포</b><span id="distMeta">지엔에스 중2 45명 · 나 포함</span></div>
-        <div class="chart" id="distChart"></div>
-        <div class="legend"><span class="l1"><i></i>다른 응시생</span><span class="l2"><i></i>내 점수</span></div>
-      </div>
-
-      <div class="rank-line" style="background:var(--gold-soft);border-color:#EAD3A4;color:#7C4E0B;margin-top:12px">
-        <span class="rk" id="s3Rank">상위 20%</span>
-        <span id="s3RankText">지엔에스 중2 응시생 45명 중 <b>9등</b> · 이번 단원 상위 20.0%</span>
-      </div>
-
-      <div class="btn-row">
-        <button class="btn btn-ghost big" id="retryS3" type="button">↺ 답안 지우고 다시 풀기</button>
-      </div>
-      <p class="demo-note">시범 화면이라 응시생 점수 분포는 샘플 44명 데이터입니다. 실제 연동 시 학원 응시 기록으로 자동 갱신됩니다.</p>
     </div>
   </section>
 </main>
@@ -974,41 +1989,169 @@ footer .reset{
 <div class="notice">
   <div class="notice-in">
     <span class="ico">ℹ️</span>
-    <span><b>시범 데모입니다.</b> 실제 학원 3자리 연동 시 무료 클라우드 DB(Supabase)를 연결해 자리 간 실시간 동기화를 지원합니다.</span>
+    <span id="linkNotice"><b>하늘 도시 연동:</b> 확정한 점수는 이 브라우저의 <b>math-3d.html</b> 학생 진도(단원 3단계)에 그대로 저장됩니다.</span>
   </div>
 </div>
 
 <footer>
   <div>
-    GNS 영어수학 · 대구 동구 봉무동 · <a href="index.html">학원 안내로 돌아가기</a>
+    GNS 영어수학 · 대구 동구 봉무동 · <a href="index.html">학원 안내로 돌아가기</a> · <a href="math-3d.html">하늘 도시 3D 열기</a>
   </div>
-  <button class="reset" id="resetBtn" type="button">↺ 이 기기의 시범 기록 초기화</button>
+  <button class="reset" id="resetBtn" type="button">↺ 이 기기의 시험 기록 초기화</button>
 </footer>
 
 <div id="toast" role="status" aria-live="polite"></div>
 
+<!-- 원장님 설정 -->
+<div class="msheet" id="settingsSheet" role="dialog" aria-modal="true" aria-labelledby="setTitle">
+  <div class="veil" data-close="settings"></div>
+  <div class="mcard wide">
+    <div class="mcard-head">
+      <div>
+        <b id="setTitle">⚙ 원장님 설정</b>
+        <div class="mh-sub">Gemini AI 키 · 응시 학생 · 단원 · 하늘 도시 연동</div>
+      </div>
+      <button class="x" type="button" data-close="settings" aria-label="닫기">✕</button>
+    </div>
+    <div class="mcard-body">
+      <div class="set-block">
+        <h4>🤖 Gemini AI 사진 채점 <span class="set-state" id="keyState"></span></h4>
+        <p>Google AI Studio에서 발급한 <b>Gemini API 키</b>를 넣으면 시험지 사진을 실제로 읽어 문항별 O/X·점수·오답 원인을 채점합니다. 키는 <b>이 브라우저(localStorage)</b>에만 저장되고 서버로 보내지 않습니다.</p>
+        <div class="set-row">
+          <input type="password" id="apiKeyInput" placeholder="AIza… (Gemini API 키)" autocomplete="off" spellcheck="false">
+          <button class="btn btn-ghost" type="button" id="keySave">저장</button>
+          <button class="btn btn-ghost" type="button" id="keyTest">연결 테스트</button>
+          <button class="btn btn-ghost" type="button" id="keyClear">지우기</button>
+        </div>
+        <div class="set-row">
+          <select id="modelSelect" aria-label="Gemini 모델">
+            <option value="gemini-2.5-flash">gemini-2.5-flash (권장 · 빠름)</option>
+            <option value="gemini-2.0-flash">gemini-2.0-flash (가벼움)</option>
+          </select>
+        </div>
+        <p class="set-note" id="keyNote">키가 없어도 <b>샘플 채점</b>과 <b>직접 점수 입력</b>으로 전체 흐름을 시험할 수 있습니다. · 발급: aistudio.google.com/apikey</p>
+      </div>
+
+      <div class="set-block">
+        <h4>🎓 응시 학생 · 📘 단원</h4>
+        <p>학생은 <b>math-3d.html</b>에 등록된 명단을 그대로 읽습니다. 여기서 확정한 점수는 같은 학생·단원의 진도로 저장됩니다.</p>
+        <div class="set-row">
+          <select id="setStudent" aria-label="응시 학생"></select>
+          <select id="setUnit" aria-label="단원"></select>
+        </div>
+        <div class="link-banner" id="linkState"></div>
+      </div>
+
+      <div class="set-block">
+        <h4>🏙 하늘 도시 연동</h4>
+        <div class="set-check">
+          <input type="checkbox" id="syncToggle" checked>
+          <span>확정할 때 <b>gns-students-v1</b> 저장소에 단원 3단계(개념·계산·응용) 진도를 바로 기록합니다.</span>
+        </div>
+        <p class="set-note">기록되면 <b>math-3d.html</b>을 열었을 때 그 단원 건물 층수가 올라가 있습니다. (같은 브라우저 기준)</p>
+      </div>
+    </div>
+    <div class="mcard-foot">
+      <button class="btn btn-ghost" type="button" data-close="settings">닫기</button>
+      <button class="btn btn-primary" type="button" id="setDone">확인</button>
+    </div>
+  </div>
+</div>
+
+<!-- 웹캠 촬영 -->
+<div class="msheet" id="camSheet" role="dialog" aria-modal="true" aria-labelledby="camTitle">
+  <div class="veil" data-close="cam"></div>
+  <div class="mcard">
+    <div class="mcard-head">
+      <div>
+        <b id="camTitle">🎥 웹캠으로 시험지 촬영</b>
+        <div class="mh-sub" id="camSub">카메라를 고르고 프리뷰를 보며 셔터를 누르세요</div>
+      </div>
+      <button class="x" type="button" data-close="cam" aria-label="닫기">✕</button>
+    </div>
+    <div class="mcard-body">
+      <div class="set-row">
+        <select id="camDevice" aria-label="카메라 선택"></select>
+        <button class="btn btn-ghost" type="button" id="camRefresh">🔄 목록 새로고침</button>
+      </div>
+      <div class="cam-stage">
+        <video id="camVideo" playsinline autoplay muted></video>
+        <div class="cam-grid" aria-hidden="true"></div>
+        <div class="cam-msg" id="camMsg">카메라를 여는 중…</div>
+      </div>
+      <div class="cam-actions">
+        <button class="btn big cam-shoot" type="button" id="camShoot">📸 셔터 · 이 사진 쓰기</button>
+        <button class="btn btn-ghost" type="button" id="camSwitch">카메라 바꾸기</button>
+        <button class="btn btn-ghost" type="button" data-close="cam">취소</button>
+      </div>
+      <p class="cam-hint">USB 웹캠을 꽂으면 목록에 <b>USB Camera</b>처럼 나타납니다. 크롬 주소창 오른쪽 카메라 아이콘에서 권한을 허용해 주세요. (https 또는 localhost에서만 카메라가 열립니다)</p>
+    </div>
+  </div>
+</div>
+
+<!-- 단원 고르기 -->
+<div class="msheet" id="unitSheet" role="dialog" aria-modal="true" aria-labelledby="unitTitle">
+  <div class="veil" data-close="unit"></div>
+  <div class="mcard">
+    <div class="mcard-head">
+      <div>
+        <b id="unitTitle">📘 단원 고르기</b>
+        <div class="mh-sub">하늘 도시의 98단원과 같은 목록입니다</div>
+      </div>
+      <button class="x" type="button" data-close="unit" aria-label="닫기">✕</button>
+    </div>
+    <div class="mcard-body">
+      <div class="unit-list" id="unitList"></div>
+    </div>
+    <div class="mcard-foot">
+      <button class="btn btn-ghost" type="button" data-close="unit">닫기</button>
+    </div>
+  </div>
+</div>
+
+<script>window.__GNS_UNITS__ = [{"id":"e34-num","name":"네 자리 수","tier":"e4","tierLabel":"초4","noCalc":false},{"id":"e34-mul","name":"곱셈과 나눗셈","tier":"e4","tierLabel":"초4","noCalc":false},{"id":"e34-frac","name":"분수와 소수","tier":"e4","tierLabel":"초4","noCalc":false},{"id":"e34-add","name":"분수·소수의 덧셈과 뺄셈","tier":"e4","tierLabel":"초4","noCalc":false},{"id":"e34-plane","name":"평면도형","tier":"e4","tierLabel":"초4","noCalc":true},{"id":"e34-angle","name":"각도","tier":"e4","tierLabel":"초4","noCalc":true},{"id":"e34-circle","name":"원","tier":"e4","tierLabel":"초4","noCalc":true},{"id":"e34-tri","name":"삼각형과 사각형","tier":"e4","tierLabel":"초4","noCalc":true},{"id":"e34-meas","name":"길이·시간·들이와 무게","tier":"e4","tierLabel":"초4","noCalc":false},{"id":"e34-graph","name":"그림그래프와 막대그래프","tier":"e4","tierLabel":"초4","noCalc":true},{"id":"e34-rule","name":"규칙 찾기","tier":"e4","tierLabel":"초4","noCalc":false},{"id":"e56-mixed","name":"자연수의 혼합 계산","tier":"e5","tierLabel":"초5","noCalc":false},{"id":"e56-div","name":"약수와 배수","tier":"e5","tierLabel":"초5","noCalc":false},{"id":"e56-fracop","name":"약분과 통분","tier":"e5","tierLabel":"초5","noCalc":false},{"id":"e56-fracadd","name":"분수의 덧셈과 뺄셈","tier":"e5","tierLabel":"초5","noCalc":false},{"id":"e56-fracmul","name":"분수의 곱셈","tier":"e5","tierLabel":"초5","noCalc":false},{"id":"e56-decmul","name":"소수의 곱셈","tier":"e5","tierLabel":"초5","noCalc":false},{"id":"e56-cong","name":"합동과 대칭","tier":"e5","tierLabel":"초5","noCalc":true},{"id":"e56-cuboid","name":"직육면체","tier":"e5","tierLabel":"초5","noCalc":true},{"id":"e56-poly","name":"다각형","tier":"e5","tierLabel":"초5","noCalc":true},{"id":"e56-area","name":"다각형의 둘레와 넓이","tier":"e5","tierLabel":"초5","noCalc":false},{"id":"e56-pattern","name":"규칙과 대응","tier":"e5","tierLabel":"초5","noCalc":false},{"id":"e56-avg","name":"평균","tier":"e5","tierLabel":"초5","noCalc":true},{"id":"e56-prob","name":"가능성","tier":"e5","tierLabel":"초5","noCalc":true},{"id":"e56-fracdiv","name":"분수의 나눗셈","tier":"e6","tierLabel":"초6","noCalc":false},{"id":"e56-decdiv","name":"소수의 나눗셈","tier":"e6","tierLabel":"초6","noCalc":false},{"id":"e56-prism","name":"각기둥과 각뿔","tier":"e6","tierLabel":"초6","noCalc":true},{"id":"e56-round","name":"원기둥·원뿔·구","tier":"e6","tierLabel":"초6","noCalc":true},{"id":"e56-vol","name":"넓이와 부피","tier":"e6","tierLabel":"초6","noCalc":false},{"id":"e56-ratio","name":"비와 비율","tier":"e6","tierLabel":"초6","noCalc":false},{"id":"e56-prop","name":"비례식과 비례배분","tier":"e6","tierLabel":"초6","noCalc":false},{"id":"e56-line","name":"꺾은선그래프","tier":"e6","tierLabel":"초6","noCalc":true},{"id":"m1-prime","name":"소인수분해","tier":"m1","tierLabel":"중1","noCalc":false},{"id":"m1-int","name":"정수와 유리수","tier":"m1","tierLabel":"중1","noCalc":false},{"id":"m1-expr","name":"문자의 사용과 식의 계산","tier":"m1","tierLabel":"중1","noCalc":false},{"id":"m1-lineq","name":"일차방정식","tier":"m1","tierLabel":"중1","noCalc":false},{"id":"m1-lineq-app","name":"일차방정식의 활용","tier":"m1","tierLabel":"중1","noCalc":false},{"id":"m1-coord","name":"좌표평면과 그래프","tier":"m1","tierLabel":"중1","noCalc":false},{"id":"m1-prop","name":"정비례와 반비례","tier":"m1","tierLabel":"중1","noCalc":false},{"id":"m1-basic","name":"기본도형","tier":"m1","tierLabel":"중1","noCalc":true},{"id":"m1-construct","name":"작도와 합동","tier":"m1","tierLabel":"중1","noCalc":true},{"id":"m1-planefig","name":"평면도형의 성질","tier":"m1","tierLabel":"중1","noCalc":true},{"id":"m1-solid","name":"입체도형의 성질","tier":"m1","tierLabel":"중1","noCalc":false},{"id":"m1-stat","name":"자료의 정리와 해석","tier":"m1","tierLabel":"중1","noCalc":true},{"id":"m2-rat","name":"유리수와 순환소수","tier":"m2","tierLabel":"중2","noCalc":false},{"id":"m2-poly","name":"식의 계산","tier":"m2","tierLabel":"중2","noCalc":false},{"id":"m2-ineq","name":"일차부등식","tier":"m2","tierLabel":"중2","noCalc":false},{"id":"m2-sys","name":"연립일차방정식","tier":"m2","tierLabel":"중2","noCalc":false},{"id":"m2-linfn","name":"일차함수와 그래프","tier":"m2","tierLabel":"중2","noCalc":false},{"id":"m2-linfn-eq","name":"일차함수와 일차방정식","tier":"m2","tierLabel":"중2","noCalc":false},{"id":"m2-case","name":"경우의 수","tier":"m2","tierLabel":"중2","noCalc":true},{"id":"m2-prob","name":"확률","tier":"m2","tierLabel":"중2","noCalc":true},{"id":"m2-trig","name":"삼각형의 성질","tier":"m2","tierLabel":"중2","noCalc":true},{"id":"m2-quad","name":"사각형의 성질","tier":"m2","tierLabel":"중2","noCalc":true},{"id":"m2-sim","name":"도형의 닮음","tier":"m2","tierLabel":"중2","noCalc":true},{"id":"m2-pyth","name":"피타고라스 정리","tier":"m2","tierLabel":"중2","noCalc":true},{"id":"m2-stat","name":"자료의 정리와 해석","tier":"m2","tierLabel":"중2","noCalc":true},{"id":"m3-sqrt","name":"제곱근과 실수","tier":"m3","tierLabel":"중3","noCalc":false},{"id":"m3-factor","name":"인수분해","tier":"m3","tierLabel":"중3","noCalc":false},{"id":"m3-quadeq","name":"이차방정식","tier":"m3","tierLabel":"중3","noCalc":false},{"id":"m3-quadfn","name":"이차함수","tier":"m3","tierLabel":"중3","noCalc":false},{"id":"m3-sin","name":"삼각비","tier":"m3","tierLabel":"중3","noCalc":true},{"id":"m3-circle","name":"원의 성질","tier":"m3","tierLabel":"중3","noCalc":true},{"id":"m3-stat","name":"통계적 문제해결","tier":"m3","tierLabel":"중3","noCalc":true},{"id":"h1-poly","name":"다항식의 연산","tier":"ch1","tierLabel":"공통수학1(상)","noCalc":false},{"id":"h1-rem","name":"항등식과 나머지정리","tier":"ch1","tierLabel":"공통수학1(상)","noCalc":false},{"id":"h1-factor","name":"인수분해(고등)","tier":"ch1","tierLabel":"공통수학1(상)","noCalc":false},{"id":"h1-complex","name":"복소수","tier":"ch1","tierLabel":"공통수학1(상)","noCalc":false},{"id":"h1-quadeq","name":"이차방정식(고등)","tier":"ch1","tierLabel":"공통수학1(상)","noCalc":false},{"id":"h1-quadfn","name":"이차방정식과 이차함수","tier":"ch1","tierLabel":"공통수학1(상)","noCalc":false},{"id":"h1-eqineq","name":"여러 가지 방정식과 부등식","tier":"ch1","tierLabel":"공통수학1(상)","noCalc":false},{"id":"h1-perm","name":"순열과 조합","tier":"ch1","tierLabel":"공통수학1(상)","noCalc":true},{"id":"h1-matrix","name":"행렬","tier":"ch1","tierLabel":"공통수학1(상)","noCalc":false},{"id":"h2-line","name":"도형의 방정식","tier":"ch2","tierLabel":"공통수학2(하)","noCalc":false},{"id":"h2-set","name":"집합과 명제","tier":"ch2","tierLabel":"공통수학2(하)","noCalc":true},{"id":"h2-func","name":"함수","tier":"ch2","tierLabel":"공통수학2(하)","noCalc":false},{"id":"h2-ratfn","name":"유리함수와 무리함수","tier":"ch2","tierLabel":"공통수학2(하)","noCalc":false},{"id":"s-exp","name":"지수와 로그","tier":"alg","tierLabel":"대수","noCalc":false},{"id":"s-expfn","name":"지수함수와 로그함수","tier":"alg","tierLabel":"대수","noCalc":false},{"id":"s-trig","name":"삼각함수","tier":"alg","tierLabel":"대수","noCalc":false},{"id":"s-trigapp","name":"삼각함수의 활용","tier":"alg","tierLabel":"대수","noCalc":false},{"id":"s-seq","name":"등차수열과 등비수열","tier":"alg","tierLabel":"대수","noCalc":false},{"id":"s-seqsum","name":"수열의 합과 수학적 귀납법","tier":"alg","tierLabel":"대수","noCalc":false},{"id":"c1-limit","name":"함수의 극한과 연속","tier":"cal","tierLabel":"미적분1","noCalc":false},{"id":"c1-diff","name":"미분계수와 도함수","tier":"cal","tierLabel":"미적분1","noCalc":false},{"id":"c1-diffapp","name":"도함수의 활용","tier":"cal","tierLabel":"미적분1","noCalc":false},{"id":"c1-int","name":"부정적분과 정적분","tier":"cal","tierLabel":"미적분1","noCalc":false},{"id":"c1-intapp","name":"정적분의 활용","tier":"cal","tierLabel":"미적분1","noCalc":false},{"id":"p-prob","name":"확률의 뜻과 활용","tier":"prob","tierLabel":"확률과 통계","noCalc":true},{"id":"p-cond","name":"조건부확률","tier":"prob","tierLabel":"확률과 통계","noCalc":true},{"id":"p-dist","name":"확률분포","tier":"prob","tierLabel":"확률과 통계","noCalc":true},{"id":"p-est","name":"통계적 추정","tier":"prob","tierLabel":"확률과 통계","noCalc":true},{"id":"g-conic","name":"이차곡선","tier":"adv","tierLabel":"기하·미적분2","noCalc":true},{"id":"g-vector","name":"평면벡터","tier":"adv","tierLabel":"기하·미적분2","noCalc":true},{"id":"g-space","name":"공간도형과 공간좌표","tier":"adv","tierLabel":"기하·미적분2","noCalc":true},{"id":"c2-seq","name":"수열의 극한","tier":"adv","tierLabel":"기하·미적분2","noCalc":false},{"id":"c2-diff","name":"여러 가지 미분법","tier":"adv","tierLabel":"기하·미적분2","noCalc":false},{"id":"c2-int","name":"여러 가지 적분법","tier":"adv","tierLabel":"기하·미적분2","noCalc":false}];</script>
 <script>
-(function(){
+(function () {
   "use strict";
 
   /* =========================================================
      0. 공통 유틸
      ========================================================= */
-  const $  = (s, r) => (r || document).querySelector(s);
+  const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
-  const STORE_KEY = "gns-exam-zone-v1";
   const PASS = 80;
 
+  const SET_KEY = "gns-exam-settings-v1";
+  const ZONE_KEY = "gns-exam-zone-v2";
+  const MAP_STU_KEY = "gns-students-v1";
+  const MAP_EXAM_KEY = "gns-exams-v1";
+  const MAP_UNIT_KEY = "gns-exam-unit-v1";
+
+  const UNITS = window.__GNS_UNITS__ || [];
+  const UNIT = {};
+  UNITS.forEach(u => { UNIT[u.id] = u; });
+  const TIER_ORDER = [];
+  UNITS.forEach(u => { if (TIER_ORDER.indexOf(u.tier) < 0) TIER_ORDER.push(u.tier); });
+
+  const STAGE_DEF = {
+    concept: { id: "concept", name: "개념 백지 시험", short: "개념", icon: "📘", items: 10, per: 10, how: "정의·공식·성질을 빈칸에 쓰는 백지 테스트" },
+    calc: { id: "calc", name: "계산력 100제 타임어택", short: "계산", icon: "⚡", items: 100, per: 1, how: "연산 100제를 제한 시간 안에 — 맞은 개수가 점수" },
+    app: { id: "app", name: "응용·서술형", short: "응용", icon: "🏆", items: 10, per: 10, how: "기출·모의고사 변형 + 서술형" }
+  };
+  const STATION_STAGE = { 1: "concept", 2: "calc", 3: "app" };
+  const STATIONS = [1, 2, 3];
+
   let toastTimer = null;
-  function toast(msg){
+  function toast(msg) {
     const t = $("#toast");
+    if (!t) return;
     t.textContent = msg;
     t.classList.add("show");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove("show"), 2400);
+    toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
   }
-  function pad2(n){ return String(n).padStart(2, "0"); }
-  function fmtTimer(ms){
+  const pad2 = n => String(n).padStart(2, "0");
+  function fmtTimer(ms) {
     if (ms == null) return "00:00.0";
     const total = Math.max(0, ms);
     const m = Math.floor(total / 60000);
@@ -1016,49 +2159,281 @@ footer .reset{
     const d = Math.floor((total % 1000) / 100);
     return pad2(m) + ":" + pad2(s) + "." + d;
   }
-  function fmtKorean(ms){
+  function fmtKorean(ms) {
     const total = Math.round(ms / 1000);
-    const m = Math.floor(total / 60), s = total % 60;
-    return m + "분 " + s + "초";
+    return Math.floor(total / 60) + "분 " + (total % 60) + "초";
   }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+  function hashStr(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  function unitStageIds(unit) {
+    if (!unit) return ["concept", "calc", "app"];
+    return unit.noCalc ? ["concept", "app"] : ["concept", "calc", "app"];
+  }
+  function unitLabel(id) { const u = UNIT[id]; return u ? u.tierLabel + " " + u.name : ""; }
+  function unitShort(id) { const u = UNIT[id]; return u ? u.name : "—"; }
 
   /* =========================================================
-     1. 학생별 상태
+     1. 설정 (Gemini 키 · 모델 · 연동)
      ========================================================= */
-  const STUDENTS = ["김서연", "박준호", "이서준", "최하윤"];
-
-  function blankState(){
-    return {
-      s1: { photo:false, graded:false, confirmed:false },
-      s2: { score:94, timeMs:null, saved:false },
-      s3: { answers:[null,null,null,null,null], submitted:false, correct:0 }
-    };
+  let settings = { apiKey: "", model: "gemini-2.5-flash", sync: true };
+  try {
+    const raw = JSON.parse(localStorage.getItem(SET_KEY) || "null");
+    if (raw && typeof raw === "object") {
+      settings.apiKey = String(raw.apiKey || "");
+      settings.model = raw.model === "gemini-2.0-flash" ? "gemini-2.0-flash" : "gemini-2.5-flash";
+      settings.sync = raw.sync !== false;
+    }
+  } catch (e) {}
+  function saveSettings() {
+    try { localStorage.setItem(SET_KEY, JSON.stringify(settings)); } catch (e) {}
+    paintKeyState();
   }
-  let store = {};
-  try { store = JSON.parse(localStorage.getItem(STORE_KEY) || "{}") || {}; } catch(e){ store = {}; }
-  STUDENTS.forEach(n => {
-    if (!store[n] || typeof store[n] !== "object") store[n] = blankState();
-    if (!store[n].s1) store[n].s1 = blankState().s1;
-    if (!store[n].s2) store[n].s2 = blankState().s2;
-    if (!store[n].s3) store[n].s3 = blankState().s3;
-    if (!Array.isArray(store[n].s3.answers) || store[n].s3.answers.length !== 5)
-      store[n].s3.answers = [null,null,null,null,null];
-  });
-
-  let current = STUDENTS[0];
-  const S = () => store[current];
-  function persist(){
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch(e){}
+  function paintKeyState() {
+    const el = $("#keyState"), dot = $("#gearDot"), note = $("#keyNote");
+    if (el) {
+      if (settings.apiKey) {
+        el.textContent = "연결됨 · " + settings.model;
+        el.className = "set-state ok";
+      } else {
+        el.textContent = "키 없음 · 샘플/수동 채점";
+        el.className = "set-state no";
+      }
+    }
+    if (dot) dot.className = "gear-dot" + (settings.apiKey ? " ok" : "");
+    if (note) {
+      note.innerHTML = settings.apiKey
+        ? "키가 저장되었습니다 — 사진을 올리고 <b>AI 채점 실행</b>을 누르면 실제 손글씨를 읽습니다."
+        : "키가 없어도 <b>샘플 채점</b>과 <b>직접 점수 입력</b>으로 전체 흐름을 시험할 수 있습니다. · 발급: aistudio.google.com/apikey";
+    }
+    const mi = $("#modelSelect");
+    if (mi) mi.value = settings.model;
+    const st = $("#syncToggle");
+    if (st) st.checked = !!settings.sync;
   }
 
   /* =========================================================
-     2. 자리 탭 전환
+     2. 학생 — math-3d.html 저장소(gns-students-v1)를 그대로 읽는다
+     ========================================================= */
+  const DEMO_STUDENTS = [
+    { id: "demo-1", name: "김서연", grade: "m2", demo: true },
+    { id: "demo-2", name: "박준호", grade: "m2", demo: true },
+    { id: "demo-3", name: "이서준", grade: "m2", demo: true },
+    { id: "demo-4", name: "최하윤", grade: "m2", demo: true }
+  ];
+  const GRADE_LABEL = { e4: "초4", e5: "초5", e6: "초6", m1: "중1", m2: "중2", m3: "중3", h1: "공통수학1", h2: "공통수학2", dae: "대수", mi1: "미적분1", prob: "확률과 통계", geo: "기하" };
+
+  let mapStore = null;
+  function readMap() {
+    let out = { students: [] };
+    try {
+      const raw = JSON.parse(localStorage.getItem(MAP_STU_KEY) || "null");
+      if (raw && Array.isArray(raw.students)) out = raw;
+    } catch (e) {}
+    return out;
+  }
+  function mapStudents() {
+    mapStore = readMap();
+    const list = (mapStore.students || []).filter(s => s && typeof s.name === "string" && s.name.trim());
+    return list.map(s => ({
+      id: String(s.id), name: s.name, grade: s.grade || "m2", demo: false,
+      conquest: s.conquest || {}, statuses: s.statuses || {}
+    }));
+  }
+  let students = [];
+  let currentId = null;
+  function currentStudent() { return students.find(s => s.id === currentId) || null; }
+  function studentName() { const s = currentStudent(); return s ? s.name : "학생"; }
+
+  function loadStudents() {
+    students = mapStudents();
+    if (!students.length) students = DEMO_STUDENTS.map(s => Object.assign({}, s, { conquest: {}, statuses: {} }));
+    const sel = $("#studentSelect");
+    if (sel) {
+      sel.innerHTML = students.map(s =>
+        '<option value="' + esc(s.id) + '">' + esc(s.name) + " · " + (GRADE_LABEL[s.grade] || s.grade) + (s.demo ? " (시범)" : "") + "</option>"
+      ).join("");
+      if (!students.some(s => s.id === currentId)) currentId = students[0] ? students[0].id : null;
+      if (currentId) sel.value = currentId;
+    }
+    const setStu = $("#setStudent");
+    if (setStu) {
+      setStu.innerHTML = students.map(s => '<option value="' + esc(s.id) + '">' + esc(s.name) + " · " + (GRADE_LABEL[s.grade] || s.grade) + "</option>").join("");
+      if (currentId) setStu.value = currentId;
+    }
+    paintLinkState();
+  }
+  function cqOf(student, unitId) {
+    return (student && student.conquest && student.conquest[unitId]) || {};
+  }
+
+  /* =========================================================
+     3. 단원
+     ========================================================= */
+  let currentUnitId = "m2-linfn";
+  try {
+    const saved = localStorage.getItem(MAP_UNIT_KEY);
+    if (saved && UNIT[saved]) currentUnitId = saved;
+    else if (saved) currentUnitId = saved;
+  } catch (e) {}
+  if (!UNIT[currentUnitId]) {
+    const guess = UNITS.find(u => u.name && u.name.indexOf("일차함수") >= 0);
+    currentUnitId = guess ? guess.id : (UNITS[0] ? UNITS[0].id : "m2-linfn");
+  }
+  function setUnit(id) {
+    if (!UNIT[id] && !UNITS.length) { currentUnitId = id; }
+    else if (UNIT[id]) currentUnitId = id;
+    try { localStorage.setItem(MAP_UNIT_KEY, currentUnitId); } catch (e) {}
+    const u = UNIT[currentUnitId];
+    const tag = $("#unitTag"), brand = $("#brandUnit");
+    if (tag) tag.textContent = u ? u.name : currentUnitId;
+    if (brand) brand.textContent = u ? ((GRADE_LABEL[u.tier] || u.tier) + " " + u.name) : "";
+    const setU = $("#setUnit");
+    if (setU) setU.value = currentUnitId;
+    /* 단원이 바뀌면 다른 단원 시험지·결과는 버린다 */
+    STATIONS.forEach(k => {
+      const e = entry(k);
+      if (e.unit !== currentUnitId) {
+        e.unit = currentUnitId;
+        e.stage = defaultStage(k);
+        e.photo = null; e.thumb = null; e.result = null; e.confirmed = false;
+        e.score = null; e.timeMs = null; e.src = null; e.at = 0;
+      }
+    });
+    persistZone();
+    renderAll();
+  }
+  function defaultStage(k) {
+    const ids = unitStageIds(UNIT[currentUnitId]);
+    if (k === 2 && ids.indexOf("calc") < 0) return "calc";  /* 계산력 없는 단원: 2번 자리는 쉼 */
+    return ids.indexOf(STATION_STAGE[k]) >= 0 ? STATION_STAGE[k] : ids[0];
+  }
+  function stationBlocked(k) {
+    return k === 2 && unitStageIds(UNIT[currentUnitId]).indexOf("calc") < 0;
+  }
+
+  /* =========================================================
+     4. 시험 존 상태 (학생 × 자리)
+     ========================================================= */
+  let zone = {};
+  function blankEntry(k) {
+    return { unit: currentUnitId, stage: defaultStage(k), photo: null, thumb: null, result: null, confirmed: false, score: null, timeMs: null, src: null, at: 0 };
+  }
+  function loadZone() {
+    zone = {};
+    try {
+      const raw = JSON.parse(localStorage.getItem(ZONE_KEY) || "null");
+      if (raw && typeof raw === "object") zone = raw;
+    } catch (e) { zone = {}; }
+  }
+  function storeKey(k) { return (currentId || "none") + "|" + k; }
+  function entry(k) {
+    const key = storeKey(k);
+    if (!zone[key]) zone[key] = blankEntry(k);
+    const e = zone[key];
+    if (!e.unit || !UNIT[e.unit]) e.unit = currentUnitId;
+    if (e.unit === currentUnitId) {
+      const ids = unitStageIds(UNIT[currentUnitId]);
+      if (ids.indexOf(e.stage) < 0) e.stage = defaultStage(k);
+    }
+    return e;
+  }
+  function persistZone() {
+    try { localStorage.setItem(ZONE_KEY, JSON.stringify(zone)); } catch (e) {}
+  }
+  function resetZone() {
+    zone = {};
+    STATIONS.forEach(k => { zone[storeKey(k)] = blankEntry(k); });
+    persistZone();
+  }
+
+  /* =========================================================
+     5. 하늘 도시 연동 — gns-students-v1 / gns-exams-v1 기록
+     ========================================================= */
+  function pushExamLog(rec) {
+    let log = { version: 1, records: [] };
+    try {
+      const raw = JSON.parse(localStorage.getItem(MAP_EXAM_KEY) || "null");
+      if (raw && Array.isArray(raw.records)) log = raw;
+    } catch (e) {}
+    log.records.push(rec);
+    if (log.records.length > 1500) log.records.splice(0, log.records.length - 1500);
+    try { localStorage.setItem(MAP_EXAM_KEY, JSON.stringify(log)); return true; } catch (e) { return false; }
+  }
+  function applyToMap(k, e, score) {
+    const stu = currentStudent();
+    if (!settings.sync) return { ok: false, reason: "off" };
+    if (!stu || stu.demo) return { ok: false, reason: "demo" };
+    const store = readMap();
+    const st = (store.students || []).find(s => String(s.id) === String(stu.id));
+    if (!st) return { ok: false, reason: "missing" };
+    const unitId = e.unit, stageId = e.stage;
+    const pass = score >= PASS;
+    st.conquest = st.conquest || {};
+    const c = st.conquest[unitId] || (st.conquest[unitId] = {});
+    if (pass) c[stageId] = true;
+    const ids = unitStageIds(UNIT[unitId]);
+    const lvl = ids.filter(x => c[x]).length;
+    if (!Object.keys(c).length) delete st.conquest[unitId];
+    st.statuses = st.statuses || {};
+    if (lvl >= ids.length) st.statuses[unitId] = "done";
+    else if (lvl > 0) st.statuses[unitId] = "active";
+    else delete st.statuses[unitId];
+    const at = Date.now();
+    st.exams = (st.exams || []).concat([{
+      id: "ex-" + at.toString(36) + "-" + Math.random().toString(36).slice(2, 5),
+      unit: unitId, stage: stageId, score: Math.round(score), at: at, pass: pass
+    }]).slice(-80);
+    store.app = store.app || "GNS 수학 교육과정 3D 보드게임 여정 맵 · 학생 진도 백업";
+    store.version = store.version || 4;
+    store.exportedAt = new Date().toISOString();
+    try {
+      localStorage.setItem(MAP_STU_KEY, JSON.stringify(store));
+    } catch (err) {
+      return { ok: false, reason: "quota" };
+    }
+    pushExamLog({
+      id: "ex-" + at.toString(36) + "-" + Math.random().toString(36).slice(2, 5),
+      unit: unitId, stage: stageId, score: Math.round(score), total: 100,
+      correct: score, items: (STAGE_DEF[stageId] || {}).items || 0,
+      at: at, studentId: String(stu.id), name: stu.name, demo: false, pass: pass
+    });
+    /* 메모리 사본도 갱신 */
+    stu.conquest = st.conquest;
+    stu.statuses = st.statuses;
+    mapStore = store;
+    return { ok: true, level: lvl, total: ids.length, pass: pass, unitId: unitId, stageId: stageId };
+  }
+  function paintLinkState() {
+    const el = $("#linkState");
+    const linked = students.filter(s => !s.demo).length;
+    if (el) {
+      el.className = "link-banner" + (linked ? "" : " warn");
+      el.innerHTML = linked
+        ? "🏙 <b>하늘 도시 연결됨</b> — math-3d.html 학생 " + linked + "명을 읽었습니다. 확정한 점수가 그 학생의 단원 진도로 저장됩니다."
+        : "⚠ <b>등록된 학생이 없습니다</b> — 지금은 <b>시범 학생</b>으로 연습 중입니다. math-3d.html에서 학생을 등록하면 실제 진도와 연결됩니다.";
+    }
+    const n = $("#linkNotice");
+    if (n) {
+      n.innerHTML = linked
+        ? "<b>하늘 도시 연동:</b> 확정한 점수는 이 브라우저의 <b>math-3d.html</b> 학생 진도(단원 3단계)에 그대로 저장됩니다."
+        : "<b>시범 모드:</b> math-3d.html에 학생이 아직 없습니다. 등록하면 확정한 점수가 그 학생의 단원 진도로 저장됩니다.";
+    }
+  }
+
+  /* =========================================================
+     6. 자리 탭 · 게이지
      ========================================================= */
   const tabs = $$(".tab");
-  const panels = { 1:$("#panel1"), 2:$("#panel2"), 3:$("#panel3") };
+  const panels = { 1: $("#panel1"), 2: $("#panel2"), 3: $("#panel3") };
   let activeStation = 1;
 
-  function selectStation(n){
+  function selectStation(n) {
     activeStation = n;
     tabs.forEach(t => {
       const on = Number(t.dataset.station) === n;
@@ -1066,349 +2441,888 @@ footer .reset{
       t.tabIndex = on ? 0 : -1;
     });
     Object.keys(panels).forEach(k => { panels[k].hidden = Number(k) !== n; });
-    if (n === 3) renderS3();
-    if (n === 2) renderS2();
-    if (n === 1) renderS1();
-    if (typeof window.scrollTo === "function"){
-      try { window.scrollTo({ top:0, behavior:"smooth" }); } catch(e){ window.scrollTo(0, 0); }
-    }
+    if (n === 2) renderStation2();
+    STATIONS.forEach(renderResult);
+    renderGauge();
+    try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) { window.scrollTo(0, 0); }
   }
   tabs.forEach((t, i) => {
     t.addEventListener("click", () => selectStation(Number(t.dataset.station)));
     t.addEventListener("keydown", e => {
-      if (e.key === "ArrowRight" || e.key === "ArrowLeft"){
-        e.preventDefault();
-        const next = (i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length;
-        tabs[next].focus();
-        selectStation(Number(tabs[next].dataset.station));
-      }
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      e.preventDefault();
+      const next = (i + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+      tabs[next].focus();
+      selectStation(Number(tabs[next].dataset.station));
     });
   });
 
-  /* =========================================================
-     3. 3등분 정복 게이지
-     ========================================================= */
-  function renderGauge(){
-    const s = S();
-    const done1 = !!s.s1.confirmed;
-    const done2 = !!s.s2.saved;
-    const done3 = !!(s.s3.submitted && s.s3.correct >= 4);
-    const segs = [ ["#seg1",done1], ["#seg2",done2], ["#seg3",done3] ];
-    segs.forEach(([sel, on]) => $(sel).classList.toggle("done", on));
-
-    tabs.forEach((t, idx) => {
-      const on = [done1, done2, done3][idx];
-      t.classList.toggle("done", on);
+  function renderGauge() {
+    const stu = currentStudent();
+    const ids = unitStageIds(UNIT[currentUnitId]);
+    const cq = cqOf(stu, currentUnitId);
+    const doneOf = stageId => {
+      if (ids.indexOf(stageId) < 0) return false;
+      const e = STATIONS.map(entry).find(x => x.stage === stageId && x.unit === currentUnitId);
+      if (cq[stageId]) return true;
+      return !!(e && e.confirmed && (e.result ? e.result.score : e.score) >= PASS);
+    };
+    const d1 = doneOf("concept"), d2 = doneOf("calc"), d3 = doneOf("app");
+    [["#seg1", d1], ["#seg2", d2], ["#seg3", d3]].forEach(([sel, on]) => {
+      const el = $(sel);
+      if (!el) return;
+      el.classList.toggle("done", !!on);
+      el.classList.toggle("na", ids.indexOf(sel === "#seg1" ? "concept" : sel === "#seg2" ? "calc" : "app") < 0);
     });
-
-    const count = [done1, done2, done3].filter(Boolean).length;
-    $("#gaugeCount").textContent = count + " / 3";
-    $("#crown").classList.toggle("on", count === 3);
-    $("#gaugeNote").textContent = count === 3
-      ? "👑 3등분 완전 정복! 이 단원은 마스터했어요."
-      : ["세 자리를 모두 통과하면 왕관이 열려요",
-         "1단계 개념 통과 · 다음은 2번 자리 계산력!",
-         "2단계 계산력 통과 · 마지막은 3번 자리 응용력!",
-         "마지막 3번 자리만 남았어요!"][count];
-    if (count === 3) $("#gauge").classList.add("all-done");
+    const seg2 = $("#seg2");
+    if (seg2) seg2.style.opacity = ids.indexOf("calc") < 0 ? ".45" : "";
+    tabs.forEach((t, idx) => t.classList.toggle("done", [d1, d2, d3][idx]));
+    const count = [d1, d2, d3].filter(Boolean).length;
+    const total = ids.length;
+    const cnt = $("#gaugeCount");
+    if (cnt) cnt.textContent = count + " / " + total;
+    const crown = $("#crown");
+    if (crown) crown.classList.toggle("on", count >= total);
+    const note = $("#gaugeNote");
+    if (note) {
+      note.textContent = count >= total
+        ? "👑 이 단원 완전 정복! 하늘 도시 건물이 꼭대기 층까지 올라갔습니다."
+        : (unitShort(currentUnitId) + " · " + count + "/" + total + "단계 통과" + (ids.indexOf("calc") < 0 ? " (계산력 없는 2단계 단원)" : ""));
+    }
+    const gauge = $("#gauge");
+    if (gauge) gauge.classList.toggle("all-done", count >= total);
   }
 
   /* =========================================================
-     4. 학생 선택
+     7. 학생 선택
      ========================================================= */
   const studentSelect = $("#studentSelect");
-  function switchStudent(name){
-    current = name;
-    studentSelect.value = name;
-    resetStation2Timer();
-    $("#scoreSlider").value = S().s2.score;
-    $("#scoreValue").textContent = S().s2.score;
-    renderAll();
-    toast(name + " 학생으로 바꿨어요. 이 학생의 시범 기록을 불러옵니다.");
+  if (studentSelect) {
+    studentSelect.addEventListener("change", () => {
+      switchStudent(studentSelect.value);
+    });
   }
-  studentSelect.addEventListener("change", () => switchStudent(studentSelect.value));
-
-  function renderAll(){
-    renderS1();
-    renderS2();
-    renderS3();
-    renderGauge();
+  function switchStudent(id) {
+    currentId = id;
+    if (studentSelect) studentSelect.value = id;
+    const setStu = $("#setStudent");
+    if (setStu) setStu.value = id;
+    resetTimer();
+    renderAll();
+    const s = currentStudent();
+    toast((s ? s.name : "학생") + " 학생으로 바꿨어요 · " + unitShort(currentUnitId));
+  }
+  function switchUnit(id) {
+    setUnit(id);
+    const u = UNIT[currentUnitId];
+    toast("단원을 바꿨어요 · " + (u ? u.name : id) + (u && u.noCalc ? " (2단계 단원)" : ""));
   }
 
   /* =========================================================
-     5. 1번 자리 · 샘플 답안지 SVG
+     8. 사진 — 파일 · 웹캠 · 샘플
      ========================================================= */
-  function sampleSheetSVG(){
-    return `
-<svg viewBox="0 0 760 900" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="샘플 백지·서술형 시험지">
-  <defs>
-    <linearGradient id="paperG" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FFFDF8"/><stop offset="1" stop-color="#FBF5E9"/>
-    </linearGradient>
-    <pattern id="rule" width="1" height="30" patternUnits="userSpaceOnUse">
-      <line x1="0" y1="29.5" x2="760" y2="29.5" stroke="#EDE2CF" stroke-width="1"/>
-    </pattern>
-  </defs>
-  <rect width="760" height="900" fill="url(#paperG)"/>
-  <rect width="760" height="900" fill="url(#rule)" opacity=".55"/>
-  <rect x="0" y="0" width="760" height="900" fill="none" stroke="#E6D8C0" stroke-width="2"/>
-
-  <!-- 머리글 -->
-  <text x="40" y="52" font-family="Pretendard,'Malgun Gothic',sans-serif" font-size="20" font-weight="800" fill="#6B4A2B">GNS 영어수학 · 중2 수학</text>
-  <text x="40" y="80" font-family="Pretendard,'Malgun Gothic',sans-serif" font-size="15" font-weight="700" fill="#8A6A4A">일차함수와 그래프 · 개념 백지 + 서술형 (시범 답안)</text>
-  <line x1="40" y1="96" x2="720" y2="96" stroke="#B99A72" stroke-width="1.5"/>
-
-  <text x="40" y="126" font-family="Pretendard,'Malgun Gothic',sans-serif" font-size="13" font-weight="700" fill="#8A6A4A">이름</text>
-  <text x="82" y="126" font-family="'Segoe Script','Bradley Hand',cursive" font-size="19" font-style="italic" fill="#1F3F7A">김서연</text>
-  <text x="250" y="126" font-family="Pretendard,'Malgun Gothic',sans-serif" font-size="13" font-weight="700" fill="#8A6A4A">날짜</text>
-  <text x="292" y="126" font-family="'Segoe Script','Bradley Hand',cursive" font-size="17" font-style="italic" fill="#1F3F7A">2026. 12. 02</text>
-  <text x="590" y="126" font-family="Pretendard,'Malgun Gothic',sans-serif" font-size="12" font-weight="700" fill="#8A6A4A">점수</text>
-  <rect x="628" y="108" width="60" height="26" rx="4" fill="none" stroke="#C9AE8B" stroke-width="1.2"/>
-
-  <!-- 개념 1 -->
-  <text x="40" y="172" font-family="Pretendard,'Malgun Gothic',sans-serif" font-size="14" font-weight="800" fill="#3F2C1B">1. 일차함수 y = 2x + 3 의 기울기와 y절편을 쓰시오.  (5점)</text>
-  <text x="72" y="202" font-family="'Segoe Script','Bradley Hand',cursive" font-size="19" font-style="italic" fill="#1F3F7A">기울기 : 2      y절편 : 3</text>
-
-  <!-- 개념 2 -->
-  <text x="40" y="244" font-family="Pretendard,'Malgun Gothic',sans-serif" font-size="14" font-weight="800" fill="#3F2C1B">2. 두 직선 y = 3x - 1 ,  y = 3x + 4 의 위치 관계를 쓰시오.  (5점)</text>
-  <text x="72" y="274" font-family="'Segoe Script','Bradley Hand',cursive" font-size="19" font-style="italic" fill="#1F3F7A">기울기가 같고 y절편이 다르므로 두 직선은 서로 평행하다.</text>
-
-  <!-- 개념 3 -->
-  <text x="40" y="316" font-family="Pretendard,'Malgun Gothic',sans-serif" font-size="14" font-weight="800" fill="#3F2C1B">3. 일차함수 y = -x + 5 의 그래프가 지나는 사분면을 모두 쓰시오.  (5점)</text>
-  <text x="72" y="346" font-family="'Segoe Script','Bradley Hand',cursive" font-size="19" font-style="italic" fill="#1F3F7A">제1사분면, 제2사분면, 제4사분면</text>
-
-  <!-- 개념 4 + 그래프 -->
-  <text x="40" y="388" font-family="Pretendard,'Malgun Gothic',sans-serif" font-size="14" font-weight="800" fill="#3F2C1B">4. 오른쪽 그래프의 일차함수 식을 구하시오.  (5점)</text>
-  <g transform="translate(560,368)">
-    <rect x="0" y="0" width="120" height="110" fill="none" stroke="#DCC9AC" stroke-width="1"/>
-    <g stroke="#E8DCC8" stroke-width="1">
-      <line x1="0" y1="20" x2="120" y2="20"/><line x1="0" y1="40" x2="120" y2="40"/>
-      <line x1="0" y1="60" x2="120" y2="60"/><line x1="0" y1="80" x2="120" y2="80"/>
-      <line x1="20" y1="0" x2="20" y2="110"/><line x1="40" y1="0" x2="40" y2="110"/>
-      <line x1="60" y1="0" x2="60" y2="110"/><line x1="80" y1="0" x2="80" y2="110"/>
-      <line x1="100" y1="0" x2="100" y2="110"/>
-    </g>
-    <line x1="0" y1="86" x2="120" y2="86" stroke="#9A8570" stroke-width="1.4"/>
-    <line x1="34" y1="110" x2="34" y2="0" stroke="#9A8570" stroke-width="1.4"/>
-    <line x1="14" y1="110" x2="114" y2="66" stroke="#1F3F7A" stroke-width="2.2"/>
-    <circle cx="34" cy="86" r="2.6" fill="#B4703C"/>
-    <circle cx="94" cy="50" r="2.6" fill="#B4703C"/>
-    <text x="96" y="30" font-family="Pretendard,sans-serif" font-size="9" fill="#8A6A4A">y</text>
-    <text x="110" y="99" font-family="Pretendard,sans-serif" font-size="9" fill="#8A6A4A">x</text>
-  </g>
-  <text x="72" y="418" font-family="'Segoe Script','Bradley Hand',cursive" font-size="19" font-style="italic" fill="#1F3F7A">y = 1/2 x - 1</text>
-  <text x="300" y="418" font-family="'Segoe Script','Bradley Hand',cursive" font-size="13" font-style="italic" fill="#B4573F">(절편 표시 조금 흐림)</text>
-
-  <!-- 서술형 -->
-  <line x1="40" y1="446" x2="720" y2="446" stroke="#DCC9AC" stroke-width="1.2"
-        stroke-dasharray="6 5"/>
-  <text x="40" y="474" font-family="Pretendard,'Malgun Gothic',sans-serif" font-size="14" font-weight="900" fill="#8C5227">서술형 1.  기울기와 y절편을 이용하여 y = -2x + 4 의 그래프를 그리는 과정을 설명하시오.  (40점)</text>
-  <text x="72" y="504" font-family="'Segoe Script','Bradley Hand',cursive" font-size="17" font-style="italic" fill="#1F3F7A">① y절편이 4이므로 점 (0, 4)를 찍는다.</text>
-  <text x="72" y="532" font-family="'Segoe Script','Bradley Hand',cursive" font-size="17" font-style="italic" fill="#1F3F7A">② 기울기가 -2이므로 x가 1만큼 늘어날 때 y가 2만큼 줄어든다.</text>
-  <text x="72" y="560" font-family="'Segoe Script','Bradley Hand',cursive" font-size="17" font-style="italic" fill="#1F3F7A">③ (0, 4)에서 오른쪽으로 1, 아래로 2만큼 이동한 점 (1, 2)를 찍는다.</text>
-  <text x="72" y="588" font-family="'Segoe Script','Bradley Hand',cursive" font-size="17" font-style="italic" fill="#1F3F7A">④ 두 점을 직선으로 연결하고 화살표를 그린다.</text>
-
-  <text x="40" y="634" font-family="Pretendard,'Malgun Gothic',sans-serif" font-size="14" font-weight="900" fill="#8C5227">서술형 2.  두 일차함수의 그래프가 평행할 조건을 쓰고, y = 2x + 1 과 평행하면서 점 (2, 5)를 지나는 직선의 식을 구하시오.  (40점)</text>
-  <text x="72" y="664" font-family="'Segoe Script','Bradley Hand',cursive" font-size="17" font-style="italic" fill="#1F3F7A">두 직선 y = ax + b, y = a'x + b' 가 서로 평행하려면 기울기가 같고</text>
-  <text x="72" y="692" font-family="'Segoe Script','Bradley Hand',cursive" font-size="17" font-style="italic" fill="#1F3F7A">y절편이 달라야 한다. 즉 a = a', b ≠ b' 이다.</text>
-  <text x="72" y="720" font-family="'Segoe Script','Bradley Hand',cursive" font-size="17" font-style="italic" fill="#1F3F7A">구하는 직선은 y = 2x + b 이고 점 (2, 5)를 지나므로</text>
-  <text x="72" y="748" font-family="'Segoe Script','Bradley Hand',cursive" font-size="17" font-style="italic" fill="#1F3F7A">5 = 2×2 + b,  b = 1.  따라서 y = 2x + 1</text>
-  <text x="72" y="776" font-family="'Segoe Script','Bradley Hand',cursive" font-size="14" font-style="italic" fill="#B4573F">(주어진 직선과 같은 식이 되어 확인 완료)</text>
-
-  <line x1="40" y1="812" x2="720" y2="812" stroke="#EDE2CF" stroke-width="1"/>
-  <text x="40" y="842" font-family="Pretendard,'Malgun Gothic',sans-serif" font-size="12" font-weight="700" fill="#A5947E">작성: 김서연 · 2026. 12. 02 · 지엔에스 자습실 1번 자리</text>
-  <text x="40" y="868" font-family="Pretendard,'Malgun Gothic',sans-serif" font-size="11" font-weight="600" fill="#B9A992">(시범 데모용 샘플 답안지입니다)</text>
-</svg>`;
+  function shrink(dataUrl, maxSide, quality) {
+    return new Promise(resolve => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const sc = Math.min(1, maxSide / Math.max(img.width, img.height));
+          const cv = document.createElement("canvas");
+          cv.width = Math.round(img.width * sc);
+          cv.height = Math.round(img.height * sc);
+          cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+          resolve(cv.toDataURL("image/jpeg", quality));
+        } catch (e) { resolve(dataUrl); }
+      };
+      img.onerror = () => resolve(dataUrl);
+      img.src = dataUrl;
+    });
   }
 
-  /* ---------- 1번 자리 동작 ---------- */
-  const photoEmpty = $("#photoEmpty");
-  const photoWrap = $("#photoWrap");
-  const sheetHolder = $("#sheetHolder");
-  const scanLine = $("#scanLine");
-  const gradeBtn = $("#gradeBtn");
-  const gradeHint = $("#gradeHint");
-  const analyzeBox = $("#analyzeBox");
-
-  function setPhoto(isPhoto){
-    S().s1.photo = isPhoto;
-    persist();
-    if (isPhoto){
-      photoEmpty.hidden = true;
-      photoWrap.hidden = false;
-      gradeBtn.disabled = false;
-      gradeHint.textContent = "이제 ‘AI 1차 채점 실행’을 눌러 보세요.";
-    } else {
-      photoEmpty.hidden = false;
-      photoWrap.hidden = true;
-      sheetHolder.innerHTML = "";
-      gradeBtn.disabled = true;
-      gradeHint.textContent = "사진을 먼저 올리면 채점 버튼이 열려요.";
+  async function setPhoto(k, dataUrl, src) {
+    const e = entry(k);
+    /* SVG(샘플 시험지)는 Gemini가 읽을 수 없어 JPEG로 굽는다 */
+    if (/^data:image\/svg/i.test(String(dataUrl))) {
+      dataUrl = await shrink(dataUrl, 1400, 0.88);
     }
+    e.photo = dataUrl;
+    e.result = null;
+    e.confirmed = false;
+    e.score = null;
+    e.src = src || null;
+    e.at = 0;
+    const thumb = await shrink(dataUrl, 420, 0.6);
+    e.thumb = thumb;
+    persistZone();
+    renderPhoto(k);
+    renderResult(k);
+    renderGauge();
   }
 
-  $("#sampleSheetBtn").addEventListener("click", () => {
-    sheetHolder.innerHTML = sampleSheetSVG();
-    setPhoto(true);
-    if (S().s1.graded){
-      S().s1.graded = false; S().s1.confirmed = false; persist();
-      renderS1(); renderGauge();
-    }
-    toast("샘플 백지·서술형 답안지를 불러왔어요.");
-  });
-
-  $("#fileInput").addEventListener("change", e => {
-    const f = e.target.files && e.target.files[0];
-    if (!f) return;
-    if (!/^image\//.test(f.type)){ toast("이미지 파일만 올릴 수 있어요."); return; }
-    const reader = new FileReader();
-    reader.onload = ev => {
-      sheetHolder.innerHTML = `<img src="${ev.target.result}" alt="업로드한 시험지 사진">`;
-      setPhoto(true);
-      if (S().s1.graded){
-        S().s1.graded = false; S().s1.confirmed = false; persist();
-        renderS1(); renderGauge();
+  function renderPhoto(k) {
+    const e = entry(k);
+    const has = !!(e.photo || e.thumb);
+    const img = $("#photoImg" + k);
+    const empty = $("#photoEmpty" + k);
+    const wrap = $("#photoWrap" + k);
+    const cap = $("#photoCap" + k);
+    const meta = $("#photoMeta" + k);
+    const gb = $("#gradeBtn" + k);
+    const hint = $("#gradeHint" + k);
+    if (!img) return;
+    if (has) {
+      img.src = e.photo || e.thumb;
+      empty.hidden = true; wrap.hidden = false; if (cap) cap.hidden = false;
+      if (meta) {
+        const st = STAGE_DEF[e.stage] || {};
+        meta.textContent = unitShort(e.unit) + " · " + (st.short || "") + " · " + (e.photo ? "원본 사진" : "이전 세션 미리보기");
       }
-      toast("시험지 사진을 올렸어요. AI 1차 채점을 실행해 보세요.");
-    };
-    reader.onerror = () => toast("사진을 읽지 못했어요. 다시 시도해 주세요.");
-    reader.readAsDataURL(f);
-    e.target.value = "";
+      if (gb) gb.disabled = !e.photo;
+      if (hint) {
+        hint.textContent = e.photo
+          ? "‘" + (k === 2 ? "AI로 사진 채점" : "AI 채점 실행") + "’을 눌러 주세요." + (settings.apiKey ? "" : " (키가 없으면 샘플 채점으로 동작합니다)")
+          : "이전 세션의 미리보기만 남아 있어요 · 다시 찍으면 AI 채점이 열립니다.";
+      }
+    } else {
+      empty.hidden = false; wrap.hidden = true; if (cap) cap.hidden = true;
+      if (gb) gb.disabled = true;
+      if (hint) hint.textContent = k === 2 ? "사진을 올리거나 맞은 개수를 직접 넣어 주세요." : "사진을 먼저 올리면 채점 버튼이 열려요.";
+    }
+    const sb = $("#sampleBtn" + k);
+    if (sb) sb.textContent = k === 2 ? "🖼 샘플 계산 시험지" : k === 1 ? "🖼 샘플 백지·서술형" : "🖼 샘플 응용 시험지";
+  }
+
+  /* 샘플 시험지 — 단계별 손글씨 느낌 SVG */
+  function sampleSheet(k) {
+    const e = entry(k);
+    const u = UNIT[e.unit] || { name: "단원", tierLabel: "" };
+    const stage = STAGE_DEF[e.stage] || STAGE_DEF.concept;
+    const head = `
+  <rect width="760" height="980" fill="url(#paperG)"/>
+  <rect width="760" height="980" fill="url(#rule)" opacity=".5"/>
+  <rect x="0" y="0" width="760" height="980" fill="none" stroke="#E6D8C0" stroke-width="2"/>
+  <text x="40" y="50" font-family="Pretendard,'Malgun Gothic',sans-serif" font-size="19" font-weight="800" fill="#6B4A2B">GNS 영어수학 · ${esc(u.tierLabel)} 수학</text>
+  <text x="40" y="78" font-family="Pretendard,'Malgun Gothic',sans-serif" font-size="14" font-weight="700" fill="#8A6A4A">${esc(u.name)} · ${esc(stage.name)} (시범 답안)</text>
+  <line x1="40" y1="94" x2="720" y2="94" stroke="#B99A72" stroke-width="1.5"/>
+  <text x="40" y="122" font-family="Pretendard,sans-serif" font-size="12" font-weight="700" fill="#8A6A4A">이름</text>
+  <text x="82" y="122" font-family="'Segoe Script','Bradley Hand',cursive" font-size="18" font-style="italic" fill="#1F3F7A">${esc(studentName())}</text>
+  <text x="240" y="122" font-family="Pretendard,sans-serif" font-size="12" font-weight="700" fill="#8A6A4A">날짜</text>
+  <text x="282" y="122" font-family="'Segoe Script','Bradley Hand',cursive" font-size="16" font-style="italic" fill="#1F3F7A">2026. 12. 03</text>`;
+    let body = "";
+    if (e.stage === "calc") {
+      for (let i = 0; i < 100; i++) {
+        const col = i % 4, row = Math.floor(i / 4);
+        const x = 44 + col * 178, y = 168 + row * 78;
+        const a = 12 + ((i * 7) % 88), b = 3 + ((i * 5) % 40);
+        const op = ["+", "−", "×", "÷"][i % 4];
+        const res = op === "+" ? a + b : op === "−" ? a - b : op === "×" ? (a % 12) * (b % 9) : Math.floor(a / (b % 7 + 1));
+        body += `<text x="${x}" y="${y}" font-family="Pretendard,sans-serif" font-size="12" font-weight="700" fill="#4A3524">${i + 1}. ${a} ${op} ${b} =</text>` +
+          `<text x="${x + 96}" y="${y}" font-family="'Segoe Script','Bradley Hand',cursive" font-size="16" font-style="italic" fill="${i % 13 === 0 ? '#B4573F' : '#1F3F7A'}">${i % 13 === 0 ? "?" : res}</text>`;
+      }
+    } else if (e.stage === "app") {
+      for (let i = 0; i < 10; i++) {
+        const y = 168 + i * 78;
+        body += `<text x="40" y="${y}" font-family="Pretendard,sans-serif" font-size="12.5" font-weight="800" fill="#3F2C1B">${i + 1}. ${esc(u.name)} 응용 ${i + 1}번 — 조건을 이용해 값을 구하시오. (10점)</text>` +
+          `<text x="72" y="${y + 26}" font-family="'Segoe Script','Bradley Hand',cursive" font-size="16" font-style="italic" fill="${i === 4 || i === 7 ? '#B4573F' : '#1F3F7A'}">${i === 4 || i === 7 ? "풀이 중간에 계산 실수" : "답 : " + (i + 2) * 3 + "   (풀이 과정 생략 없이 서술)"}</text>`;
+      }
+    } else {
+      for (let i = 0; i < 8; i++) {
+        const y = 168 + i * 84;
+        body += `<text x="40" y="${y}" font-family="Pretendard,sans-serif" font-size="12.5" font-weight="800" fill="#3F2C1B">${i + 1}. ${esc(u.name)} 개념 ${i + 1} — 정의·공식을 쓰시오. (10점)</text>` +
+          `<text x="72" y="${y + 28}" font-family="'Segoe Script','Bradley Hand',cursive" font-size="17" font-style="italic" fill="#1F3F7A">${["정의를 정확히 서술", "공식과 조건 함께 씀", "예를 하나 들어 설명", "성질 2가지 서술", "그래프로 확인", "역은 성립하지 않음", "단위까지 표기", "증명 순서 정확"][i]}</text>`;
+      }
+    }
+    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 980" role="img" aria-label="샘플 시험지">
+  <defs>
+    <linearGradient id="paperG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFDF8"/><stop offset="1" stop-color="#FBF5E9"/></linearGradient>
+    <pattern id="rule" width="1" height="28" patternUnits="userSpaceOnUse"><line x1="0" y1="27.5" x2="760" y2="27.5" stroke="#EDE2CF" stroke-width="1"/></pattern>
+  </defs>
+  ${head}
+  ${body}
+  <text x="40" y="940" font-family="Pretendard,sans-serif" font-size="11" font-weight="600" fill="#B9A992">GNS 영어수학 · 자습실 시험 존 · 시범 데모용 샘플 답안지</text>
+</svg>`);
+  }
+
+  /* 파일 업로드 */
+  STATIONS.forEach(k => {
+    const inp = $("#fileInput" + k);
+    if (!inp) return;
+    inp.addEventListener("change", ev => {
+      const f = ev.target.files && ev.target.files[0];
+      if (!f) return;
+      if (!/^image\//.test(f.type)) { toast("이미지 파일만 올릴 수 있어요."); return; }
+      const rd = new FileReader();
+      rd.onload = async e2 => {
+        const big = await shrink(String(e2.target.result), 1600, 0.9);
+        await setPhoto(k, big, "file");
+        toast("시험지 사진을 올렸어요. AI 채점을 실행해 보세요.");
+      };
+      rd.onerror = () => toast("사진을 읽지 못했어요. 다시 시도해 주세요.");
+      rd.readAsDataURL(f);
+      ev.target.value = "";
+    });
+    const sb = $("#sampleBtn" + k);
+    if (sb) sb.addEventListener("click", async () => {
+      /* 샘플 시험지는 SVG — Gemini에 보낼 수 있도록 JPEG로 굽는다 */
+      const jpg = await shrink(sampleSheet(k), 1400, 0.88);
+      await setPhoto(k, jpg, "sample");
+      toast("샘플 " + (STAGE_DEF[entry(k).stage] || {}).short + " 시험지를 불러왔어요. AI 채점을 눌러 보세요.");
+    });
   });
+  document.addEventListener("click", ev => {
+    const cam = ev.target.closest("[data-cam]");
+    if (cam) { openCamera(Number(cam.dataset.cam)); return; }
+    const clr = ev.target.closest("[data-clear]");
+    if (clr) {
+      const k = Number(clr.dataset.clear), e = entry(k);
+      e.photo = null; e.thumb = null; e.result = null; e.confirmed = false; e.score = null; e.src = null; e.at = 0;
+      persistZone(); renderPhoto(k); renderResult(k); renderGauge();
+      toast("사진을 지웠어요.");
+      return;
+    }
+  });
+  STATIONS.forEach(k => {
+    const b = $("#camBtn" + k);
+    if (b) b.addEventListener("click", () => openCamera(k));
+  });
+
+  /* =========================================================
+     9. 웹캠 모달
+     ========================================================= */
+  let camStream = null, camStation = 1, camList = [];
+  const camSheet = $("#camSheet"), camVideo = $("#camVideo"), camMsg = $("#camMsg"), camDevice = $("#camDevice");
+
+  function camStatus(msg) { if (camMsg) { camMsg.textContent = msg; camMsg.hidden = !msg; } }
+  function stopCam() {
+    if (camStream) { camStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} }); camStream = null; }
+    if (camVideo) { try { camVideo.pause(); } catch (e) {} camVideo.srcObject = null; }
+  }
+  async function listDevices() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return [];
+    let list = [];
+    try { list = await navigator.mediaDevices.enumerateDevices(); } catch (e) { return []; }
+    const vids = list.filter(d => d.kind === "videoinput");
+    camList = vids;
+    if (camDevice) {
+      const cur = camStream && camStream.getVideoTracks()[0] ? camStream.getVideoTracks()[0].getSettings().deviceId : "";
+      camDevice.innerHTML = vids.length
+        ? vids.map((d, i) => '<option value="' + esc(d.deviceId) + '"' + (d.deviceId === cur ? " selected" : "") + ">" +
+            esc(d.label || ("카메라 " + (i + 1))) + "</option>").join("")
+        : '<option value="">연결된 카메라가 없습니다</option>';
+    }
+    return vids;
+  }
+  async function startCam(deviceId) {
+    stopCam();
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      camStatus("이 브라우저에서는 카메라를 열 수 없습니다. 사진 올리기를 이용해 주세요.");
+      return false;
+    }
+    camStatus("카메라를 여는 중…");
+    const video = deviceId
+      ? { deviceId: { exact: deviceId }, width: { ideal: 1920 }, height: { ideal: 1080 } }
+      : { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } };
+    try {
+      camStream = await navigator.mediaDevices.getUserMedia({ video: video, audio: false });
+    } catch (err) {
+      const name = err && err.name ? err.name : "Error";
+      camStatus(name === "NotAllowedError"
+        ? "카메라 권한이 막혀 있습니다. 주소창 오른쪽 카메라 아이콘에서 허용해 주세요."
+        : (name === "NotFoundError" ? "연결된 카메라를 찾지 못했습니다. USB 웹캠을 꽂고 ‘목록 새로고침’을 눌러 주세요."
+          : "카메라를 열 수 없습니다 (" + name + "). https 주소이거나 localhost에서 열어야 합니다."));
+      return false;
+    }
+    if (camVideo) {
+      camVideo.srcObject = camStream;
+      try { await camVideo.play(); } catch (e) {}
+    }
+    camStatus("");
+    await listDevices();
+    return true;
+  }
+  async function openCamera(k) {
+    camStation = k;
+    if (camSheet) camSheet.classList.add("show");
+    camStatus("카메라를 여는 중…");
+    const ok = await startCam(camDevice && camDevice.value ? camDevice.value : undefined);
+    if (!ok) { await listDevices(); }
+  }
+  function closeCamera() {
+    stopCam();
+    if (camSheet) camSheet.classList.remove("show");
+  }
+  function shoot() {
+    if (!camVideo || !camVideo.videoWidth) { camStatus("아직 화면이 준비되지 않았습니다. 잠시 후 다시 눌러 주세요."); return; }
+    const w = camVideo.videoWidth, h = camVideo.videoHeight;
+    const sc = Math.min(1, 1920 / Math.max(w, h));
+    const cv = document.createElement("canvas");
+    cv.width = Math.round(w * sc); cv.height = Math.round(h * sc);
+    cv.getContext("2d").drawImage(camVideo, 0, 0, cv.width, cv.height);
+    const dataUrl = cv.toDataURL("image/jpeg", 0.9);
+    const k = camStation;
+    closeCamera();
+    setPhoto(k, dataUrl, "webcam").then(() => {
+      toast("웹캠으로 찍은 사진을 넣었어요. AI 채점을 실행해 보세요.");
+      renderPhoto(k);
+    });
+  }
+  if (camDevice) camDevice.addEventListener("change", () => startCam(camDevice.value));
+  const camRefresh = $("#camRefresh");
+  if (camRefresh) camRefresh.addEventListener("click", async () => { const l = await listDevices(); toast(l.length ? l.length + "개 카메라를 찾았습니다" : "카메라를 찾지 못했습니다"); });
+  const camSwitch = $("#camSwitch");
+  if (camSwitch) camSwitch.addEventListener("click", async () => {
+    const l = camList.length ? camList : await listDevices();
+    if (l.length < 2) { toast("바꿀 카메라가 하나뿐입니다"); return; }
+    const cur = camStream && camStream.getVideoTracks()[0] ? camStream.getVideoTracks()[0].getSettings().deviceId : "";
+    const i = Math.max(0, l.findIndex(d => d.deviceId === cur));
+    const next = l[(i + 1) % l.length];
+    if (camDevice) camDevice.value = next.deviceId;
+    await startCam(next.deviceId);
+    toast((next.label || "다른 카메라") + "(으)로 바꿨어요");
+  });
+  const camShoot = $("#camShoot");
+  if (camShoot) camShoot.addEventListener("click", shoot);
+  document.addEventListener("click", ev => {
+    const c = ev.target.closest("[data-close]");
+    if (!c) return;
+    if (c.dataset.close === "cam") closeCamera();
+    else if (c.dataset.close === "settings") $("#settingsSheet").classList.remove("show");
+    else if (c.dataset.close === "unit") $("#unitSheet").classList.remove("show");
+  });
+  window.addEventListener("keydown", e => {
+    if (e.key !== "Escape") return;
+    if (camSheet && camSheet.classList.contains("show")) closeCamera();
+  });
+
+  /* =========================================================
+     10. Gemini Vision 채점
+     ========================================================= */
+  const GEMINI_SCHEMA = {
+    type: "OBJECT",
+    properties: {
+      score: { type: "INTEGER", description: "0~100 총점" },
+      passed: { type: "BOOLEAN", description: "80점 이상 통과 여부" },
+      confidence: { type: "NUMBER", description: "인식 신뢰도 0~1" },
+      summary: { type: "STRING", description: "두 문장 이내 총평" },
+      correct_count: { type: "INTEGER", description: "맞은 문항 수" },
+      total_items: { type: "INTEGER", description: "시험지 총 문항 수" },
+      items: {
+        type: "ARRAY", description: "문항별 채점 (많으면 20개까지 요약)",
+        items: {
+          type: "OBJECT",
+          properties: {
+            no: { type: "INTEGER" }, prompt: { type: "STRING" },
+            student_answer: { type: "STRING" }, correct_answer: { type: "STRING" },
+            ok: { type: "BOOLEAN" }, points: { type: "NUMBER" }, max: { type: "NUMBER" },
+            reason: { type: "STRING" }
+          },
+          required: ["no", "ok"]
+        }
+      },
+      weak_points: { type: "ARRAY", items: { type: "STRING" } }
+    },
+    required: ["score", "items"]
+  };
+
+  function buildPrompt(e) {
+    const u = UNIT[e.unit] || { name: "수학 단원", tierLabel: "" };
+    const st = STAGE_DEF[e.stage] || STAGE_DEF.concept;
+    const ids = unitStageIds(UNIT[e.unit]);
+    return [
+      "너는 한국 수학학원(GNS 영어수학)의 채점 조교다.",
+      "학생이 종이에 손으로 푼 시험지를 찍은 사진을 보고, 문항별로 채점해 JSON으로만 답한다.",
+      "",
+      "· 학년/단원: " + (u.tierLabel || "") + " " + u.name + " (단원 id: " + e.unit + ")",
+      "· 시험 단계: " + st.name + " — " + st.how,
+      "· 배점: " + (e.stage === "calc" ? "100문항 각 1점, 맞은 개수가 곧 점수" : "문항당 동일 배점, 총 100점"),
+      "",
+      "채점 규칙:",
+      "1) 사진의 손글씨를 최대한 정확히 읽는다. 숫자·기호·단위·부호를 그대로 옮긴다.",
+      "2) 문항 번호와 답을 짝지어 정답과 비교하고 각 문항 ok(정답=true)를 정한다.",
+      "3) 서술형은 결론이 맞아도 풀이 단계가 빠지면 부분 점수(points)를 준다.",
+      "4) 읽을 수 없거나 답이 비어 있으면 ok=false 로 하고 reason에 '판독 불가'라고 쓴다.",
+      "5) score 는 0~100 정수. 80점 이상이면 passed=true.",
+      "6) items 는 문항이 많으면 대표적인 것 20개까지만 담고, correct_count/total_items 에 전체 수를 쓴다.",
+      "7) summary 는 원장님이 바로 읽을 두 문장 이내 한국어 총평, weak_points 는 보완할 개념 2~4개.",
+      "8) 점수는 계산으로 검산한다. 추측으로 100점을 주지 않는다."
+    ].join("\n");
+  }
+
+  function b64Of(dataUrl) {
+    const s = String(dataUrl);
+    const i = s.indexOf(",");
+    return (i >= 0 ? s.slice(i + 1) : s).replace(/\s/g, "");
+  }
+  function mimeOf(dataUrl) {
+    const m = /^data:([^;,]+)[;,]/.exec(String(dataUrl));
+    return m ? m[1] : "image/jpeg";
+  }
+  async function fetchTimeout(url, opt, ms) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), ms);
+    try { return await fetch(url, Object.assign({}, opt, { signal: ctl.signal })); }
+    finally { clearTimeout(t); }
+  }
+
+  async function geminiGrade(e) {
+    const key = settings.apiKey;
+    if (!key) throw new Error("NO_KEY");
+    const model = settings.model || "gemini-2.5-flash";
+    const url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + encodeURIComponent(key);
+    const body = {
+      contents: [{
+        role: "user",
+        parts: [
+          { text: buildPrompt(e) },
+          { inlineData: { mimeType: mimeOf(e.photo), data: b64Of(e.photo) } }
+        ]
+      }],
+      generationConfig: Object.assign({
+        temperature: 0.05,
+        topP: 0.9,
+        maxOutputTokens: 4096,
+        responseMimeType: "application/json",
+        responseSchema: GEMINI_SCHEMA
+      }, model.indexOf("gemini-2.5") === 0 ? { thinkingConfig: { thinkingBudget: 0 } } : {})
+    };
+    const res = await fetchTimeout(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    }, 60000);
+    if (!res.ok) {
+      let msg = "";
+      try { const j = await res.json(); msg = (j.error && j.error.message) || ""; } catch (err) {}
+      throw new Error("HTTP " + res.status + (msg ? " · " + msg.slice(0, 140) : ""));
+    }
+    const data = await res.json();
+    const cand = (data.candidates && data.candidates[0]) || null;
+    const parts = cand && cand.content && cand.content.parts ? cand.content.parts : [];
+    const text = parts.map(p => p.text || "").join("").trim();
+    if (!text) throw new Error("빈 응답 (안전 필터에 걸렸을 수 있습니다)");
+    let parsed = null;
+    try { parsed = JSON.parse(text); } catch (err) {
+      const m = text.match(/\{[\s\S]*\}/);
+      if (m) { try { parsed = JSON.parse(m[0]); } catch (e2) {} }
+    }
+    if (!parsed) throw new Error("JSON 해석 실패");
+    return normalizeResult(parsed, e, "ai", model);
+  }
+
+  function normalizeResult(raw, e, src, model) {
+    const items = (Array.isArray(raw.items) ? raw.items : []).slice(0, 24).map((it, i) => ({
+      no: Number(it.no != null ? it.no : i + 1),
+      prompt: String(it.prompt || ("문항 " + (it.no != null ? it.no : i + 1))),
+      student_answer: String(it.student_answer || ""),
+      correct_answer: String(it.correct_answer || ""),
+      ok: !!it.ok,
+      points: it.points != null ? Number(it.points) : (it.ok ? (STAGE_DEF[e.stage].per || 10) : 0),
+      max: it.max != null ? Number(it.max) : (STAGE_DEF[e.stage].per || 10),
+      reason: String(it.reason || (it.ok ? "정답" : "오답"))
+    }));
+    let score = Number(raw.score);
+    if (!isFinite(score)) {
+      const sum = items.reduce((a, b) => a + (b.points || 0), 0);
+      score = Math.max(0, Math.min(100, Math.round(sum)));
+    }
+    score = Math.max(0, Math.min(100, Math.round(score)));
+    return {
+      score: score,
+      passed: score >= PASS,
+      confidence: raw.confidence != null ? Number(raw.confidence) : null,
+      summary: String(raw.summary || ""),
+      correct_count: raw.correct_count != null ? Number(raw.correct_count) : null,
+      total_items: raw.total_items != null ? Number(raw.total_items) : items.length,
+      items: items,
+      weak_points: (Array.isArray(raw.weak_points) ? raw.weak_points : []).map(String).slice(0, 6),
+      src: src || "ai",
+      model: model || "",
+      at: Date.now()
+    };
+  }
+
+  /* 키 없이 흐름을 시험하는 샘플 채점 */
+  function sampleGrade(e) {
+    const seed = hashStr(e.unit + "|" + e.stage + "|" + (currentId || "") + "|" + (e.at || 0));
+    const st = STAGE_DEF[e.stage] || STAGE_DEF.concept;
+    let score;
+    if (e.stage === "calc") score = 72 + (seed % 25);
+    else score = 60 + (seed % 39);
+    if (e.stage !== "calc" && score < 50) score = 82;
+    score = Math.max(0, Math.min(100, score));
+    const reasons = {
+      concept: ["용어는 맞지만 조건을 빠뜨림", "공식 형태만 쓰고 의미 설명이 없음", "정의를 예로만 설명", "단위·부호 표기 누락", "정확하게 서술", "성질을 두 가지 모두 씀"],
+      calc: ["부호 실수", "받아올림 누락", "나눗셈 나머지 처리 오류", "계산 정확", "약분 미완", "계산 정확"],
+      app: ["식을 세웠지만 계산 실수", "풀이 과정 일부 누락", "조건 해석 오류", "정확히 해결", "그래프 해석 오류", "정확히 해결"]
+    };
+    const n = e.stage === "calc" ? 0 : (STAGE_DEF[e.stage].items > 8 ? 8 : STAGE_DEF[e.stage].items);
+    const items = [];
+    for (let i = 0; i < n; i++) {
+      const ok = ((seed >> (i % 16)) & 1) === 1 || i < Math.round(score / 10);
+      const r = reasons[e.stage] || reasons.concept;
+      items.push({
+        no: i + 1,
+        prompt: unitShort(e.unit) + " " + (st.short || "") + " " + (i + 1) + "번",
+        student_answer: ok ? "정답" : "부분/오답",
+        correct_answer: "정답",
+        ok: ok,
+        points: ok ? 10 : 5,
+        max: 10,
+        reason: ok ? "정확" : r[(i + (seed % 5)) % r.length]
+      });
+    }
+    return {
+      score: score, passed: score >= PASS, confidence: 0.72,
+      summary: "샘플 채점 결과입니다. Gemini API 키를 넣으면 실제 손글씨를 읽어 채점합니다.",
+      correct_count: e.stage === "calc" ? score : items.filter(x => x.ok).length,
+      total_items: e.stage === "calc" ? 100 : items.length,
+      items: items,
+      weak_points: e.stage === "calc" ? ["부호 처리", "속도"] : ["서술 과정", "단위 표기"],
+      src: "sample", model: "sample", at: Date.now()
+    };
+  }
+
+  /* =========================================================
+     11. 채점 실행 · 결과 · 확정
+     ========================================================= */
+  function animateAnalyze(k, ms) {
+    const box = $("#analyzeBox" + k);
+    const line = $("#scanLine" + k);
+    const lis = box ? $$("li", box) : [];
+    if (box) box.hidden = false;
+    if (line) line.hidden = false;
+    lis.forEach(li => li.classList.remove("on"));
+    let i = 0;
+    const t = setInterval(() => { if (i < lis.length) lis[i++].classList.add("on"); }, Math.max(180, ms / (lis.length + 1)));
+    return () => { clearInterval(t); lis.forEach(li => li.classList.add("on")); if (box) box.hidden = true; if (line) line.hidden = true; };
+  }
 
   let grading = false;
-  function runGrading(){
-    if (!S().s1.photo || grading) return;
+  async function gradeStation(k) {
+    const e = entry(k);
+    if (stationBlocked(k)) {
+      toast("이 단원은 계산력 없는 2단계 단원입니다 — 1번(개념)·3번(응용) 자리를 사용하세요");
+      return;
+    }
+    if (!e.photo || grading) {
+      if (!e.photo) toast("먼저 시험지 사진을 올려 주세요.");
+      return;
+    }
     grading = true;
-    gradeBtn.disabled = true;
-    gradeBtn.textContent = "채점 중…";
-    gradeBtn.style.opacity = ".75";
-    analyzeBox.hidden = false;
-    scanLine.hidden = false;
-    ["#an1","#an2","#an3"].forEach(s => $(s).classList.remove("on"));
-    const steps = ["#an1","#an2","#an3"];
-    let i = 0;
-    const timer = setInterval(() => {
-      if (i < steps.length) $(steps[i]).classList.add("on");
-      i++;
-    }, 620);
-    setTimeout(() => {
-      clearInterval(timer);
-      steps.forEach(s => $(s).classList.add("on"));
-      scanLine.hidden = true;
-      analyzeBox.hidden = true;
-      grading = false;
-      gradeBtn.disabled = false;
-      gradeBtn.textContent = "✨ AI 1차 채점 실행";
-      gradeBtn.style.opacity = "";
-      S().s1.graded = true;
-      S().s1.confirmed = false;
-      persist();
-      renderS1();
-      renderGauge();
-      $("#s1Result").scrollIntoView({ behavior:"smooth", block:"start" });
-      toast("1차 채점 완료! 88점 · 통과입니다. 원장님 확인만 남았어요.");
-    }, 1980);
-  }
-  gradeBtn.addEventListener("click", runGrading);
-
-  $("#s1Confirm").addEventListener("click", () => {
-    S().s1.confirmed = true;
-    persist();
-    renderS1();
+    const btn = $("#gradeBtn" + k);
+    const label = btn ? btn.textContent : "";
+    if (btn) { btn.disabled = true; btn.textContent = "채점 중…"; btn.style.opacity = ".75"; }
+    const stop = animateAnalyze(k, settings.apiKey ? 4200 : 1600);
+    let res = null, err = null;
+    try {
+      if (settings.apiKey) {
+        res = await geminiGrade(e);
+      } else {
+        await new Promise(r => setTimeout(r, 1500));
+        res = sampleGrade(e);
+      }
+    } catch (ex) {
+      err = ex;
+    }
+    stop();
+    grading = false;
+    if (btn) { btn.disabled = false; btn.textContent = label; btn.style.opacity = ""; }
+    if (err) {
+      const msg = String(err && err.message || err);
+      if (msg === "NO_KEY") toast("Gemini API 키가 없습니다 · 원장님 설정에서 넣어 주세요.");
+      else if (/Failed to fetch|NetworkError|abort/i.test(msg)) toast("AI 서버에 연결하지 못했습니다 · 인터넷을 확인하거나 샘플 채점으로 시험하세요.");
+      else toast("AI 채점 실패 · " + msg.slice(0, 90));
+      /* 실패해도 샘플로 흐름은 이어 간다 */
+      res = sampleGrade(e);
+      res.summary = "AI 호출이 실패해 샘플 결과로 표시했습니다 · " + (msg || "").slice(0, 80);
+    }
+    e.result = res;
+    e.score = res.score;
+    e.src = res.src;
+    e.at = Date.now();
+    e.confirmed = false;
+    persistZone();
+    renderResult(k);
     renderGauge();
-    toast("점수가 반영되었어요. 1단계 개념 통과! 🎉");
+    if (k === 2) {
+      setScoreValue(res.score);
+      e.timeMs = e.timeMs || null;
+      renderStation2();
+    }
+    toast(res.src === "ai"
+      ? "AI 채점 완료 · " + res.score + "점" + (res.passed ? " · 통과" : " · 재시험") + " · 원장님 확인만 남았어요"
+      : "샘플 채점 · " + res.score + "점 · 원장님 확인만 남았어요");
+    const card = $("#res" + k);
+    if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  STATIONS.forEach(k => {
+    const b = $("#gradeBtn" + k);
+    if (b) b.addEventListener("click", () => gradeStation(k));
   });
 
-  function renderS1(){
-    const s = S();
-    const hasPhoto = !!s.s1.photo;
-    if (hasPhoto && !sheetHolder.innerHTML.trim()){
-      // 다른 학생으로 돌아왔을 때 사진 자리 복원 (샘플 답안지)
-      sheetHolder.innerHTML = sampleSheetSVG();
+  function renderResult(k) {
+    const e = entry(k);
+    const res = e.result;
+    const empty = $("#empty" + k), box = $("#res" + k);
+    if (!empty || !box) return;
+    empty.hidden = !!res;
+    box.hidden = !res;
+    const srcEl = $("#src" + k);
+    if (srcEl) {
+      srcEl.className = "grade-src " + (e.src === "ai" ? "ai" : e.src === "sample" ? "sample" : "");
+      srcEl.textContent = e.src === "ai" ? "AI 채점 · " + (res && res.model ? res.model : "")
+        : e.src === "sample" ? "샘플 채점" : e.src === "manual" ? "원장님 직접 입력" : "";
     }
-    setPhoto(hasPhoto);
-    const showResult = hasPhoto && s.s1.graded;
-    $("#s1Empty").hidden = showResult;
-    $("#s1Result").hidden = !showResult;
-    $("#s1Who").textContent = current + " · 중2 일차함수와 그래프";
-    const confirmed = !!s.s1.confirmed;
-    $("#s1ConfirmRow").hidden = confirmed;
-    $("#s1ConfirmedBox").hidden = !confirmed;
-    if (confirmed){
-      $("#s1ConfirmText").textContent = "88점이 " + current + " 학생 기록에 반영되었어요. 1단계 개념 통과!";
-      $("#s1Score").innerHTML = "88<small>점</small>";
+    if (!res) return;
+    const score = res.score;
+    const pass = score >= PASS;
+    const sc = $("#score" + k);
+    if (sc) sc.innerHTML = score + "<small>점</small>";
+    const pb = $("#pass" + k);
+    if (pb) {
+      pb.textContent = (pass ? "✓ 통과 · " : "재시험 대상 · ") + PASS + "점 기준";
+      pb.style.background = pass ? (k === 3 ? "var(--gold)" : "var(--mint)") : "var(--clay)";
     }
-    gradeBtn.disabled = !hasPhoto || grading;
+    const who = $("#who" + k);
+    if (who) who.textContent = studentName() + " · " + unitLabel(e.unit) + " · " + (STAGE_DEF[e.stage] || {}).short;
+    const sum = $("#sum" + k);
+    if (sum) {
+      const cc = res.correct_count != null ? res.correct_count : null;
+      sum.innerHTML = esc(res.summary || "") +
+        (cc != null ? ' <b>(' + cc + " / " + (res.total_items || "?") + "문항)</b>" : "");
+    }
+    const itemsEl = $("#items" + k);
+    if (itemsEl) {
+      itemsEl.innerHTML = (res.items || []).map(it => {
+        const cls = it.ok ? "ok" : (it.points > 0 ? "half" : "no");
+        const mark = it.ok ? "✓" : (it.points > 0 ? "△" : "✕");
+        return '<div class="bd-item"><span class="mark ' + cls + '">' + mark + "</span>" +
+          '<span class="txt"><b>' + esc(it.no) + ". " + esc(it.prompt) + "</b>" +
+          "<em>" + (it.points != null ? it.points : 0) + " / " + (it.max != null ? it.max : "-") + "점 · " + esc(it.reason) + "</em>" +
+          (it.correct_answer ? '<span class="ans">정답 ' + esc(it.correct_answer) + (it.student_answer ? " · 내 답 " + esc(it.student_answer) : "") + "</span>" : "") +
+          "</span></div>";
+      }).join("") || '<p class="hint">문항별 기록이 없습니다 (합계 점수만 인식).</p>';
+    }
+    const weak = $("#weak" + k);
+    if (weak) {
+      weak.innerHTML = (res.weak_points || []).map(w => "<span>보완 · " + esc(w) + "</span>").join("");
+    }
+    const conf = !!e.confirmed;
+    const row = $("#confirmRow" + k);
+    if (row) row.hidden = conf;
+    const cbox = $("#confirmed" + k);
+    if (cbox) cbox.hidden = !conf;
+    if (conf) {
+      const txt = $("#confirmedText" + k);
+      const stu = currentStudent();
+      const linked = settings.sync && stu && !stu.demo;
+      if (txt) {
+        txt.innerHTML = score + "점이 " + esc(studentName()) + " 학생의 " + esc(unitLabel(e.unit)) + " " +
+          esc((STAGE_DEF[e.stage] || {}).short) + " 단계에 반영되었습니다." +
+          (linked
+            ? ' 하늘 도시에서 건물 층수를 확인하세요. <a class="link-city" href="math-3d.html?student=' + encodeURIComponent(stu.id) + '&unit=' + encodeURIComponent(e.unit) + '" target="_blank" rel="noopener">하늘 도시에서 보기 →</a>'
+            : " (시범 학생·연동 꺼짐 상태라 하늘 도시에는 저장되지 않았습니다)");
+      }
+    }
+    const adj = $("#adjust" + k);
+    if (adj) {
+      adj.hidden = false;
+      const inp = $("#adjInput" + k);
+      if (inp && document.activeElement !== inp) inp.value = score;
+    }
+    const note = $("#note" + k);
+    if (note) {
+      note.innerHTML = e.src === "ai"
+        ? "Gemini Vision이 이 사진을 읽어 채점했습니다 · 결과가 이상하면 점수를 직접 조정할 수 있습니다."
+        : (e.src === "sample"
+          ? "샘플 채점입니다 · 원장님 설정에서 Gemini API 키를 넣으면 실제 사진을 읽습니다."
+          : "원장님이 직접 넣은 점수입니다.");
+    }
+    if (k === 3) renderRank(score);
+  }
+
+  function applyAdjust(k) {
+    const e = entry(k);
+    const inp = $("#adjInput" + k);
+    if (!inp) return;
+    let v = Number(inp.value);
+    if (!isFinite(v)) { toast("0~100 사이 숫자를 넣어 주세요"); return; }
+    v = Math.max(0, Math.min(100, Math.round(v)));
+    if (!e.result) return;
+    e.result.score = v;
+    e.result.passed = v >= PASS;
+    e.result.src = e.result.src === "ai" ? "ai" : "manual";
+    e.score = v;
+    e.src = e.result.src;
+    e.confirmed = false;
+    persistZone();
+    renderResult(k);
+    renderGauge();
+    if (k === 2) setScoreValue(v);
+    toast("점수를 " + v + "점으로 조정했습니다");
+  }
+  [1, 2, 3].forEach(k => {
+    const b = $("#adjApply" + k);
+    if (b) b.addEventListener("click", () => applyAdjust(k));
+  });
+
+  function confirmStation(k) {
+    const e = entry(k);
+    if (stationBlocked(k)) {
+      toast("이 단원은 계산력 없는 2단계 단원입니다 — 1번(개념)·3번(응용) 자리에서 확정하세요");
+      return;
+    }
+    if (!e.result && !(k === 2 && e.score != null)) { toast("먼저 채점을 실행해 주세요"); return; }
+    const score = e.result ? e.result.score : e.score;
+    if (k === 2 && !e.timeMs) { toast("타이머로 시간을 먼저 재 주세요 (START → STOP)"); return; }
+    const link = applyToMap(k, e, score);
+    e.confirmed = true;
+    e.score = score;
+    e.at = Date.now();
+    if (k === 2) e.saved = true;
+    persistZone();
+    renderResult(k);
+    renderGauge();
+    if (k === 2) renderStation2();
+    const u = UNIT[e.unit];
+    const stg = STAGE_DEF[e.stage] || {};
+    if (link.ok) {
+      toast("✓ " + score + "점 확정 · " + studentName() + " " + (u ? u.name : "") + " " + stg.short +
+        " " + (link.pass ? "통과" : "미통과") + " · 하늘 도시 " + link.level + "/" + link.total + "층");
+    } else if (link.reason === "demo") {
+      toast("시범 학생이라 하늘 도시에는 저장하지 않았습니다 · 이 기기에만 기록했습니다");
+    } else if (link.reason === "off") {
+      toast("하늘 도시 연동이 꺼져 있어 이 기기에만 기록했습니다");
+    } else {
+      toast("기록했습니다 · 하늘 도시 학생 진도를 찾지 못해 이 기기에만 저장했습니다");
+    }
+  }
+  [1, 3].forEach(k => {
+    const b = $("#confirm" + k);
+    if (b) b.addEventListener("click", () => confirmStation(k));
+  });
+
+  /* 3번 자리 랭킹 — gns-exams-v1 기록 + 샘플 코호트 */
+  function rngFrom(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  /* math-3d.html 패드 평가실과 같은 샘플 코호트(44명) — 실제 기록이 없을 때 랭킹 기준 */
+  function sampleCohort(unitId, stageId) {
+    const rnd = rngFrom(hashStr("gns-cohort|" + unitId + "|" + stageId));
+    const out = [];
+    for (let i = 0; i < 44; i++) {
+      let sc = Math.round(72 + ((rnd() + rnd() + rnd()) - 1.5) * 19);
+      out.push(Math.max(34, Math.min(100, sc)));
+    }
+    return out;
+  }
+
+  function renderRank(score) {
+    let recs = [];
+    try {
+      const raw = JSON.parse(localStorage.getItem(MAP_EXAM_KEY) || "null");
+      if (raw && Array.isArray(raw.records)) recs = raw.records;
+    } catch (e) {}
+    const e = entry(3);
+    const mine = recs.filter(r => r.unit === e.unit && r.stage === e.stage && !r.demo);
+    const demo = recs.filter(r => r.unit === e.unit && r.stage === e.stage && r.demo);
+    /* 실제 응시 기록이 적으면 샘플 코호트를 함께 놓아 랭킹이 의미를 갖게 한다 */
+    const cohort = (mine.length + demo.length) < 8 ? sampleCohort(e.unit, e.stage) : [];
+    const bins = [0, 0, 0, 0, 0, 0];
+    const bucket = s => s >= 90 ? 5 : s >= 80 ? 4 : s >= 70 ? 3 : s >= 60 ? 2 : s >= 50 ? 1 : 0;
+    mine.concat(demo).forEach(r => { bins[bucket(Number(r.score) || 0)] += 1; });
+    cohort.forEach(s => { bins[bucket(s)] += 1; });
+    const b = bucket(score);
+    bins[b] += 1;
+    const total = bins.reduce((a, c) => a + c, 0);
+    let above = 0;
+    for (let i = b + 1; i < bins.length; i++) above += bins[i];
+    above += bins[b] - 1;
+    const rank = above + 1;
+    const pct = total ? Math.round((rank / total) * 1000) / 10 : 0;
+    const chart = $("#distChart");
+    const labels = ["~49", "50대", "60대", "70대", "80대", "90대"];
+    if (chart) {
+      const max = Math.max.apply(null, bins.concat([1]));
+      chart.innerHTML = bins.map((c, i) =>
+        '<div class="bar-wrap ' + (i === b ? "me" : "") + '">' +
+        (i === b ? '<span class="me-tag">나 ' + score + "점</span>" : "") +
+        '<span class="bar-cnt">' + c + "</span>" +
+        '<div class="bar" style="height:' + (8 + (c / max) * 96).toFixed(0) + 'px"></div>' +
+        '<span class="bar-x">' + labels[i] + "</span></div>"
+      ).join("");
+    }
+    const meta = $("#distMeta");
+    if (meta) meta.textContent = "이 단원 응시 " + total + "명 · 나 포함" +
+      (cohort.length ? " (샘플 " + cohort.length + "명)" : (demo.length ? " (샘플 " + demo.length + "명)" : ""));
+    const rk = $("#s3Rank");
+    if (rk) rk.textContent = "상위 " + (pct % 1 === 0 ? pct.toFixed(0) : pct.toFixed(1)) + "%";
+    const rt = $("#s3RankText");
+    if (rt) rt.innerHTML = "이 단원 응시생 <b>" + total + "명</b> 중 <b>" + rank + "등</b> · 상위 <b>" + (pct % 1 === 0 ? pct.toFixed(0) : pct.toFixed(1)) + "%</b>";
   }
 
   /* =========================================================
-     6. 2번 자리 · 스톱워치
+     12. 2번 자리 — 타이머 + 점수
      ========================================================= */
   const timerText = $("#timerText");
   const speedBtn = $("#speedBtn");
   const speedBtnMain = $("#speedBtnMain");
   const speedBtnSub = $("#speedBtnSub");
-  let running = false;
-  let elapsed = 0;          // ms
-  let startedAt = 0;        // performance.now()
-  let rafId = null;
-  let lastKeyToggle = 0;
+  let running = false, elapsed = 0, startedAt = 0, rafId = null, lastKeyToggle = 0;
 
-  function tick(){
+  function tick() {
     const ms = elapsed + (performance.now() - startedAt);
-    timerText.textContent = fmtTimer(ms);
+    if (timerText) timerText.textContent = fmtTimer(ms);
     rafId = requestAnimationFrame(tick);
   }
-  function setRunningUI(on){
-    speedBtn.classList.toggle("running", on);
-    timerText.classList.toggle("running", on);
-    speedBtnMain.textContent = on ? "STOP" : "START";
-    speedBtnSub.textContent = on ? "다 풀었으면 다시 누르세요" : "누르면 시작 · 한 번 더 누르면 정지";
+  function setRunningUI(on) {
+    if (speedBtn) speedBtn.classList.toggle("running", on);
+    if (timerText) timerText.classList.toggle("running", on);
+    if (speedBtnMain) speedBtnMain.textContent = on ? "STOP" : "START";
+    if (speedBtnSub) speedBtnSub.textContent = on ? "다 풀었으면 다시 누르세요" : "누르면 시작 · 한 번 더 누르면 정지";
   }
-  function startTimer(){
-    elapsed = 0;                 // 새 시험은 항상 0부터
-    running = true;
-    startedAt = performance.now();
-    timerText.textContent = "00:00.0";
+  function startTimer() {
+    elapsed = 0; running = true; startedAt = performance.now();
+    if (timerText) timerText.textContent = "00:00.0";
     setRunningUI(true);
     cancelAnimationFrame(rafId);
     tick();
   }
-  function stopTimer(){
+  function stopTimer() {
     if (!running) return;
     elapsed = performance.now() - startedAt;
     running = false;
     cancelAnimationFrame(rafId);
-    timerText.textContent = fmtTimer(elapsed);
+    if (timerText) timerText.textContent = fmtTimer(elapsed);
     setRunningUI(false);
-    S().s2.timeMs = Math.round(elapsed);
-    persist();
-    toast("정지! " + fmtKorean(elapsed) + " (" + fmtTimer(elapsed) + ") — 점수를 입력하고 저장하세요.");
+    const e = entry(2);
+    e.timeMs = Math.round(elapsed);
+    persistZone();
+    toast("정지! " + fmtKorean(elapsed) + " (" + fmtTimer(elapsed) + ") — 점수를 확인하고 확정하세요.");
   }
-  function toggleTimer(){
-    if (running) stopTimer();
-    else startTimer();
-  }
-  function resetStation2Timer(){
-    running = false;
-    elapsed = 0;
+  function toggleTimer() { if (running) stopTimer(); else startTimer(); }
+  function resetTimer() {
+    running = false; elapsed = 0;
     cancelAnimationFrame(rafId);
-    timerText.textContent = "00:00.0";
+    if (timerText) timerText.textContent = "00:00.0";
     setRunningUI(false);
   }
-  speedBtn.addEventListener("click", () => {
-    // 키보드로 방금 토글했다면 그 클릭(중복)은 무시
+  if (speedBtn) speedBtn.addEventListener("click", () => {
     if (Date.now() - lastKeyToggle < 400) return;
     toggleTimer();
   });
-
-  // USB 아케이드 버튼 / 엔터 / 스페이스
   document.addEventListener("keydown", e => {
     if (activeStation !== 2) return;
     if (e.key !== "Enter" && e.code !== "Space" && e.key !== " ") return;
-    const el = e.target;
-    const tag = el && el.tagName ? el.tagName : "";
+    const el = e.target, tag = el && el.tagName ? el.tagName : "";
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
     if (el && el.isContentEditable) return;
     if (tag === "BUTTON" && el !== speedBtn) return;
@@ -1419,41 +3333,33 @@ footer .reset{
     toggleTimer();
   }, true);
 
-  // 키보드 미리보기 버튼
-  function setScore(v){
-    v = Math.max(0, Math.min(100, Math.round(v)));
-    S().s2.score = v;
-    persist();
-    $("#scoreValue").textContent = v;
-    $("#scoreSlider").value = v;
+  function setScoreValue(v) {
+    v = Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
+    const e = entry(2);
+    e.score = v;
+    persistZone();
+    const sv = $("#scoreValue"), sl = $("#scoreSlider");
+    if (sv) sv.textContent = v;
+    if (sl) sl.value = v;
   }
-  $$(".score-btns button").forEach(b => {
-    b.addEventListener("click", () => setScore(S().s2.score + Number(b.dataset.delta)));
-  });
-  $("#scoreSlider").addEventListener("input", e => setScore(Number(e.target.value)));
-
-  $("#sampleSpeed").addEventListener("click", () => {
-    resetStation2Timer();
-    timerText.textContent = "04:12.0";      // 완료된 샘플 기록 표시
-    setRunningUI(false);
-    setScore(96);
-    S().s2.timeMs = 252000;                 // 4분 12초
-    S().s2.saved = false;
-    persist();
-    toast("샘플 기록을 채웠어요 · 4분 12초 · 96점. ‘기록 저장’을 눌러 주세요.");
-  });
-
-  $("#timerReset").addEventListener("click", () => {
-    resetStation2Timer();
-    S().s2.timeMs = null;
-    S().s2.saved = false;
-    persist();
-    renderS2();
+  $$(".score-btns button").forEach(b => b.addEventListener("click", () => {
+    const e = entry(2);
+    setScoreValue((e.score || 0) + Number(b.dataset.delta));
+  }));
+  const slider = $("#scoreSlider");
+  if (slider) slider.addEventListener("input", ev => setScoreValue(ev.target.value));
+  const treset = $("#timerReset");
+  if (treset) treset.addEventListener("click", () => {
+    resetTimer();
+    const e = entry(2);
+    e.timeMs = null; e.saved = false;
+    persistZone();
+    renderStation2();
     renderGauge();
-    toast("2번 자리 측정을 0으로 되돌렸어요.");
+    toast("2번 자리 타이머를 0으로 되돌렸어요.");
   });
 
-  function speedGrade(score, sec){
+  function speedGrade(score, sec) {
     if (score >= 95 && sec <= 240) return "S+";
     if (score >= 90 && sec <= 280) return "A+";
     if (score >= 85 && sec <= 340) return "A";
@@ -1461,299 +3367,284 @@ footer .reset{
     if (score >= 80) return "B";
     return "C";
   }
-  function speedPercentile(score, sec){
-    // 점수가 높고 시간이 짧을수록 상위 (시범용 근사식)
-    const p = (100 - score) * 0.62 + Math.max(0, sec - 120) / 45;
-    return Math.max(1, Math.min(99, Math.round(p)));
-  }
-
-  $("#saveSpeed").addEventListener("click", () => {
-    const s = S();
-    if (running){
-      stopTimer();
+  const saveSpeed = $("#saveSpeed");
+  if (saveSpeed) saveSpeed.addEventListener("click", () => {
+    const e = entry(2);
+    if (stationBlocked(2)) { toast("이 단원은 계산력 없는 2단계 단원입니다 — 1·3번 자리를 사용하세요"); return; }
+    if (running) stopTimer();
+    if (!e.timeMs) { toast("먼저 START → STOP 으로 시간을 재 주세요."); return; }
+    if (e.score == null) { toast("맞은 개수를 넣어 주세요 (사진 채점 또는 +/-)."); return; }
+    if (!e.result) {
+      e.result = {
+        score: e.score, passed: e.score >= PASS, confidence: null,
+        summary: "사진 채점 없이 원장님이 직접 입력한 맞은 개수입니다.",
+        correct_count: e.score, total_items: 100, items: [], weak_points: [],
+        src: "manual", model: "", at: Date.now()
+      };
+      e.src = "manual";
     }
-    let timeMs = s.s2.timeMs;
-    if (!timeMs){
-      toast("먼저 START → STOP 으로 시간을 재 주세요. (샘플 버튼도 있어요)");
-      return;
-    }
-    const score = s.s2.score;
-    const sec = timeMs / 1000;
-    s.s2.saved = true;
-    persist();
-
-    const pct = speedPercentile(score, sec);
-    const rank = Math.max(1, Math.round(45 * pct / 100));
-    const grade = speedGrade(score, sec);
-    const pass = score >= PASS;
-
-    $("#stTime").innerHTML = fmtTimer(timeMs) + " <small>(" + fmtKorean(timeMs) + ")</small>";
-    $("#stScore").innerHTML = score + " <small>/ 100</small>";
-    $("#stRank").textContent = grade;
-    $("#stRankText").innerHTML = "스피드 등급 <b>" + grade + "</b> · 지엔에스 중2 응시생 45명 중 <b>상위 " + pct + "% (" + rank + "등)</b> · " + (pass ? "<b>통과</b>" : "재시험 대상");
-    $("#speedConfirmText").textContent = "기록이 2번 자리에 반영되었어요. " + (pass ? "2단계 계산력 통과!" : "80문제 미만이라 다음 주 재시험 대상이에요.");
-    $("#speedResult").hidden = false;
-    renderGauge();
-    $("#speedResult").scrollIntoView({ behavior:"smooth", block:"start" });
-    toast(pass ? "2번 자리 기록 완료 · 계산력 통과! 🎉" : "기록했어요. 80문제 미만은 재시험 대상이에요.");
+    confirmStation(2);
   });
 
-  function renderS2(){
-    const s = S();
-    if (!running){
-      elapsed = s.s2.timeMs || 0;
-      timerText.textContent = fmtTimer(elapsed);
+  function renderStation2() {
+    const e = entry(2);
+    const blocked = stationBlocked(2);
+    const hint2 = $("#gradeHint2");
+    if (blocked) {
+      if (hint2) hint2.textContent = "이 단원은 계산력 없는 2단계 단원입니다 — 1번(개념)·3번(응용) 자리를 사용하세요.";
+      const gb2 = $("#gradeBtn2");
+      if (gb2) gb2.disabled = true;
+      if (saveSpeed) saveSpeed.disabled = true;
+    } else if (saveSpeed) {
+      saveSpeed.disabled = false;
+    }
+    if (!running) {
+      elapsed = e.timeMs || 0;
+      if (timerText) timerText.textContent = fmtTimer(elapsed);
       setRunningUI(false);
     }
-    setScore(s.s2.score);
-    if (s.s2.saved && s.s2.timeMs){
-      const sec = s.s2.timeMs / 1000;
-      const pct = speedPercentile(s.s2.score, sec);
-      const rank = Math.max(1, Math.round(45 * pct / 100));
-      const pass = s.s2.score >= PASS;
-      $("#stTime").innerHTML = fmtTimer(s.s2.timeMs) + " <small>(" + fmtKorean(s.s2.timeMs) + ")</small>";
-      $("#stScore").innerHTML = s.s2.score + " <small>/ 100</small>";
-      $("#stRank").textContent = speedGrade(s.s2.score, sec);
-      $("#stRankText").innerHTML = "스피드 등급 <b>" + speedGrade(s.s2.score, sec) + "</b> · 지엔에스 중2 응시생 45명 중 <b>상위 " + pct + "% (" + rank + "등)</b> · " + (pass ? "<b>통과</b>" : "재시험 대상");
-      $("#speedConfirmText").textContent = "기록이 2번 자리에 반영되었어요. " + (pass ? "2단계 계산력 통과!" : "80문제 미만이라 다음 주 재시험 대상이에요.");
-      $("#speedResult").hidden = false;
-    } else {
-      $("#speedResult").hidden = true;
-    }
-  }
-
-  /* =========================================================
-     7. 3번 자리 · 응용력 5문항
-     ========================================================= */
-  const QUESTIONS = [
-    {
-      text: '두 점 A(−1, 1), B(2, 7)을 지나는 일차함수의 기울기는?',
-      choices: ['−2','−1','1','2','3'],
-      answer: 3 // '2'
-    },
-    {
-      text: '일차함수 <span class="fx">y = −2x + 6</span> 의 그래프가 x축과 만나는 점의 x좌표는?',
-      choices: ['−3','−2','2','3','6'],
-      answer: 3 // '3'
-    },
-    {
-      text: '직선 <span class="fx">y = 3x − 4</span> 와 평행하고 점 (1, 2)를 지나는 직선을 <span class="fx">y = ax + b</span> 라 할 때, <span class="fx">a + b</span> 의 값은?',
-      choices: ['−1','0','2','3','5'],
-      answer: 2 // '2'
-    },
-    {
-      text: '일차함수 <span class="fx">y = ax + 3</span> 의 그래프가 점 (2, −1)을 지날 때, <span class="fx">a</span> 의 값은?',
-      choices: ['−2','−1','1','2','3'],
-      answer: 0 // '−2'
-    },
-    {
-      text: '지면에서 100 m 올라갈 때마다 기온이 0.6 ℃씩 내려간다. 지면 기온이 18 ℃일 때, 지면에서 1,500 m 높이의 기온은?',
-      choices: ['6 ℃','8 ℃','9 ℃','10 ℃','12 ℃'],
-      answer: 2 // '9'
-    }
-  ];
-  // 샘플 답안: 4문항 정답 + 1문항 오답(3번 → 5번)
-  const SAMPLE_ANSWERS = [3, 3, 4, 0, 2];
-
-  const SAMPLE_DIST = [3, 6, 13, 14, 3, 5]; // 44명: ~49, 50대, 60대, 70대, 80대, 90대
-  const DIST_LABELS = ["~49","50대","60대","70대","80대","90대"];
-
-  const qList = $("#qList");
-
-  function buildQuestions(){
-    qList.innerHTML = "";
-    QUESTIONS.forEach((q, qi) => {
-      const el = document.createElement("div");
-      el.className = "q";
-      el.dataset.q = String(qi);
-      const choices = q.choices.map((c, ci) => `
-        <button class="choice" type="button" role="radio" aria-checked="false" data-q="${qi}" data-c="${ci}" aria-pressed="false">
-          <span class="circle">${"①②③④⑤"[ci]}</span><span>${c}</span>
-        </button>`).join("");
-      el.innerHTML = `
-        <div class="q-head">
-          <span class="q-no">${qi + 1}</span>
-          <div class="q-text">${q.text}</div>
-        </div>
-        <div class="choices" role="radiogroup" aria-label="${qi + 1}번 보기">${choices}</div>`;
-      qList.appendChild(el);
-    });
-  }
-  buildQuestions();
-
-  qList.addEventListener("click", e => {
-    const btn = e.target.closest(".choice");
-    if (!btn) return;
-    if (S().s3.submitted){
-      toast("이미 제출했어요. ‘답안 지우고 다시 풀기’를 눌러 주세요.");
-      return;
-    }
-    const qi = Number(btn.dataset.q);
-    const ci = Number(btn.dataset.c);
-    S().s3.answers[qi] = ci;
-    persist();
-    paintChoices();
-  });
-
-  function paintChoices(){
-    const s = S();
-    $$(".choice", qList).forEach(btn => {
-      const qi = Number(btn.dataset.q), ci = Number(btn.dataset.c);
-      const on = s.s3.answers[qi] === ci;
-      btn.setAttribute("aria-pressed", on ? "true" : "false");
-      btn.setAttribute("aria-checked", on ? "true" : "false");
-      const q = btn.closest(".q");
-      q.classList.toggle("answered", s.s3.answers[qi] != null);
-    });
-    const n = s.s3.answers.filter(a => a != null).length;
-    $("#answeredCount").textContent = n + " / 5 선택";
-    $("#submitAnswers").disabled = n < 5 || s.s3.submitted;
-    $("#sampleAnswers").disabled = s.s3.submitted;
-  }
-
-  $("#sampleAnswers").addEventListener("click", () => {
-    S().s3.answers = SAMPLE_ANSWERS.slice();
-    persist();
-    paintChoices();
-    toast("샘플 답안을 채웠어요 (4문항 정답 · 1문항 오답). 제출해 보세요!");
-  });
-
-  function bucketOf(score){
-    if (score >= 90) return 5;
-    if (score >= 80) return 4;
-    if (score >= 70) return 3;
-    if (score >= 60) return 2;
-    if (score >= 50) return 1;
-    return 0;
-  }
-
-  function renderChart(score){
-    const b = bucketOf(score);
-    const counts = SAMPLE_DIST.slice();
-    counts[b] += 1;                       // 나 포함
-    const max = Math.max.apply(null, counts);
-    const chart = $("#distChart");
-    chart.innerHTML = counts.map((c, i) => {
-      const h = 8 + (c / max) * 96;      // px — 컬럼 높이(px)로 고정해 바닥선 정렬
-      return `<div class="bar-wrap ${i === b ? "me" : ""}">
-        ${i === b ? `<span class="me-tag">나 ${score}점</span>` : ""}
-        <span class="bar-cnt">${c}</span>
-        <div class="bar" style="height:${h.toFixed(0)}px"></div>
-        <span class="bar-x">${DIST_LABELS[i]}</span>
-      </div>`;
-    }).join("");
-    const total = counts.reduce((a, c) => a + c, 0);
-    $("#distMeta").textContent = "지엔에스 중2 " + total + "명 · 나 포함";
-  }
-
-  function submitS3(){
-    const s = S();
-    if (s.s3.answers.some(a => a == null)){
-      toast("5문항을 모두 선택해야 제출할 수 있어요.");
-      return;
-    }
-    let correct = 0;
-    QUESTIONS.forEach((q, i) => { if (s.s3.answers[i] === q.answer) correct++; });
-    s.s3.correct = correct;
-    s.s3.submitted = true;
-    persist();
-    renderS3();
-    renderGauge();
-    $("#s3Result").scrollIntoView({ behavior:"smooth", block:"start" });
-    toast(correct >= 4 ? "채점 완료 · " + (correct * 20) + "점! 응용력 통과 🎉" : "채점 완료 · " + (correct * 20) + "점. 오답을 확인해 보세요.");
-  }
-  $("#submitAnswers").addEventListener("click", submitS3);
-
-  $("#retryS3").addEventListener("click", () => {
-    S().s3.answers = [null,null,null,null,null];
-    S().s3.submitted = false;
-    S().s3.correct = 0;
-    persist();
-    renderS3();
-    renderGauge();
-    $$(".q", qList).forEach(q => q.classList.remove("answered"));
-    $("#s3Result").hidden = true;
-    toast("답안을 지웠어요. 다시 풀어 보세요.");
-  });
-
-  function renderS3(){
-    const s = S();
-    paintChoices();
-    const submitted = !!s.s3.submitted;
-    $("#s3Result").hidden = !submitted;
-    if (!submitted) return;
-
-    const score = s.s3.correct * 20;
+    const sv = $("#scoreValue"), sl = $("#scoreSlider");
+    if (sv) sv.textContent = e.score == null ? 0 : e.score;
+    if (sl) sl.value = e.score == null ? 0 : e.score;
+    const card = $("#speedResult");
+    const has = e.timeMs != null || e.result || e.confirmed;
+    if (card) card.hidden = !has;
+    if (!has) return;
+    const score = e.result ? e.result.score : (e.score || 0);
+    const sec = (e.timeMs || 0) / 1000;
     const pass = score >= PASS;
-    $("#s3Score").innerHTML = score + "<small>점</small>";
-    $("#s3Pass").textContent = pass ? "✓ 통과 · 80점 기준" : "재시험 대상 · 80점 기준";
-    $("#s3Pass").style.background = pass ? "var(--gold)" : "var(--clay)";
-    $("#s3Who").textContent = current + " · 응용력 " + s.s3.correct + " / 5문항 정답";
-
-    $("#s3Review").innerHTML = QUESTIONS.map((q, i) => {
-      const mine = s.s3.answers[i];
-      const ok = mine === q.answer;
-      return `<div class="rv ${ok ? "ok" : "no"}">
-        <span class="mk">${ok ? "✓" : "✕"}</span>
-        <span class="rq">
-          <b>${i + 1}번 ${ok ? "정답" : "오답"}</b>
-          <span>내 답 <b>${"①②③④⑤"[mine] || "-"} ${q.choices[mine] || ""}</b> · 정답 <b>${"①②③④⑤"[q.answer]} ${q.choices[q.answer]}</b></span>
-        </span>
-      </div>`;
-    }).join("");
-
-    // 랭킹
-    const b = bucketOf(score);
-    let above = 0;
-    for (let i = b + 1; i < SAMPLE_DIST.length; i++) above += SAMPLE_DIST[i];
-    above += SAMPLE_DIST[b];   // 같은 구간 응시생은 나보다 높게 잡음(보수적)
-    const total = SAMPLE_DIST.reduce((a, c) => a + c, 0) + 1;
-    const rank = Math.min(total, above + 1);
-    const pct = Math.round((rank / total) * 1000) / 10;
-    $("#s3Rank").textContent = "상위 " + (pct % 1 === 0 ? pct.toFixed(0) : pct.toFixed(1)) + "%";
-    $("#s3RankText").innerHTML = "지엔에스 중2 응시생 <b>" + total + "명</b> 중 <b>" + rank + "등</b> · 이번 단원 상위 " + (pct % 1 === 0 ? pct.toFixed(0) : pct.toFixed(1)) + "%";
-
-    renderChart(score);
+    const st = $("#stTime");
+    if (st) st.innerHTML = e.timeMs ? fmtTimer(e.timeMs) + " <small>(" + fmtKorean(e.timeMs) + ")</small>" : "—";
+    const ss = $("#stScore");
+    if (ss) ss.innerHTML = score + " <small>/ 100</small>";
+    const rk = $("#stRank");
+    if (rk) rk.textContent = e.timeMs ? speedGrade(score, sec) : "—";
+    const rt = $("#stRankText");
+    if (rt) {
+      rt.innerHTML = e.timeMs
+        ? "스피드 등급 <b>" + speedGrade(score, sec) + "</b> · " + (pass ? "<b>통과</b>" : "재시험 대상 (80문제 미만)") + " · 시간 " + fmtTimer(e.timeMs)
+        : "타이머를 재고 점수를 확정하면 등급이 나옵니다.";
+    }
+    const box = $("#speedConfirmBox");
+    if (box) box.hidden = !e.confirmed;
+    const ct = $("#speedConfirmText");
+    if (ct) ct.textContent = score + "점 · " + studentName() + " 학생의 " + unitLabel(e.unit) + " 계산 단계에 반영되었습니다." +
+      (currentStudent() && currentStudent().demo ? " (시범 학생은 하늘 도시에 저장되지 않습니다)" : " 하늘 도시 건물 층수를 확인하세요.");
+    const src = $("#src2");
+    if (src) {
+      src.className = "grade-src " + (e.src === "ai" ? "ai" : e.src === "sample" ? "sample" : "");
+      src.textContent = e.src === "ai" ? "AI 채점" : e.src === "sample" ? "샘플 채점" : e.src === "manual" ? "직접 입력" : "";
+    }
+    const note = $("#note2");
+    if (note) note.textContent = e.src === "ai"
+      ? "AI가 계산 시험지 사진에서 맞은 개수를 읽었습니다 · 필요하면 숫자로 조정하세요."
+      : "점수와 시간을 함께 기록합니다 · 사진 채점을 하면 맞은 개수가 자동으로 들어갑니다.";
   }
 
   /* =========================================================
-     8. 초기화 · 리셋
+     13. 설정 · 단원 고르기 UI
      ========================================================= */
-  $("#resetBtn").addEventListener("click", () => {
-    store = {};
-    STUDENTS.forEach(n => store[n] = blankState());
-    persist();
-    resetStation2Timer();
-    buildQuestions();
-    renderAll();
-    toast("이 기기의 시범 기록을 모두 지웠어요.");
+  const settingsSheet = $("#settingsSheet");
+  function openSettings() {
+    if (!settingsSheet) return;
+    paintKeyState();
+    const inp = $("#apiKeyInput");
+    if (inp) inp.value = settings.apiKey;
+    const u = $("#setUnit");
+    if (u) {
+      if (!u.options.length) {
+        u.innerHTML = UNITS.map(x => '<option value="' + esc(x.id) + '">' + esc(x.tierLabel + " " + x.name) + "</option>").join("");
+      }
+      u.value = currentUnitId;
+    }
+    const s = $("#setStudent");
+    if (s) s.value = currentId;
+    paintLinkState();
+    settingsSheet.classList.add("show");
+  }
+  const sb = $("#settingsBtn");
+  if (sb) sb.addEventListener("click", openSettings);
+  const setDone = $("#setDone");
+  if (setDone) setDone.addEventListener("click", () => settingsSheet.classList.remove("show"));
+
+  const keySave = $("#keySave");
+  if (keySave) keySave.addEventListener("click", () => {
+    const v = ($("#apiKeyInput").value || "").trim();
+    if (!v) { toast("API 키를 넣어 주세요 (지우려면 ‘지우기’)"); return; }
+    if (!/^AIza[\w-]{20,}$/.test(v) && v.length < 20) { toast("Gemini API 키 형식이 아닙니다 (AIza…로 시작)"); return; }
+    settings.apiKey = v;
+    settings.model = $("#modelSelect") ? $("#modelSelect").value : settings.model;
+    saveSettings();
+    toast("Gemini API 키를 저장했습니다 · 이 브라우저에만 보관됩니다");
+  });
+  const keyClear = $("#keyClear");
+  if (keyClear) keyClear.addEventListener("click", () => {
+    settings.apiKey = "";
+    saveSettings();
+    const inp = $("#apiKeyInput");
+    if (inp) inp.value = "";
+    toast("API 키를 지웠습니다 · 샘플·수동 채점으로 동작합니다");
+  });
+  const modelSel = $("#modelSelect");
+  if (modelSel) modelSel.addEventListener("change", () => {
+    settings.model = modelSel.value;
+    saveSettings();
+  });
+  const syncT = $("#syncToggle");
+  if (syncT) syncT.addEventListener("change", () => {
+    settings.sync = !!syncT.checked;
+    saveSettings();
+    toast(settings.sync ? "하늘 도시 연동을 켰습니다" : "하늘 도시 연동을 껐습니다 (이 기기에만 기록)");
+  });
+  const keyTest = $("#keyTest");
+  if (keyTest) keyTest.addEventListener("click", async () => {
+    const key = settings.apiKey || ($("#apiKeyInput").value || "").trim();
+    if (!key) { toast("먼저 API 키를 넣어 주세요"); return; }
+    keyTest.disabled = true;
+    const old = keyTest.textContent;
+    keyTest.textContent = "확인 중…";
+    try {
+      const res = await fetchTimeout("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1&key=" + encodeURIComponent(key), { method: "GET" }, 15000);
+      if (res.ok) toast("✓ Gemini API 키가 정상입니다 · " + settings.model);
+      else {
+        let m = "";
+        try { const j = await res.json(); m = (j.error && j.error.message) || ""; } catch (e) {}
+        toast("키 확인 실패 · HTTP " + res.status + (m ? " · " + m.slice(0, 70) : ""));
+      }
+    } catch (e) {
+      toast("연결 실패 · 인터넷 또는 키를 확인해 주세요");
+    }
+    keyTest.disabled = false;
+    keyTest.textContent = old;
+  });
+
+  const setStudent = $("#setStudent");
+  if (setStudent) setStudent.addEventListener("change", () => { switchStudent(setStudent.value); });
+  const setUnitSel = $("#setUnit");
+  if (setUnitSel) setUnitSel.addEventListener("change", () => { switchUnit(setUnitSel.value); });
+
+  /* 단원 고르기 시트 */
+  const unitSheet = $("#unitSheet");
+  function openUnitSheet() {
+    const list = $("#unitList");
+    if (list) {
+      let html = "", lastTier = "";
+      UNITS.forEach(u => {
+        if (u.tier !== lastTier) { html += '<div class="unit-grp">' + esc(u.tierLabel) + "</div>"; lastTier = u.tier; }
+        html += '<button type="button" class="unit-opt' + (u.id === currentUnitId ? " on" : "") + '" data-unit="' + esc(u.id) + '">' +
+          "<span>" + esc(u.name) + "</span>" +
+          (u.noCalc ? '<span class="uo-tag two">2단계</span>' : '<span class="uo-tag">3단계</span>') +
+          "</button>";
+      });
+      list.innerHTML = html;
+    }
+    if (unitSheet) unitSheet.classList.add("show");
+  }
+  const ub = $("#unitBtn");
+  if (ub) ub.addEventListener("click", openUnitSheet);
+  document.addEventListener("click", ev => {
+    const o = ev.target.closest(".unit-opt");
+    if (!o) return;
+    switchUnit(o.dataset.unit);
+    if (unitSheet) unitSheet.classList.remove("show");
+  });
+
+  /* 단계 선택 칩 */
+  function renderStagePick(k) {
+    const box = $("#stagePick" + k);
+    if (!box) return;
+    const e = entry(k);
+    const ids = unitStageIds(UNIT[e.unit]);
+    box.innerHTML = '<span class="sp-lbl">단계</span>' + ["concept", "calc", "app"].map(id => {
+      const dis = ids.indexOf(id) < 0;
+      const on = e.stage === id;
+      const s = STAGE_DEF[id];
+      return '<button type="button" class="stage-chip' + (on ? " on" : "") + (dis ? " dis" : "") + '" data-stage="' + id + '"' +
+        (dis ? " disabled" : "") + ' aria-pressed="' + on + '">' + s.icon + " " + s.short + "</button>";
+    }).join("");
+  }
+  document.addEventListener("click", ev => {
+    const chip = ev.target.closest(".stage-chip");
+    if (!chip || chip.disabled) return;
+    const pick = chip.closest(".stage-pick");
+    if (!pick) return;
+    const k = Number(pick.id.replace("stagePick", ""));
+    const e = entry(k);
+    if (e.stage === chip.dataset.stage) return;
+    e.stage = chip.dataset.stage;
+    e.result = null; e.confirmed = false; e.src = null; e.at = 0;
+    persistZone();
+    renderStagePick(k);
+    renderPhoto(k);
+    renderResult(k);
+    renderGauge();
+    toast("시험 단계를 ‘" + (STAGE_DEF[e.stage] || {}).short + "’(으)로 바꿨어요 · 사진을 다시 확인해 주세요");
   });
 
   /* =========================================================
-     9. 시작
+     14. 초기화 · 시작
      ========================================================= */
-  // 상단 바 높이를 스크롤 여백으로 사용 (붙박이일 때만)
-  function syncHeaderVar(){
-    const bar = document.querySelector(".topbar");
-    if (!bar) return;
-    const sticky = getComputedStyle(bar).position === "sticky";
-    document.documentElement.style.setProperty("--headerH", (sticky ? bar.offsetHeight : 0) + "px");
-  }
-  window.addEventListener("resize", syncHeaderVar);
-  window.addEventListener("orientationchange", syncHeaderVar);
-  syncHeaderVar();
+  const resetBtn = $("#resetBtn");
+  if (resetBtn) resetBtn.addEventListener("click", () => {
+    resetZone();
+    resetTimer();
+    renderAll();
+    toast("이 기기의 시험 기록을 모두 지웠어요 (하늘 도시 진도는 그대로)");
+  });
 
-  resetStation2Timer();
+  function renderAll() {
+    STATIONS.forEach(k => { renderStagePick(k); renderPhoto(k); renderResult(k); });
+    renderStation2();
+    renderGauge();
+    paintLinkState();
+  }
+
+  loadZone();
+  loadStudents();
+  setUnit(currentUnitId);
   renderAll();
+  paintKeyState();
   selectStation(1);
 
-  // 테스트/검증용 훅
+  /* 다른 탭에서 하늘 도시 진도가 바뀌면 게이지도 따라간다 */
+  window.addEventListener("storage", e => {
+    if (e.key !== MAP_STU_KEY) return;
+    const before = currentId;
+    loadStudents();
+    if (before && students.some(s => s.id === before)) currentId = before;
+    renderGauge();
+  });
+
+  /* 테스트/검증용 훅 */
   window.__GNS_EXAM__ = {
-    selectStation, switchStudent,
-    state: () => JSON.parse(JSON.stringify(store)),
-    current: () => current
+    station: selectStation,
+    switchStudent,
+    switchUnit,
+    openSettings,
+    openUnitSheet,
+    openCamera,
+    closeCamera,
+    shoot,
+    setPhoto: (k, dataUrl, src) => setPhoto(k, dataUrl, src),
+    sample: k => setPhoto(k, sampleSheet(k), "sample"),
+    grade: gradeStation,
+    confirm: confirmStation,
+    adjust: applyAdjust,
+    entry: k => { const e = entry(k); return { unit: e.unit, stage: e.stage, photo: !!e.photo, thumb: !!e.thumb, score: e.score, timeMs: e.timeMs, confirmed: e.confirmed, src: e.src, result: e.result }; },
+    state: () => JSON.parse(JSON.stringify(zone)),
+    settings: () => JSON.parse(JSON.stringify(settings)),
+    students: () => students.map(s => ({ id: s.id, name: s.name, demo: !!s.demo, grade: s.grade })),
+    current: () => currentId,
+    unit: () => currentUnitId,
+    camState: () => ({ open: !!(camSheet && camSheet.classList.contains("show")), devices: camList.map(d => d.label || d.deviceId), video: !!(camVideo && camVideo.videoWidth) }),
+    mapState: () => {
+      const s = readMap();
+      const stu = (s.students || []).find(x => String(x.id) === String(currentId));
+      return { students: (s.students || []).length, conquest: stu ? (stu.conquest || {}) : null, statuses: stu ? (stu.statuses || {}) : null, exams: stu ? (stu.exams || []) : [] };
+    }
   };
 })();
+
 </script>
 </body>
 </html>
