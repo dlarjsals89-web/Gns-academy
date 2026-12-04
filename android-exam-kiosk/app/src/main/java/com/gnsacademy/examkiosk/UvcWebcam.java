@@ -184,7 +184,6 @@ public class UvcWebcam implements ICameraHelper.StateCallback {
         }
         cameraHelper.startPreview();
         setFrameCallback(size);
-        frameCallbackSet = true;
         framesSeen = 0;
         setStatus("웹캠 연결됨 " + width + "×" + height + " · 페이지에서 자동으로 잡힙니다", true);
 
@@ -334,6 +333,7 @@ public class UvcWebcam implements ICameraHelper.StateCallback {
                     Log.w(TAG, "frame -> jpeg", t);
                 }
             }, UVCCamera.PIXEL_FORMAT_NV21);
+            frameCallbackSet = true;
         } catch (Exception e) {
             Log.e(TAG, "setFrameCallback", e);
         }
