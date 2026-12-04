@@ -2185,6 +2185,12 @@ function endManual(){
   B.manual = false;
   $('#manualHint').classList.remove('on');
   updateCaps();
+  if(B.pendingAuto){
+    B.pendingAuto = false;
+    auto = true;
+    $('#btnAuto').classList.add('on');
+    toast('AUTO ON — 자동 전투');
+  }
   const r = B.manualResolve; B.manualResolve = null;
   if(r) r();
 }
@@ -2401,7 +2407,13 @@ function showResult(result){
 /* ---------------- UI wiring ---------------- */
 $('#btnStart').addEventListener('click', () => { setSpeed(1); startBattle(); });
 $('#btnAuto').addEventListener('click', () => {
-  auto = !auto;
+  const want = !auto;
+  if(want && B && B.manual){
+    B.pendingAuto = true;
+    toast('이번 턴을 마치면 AUTO로 전환됩니다');
+    return;
+  }
+  auto = want;
   $('#btnAuto').classList.toggle('on', auto);
   toast(auto ? 'AUTO ON — 자동 전투' : 'AUTO OFF — 직접 조작');
   setLog(auto ? 'AUTO 모드 — 자동으로 공격합니다.' : '수동 모드 — 캡슐의 L/R 스킬을 누르세요.');
