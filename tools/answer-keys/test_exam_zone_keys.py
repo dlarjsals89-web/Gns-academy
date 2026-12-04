@@ -4,7 +4,7 @@
 브라우저 없이, 실제 `exam-zone.html` 안의 코드를 그대로 떼어 quickjs 에서 돌린다.
   · esprima — 페이지의 인라인 스크립트 3개 문법 검사
   · keySheets()/keyPlan()/planItems()/planMax()/buildKeyPrompt() — 단원·단계·쪽·구역·문항이
-    `data/elementary-answer-keys.json` 과 정확히 맞물리는지 (32단원 × 83시험 = 166쪽)
+    `data/answer-keys.json` 과 정확히 맞물리는지 (64단원 × 165시험 = 330쪽, 초4~중3)
   · normalizeResult() — 채점 결과 점수 재계산(획득 ÷ 정답표 배점 × 100)이 맞는지,
     만점 100 · 전부 오답 0 · 절반 정답 반올림
 
@@ -19,7 +19,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 HTML_PATH = os.path.join(REPO, "exam-zone.html")
-JSON_PATH = os.path.join(REPO, "data", "elementary-answer-keys.json")
+JSON_PATH = os.path.join(REPO, "data", "answer-keys.json")
 
 failures = []
 
@@ -78,7 +78,7 @@ def main():
 
     keys_block = slice_between(
         html,
-        "const KEYS_URL = \"data/elementary-answer-keys.json\";",
+        "const KEYS_URL = \"data/answer-keys.json\";",
         "/* =========================================================\n     9.6 1,000명 기준 상위%",
     )
     normalize = slice_function(html, "function normalizeResult(raw, e, src, model) {")
@@ -204,20 +204,54 @@ def main():
         if needle not in pr4:
             fail("초6 2단계 활용 프롬프트에 '%s' 없음" % needle)
 
-    # 미연동(중·고등) 단원은 keyPlan 이 null 이어야 한다 (기존 AI 직접 채점 fallback)
-    for mid in ("m3-quadeq", "m1-int", "m3-sin"):
+    # ---- 3-b. 중등(m1~m3) — 같은 어댑터로 정답표 배지·1:1 프롬프트가 붙는지 -------------------
+    pm1 = ctx.eval("promptOf('m1-prime','concept',true,true)")
+    for needle in [
+        "[공식 정답표 · 중1-01 소인수분해 (m1-prime) · 개념 시험지 · 1쪽 + 2쪽]",
+        "===== 1쪽 · 개념 빈칸 11문항 =====",
+        "===== 2쪽 · 백지·서술형·논술 =====",
+        "배점 합계: 26점",
+    ]:
+        if needle not in pm1:
+            fail("중1 개념 프롬프트에 '%s' 없음" % needle)
+
+    pm2 = ctx.eval("promptOf('m3-quadeq','calc',true,true)")
+    for needle in ["[공식 정답표 · 중3-03 이차방정식 (m3-quadeq) · 연산 시험지 · 1쪽 + 2쪽]",
+                   "===== 1쪽 · ② 연산 1–23번 =====", "===== 2쪽 · ② 연산 24–46번 =====",
+                   "배점 합계: 46점"]:
+        if needle not in pm2:
+            fail("중3 연산 프롬프트에 '%s' 없음" % needle)
+
+    pm3 = ctx.eval("promptOf('m2-sys','app',true,true)")
+    for needle in ["[공식 정답표 · 중2-04 연립일차방정식 (m2-sys) · 응용 시험지 · 1쪽 + 2쪽]",
+                   "1쪽 PART A 활용 5문항 / 2쪽 PART A 활용 4문항 = 모두 9문항", "배점 합계: 36점"]:
+        if needle not in pm3:
+            fail("중2 활용 프롬프트에 '%s' 없음" % needle)
+
+    # 중등 2단계(NO_CALC) 단원은 개념·활용 두 단계만 정답표가 붙는다
+    for code in ("m1-basic", "m2-stat", "m3-sin"):
+        for sid in ("concept", "app"):
+            if ctx.eval("scopeOf(%s,%s,true,true) !== null" % (json.dumps(code), json.dumps(sid))) is not True:
+                fail("%s %s 정답표 연동 실패" % (code, sid))
+        if ctx.eval("promptOf(%s,'app',true,true).length > 0" % json.dumps(code)) is not True:
+            fail("%s 활용 프롬프트가 비어 있음" % code)
+    print("중등 32단원 — 중1/중3 개념·연산·활용 프롬프트와 2단계 단원 확인 완료")
+
+    # 미연동(고등) 단원은 keyPlan 이 null 이어야 한다 (기존 AI 직접 채점 fallback)
+    for mid in ("h1-poly", "h2-func", "c1-diff"):
         if ctx.eval("scopeOf(%s,'concept',true,true) === null" % json.dumps(mid)) is not True:
             fail("정답표에 없는 단원(%s)인데 keyPlan 이 null 이 아님" % mid)
         if ctx.eval("promptOf(%s,'concept',true,true)" % json.dumps(mid)) != "":
             fail("정답표에 없는 단원(%s)인데 프롬프트가 만들어짐" % mid)
-    print("buildKeyPrompt — 대표 5종 확인 완료 (초4/초5/초6 · 개념/연산/활용 · 미연동 fallback)")
+    print("buildKeyPrompt — 대표 10종 확인 완료 (초4/초5/초6/중1/중2/중3 · 개념/연산/활용 · 미연동 fallback)")
 
     # ---- 4. 채점 점수 재계산 -----------------------------------------------------
     def expect_score(earned, total):
         return round(earned / total * 100) if total else 0
 
     sample = [("e34-num", "calc"), ("e56-mixed", "concept"), ("e56-mixed", "app"),
-              ("e56-fracdiv", "calc"), ("e56-line", "app"), ("e34-plane", "concept")]
+              ("e56-fracdiv", "calc"), ("e56-line", "app"), ("e34-plane", "concept"),
+              ("m1-prime", "concept"), ("m2-sys", "calc"), ("m3-quadeq", "app"), ("m1-basic", "app")]
     for code, sid in sample:
         sh = units[code]["stages"][sid]
         total = sum(float(it["points"]) for p in sh["pages"] for pr_ in p["parts"] for it in pr_["items"])

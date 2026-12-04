@@ -266,7 +266,9 @@ def norm_apply(grade, sh):
     return pages
 
 
-def norm_unit(grade, label, u, meta, uid):
+def norm_unit(grade, label, u, meta, uid, norms=None):
+    """단원 하나 → 사이트 형식. norms 로 쪽 나누는 함수를 바꿔 끼울 수 있다(중등 빌더가 쓴다)."""
+    norms = norms or {"concept": norm_concept, "calc": norm_calc, "app": norm_apply}
     # e4 정본은 단원 객체에 code 가 없고 units 키(uid)가 곧 단원 코드다.
     code = u.get("code") or uid
     if code != uid:
@@ -294,11 +296,11 @@ def norm_unit(grade, label, u, meta, uid):
         return d
 
     if "concept" in stages_in:
-        stages["concept"] = stage_wrap(stages_in["concept"], norm_concept(grade, stages_in["concept"]))
+        stages["concept"] = stage_wrap(stages_in["concept"], norms["concept"](grade, stages_in["concept"]))
     if "calc" in stages_in:
-        stages["calc"] = stage_wrap(stages_in["calc"], norm_calc(grade, stages_in["calc"]))
+        stages["calc"] = stage_wrap(stages_in["calc"], norms["calc"](grade, stages_in["calc"]))
     if "apply" in stages_in:
-        stages["app"] = stage_wrap(stages_in["apply"], norm_apply(grade, stages_in["apply"]))
+        stages["app"] = stage_wrap(stages_in["apply"], norms["app"](grade, stages_in["apply"]))
 
     if list(stages) != [s for s in STAGE_ORDER if s in stages]:
         raise SystemExit("%s 단계 순서가 concept → calc → app 이 아닙니다: %s" % (code, list(stages)))

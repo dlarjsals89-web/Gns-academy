@@ -882,7 +882,7 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
   .mcard{width:100%}
   .cam-stage{aspect-ratio:3/4}
 }
-/* 공식 정답표 연동 (초4~6 32단원) */
+/* 공식 정답표 연동 (초4~중3 64단원) */
 .key-badge{display:inline-flex;align-items:center;gap:5px;max-width:100%;border:1px solid #CFE3CF;background:#F1F8EF;color:#2F6B3A;border-radius:999px;padding:5px 10px;font-size:11.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .key-badge.off{border-color:var(--line-2);background:#FBF7F0;color:var(--muted)}
 .key-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 4px;padding:8px 10px;border:1px dashed #CFE3CF;border-radius:11px;background:#F4FAF2;font-size:11.5px;line-height:1.55;color:#2F6B3A;font-weight:700}
@@ -947,7 +947,7 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
       <button type="button" class="unit-tag unit-btn" id="unitBtn" aria-haspopup="dialog" title="단원을 바꿉니다">
         📘 <span id="unitTag">일차함수와 그래프</span> ▾
       </button>
-      <span class="key-badge off" id="keyBadge" title="공식 정답표(초4~6 32단원) 연동 상태">📗 정답표 확인 중…</span>
+      <span class="key-badge off" id="keyBadge" title="공식 정답표(초4~중3 64단원) 연동 상태">📗 정답표 확인 중…</span>
       <a class="hub-btn" href="world.html" title="학생 진도표(하늘 도시 3D)로 이동">🗺️ 진도표로</a>
       <button type="button" class="gear-btn" id="settingsBtn" title="원장님 설정 — Gemini API 키 · 학생 · 하늘 도시 연동">
         <span class="gear-dot" id="gearDot"></span>⚙ 원장님 설정
@@ -3099,11 +3099,12 @@ create policy gns_state_rw on public.gns_state
   });
 
   /* =========================================================
-     9.5 공식 정답표 — 초4~6 32단원 (data/elementary-answer-keys.json)
+     9.5 공식 정답표 — 초4~중3 64단원 (data/answer-keys.json)
+     · 초등부 e4·e5·e6 32단원 + 중등부 m1·m2·m3 32단원 = 64단원 · 165시험 · 3,077문항
      · 시험지 오른쪽 위 단원 코드 칩과 꼬리말(1/2 · 2/2)을 함께 읽는다
      · 정답표가 있으면 Gemini는 문제를 새로 풀지 않고 정답표·채점기준과 1:1 대조만 한다
      ========================================================= */
-  const KEYS_URL = "data/elementary-answer-keys.json";
+  const KEYS_URL = "data/answer-keys.json";
   const KEYS = { doc: null, ready: false, error: "" };
 
   function keyOf(unitId) { return (KEYS.doc && KEYS.doc.units && KEYS.doc.units[unitId]) || null; }
@@ -3274,7 +3275,7 @@ create policy gns_state_rw on public.gns_state
       return;
     }
     el.className = "key-badge";
-    el.textContent = "📗 공식 정답표 연동됨 · 초4~6 " + ((KEYS.doc.meta && KEYS.doc.meta.unitCount) || 32) + "단원";
+    el.textContent = "📗 공식 정답표 연동됨 · 초4~중3 " + ((KEYS.doc.meta && KEYS.doc.meta.unitCount) || 64) + "단원";
     el.title = "시험지 오른쪽 위 단원 코드와 앞/뒷면을 인식해 공식 정답표·서술형 채점기준과 1:1 대조합니다";
   }
 
@@ -3397,7 +3398,7 @@ create policy gns_state_rw on public.gns_state
     const key = keyOf(e.unit);
     if (!key) {
       box.className = "key-bar off";
-      box.innerHTML = "<b>📗 공식 정답표</b> 이 단원은 아직 정답표가 없습니다 — AI가 문제를 직접 풀어 채점합니다 <span style=\"font-weight:700;opacity:.8\">(초4~6 32단원만 연동)</span>";
+      box.innerHTML = "<b>📗 공식 정답표</b> 이 단원은 아직 정답표가 없습니다 — AI가 문제를 직접 풀어 채점합니다 <span style=\"font-weight:700;opacity:.8\">(초4~중3 64단원만 연동)</span>";
       return;
     }
     const sh = stageSheet(e);
