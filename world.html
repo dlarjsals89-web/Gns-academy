@@ -3781,6 +3781,10 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
         '<div class="tc-name">「' + esc(rec.u.n) + '」</div>' +
         '<div class="tc-sub">' + esc(GRADE_LABEL[rec.u.t]) + ' · ' + rec.p.pass + '/' + rec.p.total + ' 단계 · 보상 🪙 +' + fmt(STAGE_INFO[currentStage].coin) + '</div>' +
         '<button type="button" data-act="rec">단원 열기 →</button></div>';
+    } else if (STAGE_UNITS[currentStage].filter(function (u) { return progressOf(st, u).full; }).length < STAGE_UNITS[currentStage].length) {
+      html += '<div class="today-card"><div class="tc-cap">LOCKED · 선수 단원</div>' +
+        '<div class="tc-name">아직 잠긴 단계</div>' +
+        '<div class="tc-sub">' + STAGE_INFO[currentStage].name + ' · 이전 학년 선수 단원을 통과하면 열립니다</div></div>';
     } else {
       html += '<div class="today-card"><div class="tc-cap">STAGE CLEAR</div>' +
         '<div class="tc-name">' + STAGE_INFO[currentStage].tag + ' 완주!</div>' +
@@ -3854,6 +3858,9 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
         '<span class="nt-bar"><i style="width:' + Math.round(rec.p.pass / Math.max(1, rec.p.total) * 100) + '%"></i></span>' +
         '<span>' + rec.p.pass + '/' + rec.p.total + ' 단계</span><span>보상 🪙 +' + fmt(info.coin) + '</span></div>' +
         (last ? '<div class="nt-last">최근 기록 · ' + esc(last) + '</div>' : '');
+    } else if (done < units.length) {
+      el.innerHTML = '<div class="nt-main"><span class="hl">' + info.tag + ' 준비 중</span> — 선수 단원을 먼저 통과하면 열립니다</div>' +
+        '<div class="nt-sub"><span>잠긴 단원 ' + (units.length - done) + '개</span><span class="nt-bar"><i style="width:' + Math.round(done / units.length * 100) + '%"></i></span><span>기지 배율 ×' + coinMultOf(st).toFixed(2) + '</span></div>';
     } else {
       el.innerHTML = '<div class="nt-main"><span class="hl">' + info.tag + ' 완주</span> — 모든 단원을 통과했습니다</div>' +
         '<div class="nt-sub"><span>' + units.length + '개 단원 완공</span><span class="nt-bar"><i style="width:100%"></i></span><span>기지 배율 ×' + coinMultOf(st).toFixed(2) + '</span></div>';
