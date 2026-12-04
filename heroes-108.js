@@ -1137,12 +1137,22 @@ function addReward(g){
     rank:rankOf(s.xp), next:nextRank(s.xp)};
 }
 
+/* 입장료 — 게임 한 판을 시작할 때 공부 코인을 쓴다 */
+function spendCoins(n, why){
+  n = Math.max(0, Math.round(n || 0));
+  const s = readState();
+  if(s.coins < n) return {ok:false, reason:'no_coin', need:n - s.coins, coins:s.coins, cost:n};
+  s.coins -= n;
+  writeState(s);
+  return {ok:true, coins:s.coins, spent:n, why:why || 'entry'};
+}
+
 const api = {
   KEY: SKEY, MAX_LV: MAX_LV, MAX_STAR: MAX_STAR, STARTER: STARTER.slice(),
   state: readState, hero: hero, price: price, own: own, isOwned: isOwned,
   stats: stats, getHeroStats: stats, getHero: hero,
   levelCost: id => { const o = own(id); return o ? LV_COST(o.lv) : 0; },
-  buyOrStarUp: buyOrStarUp, levelUp: levelUp, addCoins: addCoins,
+  buyOrStarUp: buyOrStarUp, levelUp: levelUp, addCoins: addCoins, spendCoins: spendCoins,
   addReward: addReward, RANKS: RANKS,
   xp: () => readState().xp | 0,
   rank: xp => rankOf(xp == null ? (readState().xp | 0) : xp),

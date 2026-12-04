@@ -1318,6 +1318,8 @@ const S = {
   paused:true, mode:'coop', exitMode:'shared', spawnSeq:0, wavesCleared:0
 };
 const MAX_LEAK_SPLIT = 25;
+/* 입장료 — 한 판 시작할 때 공부 코인을 쓴다 (중독 방지) */
+const ENTRY_COST = {solo:30, coop:30};
 const COOP = {on:true, exit:'shared', partnerName:'민수'};
 /* 공유 지갑 — 있으면 그대로 이어 쓰고, 없으면 지금 코인을 첫 잔고로 올린다 */
 (function shareCoins(){
@@ -2238,9 +2240,12 @@ function updateHUD(){
   $('#coinTx').textContent=S.coins;
   pushCoins();
   $('#gemTx').textContent=S.gems;
-  $('#waveTx').textContent=Math.max(1,S.wave);
+  $('#waveTx').textContent = S.paused ? '준비' : Math.max(1,S.wave);
   const tt = S.phase==='gap' ? S.gapLeft : Math.max(0,S.timeLeft);
-  if(S.phase==='gap'){
+  if(S.paused){
+    $('#timeTx').textContent = '게임 시작 전';
+    $('#timeFill').style.width = '0%';
+  } else if(S.phase==='gap'){
     $('#timeTx').textContent='다음 웨이브 '+Math.max(0,Math.ceil(tt))+'초';
     $('#timeFill').style.width=Math.min(100,Math.max(0,tt/3*100))+'%';
   } else {
@@ -2512,10 +2517,15 @@ function paintModeUI(){
   const ex=$('#exitRow'); if(ex) ex.classList.toggle('dim', !COOP.on);
   $$('.exitbtn').forEach(b => b.classList.toggle('on', b.dataset.exit === COOP.exit));
   const info=$('#modeInfo');
+  const bal = (G && G.state) ? G.state().coins : S.coins;
+  const cost = ENTRY_COST[COOP.on ? 'coop' : 'solo'];
   if(info) info.innerHTML = COOP.on
     ? `🤝 <b>${COOP.partnerName}</b>와 2인 협동 · <b>${COOP.exit==='split'?'각자 출구':'공동 출구'}</b><br>파트너 위인 ${PARTNER.map(p=>BY[p.id]?BY[p.id].name:p.id).join(' · ')}`
     : '🧍 혼자서 신전을 지킵니다 — 출구 하나 · 누수 50마리까지';
+  if(info) info.innerHTML += `<br>입장 <b>🪙${cost}</b> · 보유 <b>🪙${bal}</b>`;
   const ro=$('#roomOut'); if(ro) ro.textContent = roomCode();
+  const sb=$('#btnModeStart');
+  if(sb) sb.innerHTML = (COOP.on ? '협동 디펜스 시작' : '솔로 디펜스 시작') + ` <em style="font-style:normal;font-size:11px;opacity:.85">🪙${ENTRY_COST[COOP.on ? 'coop' : 'solo']}</em> ⚔️`;
 }
 function showModeBox(){
   S.paused = true; S.running = true;
@@ -2524,6 +2534,16 @@ function showModeBox(){
 }
 function beginDefense(){
   if(!S.paused) return;
+  const cost = ENTRY_COST[COOP.on ? 'coop' : 'solo'];
+  const pay = (G && G.spendCoins) ? G.spendCoins(cost, 'defense-entry') : {ok:true};
+  if(!pay.ok){
+    toast(`🪙 코인이 부족합니다 — 입장 ${cost}코인 · 보유 ${pay.coins}코인. 시험·공부로 코인을 모아 오세요`);
+    return;
+  }
+  S.coins = (G && G.state) ? G.state().coins : Math.max(0, S.coins - cost);
+  coinMirror = S.coins;
+  paintNav(); updateButtons();
+  toast(`🪙 입장 ${cost}코인 사용 · 남은 ${S.coins}코인`);
   S.paused = false; S.running = true;
   S.exitMode = COOP.on ? COOP.exit : 'shared';
   document.body.classList.toggle('solo', !COOP.on);

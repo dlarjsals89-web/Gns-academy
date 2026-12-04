@@ -1631,6 +1631,21 @@ function renderSyn(){
   $('#synHint').innerHTML = `<b>${c.syns.length}</b> / ${SYN_DEFS.length} 인연`;
 }
 
+/* 입장료 — 한 판 시작할 때 공부 코인을 쓴다 (중독 방지) */
+const ENTRY_COST = {stage:20, pvp:20};
+function entryCost(m){ return ENTRY_COST[m === 'pvp' ? 'pvp' : 'stage']; }
+function payEntry(m){
+  const cost = entryCost(m);
+  const r = (G && G.spendCoins) ? G.spendCoins(cost, 'battle-entry') : {ok:true};
+  if(!r.ok){
+    toast('🪙 코인이 부족합니다 — 입장 ' + cost + '코인 · 보유 ' + numTx(r.coins) + '코인. 시험·공부로 코인을 모아 오세요');
+    return false;
+  }
+  paintNav();
+  toast('🪙 입장 ' + cost + '코인 사용 · 남은 ' + numTx(r.coins) + '코인');
+  return true;
+}
+
 function renderLead(){
   const c = teamCalc(deck);
   const L = c.lead, a = L ? ATTR[L.attr] : ATTR.fire;
@@ -1643,9 +1658,10 @@ function renderLead(){
     <div><i>총 체력</i><b>${Math.round(c.totalHp).toLocaleString()}</b></div>
     <div><i>평균 방어</i><b>${Math.round(c.avgDef).toLocaleString()}</b></div>`;
   const m = c.mods;
+  const bal = (G && G.state) ? G.state().coins : 0;
   $('#startInfo').innerHTML = `${mode === 'pvp' ? '🤝 친구 대결' : '⚔️ 스테이지'} · 리더 <b>${L ? L.name : '—'}</b>`
     + ` · 공격 <b>+${Math.round(m.atk * 100)}%</b> · 방어 <b>+${Math.round(m.def * 100)}%</b>`
-    + ` · 인연 <b>${c.syns.length}</b>개`;
+    + ` · 인연 <b>${c.syns.length}</b>개 · 입장 <b>🪙${entryCost(mode)}</b> · 보유 <b>🪙${numTx(bal)}</b>`;
 }
 
 function paintPvp(){
@@ -1675,8 +1691,8 @@ function syncModeUI(){
     ? '친구 덱 코드로 6 대 6 · 수동 조작 / AUTO'
     : '무한의 군단 3웨이브 돌파 · 클리어하면 공부 코인';
   $('#btnStart').innerHTML = mode === 'pvp'
-    ? '친구와 대결 <em>6 vs 6 ▸</em>'
-    : '전투 시작 <em>ENTER ▸</em>';
+    ? '친구와 대결 <em>🪙' + entryCost('pvp') + ' · 6 vs 6 ▸</em>'
+    : '전투 시작 <em>🪙' + entryCost('stage') + ' ▸</em>';
   if(mode === 'pvp') paintPvp();
 }
 
@@ -2986,7 +3002,11 @@ function showResult(result){
   </div>`;
   el.classList.add('on');
   el.setAttribute('aria-hidden', 'false');
-  $('#rsAgain').addEventListener('click', () => { el.classList.remove('on'); startBattle(B.mode); });
+  $('#rsAgain').addEventListener('click', () => {
+    if(!payEntry(B.mode)) return;
+    el.classList.remove('on');
+    startBattle(B.mode);
+  });
   $('#rsDeck').addEventListener('click', () => {
     el.classList.remove('on');
     if(B) B.aborted = true;
@@ -2996,7 +3016,11 @@ function showResult(result){
 }
 
 /* ---------------- UI wiring ---------------- */
-$('#btnStart').addEventListener('click', () => { setSpeed(1); startBattle(mode); });
+$('#btnStart').addEventListener('click', () => {
+  if(!payEntry(mode)) return;
+  setSpeed(1);
+  startBattle(mode);
+});
 $('#btnAuto').addEventListener('click', () => {
   const want = !auto;
   if(want && B && B.manual){
