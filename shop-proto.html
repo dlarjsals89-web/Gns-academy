@@ -497,12 +497,13 @@ button{font-family:inherit; color:inherit; cursor:pointer}
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
 
-<script src="heroes-108.js?v=5"></script>
+<script src="heroes-108.js?v=6"></script>
 <script>
 (function(){
 'use strict';
 const H = window.GNS_HEROES_108, S = window.GNS_SHARED;
 const ELEM = window.GNS_ELEM, TIER = window.GNS_TIER;
+const heroArt = (id, o) => window.getHero108Art ? window.getHero108Art(id, o) : (window.getHero108SVG ? window.getHero108SVG(id, o) : '');
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const num = n => Math.round(n).toLocaleString('ko-KR');
@@ -551,7 +552,7 @@ function cardHTML(h){
       aria-label="${h.name} ${h.title} ${T.ko} ${E.ko} ${o ? 'Lv.' + o.lv + ' 별' + o.star + ' 보유' : '미보유 ' + num(h.price) + '코인'}">
     <span class="elem" title="${E.ko}">${E.icon}</span>
     <span class="tier" style="color:${T.color}">${h.tier}</span>
-    <span class="art">${window.getHero108SVG(h.id)}</span>
+    <span class="art">${heroArt(h.id)}</span>
     <span class="nm">${h.name}</span>
     <span class="tt">${h.title}</span>
     <span class="st${o ? '' : ' price'}">${status}</span>
@@ -660,7 +661,7 @@ function openModal(id){
     </div>
     <div class="mbody">
       <div class="mart">
-        ${window.getHero108SVG(h.id, {aura:true})}
+        ${heroArt(h.id, {aura:true})}
         <span class="tagline">${h.en || ''}</span>
       </div>
       <div class="mright">

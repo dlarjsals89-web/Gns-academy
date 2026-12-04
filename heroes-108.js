@@ -1186,5 +1186,32 @@ window.getHero108SVG = function(id, opts){
   opts = opts || {};
   return heroSVG(h, opts.mode === 'face' ? 'face' : 'full', opts);
 };
+
+/* ===================== SD 일러스트 PNG =====================
+   1차 12명 — assets/heroes/{id}.png (투명 배경 256×256, 삼국지 조합 디펜스풍 2등신)
+   PNG 가 있는 위인은 SVG 대신 PNG 로 그린다. 나머지 96명은 기존 SVG 폴백.
+   기존 CSS(.slot .art svg · .u-spr svg · .h-art svg …)를 그대로 쓰기 위해
+   <svg> 안에 <image> 로 감싼다 — 크기·바닥정렬·필터·좌우반전이 그대로 적용된다. */
+const SD_PNG = {
+  gauss:1, newton:1, pythagoras:1, euclid:1, pascal:1, ada:1,
+  einstein:1, ramanujan:1, aristotle:1, euler:1, aljabr:1, turing:1
+};
+const SD_BASE = 'assets/heroes/';
+window.GNS_SD_PNG = SD_PNG;
+window.getHero108PNG = function(id){ return SD_PNG[id] ? SD_BASE + id + '.png' : ''; };
+window.getHero108Art = function(id, opts){
+  opts = opts || {};
+  const src = window.getHero108PNG(id);
+  const face = opts.mode === 'face';
+  if(src){
+    /* face: 머리·어깨만 잘라 보여준다 (캐릭터 초상 원) */
+    const vb = face ? '19 2 62 62' : '0 0 100 100';
+    const par = face ? 'xMidYMin slice' : 'xMidYMax meet';
+    return '<svg class="gns-sd" viewBox="' + vb + '" preserveAspectRatio="' + par + '" aria-hidden="true">'
+      + '<image href="' + src + '" x="0" y="0" width="100" height="100" preserveAspectRatio="xMidYMid meet"></image>'
+      + '</svg>';
+  }
+  return window.getHero108SVG ? window.getHero108SVG(id, {mode: face ? 'face' : 'full', aura: opts.aura}) : '';
+};
 window.GNS_SHARED = api;
 })();
