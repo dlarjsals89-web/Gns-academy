@@ -159,7 +159,8 @@
   function ensure() {
     var b = loadBox(), aid = activeId(), dirty = false;
     if (aid === 'guest') {
-      if (!b.byStudent.guest) {
+      /* 학생이 없을 때만, 그리고 아직 한 번도 옮기지 않았을 때만 옛 공용 지갑을 물려받는다 */
+      if (!b.byStudent.guest && !b.migrated) {
         var lg = parse(lsGet(LEGACY));
         if (lg) { b.byStudent.guest = importLegacyState(lg); dirty = true; }
       }
