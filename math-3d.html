@@ -5955,7 +5955,7 @@ const GNS = (function () {
     var holoRnd = rngFrom(seedOf('holo-city-' + c.id));
     var cityItems = [];
     c.sectors.forEach(function (s) {
-      var per = Math.max(22, Math.round(22 + s.width * 7.6));
+      var per = Math.max(26, Math.round(26 + s.width * 9.4));
       for (var fk = 0; fk < per; fk++) {
         var band = fk % 3;
         var rad = band === 0 ? R * (0.72 + holoRnd() * 0.14)
@@ -6009,7 +6009,7 @@ const GNS = (function () {
     var edgeGeo = new THREE.BufferGeometry();
     edgeGeo.setAttribute('position', new THREE.Float32BufferAttribute(edgePts, 3));
     c.fillEdgeMat = new THREE.LineBasicMaterial({
-      color: 0x22D3EE, transparent: true, opacity: 0.40,
+      color: 0x22D3EE, transparent: true, opacity: 0.52,
       blending: THREE.AdditiveBlending, depthWrite: false, fog: false
     });
     var cityEdgeLine = new THREE.LineSegments(edgeGeo, c.fillEdgeMat);
@@ -6599,9 +6599,9 @@ const GNS = (function () {
       var y = y0 + (y1 - y0) * tt;
       steps.push({ x: Math.cos(ang) * rad, y: y, z: Math.sin(ang) * rad, a: ang, t: tt });
     }
-    var geo = new THREE.BoxGeometry(1.9, 0.18, 0.8);
+    var geo = new THREE.BoxGeometry(1.7, 0.15, 0.66);
     var mat = new THREE.MeshBasicMaterial({
-      color: 0xFFC94D, transparent: true, opacity: 0.72,
+      color: 0xFFC94D, transparent: true, opacity: 0.5,
       blending: THREE.AdditiveBlending, depthWrite: false, fog: false
     });
     var mesh = new THREE.InstancedMesh(geo, mat, steps.length);
@@ -7033,6 +7033,7 @@ const GNS = (function () {
       /* 도시로 들어가면 그 섬만 남긴다 — 이웃 섬이 시야를 가리지 않게 */
       if (c.group) c.group.visible = (viewMode === 'region') || c.active;
       c.regLabelObj.visible = !!c.active;
+      if (c.miniObj) c.miniObj.visible = (viewMode === 'region') || c.active;
       c.regLabelEl.classList.toggle('dim', viewMode === 'city' && !c.active);
       c.gates.forEach(function (g) { g.cardObj.visible = viewMode === 'city' && c.active && g.labelShown && state.withLinks; });
       c.landRing.visible = true;
