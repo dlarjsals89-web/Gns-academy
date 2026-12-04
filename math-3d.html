@@ -2421,7 +2421,15 @@ body[data-theme="dark"] #bg-grid{
 /* 학년 목록·단원 상세 서랍(392px)이 열려 있으면 그 왼쪽으로 비켜선다 — 버튼이 가려지지 않게 */
 body.drawer-open .floor-jump{right:404px}
 @media (max-width:900px){
-  body.drawer-open .floor-jump{display:none}
+  /* 학년 목록·단원 카드가 화면을 덮어도 한 층 위/아래는 손 닿는 곳에 남긴다 */
+  body.drawer-open .floor-jump{
+    display:flex;left:auto;right:8px;top:auto;bottom:calc(var(--bar-h,64px) + 12px);
+    transform:none;flex-direction:row;align-items:center;gap:7px;width:auto;
+  }
+  body.drawer-open .floor-jump .fj-panel{display:none}
+  body.drawer-open .floor-jump .fj-step{width:46px;height:46px;border-radius:50%;padding:0}
+  body.drawer-open .floor-jump .fj-step b{display:none}
+  body.drawer-open .floor-jump .fj-step i{font-size:17px}
 }
 
 /* 범례 */
@@ -2506,12 +2514,12 @@ body:not(.in-city) .isl-card .ic-top em{display:none}
   .lvl-tag{display:none}
   .floor-jump{
     right:5px;left:auto;top:46%;bottom:auto;transform:translateY(-50%);
-    flex-direction:column;align-items:stretch;gap:5px;width:86px;overflow:visible;
+    flex-direction:column;align-items:stretch;gap:5px;width:78px;overflow:visible;
   }
   .floor-jump .fj-panel{padding:4px;gap:2px;border-radius:14px}
   .floor-jump .fj{min-width:0;width:100%;padding:4px 6px 5px;border-radius:9px}
   .floor-jump .fj b{font-size:9.5px}
-  .floor-jump .fj em{font-size:7px}
+  .floor-jump .fj em{display:none}
   .floor-jump .fj i{font-size:7px}
   .floor-jump .fj-step{height:32px;border-radius:11px}
   .floor-jump .fj-step i{font-size:13px}
@@ -7536,7 +7544,7 @@ const GNS = (function () {
     return pts;
   }
 
-  function cityPitch() { return window.innerWidth < 900 ? 0.60 : 0.48; }
+  function cityPitch() { return window.innerWidth < 900 ? 0.74 : 0.48; }
   function cityYaw(c) { return c && c.viewYaw != null ? c.viewYaw : 0.05; }
   function cityBox(c) {
     return new THREE.Box3(
@@ -7556,13 +7564,15 @@ const GNS = (function () {
       var ang = a * Math.PI / 6;
       pts.push(new THREE.Vector3(c.px + Math.cos(ang) * c.R, c.py + 0.8, c.pz + Math.sin(ang) * c.R));
     }
-    pts.push(new THREE.Vector3(c.px, c.py + 15.5, c.pz));
-    pts.push(new THREE.Vector3(c.px, c.py - c.R * 0.42, c.pz));
+    var portrait = window.innerWidth < window.innerHeight * 0.85;
+    pts.push(new THREE.Vector3(c.px, c.py + (portrait ? 11 : 15.5), c.pz));
+    pts.push(new THREE.Vector3(c.px, c.py - c.R * (portrait ? 0.14 : 0.42), c.pz));
     return pts;
   }
   function frameCity(c, dur, pad) {
     /* 한 층 확대 — 섬 하나가 화면을 꽉 채우도록 테두리 가까이 당겨 앉힌다 */
-    framePoints(cityPoints(c), cityYaw(c), cityPitch(), pad || 0.78, dur);
+    var portrait = window.innerWidth < window.innerHeight * 0.85;
+    framePoints(cityPoints(c), cityYaw(c), cityPitch(), pad || (portrait ? 0.72 : 0.78), dur);
   }
   function boardBox() { var c = CITY[state.tier]; return c ? cityBox(c) : regionBox(); }
   function frameAll(dur) {
