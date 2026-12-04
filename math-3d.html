@@ -7775,37 +7775,41 @@ const GNS = (function () {
       /* 수직 빛기둥 — 위로 갈수록 넓게 퍼지는 반투명 광주 */
       var beamMat = new THREE.MeshBasicMaterial({
         color: col, transparent: true, opacity: role === 'sel' ? 0.38 : 0.28,
-        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false
+        blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, side: THREE.DoubleSide, fog: false
       });
       var beam = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 0.80, h, 20, 1, true), beamMat);
       beam.position.set(spot.x, spot.base + h / 2, spot.z);
+      beam.renderOrder = 7;
       FOCUS.root.add(beam);
 
       /* 기둥 심지 — 또렷한 네온 코어 */
       var coreMat = new THREE.MeshBasicMaterial({
         color: col, transparent: true, opacity: 0.88,
-        blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+        blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, fog: false
       });
       var core = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.40, h, 12, 1, true), coreMat);
       core.position.copy(beam.position);
+      core.renderOrder = 8;
       FOCUS.root.add(core);
 
       /* 바닥 빛무리 */
       var glow = new THREE.Sprite(new THREE.SpriteMaterial({
         map: GLOW, color: col, transparent: true, opacity: 0.92,
-        blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+        blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, fog: false
       }));
       glow.scale.setScalar(role === 'sel' ? 16 : 12);
       glow.position.set(spot.x, spot.base + 0.8, spot.z);
+      glow.renderOrder = 8;
       FOCUS.root.add(glow);
 
       /* 꼭대기 표지 — 빛기둥이 타워 머리에서 시작한다 */
       var capGlow = new THREE.Sprite(new THREE.SpriteMaterial({
         map: GLOW, color: col, transparent: true, opacity: 0.85,
-        blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+        blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, fog: false
       }));
       capGlow.scale.setScalar(role === 'sel' ? 6.4 : 4.6);
       capGlow.position.set(spot.x, spot.top + 0.5, spot.z);
+      capGlow.renderOrder = 8;
       FOCUS.root.add(capGlow);
 
       /* 바닥 펄스 링 두 겹 — 바깥으로 퍼지며 사라진다 */
@@ -7813,11 +7817,12 @@ const GNS = (function () {
       [{ r: 3.4, w: 0.15, op: 0.80 }, { r: 5.8, w: 0.09, op: 0.50 }].forEach(function (rd, ri) {
         var rm = new THREE.MeshBasicMaterial({
           color: col, transparent: true, opacity: rd.op,
-          blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+          blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, fog: false
         });
         var ring = new THREE.Mesh(new THREE.TorusGeometry(rd.r, rd.w, 6, 64), rm);
         ring.rotation.x = -Math.PI / 2;
         ring.position.set(spot.x, spot.base + 0.18 + ri * 0.02, spot.z);
+        ring.renderOrder = 6;
         FOCUS.root.add(ring);
         rings.push({ mesh: ring, baseR: rd.r, op: rd.op, off: ri * 0.5 });
       });
@@ -7853,26 +7858,30 @@ const GNS = (function () {
 
       var tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, 0.88, 12, false),
         new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.95,
-          blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+          blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, fog: false }));
+      tube.renderOrder = 9;
       FOCUS.root.add(tube);
       var halo = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, 2.2, 12, false),
         new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.12,
-          blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+          blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, fog: false }));
+      halo.renderOrder = 9;
       FOCUS.root.add(halo);
 
       var tan = curve.getTangent(1).normalize();
       var head = new THREE.Mesh(new THREE.ConeGeometry(1.15, 3.0, 12),
         new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.95,
-          blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+          blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, fog: false }));
       head.position.copy(B).addScaledVector(tan, -1.4);
       head.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tan);
+      head.renderOrder = 10;
       FOCUS.root.add(head);
 
       var pulse = new THREE.Sprite(new THREE.SpriteMaterial({
         map: GLOW, color: col, transparent: true, opacity: 0.95,
-        blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+        blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, fog: false
       }));
       pulse.scale.setScalar(3.6);
+      pulse.renderOrder = 10;
       FOCUS.root.add(pulse);
 
       FOCUS.arcs.push({ curve: curve, tube: tube, halo: halo, head: head, pulse: pulse,
