@@ -1121,6 +1121,13 @@ function load(){
     S.sent = d.sent || {};
     if(!PETS[S.active]) S.active = 'fox';
     if(!THEMES[S.theme]) S.theme = 'temple';
+  } else {
+    /* 이 학생의 방이 처음이면 — 시범용 기본값(경험치·호감도·가구)이 아니라 깨끗한 방에서 시작 */
+    Object.keys(S.pets).forEach(k => { S.pets[k] = { xp: 0, love: 40, acc: [] }; });
+    Object.keys(S.own).forEach(k => { S.own[k] = false; S.on[k] = false; });
+    Object.keys(S.closet).forEach(k => { S.closet[k] = false; });
+    S.sent = {}; S.inbox = [];
+    S.active = 'fox';
   }
   /* 코인은 학생 지갑이 유일한 기준 — 판·디펜스·상점과 같은 잔고 */
   const sh = gnsRead();
