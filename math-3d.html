@@ -7112,7 +7112,7 @@ const GNS = (function () {
       var fOn = !!focusCities && !!focusCities[id];
       /* 도시로 들어가면 그 섬만 — 연결 보기면 이어진 층들의 섬까지 남긴다 */
       if (c.group) c.group.visible = (viewMode === 'region') || c.active || fOn;
-      c.regLabelObj.visible = !!c.active;
+      c.regLabelObj.visible = !!c.active && !state.linkFocus;
       if (c.miniObj) c.miniObj.visible = (viewMode === 'region') || c.active;
       c.regLabelEl.classList.toggle('dim', viewMode === 'city' && !c.active);
       c.gates.forEach(function (g) { g.cardObj.visible = viewMode === 'city' && c.active && g.labelShown && state.withLinks && !state.linkFocus; });
@@ -7851,20 +7851,20 @@ const GNS = (function () {
       var curve = new THREE.QuadraticBezierCurve3(A, ctrl, B);
       var col = new THREE.Color(FOCUS_COLORS[o.role]);
 
-      var tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, 0.46, 8, false),
-        new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.92,
+      var tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, 0.72, 10, false),
+        new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.95,
           blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
       FOCUS.root.add(tube);
-      var halo = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, 1.25, 8, false),
-        new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.10,
+      var halo = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, 1.85, 10, false),
+        new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.12,
           blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
       FOCUS.root.add(halo);
 
       var tan = curve.getTangent(1).normalize();
-      var head = new THREE.Mesh(new THREE.ConeGeometry(0.82, 2.2, 10),
+      var head = new THREE.Mesh(new THREE.ConeGeometry(1.15, 3.0, 12),
         new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.95,
           blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-      head.position.copy(B).addScaledVector(tan, -1.0);
+      head.position.copy(B).addScaledVector(tan, -1.4);
       head.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tan);
       FOCUS.root.add(head);
 
@@ -7935,7 +7935,7 @@ const GNS = (function () {
     });
     if (box.isEmpty()) return;
     var portrait = window.innerWidth < window.innerHeight * 0.85;
-    frameBox(box, HOME_VIEW.yaw, portrait ? 0.44 : 0.33, 1.03, dur == null ? 1150 : dur);
+    frameBox(box, HOME_VIEW.yaw, portrait ? 0.44 : 0.33, 0.98, dur == null ? 1150 : dur);
   }
 
   function enterFocus(id, opts) {
@@ -10705,6 +10705,30 @@ const GNS = (function () {
       }
     }
 
+    /* 연결 보기 — 단원 위 라벨끼리 겹치면 위로 밀어 쌓는다 (화면 좌표 기준, 90ms마다) */
+    if (state.linkFocus && FOCUS.labels.length) {
+      var placedR = [];
+      FOCUS.labels.forEach(function (L) {
+        var r = L.el.getBoundingClientRect();
+        if (r.width < 2) { if (L._shift) { L._shift = 0; L.el.style.marginTop = ''; } return; }
+        var cur = L._shift || 0;
+        var top = r.top + cur, bottom = r.bottom + cur, shift = 0, guard = 0, hit = null;
+        do {
+          hit = null;
+          for (var p = 0; p < placedR.length; p++) {
+            var P = placedR[p];
+            if (r.left < P.right - 2 && P.left < r.right - 2 && top < P.bottom + 3 && P.top - 3 < bottom) { hit = P; break; }
+          }
+          if (!hit) break;
+          shift += (bottom - hit.top) + 5;
+          top = r.top + cur - shift;
+          bottom = top + r.height;
+        } while (++guard < 10);
+        if (Math.abs(shift - cur) > 0.5) { L._shift = shift; L.el.style.marginTop = shift ? (-shift) + 'px' : ''; }
+        placedR.push({ left: r.left, right: r.right, top: top, bottom: bottom });
+      });
+    }
+
     /* 2) 섬 이름 — 리전 전체, 도시에서는 지금 섬만 크게 */
     for (var m = 0; m < TIERS.length; m++) {
       var c = CITY[TIERS[m].id];
@@ -10724,7 +10748,7 @@ const GNS = (function () {
       /* 도시 안이거나, 그 섬을 가리키거나 마우스를 올렸을 때만 큰 카드 */
       var showCard = !!c.active;
       el.style.opacity = c.active ? '1' : '.92';
-      c.regLabelObj.visible = showCard && !far && !tiny;
+      c.regLabelObj.visible = showCard && !far && !tiny && !state.linkFocus;
       if (c.miniObj) {
         c.miniObj.visible = !showCard && !far && viewMode === 'region';
         var mf = Math.max(9.5, Math.min(14, 0.30 * kc));
