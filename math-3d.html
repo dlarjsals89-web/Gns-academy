@@ -5630,8 +5630,8 @@ const GNS = (function () {
      층 사이는 나선형 금빛 계단과 단원 연결선이 수직으로 잇는다.
      ================================================================ */
   var HOLO = {
-    floorGap: 26,        /* 한 층(학년 섬) 사이 높이 */
-    apexGap: 42,         /* 심화 섬 위 정상 신전까지 */
+    floorGap: 24,        /* 한 층(학년 섬) 사이 높이 — 층층이 겹쳐 보이는 밀도 */
+    apexGap: 38,         /* 심화 섬 위 정상 신전까지 */
     levels: [
       { id: 'elem', name: '초등', floors: '1~3F', rank: '루키',   tiers: ['e4', 'e5', 'e6'],                   label: '초등 START 시티' },
       { id: 'mid',  name: '중등', floors: '4~6F', rank: '챌린저', tiers: ['m1', 'm2', 'm3'],                   label: '중등 시티' },
@@ -5641,8 +5641,8 @@ const GNS = (function () {
 
   /* 섬 반지름 — 단원 수만큼 넓어진다. 한 층을 확대하면 그 섬 하나가 화면을 꽉 채우는 대도시 크기. */
   var R_OF = {};
-  TIERS.forEach(function (t) { R_OF[t.id] = 17.5 + Math.min(9.0, byTier[t.id].length * 0.78); });
-  R_OF.adv = 11.5;
+  TIERS.forEach(function (t) { R_OF[t.id] = 22.0 + Math.min(8.0, byTier[t.id].length * 0.62); });
+  R_OF.adv = 13.0;
 
   /* 수직 1열 — 열두 학년 섬의 중심을 모두 같은 x·z(0,0)에 맞춰 똑바로 쌓는다 */
   var HOLO_YAW = 0.62;
@@ -5848,9 +5848,10 @@ const GNS = (function () {
     g.add(top);
     c.mats.side = sideMat; c.mats.top = topMatL;
     var rockMat = tlmat('rock');
-    var under = new THREE.Mesh(new THREE.ConeGeometry(R * 0.9, R * 0.34, 30, 1, true), rockMat);
+    var underD = Math.min(6.6, R * 0.26);
+    var under = new THREE.Mesh(new THREE.ConeGeometry(R * 0.9, underD, 30, 1, true), rockMat);
     under.rotation.x = Math.PI;
-    under.position.y = -R * 0.17 - 0.75;
+    under.position.y = -underD / 2 - 0.6;
     g.add(under);
 
     for (var k = 0; k < 3; k++) {
@@ -5954,7 +5955,7 @@ const GNS = (function () {
     var holoRnd = rngFrom(seedOf('holo-city-' + c.id));
     var cityItems = [];
     c.sectors.forEach(function (s) {
-      var per = Math.max(18, Math.round(18 + s.width * 6.6));
+      var per = Math.max(22, Math.round(22 + s.width * 7.6));
       for (var fk = 0; fk < per; fk++) {
         var band = fk % 3;
         var rad = band === 0 ? R * (0.72 + holoRnd() * 0.14)
@@ -7300,7 +7301,7 @@ const GNS = (function () {
      ================================================================ */
   var camTween = null;
   var easeIO = function (t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
-  var HOME_VIEW = { yaw: HOLO_YAW, pitch: 0.30 };   /* 수직 홀로그램 탑을 정면-살짝 위에서 본다 */
+  var HOME_VIEW = { yaw: HOLO_YAW, pitch: 0.34 };   /* 수직 홀로그램 탑을 정면-살짝 위에서 본다 */
 
   /* ── 층 이동 — ↑ 한 층 위 / APEX · 7~11F · 4~6F · 1~3F · 전체 / ↓ 한 층 아래 ── */
   var FLOOR_TARGETS = {
@@ -7530,7 +7531,7 @@ const GNS = (function () {
       var aang = aa * Math.PI / 4;
       pts.push(new THREE.Vector3(A.x + Math.cos(aang) * A.R, A.y + 0.6, A.z + Math.sin(aang) * A.R));
     }
-    pts.push(new THREE.Vector3(A.x, A.y + 34, A.z));
+    pts.push(new THREE.Vector3(A.x, A.y + 52, A.z));
     return pts;
   }
 
