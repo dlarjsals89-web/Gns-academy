@@ -143,6 +143,8 @@ img,svg{max-width:100%}
 .rail-btn .rail-art{position:absolute;inset:2px;border-radius:10px;overflow:hidden;display:block;
   background:radial-gradient(circle at 50% 36%,#FFFDF8,#EFE4D2 80%)}
 .rail-btn .rail-art .pet-art{width:100%;height:100%}
+.rail-btn .rail-art .pet-art.noimg .pet-fb{font-size:19px}
+.rail-btn .rail-art .pet-art.noimg .pet-fb{opacity:.92}
 .rail-btn .rt{
   position:absolute;right:-3px;bottom:-3px;min-width:15px;height:15px;padding:0 3px;border-radius:99px;
   background:linear-gradient(180deg,#4A3B56,#2A2034);color:#FFE0A2;font-family:var(--mono);font-size:7px;font-weight:900;
@@ -494,6 +496,7 @@ img,svg{max-width:100%}
 .dog-card .dog-face{position:relative;display:block;width:100%;aspect-ratio:1;border-radius:9px;overflow:hidden;
   background:radial-gradient(circle at 50% 36%,#FFFDF8,#EFE4D2 82%)}
 .dog-card .dog-face .pet-art{position:absolute;inset:0}
+.dog-card .dog-face .pet-art.noimg .pet-fb{font-size:26px;opacity:.9}
 .dog-card b{font-size:9.5px;font-weight:900;color:#3A2A1A;letter-spacing:-.03em}
 .dog-card small{font-family:var(--mono);font-size:6.5px;font-weight:800;color:#8A6A45}
 .dog-card em{position:absolute;left:3px;top:3px;font-style:normal;font-size:6px;font-weight:900;color:#6B4A15;
@@ -513,6 +516,7 @@ img,svg{max-width:100%}
   background:rgba(255,255,255,.05);border:1px solid rgba(255,225,170,.18)}
 .dog-step .ds-img{position:relative;display:block;width:100%;aspect-ratio:1}
 .dog-step .ds-img .pet-art{position:absolute;inset:0}
+.dog-step .ds-img .pet-art.noimg .pet-fb{font-size:12px;opacity:.85}
 .dog-step .ds-lv{position:absolute;left:2px;top:2px;font-family:var(--mono);font-size:5.5px;font-weight:900;color:#FFF3D8;
   background:rgba(20,12,28,.72);border-radius:99px;padding:0 3px;line-height:9px}
 .dog-step .ds-nm{position:absolute;left:0;right:0;bottom:1px;text-align:center;font-size:5.5px;font-weight:900;color:#CBB48C;line-height:1.2}
@@ -2160,6 +2164,11 @@ function openSheet(tab){
   renderSheet();
   $('#furniture').classList.toggle('deco', decoTab === 'items');
   if(decoTab === 'items') $$('#furniture .furn').forEach(f => f.classList.toggle('ghost', !S.own[f.dataset.item]));
+  if(decoTab === 'dog' && dogSel) scrollDogDetail();
+}
+function scrollDogDetail(){
+  const d = document.querySelector('.dog-detail');
+  if(d && d.scrollIntoView) setTimeout(() => { try{ d.scrollIntoView({block:'nearest', behavior:'smooth'}); }catch(e){ d.scrollIntoView(); } }, 40);
 }
 function closeSheet(){
   $('#sheet').classList.remove('on');
@@ -2511,7 +2520,7 @@ function init(){
   });
   $('#sheetBody').addEventListener('click', e => {
     const dog = e.target.closest('[data-dog]');
-    if(dog){ dogSel = dog.dataset.dog; renderSheet(); return; }
+    if(dog){ dogSel = dog.dataset.dog; renderSheet(); scrollDogDetail(); return; }
     const step = e.target.closest('[data-dog-step]');
     if(step){
       const parts = step.dataset.dogStep.split(':');
