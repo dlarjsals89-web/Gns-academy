@@ -2243,7 +2243,7 @@ header.topbar{
 @media (max-width:900px){
   body.link-focus .drawer.detail.show{
     top:auto;left:8px;right:8px;width:auto;max-width:none;
-    height:min(52vh,430px);
+    height:min(46vh,390px);
     bottom:calc(var(--bar-actual,var(--bar-h)) + 6px);
     border-radius:18px 18px 0 0;
     box-shadow:0 -18px 50px rgba(0,0,0,.45);
@@ -7910,6 +7910,7 @@ const GNS = (function () {
     /* 플로팅 라벨 — `⬅ 선수 · 4F 일차방정식` / `🎯 선택 · 5F 일차함수` / `➡ 후속 · 6F 이차함수`
        같은 층에 여럿이면 높이를 계단처럼 엇갈려 겹치지 않게 한다 (역할별 최대 3개) */
     var slot = { pre: 0, post: 0 };
+    var mobLift = window.innerWidth <= 900 ? 4.5 : 0;   /* 폰은 좁은 3D 자리 위로 라벨을 조금 더 띄운다 */
     order.forEach(function (o) {
       if (o.role !== 'sel') {
         if (slot[o.role] >= 3) return;
@@ -7919,7 +7920,7 @@ const GNS = (function () {
       el.className = 'focus-tag ' + o.role;
       el.innerHTML = '<b>' + focusRoleText(o.role) + '</b><em>' + esc(CITY[u.city].floor) + '</em><span>' + esc(u.name) + '</span>';
       var obj = new THREE.CSS2DObject(el);
-      var lift = o.role === 'sel' ? 7.0 : (5.0 + slot[o.role] * 3.1);
+      var lift = (o.role === 'sel' ? 7.0 : (5.0 + slot[o.role] * 3.1)) + mobLift;
       var anchorY = Math.max(spot.top, spot.base + 5.2) + lift;
       obj.position.set(spot.x, anchorY, spot.z);
       FOCUS.root.add(obj);
