@@ -2684,7 +2684,7 @@ function banner(title, sub){
 function starOf(u){ return Math.max(1, Math.min(5, ((u && u.h && u.h.star) | 0) || 1)); }
 function fxPt(el, fy){
   const a = arenaEl.getBoundingClientRect();
-  if(!el) return {x: a.width / 2, y: a.height / 2};
+  if(!el || typeof el.getBoundingClientRect !== 'function') return {x: a.width / 2, y: a.height / 2};
   const r = el.getBoundingClientRect();
   return {x: (r.left + r.width / 2) - a.left, y: (r.top + r.height * (fy == null ? .55 : fy)) - a.top};
 }
@@ -2935,6 +2935,7 @@ const VFX = (function(){
   /* ---------------- 방어/반격 방어막 ---------------- */
   function guard(el, attr){
     if(!fit()) return;
+    if(!el || typeof el.getBoundingClientRect !== 'function') return;
     const p = fxPt(el, .5), P = pal(attr || 'light');
     glow({x:p.x, y:p.y, r:46, col:'rgba(150,240,255,.34)', life:.42});
     ring(p.x, p.y, '#9EECFF', 8, 54, 2.8, .5);
@@ -3378,7 +3379,7 @@ function maybeCounter(u, src){
   if(ch <= 0 || Math.random() >= ch) return false;
   const hit = rollHit(u, src, .55, 0);
   hit.tag = '반격';
-  VFX.guard(u, u.h.attr);
+  VFX.guard(u.el, u.h.attr);
   popup(u, 'COUNTER!', 'counter', '반격');
   impact(u, src, hit, '반격', false, true, 'counter');
   if(B) B.stats.counter = (B.stats.counter || 0) + 1;
@@ -3608,7 +3609,7 @@ function applySkill(u, s, isUlt){
     friends.forEach(t => {
       addBuff(t, 'counter', s.counter || .55, s.turns || 2);
       if(s.team && s.team.atk) addBuff(t, 'atk', s.team.atk, s.turns || 2);
-      VFX.guard(t, t.h.attr);
+      VFX.guard(t.el, t.h.attr);
       updateUnit(t);
     });
     popup(u, 'COUNTER!', 'counter', '반격 태세');
@@ -3632,7 +3633,7 @@ function applySkill(u, s, isUlt){
       t.shieldTurns = 2;
       addBuff(t, 'reduce', s.reduce, s.turns || 1);
       addBuff(t, 'counter', .3, s.turns || 1);   /* 수호 태세 — 반격 확률 +30% */
-      VFX.guard(t, t.h.attr);
+      VFX.guard(t.el, t.h.attr);
       updateUnit(t);
     });
     const t = first;
@@ -3647,7 +3648,7 @@ function applySkill(u, s, isUlt){
       const amt = Math.round(t.st.maxHp * (s.heal + (u.st.heal || 0)) + u.st.atk * (s.mult || 0));
       const got = heal(t, amt);
       if(s.regen) addBuff(t, 'regen', s.regen, s.turns || 2);
-      VFX.guard(t, 'light');
+      VFX.guard(t.el, 'light');
       if(got > 0) popup(t, '+' + got.toLocaleString(), 'heal', '회복');
     });
     const t = first;
@@ -3664,7 +3665,7 @@ function applySkill(u, s, isUlt){
         const got = heal(t, Math.round(t.st.maxHp * s.healAll));
         if(got > 0) popup(t, '+' + got, 'heal', '');
       }
-      VFX.guard(t, t.h.attr);
+      VFX.guard(t.el, t.h.attr);
       updateUnit(t);
     });
     const t = first;
