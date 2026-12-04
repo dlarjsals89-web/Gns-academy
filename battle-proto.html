@@ -2105,7 +2105,8 @@ function renderBattle(){
     u.cap = capsEl.querySelector('[data-cap="' + u.idx + '"]');
   });
   updateAll();
-  $('#roundNo').textContent = B.wave;
+  const rn = $('#roundNo');
+  if(rn){ rn.textContent = B.wave; if(rn.parentElement) rn.parentElement.innerHTML = 'ROUND <b id="roundNo">' + B.wave + '</b>/' + B.maxWave; }
   $('#turnNo').textContent = Math.max(1, B.turn);
   $('#bagNo').textContent = '0';
   $('#waveTag').innerHTML = `<b>${B.foeLabel}</b>WAVE ${B.wave} / ${B.maxWave}`;
@@ -2780,7 +2781,7 @@ async function manualAction(kind, heroIdx){
 
 async function enemyTurn(){
   if(!B || B.over) return;
-  setLog('적군 반격 — <s style="color:#C08AB8">무한의 군단</s>');
+  setLog('적군 반격 — <s style="color:#C08AB8">' + (B.foeLabel || '무한의 군단') + '</s>');
   await sleep(240);
   for(const u of B.foe.cards){
     if(!B || B.over) return;
