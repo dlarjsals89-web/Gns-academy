@@ -5354,21 +5354,21 @@ const GNS = (function () {
     c.width = w; c.height = h;
     var ctx = c.getContext('2d');
     var grd = ctx.createLinearGradient(0, 0, w, h);
-    grd.addColorStop(0, '#FFF3CE');
-    grd.addColorStop(0.45, '#FFD772');
-    grd.addColorStop(1, '#F2B842');
+    grd.addColorStop(0, '#FFFBE8');
+    grd.addColorStop(0.42, '#FFE28C');
+    grd.addColorStop(1, '#FFC94D');
     ctx.fillStyle = grd; ctx.fillRect(0, 0, w, h);
-    for (var y = 3; y < h - 3; y += 6) {
-      for (var x = 3; x < w - 3; x += 8) {
+    for (var y = 3; y < h - 3; y += 7) {
+      for (var x = 3; x < w - 3; x += 9) {
         var lit = Math.random();
-        ctx.fillStyle = lit > 0.55 ? 'rgba(255,252,226,.95)'
-                      : (lit > 0.24 ? 'rgba(168,112,20,.55)' : 'rgba(120,78,10,.75)');
+        ctx.fillStyle = lit > 0.62 ? 'rgba(255,255,255,.95)'
+                      : (lit > 0.20 ? 'rgba(255,214,110,.85)' : 'rgba(226,168,50,.85)');
         ctx.fillRect(x, y, 5, 3);
       }
     }
     var t = new THREE.CanvasTexture(c);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(1.6, 2.4);
+    t.repeat.set(1.2, 2.0);
     t.needsUpdate = true;
     return t;
   }
@@ -7038,7 +7038,7 @@ const GNS = (function () {
       var HOLO_CY = new THREE.Color(0x22D3EE), HOLO_EM = new THREE.Color(0x34D399), HOLO_GD = new THREE.Color(0xFFC94D);
       var col;
       if (!showing) col = HOLO_GD.clone();
-      else if (u.kind === 'done') col = HOLO_GD.clone();
+      else if (u.kind === 'done') col = HOLO_GD.clone().lerp(whiteC(), 0.16);
       else if (u.kind === 'now') col = HOLO_EM.clone();
       else if (u.kind === 'build') col = HOLO_EM.clone().lerp(HOLO_CY, 0.45);
       else col = HOLO_CY.clone();
