@@ -7344,6 +7344,8 @@ const GNS = (function () {
     if (state.tier !== 'all' && TIER[state.tier]) {
       var ix = TIER[state.tier].index;
       band = ix <= 2 ? 'elem' : (ix <= 5 ? 'mid' : 'high');
+    } else if (state.bandFocus && FLOOR_TARGETS[state.bandFocus]) {
+      band = state.bandFocus;      /* 반(層) 단위로 보고 있을 때 그 버튼을 켜 둔다 */
     }
     [].forEach.call(rail.querySelectorAll('[data-jump]'), function (b) {
       b.classList.toggle('on', b.getAttribute('data-jump') === band);
@@ -7353,15 +7355,23 @@ const GNS = (function () {
     var t = FLOOR_TARGETS[id];
     if (!t) return;
     if (state.tier !== 'all') setTier('all', { keepCamera: true, dur: 0 });
+    state.bandFocus = id;
     frameBox(bandBox(t.ids), HOME_VIEW.yaw, HOME_VIEW.pitch + 0.02, 1.04, 1150);
     syncFloorJump();
     toast('🏙 ' + t.name + ' 으로 이동');
   }
   /* ↑ / ↓ — 한 층(한 학년)씩. 확대해 들어와 있으면 그 다음 학년 도시로 이어서 들어간다. */
   function stepFloor(dir) {
-    var cur = state.tier !== 'all'
-      ? FLOOR_SEQ.indexOf(state.tier)
-      : (state.floorIx == null ? (dir > 0 ? FLOOR_SEQ.length : -1) : state.floorIx);
+    var cur;
+    if (state.tier !== 'all') {
+      cur = FLOOR_SEQ.indexOf(state.tier);
+    } else if (state.bandFocus && FLOOR_TARGETS[state.bandFocus] && FLOOR_TARGETS[state.bandFocus].ids.length) {
+      /* 반(層)을 보고 있으면 그 반의 맨 위/아래 층에서 한 층 더 */
+      var ids = FLOOR_TARGETS[state.bandFocus].ids;
+      cur = FLOOR_SEQ.indexOf(dir > 0 ? ids[ids.length - 1] : ids[0]);
+    } else {
+      cur = state.floorIx == null ? (dir > 0 ? FLOOR_SEQ.length : -1) : state.floorIx;
+    }
     var next = cur + dir;
     if (next < 0) { toast('🌱 1F 초4 — 여기가 START 입니다'); next = 0; }
     if (next >= FLOOR_SEQ.length) {
@@ -7699,6 +7709,7 @@ const GNS = (function () {
     state.prereqOpen = false;
     state.tier = id;
     if (id === 'all') state.floorIx = null;
+    if (id !== 'all') state.bandFocus = null;
     else if (FLOOR_SEQ.indexOf(id) >= 0) state.floorIx = FLOOR_SEQ.indexOf(id);
     state.chain = null; state.selected = null; state.story = null; state.storySet = null;
     state.step = 0; state.presenting = false; state.gateFocus = null;
@@ -8481,7 +8492,7 @@ const GNS = (function () {
     [].forEach.call(rail.querySelectorAll('[data-jump]'), function (b) {
       b.addEventListener('click', function () {
         var j = b.getAttribute('data-jump');
-        if (j === 'all') { state.floorIx = null; setTier('all'); return; }
+        if (j === 'all') { state.floorIx = null; state.bandFocus = null; setTier('all'); return; }
         jumpToLevel(j);
       });
     });
