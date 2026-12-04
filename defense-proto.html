@@ -33,6 +33,8 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
   background:linear-gradient(180deg,rgba(26,38,66,.95),rgba(12,18,36,.95));border:1px solid var(--line);
   font-size:9px}
 .pill b{color:var(--gold);font-size:13px;font-weight:900;font-variant-numeric:tabular-nums}
+.pill.rp{background:linear-gradient(180deg,rgba(24,46,34,.96),rgba(10,22,16,.96));border-color:rgba(120,220,150,.34)}
+.pill.rp b{color:#A8E86B}
 .iconbtn{width:27px;height:27px;border-radius:9px;background:rgba(20,30,54,.9);border:1px solid var(--line);
   color:var(--txt);font-size:11px;font-weight:900;display:grid;place-items:center;flex:0 0 auto}
 .iconbtn:active{transform:translateY(1px)}
@@ -469,7 +471,7 @@ body.solo .partner{display:none}
     </div>
     <div class="spacer"></div>
     <div class="pill petp" id="hudPet" title="활성 펫 버프"><span>🦊</span><b>Lv.1</b></div>
-    <div class="pill"><span>🪙</span><b id="coinTx">120</b></div>
+    <div class="pill rp" title="🔬 연구력 — 이 판 안에서만 쓰는 화폐"><span>🔬</span><b id="rpTx">150</b></div>
     <div class="pill"><span>💎</span><b id="gemTx">3</b></div>
     <button class="iconbtn" id="btnReset" title="처음부터" aria-label="다시 시작">↻</button>
   </header>
@@ -533,11 +535,11 @@ body.solo .partner{display:none}
         <button class="sq" id="btnBond">🔗<span>인연</span></button>
       </div>
       <div class="badges" id="badges"></div>
-      <button class="summon-big" id="btnSummon">🎲 소환<span class="cost">🪙 15</span></button>
+      <button class="summon-big" id="btnSummon">🎲 소환<span class="cost">🔬 15</span></button>
     </div>
     <div class="ctrl-sub">
       <button class="sm" id="btnLucky">🎰 행운 도박 <span class="cc">💎1</span></button>
-      <button class="sm" id="btnBonus">📝 시험 +100</button>
+      <button class="sm" id="btnBonus">📝 시험 +100🔬</button>
       <button class="sm myth" id="btnMyth">⚡ 신화 조합</button>
     </div>
   </section>
@@ -1263,14 +1265,8 @@ function drawPops(){
 /* ---------------- 활성 펫 패시브 · 공유 코인 (pet-proto 연동) ---------------- */
 gnsSeedFromPet();
 const PET = petBuff();
-let coinMirror = null;
-function pushCoins(){
-  if(coinMirror === S.coins) return;
-  coinMirror = S.coins;
-  const sh = gnsRead();
-  if(sh.coins !== S.coins){ sh.coins = S.coins; gnsWrite(sh); }
-  paintNav();
-}
+/* 공유 지갑(🪙 공부 코인)은 입장료로만 쓴다 — 판 안 화폐(🔬 연구력)와 섞지 않는다 */
+function paintWallet(){ paintNav(); }
 function paintPet(){
   gnsSeedFromPet();
   const pill = document.getElementById('hudPet');
@@ -1295,10 +1291,10 @@ const RG = {gauss:1.55, euler:1.95, fermat:1.40, riemann:2.35, pythagoras:1.70, 
   descartes:1.85, archimedes:2.10, newton:1.60, pascal:1.95, einstein:2.55, ada:2.25};
 
 const MTYPE = {
-  slime : {hp:900,  spd:42, sz:.38, coin:4,  name:'오답 슬라임'},
-  cube  : {hp:1400, spd:48, sz:.40, coin:5,  name:'기하 큐브'},
-  golem : {hp:2400, spd:30, sz:.48, coin:8,  name:'방정식 골렘'},
-  dragon: {hp:20000,spd:22, sz:.64, coin:70, name:'미적분 드래곤'}
+  slime : {hp:900,  spd:42, sz:.38, rp:4,  name:'오답 슬라임'},
+  cube  : {hp:1400, spd:48, sz:.40, rp:5,  name:'기하 큐브'},
+  golem : {hp:2400, spd:30, sz:.48, rp:8,  name:'방정식 골렘'},
+  dragon: {hp:20000,spd:22, sz:.64, rp:70, name:'미적분 드래곤'}
 };
 let PARTNER = [{id:'fermat',tier:'epic'},{id:'archimedes',tier:'rare'},{id:'pascal',tier:'epic'}];
 /* 협동 파트너(봇)도 내가 해금한 위인 중에서 3명을 데려간다 */
@@ -1312,22 +1308,22 @@ function buildPartner(){
 
 const S = {
   phase:'wave', wave:0, timeLeft:0, waveTotal:1, gapLeft:0, pending:0, spawnT:0, interval:.9,
-  leaked:0, leakedMe:0, leakedPartner:0, coins:120, gems:3, speed:1, bonusUsed:false, running:true, boss:false,
+  leaked:0, leakedMe:0, leakedPartner:0, rp:150, gems:3, speed:1, bonusUsed:false, running:true, boss:false,
   board:new Array(N).fill(null), monsters:[], shots:[], parts:[], pops:[],
   sel:[], rangeIdx:null, uid:0, kills:0, dmg:{}, heroInfo:{}, partnerDmg:0,
   paused:true, mode:'coop', exitMode:'shared', spawnSeq:0, wavesCleared:0
 };
 const MAX_LEAK_SPLIT = 25;
-/* 입장료 — 한 판 시작할 때 공부 코인을 쓴다 (중독 방지) */
-const ENTRY_COST = {solo:30, coop:30};
+/* 입장료 — 한 판 시작할 때 공부 코인(🪙)을 쓴다 (중독 방지).
+   코인 가치를 정하면 이 두 값만 바꾸면 된다 (world.html 런처 카드 안내도 함께 맞출 것). */
+const ENTRY_COST = {solo:150, coop:150};
+/* 판 안 화폐 — 🔬 연구력. 공유 지갑(🪙)과 완전히 분리된, 이 판에서만 쓰는 값 */
+const RP_START = 150;        /* 판 시작 연구력 */
+const SUMMON_COST = 15;      /* 소환 1회 비용 */
+const RP_BONUS = 100;        /* 시험 보너스 1회 */
 const COOP = {on:true, exit:'shared', partnerName:'민수'};
-/* 공유 지갑 — 있으면 그대로 이어 쓰고, 없으면 지금 코인을 첫 잔고로 올린다 */
-(function shareCoins(){
-  gnsSeedFromPet();
-  if(gnsExists()){ S.coins = gnsRead().coins; }
-  else { const sh = gnsRead(); sh.coins = S.coins; gnsWrite(sh); }
-  coinMirror = S.coins;
-})();
+/* 공유 지갑은 건드리지 않는다 — 연구력은 판 안에서만 쓰고 사라진다 */
+gnsSeedFromPet();
 
 let view = {W:0,H:0}, cw=56, ch=86, gap=4, boardX=0, boardY=0, gcw=52, gch=82,
     boardW=0, boardH=0, bandX=34, bandY=34, rw=40;
@@ -1839,10 +1835,10 @@ const josa = (name, a, b) => { const c=name.charCodeAt(name.length-1); return ((
 
 function summon(){
   if(!S.running || S.paused) return;
-  if(S.coins<15){ flashBtn('#btnSummon'); toast('코인이 부족해요! 몬스터를 잡아 모아요 🪙'); return; }
+  if(S.rp<SUMMON_COST){ flashBtn('#btnSummon'); toast('🔬 연구력이 부족해요! 몬스터를 잡아 모아요'); return; }
   const i=firstEmpty();
   if(i<0){ flashBtn('#btnSummon'); toast('광장이 가득! <b>겹쳐서 합성</b>해 자리를 비워요'); return; }
-  S.coins-=15;
+  S.rp-=SUMMON_COST;
   const roll=rollTier([['common',.60],['rare',.31],['epic',.09]]);
   const h=makeHero(randHero(), roll.tier);
   S.board[i]=h; S.sel=[]; S.rangeIdx=null;
@@ -1947,10 +1943,10 @@ function cutin(m){
   cutin._t=setTimeout(()=>{ el.classList.remove('on'); el.setAttribute('aria-hidden','true'); }, 1650);
 }
 function bonus(){
-  if(S.bonusUsed){ toast('이번 판 시험 코인 보너스는 이미 받았어요 📝'); return; }
-  S.bonusUsed=true; S.coins+=100;
-  toast('📝 <b>시험 통과 보상 +100 코인!</b> 학원 시험 연동 맛보기');
-  slog('📝 시험 코인 보너스 +100');
+  if(S.bonusUsed){ toast('이번 판 시험 연구력 보너스는 이미 받았어요 📝'); return; }
+  S.bonusUsed=true; S.rp+=RP_BONUS;
+  toast('📝 <b>시험 통과 보상 +' + RP_BONUS + ' 🔬 연구력!</b> 학원 시험 연동 맛보기');
+  slog('📝 시험 연구력 보너스 +' + RP_BONUS + '🔬');
   updateHUD();
 }
 function setSpeed(){
@@ -1985,18 +1981,18 @@ function startWave(){
   if(COOP.on){
     if(boss) partnerSay('보스다! 신화 조합 준비해!');
     else if(S.wave%4===2) partnerSay('같은 수학자를 겹쳐 놓으면 바로 합성돼!');
-    else if(S.wave%4===3) partnerSay('코인 모이면 소환 계속 눌러줘 👍');
+    else if(S.wave%4===3) partnerSay('연구력 모이면 소환 계속 눌러줘 👍');
   }
   updateHUD();
 }
 function endWave(){
   S.phase='gap'; S.gapLeft=3.0;
-  const bonusCoins=20+S.wave*5;
-  S.coins+=bonusCoins;
-  let msg='WAVE '+S.wave+' CLEAR  +'+bonusCoins+' 🪙';
+  const bonusRp=20+S.wave*5;
+  S.rp+=bonusRp;
+  let msg='WAVE '+S.wave+' CLEAR  +'+bonusRp+' 🔬';
   if(S.wave%5===0){ S.gems+=2; msg+='  💎+2'; }
   banner(msg,'#7CF7B8');
-  slog(`✅ WAVE ${S.wave} 클리어 (+${bonusCoins}🪙${S.wave%5===0?' 💎2':''})`, 'sys');
+  slog(`✅ WAVE ${S.wave} 클리어 (+${bonusRp}🔬${S.wave%5===0?' 💎2':''})`, 'sys');
   S.wavesCleared = S.wave;
   const shW = gnsRead();
   if(S.wave > (shW.defenseWave || 0)){ shW.defenseWave = S.wave; gnsWrite(shW); }
@@ -2041,11 +2037,11 @@ function leak(m){
 function killMonster(m){
   m.dead=true;
   const b=MTYPE[m.kind];
-  const gain=b.coin+Math.floor(S.wave/3);
-  S.coins+=gain; S.kills++;
+  const gain=b.rp+Math.floor(S.wave/3);
+  S.rp+=gain; S.kills++;
   spark(m.x,m.y, m.kind==='dragon'?'#FFC24B':'#7CF7B8', m.kind==='dragon'?26:7);
   ring(m.x,m.y, m.kind==='dragon'?'#FFC24B':'#7CF7B8', m.sz*0.7);
-  pop(m.x,m.y-m.sz*0.4,'+'+gain+'🪙','#FFD86B', m.kind==='dragon');
+  pop(m.x,m.y-m.sz*0.4,'+'+gain+'🔬','#A8E86B', m.kind==='dragon');
   if(m.kind==='dragon'){ S.gems+=3; pop(m.x,m.y-m.sz*0.8,'💎 +3','#8FE6FF',true); slog('🐉 보스 드래곤 처치! 💎+3'); }
 }
 function gameOver(){
@@ -2237,8 +2233,8 @@ function flashBtn(sel){
   setTimeout(()=>b.classList.remove('bad'),320);
 }
 function updateHUD(){
-  $('#coinTx').textContent=S.coins;
-  pushCoins();
+  $('#rpTx').textContent=S.rp;
+  paintWallet();
   $('#gemTx').textContent=S.gems;
   $('#waveTx').textContent = S.paused ? '준비' : Math.max(1,S.wave);
   const tt = S.phase==='gap' ? S.gapLeft : Math.max(0,S.timeLeft);
@@ -2279,10 +2275,11 @@ function updateHUD(){
 }
 function updateButtons(){
   const bs=$('#btnSummon');
-  bs.classList.toggle('dim', S.coins<15 || freeCount()===0);
+  const costEl = bs.querySelector('.cost'); if(costEl) costEl.textContent = '🔬 ' + SUMMON_COST;
+  bs.classList.toggle('dim', S.rp<SUMMON_COST || freeCount()===0);
   $('#btnLucky').classList.toggle('dim', S.gems<1 || freeCount()===0);
   $('#btnBonus').classList.toggle('dim', S.bonusUsed);
-  $('#btnBonus').textContent = S.bonusUsed ? '📝 완료' : '📝 시험 +100';
+  $('#btnBonus').textContent = S.bonusUsed ? '📝 완료' : '📝 시험 +' + RP_BONUS + '🔬';
   const bmy=$('#btnMyth'), ready=RECIPE_READY();
   bmy.classList.toggle('ready', !!ready);
   bmy.textContent = ready ? '⚡ 신화 강림!' : '⚡ 신화 조합';
@@ -2504,6 +2501,15 @@ function applyRoom(r){
   PARTNER = r.ids.map(id => ({id, tier:tierOf108(RAW[id].tier)}));
   syncPartnerUI(); paintModeUI();
 }
+function readModeFromUrl(){
+  const m = /[?&]mode=([a-z]+)/i.exec(location.search) || /[#&]mode=([a-z]+)/i.exec(location.hash);
+  if(!m) return false;
+  const v = m[1].toLowerCase();
+  if(v !== 'solo' && v !== 'coop') return false;
+  COOP.on = v === 'coop';
+  if(COOP.on && !COOP.partnerName) COOP.partnerName = '민수';
+  return true;
+}
 function readRoomFromUrl(){
   const m = /[?&]coop=([^&]+)/.exec(location.search) || /[#&]coop=([^&]+)/.exec(location.hash);
   if(!m) return false;
@@ -2517,7 +2523,7 @@ function paintModeUI(){
   const ex=$('#exitRow'); if(ex) ex.classList.toggle('dim', !COOP.on);
   $$('.exitbtn').forEach(b => b.classList.toggle('on', b.dataset.exit === COOP.exit));
   const info=$('#modeInfo');
-  const bal = (G && G.state) ? G.state().coins : S.coins;
+  const bal = (G && G.state) ? G.state().coins : 0;
   const cost = ENTRY_COST[COOP.on ? 'coop' : 'solo'];
   if(info) info.innerHTML = COOP.on
     ? `🤝 <b>${COOP.partnerName}</b>와 2인 협동 · <b>${COOP.exit==='split'?'각자 출구':'공동 출구'}</b><br>파트너 위인 ${PARTNER.map(p=>BY[p.id]?BY[p.id].name:p.id).join(' · ')}`
@@ -2547,8 +2553,7 @@ function beginDefense(){
     paintModeUI();
     return;
   }
-  S.coins = (G && G.state) ? G.state().coins : Math.max(0, S.coins - cost);
-  coinMirror = S.coins;
+  S.rp = RP_START;                 /* 입장료는 공부 코인에서만 — 연구력은 판마다 새로 시작 */
   paintNav(); updateButtons();
   S.paused = false; S.running = true;
   S.exitMode = COOP.on ? COOP.exit : 'shared';
@@ -2572,10 +2577,13 @@ function boot(){
   S.board[9]=makeHero(pool[1] ? pool[1].id : 'newton','common');
   renderBoard();
   renderSide(); renderDps(); updateHUD();
+  /* 런처(world.html)에서 ?mode=solo|coop 로 들어오면 그 모드를 바로 골라 둔다 */
+  const wantMode = readModeFromUrl();
   readRoomFromUrl();
   showModeBox();
+  if(wantMode) toast((COOP.on ? '🤝 협동 디펜스' : '🧍 솔로 디펜스') + ' — 시작 버튼을 누르면 입장합니다');
   slog('🏛️ GNS 수학 신전 광장 — 모드를 고르고, 같은 위인을 겹쳐 합성!','sys');
-  setTimeout(() => slog(`<span>${PET.kind.icon}</span> <b>${PET.kind.name} Lv.${PET.lv}</b> 동행 — 공속 +${pctTx(PET.aspd)} · 데미지 +${pctTx(PET.dmg)} · 🪙 코인 지갑 공유 중`, 'sys'), 260);
+  setTimeout(() => slog(`<span>${PET.kind.icon}</span> <b>${PET.kind.name} Lv.${PET.lv}</b> 동행 — 공속 +${pctTx(PET.aspd)} · 데미지 +${pctTx(PET.dmg)} · 🔬 연구력은 이 판에서만 써요`, 'sys'), 260);
   requestAnimationFrame(loop);
 }
 
@@ -2610,7 +2618,7 @@ $('#btnRoomCode').addEventListener('click', () => {
 window.__def = {
   S, COLS, ROWS, N, MAX_LEAK,
   cells:()=>S.board.map(h=>h?{id:h.id,name:h.name,tier:h.tier,rf:h.rf}:null),
-  snapshot:()=>({wave:S.wave, phase:S.phase, leaked:S.leaked, coins:S.coins, gems:S.gems,
+  snapshot:()=>({wave:S.wave, phase:S.phase, leaked:S.leaked, rp:S.rp, gems:S.gems,
     monsters:S.monsters.length, shots:S.shots.length, kills:S.kills, speed:S.speed,
     heroes:S.board.filter(Boolean).length, sel:S.sel.slice(), rangeIdx:S.rangeIdx,
     fam:famCounts(), dmgTotal:S.board.filter(Boolean).reduce((a,h)=>a+(S.dmg[h.uid]||0),0)}),
@@ -2619,7 +2627,7 @@ window.__def = {
     S.board[i]=makeHero(id,tier||'common'); renderBoard(); return i; },
   clearBoard:()=>{ S.board=new Array(N).fill(null); S.sel=[]; S.rangeIdx=null; renderBoard(); },
   setLeak:(n)=>{ S.leaked=n; updateHUD(); },
-  setCoins:(n)=>{ S.coins=n; updateHUD(); },
+  setRp:(n)=>{ S.rp=n; updateHUD(); },
   rangePx:(i)=>{ const h=S.board[i]; return h?rangePx(h):0; },
   cellCenter:(i)=>cellCenter(i),
   gridInfo:()=>({cw,ch,gap,boardX,boardY,boardW,boardH,gcw,gch,trackLen:track?track.len:0}),

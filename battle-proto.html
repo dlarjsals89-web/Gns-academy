@@ -1631,8 +1631,9 @@ function renderSyn(){
   $('#synHint').innerHTML = `<b>${c.syns.length}</b> / ${SYN_DEFS.length} 인연`;
 }
 
-/* 입장료 — 한 판 시작할 때 공부 코인을 쓴다 (중독 방지) */
-const ENTRY_COST = {stage:20, pvp:20};
+/* 입장료 — 한 판 시작할 때 공부 코인(🪙)을 쓴다 (중독 방지).
+   코인 가치를 정하면 이 두 값만 바꾸면 된다 (world.html 런처 카드 안내도 함께 맞출 것). */
+const ENTRY_COST = {stage:100, pvp:100};
 function entryCost(m){ return ENTRY_COST[m === 'pvp' ? 'pvp' : 'stage']; }
 function payEntry(m){
   const cost = entryCost(m);
@@ -2026,11 +2027,25 @@ const FOE_WAVES = [
 ];
 const MAX_WAVE = 3;
 const PLAYER_POWER = 1.16;
-/* 2×3 진형 — 앞줄(1~3번)이 전장 가까이, 뒷줄(4~6번)이 뒤에 선다 */
-const POS = {
-  mine:[[10,60],[28,59],[46,58],[13,92],[31,91],[49,90]],
-  foe :[[55,36],[73,35],[89,36],[52,62],[70,61],[86,62]]
-};
+/* 2×3 진형 — 앞줄(1~3번)이 중앙에서 적과 맞붙고, 뒷줄(4~6번)이 바로 뒤를 받친다.
+   한 진영이 한 덩어리로 뭉쳐 보이도록 옆 간격을 유닛 폭 기준으로 좁히고,
+   화면이 좁으면 화면 폭에 맞춰 더 줄인다 (폰에서도 양 진영이 팽팽하게 마주 보게). */
+const FORM_FACE = 4;                  /* 중앙에서 앞줄까지 거리(%) */
+const FORM_ROW_Y = [63, 87];          /* 앞줄 · 뒷줄 세로 위치(%) */
+let POS = {mine:[], foe:[]};
+function buildPos(){
+  const W = Math.max(300, fieldEl.clientWidth || document.documentElement.clientWidth || 390);
+  const readU = v => parseFloat(getComputedStyle(fieldEl).getPropertyValue(v)) || 0;
+  const team = (uw, dir) => {
+    const u = uw || 80;
+    const step = Math.max(u * .9, Math.min(u * 1.1, W * .09)) / W * 100;
+    const out = [];
+    for(let r = 0; r < 2; r++)
+      for(let c = 0; c < 3; c++) out.push([50 + dir * (FORM_FACE + c * step), FORM_ROW_Y[r]]);
+    return out;
+  };
+  POS = {mine:team(readU('--uw'), -1), foe:team(readU('--uwf'), 1)};
+}
 const RING_C = 289;
 
 let B = null, bid = 0, auto = true, BATTLE_MODE = 'stage';
@@ -2094,6 +2109,17 @@ function unitHTML(u){
   </div>`;
 }
 
+function applyPos(){
+  if(!B) return;
+  B.foe.cards.concat(B.my.cards).forEach(u => {
+    const p = (POS[u.side] || [])[u.idx];
+    if(!u.el || !p) return;
+    u.el.style.left = p[0] + '%';
+    u.el.style.top = p[1] + '%';
+    u.el.style.zIndex = String(Math.round(p[1]));
+  });
+}
+
 function capHTML(u){
   const h = u.h, a = ATTR[h.attr];
   return `<div class="cap" data-cap="${u.idx}" style="--ac:${a.color};--ac-soft:${a.soft}">
@@ -2119,6 +2145,7 @@ function capHTML(u){
 }
 
 function renderBattle(){
+  buildPos();
   fieldEl.innerHTML = B.foe.cards.map(unitHTML).join('') + B.my.cards.map(unitHTML).join('');
   B.foe.cards.concat(B.my.cards).forEach(u => {
     u.el = fieldEl.querySelector('[data-uid="' + u.uid + '"]');
@@ -2889,6 +2916,8 @@ async function startBattle(m){
   showScreen('battle');
   requestAnimationFrame(() => { buildCorridor(); });
   const myId = B.seq;
+  buildPos();                       /* 전장이 화면에 올라온 뒤 실제 폭으로 한 번 더 */
+  applyPos();
   await sleep(120);
   banner(B.mode === 'pvp' ? 'FRIEND BATTLE' : 'ROUND 1', B.foeLabel);
   setLog(B.mode === 'pvp'
@@ -3109,6 +3138,10 @@ fieldEl.addEventListener('click', e => {
 /* ---------------- boot ---------------- */
 function boot(){
   setSpeed(1);
+  /* 런처(world.html)에서 ?mode=stage|pvp 로 들어오면 그 모드를 바로 골라 둔다 */
+  const qm = /[?&]mode=([a-z]+)/i.exec(location.search);
+  const wantMode = qm && /^(stage|pvp)$/i.test(qm[1]) ? qm[1].toLowerCase() : null;
+  if(wantMode) mode = wantMode;
   if(location.hash.indexOf('#pvp=') === 0){
     const d = parseDeck(location.hash.slice(5));
     if(d){ foeDeck = d; mode = 'pvp'; }
@@ -3116,6 +3149,11 @@ function boot(){
   renderSetup();
   buildCorridor();
   showScreen('setup');
+  if(wantMode){
+    const sb = $('#btnStart');
+    if(sb) sb.focus({preventScroll:true});
+    toast((mode === 'pvp' ? '🤝 친구 대결 6인 덱' : '⚔️ 팀 스테이지 배틀') + ' 모드로 열었습니다 — 시작 버튼을 누르세요');
+  }
 }
 boot();
 
