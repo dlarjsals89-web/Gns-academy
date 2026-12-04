@@ -850,6 +850,36 @@ footer .reset{
   .mcard{width:100%}
   .cam-stage{aspect-ratio:3/4}
 }
+/* 공식 정답표 연동 (초4~6 32단원) */
+.key-badge{display:inline-flex;align-items:center;gap:5px;max-width:100%;border:1px solid #CFE3CF;background:#F1F8EF;color:#2F6B3A;border-radius:999px;padding:5px 10px;font-size:11.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.key-badge.off{border-color:var(--line-2);background:#FBF7F0;color:var(--muted)}
+.key-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 4px;padding:8px 10px;border:1px dashed #CFE3CF;border-radius:11px;background:#F4FAF2;font-size:11.5px;line-height:1.55;color:#2F6B3A;font-weight:700}
+.key-bar.off{border-color:#EAD3A4;background:#FFFBF0;color:#8A5A10}
+.key-bar b{font-weight:900}
+.key-bar .kb-tag{font-size:10.5px;font-weight:800;border:1px solid #CFE3CF;background:#fff;border-radius:999px;padding:1px 7px;color:#2F6B3A}
+.key-bar .kb-tag.two{color:#8A5A10;border-color:#EAD3A4;background:#FBF0DA}
+.key-side{display:inline-flex;gap:4px;margin-left:auto}
+.key-side button{font:inherit;font-size:11px;font-weight:800;border:1px solid var(--line-2);background:#fff;color:var(--muted);border-radius:999px;padding:2px 9px;cursor:pointer}
+.key-side button.on{background:#2F6B3A;border-color:#2F6B3A;color:#fff}
+.key-warn{display:block;margin-top:7px;padding:6px 9px;border-radius:9px;background:#FFF4E5;border:1px dashed #E0A75A;color:#8A5A10;font-size:11px;font-weight:800}
+.key-line{display:block;margin-top:6px;font-size:11.5px;font-weight:800;color:#2F6B3A}
+.key-line.warn{color:#8A5A10}
+
+/* 1,000명 기준 상위 % — 표시용 분포(BENCHMARK_1000), 실제 학원생 기록과 무관 */
+.bench-line{display:flex;width:max-content;max-width:100%;flex-wrap:wrap;align-items:center;gap:4px;margin-top:8px;border:1px solid #C7D9F5;background:linear-gradient(180deg,#F4F8FF,#EAF1FE);color:#20488F;border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:800;letter-spacing:.01em}
+.bench-line b{font-weight:900;color:#12336E}
+
+/* 자리당 2쪽(뒷면) 사진 슬롯 */
+.p2-slot{margin-top:8px;padding:8px 10px;border:1px dashed var(--line-2);border-radius:11px;background:#FCFAF6}
+.p2-head{display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:800;color:var(--ink-2)}
+.p2-head .p2-opt{font-weight:700;color:var(--muted)}
+.p2-btns{margin-left:auto;display:inline-flex;gap:4px;flex-wrap:wrap}
+.p2-btns .mini-btn{cursor:pointer}
+.p2-body{display:flex;gap:8px;align-items:center;margin-top:7px}
+.p2-body img{width:84px;height:auto;border-radius:8px;border:1px solid var(--line-2)}
+.p2-meta{font-size:11px;font-weight:700;color:var(--muted)}
+.p2-slot.off{opacity:.6}
+
 /* == exam-extra:end == */
 </style>
 </head>
@@ -871,6 +901,7 @@ footer .reset{
       <button type="button" class="unit-tag unit-btn" id="unitBtn" aria-haspopup="dialog" title="단원을 바꿉니다">
         📘 <span id="unitTag">일차함수와 그래프</span> ▾
       </button>
+      <span class="key-badge off" id="keyBadge" title="공식 정답표(초4~6 32단원) 연동 상태">📗 정답표 확인 중…</span>
       <button type="button" class="gear-btn" id="settingsBtn" title="원장님 설정 — Gemini API 키 · 학생 · 하늘 도시 연동">
         <span class="gear-dot" id="gearDot"></span>⚙ 원장님 설정
       </button>
@@ -935,6 +966,7 @@ footer .reset{
           <button class="btn btn-ghost big" type="button" id="sampleBtn1">🖼 샘플 시험지</button>
         </div>
         <div class="stage-pick" id="stagePick1" role="group" aria-label="시험 단계 선택"></div>
+        <div class="key-bar off" id="keyBar1" hidden></div>
         <div class="photo-frame">
           <div class="photo-empty" id="photoEmpty1">
             아직 시험지 사진이 없어요.
@@ -951,6 +983,22 @@ footer .reset{
             <button class="mini-btn" type="button" data-cam="1">🎥 다시 찍기</button>
             <button class="mini-btn" type="button" data-clear="1">✕ 사진 지우기</button>
           </span>
+        </div>
+
+        <div class="p2-slot" id="p2slot1">
+          <div class="p2-head">
+            <b>2쪽 사진 <span class="p2-opt">(뒷면 · 있으면 함께 채점)</span></b>
+            <span class="p2-btns">
+              <label class="mini-btn" for="fileInput1b">📷 2쪽 올리기</label>
+              <input type="file" id="fileInput1b" accept="image/*" capture="environment" hidden>
+              <button class="mini-btn" type="button" data-cam2="1">🎥 촬영</button>
+              <button class="mini-btn" type="button" data-clear2="1" id="clear2b1" hidden>✕</button>
+            </span>
+          </div>
+          <div class="p2-body" id="p2body1" hidden>
+            <img id="photoImg1b" alt="2쪽 시험지 사진">
+            <span class="p2-meta" id="photoMeta1b"></span>
+          </div>
         </div>
 
         <div class="analyze" id="analyzeBox1" hidden>
@@ -1044,6 +1092,7 @@ footer .reset{
           <button class="btn btn-ghost big" type="button" id="sampleBtn2">🖼 샘플 시험지</button>
         </div>
         <div class="stage-pick" id="stagePick2" role="group" aria-label="시험 단계 선택"></div>
+        <div class="key-bar off" id="keyBar2" hidden></div>
         <div class="photo-frame short">
           <div class="photo-empty" id="photoEmpty2">
             계산력 100제 시험지 사진이 없어요.
@@ -1060,6 +1109,22 @@ footer .reset{
             <button class="mini-btn" type="button" data-cam="2">🎥 다시 찍기</button>
             <button class="mini-btn" type="button" data-clear="2">✕ 사진 지우기</button>
           </span>
+        </div>
+
+        <div class="p2-slot" id="p2slot2">
+          <div class="p2-head">
+            <b>2쪽 사진 <span class="p2-opt">(뒷면 · 있으면 함께 채점)</span></b>
+            <span class="p2-btns">
+              <label class="mini-btn" for="fileInput2b">📷 2쪽 올리기</label>
+              <input type="file" id="fileInput2b" accept="image/*" capture="environment" hidden>
+              <button class="mini-btn" type="button" data-cam2="2">🎥 촬영</button>
+              <button class="mini-btn" type="button" data-clear2="2" id="clear2b2" hidden>✕</button>
+            </span>
+          </div>
+          <div class="p2-body" id="p2body2" hidden>
+            <img id="photoImg2b" alt="2쪽 시험지 사진">
+            <span class="p2-meta" id="photoMeta2b"></span>
+          </div>
         </div>
 
         <div class="analyze" id="analyzeBox2" hidden>
@@ -1129,6 +1194,7 @@ footer .reset{
           <button class="btn btn-ghost big" id="sampleBtn3" type="button">🖼 샘플 시험지</button>
         </div>
         <div class="stage-pick" id="stagePick3" role="group" aria-label="시험 단계 선택"></div>
+        <div class="key-bar off" id="keyBar3" hidden></div>
         <div class="photo-frame">
           <div class="photo-empty" id="photoEmpty3">
             응용 시험지 사진이 없어요.
@@ -1145,6 +1211,22 @@ footer .reset{
             <button class="mini-btn" type="button" data-cam="3">🎥 다시 찍기</button>
             <button class="mini-btn" type="button" data-clear="3">✕ 사진 지우기</button>
           </span>
+        </div>
+
+        <div class="p2-slot" id="p2slot3">
+          <div class="p2-head">
+            <b>2쪽 사진 <span class="p2-opt">(뒷면 · 있으면 함께 채점)</span></b>
+            <span class="p2-btns">
+              <label class="mini-btn" for="fileInput3b">📷 2쪽 올리기</label>
+              <input type="file" id="fileInput3b" accept="image/*" capture="environment" hidden>
+              <button class="mini-btn" type="button" data-cam2="3">🎥 촬영</button>
+              <button class="mini-btn" type="button" data-clear2="3" id="clear2b3" hidden>✕</button>
+            </span>
+          </div>
+          <div class="p2-body" id="p2body3" hidden>
+            <img id="photoImg3b" alt="2쪽 시험지 사진">
+            <span class="p2-meta" id="photoMeta3b"></span>
+          </div>
         </div>
 
         <div class="analyze" id="analyzeBox3" hidden>
@@ -1560,7 +1642,8 @@ create policy gns_state_rw on public.gns_state
       if (e.unit !== currentUnitId) {
         e.unit = currentUnitId;
         e.stage = defaultStage(k);
-        e.photo = null; e.thumb = null; e.result = null; e.confirmed = false;
+        e.side = null;
+        e.photo = null; e.thumb = null; e.photo2 = null; e.thumb2 = null; e.result = null; e.confirmed = false;
         e.score = null; e.timeMs = null; e.src = null; e.at = 0;
       }
     });
@@ -1581,7 +1664,7 @@ create policy gns_state_rw on public.gns_state
      ========================================================= */
   let zone = {};
   function blankEntry(k) {
-    return { unit: currentUnitId, stage: defaultStage(k), photo: null, thumb: null, result: null, confirmed: false, score: null, timeMs: null, src: null, at: 0 };
+    return { unit: currentUnitId, stage: defaultStage(k), side: null, photo: null, thumb: null, photo2: null, thumb2: null, result: null, confirmed: false, score: null, timeMs: null, src: null, at: 0 };
   }
   function loadZone() {
     zone = {};
@@ -1798,24 +1881,28 @@ create policy gns_state_rw on public.gns_state
     });
   }
 
-  async function setPhoto(k, dataUrl, src) {
+  async function setPhoto(k, dataUrl, src, slot) {
     const e = entry(k);
+    const two = slot === 2;
     /* SVG(샘플 시험지)는 Gemini가 읽을 수 없어 JPEG로 굽는다 */
     if (/^data:image\/svg/i.test(String(dataUrl))) {
       dataUrl = await shrink(dataUrl, 1400, 0.88);
     }
-    e.photo = dataUrl;
+    /* 한 자리에 사진 2장을 담으므로 localStorage가 넘치지 않게 긴 변 1280px로 맞춘다 */
+    dataUrl = await shrink(dataUrl, 1280, 0.84);
+    if (two) e.photo2 = dataUrl; else e.photo = dataUrl;
     e.result = null;
     e.confirmed = false;
     e.score = null;
     e.src = src || null;
     e.at = 0;
     const thumb = await shrink(dataUrl, 420, 0.6);
-    e.thumb = thumb;
+    if (two) e.thumb2 = thumb; else e.thumb = thumb;
     persistZone();
     renderPhoto(k);
     renderResult(k);
     renderGauge();
+    renderKeyBar(k);
   }
 
   function renderPhoto(k) {
@@ -1828,24 +1915,44 @@ create policy gns_state_rw on public.gns_state
     const meta = $("#photoMeta" + k);
     const gb = $("#gradeBtn" + k);
     const hint = $("#gradeHint" + k);
+    const any = !!(e.photo || e.photo2);
     if (!img) return;
     if (has) {
       img.src = e.photo || e.thumb;
       empty.hidden = true; wrap.hidden = false; if (cap) cap.hidden = false;
       if (meta) {
         const st = STAGE_DEF[e.stage] || {};
-        meta.textContent = unitShort(e.unit) + " · " + (st.short || "") + " · " + (e.photo ? "원본 사진" : "이전 세션 미리보기");
-      }
-      if (gb) gb.disabled = !e.photo;
-      if (hint) {
-        hint.textContent = e.photo
-          ? "‘" + (k === 2 ? "AI로 사진 채점" : "AI 채점 실행") + "’을 눌러 주세요." + (settings.apiKey ? "" : " (키가 없으면 샘플 채점으로 동작합니다)")
-          : "이전 세션의 미리보기만 남아 있어요 · 다시 찍으면 AI 채점이 열립니다.";
+        meta.textContent = "1쪽 · " + unitShort(e.unit) + " · " + (st.short || "") + " · " + (e.photo ? "원본 사진" : "이전 세션 미리보기");
       }
     } else {
       empty.hidden = false; wrap.hidden = true; if (cap) cap.hidden = true;
-      if (gb) gb.disabled = true;
-      if (hint) hint.textContent = k === 2 ? "사진을 올리거나 맞은 개수를 직접 넣어 주세요." : "사진을 먼저 올리면 채점 버튼이 열려요.";
+    }
+    /* 2쪽(뒷면) 슬롯 */
+    const img2 = $("#photoImg" + k + "b");
+    const body2 = $("#p2body" + k);
+    const meta2 = $("#photoMeta" + k + "b");
+    const clr2 = $("#clear2b" + k);
+    const slot2 = $("#p2slot" + k);
+    const sh = stageSheet(e);
+    const pages = sh ? sh.pages.length : 0;
+    if (img2 && body2) {
+      const has2 = !!(e.photo2 || e.thumb2);
+      img2.src = e.photo2 || e.thumb2 || "";
+      body2.hidden = !has2;
+      if (meta2) meta2.textContent = has2
+        ? "2쪽 · " + (e.photo2 ? "원본 사진" : "이전 세션 미리보기") + (pages > 1 ? " · 정답표 2쪽과 함께 대조" : " · 정답표에 2쪽 없음(1쪽만 대조)")
+        : (pages > 1 ? "2쪽 시험지가 있으면 올려 주세요 — 한 번에 같이 채점합니다" : "올리지 않아도 됨 (이 단계는 1쪽만)");
+      if (clr2) clr2.hidden = !has2;
+      if (slot2) slot2.className = "p2-slot" + (pages > 1 ? "" : " off");
+    }
+    if (gb) gb.disabled = !any;
+    if (hint) {
+      if (any) {
+        const two = !!(e.photo && e.photo2) ? "1·2쪽 두 장을 함께 채점합니다" : (e.photo2 ? "2쪽 한 장만 채점합니다" : "1쪽 한 장만 채점합니다");
+        hint.textContent = "‘" + (k === 2 ? "AI로 사진 채점" : "AI 채점 실행") + "’을 누르면 " + two + "." + (settings.apiKey ? "" : " (키가 없으면 샘플 채점으로 동작합니다)");
+      } else {
+        hint.textContent = k === 2 ? "사진을 올리거나 맞은 개수를 직접 넣어 주세요." : "사진을 먼저 올리면 채점 버튼이 열려요.";
+      }
     }
     const sb = $("#sampleBtn" + k);
     if (sb) sb.textContent = k === 2 ? "🖼 샘플 계산 시험지" : k === 1 ? "🖼 샘플 백지·서술형" : "🖼 샘플 응용 시험지";
@@ -1903,9 +2010,8 @@ create policy gns_state_rw on public.gns_state
 </svg>`);
   }
 
-  /* 파일 업로드 */
-  STATIONS.forEach(k => {
-    const inp = $("#fileInput" + k);
+  /* 파일 업로드 — 1쪽/2쪽 두 슬롯 */
+  function bindFileInput(inp, k, slot) {
     if (!inp) return;
     inp.addEventListener("change", ev => {
       const f = ev.target.files && ev.target.files[0];
@@ -1914,42 +2020,59 @@ create policy gns_state_rw on public.gns_state
       const rd = new FileReader();
       rd.onload = async e2 => {
         const big = await shrink(String(e2.target.result), 1600, 0.9);
-        await setPhoto(k, big, "file");
-        toast("시험지 사진을 올렸어요. AI 채점을 실행해 보세요.");
+        await setPhoto(k, big, "file", slot);
+        toast((slot === 2 ? "2쪽(뒷면) " : "1쪽 ") + "사진을 올렸어요. AI 채점을 실행해 보세요.");
       };
       rd.onerror = () => toast("사진을 읽지 못했어요. 다시 시도해 주세요.");
       rd.readAsDataURL(f);
       ev.target.value = "";
     });
+  }
+  STATIONS.forEach(k => {
+    bindFileInput($("#fileInput" + k), k, 1);
+    bindFileInput($("#fileInput" + k + "b"), k, 2);
     const sb = $("#sampleBtn" + k);
     if (sb) sb.addEventListener("click", async () => {
       /* 샘플 시험지는 SVG — Gemini에 보낼 수 있도록 JPEG로 굽는다 */
       const jpg = await shrink(sampleSheet(k), 1400, 0.88);
-      await setPhoto(k, jpg, "sample");
-      toast("샘플 " + (STAGE_DEF[entry(k).stage] || {}).short + " 시험지를 불러왔어요. AI 채점을 눌러 보세요.");
+      await setPhoto(k, jpg, "sample", 1);
+      /* 단계 시험지가 2쪽짜리면 시범 채점도 2쪽까지 채워 확인할 수 있게 한다 */
+      const e0 = entry(k), sh0 = stageSheet(e0);
+      if (sh0 && sh0.pages.length > 1) await setPhoto(k, jpg, "sample", 2);
+      toast("샘플 " + (STAGE_DEF[e0.stage] || {}).short + " 시험지를 불러왔어요. AI 채점을 눌러 보세요.");
     });
   });
   document.addEventListener("click", ev => {
     const cam = ev.target.closest("[data-cam]");
-    if (cam) { openCamera(Number(cam.dataset.cam)); return; }
+    if (cam) { openCamera(Number(cam.dataset.cam), 1); return; }
+    const cam2 = ev.target.closest("[data-cam2]");
+    if (cam2) { openCamera(Number(cam2.dataset.cam2), 2); return; }
     const clr = ev.target.closest("[data-clear]");
     if (clr) {
       const k = Number(clr.dataset.clear), e = entry(k);
       e.photo = null; e.thumb = null; e.result = null; e.confirmed = false; e.score = null; e.src = null; e.at = 0;
-      persistZone(); renderPhoto(k); renderResult(k); renderGauge();
-      toast("사진을 지웠어요.");
+      persistZone(); renderPhoto(k); renderResult(k); renderGauge(); renderKeyBar(k);
+      toast("1쪽 사진을 지웠어요.");
+      return;
+    }
+    const clr2 = ev.target.closest("[data-clear2]");
+    if (clr2) {
+      const k = Number(clr2.dataset.clear2), e = entry(k);
+      e.photo2 = null; e.thumb2 = null; e.result = null; e.confirmed = false; e.score = null; e.src = null; e.at = 0;
+      persistZone(); renderPhoto(k); renderResult(k); renderGauge(); renderKeyBar(k);
+      toast("2쪽 사진을 지웠어요.");
       return;
     }
   });
   STATIONS.forEach(k => {
     const b = $("#camBtn" + k);
-    if (b) b.addEventListener("click", () => openCamera(k));
+    if (b) b.addEventListener("click", () => openCamera(k, 1));
   });
 
   /* =========================================================
      9. 웹캠 모달
      ========================================================= */
-  let camStream = null, camStation = 1, camList = [];
+  let camStream = null, camStation = 1, camSlot = 1, camList = [];
   const camSheet = $("#camSheet"), camVideo = $("#camVideo"), camMsg = $("#camMsg"), camDevice = $("#camDevice");
 
   function camStatus(msg) { if (camMsg) { camMsg.textContent = msg; camMsg.hidden = !msg; } }
@@ -2000,10 +2123,11 @@ create policy gns_state_rw on public.gns_state
     await listDevices();
     return true;
   }
-  async function openCamera(k) {
+  async function openCamera(k, slot) {
     camStation = k;
+    camSlot = slot === 2 ? 2 : 1;
     if (camSheet) camSheet.classList.add("show");
-    camStatus("카메라를 여는 중…");
+    camStatus("카메라를 여는 중…" + (camSlot === 2 ? " (2쪽·뒷면)" : ""));
     const ok = await startCam(camDevice && camDevice.value ? camDevice.value : undefined);
     if (!ok) { await listDevices(); }
   }
@@ -2019,10 +2143,10 @@ create policy gns_state_rw on public.gns_state
     cv.width = Math.round(w * sc); cv.height = Math.round(h * sc);
     cv.getContext("2d").drawImage(camVideo, 0, 0, cv.width, cv.height);
     const dataUrl = cv.toDataURL("image/jpeg", 0.9);
-    const k = camStation;
+    const k = camStation, slot = camSlot;
     closeCamera();
-    setPhoto(k, dataUrl, "webcam").then(() => {
-      toast("웹캠으로 찍은 사진을 넣었어요. AI 채점을 실행해 보세요.");
+    setPhoto(k, dataUrl, "webcam", slot).then(() => {
+      toast("웹캠으로 찍은 " + (slot === 2 ? "2쪽 " : "1쪽 ") + "사진을 넣었어요. AI 채점을 실행해 보세요.");
       renderPhoto(k);
     });
   }
@@ -2055,6 +2179,344 @@ create policy gns_state_rw on public.gns_state
   });
 
   /* =========================================================
+     9.5 공식 정답표 — 초4~6 32단원 (data/elementary-answer-keys.json)
+     · 시험지 오른쪽 위 단원 코드 칩과 꼬리말(1/2 · 2/2)을 함께 읽는다
+     · 정답표가 있으면 Gemini는 문제를 새로 풀지 않고 정답표·채점기준과 1:1 대조만 한다
+     ========================================================= */
+  const KEYS_URL = "data/elementary-answer-keys.json";
+  const KEYS = { doc: null, ready: false, error: "" };
+
+  function keyOf(unitId) { return (KEYS.doc && KEYS.doc.units && KEYS.doc.units[unitId]) || null; }
+
+  /* 시험지 한 장(단계별 양면 1장)의 한 쪽을 {label, side, kind, parts:[…]} 로 맞춘다 */
+  function normPage(raw, n) {
+    const p = raw || {};
+    let parts = Array.isArray(p.parts) ? p.parts.slice() : null;
+    if (!parts) {
+      const items = Array.isArray(p.items) ? p.items : [];
+      parts = items.length ? [{ id: p.id || "", name: p.name || "문항", kind: p.kind || "blank", items: items, legend: p.legend, minutes: p.minutes }] : [];
+    }
+    parts = parts.filter(x => x && Array.isArray(x.items) && x.items.length);
+    return {
+      side: n,
+      label: p.label || (p.name ? p.name : n + "쪽"),
+      kind: p.kind || (parts[0] && parts[0].kind) || "blank",
+      legend: p.legend || "",
+      minutes: p.minutes != null ? p.minutes : null,
+      parts: parts
+    };
+  }
+
+  /* 단원 하나 → { concept:{label, pages:[…]}, calc:{…}, app:{…} }
+     · 새 형식(단계별 양면 1장)은 그대로 펼치고, 옛 형식(단원당 양면 1장)은 단계별로 나눈다 */
+  function keySheets(k) {
+    if (!k) return null;
+    const given = k.sheets || k.stages;
+    if (given && typeof given === "object") {
+      const out = {};
+      Object.keys(given).forEach(id => {
+        const sh = given[id] || {};
+        const rawPages = Array.isArray(sh.pages) ? sh.pages : (sh.page1 ? [sh.page1, sh.page2] : (Array.isArray(sh.items) || sh.parts ? [sh] : []));
+        const pages = rawPages.filter(Boolean).map((p, i) => normPage(p, i + 1)).filter(p => p.parts.length);
+        if (pages.length) out[id] = { label: sh.label || sh.name || "", minutes: sh.minutes != null ? sh.minutes : null, pages: pages, notes: Array.isArray(sh.notes) ? sh.notes : [] };
+      });
+      return out;
+    }
+    /* 옛 형식 — 앞면(개념·서술·활용)과 뒷면(연산 또는 활용·추론) */
+    const p1 = k.page1 || { parts: [] };
+    const p2 = k.page2 || null;
+    const grab = id => (p1.parts || []).filter(p => p.id === id && p.items && p.items.length);
+    const out = {};
+    const conceptParts = grab("A").concat(grab("B"));
+    if (conceptParts.length) out.concept = { label: "① 개념", pages: [normPage({ label: p1.label || "① 개념", parts: conceptParts }, 1)] };
+    if (p2 && p2.kind === "arith") out.calc = { label: p2.label || "② 연산", minutes: p2.minutes, pages: [normPage({ label: p2.label, kind: "arith", items: p2.items, legend: p2.legend, minutes: p2.minutes }, 1)] };
+    const appParts = grab("C");
+    if (appParts.length) out.app = { label: "③ 활용", pages: [normPage({ label: p1.label || "③ 활용", parts: appParts }, 1)] };
+    else if (p2 && p2.kind === "reason") out.app = { label: p2.label || "③ 활용·추론", minutes: p2.minutes, pages: [normPage({ label: p2.label, kind: "reason", items: p2.items, legend: p2.legend, minutes: p2.minutes }, 1)] };
+    return out;
+  }
+  function stageSheet(e) {
+    const sh = keySheets(keyOf(e.unit));
+    return (sh && sh[e.stage]) || null;
+  }
+  function fmtPts(v) {
+    const n = Number(v);
+    if (!isFinite(n)) return "0";
+    return n % 1 === 0 ? String(n) : String(Math.round(n * 100) / 100);
+  }
+
+  /* 한 자리 = 단계별 양면 시험지 1장. 1쪽 사진(e.photo) · 2쪽 사진(e.photo2)을 함께 채점한다. */
+  function slotPages(e) {
+    const sh = stageSheet(e);
+    const slots = [];
+    if (e.photo) slots.push(1);
+    if (e.photo2) slots.push(2);
+    if (!slots.length) slots.push(1);          /* 아직 사진이 없을 때는 안내용으로 1쪽 */
+    return slots.map(s => ({ slot: s, page: sh ? (sh.pages[s - 1] || null) : null }));
+  }
+  function keyPlan(e) {
+    const k = keyOf(e.unit);
+    const sh = stageSheet(e);
+    if (!k || !sh) return null;
+    const pages = slotPages(e).filter(x => x.page);
+    if (!pages.length) return null;
+    return { key: k, stage: e.stage, sheet: sh, pages: pages, photos: (e.photo ? 1 : 0) + (e.photo2 ? 1 : 0) };
+  }
+  function planItems(plan) {
+    const out = [];
+    if (!plan) return out;
+    plan.pages.forEach(x => (x.page.parts || []).forEach(p => p.items.forEach(it => out.push({ page: x.slot, part: p.id || "", no: Number(it.no), pts: Number(it.points) || 0 }))));
+    return out;
+  }
+  function planCount(plan) { return planItems(plan).length; }
+  function planMax(plan) { return planItems(plan).reduce((a, b) => a + b.pts, 0); }
+  function planPageText(plan) {
+    if (!plan) return "";
+    return plan.pages.map(x => x.slot + "쪽").join(" + ");
+  }
+
+  function keyItemLine(p, it) {
+    const no = p.id + it.no;
+    const ans = it.answer ? String(it.answer) : "";
+    const acc = (it.accept && it.accept.length) ? it.accept.filter(x => x !== ans) : [];
+    const unit = it.unit ? " " + it.unit : "";
+    if (p.kind === "essay") {
+      const out = [no + ") 문항: " + it.prompt, "   모범답안: " + (it.model || "")];
+      if (it.keyPoints && it.keyPoints.length) out.push("   핵심 요소: " + it.keyPoints.join(" / "));
+      if (it.rubric && it.rubric.length) out.push("   채점기준: " + it.rubric.map((r, i) => "(" + "①②③④⑤"[i] + ") " + r.text + " " + fmtPts(r.points) + "점").join(" "));
+      out.push("   배점: " + fmtPts(it.points) + "점 (요소별 부분점수)");
+      return out.join("\n");
+    }
+    if (p.kind === "arith") {
+      return no + ") " + (it.label || "") + " = " + ans + (acc.length ? " (허용: " + acc.join(", ") + ")" : "") + "  [" + fmtPts(it.points) + "점]";
+    }
+    return no + ") " + (it.prompt || "") + "\n   → 정답: " + ans + unit + (acc.length ? " (허용: " + acc.join(", ") + ")" : "") + "  [" + fmtPts(it.points) + "점]";
+  }
+
+  /* Gemini 프롬프트에 넣을 공식 정답표 블록 — 사진에 찍힌 쪽(1장 또는 2장)만 담는다 */
+  function buildKeyPrompt(e, plan) {
+    if (!plan) return "";
+    const k = plan.key;
+    const st = STAGE_DEF[plan.stage] || STAGE_DEF.concept;
+    const total = planMax(plan);
+    const one = plan.photos <= 1;
+    const lines = [];
+    lines.push("[공식 정답표 · " + k.tag + " " + k.title + " (" + k.code + ") · " + st.short + " 시험지 · " + planPageText(plan) + "]");
+    lines.push("이 시험지는 GNS 영어수학학원이 직접 만든 공식 시험지다. 너는 문제를 새로 풀지 않는다. 아래 정답표와 서술형 채점기준만 근거로 학생이 쓴 답을 1:1 대조해 채점한다.");
+    lines.push("· 사진 " + plan.photos + "장 · " + (plan.photos <= 1 ? "이 사진의 쪽만 채점한다" : (plan.pages.length > 1 ? "두 사진을 함께 보고 두 쪽을 모두 채점해 하나의 점수로 낸다" : "정답표에 있는 쪽만 대조한다")) + ".");
+    if (plan.photos > plan.pages.length) {
+      lines.push("· 사진은 " + plan.photos + "장인데 정답표에 있는 쪽은 " + plan.pages.map(x => x.slot + "쪽").join("·") + "이다. 정답표가 없는 쪽 문항은 채점하지 말고 ok=false, reason=\"정답표 없음\"으로 둔다.");
+    }
+    if (plan.pages.length < (plan.sheet.pages || []).length) {
+      lines.push("· 이번에는 " + plan.pages.map(x => x.slot + "쪽").join("·") + "만 채점한다(이 시험지 전체는 " + plan.sheet.pages.length + "쪽). 남은 쪽은 다른 사진으로 따로 채점한다.");
+    }
+    lines.push("· 문항: " + plan.pages.map(x => x.slot + "쪽 " + (x.page.parts || []).map(p => (p.id ? "PART " + p.id + " " : "") + p.name + " " + p.items.length + "문항").join(" + ")).join(" / ") + " = 모두 " + planCount(plan) + "문항");
+    lines.push("· 배점 합계: " + fmtPts(total) + "점");
+    lines.push("");
+    plan.pages.forEach(x => {
+      lines.push("===== " + (x.page.label || x.slot + "쪽") + " =====");
+      (x.page.parts || []).forEach(p => {
+        const each = p.items.length ? p.items[0].points : 0;
+        const ptotal = p.items.reduce((a, it) => a + (Number(it.points) || 0), 0);
+        lines.push("[" + (p.id ? "PART " + p.id + " " : "") + p.name + " · " + p.items.length + "문항 · 합계 " + fmtPts(ptotal) + "점" + (p.kind !== "essay" && each ? " · 문항당 " + fmtPts(each) + "점" : "") + "]");
+        p.items.forEach(it => lines.push(keyItemLine(p, it)));
+      });
+      lines.push("");
+    });
+    /* 채점 메모 — 단계별 메모(초5·초6 정본)가 있으면 그것을, 없으면 단원 메모를 쓴다 */
+    const kNotes = (plan.sheet.notes && plan.sheet.notes.length) ? plan.sheet.notes : (k.notes || []);
+    if (kNotes.length) {
+      lines.push("[학원 채점·운영 메모 — 채점할 때 함께 적용]");
+      kNotes.forEach(n => lines.push("- " + n));
+      lines.push("");
+    }
+    lines.push("[채점 절차 — 이 순서대로]");
+    lines.push("1) 사진마다 오른쪽 위의 단원 코드 칩과 아래 꼬리말(예: \"" + k.code + " · " + st.short + " · 1/2\")을 읽어 paper_code·paper_side에 적는다. 기대값은 code=\"" + k.code + "\", " + (one ? "side=" + plan.pages[0].slot : "side는 사진 순서대로 " + plan.pages.map(x => x.slot).join(", ")) + "이다. 다르면 summary 첫 문장에 ⚠ 다른 시험지/다른 쪽 이라고 알린다.");
+    lines.push("2) 각 사진은 그 사진의 쪽 정답표와만 대조한다. 두 사진의 문항 번호를 섞지 않는다.");
+    lines.push("3) 문항 오른쪽(또는 아래) 회색 답안 상자 안의 손글씨만 답으로 읽는다. 상자 밖 풀이는 서술형 채점 근거로만 쓴다.");
+    lines.push("4) 정답표와 값이 같으면 정답(ok=true). 표기가 달라도 값이 같으면 정답으로 인정한다(7/6 = 1 1/6, 0.5 = 1/2, 3 = 3.0). 답의 단위가 빠진 경우는 감점 사유로만 reason에 적고 오답으로 하지 않는다. 허용 답안이 적힌 문항은 그 표기도 정답이다.");
+    lines.push("5) 빈칸·계산·활용은 만점 아니면 0점(부분점수 없음). 서술형만 채점기준의 요소별 점수를 points에 적는다. 결론만 맞고 근거가 없으면 채점기준에서 인정되는 요소 점수만 준다.");
+    lines.push("6) 정답표에 없는 문항은 ok=false, reason=\"정답표에 없는 문항\"으로 둔다.");
+    lines.push("7) items에는 사진에 보이는 문항을 번호 순서대로 하나도 빠짐없이 모두 담는다(40문항이면 40개). page에 1 또는 2, part에 구역 문자(A/B/C), no에 인쇄된 번호를 적는다.");
+    lines.push("8) correct_count = 만점을 받은 문항 수, total_items = " + planCount(plan) + "(채점한 쪽의 전체 문항 수)로 쓴다.");
+    lines.push("9) score = round(획득 배점 합계 ÷ " + fmtPts(total) + " × 100) 으로 계산한다. points는 획득 배점, max는 정답표의 그 문항 배점을 쓴다.");
+    lines.push("10) 읽을 수 없거나 비어 있는 답은 ok=false, points=0, reason=\"판독 불가\"로 쓴다.");
+    return lines.join("\n");
+  }
+
+  function renderKeyBadge() {
+    const el = $("#keyBadge");
+    if (!el) return;
+    if (!KEYS.ready) {
+      el.className = "key-badge off";
+      el.textContent = KEYS.error ? "📗 정답표 미연동 · AI 직접 풀이" : "📗 정답표 확인 중…";
+      el.title = KEYS.error ? "정답표 파일을 불러오지 못했습니다: " + KEYS.error : "공식 정답표 파일을 읽는 중입니다";
+      return;
+    }
+    el.className = "key-badge";
+    el.textContent = "📗 공식 정답표 연동됨 · 초4~6 " + ((KEYS.doc.meta && KEYS.doc.meta.unitCount) || 32) + "단원";
+    el.title = "시험지 오른쪽 위 단원 코드와 앞/뒷면을 인식해 공식 정답표·서술형 채점기준과 1:1 대조합니다";
+  }
+
+  /* =========================================================
+     9.6 1,000명 기준 상위% — 내장 분포 + 실제 응시 기록 (BENCHMARK_1000)
+     · 채점 결과 카드에 "상위 O.O% (OO등 / 1,000+N명)"을 띄우는 계산에만 쓴다.
+       기준 = 같은 단원·같은 단계의 내장 1,000명 분포 + 그 단원·단계의 실제 응시 기록 N건.
+       다른 단원·다른 단계 점수는 섞지 않는다.
+     · 내장 1,000명은 화면 표시용 가상 분포다. 학원생 기록(gns-exams-v1 ·
+       gns-students-v1 · Supabase gns_state)에는 절대 섞지 않는다 — 저장·전송·집계·
+       진도 반영 어디에도 넣지 않고, 실제 기록은 읽기만 한다.
+     · 평균 58.3점 · 표준편차 16.2점 정규분포를 0~100 정수 구간으로 반올림해
+       합계가 정확히 1,000명이 되게 맞춘 표다(각 값 = 그 점수를 받은 학생 수).
+     · 단원·단계마다 이 1,000명을 똑같이 깔고, 그 단원·단계의 실제 기록만 더한다
+       (단계별 난이도 보정은 하지 않는다 — 점수는 이미 그 시험 배점으로 100점 환산된 값).
+     ========================================================= */
+  const BENCHMARK_1000 = {
+    total: 1000,
+    mean: 58.3,
+    sd: 16.2,
+    counts: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 9, 10, 11, 11, 12, 13, 14, 15, 16, 16, 17, 18, 19, 20, 20, 21, 22, 22, 23, 23, 24, 24, 24, 24, 24, 24, 24, 24, 23, 23, 22, 22, 21, 20, 20, 19, 18, 17, 16, 16, 15, 14, 13, 12, 11, 10, 10, 9, 8, 7, 7, 6, 6, 5, 5, 4, 4, 3, 3, 3, 2, 2, 2, 1, 1, 1]
+  };
+
+  /* gns-exams-v1 에 쌓인 실제 응시 점수(0~100) — 같은 단원·같은 단계 기록만, 시범 학생은 뺀다 */
+  function realScores(unitId, stage) {
+    const out = [];
+    try {
+      const raw = JSON.parse(localStorage.getItem(MAP_EXAM_KEY) || "null");
+      const recs = (raw && Array.isArray(raw.records)) ? raw.records : [];
+      recs.forEach(r => {
+        if (!r || r.demo) return;
+        if (unitId && String(r.unit) !== String(unitId)) return;
+        if (stage && String(r.stage) !== String(stage)) return;
+        const v = Number(r.score);
+        if (!isFinite(v)) return;
+        out.push(Math.max(0, Math.min(100, Math.round(v))));
+      });
+    } catch (e) {}
+    return out;
+  }
+  /* 표시용 기준 이름 — 같은 단원·단계임을 눈에 보이게: [초5-04 · ② 연산] */
+  function benchLabel(unitId, stage) {
+    const k = keyOf(unitId);
+    const u = UNIT[unitId] || {};
+    const tag = (k && k.tag) ? k.tag : (u.name || unitId || "");
+    const sh = (k && k.stages) ? k.stages[stage] : null;
+    const st = (sh && sh.label) ? sh.label : ((STAGE_DEF[stage] || {}).short || "");
+    return "[" + tag + (st ? " · " + st : "") + "]";
+  }
+
+  /* 점수 → 등수·상위 % (동점은 위 등수로 센다).
+     기준 = 같은 단원·같은 단계의 내장 1,000명 + 그 단원·단계의 실제 응시 기록 N건.
+     다른 단원·다른 단계 점수는 절대 섞지 않는다. */
+  function benchOf(score, unitId, stage) {
+    const b = BENCHMARK_1000;
+    const n = Number(score);
+    if (!isFinite(n)) return null;
+    const at = Math.max(0, Math.min(b.counts.length - 1, Math.round(n)));
+    let benchAbove = 0;
+    for (let i = at + 1; i < b.counts.length; i++) benchAbove += b.counts[i] || 0;
+    const mine = Math.max(0, Math.min(100, Math.round(n)));
+    const recs = realScores(unitId, stage);
+    let realAbove = 0;
+    recs.forEach(v => { if (v > mine) realAbove += 1; });
+    const total = b.total + recs.length;
+    const rank = benchAbove + realAbove + 1;
+    return { at: at, rank: rank, total: total, bench: b.total, real: recs.length, pct: rank / total * 100 };
+  }
+  function benchLineOf(score, unitId, stage) {
+    const b = benchOf(score, unitId, stage);
+    if (!b) return "";
+    const pct = b.pct.toFixed(1);
+    const rank = String(b.rank).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    const total = String(b.total).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    const base = b.real
+      ? "기준 1,000명 + 누적 " + b.real + "건 중"
+      : "기준 1,000명 중";
+    return '<span class="bench-line" title="같은 단원·같은 단계의 내장 1,000명 표시용 분포와 gns-exams-v1 실제 응시 기록을 합쳐 계산한 상위 %입니다. 내장 1,000명은 저장되지 않습니다.">' +
+      "📊 " + benchLabel(unitId, stage) + " " + base + " <b>상위 " + pct + "%</b> (" + rank + "등 / " + total + "명)</span>";
+  }
+
+  /* 결과 카드에 붙는 공식 정답표 대조 줄 — 사진에서 읽은 코드·쪽이 다르면 경고 */
+  function keyLineOf(res) {
+    const o = res && res.official;
+    if (!o) return "";
+    const p = res.paper || {};
+    const norm = s => String(s || "").replace(/[^a-z0-9]/gi, "").toLowerCase();
+    const codeOk = !p.code || norm(p.code) === norm(o.code);
+    const pages = o.pages || [];
+    const sideOk = pages.length !== 1 || p.side == null || Number(p.side) === Number(pages[0]);
+    const where = (o.stageLabel || "") + (pages.length ? " " + pages.join("·") + "쪽" : "");
+    const out = [
+      "📗 공식 정답표 " + esc(o.tag) + " · " + esc(where) +
+      " · " + o.items + "문항 " + fmtPts(o.max) + "점 만점" + (o.earned != null ? " → " + fmtPts(o.earned) + "점" : "")
+    ];
+    if (o.partial) {
+      out.push('<span class="key-warn">⚠ ' + pages.join("·") + "쪽만 채점했습니다 — 이 시험지는 " + o.sheetPages + "쪽짜리입니다. 남은 쪽 사진을 올려 함께 채점해야 단계 점수가 완성됩니다(그 전에는 확정되지 않습니다).</span>");
+    }
+    if (!codeOk || !sideOk) {
+      out.push('<span class="key-warn">⚠ 사진에서 읽은 시험지' + (p.code ? " · " + esc(p.code) : "") + (p.side ? " · " + p.side + "쪽" : "") +
+        " — 기대값 " + esc(o.code) + (pages.length ? " · " + pages.join("·") + "쪽" : "") + ". 다른 단원·다른 쪽이면 점수를 확정하지 마세요.</span>");
+    }
+    return '<span class="key-line' + ((!codeOk || !sideOk) ? " warn" : "") + '">' + out.join("") + "</span>";
+  }
+
+  function renderKeyBar(k) {
+    const box = $("#keyBar" + k);
+    if (!box) return;
+    const e = entry(k);
+    const u = UNIT[e.unit];
+    if (!u) { box.hidden = true; return; }
+    box.hidden = false;
+    if (!KEYS.ready) {
+      box.className = "key-bar off";
+      box.innerHTML = KEYS.error
+        ? "<b>📗 공식 정답표</b> 불러오지 못했습니다 — AI가 문제를 직접 풀어 채점합니다"
+        : "<b>📗 공식 정답표</b> 불러오는 중…";
+      return;
+    }
+    const key = keyOf(e.unit);
+    if (!key) {
+      box.className = "key-bar off";
+      box.innerHTML = "<b>📗 공식 정답표</b> 이 단원은 아직 정답표가 없습니다 — AI가 문제를 직접 풀어 채점합니다 <span style=\"font-weight:700;opacity:.8\">(초4~6 32단원만 연동)</span>";
+      return;
+    }
+    const sh = stageSheet(e);
+    const st = STAGE_DEF[e.stage] || STAGE_DEF.concept;
+    if (!sh) {
+      box.className = "key-bar off";
+      box.innerHTML = "<b>📗 공식 정답표</b> " + esc(key.tag) + " " + esc(key.title) + " — 이 단계(" + esc(st.short) + ") 시험지는 정답표에 없습니다";
+      return;
+    }
+    const plan = keyPlan(e);
+    const pageTxt = sh.pages.map((p, i) => (i + 1) + "쪽 " + p.parts.map(x => (x.id ? x.id + " " : "") + x.items.length).join("+") + "문항 " +
+      fmtPts(p.parts.reduce((a, x) => a + x.items.reduce((s, it) => s + (Number(it.points) || 0), 0), 0)) + "점").join(" · ");
+    const slotTag = sh.pages.map((p, i) => '<span class="kb-tag' + (e["photo" + (i ? "2" : "")] ? "" : " two") + '">' + (i + 1) + "쪽 " + (e["photo" + (i ? "2" : "")] ? "✓" : "—") + "</span>").join(" ");
+    const body = "<b>📗 공식 정답표 연동</b> " + esc(key.tag) + " " + esc(key.title) + " · " + esc(st.short) + " — " + pageTxt +
+      (plan ? " → <b>" + planPageText(plan) + "</b> " + fmtPts(planMax(plan)) + "점 만점을 그대로 대조합니다" : " → 1쪽 사진을 올리면 채점합니다");
+    box.className = "key-bar";
+    box.innerHTML = body + '<span class="key-side">' + slotTag + "</span>";
+  }
+
+  async function loadAnswerKeys() {
+    try {
+      const res = await fetch(KEYS_URL, { cache: "no-cache" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const doc = await res.json();
+      if (!doc || !doc.units || typeof doc.units !== "object") throw new Error("형식 오류");
+      KEYS.doc = doc;
+      KEYS.ready = true;
+      KEYS.error = "";
+    } catch (err) {
+      KEYS.ready = false;
+      KEYS.error = String((err && err.message) || err);
+    }
+    renderKeyBadge();
+    STATIONS.forEach(k => { renderKeyBar(k); renderPhoto(k); renderResult(k); });
+  }
+
+  /* (쪽 선택 칩은 자리당 사진 2장 방식으로 바뀌며 없어졌다) */
+
+  /* =========================================================
      10. Gemini Vision 채점
      ========================================================= */
   const GEMINI_SCHEMA = {
@@ -2064,14 +2526,18 @@ create policy gns_state_rw on public.gns_state
       passed: { type: "BOOLEAN", description: "80점 이상 통과 여부" },
       confidence: { type: "NUMBER", description: "인식 신뢰도 0~1" },
       summary: { type: "STRING", description: "두 문장 이내 총평" },
+      paper_code: { type: "STRING", description: "사진 오른쪽 위 단원 코드 칩에 인쇄된 코드 (예: e34-num)" },
+      paper_side: { type: "INTEGER", description: "꼬리말의 쪽 표시 (1/2 이면 1, 2/2 이면 2)" },
       correct_count: { type: "INTEGER", description: "맞은 문항 수" },
       total_items: { type: "INTEGER", description: "시험지 총 문항 수" },
       items: {
-        type: "ARRAY", description: "문항별 채점 (많으면 20개까지 요약)",
+        type: "ARRAY", description: "문항별 채점 (공식 정답표가 있으면 그 면의 모든 문항, 없으면 20개까지)",
         items: {
           type: "OBJECT",
           properties: {
-            no: { type: "INTEGER" }, prompt: { type: "STRING" },
+            no: { type: "INTEGER" },
+            part: { type: "STRING", description: "공식 정답표를 쓸 때의 구역 A/B/C/D" },
+            prompt: { type: "STRING" },
             student_answer: { type: "STRING" }, correct_answer: { type: "STRING" },
             ok: { type: "BOOLEAN" }, points: { type: "NUMBER" }, max: { type: "NUMBER" },
             reason: { type: "STRING" }
@@ -2087,14 +2553,21 @@ create policy gns_state_rw on public.gns_state
   function buildPrompt(e) {
     const u = UNIT[e.unit] || { name: "수학 단원", tierLabel: "" };
     const st = STAGE_DEF[e.stage] || STAGE_DEF.concept;
-    const ids = unitStageIds(UNIT[e.unit]);
-    return [
+    const plan = keyPlan(e);
+    const head = [
       "너는 한국 수학학원(GNS 영어수학)의 채점 조교다.",
-      "학생이 종이에 손으로 푼 시험지를 찍은 사진을 보고, 문항별로 채점해 JSON으로만 답한다.",
+      "학생이 종이에 손으로 푼 시험지를 찍은 사진" + (e.photo2 ? " 두 장(앞·뒤)" : "") + "을 보고, 문항별로 채점해 JSON으로만 답한다.",
       "",
       "· 학년/단원: " + (u.tierLabel || "") + " " + u.name + " (단원 id: " + e.unit + ")",
-      "· 시험 단계: " + st.name + " — " + st.how,
-      "· 배점: " + (e.stage === "calc" ? "100문항 각 1점, 맞은 개수가 곧 점수" : "문항당 동일 배점, 총 100점"),
+      "· 시험 단계: " + st.name + " — " + st.how
+    ];
+    if (plan) {
+      head.push("· 배점: 아래 공식 정답표의 문항 배점을 그대로 쓴다. 100점 환산은 정답표 지시대로 계산한다.");
+      return head.join("\n") + "\n\n" + buildKeyPrompt(e, plan);
+    }
+    if (e.photo2) head.push("· 사진 2장: 같은 시험지의 앞·뒤 면이다. 두 사진의 문항을 이어서 채점한다.");
+    head.push("· 배점: " + (e.stage === "calc" ? "계산 문항 각 1점, 맞은 개수가 곧 점수" : "문항당 동일 배점, 총 100점"));
+    return head.concat([
       "",
       "채점 규칙:",
       "1) 사진의 손글씨를 최대한 정확히 읽는다. 숫자·기호·단위·부호를 그대로 옮긴다.",
@@ -2105,7 +2578,7 @@ create policy gns_state_rw on public.gns_state
       "6) items 는 문항이 많으면 대표적인 것 20개까지만 담고, correct_count/total_items 에 전체 수를 쓴다.",
       "7) summary 는 원장님이 바로 읽을 두 문장 이내 한국어 총평, weak_points 는 보완할 개념 2~4개.",
       "8) 점수는 계산으로 검산한다. 추측으로 100점을 주지 않는다."
-    ].join("\n");
+    ]).join("\n");
   }
 
   function b64Of(dataUrl) {
@@ -2139,10 +2612,9 @@ create policy gns_state_rw on public.gns_state
     const body = {
       contents: [{
         role: "user",
-        parts: [
-          { text: buildPrompt(e) },
-          { inlineData: { mimeType: mimeOf(e.photo), data: b64Of(e.photo) } }
-        ]
+        parts: [{ text: buildPrompt(e) }].concat(
+          [e.photo, e.photo2].filter(Boolean).map(p => ({ inlineData: { mimeType: mimeOf(p), data: b64Of(p) } }))
+        )
       }],
       generationConfig: Object.assign({
         temperature: 0.05,
@@ -2188,20 +2660,46 @@ create policy gns_state_rw on public.gns_state
   }
 
   function normalizeResult(raw, e, src, model) {
-    const items = (Array.isArray(raw.items) ? raw.items : []).slice(0, 24).map((it, i) => ({
-      no: Number(it.no != null ? it.no : i + 1),
-      prompt: String(it.prompt || ("문항 " + (it.no != null ? it.no : i + 1))),
-      student_answer: String(it.student_answer || ""),
-      correct_answer: String(it.correct_answer || ""),
-      ok: !!it.ok,
-      points: it.points != null ? Number(it.points) : (it.ok ? (STAGE_DEF[e.stage].per || 10) : 0),
-      max: it.max != null ? Number(it.max) : (STAGE_DEF[e.stage].per || 10),
-      reason: String(it.reason || (it.ok ? "정답" : "오답"))
-    }));
+    const plan = keyPlan(e);
+    /* 공식 정답표의 문항 배점표 — 모델이 매긴 max를 믿지 않고 학원 배점으로 고정한다 */
+    const offList = planItems(plan);
+    const multiPage = !!(plan && plan.pages.length > 1);
+    const limit = plan ? 60 : 24;
+    const items = (Array.isArray(raw.items) ? raw.items : []).slice(0, limit).map((it, i) => {
+      const no = Number(it.no != null ? it.no : i + 1);
+      const page = it.page != null && isFinite(Number(it.page)) ? Number(it.page) : (plan ? ((offList[i] || {}).page || plan.pages[0].slot) : null);
+      const part = it.part ? String(it.part).toUpperCase() : (plan ? (((offList.find(o => o.no === no && o.page === page) || {}).part) || "") : "");
+      const keyed = plan ? (offList.find(o => o.no === no && o.page === page && (o.part || "") === (part || "")) || offList.find(o => o.no === no && o.page === page) || offList[i] || null) : null;
+      const max = keyed ? keyed.pts : (it.max != null ? Number(it.max) : (STAGE_DEF[e.stage].per || 10));
+      let points = it.points != null ? Number(it.points) : (it.ok ? max : 0);
+      if (!isFinite(points)) points = 0;
+      points = Math.max(0, Math.min(max || 0, points));
+      return {
+        no: no,
+        page: page,
+        part: part,
+        label: (multiPage && page ? page + "-" : "") + (part || "") + no,
+        prompt: String(it.prompt || ("문항 " + no)),
+        student_answer: String(it.student_answer || ""),
+        correct_answer: String(it.correct_answer || ""),
+        ok: !!it.ok,
+        points: points,
+        max: max,
+        reason: String(it.reason || (it.ok ? "정답" : "오답"))
+      };
+    });
     let score = Number(raw.score);
+    const keyedFull = !!(plan && offList.length && items.length === offList.length);
+    if (keyedFull) {
+      /* 정답표 문항 수만큼 모였으면 점수를 직접 다시 계산한다 */
+      const earned = items.reduce((a, b) => a + b.points, 0);
+      const total = planMax(plan) || 1;
+      score = Math.round((earned / total) * 100);
+    }
     if (!isFinite(score)) {
       const sum = items.reduce((a, b) => a + (b.points || 0), 0);
-      score = Math.max(0, Math.min(100, Math.round(sum)));
+      const total = keyedFull ? planMax(plan) : items.reduce((a, b) => a + (b.max || 0), 0);
+      score = total > 0 ? Math.round((sum / total) * 100) : Math.round(sum);
     }
     score = Math.max(0, Math.min(100, Math.round(score)));
     return {
@@ -2213,6 +2711,18 @@ create policy gns_state_rw on public.gns_state
       total_items: raw.total_items != null ? Number(raw.total_items) : items.length,
       items: items,
       weak_points: (Array.isArray(raw.weak_points) ? raw.weak_points : []).map(String).slice(0, 6),
+      paper: {
+        code: String(raw.paper_code || "").trim(),
+        side: raw.paper_side != null ? Number(raw.paper_side) : null
+      },
+      official: plan ? {
+        code: plan.key.code, tag: plan.key.tag, title: plan.key.title,
+        stage: plan.stage, stageLabel: (STAGE_DEF[plan.stage] || {}).short || "",
+        pages: plan.pages.map(x => x.slot), items: planCount(plan), max: planMax(plan),
+        sheetPages: (plan.sheet.pages || []).length,
+        partial: plan.pages.length < (plan.sheet.pages || []).length,
+        earned: keyedFull ? items.reduce((a, b) => a + b.points, 0) : null
+      } : null,
       src: src || "ai",
       model: model || "",
       at: Date.now()
@@ -2282,8 +2792,8 @@ create policy gns_state_rw on public.gns_state
       toast("이 단원은 계산력 없는 2단계 단원입니다 — 1번(개념)·3번(응용) 자리를 사용하세요");
       return;
     }
-    if (!e.photo || grading) {
-      if (!e.photo) toast("먼저 시험지 사진을 올려 주세요.");
+    if ((!e.photo && !e.photo2) || grading) {
+      if (!e.photo && !e.photo2) toast("먼저 시험지 사진을 올려 주세요. (2쪽만 있어도 채점됩니다)");
       return;
     }
     grading = true;
@@ -2359,8 +2869,13 @@ create policy gns_state_rw on public.gns_state
     if (sc) sc.innerHTML = score + "<small>점</small>";
     const pb = $("#pass" + k);
     if (pb) {
-      pb.textContent = (pass ? "✓ 통과 · " : "재시험 대상 · ") + PASS + "점 기준";
-      pb.style.background = pass ? (k === 3 ? "var(--gold)" : "var(--mint)") : "var(--clay)";
+      if (res.official && res.official.partial) {
+        pb.textContent = "부분 채점 · 남은 쪽 사진 필요";
+        pb.style.background = "var(--clay)";
+      } else {
+        pb.textContent = (pass ? "✓ 통과 · " : "재시험 대상 · ") + PASS + "점 기준";
+        pb.style.background = pass ? (k === 3 ? "var(--gold)" : "var(--mint)") : "var(--clay)";
+      }
     }
     const who = $("#who" + k);
     if (who) who.textContent = studentName() + " · " + unitLabel(e.unit) + " · " + (STAGE_DEF[e.stage] || {}).short;
@@ -2368,7 +2883,8 @@ create policy gns_state_rw on public.gns_state
     if (sum) {
       const cc = res.correct_count != null ? res.correct_count : null;
       sum.innerHTML = esc(res.summary || "") +
-        (cc != null ? ' <b>(' + cc + " / " + (res.total_items || "?") + "문항)</b>" : "");
+        (cc != null ? ' <b>(' + cc + " / " + (res.total_items || "?") + "문항)</b>" : "") +
+        benchLineOf(score, e.unit, e.stage) + keyLineOf(res);
     }
     const itemsEl = $("#items" + k);
     if (itemsEl) {
@@ -2376,7 +2892,7 @@ create policy gns_state_rw on public.gns_state
         const cls = it.ok ? "ok" : (it.points > 0 ? "half" : "no");
         const mark = it.ok ? "✓" : (it.points > 0 ? "△" : "✕");
         return '<div class="bd-item"><span class="mark ' + cls + '">' + mark + "</span>" +
-          '<span class="txt"><b>' + esc(it.no) + ". " + esc(it.prompt) + "</b>" +
+          '<span class="txt"><b>' + esc(it.label || it.no) + ". " + esc(it.prompt) + "</b>" +
           "<em>" + (it.points != null ? it.points : 0) + " / " + (it.max != null ? it.max : "-") + "점 · " + esc(it.reason) + "</em>" +
           (it.correct_answer ? '<span class="ans">정답 ' + esc(it.correct_answer) + (it.student_answer ? " · 내 답 " + esc(it.student_answer) : "") + "</span>" : "") +
           "</span></div>";
@@ -2389,6 +2905,8 @@ create policy gns_state_rw on public.gns_state
     const conf = !!e.confirmed;
     const row = $("#confirmRow" + k);
     if (row) row.hidden = conf;
+    const cb = $("#confirm" + k);
+    if (cb) cb.disabled = !!(res.official && res.official.partial);
     const cbox = $("#confirmed" + k);
     if (cbox) cbox.hidden = !conf;
     if (conf) {
@@ -2412,7 +2930,9 @@ create policy gns_state_rw on public.gns_state
     const note = $("#note" + k);
     if (note) {
       note.innerHTML = e.src === "ai"
-        ? "Gemini Vision이 이 사진을 읽어 채점했습니다 · 결과가 이상하면 점수를 직접 조정할 수 있습니다."
+        ? (res.official
+          ? "📗 공식 정답표(" + esc(res.official.tag) + " " + esc(res.official.title) + " · " + esc(res.official.stageLabel) + (res.official.pages > 1 ? " " + res.official.side + "쪽/" + res.official.pages + "쪽" : "") + ")와 1:1 대조해 채점했습니다 · 결과가 이상하면 점수를 직접 조정할 수 있습니다."
+          : "Gemini Vision이 이 사진을 읽어 채점했습니다 · 결과가 이상하면 점수를 직접 조정할 수 있습니다.")
         : (e.src === "sample"
           ? "샘플 채점입니다 · 원장님 설정에서 Gemini API 키를 넣으면 실제 사진을 읽습니다."
           : "원장님이 직접 넣은 점수입니다.");
@@ -2452,6 +2972,10 @@ create policy gns_state_rw on public.gns_state
       return;
     }
     if (!e.result && !(k === 2 && e.score != null)) { toast("먼저 채점을 실행해 주세요"); return; }
+    if (e.result && e.result.official && e.result.official.partial) {
+      toast("이 단계 시험지는 " + e.result.official.sheetPages + "쪽짜리입니다 — 남은 쪽 사진을 올려 함께 채점한 뒤 확정해 주세요");
+      return;
+    }
     const score = e.result ? e.result.score : e.score;
     if (k === 2 && !e.timeMs) { toast("타이머로 시간을 먼저 재 주세요 (START → STOP)"); return; }
     const link = applyToMap(k, e, score);
@@ -2857,6 +3381,7 @@ create policy gns_state_rw on public.gns_state
     e.result = null; e.confirmed = false; e.src = null; e.at = 0;
     persistZone();
     renderStagePick(k);
+    renderKeyBar(k);
     renderPhoto(k);
     renderResult(k);
     renderGauge();
@@ -3159,10 +3684,11 @@ create policy gns_state_rw on public.gns_state
   });
 
   function renderAll() {
-    STATIONS.forEach(k => { renderStagePick(k); renderPhoto(k); renderResult(k); });
+    STATIONS.forEach(k => { renderStagePick(k); renderKeyBar(k); renderPhoto(k); renderResult(k); });
     renderStation2();
     renderGauge();
     paintLinkState();
+    renderKeyBadge();
   }
 
   loadZone();
@@ -3171,6 +3697,7 @@ create policy gns_state_rw on public.gns_state
   renderAll();
   paintKeyState();
   selectStation(1);
+  loadAnswerKeys();
 
   /* ☁️ 클라우드 DB — 설정이 있으면 열자마자 최신 학생·채점 기록을 받아 온다 */
   CLOUD.on = true;
@@ -3197,12 +3724,18 @@ create policy gns_state_rw on public.gns_state
     openCamera,
     closeCamera,
     shoot,
-    setPhoto: (k, dataUrl, src) => setPhoto(k, dataUrl, src),
+    setPhoto: (k, dataUrl, src, slot) => setPhoto(k, dataUrl, src, slot),
     sample: k => setPhoto(k, sampleSheet(k), "sample"),
     grade: gradeStation,
     confirm: confirmStation,
     adjust: applyAdjust,
-    entry: k => { const e = entry(k); return { unit: e.unit, stage: e.stage, photo: !!e.photo, thumb: !!e.thumb, score: e.score, timeMs: e.timeMs, confirmed: e.confirmed, src: e.src, result: e.result }; },
+    keys: () => ({ ready: KEYS.ready, error: KEYS.error, url: KEYS_URL, unitCount: KEYS.doc && KEYS.doc.meta ? KEYS.doc.meta.unitCount : 0, codes: KEYS.doc ? Object.keys(KEYS.doc.units) : [] }),
+    keyOf: unitId => keyOf(unitId),
+    keyScope: k => { const p = keyPlan(entry(k)); return p ? { code: p.key.code, pages: p.pages.map(x => x.slot), items: planCount(p), max: planMax(p), parts: p.pages.map(x => x.slot + ":" + (x.page.parts || []).map(y => (y.id || "-") + y.items.length).join("+")) } : null; },
+    keyPrompt: k => { const e = entry(k); const p = keyPlan(e); return p ? buildKeyPrompt(e, p) : ""; },
+    bench: (score, unitId, stage) => benchOf(score, unitId, stage),
+    benchLine: (score, unitId, stage) => benchLineOf(score, unitId, stage),
+    entry: k => { const e = entry(k); return { unit: e.unit, stage: e.stage, photo: !!e.photo, photo2: !!e.photo2, thumb: !!e.thumb, score: e.score, timeMs: e.timeMs, confirmed: e.confirmed, src: e.src, result: e.result }; },
     state: () => JSON.parse(JSON.stringify(zone)),
     settings: () => JSON.parse(JSON.stringify(settings)),
     students: () => students.map(s => ({ id: s.id, name: s.name, demo: !!s.demo, grade: s.grade })),
