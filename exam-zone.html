@@ -1534,7 +1534,7 @@ create policy gns_state_rw on public.gns_state
         <button class="btn btn-ghost" type="button" data-close="cam">취소</button>
       </div>
       <input type="file" id="camGallery" accept="image/*" multiple hidden>
-      <p class="cam-hint">태블릿에 <b>GNS 웹캠 브릿지</b> 앱을 깔고 켜 두면, USB 웹캠 화면으로 <b>자동으로</b> 시작합니다(🔌 USB 웹캠). 앱이 없으면 내장 카메라(📱)로 열립니다. PC·노트북에서는 <b>USB Camera</b>처럼 목록에 나타나며, 크롬 주소창 오른쪽 카메라 아이콘에서 권한을 허용해 주세요. · 사진은 글자가 바로 읽히도록 좌우 반전 없이 저장됩니다.</p>
+      <p class="cam-hint">태블릿에 <b>GNS 웹캠 브릿지</b> 앱을 깔고 켜 두면, USB 웹캠 화면으로 <b>자동으로</b> 시작합니다(🔌 USB 웹캠). 앱이 없으면 내장 카메라(📱)로 열립니다. <b>처음 한 번은 크롬이 ‘로컬 네트워크 기기’ 접근을 물으면 [허용]</b>을 눌러 주세요(주소창 자물쇠/ⓘ → 로컬 네트워크에서 바꿀 수 있습니다). PC·노트북에서는 <b>USB Camera</b>처럼 목록에 나타나며, 크롬 주소창 오른쪽 카메라 아이콘에서 권한을 허용해 주세요. · 사진은 글자가 바로 읽히도록 좌우 반전 없이 저장됩니다.</p>
     </div>
   </div>
 </div>
@@ -2344,14 +2344,13 @@ create policy gns_state_rw on public.gns_state
     applyMirror();
   }
   function paintSourceBtns() {
-    const show = camBridge || camBridgeProbe;
     if (camSrcUsb) {
-      camSrcUsb.hidden = !show;
+      camSrcUsb.hidden = false;
       camSrcUsb.classList.toggle("on", camBridge);
       camSrcUsb.setAttribute("aria-pressed", camBridge ? "true" : "false");
     }
     if (camSrcPhone) {
-      camSrcPhone.hidden = !show;
+      camSrcPhone.hidden = false;
       camSrcPhone.classList.toggle("on", !camBridge);
       camSrcPhone.setAttribute("aria-pressed", camBridge ? "false" : "true");
     }
@@ -2365,29 +2364,33 @@ create policy gns_state_rw on public.gns_state
     camBridgeOk = false;
   }
 
-  /* 브릿지 앱이 켜져 있는지 짧게 확인한다 (없으면 곧바로 실패해서 내장 카메라로 간다) */
+  /* 브릿지 앱이 켜져 있는지 짧게 확인한다 (없으면 곧바로 실패해서 내장 카메라로 간다)
+     · 실패가 400ms 안에 오면 앱이 없다는 뜻이라 바로 내장 카메라로 넘어간다.
+     · 응답이 없어 시간 초과로 끝나면, 크롬이 ‘로컬 네트워크 기기’ 접근을 물어보고 있는 중일 수 있어
+       안내를 띄우고 한 번 더 길게 기다린다. */
   async function bridgeHealth(ms) {
     let ctl = null;
     try { if (typeof AbortController !== "undefined") ctl = new AbortController(); } catch (e) { ctl = null; }
-    const timer = setTimeout(() => { if (ctl) { try { ctl.abort(); } catch (e) {} } }, ms || 400);
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; if (ctl) { try { ctl.abort(); } catch (e) {} } }, ms || 400);
     try {
       const opt = { cache: "no-store" };
       if (ctl) opt.signal = ctl.signal;
       const res = await fetch(BRIDGE_BASE + "/health?t=" + Date.now(), opt);
-      if (!res.ok) return null;
+      if (!res.ok) return { json: null, timedOut: false };
       const j = await res.json();
-      return j && j.ok === true ? j : null;
+      return { json: j && j.ok === true ? j : null, timedOut: false };
     } catch (e) {
-      return null;
+      return { json: null, timedOut: timedOut };
     } finally {
       clearTimeout(timer);
     }
   }
   async function probeBridge(ms) {
-    const h = await bridgeHealth(ms || 400);
-    camBridgeProbe = !!(h && h.ok === true);
+    const r = await bridgeHealth(ms || 400);
+    camBridgeProbe = !!(r && r.json);
     paintSourceBtns();
-    return h;
+    return r;
   }
 
   function startBridge() {
@@ -2438,7 +2441,7 @@ create policy gns_state_rw on public.gns_state
       }
     } catch (e) {
       if (camBridgeOk) { camBridgeOk = false; paintSourceBtns(); }
-      camStatus("USB 웹캠 연결이 끊겼습니다. 태블릿에서 ‘GNS 웹캠 브릿지’ 앱이 켜져 있는지 확인해 주세요.");
+      camStatus("USB 웹캠 연결이 끊겼습니다. 태블릿에서 ‘GNS 웹캠 브릿지’ 앱이 켜져 있는지, 크롬의 ‘로컬 네트워크’ 접근이 허용됐는지 확인해 주세요.");
     } finally {
       camBridgeBusy = false;
       bridgeSchedule(camBridgeOk ? 180 : 1000);
@@ -2530,9 +2533,15 @@ create policy gns_state_rw on public.gns_state
     if (camSheet) camSheet.classList.add("show");
     layoutGuide();
     camStatus("카메라를 여는 중…" + (camSlot === 2 ? " (2쪽·뒷면)" : ""));
-    const bridge = await probeBridge(400);
-    if (bridge && bridge.connected === true) { startBridge(); return; }
-    if (bridge) toast("브릿지 앱은 켜져 있어요. USB 웹캠을 꽂으면 🔌 USB 웹캠으로 바꿀 수 있습니다.");
+    const probe = await probeBridge(400);
+    if (probe.json && probe.json.connected === true) { startBridge(); return; }
+    if (probe.json) toast("브릿지 앱은 켜져 있어요. USB 웹캠을 꽂으면 🔌 USB 웹캠으로 바꿀 수 있습니다.");
+    if (!probe.json && probe.timedOut) {
+      camStatus("USB 웹캠 브릿지를 찾는 중… 크롬이 ‘로컬 네트워크 기기’ 접근을 물으면 [허용]을 눌러 주세요.");
+      const again = await probeBridge(12000);
+      if (again.json && again.json.connected === true) { startBridge(); return; }
+      if (again.json) toast("브릿지 앱은 켜져 있어요. USB 웹캠을 꽂으면 🔌 USB 웹캠으로 바꿀 수 있습니다.");
+    }
     const ok = await startCam();
     if (!ok) { await listDevices(); paintCamHead(); }
   }
@@ -2819,10 +2828,16 @@ create policy gns_state_rw on public.gns_state
     toast(camMirror ? "거울처럼 좌우를 뒤집어 보여줍니다 (저장 사진은 그대로)" : "좌우 반전을 껐어요");
   });
   if (camFlip) camFlip.addEventListener("click", flipCam);
-  if (camSrcUsb) camSrcUsb.addEventListener("click", () => {
+  if (camSrcUsb) camSrcUsb.addEventListener("click", async () => {
     camLSset(CAM_SRC_KEY, "usb");
-    startBridge();
-    toast("🔌 USB 웹캠(브릿지) 화면으로 바꿨어요");
+    camStatus("USB 웹캠 브릿지를 찾는 중… 크롬이 ‘로컬 네트워크 기기’ 접근을 물으면 [허용]을 눌러 주세요.");
+    const pr = await probeBridge(6000);
+    if (pr.json) {
+      startBridge();
+      toast("🔌 USB 웹캠(브릿지) 화면으로 바꿨어요");
+    } else {
+      camStatus("USB 웹캠 브릿지를 찾지 못했습니다. 태블릿에서 ‘GNS 웹캠 브릿지’ 앱을 켜 두고, 크롬 주소창의 자물쇠/ⓘ → ‘로컬 네트워크’ → 허용도 확인해 주세요.");
+    }
   });
   if (camSrcPhone) camSrcPhone.addEventListener("click", async () => {
     camLSset(CAM_SRC_KEY, "phone");
