@@ -574,42 +574,242 @@ img,svg{max-width:100%}
 /* =====================================================================
    overlays
    ===================================================================== */
+/* ---- 필살기 컷인 — 풀스크린 암전 · 회전 광선 · 전신 각성 · 빛 폭발 ----
+   --sp = 1/배속 : 모든 애니메이션 길이·지연을 배속에 맞춰 함께 줄인다 ---- */
 .cutin{
-  position:fixed;inset:0;z-index:90;display:none;pointer-events:none;overflow:hidden;
-  background:linear-gradient(115deg,rgba(28,18,36,.15),rgba(28,18,36,.0) 40%);
+  position:fixed;inset:0;z-index:130;display:none;pointer-events:none;overflow:hidden;
+  --sp:1; --c:#FF7A4C; --c2:#E8452F;
+  isolation:isolate;
 }
 .cutin.on{display:block}
-.cutin .flash{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,#fff,rgba(255,240,200,.6) 40%,transparent 72%);animation:cutFlash .55s ease-out forwards}
-.cutin .band{
-  position:absolute;left:-6%;right:-6%;top:50%;height:50%;transform:translateY(-50%) rotate(-7deg);
-  background:linear-gradient(100deg,var(--c,#FF7A4C),var(--c2,#E8452F) 34%,#2B1B2E 34.5%,#1A1122 100%);
-  box-shadow:0 18px 50px rgba(0,0,0,.45);overflow:hidden;
-  animation:bandIn .42s cubic-bezier(.2,.9,.2,1) both;
+.cutin.out{opacity:0;transition:opacity calc(var(--sp) * .18s) linear}
+
+/* ① 순간 암전 + 비네트 */
+.ci-dark{
+  position:absolute;inset:0;opacity:0;
+  background:radial-gradient(118% 74% at 50% 44%,rgba(26,16,34,.95) 0%,rgba(11,7,17,.985) 54%,#040309 100%);
+  animation:ciDark calc(var(--sp) * .18s) linear forwards;
 }
-.cutin .band::after{
-  content:"";position:absolute;right:0;top:0;bottom:0;width:50%;z-index:2;
-  background:linear-gradient(90deg,rgba(20,12,28,0),rgba(22,14,30,.55) 40%,rgba(20,12,28,.7));
+.ci-vig{
+  position:absolute;inset:0;opacity:0;
+  box-shadow:inset 0 0 clamp(60px,16vw,190px) clamp(20px,5vw,60px) rgba(0,0,0,.92);
+  animation:ciDark calc(var(--sp) * .5s) linear forwards;
 }
-.cutin .band::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(115deg,rgba(255,255,255,.08) 0 2px,transparent 2px 12px)}
-.cutin .portrait{
-  position:absolute;left:5%;top:50%;width:min(40vw,300px);aspect-ratio:1;border-radius:50%;
-  transform:translateY(-50%);overflow:hidden;z-index:3;
-  border:3px solid #FFE9A8;
-  box-shadow:0 0 0 8px rgba(255,233,168,.22),0 24px 48px rgba(0,0,0,.6),inset 0 0 26px rgba(120,80,40,.18);
-  background:radial-gradient(circle at 50% 32%,#FFFCF2,#F0DFC8 62%,#D9BE8E 100%);
-  animation:portIn .42s .04s cubic-bezier(.2,.9,.2,1) both;
+@keyframes ciDark{to{opacity:1}}
+
+/* ② 중앙에서 회전하는 황금·속성색 광선 */
+.ci-rays{position:absolute;left:50%;top:45%;width:0;height:0;z-index:1;opacity:0;
+  animation:ciRaysIn calc(var(--sp) * .42s) ease-out both}
+.ci-rays i{
+  position:absolute;left:50%;top:50%;width:168vmax;height:168vmax;margin:-84vmax 0 0 -84vmax;
+  display:block;mix-blend-mode:screen;
+  -webkit-mask-image:radial-gradient(circle at 50% 50%,#000 2%,rgba(0,0,0,.92) 15%,rgba(0,0,0,.5) 29%,rgba(0,0,0,.14) 40%,rgba(0,0,0,0) 48%);
+          mask-image:radial-gradient(circle at 50% 50%,#000 2%,rgba(0,0,0,.92) 15%,rgba(0,0,0,.5) 29%,rgba(0,0,0,.14) 40%,rgba(0,0,0,0) 48%);
 }
-.cutin .portrait svg{width:100%;height:100%;display:block}
-.cutin .tx{position:absolute;right:3%;top:50%;width:46%;transform:translateY(-50%);color:#fff;z-index:4;text-align:left}
-.cutin .tag{font-family:var(--mono);font-size:8.5px;font-weight:900;letter-spacing:.18em;color:#FFE4A6;display:block}
-.cutin .nm{font-size:clamp(24px,7.4vw,42px);font-weight:900;line-height:1;letter-spacing:-.03em;text-shadow:0 3px 0 rgba(0,0,0,.25);margin:2px 0 0}
-.cutin .sk{font-size:clamp(12px,3.6vw,18px);font-weight:900;color:#FFE4A6;margin-top:5px;display:block;line-height:1.2}
-.cutin .ef{font-size:9.5px;font-weight:700;color:rgba(255,255,255,.86);margin-top:6px;display:block;line-height:1.4}
-.cutin .spark{
-  position:absolute;left:50%;top:50%;width:5px;height:5px;border-radius:50%;background:#FFF3C4;
-  box-shadow:0 0 10px #FFD37A;animation:sparkFly .7s ease-out forwards;
+.ci-rays i.a{
+  background:repeating-conic-gradient(from 0deg,
+    rgba(255,240,200,0) 0deg 2.6deg, rgba(255,244,210,.95) 3.4deg 5deg, rgba(255,240,200,0) 5.8deg 11deg);
+  opacity:.52;
+  animation:ciSpin calc(var(--sp) * 16s) linear infinite;
 }
-.cutin .veil{position:absolute;inset:0;background:rgba(20,12,26,.45);animation:veilIn .5s ease-out forwards}
+.ci-rays i.b{
+  background:repeating-conic-gradient(from 6deg,
+    rgba(255,255,255,0) 0deg 1.2deg, rgba(255,255,255,.92) 1.8deg 2.6deg, rgba(255,255,255,0) 3.1deg 8deg);
+  filter:blur(1.2px);opacity:.32;
+  animation:ciSpinR calc(var(--sp) * 10s) linear infinite;
+}
+.ci-rays i.c{
+  background:repeating-conic-gradient(from 3deg,
+    rgba(0,0,0,0) 0deg 3deg, var(--c) 4.2deg 7deg, rgba(0,0,0,0) 8deg 15deg);
+  opacity:.34;filter:blur(2.5px);
+  animation:ciSpin calc(var(--sp) * 22s) linear infinite;
+}
+@keyframes ciRaysIn{0%{opacity:0;transform:scale(.42)}70%{opacity:.95}100%{opacity:1;transform:scale(1)}}
+@keyframes ciSpin{to{transform:rotate(360deg)}}
+@keyframes ciSpinR{to{transform:rotate(-360deg)}}
+
+/* ② 홀로그램 마법진·기하학 링 */
+.ci-rings{
+  position:absolute;left:50%;top:45%;width:min(88vmin,660px);height:min(88vmin,660px);
+  transform:translate(-50%,-50%) scale(.7);z-index:2;opacity:0;color:var(--c);
+  animation:ciRingsIn calc(var(--sp) * .5s) cubic-bezier(.16,.9,.24,1) both;
+}
+.ci-rings svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;mix-blend-mode:screen;
+  filter:drop-shadow(0 0 7px var(--c))}
+.ci-rings .rg1{opacity:.85;animation:ciSpin calc(var(--sp) * 26s) linear infinite}
+.ci-rings .rg2{opacity:.72;animation:ciSpinR calc(var(--sp) * 18s) linear infinite}
+@keyframes ciRingsIn{
+  0%{opacity:0;transform:translate(-50%,-50%) scale(.55) rotate(-14deg)}
+  60%{opacity:1}
+  100%{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(0)}
+}
+
+/* ③ 전신 각성 — 무대 */
+.ci-stage{
+  position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:clamp(4px,1.4vh,16px);padding:3vh 10px 4vh;transform-origin:50% 58%;
+}
+.ci-hero{position:relative;flex:0 0 auto;height:min(46vh,380px);aspect-ratio:3/4;display:grid;place-items:end center;
+  animation:ciHeroIn calc(var(--sp) * .5s) cubic-bezier(.16,.9,.24,1) both}
+.ci-hero > svg,.ci-body svg{width:100%;height:100%;display:block}
+.ci-body{position:relative;z-index:3;height:100%;width:100%;display:grid;place-items:end center;
+  filter:drop-shadow(0 12px 22px rgba(0,0,0,.62)) drop-shadow(0 0 16px var(--c))}
+.ci-halo{
+  position:absolute;left:50%;top:50%;width:172%;height:132%;transform:translate(-50%,-50%);z-index:-1;pointer-events:none;
+  border-radius:50%;
+  background:radial-gradient(ellipse at center,rgba(6,4,11,.9) 0%,rgba(6,4,11,.66) 40%,rgba(6,4,11,.28) 62%,rgba(6,4,11,0) 78%);
+}
+.ci-pillar{
+  position:absolute;left:50%;bottom:6%;width:78%;height:132%;transform:translateX(-50%);z-index:0;pointer-events:none;
+  background:linear-gradient(0deg,rgba(255,240,200,0) 0%,var(--c) 40%,rgba(255,255,255,.6) 66%,rgba(255,255,255,0) 100%);
+  opacity:0;filter:blur(13px);mix-blend-mode:screen;
+  animation:ciPillar calc(var(--sp) * .7s) ease-out both;
+}
+.ci-aura{
+  position:absolute;left:50%;top:52%;width:132%;height:78%;transform:translate(-50%,-50%);z-index:0;pointer-events:none;
+  background:radial-gradient(ellipse at center,var(--c) 0%,rgba(255,230,170,.35) 38%,rgba(0,0,0,0) 68%);
+  opacity:0;filter:blur(16px);mix-blend-mode:screen;
+  animation:ciAura calc(var(--sp) * .6s) .06s ease-out both,ciAuraPulse calc(var(--sp) * 1.6s) .5s ease-in-out infinite;
+}
+.ci-pad{
+  position:absolute;left:50%;bottom:1%;width:100%;height:17%;transform:translateX(-50%);z-index:1;pointer-events:none;
+  border-radius:50%;
+  background:radial-gradient(ellipse at center,rgba(255,250,228,.92) 0%,var(--c) 40%,rgba(0,0,0,0) 74%);
+  filter:blur(1px);opacity:0;mix-blend-mode:screen;
+  animation:ciPad calc(var(--sp) * .6s) .1s ease-out both;
+}
+.ci-wing{
+  position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;
+  filter:drop-shadow(0 0 10px var(--c)) drop-shadow(0 0 22px var(--c2));opacity:0;
+}
+.ci-wing.right{transform-origin:66% 54%;
+  animation:ciWingR calc(var(--sp) * .55s) .05s cubic-bezier(.16,.9,.24,1) both}
+.ci-wing.left{transform-origin:34% 54%;
+  animation:ciWingL calc(var(--sp) * .55s) .05s cubic-bezier(.16,.9,.24,1) both}
+.ci-wing svg{width:100%;height:100%;display:block;overflow:visible}
+.ci-sparks{position:absolute;inset:0;z-index:4;pointer-events:none}
+.ci-spark{
+  position:absolute;left:50%;top:54%;width:var(--s,3px);height:var(--s,3px);border-radius:50%;
+  background:#FFF8E0;box-shadow:0 0 9px var(--c),0 0 3px #fff;opacity:0;
+  animation:ciSpark calc(var(--sp) * .95s) var(--sd,0s) ease-out both;
+}
+@keyframes ciHeroIn{
+  0%{opacity:0;transform:scale(.56) translateY(7%);filter:blur(11px) brightness(2.4)}
+  55%{opacity:1;filter:blur(1px) brightness(1.5);transform:scale(1.07) translateY(-1%)}
+  100%{opacity:1;filter:none;transform:scale(1) translateY(0)}
+}
+@keyframes ciPillar{0%{opacity:0;transform:translateX(-50%) scaleY(.3)}100%{opacity:.7;transform:translateX(-50%) scaleY(1)}}
+@keyframes ciAura{0%{opacity:0;transform:translate(-50%,-50%) scale(.5)}100%{opacity:.6;transform:translate(-50%,-50%) scale(1)}}
+@keyframes ciAuraPulse{0%,100%{opacity:.45}50%{opacity:.72}}
+@keyframes ciPad{0%{opacity:0;transform:translateX(-50%) scale(.4)}100%{opacity:.85;transform:translateX(-50%) scale(1)}}
+@keyframes ciWingR{0%{opacity:0;transform:scale(.14) rotate(8deg)}45%{opacity:1}100%{opacity:.95;transform:scale(1) rotate(0)}}
+@keyframes ciWingL{0%{opacity:0;transform:scale(.14) rotate(-8deg)}45%{opacity:1}100%{opacity:.95;transform:scale(1) rotate(0)}}
+@keyframes ciSpark{
+  0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}
+  18%{opacity:1}
+  100%{opacity:0;transform:translate(calc(-50% + var(--sx,0px)),calc(-50% + var(--sy,0px))) scale(.2)}
+}
+
+/* ③ 이름 · 필살기명 · 효과 타이포그래피 */
+.ci-tx{position:relative;z-index:5;text-align:center;color:#fff;max-width:min(680px,94vw)}
+.ci-tx .tag{
+  display:inline-block;font-family:var(--mono);font-size:clamp(8px,1.7vw,10.5px);font-weight:900;letter-spacing:.24em;
+  color:#FFE4A6;padding:3px 11px;border-radius:99px;border:1px solid rgba(255,220,150,.45);
+  background:rgba(28,16,38,.6);box-shadow:0 0 16px rgba(255,200,110,.28),inset 0 1px 0 rgba(255,240,200,.25);
+  animation:ciFadeUp calc(var(--sp) * .3s) .04s ease-out both;
+}
+.ci-tx .nm{
+  margin:7px 0 0;font-size:clamp(29px,8.4vw,58px);font-weight:900;line-height:1;letter-spacing:-.035em;color:#FFFDF4;
+  text-shadow:0 0 3px rgba(255,255,255,.95),0 3px 0 rgba(38,14,28,.6),0 10px 26px rgba(0,0,0,.7),0 0 34px var(--c);
+  animation:ciNmIn calc(var(--sp) * .42s) .09s cubic-bezier(.15,.9,.2,1) both;
+}
+.ci-tx .rule{
+  width:min(300px,68%);height:1px;margin:9px auto 0;
+  background:linear-gradient(90deg,rgba(0,0,0,0),rgba(255,214,130,.95),rgba(0,0,0,0));
+  transform-origin:50% 50%;animation:ciRuleIn calc(var(--sp) * .4s) .16s ease-out both;
+}
+.ci-tx .sk{
+  margin-top:8px;font-size:clamp(15px,4.3vw,26px);font-weight:900;letter-spacing:-.02em;line-height:1.15;
+  background:linear-gradient(180deg,#FFF6D8,#FFD37A 44%,#C9891F);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 2px 0 rgba(86,40,10,.6)) drop-shadow(0 0 13px rgba(255,196,80,.5));
+  animation:ciSkIn calc(var(--sp) * .4s) .18s cubic-bezier(.15,.9,.2,1) both;
+}
+.ci-tx .ef{
+  margin:9px 0 0;font-size:clamp(9.5px,2.4vw,12px);font-weight:800;color:rgba(255,247,230,.92);line-height:1.45;
+  text-shadow:0 2px 8px rgba(0,0,0,.8);animation:ciFadeUp calc(var(--sp) * .34s) .26s ease-out both;
+}
+@keyframes ciFadeUp{0%{opacity:0;transform:translateY(10px);filter:blur(4px)}100%{opacity:1;transform:none;filter:none}}
+@keyframes ciNmIn{
+  0%{opacity:0;transform:scale(1.55) translateY(6px);filter:blur(14px) brightness(2.2)}
+  55%{opacity:1;filter:blur(.6px) brightness(1.35)}
+  100%{opacity:1;transform:none;filter:none}
+}
+@keyframes ciRuleIn{0%{opacity:0;transform:scaleX(0)}30%{opacity:1}100%{opacity:.9;transform:scaleX(1)}}
+@keyframes ciSkIn{0%{opacity:0;transform:scale(.8);letter-spacing:.2em;filter:blur(7px)}100%{opacity:1;transform:none;letter-spacing:-.02em;filter:none}}
+
+/* ④ 빛 폭발 + 화면 흔들림 */
+.ci-burst{position:absolute;left:50%;top:44%;z-index:6;width:0;height:0;pointer-events:none}
+.ci-burst i{position:absolute;left:0;top:0;transform:translate(-50%,-50%);border-radius:50%;opacity:0;display:block}
+.ci-burst .core{
+  width:82vmax;height:82vmax;
+  background:radial-gradient(circle,rgba(255,255,255,.98) 0%,rgba(255,247,219,.9) 18%,var(--c) 42%,rgba(0,0,0,0) 70%);
+}
+.ci-burst .sh1,.ci-burst .sh2,.ci-burst .sh3{width:26vmax;height:26vmax;border:2px solid rgba(255,255,255,.9)}
+.ci-burst .sh2{border-color:var(--c);border-width:4px}
+.ci-burst .sh3{border-color:rgba(255,226,160,.85);border-style:dashed;border-width:2px}
+.ci-flash{
+  position:absolute;inset:0;z-index:8;opacity:0;pointer-events:none;
+  background:radial-gradient(62% 52% at 50% 44%,#fff 0%,rgba(255,243,205,.8) 42%,rgba(0,0,0,0) 78%);
+}
+.cutin.boom .ci-hero{animation:ciHeroBloom calc(var(--sp) * .5s) ease-out both}
+.cutin.boom .ci-stage{animation:ciQuake calc(var(--sp) * .44s) cubic-bezier(.36,.07,.19,.97) both}
+.cutin.boom .ci-flash{animation:ciFlash calc(var(--sp) * .5s) ease-out both}
+.cutin.boom .ci-burst .core{animation:ciBurstCore calc(var(--sp) * .52s) ease-out both}
+.cutin.boom .ci-burst .sh1{animation:ciShock calc(var(--sp) * .62s) cubic-bezier(.16,.72,.2,1) both}
+.cutin.boom .ci-burst .sh2{animation:ciShock calc(var(--sp) * .62s) .05s cubic-bezier(.16,.72,.2,1) both}
+.cutin.boom .ci-burst .sh3{animation:ciShock calc(var(--sp) * .62s) .12s cubic-bezier(.16,.72,.2,1) both}
+.cutin.boom .ci-rays{animation:ciRaysBoom calc(var(--sp) * .5s) ease-out both}
+@keyframes ciHeroBloom{0%{filter:brightness(2.6) saturate(1.4)}100%{filter:brightness(1) saturate(1)}}
+@keyframes ciFlash{0%{opacity:0;transform:scale(.72)}10%{opacity:.96}34%{opacity:.42}100%{opacity:0;transform:scale(1.22)}}
+@keyframes ciBurstCore{0%{opacity:0;transform:translate(-50%,-50%) scale(.1)}12%{opacity:.95}100%{opacity:0;transform:translate(-50%,-50%) scale(1.5)}}
+@keyframes ciShock{0%{opacity:0;transform:translate(-50%,-50%) scale(.06)}12%{opacity:1}66%{opacity:.35}100%{opacity:0;transform:translate(-50%,-50%) scale(3.2)}}
+@keyframes ciRaysBoom{0%{opacity:1;transform:scale(1)}40%{opacity:1;transform:scale(1.16)}100%{opacity:.85;transform:scale(1.05)}}
+@keyframes ciQuake{
+  0%,100%{transform:translate3d(0,0,0) rotate(0)}
+  10%{transform:translate3d(-11px,7px,0) rotate(-.7deg)}
+  22%{transform:translate3d(10px,-8px,0) rotate(.65deg)}
+  34%{transform:translate3d(-8px,5px,0) rotate(-.5deg)}
+  46%{transform:translate3d(7px,-5px,0) rotate(.4deg)}
+  58%{transform:translate3d(-5px,4px,0) rotate(-.3deg)}
+  72%{transform:translate3d(4px,-3px,0) rotate(.2deg)}
+  86%{transform:translate3d(-2px,2px,0) rotate(-.1deg)}
+}
+
+/* ④-a 필살 타격 — 전투 화면 흔들림 + 속성 충격파 */
+#stageWrap.quake{animation:stageQuake calc(.42s / var(--bsp,1)) cubic-bezier(.36,.07,.19,.97)}
+@keyframes stageQuake{
+  0%,100%{transform:translate3d(0,0,0)}
+  12%{transform:translate3d(-9px,6px,0)}
+  26%{transform:translate3d(8px,-6px,0)}
+  40%{transform:translate3d(-6px,4px,0)}
+  56%{transform:translate3d(5px,-4px,0)}
+  72%{transform:translate3d(-3px,3px,0)}
+  86%{transform:translate3d(2px,-2px,0)}
+}
+.ultstrike{position:absolute;z-index:26;width:0;height:0;pointer-events:none}
+.ultstrike i{position:absolute;left:0;top:0;transform:translate(-50%,-50%);border-radius:50%;display:block;opacity:0}
+.ultstrike .b{width:46vmin;height:46vmin;
+  background:radial-gradient(circle,rgba(255,255,255,.98) 0%,var(--c) 26%,rgba(0,0,0,0) 64%);
+  animation:ultBurst calc(.58s / var(--bsp,1)) ease-out forwards}
+.ultstrike .s1,.ultstrike .s2,.ultstrike .s3{width:18vmin;height:18vmin;border:3px solid rgba(255,255,255,.95);
+  animation:ultRing calc(.72s / var(--bsp,1)) ease-out forwards}
+.ultstrike .s2{border-color:var(--c);border-width:5px;animation-delay:calc(.06s / var(--bsp,1))}
+.ultstrike .s3{border-color:rgba(255,226,160,.9);border-style:dashed;animation-delay:calc(.13s / var(--bsp,1))}
+@keyframes ultBurst{0%{opacity:0;transform:translate(-50%,-50%) scale(.12)}14%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1.6)}}
+@keyframes ultRing{0%{opacity:0;transform:translate(-50%,-50%) scale(.1)}14%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(3.6)}}
+.hitfx.ult .burst{width:210%;height:210%;animation-duration:calc(.72s / var(--bsp,1))}
+.hitfx.ult .ring,.hitfx.ult .ring2{width:70%;height:70%;border-width:5px;animation-duration:calc(.8s / var(--bsp,1))}
+.hitfx.ult .slash{height:10px;filter:blur(.6px)}
 
 .result{
   position:fixed;inset:0;z-index:95;display:none;place-items:center;padding:18px;
@@ -691,12 +891,6 @@ img,svg{max-width:100%}
 @keyframes waitBob{0%,100%{transform:translate(-50%,-50%) rotate(-7deg) scale(1)}50%{transform:translate(-50%,-50%) rotate(-7deg) scale(1.06)}}
 @keyframes skillPop{0%{opacity:0;transform:translate(-50%,-80%) scale(.7)}20%{opacity:1;transform:translate(-50%,-120%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-170%) scale(.95)}}
 @keyframes floatUp{0%{opacity:0;transform:translateY(0)}15%{opacity:.7}100%{opacity:0;transform:translateY(-90px)}}
-@keyframes cutFlash{0%{opacity:.95}100%{opacity:0}}
-@keyframes bandIn{0%{transform:translateY(-50%) rotate(-7deg) translateX(-14%)}100%{transform:translateY(-50%) rotate(-7deg) translateX(0)}}
-@keyframes portIn{0%{opacity:0;transform:translateY(-50%) scale(.86)}100%{opacity:1;transform:translateY(-50%) scale(1)}}
-@keyframes cutArt{0%{transform:translateX(-12%) scale(.94);opacity:0}100%{transform:translateX(0) scale(1);opacity:1}}
-@keyframes veilIn{0%{opacity:0}100%{opacity:1}}
-@keyframes sparkFly{0%{opacity:1;transform:translate(0,0) scale(1)}100%{opacity:0;transform:translate(var(--sx),var(--sy)) scale(.2)}}
 @keyframes cardIn{0%{opacity:0;transform:translateY(12px) scale(.96)}100%{opacity:1;transform:none}}
 
 /* =====================================================================
@@ -730,8 +924,10 @@ img,svg{max-width:100%}
   .cap-drive span{font-size:7px}
   .cap-rank{font-size:11px;height:20px;min-width:20px}
   .cap-wait{font-size:15px}
-  .cutin .portrait{width:min(40vw,400px)}
-  .cutin .tx{width:40%}
+  .ci-hero{height:min(52vh,470px)}
+  .ci-rings{width:min(74vmin,720px);height:min(74vmin,720px)}
+  .ci-tx .nm{font-size:clamp(36px,4.4vw,64px)}
+  .ci-tx .sk{font-size:clamp(20px,1.9vw,30px)}
   .cap-pct{font-size:10.5px;line-height:15px}
   .cap-name{font-size:9px}
   .cap-stats{font-size:9px}
@@ -761,6 +957,8 @@ img,svg{max-width:100%}
   .status-badge{margin-top:-12px;padding:3px 20px 4px;font-size:10px}
   .slot .art{height:70px}
   .libcard .art{height:56px}
+  .ci-hero{height:min(42vh,300px)}
+  .ci-tx .nm{font-size:clamp(26px,7vw,44px)}
 }
 @media (max-width:520px){
   .setup-grid{grid-template-columns:1fr}
@@ -1838,18 +2036,45 @@ function popup(u, text, cls, sub){
   setTimeout(() => el.remove(), 1100 / speed);
 }
 
-function hitFX(src, tgt, hit){
+function hitFX(src, tgt, hit, ult){
   if(!tgt.el) return;
   const fx = document.createElement('div');
-  fx.className = 'hitfx';
+  fx.className = 'hitfx' + (ult ? ' ult' : '');
   fx.style.setProperty('--c', ATTR[src.h.attr].color);
+  fx.style.setProperty('--bsp', String(speed || 1));
   const r1 = (Math.random() * 150 - 75).toFixed(0), r2 = (Math.random() * 150 - 75).toFixed(0);
   fx.innerHTML = '<i class="burst"></i><i class="ring"></i><i class="ring2"></i>'
     + '<i class="slash" style="--r:' + r1 + 'deg"></i><i class="slash s2" style="--r:' + r2 + 'deg"></i>';
   tgt.el.appendChild(fx);
-  setTimeout(() => fx.remove(), 700 / speed);
+  setTimeout(() => fx.remove(), (ult ? 900 : 700) / speed);
   tgt.el.classList.remove('hurt'); void tgt.el.offsetWidth; tgt.el.classList.add('hurt');
   setTimeout(() => { if(tgt.el) tgt.el.classList.remove('hurt'); }, 420 / speed);
+}
+
+/* 화면 흔들림 — 필살 타격 순간 전투 화면 전체 */
+function quake(ms){
+  const el = $('#stageWrap'); if(!el) return;
+  el.style.setProperty('--bsp', String(speed || 1));
+  el.classList.remove('quake'); void el.offsetWidth; el.classList.add('quake');
+  clearTimeout(quake._t);
+  quake._t = setTimeout(() => el.classList.remove('quake'), (ms || 460) / (speed || 1) + 40);
+}
+
+/* 속성색 충격파 — 적 위치에 화면 크기 폭발 */
+function ultStrike(tgt){
+  const arena = $('#arena');
+  if(!arena || !tgt || !tgt.el) return;
+  const r = tgt.el.getBoundingClientRect(), ar = arena.getBoundingClientRect();
+  if(!ar.width || !ar.height) return;
+  const d = document.createElement('div');
+  d.className = 'ultstrike';
+  d.style.left = (((r.left + r.width / 2) - ar.left) / ar.width * 100).toFixed(2) + '%';
+  d.style.top = (((r.top + r.height * .55) - ar.top) / ar.height * 100).toFixed(2) + '%';
+  d.style.setProperty('--c', ATTR[tgt.h.attr].color);
+  d.style.setProperty('--bsp', String(speed || 1));
+  d.innerHTML = '<i class="b"></i><i class="s1"></i><i class="s2"></i><i class="s3"></i>';
+  arena.appendChild(d);
+  setTimeout(() => d.remove(), 900 / (speed || 1));
 }
 
 function auraFX(u){
@@ -1912,44 +2137,160 @@ function heal(u, amount){
   return Math.round(u.hp - before);
 }
 
-function impact(src, tgt, hit, note){
+function impact(src, tgt, hit, note, ult){
   if(!tgt || !tgt.el) return;
   damage(tgt, hit.d);
   src.dealt += hit.d;
   if(B) B.stats.dmg[src.side] += hit.d;
-  hitFX(src, tgt, hit);
+  hitFX(src, tgt, hit, ult);
   const cls = hit.crit ? 'crit' : (hit.tag === '약점' ? 'weak' : '');
   const sub = [hit.crit ? 'CRITICAL' : '', hit.tag, note].filter(Boolean).join(' · ');
   popup(tgt, '−' + hit.d.toLocaleString(), cls, sub);
   if(hit.crit && tgt.alive) callout(tgt, 'MISS?');
+  if(ult){
+    quake(480);
+    const t = tgt;
+    setTimeout(() => ultStrike(t), 0);
+  }
 }
 
-/* ---------------- cut-in ---------------- */
+/* ---------------- cut-in : 풀스크린 각성 연출 ---------------- */
+let ciSeq = 0;
+
+/* 홀로그램 마법진·기하학 링 */
+function ciMagicRings(){
+  let ticks = '';
+  for(let i = 0; i < 36; i++){
+    const t = (i * 10 - 90) * Math.PI / 180;
+    const r1 = 84, r2 = (i % 3 === 0) ? 95 : 90;
+    ticks += `<line x1="${(100 + Math.cos(t) * r1).toFixed(1)}" y1="${(100 + Math.sin(t) * r1).toFixed(1)}"
+      x2="${(100 + Math.cos(t) * r2).toFixed(1)}" y2="${(100 + Math.sin(t) * r2).toFixed(1)}"
+      stroke="currentColor" stroke-width="${i % 3 === 0 ? 1.7 : .8}" opacity=".72"/>`;
+  }
+  const hex = [0,1,2,3,4,5].map(i => {
+    const t = (60 * i - 90) * Math.PI / 180;
+    return `${(100 + Math.cos(t) * 74).toFixed(1)},${(100 + Math.sin(t) * 74).toFixed(1)}`;
+  }).join(' ');
+  const glyphs = [['π',100,36],['Σ',164,100],['∞',100,164],['∫',36,100]]
+    .map(([g,x,y]) => `<text x="${x}" y="${y + 5}" text-anchor="middle" font-family="Georgia,'Times New Roman',serif" font-size="15" font-weight="700" fill="#FFE9A8" opacity=".85">${g}</text>`).join('');
+  return `<svg class="rg1" viewBox="0 0 200 200" aria-hidden="true">
+      <circle cx="100" cy="100" r="97" fill="none" stroke="currentColor" stroke-width=".8" opacity=".45" stroke-dasharray="3 8"/>
+      <circle cx="100" cy="100" r="95" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".8"/>
+      <circle cx="100" cy="100" r="80" fill="none" stroke="currentColor" stroke-width=".7" opacity=".4"/>
+      <g>${ticks}</g>
+      <path d="M100 30 L161 136 L39 136 Z" fill="none" stroke="currentColor" stroke-width="1" opacity=".5"/>
+      <path d="M100 170 L39 64 L161 64 Z" fill="none" stroke="currentColor" stroke-width="1" opacity=".5"/>
+    </svg>
+    <svg class="rg2" viewBox="0 0 200 200" aria-hidden="true">
+      <polygon points="${hex}" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".65"/>
+      <polygon points="${hex}" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".32" transform="rotate(30 100 100)"/>
+      <circle cx="100" cy="100" r="52" fill="none" stroke="currentColor" stroke-width=".9" opacity=".55" stroke-dasharray="20 9"/>
+      <circle cx="100" cy="100" r="40" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".7"/>
+      ${glyphs}
+    </svg>`;
+}
+
+/* 속성색 오라 날개 — 캐릭터 좌표계(0 0 120 160) 안에서 그린다 */
+function ciWing(side){
+  const mirror = side === 'l';
+  const ox = 78, oy = 86;                       /* 오른쪽 날개가 나오는 어깨 */
+  const X = x => (mirror ? 120 - x : x);
+  const specs = [
+    {ang:-58, len:120, w:24, op:.92},
+    {ang:-40, len:112, w:22, op:1},
+    {ang:-22, len:96,  w:19, op:.9},
+    {ang:-4,  len:76,  w:16, op:.78},
+    {ang:12,  len:56,  w:13, op:.62}
+  ];
+  let blades = '';
+  specs.forEach(f => {
+    const a = f.ang * Math.PI / 180;
+    const tx = ox + Math.cos(a) * f.len, ty = oy + Math.sin(a) * f.len;
+    const nx = -Math.sin(a), ny = Math.cos(a);
+    const p = [
+      [ox, oy],
+      [ox + (tx-ox)*.4 + nx*f.w, oy + (ty-oy)*.4 + ny*f.w],
+      [ox + (tx-ox)*.95 + nx*f.w*.25, oy + (ty-oy)*.95 + ny*f.w*.25],
+      [tx, ty],
+      [ox + (tx-ox)*.9 - nx*f.w*.3, oy + (ty-oy)*.9 - ny*f.w*.3],
+      [ox + (tx-ox)*.35 - nx*f.w*.55, oy + (ty-oy)*.35 - ny*f.w*.55]
+    ];
+    const d = `M${X(p[0][0]).toFixed(1)} ${p[0][1].toFixed(1)}`
+      + ` C${X(p[1][0]).toFixed(1)} ${p[1][1].toFixed(1)} ${X(p[2][0]).toFixed(1)} ${p[2][1].toFixed(1)} ${X(p[3][0]).toFixed(1)} ${p[3][1].toFixed(1)}`
+      + ` C${X(p[4][0]).toFixed(1)} ${p[4][1].toFixed(1)} ${X(p[5][0]).toFixed(1)} ${p[5][1].toFixed(1)} ${X(p[0][0]).toFixed(1)} ${p[0][1].toFixed(1)}Z`;
+    blades += `<path d="${d}" fill="url(#ciWg-${side})" stroke="#FFFFFF" stroke-opacity=".6" stroke-width="1.1" opacity="${f.op}"/>`;
+  });
+  return `<svg viewBox="0 0 120 160" aria-hidden="true">
+      <defs>
+        <linearGradient id="ciWg-${side}" x1="0" y1="1" x2="0.75" y2="0">
+          <stop offset="0" style="stop-color:#fff;stop-opacity:1"/>
+          <stop offset=".28" style="stop-color:var(--c);stop-opacity:1"/>
+          <stop offset=".7" style="stop-color:var(--c2);stop-opacity:.85"/>
+          <stop offset="1" style="stop-color:var(--c2);stop-opacity:.3"/>
+        </linearGradient>
+      </defs>
+      <g>${blades}</g>
+    </svg>`;
+}
+
 async function cutIn(u){
   const h = u.h, a = ATTR[h.attr], s = u.ult || h.ult;
   const el = $('#cutin');
+  const my = ++ciSeq;
+  const sp = Math.max(.3, 1 / (speed || 1));
   el.style.setProperty('--c', a.color);
   el.style.setProperty('--c2', a.color2);
+  el.style.setProperty('--sp', sp.toFixed(3));
+  el.classList.remove('boom', 'out');
+
   let sparks = '';
-  for(let i = 0; i < 16; i++){
+  for(let i = 0; i < 22; i++){
     const ang = Math.random() * Math.PI * 2;
-    const dist = 100 + Math.random() * 260;
-    sparks += `<span class="spark" style="--sx:${(Math.cos(ang) * dist).toFixed(0)}px;--sy:${(Math.sin(ang) * dist).toFixed(0)}px;animation-delay:${(Math.random() * .1).toFixed(2)}s"></span>`;
+    const dist = 80 + Math.random() * 250;
+    sparks += `<span class="ci-spark" style="--sx:${(Math.cos(ang) * dist).toFixed(0)}px;--sy:${(Math.sin(ang) * dist - 30).toFixed(0)}px;--sd:${(Math.random() * .18 * sp).toFixed(3)}s;--s:${(2 + Math.random() * 3).toFixed(1)}px"></span>`;
   }
-  el.innerHTML = `<div class="veil"></div><div class="flash"></div>
-    <div class="band"></div>
-    <div class="portrait">${heroArt(h.id, 'face')}</div>
-    <div class="tx">
-      <span class="tag">ULTIMATE · ${a.icon} ${a.ko} ${a.role}</span>
-      <div class="nm">${h.name}</div>
-      <span class="sk">${s.name}</span>
-      <span class="ef">${s.desc}</span>
-    </div>${sparks}`;
+
+  el.innerHTML = `
+    <div class="ci-dark"></div>
+    <div class="ci-rays"><i class="c"></i><i class="a"></i><i class="b"></i></div>
+    <div class="ci-rings">${ciMagicRings()}</div>
+    <div class="ci-stage">
+      <div class="ci-hero">
+        <div class="ci-halo"></div>
+        <div class="ci-pillar"></div>
+        <div class="ci-aura"></div>
+        <div class="ci-wing right">${ciWing('r')}</div>
+        <div class="ci-wing left">${ciWing('l')}</div>
+        <div class="ci-pad"></div>
+        <div class="ci-body">${heroArt(h.id)}</div>
+        <div class="ci-sparks">${sparks}</div>
+      </div>
+      <div class="ci-tx">
+        <span class="tag">ULTIMATE · ${a.icon} ${a.ko} ${a.role}</span>
+        <h2 class="nm">${h.name}</h2>
+        <div class="rule"></div>
+        <div class="sk">${s.name}</div>
+        <p class="ef">${s.desc}</p>
+      </div>
+    </div>
+    <div class="ci-burst"><i class="core"></i><i class="sh1"></i><i class="sh2"></i><i class="sh3"></i></div>
+    <div class="ci-flash"></div>
+    <div class="ci-vig"></div>`;
   el.classList.add('on');
+  el.setAttribute('aria-hidden', 'false');
   setLog(`<b>${h.name}</b> — <b>${s.name}</b> 발동!`);
-  await sleep(900);
-  el.classList.remove('on');
-  await sleep(40);
+
+  await sleep(700);                                   /* ① 암전 → ② 광선·마법진 → ③ 전신 각성·타이포 */
+  if(my !== ciSeq || !el.classList.contains('on')) return;
+  el.classList.add('boom');                           /* ④ 폭발 + 화면 흔들림 */
+  await sleep(300);
+  if(my !== ciSeq) return;
+  el.classList.add('out');
+  await sleep(170);
+  if(my !== ciSeq) return;
+  el.classList.remove('on', 'boom', 'out');
+  el.setAttribute('aria-hidden', 'true');
+  await sleep(30);
 }
 
 /* ---------------- dash ---------------- */
@@ -1985,7 +2326,7 @@ function applySkill(u, s, isUlt){
     const t = first;
     if(t){
       const hit = rollHit(u, t, dmgMult(s.mult), (s.ignoreDef || 0));
-      impact(u, t, hit, isUlt ? '필살' : '스킬 폭딜');
+      impact(u, t, hit, isUlt ? '필살' : '스킬 폭딜', isUlt);
       if(s.debuff) for(const k in s.debuff) addBuff(t, k, s.debuff[k], s.turns || 2);
       setLog(`<b>${u.h.name}</b> <b>${s.name}</b> → ${t.h.name} <b>${hit.d.toLocaleString()}</b>`);
     }
@@ -1996,7 +2337,7 @@ function applySkill(u, s, isUlt){
         if(!B || B.over || !t.alive) return;
         const m = (i === 0 ? s.mult : s.mult * (s.chain || .6));
         const hit = rollHit(u, t, dmgMult(m), 0);
-        impact(u, t, hit, i === 0 ? '스킬 연쇄' : '연쇄 확산');
+        impact(u, t, hit, i === 0 ? (isUlt ? '필살 연쇄' : '스킬 연쇄') : '연쇄 확산', isUlt && i === 0);
       }, i * 110 / speed);
     });
     setLog(`<b>${u.h.name}</b> <b>${s.name}</b> — ${ts.length}명 연쇄`);
@@ -2005,7 +2346,7 @@ function applySkill(u, s, isUlt){
     ts.forEach(t => {
       for(const k in s.debuff) addBuff(t, k, s.debuff[k], s.turns || 2);
       const hit = rollHit(u, t, dmgMult(s.mult), 0);
-      impact(u, t, hit, '약화');
+      impact(u, t, hit, isUlt ? '필살 약화' : '약화', isUlt && t === first);
     });
     setLog(`<b>${u.h.name}</b> <b>${s.name}</b> — 적 ${s.all ? '전체' : '1명'} 약화 ${s.turns || 2}턴`);
   } else if(s.kind === 'guard'){
