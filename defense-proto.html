@@ -350,9 +350,66 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
   .top{height:31px}
   .brand .mk{width:24px;height:24px;font-size:8.5px}
 }
+
+/* =====================================================================
+   GNS 공통 전환 바 + 공유 연동 (gns_shared_v1)
+   battle / defense / pet 세 게임이 같은 펫과 같은 코인 지갑을 쓴다.
+   ===================================================================== */
+:root{ --gnsnav: calc(31px + env(safe-area-inset-top, 0px)); }
+#gnsNav{
+  position:fixed; left:0; right:0; top:0; z-index:70;
+  height:var(--gnsnav); padding:env(safe-area-inset-top, 0px) 6px 0;
+  display:flex; align-items:center; gap:3px; box-sizing:border-box;
+  background:linear-gradient(180deg,#241A33,#150E1E 78%);
+  border-bottom:1px solid rgba(243,201,105,.34);
+  box-shadow:0 2px 10px rgba(6,3,12,.55);
+  font-family:"Pretendard","Pretendard Variable",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;
+  line-height:1; letter-spacing:-.01em;
+}
+#gnsNav .gv{
+  flex:0 0 auto; display:inline-flex; align-items:center; gap:3px;
+  height:21px; padding:0 6px; border-radius:999px;
+  text-decoration:none; white-space:nowrap;
+  font-size:9.5px; font-weight:900; color:#D8CBE6;
+  background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.10);
+}
+#gnsNav .gv i{ font-style:normal; font-size:10.5px; line-height:1; }
+#gnsNav .gv:active{ transform:translateY(1px); }
+#gnsNav .gv.on{
+  color:#2A1B07; background:linear-gradient(180deg,#FFE9A8,#E7B84F);
+  border-color:#A87B22; box-shadow:0 1px 0 #7E5A12, 0 0 9px rgba(243,201,105,.4);
+}
+#gnsNav .gv.pet{
+  margin-left:auto; color:#FFDCA8;
+  background:rgba(243,201,105,.15); border-color:rgba(243,201,105,.42);
+}
+#gnsNav .gcoin{
+  flex:0 0 auto; display:inline-flex; align-items:center; gap:2px;
+  height:21px; padding:0 7px; border-radius:999px;
+  background:rgba(0,0,0,.38); border:1px solid rgba(243,201,105,.32);
+  color:#FFE9AE; font-size:9.5px; font-weight:900;
+  font-family:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+
+/* 전환 바가 차지한 만큼 앱 영역을 내린다 */
+#app{ height:calc(100dvh - var(--gnsnav)); margin:var(--gnsnav) auto 0; }
+
+/* ---------- 활성 펫 pill (공유 연동) ---------- */
+.pill.petp{ color:#FFDCA8; border-color:rgba(243,201,105,.5); }
+.pill.petp b{ color:#FFE9AE; }
 </style>
 </head>
 <body>
+<!-- ===== GNS 공통 전환 바 — 진도맵 / 배틀 / 디펜스 / 펫 + 공유 코인 ===== -->
+<nav id="gnsNav" aria-label="GNS 게임 전환">
+  <a class="gv" href="world.html"><i aria-hidden="true">🗺️</i>진도맵</a>
+  <a class="gv" href="battle-proto.html"><i aria-hidden="true">⚔️</i>배틀</a>
+  <a class="gv on" href="defense-proto.html"><i aria-hidden="true">🏛️</i>디펜스</a>
+  <a class="gv" href="pet-proto.html"><i aria-hidden="true">🦊</i>펫</a>
+  <a class="gv pet" id="navPet" href="pet-proto.html" title="활성 펫"><i id="navPetIc" aria-hidden="true">🦊</i><span id="navPetLv">Lv.1</span></a>
+  <span class="gcoin" title="공유 코인 지갑"><span aria-hidden="true">🪙</span><b id="navCoin">0</b></span>
+</nav>
+
 <div id="app">
   <header class="top">
     <div class="brand">
@@ -360,6 +417,7 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
       <div><h1>GNS 신전 방어</h1><p>수학 신전 광장 · MATH TEMPLE DEFENSE</p></div>
     </div>
     <div class="spacer"></div>
+    <div class="pill petp" id="hudPet" title="활성 펫 버프"><span>🦊</span><b>Lv.1</b></div>
     <div class="pill"><span>🪙</span><b id="coinTx">120</b></div>
     <div class="pill"><span>💎</span><b id="gemTx">3</b></div>
     <button class="iconbtn" id="btnReset" title="처음부터" aria-label="다시 시작">↻</button>
@@ -469,6 +527,77 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
 <script>
 (function(){
 'use strict';
+
+/* ============================================================
+   GNS 공유 연동 — gns_shared_v1
+   펫 패시브(배틀 치명/공격 · 디펜스 공속/데미지)와 코인 지갑을
+   battle / defense / pet 세 프로토타입이 함께 읽고 쓴다.
+   ============================================================ */
+const GNS_KEY = 'gns_shared_v1';
+const PET_KIND = {
+  fox:   {name:'여우',   icon:'🦊', bCrit:2.0, bAtk:1.0, dSpd:2.5, dDmg:2.0},
+  dragon:{name:'드래곤', icon:'🐉', bCrit:2.0, bAtk:2.0, dSpd:2.5, dDmg:3.0},
+  owl:   {name:'부엉이', icon:'🦉', bCrit:2.0, bAtk:1.5, dSpd:2.5, dDmg:2.5}
+};
+function gnsDefault(){
+  return {v:1, coins:0, pet:{species:'fox', lv:1, name:'여우', icon:'🦊'}, wins:0, defenseWave:0, updated:0};
+}
+function gnsExists(){ try{ return !!localStorage.getItem(GNS_KEY); }catch(e){ return false; } }
+function gnsRead(){
+  let d = null;
+  try{ d = JSON.parse(localStorage.getItem(GNS_KEY) || 'null'); }catch(e){}
+  const s = Object.assign(gnsDefault(), (d && typeof d === 'object') ? d : {});
+  if(!s.pet || typeof s.pet !== 'object') s.pet = gnsDefault().pet;
+  if(typeof s.coins !== 'number' || !isFinite(s.coins)) s.coins = 0;
+  return s;
+}
+function gnsWrite(s){
+  s.updated = Date.now();
+  try{ localStorage.setItem(GNS_KEY, JSON.stringify(s)); }catch(e){}
+  return s;
+}
+/* 공유 저장소가 아직 없으면, 펫 프로토타입에 쌓인 진행을 그대로 물려받는다 */
+function gnsSeedFromPet(){
+  if(gnsExists()) return false;
+  let d = null;
+  try{ d = JSON.parse(localStorage.getItem('gns-pet-proto-v1') || 'null'); }catch(e){}
+  if(!d || typeof d !== 'object') return false;
+  const need = [0, 90, 240, 480];
+  const sp = d.active || 'fox';
+  const xp = (d.pets && d.pets[sp] && d.pets[sp].xp) || 0;
+  let lv = 1;
+  need.forEach((n, i) => { if(xp >= n) lv = i + 1; });
+  const kind = PET_KIND[sp] || PET_KIND.fox;
+  const s = gnsDefault();
+  s.coins = typeof d.coins === 'number' ? d.coins : 0;
+  s.pet = {species: sp, lv, name: kind.name, icon: kind.icon};
+  gnsWrite(s);
+  return true;
+}
+function petBuff(shared){
+  const s = shared || gnsRead();
+  const kind = PET_KIND[s.pet.species] || PET_KIND.fox;
+  const lv = Math.max(1, Math.min(4, parseInt(s.pet.lv, 10) || 1));
+  const pc = v => v / 100;
+  return {kind, lv,
+    crit: lv * pc(kind.bCrit), atk: lv * pc(kind.bAtk),
+    aspd: lv * pc(kind.dSpd), dmg: lv * pc(kind.dDmg)};
+}
+const pctTx = v => (Math.round(v * 1000) / 10).toFixed(1).replace(/\.0$/, '') + '%';
+const numTx = n => Math.round(n).toLocaleString('ko-KR');
+function paintNav(){
+  try{
+    const s = gnsRead(), b = petBuff(s);
+    const c = document.getElementById('navCoin'); if(c) c.textContent = numTx(s.coins);
+    const pi = document.getElementById('navPetIc'); if(pi) pi.textContent = b.kind.icon;
+    const pl = document.getElementById('navPetLv'); if(pl) pl.textContent = 'Lv.' + b.lv;
+    const pp = document.getElementById('navPet');
+    if(pp) pp.title = b.kind.name + ' Lv.' + b.lv + ' — 배틀 치명 +' + pctTx(b.crit) + ' · 공격 +' + pctTx(b.atk)
+      + ' / 디펜스 공속 +' + pctTx(b.aspd) + ' · 데미지 +' + pctTx(b.dmg);
+  }catch(e){}
+}
+window.addEventListener('storage', e => { if(!e.key || e.key === GNS_KEY) paintNav(); });
+
 /* ============================================================
    GNS · 수학자 협동 디펜스 — 수학 신전 광장 (5 × 4)
    ============================================================ */
@@ -556,6 +685,37 @@ const LOOK = {
     cape:'#8A5AA8', cape2:'#5E3680', style:'wavy', beard:'none', acc:'headband', prop:'fan', glyph:'0101' }
 };
 
+/* ---------------- 얼굴 개성표 — 눈썹 · 입 · 볼 ---------------- */
+const FACE = {
+  gauss:      {eye:'normal', brow:'stern',   mouth:'firm',  blush:.28},  /* 진지한 맹장 */
+  euler:      {eye:'normal', brow:'gentle',  mouth:'soft',  blush:.42},  /* 온화한 책사 */
+  fermat:     {eye:'narrow', brow:'easy',    mouth:'smirk', blush:.34},  /* 여유 · 짓궂음 */
+  riemann:    {eye:'narrow', brow:'worry',   mouth:'small', blush:.20},  /* 사색 · 고민 */
+  pythagoras: {eye:'wide',   brow:'gentle',  mouth:'smile', blush:.46},  /* 온화한 스승 */
+  euclid:     {eye:'normal', brow:'stern',   mouth:'firm',  blush:.24},  /* 엄숙한 수호자 */
+  descartes:  {eye:'narrow', brow:'easy',    mouth:'smirk', blush:.30},  /* 여유 · 철학자 */
+  archimedes: {eye:'wide',   brow:'playful', mouth:'open',  blush:.40},  /* 장난기 · 열정 */
+  newton:     {eye:'normal', brow:'stern',   mouth:'firm',  blush:.24},  /* 진지 · 냉철 */
+  pascal:     {eye:'wide',   brow:'gentle',  mouth:'smile', blush:.52},  /* 다정 · 순함 */
+  einstein:   {eye:'wide',   brow:'playful', mouth:'open',  blush:.44},  /* 장난기 · 유쾌 */
+  ada:        {eye:'wide',   brow:'gentle',  mouth:'smile', blush:.48}   /* 총명 · 밝음 */
+};
+const BROW_D = {
+  gentle:  ['M42.8 40.6 Q48.8 37.2 54.8 40.6', 'M65.2 40.6 Q71.2 37.2 77.2 40.6'],
+  stern:   ['M42.4 38.2 L54.8 41.6',           'M65.2 41.6 L77.6 38.2'],
+  easy:    ['M43.0 39.2 Q48.8 36.2 54.6 39.5', 'M65.4 39.5 Q71.2 36.2 77.0 39.2'],
+  playful: ['M42.6 38.6 Q48.8 35.4 55.0 39.0', 'M65.0 41.4 Q71.2 39.4 77.4 41.8'],
+  worry:   ['M42.4 42.0 Q48.6 39.0 54.8 37.6', 'M65.2 37.6 Q71.4 39.0 77.6 42.0']
+};
+const MOUTH_D = {
+  smile: 'M56 64.0 q4 3.6 8 0',
+  soft:  'M57.4 64.4 q2.6 2.6 5.2 0',
+  firm:  'M56.8 64.9 h6.4',
+  smirk: 'M56.2 64.8 q4.6 2.6 8 -1.2',
+  small: 'M58.2 64.6 q1.8 1.6 3.6 0',
+  open:  'M56.6 63.8 q3.4 6.2 6.8 0 Z'
+};
+
 const SK = '#F9DCC0', SKD = '#E3B08D', OL = '#3A2A34';
 let sprSeq = 0;
 const SPRCACHE = {};
@@ -577,21 +737,24 @@ function getHeroSpriteSVG(id, tierKey){
     <ellipse cx="87.5" cy="49" rx="6" ry="6.6" fill="${skin}" stroke="${OL}" stroke-width="1.2"/>
     <circle cx="60" cy="45" r="27.5" fill="${skin}" stroke="${OL}" stroke-width="1.6"/>`;
 
-  /* ---------- eyes / face ---------- */
+  /* ---------- eyes / face — 삼국지 조합 디펜스2식 검은 눈 ---------- */
+  const F = FACE[id] || FACE.gauss;
+  const eyeRx = F.eye === 'narrow' ? 3.20 : F.eye === 'wide' ? 3.85 : 3.55;
+  const eyeRy = F.eye === 'narrow' ? 4.20 : F.eye === 'wide' ? 5.95 : 5.05;
+  const eyeHi = Math.max(1.1, eyeRx * .33);
   const eye = (cx) => `
-    <ellipse cx="${cx}" cy="49.6" rx="7.4" ry="8.8" fill="#fff" stroke="${OL}" stroke-width="1.1"/>
-    <ellipse cx="${cx}" cy="50.4" rx="5.9" ry="7.2" fill="url(#iris-${uid})"/>
-    <circle cx="${cx}" cy="50.6" r="3.1" fill="#241A2E"/>
-    <circle cx="${cx-2.4}" cy="46.8" r="2.3" fill="#fff"/>
-    <circle cx="${cx+2.2}" cy="54" r="1.1" fill="#fff" opacity=".85"/>
-    <path d="M${cx-7.8} 43.8 Q${cx} 39.2 ${cx+7.8} 43.8" fill="none" stroke="${OL}" stroke-width="2.1" stroke-linecap="round"/>
-    <path d="M${cx-6.4} 43.4 l1.4 -2.6" stroke="#fff" stroke-width="1.1" opacity=".8"/>`;
-  const brows = `
-    <path d="M41 37.6 Q48 34.8 55 37.2" fill="none" stroke="${L.hairD}" stroke-width="2.2" stroke-linecap="round"/>
-    <path d="M65 37.2 Q72 34.8 79 37.6" fill="none" stroke="${L.hairD}" stroke-width="2.2" stroke-linecap="round"/>`;
+    <ellipse cx="${cx}" cy="50.3" rx="${eyeRx}" ry="${eyeRy}" fill="#2B2431"/>
+    <circle cx="${(cx - eyeRx * .34).toFixed(2)}" cy="${(50.3 - eyeRy * .44).toFixed(2)}" r="${eyeHi.toFixed(2)}" fill="#FFFFFF" opacity=".95"/>`;
+  const brows = (BROW_D[F.brow] || BROW_D.gentle).map(d =>
+    `<path d="${d}" fill="none" stroke="#6B4A40" stroke-width="2.1" stroke-linecap="round" opacity=".88"/>`).join('');
   const nose = `<path d="M59 58.2 q1.6 1.4 3.2 .2" fill="none" stroke="${skinD}" stroke-width="1.3" stroke-linecap="round"/>`;
-  const smile = (w) => `<path d="M${60-w/2} 64.6 q${w/2} ${w*0.6} ${w} 0" fill="none" stroke="#A85E5E" stroke-width="1.5" stroke-linecap="round"/>`;
-  const blush = `<ellipse cx="38.5" cy="57" rx="4.2" ry="2.1" fill="#FF9FB4" opacity=".42"/><ellipse cx="81.5" cy="57" rx="4.2" ry="2.1" fill="#FF9FB4" opacity=".42"/>`;
+  const smile = () => {
+    const d = MOUTH_D[F.mouth] || MOUTH_D.smile;
+    return F.mouth === 'open'
+      ? `<path d="${d}" fill="#BE666C" stroke="#94424A" stroke-width="1" stroke-linejoin="round"/>`
+      : `<path d="${d}" fill="none" stroke="#A85E5E" stroke-width="1.5" stroke-linecap="round"/>`;
+  };
+  const blush = `<ellipse cx="38.6" cy="57.4" rx="4.1" ry="2.1" fill="#FF9FB4" opacity="${F.blush}"/><ellipse cx="81.4" cy="57.4" rx="4.1" ry="2.1" fill="#FF9FB4" opacity="${F.blush}"/>`;
 
   /* ---------- hair ---------- */
   let hairBack = '', hairFront = '', hairSide = '';
@@ -816,8 +979,8 @@ function getHeroSpriteSVG(id, tierKey){
     ${wings}${aura}
     ${cape}${hairBack}${legs}${torso}${collar}${arms}
     <path d="M54 68 h12 v10 h-12z" fill="${skinD}" stroke="${OL}" stroke-width="1.1"/>
-    ${headBase}${brows}${eye(47.6)}${eye(72.4)}${nose}${smile(9)}${blush}${beard}
-    ${hairFront}${hairSide}${acc}${prop}
+    ${headBase}${eye(48.8)}${eye(71.2)}${nose}${smile(9)}${blush}${beard}
+    ${hairFront}${hairSide}${brows}${acc}${prop}
     <circle cx="93" cy="88" r="${12+T.i*1.6}" fill="url(#glo-${uid})" stroke="none" opacity="${.14+T.i*.05}"/>
     ${T.i>=3?`<g fill="#FFF6D0" stroke="none" opacity=".92" transform="translate(10 20)">
       <path d="M84 62l1.1 2.6 2.8.3-2.1 1.9.6 2.7-2.4-1.4-2.4 1.4.6-2.7-2.1-1.9 2.8-.3z"/></g>`:''}
@@ -1008,6 +1171,28 @@ function drawPops(){
 /* ============================================================
    게임 엔진
    ============================================================ */
+/* ---------------- 활성 펫 패시브 · 공유 코인 (pet-proto 연동) ---------------- */
+gnsSeedFromPet();
+const PET = petBuff();
+let coinMirror = null;
+function pushCoins(){
+  if(coinMirror === S.coins) return;
+  coinMirror = S.coins;
+  const sh = gnsRead();
+  if(sh.coins !== S.coins){ sh.coins = S.coins; gnsWrite(sh); }
+  paintNav();
+}
+function paintPet(){
+  gnsSeedFromPet();
+  const pill = document.getElementById('hudPet');
+  if(pill){
+    pill.innerHTML = `<span>${PET.kind.icon}</span><b>Lv.${PET.lv}</b>`;
+    pill.title = `${PET.kind.name} Lv.${PET.lv} — 공속 +${pctTx(PET.aspd)} · 데미지 +${pctTx(PET.dmg)}`;
+  }
+  paintNav();
+}
+paintPet();
+
 const $ = s => document.querySelector(s);
 const cv = $('#cv'), ctx = cv.getContext('2d');
 const arenaEl = $('#arena'), boardEl = $('#board'), ghostEl = $('#ghost');
@@ -1033,6 +1218,14 @@ const S = {
   board:new Array(N).fill(null), monsters:[], shots:[], parts:[], pops:[],
   sel:[], rangeIdx:null, uid:0, kills:0, dmg:{}, heroInfo:{}, partnerDmg:0
 };
+/* 공유 지갑 — 있으면 그대로 이어 쓰고, 없으면 지금 코인을 첫 잔고로 올린다 */
+(function shareCoins(){
+  gnsSeedFromPet();
+  if(gnsExists()){ S.coins = gnsRead().coins; }
+  else { const sh = gnsRead(); sh.coins = S.coins; gnsWrite(sh); }
+  coinMirror = S.coins;
+})();
+
 let view = {W:0,H:0}, cw=56, ch=86, gap=4, boardX=0, boardY=0, gcw=52, gch=82,
     boardW=0, boardH=0, bandX=34, bandY=34, rw=40;
 let track=null, heroEls={}, lastHud=0, suppressClick=false;
@@ -1458,8 +1651,8 @@ function makeHero(id, tier, myth){
   const T=TIER[tier];
   const base = myth ? 1 : (PW[id]||1);
   const h={uid:++S.uid, id, tier, name: BY[id].name, myth:null,
-    atk:Math.round(255*T.mult*base*(myth?1.55:1)),
-    rf: RG[id]||1.8, maxCd: 0.95/(1+T.i*0.03), cd:.15+Math.random()*.5};
+    atk:Math.round(255*T.mult*base*(myth?1.55:1)*(1+PET.dmg)),
+    rf: RG[id]||1.8, maxCd: (0.95/(1+T.i*0.03))/(1+PET.aspd), cd:.15+Math.random()*.5};
   if(myth){ h.myth=myth; h.name=myth.name; }
   S.heroInfo[h.uid]={name:h.name, tier:h.tier, id:h.id, myth:!!myth};
   S.dmg[h.uid]=0;
@@ -1692,6 +1885,8 @@ function endWave(){
   if(S.wave%5===0){ S.gems+=2; msg+='  💎+2'; }
   banner(msg,'#7CF7B8');
   slog(`✅ WAVE ${S.wave} 클리어 (+${bonusCoins}🪙${S.wave%5===0?' 💎2':''})`, 'sys');
+  const shW = gnsRead();
+  if(S.wave > (shW.defenseWave || 0)){ shW.defenseWave = S.wave; gnsWrite(shW); }
 }
 function pickKind(){
   const w=S.wave, r=Math.random();
@@ -1902,6 +2097,7 @@ function flashBtn(sel){
 }
 function updateHUD(){
   $('#coinTx').textContent=S.coins;
+  pushCoins();
   $('#gemTx').textContent=S.gems;
   $('#waveTx').textContent=Math.max(1,S.wave);
   const tt = S.phase==='gap' ? S.gapLeft : Math.max(0,S.timeLeft);
@@ -2125,6 +2321,7 @@ function boot(){
   startWave();
   renderSide(); renderDps(); updateHUD();
   slog('🏛️ GNS 수학 신전 광장 — 영웅을 눌러 사거리를 확인하고, 같은 영웅을 겹쳐 합성!','sys');
+  setTimeout(() => slog(`<span>${PET.kind.icon}</span> <b>${PET.kind.name} Lv.${PET.lv}</b> 동행 — 공속 +${pctTx(PET.aspd)} · 데미지 +${pctTx(PET.dmg)} · 🪙 코인 지갑 공유 중`, 'sys'), 260);
   requestAnimationFrame(loop);
   setTimeout(()=>toast('🎲 <b>소환</b>으로 수학자를 부르고, 같은 수학자끼리 <b>겹쳐</b> 합성!'), 700);
 }

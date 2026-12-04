@@ -764,9 +764,63 @@ img,svg{max-width:100%}
   .pet-spr,.pet-aura *,.room-fx i,.ci-rays i,.ci-rings *{animation:none !important}
   .cutin{transition:none}
 }
+
+/* =====================================================================
+   GNS 공통 전환 바 + 공유 연동 (gns_shared_v1)
+   battle / defense / pet 세 게임이 같은 펫과 같은 코인 지갑을 쓴다.
+   ===================================================================== */
+:root{ --gnsnav: calc(31px + env(safe-area-inset-top, 0px)); }
+#gnsNav{
+  position:fixed; left:0; right:0; top:0; z-index:70;
+  height:var(--gnsnav); padding:env(safe-area-inset-top, 0px) 6px 0;
+  display:flex; align-items:center; gap:3px; box-sizing:border-box;
+  background:linear-gradient(180deg,#241A33,#150E1E 78%);
+  border-bottom:1px solid rgba(243,201,105,.34);
+  box-shadow:0 2px 10px rgba(6,3,12,.55);
+  font-family:"Pretendard","Pretendard Variable",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;
+  line-height:1; letter-spacing:-.01em;
+}
+#gnsNav .gv{
+  flex:0 0 auto; display:inline-flex; align-items:center; gap:3px;
+  height:21px; padding:0 6px; border-radius:999px;
+  text-decoration:none; white-space:nowrap;
+  font-size:9.5px; font-weight:900; color:#D8CBE6;
+  background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.10);
+}
+#gnsNav .gv i{ font-style:normal; font-size:10.5px; line-height:1; }
+#gnsNav .gv:active{ transform:translateY(1px); }
+#gnsNav .gv.on{
+  color:#2A1B07; background:linear-gradient(180deg,#FFE9A8,#E7B84F);
+  border-color:#A87B22; box-shadow:0 1px 0 #7E5A12, 0 0 9px rgba(243,201,105,.4);
+}
+#gnsNav .gv.pet{
+  margin-left:auto; color:#FFDCA8;
+  background:rgba(243,201,105,.15); border-color:rgba(243,201,105,.42);
+}
+#gnsNav .gcoin{
+  flex:0 0 auto; display:inline-flex; align-items:center; gap:2px;
+  height:21px; padding:0 7px; border-radius:999px;
+  background:rgba(0,0,0,.38); border:1px solid rgba(243,201,105,.32);
+  color:#FFE9AE; font-size:9.5px; font-weight:900;
+  font-family:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+
+/* 전환 바가 차지한 만큼 앱 영역을 내린다 (안전영역은 바가 이미 먹었다) */
+#app{ height:calc(100dvh - var(--gnsnav)); margin-top:var(--gnsnav); }
+#hud{ padding-top:6px; }
 </style>
 </head>
 <body>
+<!-- ===== GNS 공통 전환 바 — 진도맵 / 배틀 / 디펜스 / 펫 + 공유 코인 ===== -->
+<nav id="gnsNav" aria-label="GNS 게임 전환">
+  <a class="gv" href="world.html"><i aria-hidden="true">🗺️</i>진도맵</a>
+  <a class="gv" href="battle-proto.html"><i aria-hidden="true">⚔️</i>배틀</a>
+  <a class="gv" href="defense-proto.html"><i aria-hidden="true">🏛️</i>디펜스</a>
+  <a class="gv on" href="pet-proto.html"><i aria-hidden="true">🦊</i>펫</a>
+  <a class="gv pet" id="navPet" href="pet-proto.html" title="활성 펫"><i id="navPetIc" aria-hidden="true">🦊</i><span id="navPetLv">Lv.1</span></a>
+  <span class="gcoin" title="공유 코인 지갑"><span aria-hidden="true">🪙</span><b id="navCoin">0</b></span>
+</nav>
+
 <div id="app">
   <section id="room" aria-label="펫 아지트 마이룸">
     <div class="room-art" id="roomArt" aria-hidden="true"></div>
@@ -879,6 +933,77 @@ img,svg{max-width:100%}
 (function(){
 'use strict';
 
+/* ============================================================
+   GNS 공유 연동 — gns_shared_v1
+   펫 패시브(배틀 치명/공격 · 디펜스 공속/데미지)와 코인 지갑을
+   battle / defense / pet 세 프로토타입이 함께 읽고 쓴다.
+   ============================================================ */
+const GNS_KEY = 'gns_shared_v1';
+const PET_KIND = {
+  fox:   {name:'여우',   icon:'🦊', bCrit:2.0, bAtk:1.0, dSpd:2.5, dDmg:2.0},
+  dragon:{name:'드래곤', icon:'🐉', bCrit:2.0, bAtk:2.0, dSpd:2.5, dDmg:3.0},
+  owl:   {name:'부엉이', icon:'🦉', bCrit:2.0, bAtk:1.5, dSpd:2.5, dDmg:2.5}
+};
+function gnsDefault(){
+  return {v:1, coins:0, pet:{species:'fox', lv:1, name:'여우', icon:'🦊'}, wins:0, defenseWave:0, updated:0};
+}
+function gnsExists(){ try{ return !!localStorage.getItem(GNS_KEY); }catch(e){ return false; } }
+function gnsRead(){
+  let d = null;
+  try{ d = JSON.parse(localStorage.getItem(GNS_KEY) || 'null'); }catch(e){}
+  const s = Object.assign(gnsDefault(), (d && typeof d === 'object') ? d : {});
+  if(!s.pet || typeof s.pet !== 'object') s.pet = gnsDefault().pet;
+  if(typeof s.coins !== 'number' || !isFinite(s.coins)) s.coins = 0;
+  return s;
+}
+function gnsWrite(s){
+  s.updated = Date.now();
+  try{ localStorage.setItem(GNS_KEY, JSON.stringify(s)); }catch(e){}
+  return s;
+}
+/* 공유 저장소가 아직 없으면, 펫 프로토타입에 쌓인 진행을 그대로 물려받는다 */
+function gnsSeedFromPet(){
+  if(gnsExists()) return false;
+  let d = null;
+  try{ d = JSON.parse(localStorage.getItem('gns-pet-proto-v1') || 'null'); }catch(e){}
+  if(!d || typeof d !== 'object') return false;
+  const need = [0, 90, 240, 480];
+  const sp = d.active || 'fox';
+  const xp = (d.pets && d.pets[sp] && d.pets[sp].xp) || 0;
+  let lv = 1;
+  need.forEach((n, i) => { if(xp >= n) lv = i + 1; });
+  const kind = PET_KIND[sp] || PET_KIND.fox;
+  const s = gnsDefault();
+  s.coins = typeof d.coins === 'number' ? d.coins : 0;
+  s.pet = {species: sp, lv, name: kind.name, icon: kind.icon};
+  gnsWrite(s);
+  return true;
+}
+function petBuff(shared){
+  const s = shared || gnsRead();
+  const kind = PET_KIND[s.pet.species] || PET_KIND.fox;
+  const lv = Math.max(1, Math.min(4, parseInt(s.pet.lv, 10) || 1));
+  const pc = v => v / 100;
+  return {kind, lv,
+    crit: lv * pc(kind.bCrit), atk: lv * pc(kind.bAtk),
+    aspd: lv * pc(kind.dSpd), dmg: lv * pc(kind.dDmg)};
+}
+const pctTx = v => (Math.round(v * 1000) / 10).toFixed(1).replace(/\.0$/, '') + '%';
+const numTx = n => Math.round(n).toLocaleString('ko-KR');
+function paintNav(){
+  try{
+    const s = gnsRead(), b = petBuff(s);
+    const c = document.getElementById('navCoin'); if(c) c.textContent = numTx(s.coins);
+    const pi = document.getElementById('navPetIc'); if(pi) pi.textContent = b.kind.icon;
+    const pl = document.getElementById('navPetLv'); if(pl) pl.textContent = 'Lv.' + b.lv;
+    const pp = document.getElementById('navPet');
+    if(pp) pp.title = b.kind.name + ' Lv.' + b.lv + ' — 배틀 치명 +' + pctTx(b.crit) + ' · 공격 +' + pctTx(b.atk)
+      + ' / 디펜스 공속 +' + pctTx(b.aspd) + ' · 데미지 +' + pctTx(b.dmg);
+  }catch(e){}
+}
+window.addEventListener('storage', e => { if(!e.key || e.key === GNS_KEY) paintNav(); });
+
+
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -966,20 +1091,35 @@ let S = defaultState();
 function load(){
   try{
     const raw = localStorage.getItem(SAVE_KEY);
-    if(!raw) return;
-    const d = JSON.parse(raw);
-    if(!d || typeof d !== 'object') return;
-    S = Object.assign(defaultState(), d);
-    S.pets = Object.assign(defaultState().pets, d.pets || {});
-    S.own = Object.assign(defaultState().own, d.own || {});
-    S.on  = Object.assign(defaultState().on,  d.on  || {});
-    S.closet = Object.assign(defaultState().closet, d.closet || {});
-    S.sent = d.sent || {};
-    if(!PETS[S.active]) S.active = 'fox';
-    if(!THEMES[S.theme]) S.theme = 'temple';
+    const d = raw ? JSON.parse(raw) : null;
+    if(d && typeof d === 'object'){
+      S = Object.assign(defaultState(), d);
+      S.pets = Object.assign(defaultState().pets, d.pets || {});
+      S.own = Object.assign(defaultState().own, d.own || {});
+      S.on  = Object.assign(defaultState().on,  d.on  || {});
+      S.closet = Object.assign(defaultState().closet, d.closet || {});
+      S.sent = d.sent || {};
+      if(!PETS[S.active]) S.active = 'fox';
+      if(!THEMES[S.theme]) S.theme = 'temple';
+    }
   }catch(e){}
+  /* 공유 지갑 — 이미 있으면 그 잔고를 그대로 쓰고, 없으면 지금 코인을 첫 잔고로 올린다 */
+  const sh = gnsRead();
+  if(gnsExists()) S.coins = sh.coins;
+  else { sh.coins = S.coins; gnsWrite(sh); }
 }
-function save(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(S)); }catch(e){} }
+function save(){
+  try{ localStorage.setItem(SAVE_KEY, JSON.stringify(S)); }catch(e){}
+  pushShared();
+}
+/* 공유 저장소 — 활성 펫(종류·레벨)과 코인 지갑을 battle/defense에 넘긴다 */
+function pushShared(){
+  const sh = gnsRead();
+  sh.pet = {species:S.active, lv:lvOf(), name:PETS[S.active].name, icon:PETS[S.active].icon};
+  sh.coins = S.coins;
+  gnsWrite(sh);
+  paintNav();
+}
 const pet = () => S.pets[S.active];
 const lvOf = () => stageOf(pet().xp).lv;
 const totalStickers = () => FRIENDS.reduce((a,f) => a + (S.sent[f.id]||[]).length, 0) + S.inbox.length;
@@ -998,14 +1138,11 @@ function petSVG(sp, lv, acc, mode){
 
 /* ---------- 공통 조각 ---------- */
 function eyesSVG(cxL, cxR, cy, rx, ry, P, uid, lv){
+  /* 삼국지 조합 디펜스2 식 — 순하고 귀여운 검은 알약 눈 + 작은 반짝임 1점 */
+  const erx = Math.max(3.2, rx * .60), ery = Math.max(4.2, ry * .66);
   const eye = (cx) => `
-    <ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="#FFFDF8" stroke="${OL}" stroke-width="1.25"/>
-    <ellipse cx="${cx}" cy="${cy+ry*.10}" rx="${rx*.80}" ry="${ry*.82}" fill="url(#iris-${uid})"/>
-    <ellipse cx="${cx}" cy="${cy+ry*.14}" rx="${rx*.44}" ry="${ry*.55}" fill="#241A2E"/>
-    <circle cx="${cx-rx*.30}" cy="${cy-ry*.34}" r="${rx*.30}" fill="#fff"/>
-    <circle cx="${cx+rx*.28}" cy="${cy+ry*.26}" r="${rx*.15}" fill="#fff" opacity=".92"/>
-    <path d="M${cx-rx*.98} ${cy-ry*.66} Q${cx} ${cy-ry*1.12} ${cx+rx*.98} ${cy-ry*.66}" fill="none" stroke="${OL}" stroke-width="${lx(2.2)}" stroke-linecap="round"/>
-    <path d="M${cx-rx*.82} ${cy-ry*.72} l${rx*.20} -${ry*.28}" stroke="#fff" stroke-width="${lx(1.1)}" opacity=".85" stroke-linecap="round"/>`;
+    <ellipse cx="${cx}" cy="${cy}" rx="${erx.toFixed(2)}" ry="${ery.toFixed(2)}" fill="#2B2431"/>
+    <circle cx="${(cx - erx * .34).toFixed(2)}" cy="${(cy - ery * .44).toFixed(2)}" r="${Math.max(1.5, erx * .30).toFixed(2)}" fill="#fff" opacity=".95"/>`;
   return eye(cxL) + eye(cxR);
 }
 function lx(v){ return v; }
@@ -1267,7 +1404,7 @@ function critterSVG(sp, P, uid, lv, acc, mode){
     gold += `<ellipse cx="60" cy="${cy-r-16}" rx="${r*.46}" ry="${r*.11}" fill="none" stroke="url(#gold-${uid})" stroke-width="2.6" stroke-dasharray="4 5" opacity=".95"/>
       <circle cx="${60-r*.28}" cy="${cy-r-16}" r="2.2" fill="#FFF6D2"/>
       <ellipse cx="60" cy="${cy+r*.10}" rx="${r*.9}" ry="${r*.9}" fill="none" stroke="url(#gold-${uid})" stroke-width="1.2" opacity=".35"/>
-      <path d="M${60-r} ${cy+r*.2} q${r} -8 ${r*2} 0" fill="none" stroke="url(#gold-${uid})" stroke-width="2" opacity=".7"/>`;
+      <path d="M${60-r} ${cy-r*.16} q${r} -7 ${r*2} 0" fill="none" stroke="url(#gold-${uid})" stroke-width="1.8" opacity=".55"/>`;
     gold += sparkleSVG(60 - r*.9, cy - r*.7, .9, '#FFF3C4') + sparkleSVG(60 + r*.86, cy - r*.2, .7, '#FFE9A8') + sparkleSVG(60 + r*.4, cy + r*.9, .55, '#FFF6D2');
   }
   const accEl = accSVG(acc, P, M, uid, lv);
@@ -1940,13 +2077,14 @@ function renderRail(){
 }
 
 function renderPassive(){
-  const lv = lvOf();
-  const crit = lv*2, spd = Math.round(lv*2.5);
+  const b = petBuff();
   $('#passiveBadge').innerHTML = `
-    <span class="pass-ic">⚔️</span>
-    <span class="pass-chip">배틀 치명타 <b>+${crit}%</b></span>
-    <span class="pass-chip">🏹 디펜스 공속 <b>+${spd}%</b></span>
-    <span class="pass-note">이 펫을 키우면 배틀·디펜스에 그대로 적용 중</span>`;
+    <span class="pass-ic">${b.kind.icon}</span>
+    <span class="pass-chip">⚔️ 치명 <b>+${pctTx(b.crit)}</b></span>
+    <span class="pass-chip">공격 <b>+${pctTx(b.atk)}</b></span>
+    <span class="pass-chip">🏹 공속 <b>+${pctTx(b.aspd)}</b></span>
+    <span class="pass-chip">💥 딜 <b>+${pctTx(b.dmg)}</b></span>
+    <span class="pass-note">배틀·디펜스 적용 중</span>`;
 }
 
 function renderAll(){
@@ -2019,7 +2157,7 @@ async function addXp(n){
 async function doFeed(){
   if(Evolving) return;
   if(S.cookies <= 0){
-    if(S.coins < 60){ toast('🪙 코인이 부족해요 — 과자 5개에 60코인'); return; }
+    if(S.coins < 60){ toast('🪙 코인이 부족해요 — 과자 5개에 60코인 (배틀·디펜스에서 모아요)'); return; }
     S.coins -= 60; S.cookies += 5;
     toast('🍪 과자 5개를 60코인으로 충전했어요');
   }
@@ -2038,7 +2176,7 @@ function doPet(){
   if(pet().love >= 100) setTimeout(() => say('호감도 MAX! 너무 좋아해요 💖', 2600), 600);
 }
 function buyCookies(){
-  if(S.coins < 60){ toast('🪙 코인이 부족해요 — 과자 5개에 60코인'); return; }
+  if(S.coins < 60){ toast('🪙 코인이 부족해요 — 과자 5개에 60코인 (배틀·디펜스에서 모아요)'); return; }
   S.coins -= 60; S.cookies += 5;
   toast('🍪 과자 5개 충전 (−60🪙)');
   save(); renderHUD();
@@ -2372,6 +2510,7 @@ function onResize(){
 }
 function init(){
   load();
+  pushShared();   /* 활성 펫·코인 지갑을 공유 저장소에 올리고 전환 바를 갱신 */
   renderRoom();
   renderFurniture();
   renderAll();
