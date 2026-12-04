@@ -2371,7 +2371,11 @@ create policy gns_state_rw on public.gns_state
   async function bridgePerm() {
     try {
       if (!navigator.permissions || !navigator.permissions.query) return "unknown";
-      const st = await navigator.permissions.query({ name: "loopback-network" });
+      /* 이 권한 이름을 모르는 브라우저도 있어서 250ms 안에 대답이 없으면 모르는 것으로 본다 */
+      const st = await Promise.race([
+        navigator.permissions.query({ name: "loopback-network" }).catch(() => null),
+        new Promise(r => setTimeout(() => r(null), 250))
+      ]);
       return st && st.state ? st.state : "unknown";
     } catch (e) {
       return "unknown";
@@ -2544,7 +2548,7 @@ create policy gns_state_rw on public.gns_state
     layoutGuide();
     camStatus("카메라를 여는 중…" + (camSlot === 2 ? " (2쪽·뒷면)" : ""));
     const perm = await bridgePerm();
-    const probe = perm === "denied" ? { json: null, timedOut: false } : await probeBridge(400);
+    const probe = await probeBridge(400);
     if (probe.json && probe.json.connected === true) { startBridge(); return; }
     if (probe.json) toast("브릿지 앱은 켜져 있어요. USB 웹캠을 꽂으면 🔌 USB 웹캠으로 바꿀 수 있습니다.");
     if (perm === "denied") {
