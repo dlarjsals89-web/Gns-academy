@@ -1119,6 +1119,37 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
   #minicut .mc-chip{font-size:9px;padding:4px 7px}
 }
 
+/* ---------- 시험장 복귀 버튼 — 시험 확정 컷인이 끝나면 등장 ---------- */
+#backExam{
+  position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));z-index:186;
+  display:flex;align-items:center;gap:8px;transform:translate(-50%,150%);opacity:0;pointer-events:none;
+  transition:transform .36s cubic-bezier(.2,.9,.24,1),opacity .26s ease-out
+}
+#backExam.on{transform:translate(-50%,0);opacity:1;pointer-events:auto}
+#backExam .be-go{
+  position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;
+  padding:13px 22px;border-radius:999px;text-decoration:none;color:#0A1520;
+  font-family:var(--sans);font-size:14.5px;font-weight:900;letter-spacing:-.02em;
+  background:linear-gradient(160deg,#FFEDB8,#FFC858 56%,#F2A62C);
+  border:1px solid rgba(255,250,225,.92);
+  box-shadow:0 10px 30px rgba(0,0,0,.52),0 0 22px rgba(255,198,84,.5),inset 0 1px 0 rgba(255,255,255,.75);
+  animation:bePulse 2.2s ease-in-out infinite
+}
+#backExam .be-go:active{transform:translateY(1px) scale(.985)}
+@keyframes bePulse{
+  0%,100%{box-shadow:0 10px 30px rgba(0,0,0,.52),0 0 20px rgba(255,198,84,.4),inset 0 1px 0 rgba(255,255,255,.75)}
+  50%{box-shadow:0 10px 34px rgba(0,0,0,.52),0 0 34px rgba(255,208,104,.8),inset 0 1px 0 rgba(255,255,255,.85)}
+}
+#backExam .be-x{
+  flex:0 0 auto;width:32px;height:32px;border-radius:50%;cursor:pointer;display:grid;place-items:center;
+  font-family:var(--sans);font-size:12px;font-weight:900;color:#CFEAF5;
+  background:rgba(6,18,30,.88);border:1px solid rgba(120,240,255,.36);box-shadow:0 6px 18px rgba(0,0,0,.45)
+}
+@media (max-width:560px){
+  #backExam{bottom:max(14px,env(safe-area-inset-bottom));width:calc(100% - 26px)}
+  #backExam .be-go{flex:1 1 auto;padding:12px 14px;font-size:13.5px}
+}
+
 /* ---------- toast ---------- */
 #toast{
   position:fixed;left:50%;bottom:24px;z-index:200;transform:translate(-50%,24px);
@@ -1499,6 +1530,12 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     </div>
   </div>
   <div class="ci-skip">TAP · CLICK TO SKIP</div>
+</div>
+
+<!-- ================= 시험장 복귀 — 시험 확정 직후 컷인이 끝나면 나타난다 ================= -->
+<div id="backExam" aria-hidden="true">
+  <a class="be-go" href="exam-zone.html">📝 시험장으로 돌아가기</a>
+  <button class="be-x" id="backExamX" type="button" aria-label="닫기">✕</button>
 </div>
 
 <script src="gns-wallet.js?v=2"></script>
@@ -4483,6 +4520,8 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
       if (performance.now() < sheetGuardUntil) return;
       closeUnitSheet();
     });
+    var beX = document.getElementById('backExamX');
+    if (beX) beX.addEventListener('click', function (e) { e.preventDefault(); backExamHide(); });
 
     document.getElementById('statusBody').addEventListener('click', function (e) {
       var b = e.target.closest('[data-act]');
@@ -4691,6 +4730,11 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
       };
     },
     skipCutin: function () { endCutin(true); return true; },
+    celebrateFrom: function (p) { return runPendingCelebration(p); },
+    backExamOn: function () {
+      var h = cutEl('backExam');
+      return !!(h && h.classList.contains('on'));
+    },
     holdCutin: function () {
       CUT.timers.forEach(function (t) { clearTimeout(t); });
       CUT.timers.length = 0;
@@ -4700,6 +4744,122 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     hit: function (x, y) { var n = hitNodeAt(x, y); return n ? (n.unit ? n.unit.id : n.kind) : null; },
     ready: false
   };
+
+  /* ================================================================
+     ✦ 시험장 확정 직후 컷인 — world.html?celebrate=<단원>&stage=<n>&coins=<n>
+     exam-zone.html에서 통과를 확정하면 이 화면으로 넘어와, 그 단원이 있는
+     학년·스테이지 탭으로 이동해 카드를 고르고 각성(미니)·완공(풀스크린)
+     컷인을 자동으로 재생한 뒤 📝 시험장 복귀 버튼을 띄운다.
+     ================================================================ */
+  var CELEB_KEY = 'gns_pending_celebration';
+
+  function readPendingCelebration(qs) {
+    var flag = null, raw = null;
+    try { raw = sessionStorage.getItem(CELEB_KEY) || localStorage.getItem(CELEB_KEY); } catch (e) { raw = null; }
+    try { sessionStorage.removeItem(CELEB_KEY); } catch (e) { }
+    try { localStorage.removeItem(CELEB_KEY); } catch (e) { }
+    if (raw) { try { flag = JSON.parse(raw); } catch (e) { flag = null; } }
+    var uid = qs && qs.get('celebrate');
+    var sNo = qs ? +qs.get('stage') : 0;
+    var cNo = qs ? +qs.get('coins') : 0;
+    if (uid) {
+      /* 주소의 값이 우선 — 보관 플래그는 같은 단원일 때만 보탠다 */
+      var p = (flag && flag.unit === uid) ? flag : {};
+      p.unit = uid;
+      if (!(p.stage >= 1 && p.stage <= 3) && sNo >= 1 && sNo <= 3) p.stage = sNo;
+      if (!(p.coins > 0) && cNo > 0) p.coins = cNo;
+      return p;
+    }
+    /* 주소 없이 돌아온 경우(링크 손실·홈 화면 복귀) — 2분 안의 플래그만 쓴다 */
+    if (flag && flag.unit && flag.at && (Date.now() - (+flag.at) < 120000)) return flag;
+    return null;
+  }
+
+  /* 방금 통과한 단계를 빼고 본 '직전 상태' — 후속 단원 잠금 해제 연출에 쓴다 */
+  function preSnapshotFor(st, uid, stepId) {
+    var snap = stateSnapshot();
+    if (!st || !uid || !stepId) return snap;
+    var all = st.conquest || {}, src = all[uid] || {};
+    if (!src[stepId]) return snap;
+    var cq = {}, cut = {};
+    Object.keys(all).forEach(function (k) { cq[k] = all[k]; });
+    Object.keys(src).forEach(function (k) { if (k !== stepId) cut[k] = src[k]; });
+    if (Object.keys(cut).length) cq[uid] = cut; else delete cq[uid];
+    var ghost = {};
+    Object.keys(st).forEach(function (k) { ghost[k] = st[k]; });
+    ghost.conquest = cq;
+    var target = recommendOf(ghost, currentStage);
+    MAP.nodes.forEach(function (n) {
+      if (n.kind !== 'unit') return;
+      var p = progressOf(ghost, n.unit);
+      var locked = isLockedOf(n.unit, ghost);
+      var isT = target && target.u.id === n.unit.id;
+      snap[n.unit.id] = p.full ? 'done' : isT ? 'target' : locked ? 'lock' : 'open';
+    });
+    return snap;
+  }
+
+  /* 방금 통과한 단계의 획득 코인 — 지갑(balanceOf)이 쓰는 계산 그대로 */
+  function cutinStepGain(st, u, stepId) {
+    if (!st || !u) return 0;
+    var sg = stageOfUnit(u), info = STAGE_INFO[sg];
+    var p = progressOf(st, u);
+    if (!p.cq || !p.cq[stepId]) return 0;
+    var base = info.coin + (p.full ? info.finish : 0);
+    return Math.round(base * coinMultOf(st));
+  }
+
+  function backExamShow() {
+    var host = cutEl('backExam');
+    if (!host) return false;
+    host.classList.add('on');
+    host.setAttribute('aria-hidden', 'false');
+    return true;
+  }
+  function backExamHide() {
+    var host = cutEl('backExam');
+    if (!host) return;
+    host.classList.remove('on');
+    host.setAttribute('aria-hidden', 'true');
+  }
+
+  function runPendingCelebration(p) {
+    if (!p || !p.unit) return false;
+    var u = UNIT_BY_ID[p.unit];
+    if (!u) return false;
+    var st = currentStudent();
+    /* 다른 학생 화면이면 그 학생 시험을 축하할 수 없다 */
+    if (p.studentId && st && String(st.id) !== String(p.studentId)) return false;
+    var ids = stageIdsOf(u);
+    var stepNo = clamp(+p.stage || 1, 1, ids.length);
+    var stepId = ids[stepNo - 1];
+    var sg = stageOfUnit(u);
+    if (sg !== currentStage) applyStage(sg);
+    var before = preSnapshotFor(st, u.id, stepId);
+    var gain = cutinStepGain(st, u, stepId);
+    if (!gain) gain = Math.max(0, Math.round(+p.coins || 0));
+    if (!gain) gain = Math.round(STAGE_INFO[sg].coin * coinMultOf(st));
+    if (!focusUnit(u.id, false)) { buildMap(); focusUnit(u.id, false); }
+    revealMapPanel();
+    var pg = progressOf(st, u);
+    var full = pg.full;
+    /* 1·2단계는 미니 각성, 단원 완공(3단계 · NO_CALC 2단계)은 풀스크린 대폭발 */
+    if (full) {
+      celebrate(u.id, before, { gain: gain });
+      if (st) addLog(st, 'clear', u.n + ' 완공');
+    } else {
+      var n = unitNodeOf(u.id);
+      if (n) nodeMilestoneFx(n, pg.pass, pg.total);
+      if (!playMiniCutin({ unit: u, p: pg, step: stepId, gain: gain })) {
+        toast('⚡ 「' + u.n + '」 ' + (STEP_LABEL[stepId] || '') + ' 돌파! · 🪙 +' + fmt(gain));
+      }
+    }
+    /* 컷인이 끝난 뒤 시험장 복귀 버튼 */
+    var wait = full ? (reduceMotion ? 760 : 1680) : (reduceMotion ? 320 : 1020);
+    setTimeout(backExamShow, wait);
+    try { history.replaceState(null, '', '?stage=' + currentStage); } catch (e) { }
+    return true;
+  }
 
   function boot() {
     canvas = document.getElementById('world');
@@ -4726,6 +4886,9 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     writeShared(currentStudent());
     window.GNS_WORLD.ready = true;
     document.documentElement.dataset.ready = '1';
+    /* 시험 확정 직후 넘어왔으면 그 단원 각성·완공 컷인을 자동 재생 */
+    var pend = readPendingCelebration(qs);
+    if (pend) setTimeout(function () { try { runPendingCelebration(pend); } catch (e) { } }, 420);
     /* 다른 탭·게임에서 학생을 바꾸면 이 화면도 그 학생 것으로 */
     if (WL && WL.on) {
       var lastSid = WL.activeId();
