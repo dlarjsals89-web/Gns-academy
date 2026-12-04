@@ -651,7 +651,7 @@ footer .reset{
 /* ---------- 토스트 ---------- */
 #toast{
   position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);
-  z-index:90;max-width:min(92vw,460px);
+  z-index:130;max-width:min(92vw,460px);
   padding:12px 18px;border-radius:14px;
   background:rgba(59,42,27,.94);color:#FFF9F0;
   font-size:13.5px;font-weight:800;line-height:1.45;text-align:center;
@@ -817,10 +817,31 @@ footer .reset{
   color:#4A3524;overflow:auto;max-height:200px;white-space:pre;
 }
 
-/* 웹캠 */
-.cam-stage{position:relative;background:#20180F;border-radius:14px;overflow:hidden;aspect-ratio:4/3;display:grid;place-items:center}
-.cam-stage video{width:100%;height:100%;object-fit:cover;display:block;background:#20180F}
-.cam-stage .cam-msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:#F2E5D2;font-size:12.5px;font-weight:700;line-height:1.6}
+/* 웹캠 · 자동 스캔 */
+.cam-stage{position:relative;background:radial-gradient(circle at 50% 40%,#2A2016,#191308 78%);border-radius:14px;overflow:hidden;aspect-ratio:4/3;display:grid;place-items:center}
+.cam-stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;background:#20180F;transform-origin:center}
+.cam-stage.mirror video{transform:scaleX(-1)}
+.cam-stage .cam-msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:#F2E5D2;font-size:12.5px;font-weight:700;line-height:1.6;z-index:4}
+.cam-stage .cam-msg[hidden]{display:none}
+.cam-guide{position:absolute;left:0;top:0;width:60%;height:80%;border:2px dashed rgba(255,255,255,.72);border-radius:12px;pointer-events:none;z-index:2;
+  transition:border-color .18s,box-shadow .18s,border-style .18s;box-shadow:0 0 0 9999px rgba(18,13,7,.28)}
+.cam-guide.paper{border-style:solid;border-color:#FFA63B;box-shadow:0 0 0 9999px rgba(18,13,7,.4),0 0 16px rgba(255,166,59,.55)}
+.cam-guide.lock{border-style:solid;border-color:#3FD694;box-shadow:0 0 0 9999px rgba(18,13,7,.48),0 0 24px rgba(63,214,148,.85)}
+.cam-guide .cg-lbl{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);white-space:nowrap;font-size:10.5px;font-weight:900;letter-spacing:-.01em;color:#F6EAD8;
+  background:rgba(24,17,9,.72);border-radius:999px;padding:2px 9px;opacity:.85;transition:opacity .18s,background .18s}
+.cam-guide.paper .cg-lbl{background:#B96D12;color:#fff;opacity:1}
+.cam-guide.lock .cg-lbl{background:#1E7A56;color:#fff;opacity:1}
+.cam-top{display:flex;justify-content:center;margin:-4px 0 -2px}
+.cam-top[hidden]{display:none}
+.cam-top span{background:#F6EEE0;color:var(--ink-2);border:1px solid var(--line-2);font-size:11.5px;font-weight:800;border-radius:999px;padding:4px 12px;line-height:1.35;text-align:center;max-width:100%}
+.cam-top.hit span{background:#1E7A56;border-color:#1E7A56;color:#fff}
+.cam-toggles{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.cam-tog{cursor:pointer;font:inherit;font-size:12px;font-weight:800;min-height:40px;padding:6px 12px;border-radius:999px;background:#fff;border:1px solid var(--line-2);color:var(--ink-2);
+  display:inline-flex;align-items:center;gap:6px;transition:.15s}
+.cam-tog b{font-size:10.5px;font-weight:900;border-radius:999px;padding:1px 7px;background:#EFE6D8;color:var(--muted)}
+.cam-tog.on{background:var(--mint-soft);border-color:var(--mint);color:var(--mint-dark)}
+.cam-tog.on b{background:var(--mint);color:#fff}
+.cam-tog:active{transform:scale(.98)}
 .cam-grid{position:absolute;inset:0;pointer-events:none;
   background-image:linear-gradient(rgba(255,255,255,.18) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.18) 1px,transparent 1px);
   background-size:33.33% 33.33%;}
@@ -974,12 +995,12 @@ footer .reset{
         <h3><span class="num">1</span>시험지 사진 등록</h3>
         <p class="hint">시험지 <b>앞면(1쪽)</b>을 먼저 찍고, 이어서 <b>뒷면(2쪽)</b>을 찍어 주세요. 두 장을 한꺼번에 올려도 함께 채점합니다.</p>
         <div class="s1-actions">
-          <label class="btn btn-wood big" for="fileInput1" id="fileLbl1">📷 1쪽 촬영 / 사진 올리기</label>
-          <input type="file" id="fileInput1" accept="image/*" capture="user" hidden>
-          <label class="btn btn-wood big" for="fileInput1b" id="fileLbl1b">📷 2쪽(뒷면) 촬영 / 올리기</label>
+          <button class="btn btn-wood big" type="button" id="fileLbl1" data-cam="1" data-slot="1">📷 1쪽 촬영</button>
+          <button class="btn btn-wood big" type="button" id="fileLbl1b" data-cam="1" data-slot="2">📷 2쪽(뒷면) 촬영</button>
           <label class="btn btn-ghost big" for="fileInput1pair">🖼️ 갤러리 · 앞뒤 2장 한꺼번에</label>
           <input type="file" id="fileInput1pair" accept="image/*" multiple hidden>
-          <button class="btn btn-sky big" type="button" id="camBtn1">🎥 웹캠으로 촬영</button>
+          <input type="file" id="fileInput1" accept="image/*" hidden>
+          <input type="file" id="fileInput1b" accept="image/*" hidden>
           <button class="btn btn-ghost big" type="button" id="sampleBtn1">🖼 샘플 시험지</button>
         </div>
         <div class="stage-pick" id="stagePick1" role="group" aria-label="시험 단계 선택"></div>
@@ -997,7 +1018,7 @@ footer .reset{
         <div class="photo-cap" id="photoCap1" hidden>
           <span class="pc-meta" id="photoMeta1"></span>
           <span class="pc-btns">
-            <button class="mini-btn" type="button" data-cam="1">🎥 다시 찍기</button>
+            <button class="mini-btn" type="button" data-cam="1">📸 다시 찍기</button>
             <button class="mini-btn" type="button" data-clear="1">✕ 사진 지우기</button>
           </span>
         </div>
@@ -1006,9 +1027,7 @@ footer .reset{
           <div class="p2-head">
             <b>2쪽 사진 <span class="p2-opt">(뒷면 · 있으면 함께 채점)</span></b>
             <span class="p2-btns">
-              <label class="mini-btn" for="fileInput1b">📷 2쪽 촬영/올리기</label>
-              <input type="file" id="fileInput1b" accept="image/*" capture="user" hidden>
-              <button class="mini-btn" type="button" data-cam2="1">🎥 촬영</button>
+              <button class="mini-btn" type="button" data-cam="1" data-slot="2">📷 2쪽 촬영</button>
               <button class="mini-btn" type="button" data-clear2="1" id="clear2b1" hidden>✕</button>
             </span>
           </div>
@@ -1103,12 +1122,12 @@ footer .reset{
       <div class="card">
         <h3><span class="num">2</span>시험지 사진 · 맞은 개수</h3>
         <div class="s1-actions">
-          <label class="btn btn-wood big" for="fileInput2" id="fileLbl2">📷 1쪽 촬영 / 사진 올리기</label>
-          <input type="file" id="fileInput2" accept="image/*" capture="user" hidden>
-          <label class="btn btn-wood big" for="fileInput2b" id="fileLbl2b">📷 2쪽(뒷면) 촬영 / 올리기</label>
+          <button class="btn btn-wood big" type="button" id="fileLbl2" data-cam="2" data-slot="1">📷 1쪽 촬영</button>
+          <button class="btn btn-wood big" type="button" id="fileLbl2b" data-cam="2" data-slot="2">📷 2쪽(뒷면) 촬영</button>
           <label class="btn btn-ghost big" for="fileInput2pair">🖼️ 갤러리 · 앞뒤 2장 한꺼번에</label>
           <input type="file" id="fileInput2pair" accept="image/*" multiple hidden>
-          <button class="btn btn-sky big" type="button" id="camBtn2">🎥 웹캠으로 촬영</button>
+          <input type="file" id="fileInput2" accept="image/*" hidden>
+          <input type="file" id="fileInput2b" accept="image/*" hidden>
           <button class="btn btn-ghost big" type="button" id="sampleBtn2">🖼 샘플 시험지</button>
         </div>
         <div class="stage-pick" id="stagePick2" role="group" aria-label="시험 단계 선택"></div>
@@ -1126,7 +1145,7 @@ footer .reset{
         <div class="photo-cap" id="photoCap2" hidden>
           <span class="pc-meta" id="photoMeta2"></span>
           <span class="pc-btns">
-            <button class="mini-btn" type="button" data-cam="2">🎥 다시 찍기</button>
+            <button class="mini-btn" type="button" data-cam="2">📸 다시 찍기</button>
             <button class="mini-btn" type="button" data-clear="2">✕ 사진 지우기</button>
           </span>
         </div>
@@ -1135,9 +1154,7 @@ footer .reset{
           <div class="p2-head">
             <b>2쪽 사진 <span class="p2-opt">(뒷면 · 있으면 함께 채점)</span></b>
             <span class="p2-btns">
-              <label class="mini-btn" for="fileInput2b">📷 2쪽 촬영/올리기</label>
-              <input type="file" id="fileInput2b" accept="image/*" capture="user" hidden>
-              <button class="mini-btn" type="button" data-cam2="2">🎥 촬영</button>
+              <button class="mini-btn" type="button" data-cam="2" data-slot="2">📷 2쪽 촬영</button>
               <button class="mini-btn" type="button" data-clear2="2" id="clear2b2" hidden>✕</button>
             </span>
           </div>
@@ -1208,12 +1225,12 @@ footer .reset{
         <h3><span class="num">1</span>응용 시험지 사진</h3>
         <p class="hint">시험지를 펴서 찍어 주세요. 10문항이 한 장에 들어오면 인식이 가장 정확합니다.</p>
         <div class="s1-actions">
-          <label class="btn btn-wood big" for="fileInput3" id="fileLbl3">📷 1쪽 촬영 / 사진 올리기</label>
-          <input type="file" id="fileInput3" accept="image/*" capture="user" hidden>
-          <label class="btn btn-wood big" for="fileInput3b" id="fileLbl3b">📷 2쪽(뒷면) 촬영 / 올리기</label>
+          <button class="btn btn-wood big" type="button" id="fileLbl3" data-cam="3" data-slot="1">📷 1쪽 촬영</button>
+          <button class="btn btn-wood big" type="button" id="fileLbl3b" data-cam="3" data-slot="2">📷 2쪽(뒷면) 촬영</button>
           <label class="btn btn-ghost big" for="fileInput3pair">🖼️ 갤러리 · 앞뒤 2장 한꺼번에</label>
           <input type="file" id="fileInput3pair" accept="image/*" multiple hidden>
-          <button class="btn btn-sky big" type="button" id="camBtn3">🎥 웹캠으로 촬영</button>
+          <input type="file" id="fileInput3" accept="image/*" hidden>
+          <input type="file" id="fileInput3b" accept="image/*" hidden>
           <button class="btn btn-ghost big" id="sampleBtn3" type="button">🖼 샘플 시험지</button>
         </div>
         <div class="stage-pick" id="stagePick3" role="group" aria-label="시험 단계 선택"></div>
@@ -1231,7 +1248,7 @@ footer .reset{
         <div class="photo-cap" id="photoCap3" hidden>
           <span class="pc-meta" id="photoMeta3"></span>
           <span class="pc-btns">
-            <button class="mini-btn" type="button" data-cam="3">🎥 다시 찍기</button>
+            <button class="mini-btn" type="button" data-cam="3">📸 다시 찍기</button>
             <button class="mini-btn" type="button" data-clear="3">✕ 사진 지우기</button>
           </span>
         </div>
@@ -1240,9 +1257,7 @@ footer .reset{
           <div class="p2-head">
             <b>2쪽 사진 <span class="p2-opt">(뒷면 · 있으면 함께 채점)</span></b>
             <span class="p2-btns">
-              <label class="mini-btn" for="fileInput3b">📷 2쪽 촬영/올리기</label>
-              <input type="file" id="fileInput3b" accept="image/*" capture="user" hidden>
-              <button class="mini-btn" type="button" data-cam2="3">🎥 촬영</button>
+              <button class="mini-btn" type="button" data-cam="3" data-slot="2">📷 2쪽 촬영</button>
               <button class="mini-btn" type="button" data-clear2="3" id="clear2b3" hidden>✕</button>
             </span>
           </div>
@@ -1471,33 +1486,40 @@ create policy gns_state_rw on public.gns_state
   </div>
 </div>
 
-<!-- 웹캠 촬영 -->
+<!-- 카메라 · 시험지 자동 스캔 -->
 <div class="msheet" id="camSheet" role="dialog" aria-modal="true" aria-labelledby="camTitle">
   <div class="veil" data-close="cam"></div>
   <div class="mcard">
     <div class="mcard-head">
       <div>
-        <b id="camTitle">🎥 웹캠으로 시험지 촬영</b>
-        <div class="mh-sub" id="camSub">카메라를 고르고 프리뷰를 보며 셔터를 누르세요</div>
+        <b id="camTitle">📸 1쪽 촬영</b>
+        <div class="mh-sub" id="camSub">가이드 안에 시험지를 비추면 알아서 찍어요</div>
       </div>
       <button class="x" type="button" data-close="cam" aria-label="닫기">✕</button>
     </div>
     <div class="mcard-body">
       <div class="set-row">
         <select id="camDevice" aria-label="카메라 선택"></select>
-        <button class="btn btn-ghost" type="button" id="camRefresh">🔄 목록 새로고침</button>
+        <button class="btn btn-ghost" type="button" id="camRefresh">🔄 목록</button>
       </div>
-      <div class="cam-stage">
+      <div class="cam-stage" id="camStage">
         <video id="camVideo" playsinline autoplay muted></video>
-        <div class="cam-grid" aria-hidden="true"></div>
-        <div class="cam-msg" id="camMsg">카메라를 여는 중…</div>
+        <div class="cam-guide" id="camGuide" aria-hidden="true"><span class="cg-lbl" id="camGuideLbl">A4 시험지</span></div>
+        <div class="cam-msg" id="camMsg" hidden>카메라를 여는 중…</div>
+      </div>
+      <div class="cam-top" id="camTop"><span id="asStatus">🤖 시험지를 가이드 안에 비춰 주세요</span></div>
+      <div class="cam-toggles">
+        <button class="cam-tog on" type="button" id="asToggle" aria-pressed="true">🤖 자동 스캔 <b id="asToggleTxt">ON</b></button>
+        <button class="cam-tog on" type="button" id="camMirrorBtn" aria-pressed="true">↔ 좌우 반전 <b id="camMirrorTxt">ON</b></button>
+        <button class="cam-tog" type="button" id="camFlip">🔄 전/후면 전환</button>
       </div>
       <div class="cam-actions">
-        <button class="btn big cam-shoot" type="button" id="camShoot">📸 셔터 · 이 사진 쓰기</button>
-        <button class="btn btn-ghost" type="button" id="camSwitch">카메라 바꾸기</button>
+        <button class="btn big cam-shoot" type="button" id="camShoot">📸 지금 찍기</button>
+        <button class="btn btn-ghost" type="button" id="camGalleryBtn">🖼️ 파일/갤러리에서 올리기</button>
         <button class="btn btn-ghost" type="button" data-close="cam">취소</button>
       </div>
-      <p class="cam-hint">USB 웹캠을 꽂으면 목록에 <b>USB Camera</b>처럼 나타납니다. 크롬 주소창 오른쪽 카메라 아이콘에서 권한을 허용해 주세요. (https 또는 localhost에서만 카메라가 열립니다)</p>
+      <input type="file" id="camGallery" accept="image/*" multiple hidden>
+      <p class="cam-hint">USB 웹캠을 꽂으면 목록에 <b>USB Camera</b>처럼 나타납니다. 크롬 주소창 오른쪽 카메라 아이콘에서 권한을 허용해 주세요. (https 또는 localhost에서만 카메라가 열립니다) · 사진은 글자가 바로 읽히도록 좌우 반전 없이 저장됩니다.</p>
     </div>
   </div>
 </div>
@@ -2091,10 +2113,10 @@ create policy gns_state_rw on public.gns_state
     if (gb) gb.disabled = !any;
     /* 1쪽/2쪽 버튼 글씨 — 1쪽을 찍으면 다음 차례인 2쪽이 눈에 띄게 바뀐다 */
     const l1 = $("#fileLbl" + k);
-    if (l1) l1.textContent = has ? "📷 1쪽 다시 찍기" : "📷 1쪽 촬영 / 사진 올리기";
+    if (l1) l1.textContent = has ? "📷 1쪽 다시 찍기" : "📷 1쪽 촬영 (자동 스캔)";
     const l2 = $("#fileLbl" + k + "b");
     if (l2) {
-      l2.textContent = has2 ? "📷 2쪽(뒷면) 다시 찍기" : (has ? "👉 2쪽(뒷면) 찍기" : "📷 2쪽(뒷면) 촬영 / 올리기");
+      l2.textContent = has2 ? "📷 2쪽(뒷면) 다시 찍기" : (has ? "👉 2쪽(뒷면) 찍기" : "📷 2쪽(뒷면) 촬영");
       l2.classList.toggle("need", !!(!has2 && has && pages !== 1));
     }
     if (hint) {
@@ -2234,7 +2256,7 @@ create policy gns_state_rw on public.gns_state
   });
   document.addEventListener("click", ev => {
     const cam = ev.target.closest("[data-cam]");
-    if (cam) { openCamera(Number(cam.dataset.cam), 1); return; }
+    if (cam) { openCamera(Number(cam.dataset.cam), Number(cam.dataset.slot) === 2 ? 2 : 1); return; }
     const cam2 = ev.target.closest("[data-cam2]");
     if (cam2) { openCamera(Number(cam2.dataset.cam2), 2); return; }
     const clr = ev.target.closest("[data-clear]");
@@ -2260,13 +2282,46 @@ create policy gns_state_rw on public.gns_state
   });
 
   /* =========================================================
-     9. 웹캠 모달
+     9. 카메라 모달 — 전면(셀카) 실시간 · 시험지 자동 스캔(Auto-Scan)
+     · 📷 버튼은 안드로이드 기본 카메라 대신 이 모달을 연다 (전면 우선)
+     · 가이드(A4) 안에 시험지가 들어오면 밝기·글씨 대비·선명도·흔들림을 보고 알아서 찍는다
      ========================================================= */
-  let camStream = null, camStation = 1, camSlot = 1, camList = [];
-  const camSheet = $("#camSheet"), camVideo = $("#camVideo"), camMsg = $("#camMsg"), camDevice = $("#camDevice");
+  const CAM_MIRROR_KEY = "gns-exam-cam-mirror";
+  const CAM_FACING_KEY = "gns-exam-cam-facing";
+  const CAM_AUTO_KEY = "gns-exam-cam-auto";
+  const CAM_A4 = 210 / 297;
 
-  function camStatus(msg) { if (camMsg) { camMsg.textContent = msg; camMsg.hidden = !msg; } }
+  function camLS(key, dflt) { try { const v = localStorage.getItem(key); return v == null ? dflt : v; } catch (e) { return dflt; } }
+  function camLSset(key, val) { try { localStorage.setItem(key, val); } catch (e) {} }
+
+  let camStream = null, camStation = 1, camSlot = 1, camList = [], camBusy = false;
+  let camFacing = camLS(CAM_FACING_KEY, "user") === "environment" ? "environment" : "user";
+  let camMirror = camLS(CAM_MIRROR_KEY, "1") !== "0";
+  let camAuto = camLS(CAM_AUTO_KEY, "1") !== "0";
+
+  const camSheet = $("#camSheet"), camVideo = $("#camVideo"), camMsg = $("#camMsg"), camDevice = $("#camDevice");
+  const camStage = $("#camStage"), camGuide = $("#camGuide"), camGuideLbl = $("#camGuideLbl");
+  const camTop = $("#camTop"), camStatusEl = $("#asStatus");
+  const asToggle = $("#asToggle"), asToggleTxt = $("#asToggleTxt");
+  const camMirrorBtn = $("#camMirrorBtn"), camMirrorTxt = $("#camMirrorTxt");
+  const camFlip = $("#camFlip"), camGallery = $("#camGallery"), camGalleryBtn = $("#camGalleryBtn");
+  const camTitle = $("#camTitle"), camSub = $("#camSub");
+
+  /* 자동 스캔 임계값 — 240×339 축소 프레임 기준으로 잡았다 (아래 analyzeFrame) */
+  const AS = {
+    T: { mean: 120, p50: 130, std: 6, edge: 2.6, ink: 0.22, sharp: 80, still: 9.0 },
+    timer: 0, running: false, prev: null, stable: 0, state: "idle",
+    hitAt: 0, needReset: false, resetSeen: false, metrics: null, frames: 0
+  };
+  const asCv = document.createElement("canvas");
+  let CAM_LAY = null;
+
+  function camStatus(msg) {
+    if (camMsg) { camMsg.textContent = msg; camMsg.hidden = !msg; }
+    if (camTop) camTop.hidden = !!msg;
+  }
   function stopCam() {
+    asArm(false);
     if (camStream) { camStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} }); camStream = null; }
     if (camVideo) { try { camVideo.pause(); } catch (e) {} camVideo.srcObject = null; }
   }
@@ -2285,77 +2340,350 @@ create policy gns_state_rw on public.gns_state
     }
     return vids;
   }
+  /* ── 카메라 열기: 전면(exact) → 전면(ideal) → 아무 카메라 순으로 시도 ── */
   async function startCam(deviceId) {
     stopCam();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      camStatus("이 브라우저에서는 카메라를 열 수 없습니다. 사진 올리기를 이용해 주세요.");
+      camStatus("이 브라우저에서는 카메라를 열 수 없습니다. ‘파일/갤러리에서 올리기’를 이용해 주세요.");
       return false;
     }
-    camStatus("카메라를 여는 중…");
-    const video = deviceId
-      ? { deviceId: { exact: deviceId }, width: { ideal: 1920 }, height: { ideal: 1080 } }
-      : { facingMode: { ideal: "user" }, width: { ideal: 1920 }, height: { ideal: 1080 } };
-    try {
-      camStream = await navigator.mediaDevices.getUserMedia({ video: video, audio: false });
-    } catch (err) {
+    camStatus("카메라를 여는 중…" + (camSlot === 2 ? " (2쪽·뒷면)" : ""));
+    const want = camFacing === "environment" ? "environment" : "user";
+    const tries = [];
+    if (deviceId) tries.push({ deviceId: { exact: deviceId }, width: { ideal: 1920 }, height: { ideal: 1440 } });
+    tries.push({ facingMode: { exact: want }, width: { ideal: 1920 }, height: { ideal: 1440 } });
+    tries.push({ facingMode: { ideal: want }, width: { ideal: 1920 }, height: { ideal: 1440 } });
+    tries.push({ width: { ideal: 1920 }, height: { ideal: 1440 } });
+    let err = null;
+    for (let i = 0; i < tries.length && !camStream; i++) {
+      try { camStream = await navigator.mediaDevices.getUserMedia({ video: tries[i], audio: false }); }
+      catch (e) { err = e; }
+    }
+    if (!camStream) {
       const name = err && err.name ? err.name : "Error";
-      camStatus(name === "NotAllowedError"
+      camStatus(name === "NotAllowedError" || name === "SecurityError"
         ? "카메라 권한이 막혀 있습니다. 주소창 오른쪽 카메라 아이콘에서 허용해 주세요."
-        : (name === "NotFoundError" ? "연결된 카메라를 찾지 못했습니다. USB 웹캠을 꽂고 ‘목록 새로고침’을 눌러 주세요."
+        : (name === "NotFoundError" || name === "OverconstrainedError"
+          ? "카메라를 찾지 못했습니다. ‘🔄 전/후면 전환’이나 ‘파일/갤러리에서 올리기’를 이용해 주세요."
           : "카메라를 열 수 없습니다 (" + name + "). https 주소이거나 localhost에서 열어야 합니다."));
       return false;
     }
     if (camVideo) {
       camVideo.srcObject = camStream;
+      camVideo.muted = true;
       try { await camVideo.play(); } catch (e) {}
     }
     camStatus("");
+    applyMirror();
+    layoutGuide();
     await listDevices();
+    asArm(true);
     return true;
   }
   async function openCamera(k, slot) {
     camStation = k;
     camSlot = slot === 2 ? 2 : 1;
+    camBusy = false;
+    AS.needReset = false; AS.resetSeen = false; AS.prev = null;
+    AS.stable = 0; AS.state = "idle"; AS.hitAt = 0; AS.metrics = null;
+    paintCamHead();
     if (camSheet) camSheet.classList.add("show");
+    layoutGuide();
     camStatus("카메라를 여는 중…" + (camSlot === 2 ? " (2쪽·뒷면)" : ""));
-    const ok = await startCam(camDevice && camDevice.value ? camDevice.value : undefined);
-    if (!ok) { await listDevices(); }
+    const ok = await startCam();
+    if (!ok) { await listDevices(); paintCamHead(); }
   }
   function closeCamera() {
+    asArm(false);
     stopCam();
+    AS.needReset = false; AS.resetSeen = false; AS.prev = null;
+    AS.state = "idle"; AS.stable = 0; AS.hitAt = 0;
     if (camSheet) camSheet.classList.remove("show");
   }
-  function shoot() {
+  function paintCamHead() {
+    if (camTitle) camTitle.textContent = camSlot === 2 ? "📸 2쪽(뒷면) 촬영" : "📸 1쪽 촬영";
+    if (camSub) camSub.textContent = !camAuto
+      ? "자동 스캔이 꺼져 있어요. ‘📸 지금 찍기’를 눌러 주세요"
+      : (camSlot === 2 ? "1쪽을 찍었어요. 뒷면을 비추면 알아서 찍어요" : "가이드 안에 시험지를 비추면 알아서 찍어요");
+  }
+
+  /* ── 가이드(A4) 상자 — 스테이지에 실제로 그려지는 영상 영역에 맞춘다(object-fit: contain) ── */
+  function layoutGuide() {
+    if (!camStage || !camGuide) return;
+    const box = camStage.getBoundingClientRect();
+    if (!box || !box.width || !box.height) return;
+    const vw = (camVideo && camVideo.videoWidth) || 4;
+    const vh = (camVideo && camVideo.videoHeight) || 3;
+    const s = Math.min(box.width / vw, box.height / vh);
+    const cw = vw * s, ch = vh * s;
+    const ox = (box.width - cw) / 2, oy = (box.height - ch) / 2;
+    let gH = Math.min(ch * 0.9, cw / CAM_A4);
+    let gW = gH * CAM_A4;
+    if (gW > cw * 0.94) { gW = cw * 0.94; gH = gW / CAM_A4; }
+    const gx = ox + (cw - gW) / 2, gy = oy + (ch - gH) / 2;
+    camGuide.style.left = Math.round(gx) + "px";
+    camGuide.style.top = Math.round(gy) + "px";
+    camGuide.style.width = Math.round(gW) + "px";
+    camGuide.style.height = Math.round(gH) + "px";
+    CAM_LAY = { s: s, ox: ox, oy: oy, gx: gx, gy: gy, gW: gW, gH: gH };
+  }
+  function guideRectInVideo() {
+    const vw = (camVideo && camVideo.videoWidth) || 0, vh = (camVideo && camVideo.videoHeight) || 0;
+    if (!CAM_LAY || !vw || !vh) return { x: 0, y: 0, w: vw || 1, h: vh || 1 };
+    const L = CAM_LAY;
+    let x = (L.gx - L.ox) / L.s, y = (L.gy - L.oy) / L.s;
+    let w = L.gW / L.s, h = L.gH / L.s;
+    x = Math.max(0, Math.min(vw - 1, x)); y = Math.max(0, Math.min(vh - 1, y));
+    w = Math.max(8, Math.min(vw - x, w)); h = Math.max(8, Math.min(vh - y, h));
+    return { x: x, y: y, w: w, h: h };
+  }
+  function applyMirror() {
+    if (camStage) camStage.classList.toggle("mirror", !!camMirror && camFacing === "user");
+    if (camMirrorBtn) {
+      camMirrorBtn.classList.toggle("on", !!camMirror);
+      camMirrorBtn.setAttribute("aria-pressed", camMirror ? "true" : "false");
+    }
+    if (camMirrorTxt) camMirrorTxt.textContent = camMirror ? "ON" : "OFF";
+  }
+  function setMirror(on) { camMirror = !!on; camLSset(CAM_MIRROR_KEY, camMirror ? "1" : "0"); applyMirror(); }
+  function setAuto(on) {
+    camAuto = !!on;
+    camLSset(CAM_AUTO_KEY, camAuto ? "1" : "0");
+    if (asToggle) {
+      asToggle.classList.toggle("on", camAuto);
+      asToggle.setAttribute("aria-pressed", camAuto ? "true" : "false");
+    }
+    if (asToggleTxt) asToggleTxt.textContent = camAuto ? "ON" : "OFF";
+    AS.stable = 0; AS.state = "idle"; AS.hitAt = 0;
+    paint(camAuto ? "idle" : "off", camAuto ? "🤖 시험지를 가이드 안에 비춰 주세요" : "자동 스캔 OFF · ‘📸 지금 찍기’를 눌러 주세요");
+    paintCamHead();
+  }
+  async function flipCam() {
+    const back = camFacing;
+    camFacing = camFacing === "user" ? "environment" : "user";
+    if (camDevice) camDevice.value = "";
+    AS.prev = null; AS.stable = 0; AS.state = "idle"; AS.hitAt = 0;
+    const ok = await startCam();
+    if (ok) {
+      camLSset(CAM_FACING_KEY, camFacing);
+      toast(camFacing === "user" ? "전면 카메라로 바꿨어요" : "후면 카메라로 바꿨어요");
+    } else {
+      /* 바꾸지 못했으면 다음에 또 그 카메라로 열리지 않게 되돌린다 */
+      camFacing = back;
+      applyMirror();
+    }
+  }
+
+  /* ── 프레임 한 장 분석: 밝기·종이 비율·글씨 대비·엣지·라플라시안(선명도)·직전 프레임 차이 ── */
+  function analyzeFrame(src, sx, sy, sw, sh) {
+    if (!src || !sw || !sh) return null;
+    const cw = 240, ch = 339;
+    if (asCv.width !== cw || asCv.height !== ch) { asCv.width = cw; asCv.height = ch; }
+    let ctx = null;
+    try { ctx = asCv.getContext("2d", { willReadFrequently: true }); } catch (e) { ctx = null; }
+    if (!ctx) { try { ctx = asCv.getContext("2d"); } catch (e2) { ctx = null; } }
+    if (!ctx) return null;
+    try { ctx.drawImage(src, sx, sy, sw, sh, 0, 0, cw, ch); } catch (e3) { return null; }
+    let d = null;
+    try { d = ctx.getImageData(0, 0, cw, ch).data; } catch (e4) { return null; }
+    const n = cw * ch;
+    const g = new Uint8Array(n);
+    const hist = new Uint32Array(64);
+    let sum = 0, bright = 0, dark = 0;
+    for (let i = 0, p = 0; i < n; i++, p += 4) {
+      const v = (d[p] * 299 + d[p + 1] * 587 + d[p + 2] * 114) / 1000;
+      g[i] = v; sum += v; hist[v >> 2]++;
+      if (v > 150) bright++;
+      if (v < 100) dark++;
+    }
+    const mean = sum / n;
+    /* 밝기 분포 — 종이(밝은 다수) + 인쇄(어두운 소수)를 조명에 상관없이 본다 */
+    function pct(q) {
+      const target = n * q;
+      let acc = 0;
+      for (let b = 0; b < 64; b++) { acc += hist[b]; if (acc >= target) return b * 4 + 2; }
+      return 254;
+    }
+    const p10 = pct(0.1), p50 = pct(0.5), p90 = pct(0.9);
+    let ink = 0, inkCut = p50 - 40;
+    for (let i = 0; i < n; i++) if (g[i] < inkCut) ink++; 
+    let sq = 0;
+    for (let i = 0; i < n; i++) { const dv = g[i] - mean; sq += dv * dv; }
+    const std = Math.sqrt(sq / n);
+    let edge = 0, ec = 0, ls = 0, lsq = 0, lc = 0;
+    for (let y = 1; y < ch - 1; y++) {
+      for (let x = 1; x < cw - 1; x++) {
+        const i = y * cw + x;
+        const gx = g[i + 1] - g[i - 1], gy = g[i + cw] - g[i - cw];
+        edge += Math.abs(gx) + Math.abs(gy); ec++;
+        const L = 4 * g[i] - g[i - 1] - g[i + 1] - g[i - cw] - g[i + cw];
+        ls += L; lsq += L * L; lc++;
+      }
+    }
+    edge = ec ? edge / ec : 0;
+    const lmean = lc ? ls / lc : 0;
+    const lvar = lc ? Math.max(0, lsq / lc - lmean * lmean) : 0;
+    /* 흔들림 — 화면을 8×12 칸으로 나눠 가장 많이 변한 칸의 평균 차이를 본다.
+       전체 평균만 보면 글씨가 조금 움직여도 '멈춤'으로 보이기 때문 */
+    let diff = null;
+    if (AS.prev && AS.prev.length === n) {
+      const BX = 8, BY = 12;
+      let maxd = 0;
+      for (let by = 0; by < BY; by++) {
+        const y0 = Math.floor(by * ch / BY), y1 = Math.floor((by + 1) * ch / BY);
+        for (let bx = 0; bx < BX; bx++) {
+          const x0 = Math.floor(bx * cw / BX), x1 = Math.floor((bx + 1) * cw / BX);
+          let acc = 0, cnt = 0;
+          for (let y = y0; y < y1; y++) {
+            for (let x = x0; x < x1; x++) { const i = y * cw + x; acc += Math.abs(g[i] - AS.prev[i]); cnt++; }
+          }
+          if (cnt && acc / cnt > maxd) maxd = acc / cnt;
+        }
+      }
+      diff = maxd;
+    }
+    AS.prev = g;
+    return { mean: mean, std: std, edge: edge, lvar: lvar, diff: diff, bright: bright / n, dark: dark / n,
+             p10: p10, p50: p50, p90: p90, ink: ink / n, w: cw, h: ch, g: g };
+  }
+  /* 시험지 판정 — 종이(밝음) + 인쇄(어두운 글씨·대비) + 선명 + 멈춤 */
+  function asJudge(m) {
+    if (!m) return { paper: false, sharp: false, still: false };
+    const T = AS.T;
+    const paper = m.mean >= T.mean && m.p50 >= T.p50 && m.std >= T.std && m.edge >= T.edge && m.ink <= T.ink;
+    const sharp = m.lvar >= T.sharp;
+    const still = m.diff != null && m.diff <= T.still;
+    return { paper: paper, sharp: sharp, still: still };
+  }
+  function paint(state, text) {
+    if (camGuide) {
+      camGuide.classList.toggle("paper", state === "paper");
+      camGuide.classList.toggle("lock", state === "lock");
+    }
+    if (camTop) camTop.classList.toggle("hit", state === "lock");
+    if (camStatusEl) { const t = text || ""; if (camStatusEl.textContent !== t) camStatusEl.textContent = t; }
+    if (camGuideLbl) {
+      const lbl = state === "lock" ? "촬영!" : state === "paper" ? "거의 다 됐어요" : "A4 시험지";
+      if (camGuideLbl.textContent !== lbl) camGuideLbl.textContent = lbl;
+    }
+    AS.paint = state;
+  }
+  function asArm(on) {
+    AS.running = !!on;
+    if (AS.timer) { clearTimeout(AS.timer); AS.timer = 0; }
+    AS.stable = 0; AS.state = "idle"; AS.hitAt = 0; AS.prev = null;
+    if (AS.running) schedule(70);
+  }
+  function schedule(ms) {
+    if (!AS.running || AS.timer) return;
+    AS.timer = setTimeout(asTick, ms || 180);
+  }
+  function asTick() {
+    AS.timer = 0;
+    if (!AS.running) return;
+    const shown = camSheet && camSheet.classList.contains("show");
+    if (document.hidden || !shown || !camVideo || !camVideo.videoWidth || camVideo.readyState < 2) { schedule(400); return; }
+    const r = guideRectInVideo();
+    const m = analyzeFrame(camVideo, r.x, r.y, r.w, r.h);
+    AS.metrics = m; AS.frames++;
+    if (!m) { schedule(180); return; }
+    if (!camAuto) {
+      paint("off", AS.needReset ? "자동 스캔 OFF · 2쪽(뒷면)을 비추고 ‘📸 지금 찍기’" : "자동 스캔 OFF · ‘📸 지금 찍기’를 눌러 주세요");
+      schedule(320); return;
+    }
+    if (AS.state === "lock") { schedule(320); return; }
+    const j = asJudge(m);
+    /* 1쪽을 찍은 뒤에는 시험지가 한 번 가이드 밖으로 벗어난 다음에야 2쪽을 찍는다 (같은 장을 또 찍지 않게) */
+    if (AS.needReset && !AS.resetSeen && !j.paper) AS.resetSeen = true;
+    if (!j.paper || !j.sharp) {
+      AS.stable = 0; AS.state = "idle"; AS.hitAt = 0;
+      paint("idle", AS.needReset ? "📄 2쪽(뒷면)을 가이드 안에 비춰 주세요" : "🤖 시험지를 가이드 안에 비춰 주세요");
+      schedule(180); return;
+    }
+    if (AS.needReset && !AS.resetSeen) {
+      AS.stable = 0; AS.state = "idle"; AS.hitAt = 0;
+      paint("paper", "📄 1쪽과 같은 장이에요 · 뒤집어서 다시 비추거나 ‘📸 지금 찍기’");
+      schedule(180); return;
+    }
+    const ok = j.still;
+    if (ok) AS.stable++; else AS.stable = Math.max(0, AS.stable - 1);
+    if (AS.state !== "hit" && AS.stable >= 3 && ok) { AS.state = "hit"; AS.hitAt = Date.now(); }
+    if (AS.state === "hit") {
+      paint("lock", "📄 시험지 인식! 움직이지 마세요… (자동 촬영)");
+      if (!ok) { AS.state = "idle"; AS.stable = 0; AS.hitAt = 0; }
+      else if (Date.now() - AS.hitAt >= 420) { capture(true); return; }
+    } else {
+      paint("paper", "📄 시험지로 보여요 · 조금만 더 고정해 주세요");
+    }
+    schedule(180);
+  }
+  function capture(auto) {
+    if (camBusy) return;
     if (!camVideo || !camVideo.videoWidth) { camStatus("아직 화면이 준비되지 않았습니다. 잠시 후 다시 눌러 주세요."); return; }
     const w = camVideo.videoWidth, h = camVideo.videoHeight;
-    const sc = Math.min(1, 1920 / Math.max(w, h));
+    const sc = Math.min(1, 1700 / Math.max(w, h));
     const cv = document.createElement("canvas");
     cv.width = Math.round(w * sc); cv.height = Math.round(h * sc);
-    cv.getContext("2d").drawImage(camVideo, 0, 0, cv.width, cv.height);
-    const dataUrl = cv.toDataURL("image/jpeg", 0.9);
+    const cx = cv.getContext("2d");
+    if (!cx) { camStatus("화면을 저장할 수 없습니다. 사진 올리기를 이용해 주세요."); return; }
+    /* 미리보기가 거울 반전이어도 저장 사진은 글자가 바로 읽히도록 반전 없이 굽는다 */
+    cx.drawImage(camVideo, 0, 0, cv.width, cv.height);
+    const dataUrl = cv.toDataURL("image/jpeg", 0.92);
     const k = camStation, slot = camSlot;
-    closeCamera();
-    setPhoto(k, dataUrl, "webcam", slot).then(() => {
-      toast("웹캠으로 찍은 " + (slot === 2 ? "2쪽 " : "1쪽 ") + "사진을 넣었어요. AI 채점을 실행해 보세요.");
-      renderPhoto(k);
+    camBusy = true;
+    asArm(false);
+    paint("lock", "✅ 촬영했어요 · 저장 중…");
+    try { if (navigator.vibrate) navigator.vibrate(auto ? 55 : 30); } catch (e) {}
+    setPhoto(k, dataUrl, "cam", slot).then(() => {
+      camBusy = false;
+      const e = entry(k);
+      const sh = stageSheet(e);
+      const pages = sh && sh.pages ? sh.pages.length : 0;
+      if (slot === 1 && !e.photo2 && pages !== 1) {
+        /* 1쪽을 찍으면 바로 2쪽 차례 — 같은 종이가 그대로면 또 찍지 않는다 */
+        camSlot = 2;
+        AS.needReset = true;
+        AS.resetSeen = false;
+        paintCamHead();
+        paint("idle", "🙌 1쪽 저장 완료 · 2쪽(뒷면)을 비춰 주세요");
+        toast("1쪽 저장 완료! 2쪽(뒷면)을 이어서 찍어 보세요");
+        asArm(true);
+      } else {
+        closeCamera();
+        toast(slot === 2 ? "2쪽(뒷면) 저장 완료 — AI 채점을 실행하세요" : "사진을 저장했어요 — AI 채점을 실행하세요");
+        if (slot === 1) focusSecondSlot(k);
+      }
+    }).catch(() => {
+      camBusy = false;
+      camStatus("사진을 저장하지 못했어요(저장 공간 부족). 사진을 지우고 다시 찍어 주세요.");
     });
   }
-  if (camDevice) camDevice.addEventListener("change", () => startCam(camDevice.value));
+
+  applyMirror();
+  setAuto(camAuto);
+
+  if (camDevice) camDevice.addEventListener("change", () => { if (camDevice.value) startCam(camDevice.value); });
   const camRefresh = $("#camRefresh");
   if (camRefresh) camRefresh.addEventListener("click", async () => { const l = await listDevices(); toast(l.length ? l.length + "개 카메라를 찾았습니다" : "카메라를 찾지 못했습니다"); });
-  const camSwitch = $("#camSwitch");
-  if (camSwitch) camSwitch.addEventListener("click", async () => {
-    const l = camList.length ? camList : await listDevices();
-    if (l.length < 2) { toast("바꿀 카메라가 하나뿐입니다"); return; }
-    const cur = camStream && camStream.getVideoTracks()[0] ? camStream.getVideoTracks()[0].getSettings().deviceId : "";
-    const i = Math.max(0, l.findIndex(d => d.deviceId === cur));
-    const next = l[(i + 1) % l.length];
-    if (camDevice) camDevice.value = next.deviceId;
-    await startCam(next.deviceId);
-    toast((next.label || "다른 카메라") + "(으)로 바꿨어요");
-  });
   const camShoot = $("#camShoot");
-  if (camShoot) camShoot.addEventListener("click", shoot);
+  if (camShoot) camShoot.addEventListener("click", () => capture(false));
+  if (asToggle) asToggle.addEventListener("click", () => setAuto(!camAuto));
+  if (camMirrorBtn) camMirrorBtn.addEventListener("click", () => {
+    setMirror(!camMirror);
+    toast(camMirror ? "거울처럼 좌우를 뒤집어 보여줍니다 (저장 사진은 그대로)" : "좌우 반전을 껐어요");
+  });
+  if (camFlip) camFlip.addEventListener("click", flipCam);
+  if (camGalleryBtn) camGalleryBtn.addEventListener("click", () => { if (camGallery) camGallery.click(); });
+  if (camGallery) camGallery.addEventListener("change", ev => {
+    const files = Array.from(ev.target.files || []);
+    ev.target.value = "";
+    if (!files.length) return;
+    const k = camStation, slot = camSlot;
+    closeCamera();
+    takeFiles(k, slot, files);
+  });
+  if (camVideo) camVideo.addEventListener("loadedmetadata", layoutGuide);
+  window.addEventListener("resize", () => { if (camSheet && camSheet.classList.contains("show")) layoutGuide(); });
   document.addEventListener("click", ev => {
     const c = ev.target.closest("[data-close]");
     if (!c) return;
@@ -4109,7 +4437,35 @@ create policy gns_state_rw on public.gns_state
     openUnitSheet,
     openCamera,
     closeCamera,
-    shoot,
+    shoot: capture,
+    camera: {
+      open: openCamera,
+      close: closeCamera,
+      shoot: capture,
+      setAuto: setAuto,
+      setMirror: setMirror,
+      flip: flipCam,
+      layout: () => { layoutGuide(); return CAM_LAY; },
+      arm: asArm,
+      tick: asTick,
+      status: camStatus,
+      analyze: (src, r) => analyzeFrame(src, r ? r.x : 0, r ? r.y : 0, r ? r.w : (src && src.width) || 0, r ? r.h : (src && src.height) || 0),
+      judge: asJudge,
+      thresholds: AS.T,
+      guideRect: guideRectInVideo,
+      state: () => ({
+        open: !!(camSheet && camSheet.classList.contains("show")),
+        slot: camSlot, station: camStation, facing: camFacing, auto: camAuto, mirror: camMirror,
+        scan: AS.state, stable: AS.stable, frames: AS.frames, needReset: AS.needReset, resetSeen: AS.resetSeen,
+        paint: AS.paint, video: !!(camVideo && camVideo.videoWidth),
+        metrics: AS.metrics ? {
+          mean: Math.round(AS.metrics.mean * 10) / 10, std: Math.round(AS.metrics.std * 10) / 10,
+          edge: Math.round(AS.metrics.edge * 10) / 10, lvar: Math.round(AS.metrics.lvar),
+          diff: AS.metrics.diff == null ? null : Math.round(AS.metrics.diff * 10) / 10,
+          bright: Math.round(AS.metrics.bright * 1000) / 1000, dark: Math.round(AS.metrics.dark * 1000) / 1000
+        } : null
+      })
+    },
     setPhoto: (k, dataUrl, src, slot) => setPhoto(k, dataUrl, src, slot),
     sample: k => setPhoto(k, sampleSheet(k), "sample"),
     grade: gradeStation,
