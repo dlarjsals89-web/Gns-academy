@@ -1759,10 +1759,24 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     return readJSON(SHARED_KEY) || {};
   }
   var PET_KEY = 'gns-pet-proto-v1';
+  /* 사신수 4 + 12간지 12 — pet-proto 의 16종과 같은 표 */
   var PET_KIND = {
-    fox:    { n: '여우',   ico: '🦊', bCrit: 2.0, bAtk: 1.0, dSpd: 2.5, dDmg: 2.0 },
-    dragon: { n: '드래곤', ico: '🐉', bCrit: 2.0, bAtk: 2.0, dSpd: 2.5, dDmg: 3.0 },
-    owl:    { n: '부엉이', ico: '🦉', bCrit: 2.0, bAtk: 1.5, dSpd: 2.5, dDmg: 2.5 }
+    dragon:       { n: '청룡',   ico: '🐉', bCrit: 2.0, bAtk: 2.0, dSpd: 2.5, dDmg: 3.0 },
+    tiger:        { n: '백호',   ico: '🐯', bCrit: 2.2, bAtk: 1.8, dSpd: 2.5, dDmg: 2.6 },
+    phoenix:      { n: '주작',   ico: '🐦‍🔥', bCrit: 2.0, bAtk: 1.5, dSpd: 2.8, dDmg: 2.5 },
+    tortoise:     { n: '현무',   ico: '🐢', bCrit: 1.6, bAtk: 1.4, dSpd: 2.2, dDmg: 2.2 },
+    rat:          { n: '쥐',     ico: '🐭', bCrit: 1.8, bAtk: 1.4, dSpd: 2.6, dDmg: 1.8 },
+    ox:           { n: '소',     ico: '🐮', bCrit: 1.4, bAtk: 2.0, dSpd: 2.2, dDmg: 2.4 },
+    zodiac_tiger: { n: '호랑이', ico: '🐯', bCrit: 2.0, bAtk: 1.8, dSpd: 2.4, dDmg: 2.4 },
+    rabbit:       { n: '토끼',   ico: '🐰', bCrit: 1.9, bAtk: 1.2, dSpd: 2.8, dDmg: 2.0 },
+    zodiac_dragon:{ n: '용',     ico: '🐲', bCrit: 1.9, bAtk: 1.9, dSpd: 2.5, dDmg: 2.6 },
+    snake:        { n: '뱀',     ico: '🐍', bCrit: 2.0, bAtk: 1.5, dSpd: 2.4, dDmg: 2.2 },
+    horse:        { n: '말',     ico: '🐴', bCrit: 1.6, bAtk: 1.6, dSpd: 2.9, dDmg: 2.3 },
+    sheep:        { n: '양',     ico: '🐑', bCrit: 1.3, bAtk: 1.5, dSpd: 2.3, dDmg: 1.9 },
+    monkey:       { n: '원숭이', ico: '🐵', bCrit: 1.9, bAtk: 1.5, dSpd: 2.7, dDmg: 2.1 },
+    rooster:      { n: '닭',     ico: '🐔', bCrit: 1.8, bAtk: 1.4, dSpd: 2.6, dDmg: 2.0 },
+    dog:          { n: '개',     ico: '🐶', bCrit: 1.7, bAtk: 1.7, dSpd: 2.5, dDmg: 2.2 },
+    pig:          { n: '돼지',   ico: '🐷', bCrit: 1.2, bAtk: 1.8, dSpd: 2.2, dDmg: 2.0 }
   };
   /* 활성 펫 — 펫 아지트(pet-proto)가 gns_shared_v1에 남긴 종류·레벨을 그대로 읽는다 */
   function sharedPet() {
@@ -1771,17 +1785,20 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     if (!p || typeof p !== 'object' || !p.species) {
       var d = (WL && WL.roomRead) ? WL.roomRead('gns-pet-proto-v1') : readJSON(PET_KEY);
       if (!d || !d.pets) return null;
-      var sp = PET_KIND[d.active] ? d.active : 'fox';
+      var LEG = { fox: 'tiger', owl: 'phoenix' };
+      var sp = LEG[d.active] || d.active;
+      if (!PET_KIND[sp]) sp = 'dragon';
       var xp = (d.pets[sp] && +d.pets[sp].xp) || 0;
-      var lv = 1, need = [0, 90, 240, 480];
-      need.forEach(function (n, i) { if (xp >= n) lv = i + 1; });
-      p = { species: sp, lv: lv };
+      var lv0 = 1, need = [0, 60, 140, 260, 420, 640, 900, 1200, 1600];
+      need.forEach(function (n, i) { if (xp >= n) lv0 = i + 1; });
+      p = { species: sp, lv: lv0 };
     }
-    var kind = PET_KIND[p.species] || PET_KIND.fox;
-    var lv = clamp(parseInt(p.lv, 10) || 1, 1, 4);
+    var kind = PET_KIND[p.species] || PET_KIND.dragon;
+    var lvRaw = clamp(parseInt(p.lv, 10) || 1, 1, 9);
+    var lv = 1 + (lvRaw - 1) * 3 / 8;        /* 9단계 = 예전 4단계 최대치 */
     return {
-      id: p.species, name: p.name || kind.n, icon: p.icon || kind.ico, lv: lv,
-      coinPct: lv * 3,                       /* 진도표 코인 — Lv.1 +3% ~ Lv.4 +12% */
+      id: p.species, name: p.name || kind.n, icon: p.icon || kind.ico, lv: lvRaw,
+      coinPct: lv * 3,                       /* 진도표 코인 — Lv.1 +3% ~ Lv.9 +12% */
       crit: lv * kind.bCrit, atk: lv * kind.bAtk, spd: lv * kind.dSpd, dmg: lv * kind.dDmg
     };
   }
@@ -1894,7 +1911,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     if (typeof c.pet.xp !== 'number') c.pet.xp = 0;
     if (typeof c.pet.stage !== 'number') c.pet.stage = 0;
     if (typeof c.pet.fed !== 'number') c.pet.fed = 0;
-    if (typeof c.pet.species !== 'string' || ['fox', 'dragon', 'owl'].indexOf(c.pet.species) < 0) c.pet.species = 'fox';
+    if (typeof c.pet.species !== 'string' || !PET_KIND[c.pet.species]) c.pet.species = 'dragon';
     if (!c.skinsOwned || typeof c.skinsOwned !== 'object') c.skinsOwned = {};
     if (typeof c.skin !== 'string') c.skin = 'default';
     if (typeof c.wins !== 'number') c.wins = 0;
@@ -2229,7 +2246,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
             if ((+bc.pet.xp || 0) > (+mp2.xp || 0)) { mp2.xp = +bc.pet.xp; changed++; }
             if ((+bc.pet.stage || 0) > (+mp2.stage || 0)) { mp2.stage = +bc.pet.stage; changed++; }
             if ((+bc.pet.fed || 0) > (+mp2.fed || 0)) { mp2.fed = +bc.pet.fed; changed++; }
-            if (bc.pet.species && ['fox', 'dragon', 'owl'].indexOf(bc.pet.species) >= 0 && !mp2.species) {
+            if (bc.pet.species && PET_KIND[bc.pet.species] && !mp2.species) {
               mp2.species = bc.pet.species; changed++;
             }
           }

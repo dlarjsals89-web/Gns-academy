@@ -88,7 +88,7 @@
   function defaultState() {
     return {
       v: 2, coins: 0, xp: 0,
-      pet: { species: 'fox', lv: 1, name: '여우', icon: '🦊' },
+      pet: { species: 'dragon', lv: 1, name: '청룡', icon: '🐉' },
       wins: 0, pvpWins: 0, battleClears: 0, defenseWave: 0, coopClears: 0,
       owned: {}, def: defaultDef(), updated: 0
     };
@@ -118,11 +118,18 @@
     });
     s.owned = normOwned(s.owned);
     var p = isObj(s.pet) ? s.pet : {};
+    /* 펫 종 — 사신수 4종 + 12간지 12종 (예전 여우/드래곤/부엉이는 새 종으로 옮긴다) */
+    var LEGACY_PET = { fox: 'tiger', owl: 'phoenix', dragon: 'dragon' };
+    var sp = (typeof p.species === 'string' && /^[a-z][a-z_]{1,15}$/.test(p.species)) ? p.species : 'dragon';
+    var moved = !!LEGACY_PET[sp];
+    if (moved) sp = LEGACY_PET[sp];
+    var DEF_SP = { tiger: '백호', phoenix: '주작', tortoise: '현무', dragon: '청룡' };
+    var DEF_IC = { tiger: '🐯', phoenix: '🐦‍🔥', tortoise: '🐢', dragon: '🐉' };
     s.pet = {
-      species: (p.species === 'dragon' || p.species === 'owl') ? p.species : 'fox',
-      lv: clamp(num(p.lv, 1), 1, 4),
-      name: String(p.name || ({ fox: '여우', dragon: '드래곤', owl: '부엉이' })[p.species === 'dragon' || p.species === 'owl' ? p.species : 'fox']),
-      icon: String(p.icon || ({ fox: '🦊', dragon: '🐉', owl: '🦉' })[p.species === 'dragon' || p.species === 'owl' ? p.species : 'fox']),
+      species: sp,
+      lv: clamp(num(p.lv, 1), 1, 9),
+      name: String((moved ? '' : p.name) || DEF_SP[sp] || '펫'),
+      icon: String((moved ? '' : p.icon) || DEF_IC[sp] || '🐾'),
       coinPct: (typeof p.coinPct === 'number') ? p.coinPct : undefined
     };
     if (s.pet.coinPct === undefined) delete s.pet.coinPct;

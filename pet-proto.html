@@ -118,23 +118,35 @@ img,svg{max-width:100%}
 }
 #roomTag b{display:block;font-size:8.5px;letter-spacing:.16em;color:#FFE7AE}
 
-/* ---- pet rail ---- */
+/* ---- pet rail — 16종 파트너 독 ---- */
 #petRail{
-  position:absolute;left:6px;top:calc(82px + env(safe-area-inset-top));z-index:33;display:flex;flex-direction:column;gap:5px;
+  position:absolute;left:0;right:0;bottom:0;z-index:33;display:flex;align-items:center;gap:5px;
+  padding:10px 11px calc(7px + env(safe-area-inset-bottom));
+  overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;
+  background:linear-gradient(180deg,rgba(16,9,24,0),rgba(16,9,24,.55) 40%,rgba(12,7,20,.86));
+  pointer-events:auto;
+}
+#petRail::-webkit-scrollbar{display:none}
+.rail-grp{
+  flex:0 0 auto;writing-mode:vertical-rl;text-orientation:upright;letter-spacing:.1em;
+  font-family:var(--mono);font-size:6.5px;font-weight:900;color:rgba(255,231,174,.72);
+  padding:0 1px;text-shadow:0 1px 3px rgba(0,0,0,.6);
 }
 .rail-btn{
-  position:relative;width:38px;height:38px;border-radius:14px;padding:0;overflow:visible;
+  position:relative;flex:0 0 auto;width:40px;height:40px;border-radius:13px;padding:0;overflow:visible;
   background:linear-gradient(180deg,#FFFDF6,#EADCC6 62%,#CDB896);
   border:1px solid rgba(120,86,40,.55);
   box-shadow:0 2px 0 #8E6D38,0 5px 12px rgba(30,14,30,.34),inset 0 1px 0 #fff;
-  display:grid;place-items:center;transition:transform .13s,box-shadow .13s;
+  transition:transform .13s,box-shadow .13s;
 }
 .rail-btn:active{transform:translateY(1px)}
-.rail-btn svg{width:33px;height:33px;display:block}
+.rail-btn .rail-art{position:absolute;inset:2px;border-radius:10px;overflow:hidden;display:block;
+  background:radial-gradient(circle at 50% 36%,#FFFDF8,#EFE4D2 80%)}
+.rail-btn .rail-art .pet-art{width:100%;height:100%}
 .rail-btn .rt{
-  position:absolute;right:-4px;bottom:-4px;min-width:14px;height:14px;padding:0 3px;border-radius:99px;
-  background:linear-gradient(180deg,#4A3B56,#2A2034);color:#FFE0A2;font-family:var(--mono);font-size:6.5px;font-weight:900;
-  display:grid;place-items:center;border:1px solid rgba(255,225,170,.6);box-shadow:0 1px 3px rgba(0,0,0,.4);
+  position:absolute;right:-3px;bottom:-3px;min-width:15px;height:15px;padding:0 3px;border-radius:99px;
+  background:linear-gradient(180deg,#4A3B56,#2A2034);color:#FFE0A2;font-family:var(--mono);font-size:7px;font-weight:900;
+  display:grid;place-items:center;border:1px solid rgba(255,225,170,.6);box-shadow:0 1px 3px rgba(0,0,0,.4);z-index:2;
 }
 .rail-btn.on{
   background:linear-gradient(180deg,#FFF6D6,#FFD98A 60%,#E7B84F);border-color:#8A5F16;
@@ -161,6 +173,26 @@ img,svg{max-width:100%}
   animation:petBob 2.8s ease-in-out infinite;
 }
 .pet-spr svg{width:100%;height:auto;display:block;overflow:visible;filter:drop-shadow(0 6px 8px rgba(60,26,50,.26))}
+.pet-spr .pet-art{width:100%}
+.pet-spr .pet-img{filter:drop-shadow(0 7px 9px rgba(60,26,50,.26))}
+
+/* ---- 펫 그림(PNG SD) · 이모지 폴백 · 코디 장식 ---- */
+.pet-art{position:relative;display:block;line-height:0}
+.pet-art .pet-img{display:block;width:100%;height:100%;object-fit:contain;-webkit-user-drag:none}
+.pet-art .pet-fb{display:none;font-style:normal;line-height:1}
+.pet-art.noimg .pet-img{display:none}
+.pet-art.noimg .pet-fb{display:grid;place-items:center;width:100%;height:100%;font-size:calc(var(--pw,120px)*.40)}
+.pet-art.full{width:100%}
+.pet-art.face{overflow:hidden;border-radius:50%;width:100%;height:100%}
+.pet-art.face .pet-img{position:absolute;left:-35%;top:-6%;width:170%;height:auto;max-width:none}
+.pet-art.face.noimg .pet-fb{position:absolute;inset:0;font-size:calc(var(--pw,44px)*.5);font-size:18px}
+.pet-acc{position:absolute;inset:0;pointer-events:none;z-index:3}
+.pet-acc i{position:absolute;font-style:normal;line-height:1;filter:drop-shadow(0 3px 5px rgba(30,12,40,.5));animation:accFloat 3.4s ease-in-out infinite}
+.pet-acc .a-crown{left:50%;margin-left:-.5em;top:-3%;font-size:calc(var(--pw,120px)*.17)}
+.pet-acc .a-ribbon{left:72%;top:43%;font-size:calc(var(--pw,120px)*.12);animation-delay:-.6s}
+.pet-acc .a-glasses{left:50%;margin-left:-.5em;top:22%;font-size:calc(var(--pw,120px)*.12);opacity:.95;animation-delay:-1.2s}
+.pet-acc .a-cape{left:3%;top:46%;font-size:calc(var(--pw,120px)*.13);animation-delay:-1.8s}
+@keyframes accFloat{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-4px) rotate(4deg)}}
 .pet-wrap.moving .pet-spr{animation:petWalk .46s ease-in-out infinite}
 .pet-wrap.flip .pet-spr{transform:scaleX(-1)}
 .pet-wrap.flip.moving .pet-spr{animation:petWalkF .46s ease-in-out infinite}
@@ -176,7 +208,7 @@ img,svg{max-width:100%}
 
 /* awakened aura */
 .pet-aura{position:absolute;left:50%;bottom:6%;width:150%;height:70%;transform:translateX(-50%);z-index:1;pointer-events:none;opacity:0;transition:opacity .4s}
-.pet-wrap[data-lv="4"] .pet-aura{opacity:1}
+.pet-wrap[data-lv="7"] .pet-aura,.pet-wrap[data-lv="8"] .pet-aura,.pet-wrap[data-lv="9"] .pet-aura{opacity:1}
 .pet-aura .glow{
   position:absolute;inset:0;border-radius:50%;
   background:radial-gradient(ellipse at 50% 66%,rgba(255,214,110,.75),rgba(255,190,80,.28) 44%,transparent 70%);
@@ -327,6 +359,8 @@ img,svg{max-width:100%}
   display:grid;place-items:center;
 }
 .cap-face svg{width:104%;height:104%;display:block;margin-top:2px}
+.cap-face .pet-art{position:absolute;inset:0;border-radius:50%;overflow:hidden}
+.cap-face .pet-art.face .pet-img{filter:drop-shadow(0 2px 3px rgba(60,30,50,.25))}
 .cap-pct{
   position:absolute;left:50%;top:-7px;transform:translateX(-50%);z-index:4;
   font-family:var(--mono);font-size:7px;font-weight:900;color:#2B2233;letter-spacing:-.02em;
@@ -407,7 +441,8 @@ img,svg{max-width:100%}
   width:26px;height:26px;border-radius:99px;display:grid;place-items:center;font-size:12px;color:#F4E6CE;
   background:rgba(255,240,210,.1);border:1px solid rgba(255,225,170,.3);
 }
-.sheet-tabs{flex:0 0 auto;display:flex;gap:5px;padding:0 12px 8px}
+.sheet-tabs{flex:0 0 auto;display:flex;gap:5px;padding:0 12px 8px;overflow-x:auto;scrollbar-width:none}
+.sheet-tabs::-webkit-scrollbar{display:none}
 .sheet-tab{
   height:27px;padding:0 10px;border-radius:99px;font-size:9.5px;font-weight:900;color:#D9C7AE;
   background:rgba(255,240,215,.07);border:1px solid rgba(255,225,170,.18);white-space:nowrap;
@@ -428,6 +463,10 @@ img,svg{max-width:100%}
 .dcard:active{transform:scale(.985)}
 .dcard .dart{height:46px;display:flex;align-items:flex-end;justify-content:center;margin-bottom:3px}
 .dcard .dart svg{height:100%;width:auto;display:block;filter:drop-shadow(0 3px 4px rgba(90,50,40,.2))}
+.dcard .dart .pet-art{height:46px;width:auto;aspect-ratio:1}
+.dcard .dart .pet-art.full{height:46px;width:auto}
+.dcard .dart .pet-art .pet-img{height:46px;width:auto}
+.dcard .dart .pet-art.face .pet-img{height:auto;width:170%}
 .dcard .dnm{display:flex;align-items:center;gap:3px;font-size:10.5px;font-weight:900;color:#3A2A1A;letter-spacing:-.03em;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dcard .dd{font-size:7.5px;font-weight:800;color:#8A6A45;line-height:1.25;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dcard .dstate{
@@ -439,6 +478,53 @@ img,svg{max-width:100%}
 .dcard.on .dstate{background:linear-gradient(180deg,#FFE9A8,#E7B84F);border-color:#8A5F16;color:#3A2609}
 .dcard.locked .dstate{background:linear-gradient(180deg,#4A3B56,#2E2438);border-color:#1C1424;color:#FFE0A2}
 .dcard.locked .dart{opacity:.75}
+
+/* ---- 진화 도감 (16종 × 9단계) ---- */
+.dog-sub{display:flex;align-items:baseline;gap:6px;margin:10px 3px 6px}
+.dog-sub b{font-size:10px;font-weight:900;color:#FFD98A;letter-spacing:-.02em}
+.dog-sub span{font-size:7.5px;font-weight:800;color:#9E8A74}
+.dog-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.dog-card{
+  position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 4px 6px;border-radius:12px;
+  background:linear-gradient(180deg,rgba(255,250,240,.97),rgba(236,224,204,.95));
+  border:1px solid rgba(180,140,80,.45);box-shadow:0 2px 0 rgba(140,100,50,.24),inset 0 1px 0 #fff;
+  transition:transform .12s,box-shadow .12s;
+}
+.dog-card:active{transform:scale(.97)}
+.dog-card .dog-face{position:relative;display:block;width:100%;aspect-ratio:1;border-radius:9px;overflow:hidden;
+  background:radial-gradient(circle at 50% 36%,#FFFDF8,#EFE4D2 82%)}
+.dog-card .dog-face .pet-art{position:absolute;inset:0}
+.dog-card b{font-size:9.5px;font-weight:900;color:#3A2A1A;letter-spacing:-.03em}
+.dog-card small{font-family:var(--mono);font-size:6.5px;font-weight:800;color:#8A6A45}
+.dog-card em{position:absolute;left:3px;top:3px;font-style:normal;font-size:6px;font-weight:900;color:#6B4A15;
+  background:rgba(255,246,214,.92);border-radius:99px;padding:1px 4px;border:1px solid rgba(150,110,55,.3)}
+.dog-card.on{border-color:#C08A2A;box-shadow:0 0 0 2px rgba(243,201,105,.7),inset 0 1px 0 #fff}
+.dog-card.sel{border-color:#8A5F16;box-shadow:0 0 0 2px rgba(255,235,170,1),0 0 14px rgba(255,205,100,.6)}
+.dog-detail{margin-top:12px;border-radius:14px;padding:9px 9px 10px;
+  background:linear-gradient(180deg,rgba(48,36,62,.92),rgba(24,16,34,.95));border:1px solid rgba(243,201,105,.42);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 8px 18px rgba(0,0,0,.35)}
+.dog-detail .dd-head{display:flex;align-items:center;gap:5px;color:#FFE7AE;font-size:11px;font-weight:900;letter-spacing:-.02em}
+.dog-detail .dd-head span{font-family:var(--mono);font-size:6.5px;font-weight:900;letter-spacing:.06em;color:#B79A6A}
+.dog-detail .dd-head em{margin-left:auto;font-style:normal;font-size:8px;font-weight:900;color:#FFD98A}
+.dog-detail .dd-note{font-size:8px;font-weight:800;color:#B7A48B;margin:3px 0 7px;line-height:1.4}
+.dog-detail .dd-note b{color:#FFD98A}
+.dog-ladder{display:grid;grid-template-columns:repeat(9,1fr);gap:3px}
+.dog-step{position:relative;border-radius:8px;overflow:hidden;padding:0 0 11px;
+  background:rgba(255,255,255,.05);border:1px solid rgba(255,225,170,.18)}
+.dog-step .ds-img{position:relative;display:block;width:100%;aspect-ratio:1}
+.dog-step .ds-img .pet-art{position:absolute;inset:0}
+.dog-step .ds-lv{position:absolute;left:2px;top:2px;font-family:var(--mono);font-size:5.5px;font-weight:900;color:#FFF3D8;
+  background:rgba(20,12,28,.72);border-radius:99px;padding:0 3px;line-height:9px}
+.dog-step .ds-nm{position:absolute;left:0;right:0;bottom:1px;text-align:center;font-size:5.5px;font-weight:900;color:#CBB48C;line-height:1.2}
+.dog-step.lock .ds-img{filter:grayscale(1) brightness(.42)}
+.dog-step.lock .ds-nm{color:#7E6C58}
+.dog-step.now{border-color:#F3C969;box-shadow:0 0 0 1.5px rgba(243,201,105,.85),0 0 12px rgba(255,205,100,.55)}
+.dog-step.now .ds-nm{color:#FFD98A}
+.dog-actions{display:flex;gap:5px;margin-top:8px}
+.dog-act{flex:1 1 auto;height:26px;border-radius:9px;font-size:9px;font-weight:900;color:#3A2609;
+  background:linear-gradient(180deg,#FFE9A8,#E7B84F);border:1px solid #8A5F16;box-shadow:0 2px 0 #8A5F16,inset 0 1px 0 #FFF6CF}
+.dog-act.on{background:linear-gradient(180deg,#FFF6D6,#FFD98A);color:#6B4A15}
+.dog-act.ghost{flex:0 0 auto;padding:0 12px;background:rgba(255,240,215,.08);color:#D9C7AE;border-color:rgba(255,225,170,.25);box-shadow:none}
 .dcard .chest{
   position:absolute;left:7px;top:6px;font-size:7px;font-weight:900;color:#fff;padding:1px 5px;border-radius:99px;
   background:linear-gradient(180deg,#E0703C,#A93518);border:1px solid #7A2510;letter-spacing:.04em;
@@ -488,7 +574,8 @@ img,svg{max-width:100%}
 }
 .fr-thumb svg{width:100%;height:100%;display:block}
 .fr-thumb .fr-pet{position:absolute;left:50%;bottom:2px;transform:translateX(-50%);width:34px}
-.fr-thumb .fr-pet svg{width:100%;height:auto;filter:drop-shadow(0 2px 3px rgba(60,26,50,.3))}
+.fr-thumb .fr-pet svg,.fr-thumb .fr-pet .pet-art{width:100%;height:auto;filter:drop-shadow(0 2px 3px rgba(60,26,50,.3))}
+.fr-thumb .fr-pet .pet-img{width:100%;height:auto}
 .fr-info{min-width:0;flex:1 1 auto}
 .fr-info b{display:flex;align-items:center;gap:4px;font-size:11.5px;font-weight:900;color:#3A2A1A;letter-spacing:-.03em;line-height:1.2}
 .fr-info b em{font-style:normal;font-family:var(--mono);font-size:7px;font-weight:900;color:#8A6A45;letter-spacing:.02em}
@@ -516,6 +603,8 @@ img,svg{max-width:100%}
   animation:auraBreathe 2.6s ease-in-out infinite;
 }
 .fr-stage .fr-bigpet svg{width:100%;height:auto;display:block}
+.fr-stage .fr-bigpet .pet-art{width:100%}
+.fr-stage .fr-bigpet .pet-img{width:100%;height:auto;display:block}
 .fr-stage .fr-name{
   position:absolute;left:10px;top:9px;z-index:6;display:flex;align-items:center;gap:5px;
   background:linear-gradient(180deg,rgba(36,28,48,.9),rgba(20,14,28,.92));border:1px solid rgba(245,215,150,.45);
@@ -577,6 +666,8 @@ img,svg{max-width:100%}
 .ci-hero{position:relative;width:min(46vw,290px);aspect-ratio:3/4;display:grid;place-items:end center;animation:ciHeroIn .5s cubic-bezier(.2,.9,.3,1.25) both}
 .ci-hero .ci-body{position:relative;z-index:4;width:100%;height:100%;display:grid;place-items:end center;filter:drop-shadow(0 0 26px rgba(255,200,90,.65))}
 .ci-hero .ci-body svg{width:100%;height:100%}
+.ci-hero .ci-body .pet-art{width:100%;height:100%}
+.ci-hero .ci-body .pet-img{width:100%;height:100%;object-fit:contain}
 .ci-pillar{position:absolute;left:50%;bottom:-4%;width:64%;height:100%;transform:translateX(-50%);background:linear-gradient(180deg,rgba(255,229,160,0) 0%,rgba(255,229,160,.30) 44%,rgba(255,229,160,.05) 100%);-webkit-mask-image:linear-gradient(180deg,transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(180deg,transparent,#000 30%,#000 70%,transparent);animation:ciPillar .7s ease-out both}
 .ci-aura{position:absolute;left:50%;bottom:8%;width:128%;aspect-ratio:1;transform:translate(-50%,50%);border-radius:50%;background:radial-gradient(circle,rgba(255,220,130,.5),rgba(255,190,70,.18) 46%,transparent 68%);filter:blur(6px);animation:ciAuraPulse 1.8s ease-in-out infinite}
 .ci-pad{position:absolute;left:50%;bottom:0;width:78%;height:9%;transform:translateX(-50%);border-radius:50%;background:radial-gradient(ellipse at 50% 50%,#FFE9A8,#E0A83E 58%,transparent 76%);box-shadow:0 0 26px rgba(255,205,100,.85);animation:ciPad .5s .1s ease-out both}
@@ -702,11 +793,17 @@ img,svg{max-width:100%}
   #themeTabs{left:14px;top:calc(52px + env(safe-area-inset-top));gap:7px}
   .theme-tab{height:32px;font-size:11px;padding:0 13px 0 9px;gap:5px}
   .theme-tab i{font-size:14px}
-  #petRail{left:14px;top:calc(104px + env(safe-area-inset-top));gap:8px}
-  .rail-btn{width:48px;height:48px;border-radius:17px}
-  .rail-btn svg{width:42px;height:42px}
+  #petRail{left:0;top:auto;gap:7px;padding:12px 16px calc(10px + env(safe-area-inset-bottom))}
+  .rail-btn{width:46px;height:46px;border-radius:15px}
   .rail-btn .rt{font-size:7.5px;min-width:16px;height:16px}
-  .rail-btn .lvn{font-size:7px;bottom:-10px}
+  .dog-grid{grid-template-columns:repeat(8,1fr);gap:8px}
+  .dog-card b{font-size:11px}
+  .dog-card small{font-size:8px}
+  .dog-detail .dd-head{font-size:13px}
+  .dog-detail .dd-note{font-size:9.5px}
+  .dog-step{padding-bottom:14px}
+  .dog-step .ds-nm{font-size:7px}
+  .dog-step .ds-lv{font-size:7px;line-height:11px}
   #roomTag{right:18px;top:calc(56px + env(safe-area-inset-top));font-size:9px}
   #roomTag b{font-size:11px}
   #hud{gap:5px;padding:calc(9px + env(safe-area-inset-top)) 12px 0}
@@ -891,6 +988,7 @@ img,svg{max-width:100%}
   </div>
   <div class="sheet-tabs" id="sheetTabs">
     <button type="button" class="sheet-tab on" data-tab="items">🪑 가구 배치</button>
+    <button type="button" class="sheet-tab" data-tab="dog">📖 진화 도감</button>
     <button type="button" class="sheet-tab" data-tab="acc">🎀 펫 코디</button>
     <button type="button" class="sheet-tab" data-tab="theme">🏛️ 방 테마</button>
   </div>
@@ -943,12 +1041,25 @@ img,svg{max-width:100%}
 const GNS_KEY = 'gns_shared_v1';
 const GW = () => (window.GNS_WALLET || null);
 const PET_KIND = {
-  fox:   {name:'여우',   icon:'🦊', bCrit:2.0, bAtk:1.0, dSpd:2.5, dDmg:2.0},
-  dragon:{name:'드래곤', icon:'🐉', bCrit:2.0, bAtk:2.0, dSpd:2.5, dDmg:3.0},
-  owl:   {name:'부엉이', icon:'🦉', bCrit:2.0, bAtk:1.5, dSpd:2.5, dDmg:2.5}
+  dragon:       {name:'청룡',   icon:'🐉', bCrit:2.0, bAtk:2.0, dSpd:2.5, dDmg:3.0},
+  tiger:        {name:'백호',   icon:'🐯', bCrit:2.2, bAtk:1.8, dSpd:2.5, dDmg:2.6},
+  phoenix:      {name:'주작',   icon:'🐦‍🔥', bCrit:2.0, bAtk:1.5, dSpd:2.8, dDmg:2.5},
+  tortoise:     {name:'현무',   icon:'🐢', bCrit:1.6, bAtk:1.4, dSpd:2.2, dDmg:2.2},
+  rat:          {name:'쥐',     icon:'🐭', bCrit:1.8, bAtk:1.4, dSpd:2.6, dDmg:1.8},
+  ox:           {name:'소',     icon:'🐮', bCrit:1.4, bAtk:2.0, dSpd:2.2, dDmg:2.4},
+  zodiac_tiger: {name:'호랑이', icon:'🐯', bCrit:2.0, bAtk:1.8, dSpd:2.4, dDmg:2.4},
+  rabbit:       {name:'토끼',   icon:'🐰', bCrit:1.9, bAtk:1.2, dSpd:2.8, dDmg:2.0},
+  zodiac_dragon:{name:'용',     icon:'🐲', bCrit:1.9, bAtk:1.9, dSpd:2.5, dDmg:2.6},
+  snake:        {name:'뱀',     icon:'🐍', bCrit:2.0, bAtk:1.5, dSpd:2.4, dDmg:2.2},
+  horse:        {name:'말',     icon:'🐴', bCrit:1.6, bAtk:1.6, dSpd:2.9, dDmg:2.3},
+  sheep:        {name:'양',     icon:'🐑', bCrit:1.3, bAtk:1.5, dSpd:2.3, dDmg:1.9},
+  monkey:       {name:'원숭이', icon:'🐵', bCrit:1.9, bAtk:1.5, dSpd:2.7, dDmg:2.1},
+  rooster:      {name:'닭',     icon:'🐔', bCrit:1.8, bAtk:1.4, dSpd:2.6, dDmg:2.0},
+  dog:          {name:'개',     icon:'🐶', bCrit:1.7, bAtk:1.7, dSpd:2.5, dDmg:2.2},
+  pig:          {name:'돼지',   icon:'🐷', bCrit:1.2, bAtk:1.8, dSpd:2.2, dDmg:2.0}
 };
 function gnsDefault(){
-  return {v:1, coins:0, pet:{species:'fox', lv:1, name:'여우', icon:'🦊'}, wins:0, defenseWave:0, updated:0};
+  return {v:1, coins:0, pet:{species:'dragon', lv:1, name:'청룡', icon:'🐉'}, wins:0, defenseWave:0, updated:0};
 }
 function gnsExists(){ const W = GW(); if(W) { try{ return W.exists(); }catch(e){} } try{ return !!localStorage.getItem(GNS_KEY); }catch(e){ return false; } }
 function gnsRead(){
@@ -976,12 +1087,12 @@ function gnsSeedFromPet(){
   let d = null;
   try{ d = JSON.parse(localStorage.getItem('gns-pet-proto-v1') || 'null'); }catch(e){}
   if(!d || typeof d !== 'object') return false;
-  const need = [0, 90, 240, 480];
-  const sp = d.active || 'fox';
+  const need = NEED_XP;
+  const sp = LEGACY_PET[d.active] || d.active || 'dragon';
   const xp = (d.pets && d.pets[sp] && d.pets[sp].xp) || 0;
   let lv = 1;
   need.forEach((n, i) => { if(xp >= n) lv = i + 1; });
-  const kind = PET_KIND[sp] || PET_KIND.fox;
+  const kind = PET_KIND[sp] || PET_KIND.dragon;
   const s = gnsDefault();
   s.coins = typeof d.coins === 'number' ? d.coins : 0;
   s.pet = {species: sp, lv, name: kind.name, icon: kind.icon};
@@ -990,10 +1101,12 @@ function gnsSeedFromPet(){
 }
 function petBuff(shared){
   const s = shared || gnsRead();
-  const kind = PET_KIND[s.pet.species] || PET_KIND.fox;
-  const lv = Math.max(1, Math.min(4, parseInt(s.pet.lv, 10) || 1));
+  const kind = PET_KIND[s.pet.species] || PET_KIND.dragon;
+  const lvRaw = Math.max(1, Math.min(STAGES.length, parseInt(s.pet.lv, 10) || 1));
+  /* 9단계까지 늘었지만 게임 밸런스는 예전 4단계 최대치 그대로 — 9단계 = 옛 4단계 */
+  const lv = 1 + (lvRaw - 1) * 3 / 8;
   const pc = v => v / 100;
-  return {kind, lv,
+  return {kind, lv, lvRaw,
     crit: lv * pc(kind.bCrit), atk: lv * pc(kind.bAtk),
     aspd: lv * pc(kind.dSpd), dmg: lv * pc(kind.dDmg)};
 }
@@ -1004,9 +1117,9 @@ function paintNav(){
     const s = gnsRead(), b = petBuff(s);
     const c = document.getElementById('navCoin'); if(c) c.textContent = numTx(s.coins);
     const pi = document.getElementById('navPetIc'); if(pi) pi.textContent = b.kind.icon;
-    const pl = document.getElementById('navPetLv'); if(pl) pl.textContent = 'Lv.' + b.lv;
+    const pl = document.getElementById('navPetLv'); if(pl) pl.textContent = 'Lv.' + b.lvRaw;
     const pp = document.getElementById('navPet');
-    if(pp) pp.title = b.kind.name + ' Lv.' + b.lv + ' — 배틀 치명 +' + pctTx(b.crit) + ' · 공격 +' + pctTx(b.atk)
+    if(pp) pp.title = b.kind.name + ' Lv.' + b.lvRaw + ' — 배틀 치명 +' + pctTx(b.crit) + ' · 공격 +' + pctTx(b.atk)
       + ' / 디펜스 공속 +' + pctTx(b.aspd) + ' · 데미지 +' + pctTx(b.dmg);
   }catch(e){}
 }
@@ -1022,22 +1135,47 @@ const OL = '#3B2B35';
 /* ============================================================
    1. DATA — 펫 · 진화 · 가구 · 코디 · 테마 · 친구
    ============================================================ */
+/* ── 16종 — 사신수 4 + 12간지 12 ── */
 const PETS = {
-  fox:{id:'fox', name:'여우', icon:'🦊', en:'FENNEC', tagline:'영리한 수학 도우미',
-    art:{fur:'#F2A15C', fur2:'#E08242', furD:'#B45E24', belly:'#FFF4E4', inner:'#FFC3BD', eye:'#8A4E1E', accent:'#FF8E5E', tip:'#FFF9EE', crown:'#F7B267'}},
-  dragon:{id:'dragon', name:'드래곤', icon:'🐉', en:'DRAGON', tagline:'용감한 연산 수호자',
-    art:{fur:'#63D6C6', fur2:'#2FA99E', furD:'#1C7C76', belly:'#EAFFF8', inner:'#FFD4E6', eye:'#2E4A9A', accent:'#8F7BF2', tip:'#F4FFFB', crown:'#63D6C6'}},
-  owl:{id:'owl', name:'부엉이', icon:'🦉', en:'OWL', tagline:'밤샘 공부의 현자',
-    art:{fur:'#BBA9EC', fur2:'#9079CD', furD:'#6A57A0', belly:'#FFF7E9', inner:'#FFD6E9', eye:'#C08A2A', accent:'#EBC76E', tip:'#FFFCF4', crown:'#BBA9EC'}}
+  /* 사신수 */
+  dragon:   {id:'dragon',   name:'청룡',  icon:'🐉', en:'AZURE DRAGON',   grp:'sa', z:'',       tagline:'동방의 하늘을 가르는 수호수', accent:'#3FD3EF'},
+  tiger:    {id:'tiger',    name:'백호',  icon:'🐯', en:'WHITE TIGER',    grp:'sa', z:'',       tagline:'서방의 바람을 부르는 백호', accent:'#9BD8F5'},
+  phoenix:  {id:'phoenix',  name:'주작',  icon:'🐦‍🔥', en:'VERMILION BIRD', grp:'sa', z:'',      tagline:'남방의 불꽃을 품은 새', accent:'#FF9C5A'},
+  tortoise: {id:'tortoise', name:'현무',  icon:'🐢', en:'BLACK TORTOISE', grp:'sa', z:'',       tagline:'북방을 받치는 현무진', accent:'#7FB6FF'},
+  /* 12간지 */
+  rat:           {id:'rat',           name:'쥐',     icon:'🐭', en:'RAT',     grp:'zz', z:'자(子)', tagline:'영리한 밤의 도둑', accent:'#B9A0E8'},
+  ox:            {id:'ox',            name:'소',     icon:'🐮', en:'OX',      grp:'zz', z:'축(丑)', tagline:'묵직한 뿔의 힘',   accent:'#D2AE72'},
+  zodiac_tiger:  {id:'zodiac_tiger',  name:'호랑이', icon:'🐯', en:'TIGER',   grp:'zz', z:'인(寅)', tagline:'산을 지키는 기개', accent:'#F2A65A'},
+  rabbit:        {id:'rabbit',        name:'토끼',   icon:'🐰', en:'RABBIT',  grp:'zz', z:'묘(卯)', tagline:'달빛을 밟는 발걸음', accent:'#F3C0D8'},
+  zodiac_dragon: {id:'zodiac_dragon', name:'용',     icon:'🐲', en:'DRAGON',  grp:'zz', z:'진(辰)', tagline:'비를 부르는 비늘', accent:'#7FD3C0'},
+  snake:         {id:'snake',         name:'뱀',     icon:'🐍', en:'SNAKE',   grp:'zz', z:'사(巳)', tagline:'지혜의 혀끝',     accent:'#8FD08A'},
+  horse:         {id:'horse',         name:'말',     icon:'🐴', en:'HORSE',   grp:'zz', z:'오(午)', tagline:'들판을 달리는 질주', accent:'#E8A05F'},
+  sheep:         {id:'sheep',         name:'양',     icon:'🐑', en:'SHEEP',   grp:'zz', z:'미(未)', tagline:'온순한 털뭉치',   accent:'#EADFC8'},
+  monkey:        {id:'monkey',        name:'원숭이', icon:'🐵', en:'MONKEY',  grp:'zz', z:'신(申)', tagline:'재주 많은 꾀돌이', accent:'#D9A55E'},
+  rooster:       {id:'rooster',       name:'닭',     icon:'🐔', en:'ROOSTER', grp:'zz', z:'유(酉)', tagline:'새벽을 여는 울음', accent:'#E88C6A'},
+  dog:           {id:'dog',           name:'개',     icon:'🐶', en:'DOG',     grp:'zz', z:'술(戌)', tagline:'충직한 수문장',   accent:'#C89A6B'},
+  pig:           {id:'pig',           name:'돼지',   icon:'🐷', en:'PIG',     grp:'zz', z:'해(亥)', tagline:'복을 부르는 코',  accent:'#F0B6C0'}
 };
-const PET_ORDER = ['fox','dragon','owl'];
-const STAGES = [
-  {lv:1, name:'알', en:'EGG',     need:0,   short:'알',   note:'따뜻한 알 — 곧 깨어날 것 같아요'},
-  {lv:2, name:'아기', en:'BABY',   need:90,  short:'아기', note:'초롱초롱 아기 펫'},
-  {lv:3, name:'성체', en:'GROWN',  need:240, short:'성체', note:'한결 든든해진 성체'},
-  {lv:4, name:'각성', en:'AWAKENED', need:480, short:'각성', note:'황금 오라를 두른 각성'}
+const PET_GROUPS = [
+  {id:'sa', name:'사신수 · 四神獸', en:'FOUR GUARDIANS', note:'청룡 · 백호 · 주작 · 현무'},
+  {id:'zz', name:'12간지 · 十二支', en:'TWELVE ZODIAC',  note:'자축인묘 진사오미 신유술해'}
 ];
-const stageOf = xp => STAGES[Math.min(3, STAGES.filter(s => xp >= s.need).length - 1)];
+const PET_ORDER = Object.keys(PETS);
+const petsOf = grp => PET_ORDER.filter(id => PETS[id].grp === grp);
+
+/* ── 9단계 진화 ── */
+const STAGES = [
+  {lv:1, name:'신비한 알', en:'MYSTIC EGG',  need:0,    short:'알',   note:'수호수의 기운이 잠든 알'},
+  {lv:2, name:'아기',     en:'BABY',       need:60,   short:'아기', note:'큰 눈으로 세상을 처음 보는 아기'},
+  {lv:3, name:'유년',     en:'CHILD',      need:140,  short:'유년', note:'몸집이 오르고 뿔이 돋는 유년'},
+  {lv:4, name:'성장',     en:'GROWING',    need:260,  short:'성장', note:'발톱과 위엄이 자란 성장기'},
+  {lv:5, name:'전투',     en:'BATTLE',     need:420,  short:'전투', note:'갑주를 두르고 나선 전투형'},
+  {lv:6, name:'정예',     en:'ELITE',      need:640,  short:'정예', note:'정예 수호수 — 기운이 고리를 만든다'},
+  {lv:7, name:'각성',     en:'AWAKENED',   need:900,  short:'각성', note:'황금빛으로 각성한 모습'},
+  {lv:8, name:'신수',     en:'DIVINE',     need:1200, short:'신수', note:'하늘의 신수로 거듭나다'},
+  {lv:9, name:'태초',     en:'PRIMORDIAL', need:1600, short:'태초', note:'태초의 사신수 — 별자리를 품다'}
+];
+const stageOf = xp => STAGES[Math.min(STAGES.length-1, STAGES.filter(s => xp >= s.need).length - 1)];
 const nextStage = xp => STAGES.find(s => xp < s.need) || null;
 
 const COSTUMES = [
@@ -1061,9 +1199,9 @@ const THEMES = {
 };
 const THEME_ORDER = ['temple','library','terrace'];
 const FRIENDS = [
-  {id:'haneul', name:'김하늘', grade:'중2', theme:'library', pet:'owl',    lv:3, line:'오늘 밤은 별자리 책을 읽는 중이래요', stickers:['❤️','🌸','✨','📖']},
-  {id:'minsu',  name:'민수',   grade:'초6', theme:'terrace', pet:'dragon', lv:3, line:'미니 타워 3층까지 올렸대요!', stickers:['⚡','🍀','⭐']},
-  {id:'seoyeon',name:'서연',   grade:'고1', theme:'temple',  pet:'fox',    lv:4, line:'각성한 여우랑 신전 정원 산책 중', stickers:['🌷','💛','👑','💫','🍰']}
+  {id:'haneul', name:'김하늘', grade:'중2', theme:'library', pet:'phoenix', lv:3, line:'오늘 밤은 별자리 책을 읽는 중이래요', stickers:['❤️','🌸','✨','📖']},
+  {id:'minsu',  name:'민수',   grade:'초6', theme:'terrace', pet:'dragon',  lv:5, line:'미니 타워 3층까지 올렸대요!', stickers:['⚡','🍀','⭐']},
+  {id:'seoyeon',name:'서연',   grade:'고1', theme:'temple',  pet:'tiger',   lv:7, line:'각성한 백호랑 신전 정원 산책 중', stickers:['🌷','💛','👑','💫','🍰']}
 ];
 const STICKERS = ['❤️','🌸','✨','🍀','⭐','🎁'];
 const LINES = {
@@ -1078,7 +1216,15 @@ const LINES = {
    2. STATE
    ============================================================ */
 const SAVE_KEY = 'gns-pet-proto-v1';
-const NEED_XP = [0, 90, 240, 480];
+const NEED_XP = STAGES.map(s => s.need);
+/* 예전 3종(여우·드래곤·부엉이) → 사신수로 이사 */
+const LEGACY_PET = {fox:'tiger', owl:'phoenix', dragon:'dragon'};
+/* 16종 모두 칸을 가진 펫 상태 */
+function freshPets(){
+  const o = {};
+  PET_ORDER.forEach(id => { o[id] = {xp:0, love:40, acc:[]}; });
+  return o;
+}
 /* 방 저장소 — 활성 학생별(gns-wallet.js) · 없으면 예전 한 칸(구버전 대비) */
 function roomRead(){
   const W = GW();
@@ -1091,15 +1237,17 @@ function roomWrite(v){
   try{ localStorage.setItem(SAVE_KEY, JSON.stringify(v)); return true; }catch(e){ return false; }
 }
 function defaultState(){
+  const pets = freshPets();
+  /* 첫 방문 시범용 — 사신수 네 종에만 조금씩 기운을 넣어 둔다 */
+  pets.dragon   = {xp:130, love:62, acc:['ribbon']};
+  pets.phoenix  = {xp:260, love:75, acc:['glasses']};
+  pets.tiger    = {xp:40,  love:48, acc:[]};
+  pets.tortoise = {xp:0,   love:40, acc:[]};
   return {
-    active:'fox',
+    active:'dragon',
     theme:'temple',
     coins:1240, cookies:5,
-    pets:{
-      fox:   {xp:130, love:62, acc:['ribbon']},
-      dragon:{xp:0,   love:40, acc:[]},
-      owl:   {xp:260, love:75, acc:['glasses']}
-    },
+    pets,
     own:{shelf:true, globe:true, tower:false, dessert:false, cat:false, plant:true},
     on:{shelf:true, globe:true, tower:false, dessert:false, cat:false, plant:true},
     closet:{ribbon:true, glasses:true, crown:false, cape:false},
@@ -1114,12 +1262,21 @@ function load(){
   const d = roomRead();
   if(d && typeof d === 'object'){
     S = Object.assign(defaultState(), d);
-    S.pets = Object.assign(defaultState().pets, d.pets || {});
+    S.pets = Object.assign(freshPets(), d.pets || {});
+    /* 예전 3종(여우·부엉이)의 경험치를 사신수 칸으로 옮긴다 */
+    Object.keys(LEGACY_PET).forEach(old => {
+      if(!d.pets || !d.pets[old]) return;
+      const to = LEGACY_PET[old], src = d.pets[old] || {};
+      if(!S.pets[to]) S.pets[to] = {xp:0, love:40, acc:[]};
+      if((src.xp || 0) > (S.pets[to].xp || 0)) S.pets[to].xp = src.xp;
+      if(src.acc && src.acc.length && !(S.pets[to].acc || []).length) S.pets[to].acc = src.acc.slice();
+    });
     S.own = Object.assign(defaultState().own, d.own || {});
     S.on  = Object.assign(defaultState().on,  d.on  || {});
     S.closet = Object.assign(defaultState().closet, d.closet || {});
     S.sent = d.sent || {};
-    if(!PETS[S.active]) S.active = 'fox';
+    if(LEGACY_PET[S.active]) S.active = LEGACY_PET[S.active];
+    if(!PETS[S.active]) S.active = 'dragon';
     if(!THEMES[S.theme]) S.theme = 'temple';
   } else {
     /* 이 학생의 방이 처음이면 — 시범용 기본값(경험치·호감도·가구)이 아니라 깨끗한 방에서 시작 */
@@ -1127,15 +1284,16 @@ function load(){
     Object.keys(S.own).forEach(k => { S.own[k] = false; S.on[k] = false; });
     Object.keys(S.closet).forEach(k => { S.closet[k] = false; });
     S.sent = {}; S.inbox = [];
-    S.active = 'fox';
+    S.active = 'dragon';
   }
   /* 코인은 학생 지갑이 유일한 기준 — 판·디펜스·상점과 같은 잔고 */
   const sh = gnsRead();
   S.coins = typeof sh.coins === 'number' ? sh.coins : 0;
   /* 새 학생이라 방이 비어 있고 지갑에 펫이 있으면, 그 펫(종류·레벨)으로 시작 */
-  if((!d || typeof d !== 'object') && sh.pet && sh.pet.species && PETS[sh.pet.species]){
-    const lv = clamp(parseInt(sh.pet.lv, 10) || 1, 1, 4);
-    S.active = sh.pet.species;
+  const shSp = sh.pet && LEGACY_PET[sh.pet.species] ? LEGACY_PET[sh.pet.species] : (sh.pet && sh.pet.species);
+  if((!d || typeof d !== 'object') && shSp && PETS[shSp]){
+    const lv = clamp(parseInt(sh.pet.lv, 10) || 1, 1, STAGES.length);
+    S.active = shSp;
     S.pets[S.active] = S.pets[S.active] || { xp: 0, love: 40, acc: [] };
     S.pets[S.active].xp = Math.max(S.pets[S.active].xp || 0, NEED_XP[lv - 1]);
   }
@@ -1173,339 +1331,41 @@ const lvOf = () => stageOf(pet().xp).lv;
 const totalStickers = () => FRIENDS.reduce((a,f) => a + (S.sent[f.id]||[]).length, 0) + S.inbox.length;
 
 /* ============================================================
-   3. PET ART — 2.5등신 SD · 4단계 진화 · 인라인 SVG
+   3. PET ART — 사신수 4 · 12간지 12 = 16종, 9단계 진화 SD 일러스트
+      (삼국지 조합 디펜스풍 2등신 PNG · assets/pets/{id}_lv{1..9}.png)
    ============================================================ */
-let seq = 0;
-function petSVG(sp, lv, acc, mode){
-  const P = PETS[sp] ? PETS[sp].art : PETS.fox.art;
-  const uid = 'p' + (++seq);
-  acc = acc || [];
-  if(lv === 1) return eggSVG(sp, P, uid, mode);
-  return critterSVG(sp, P, uid, lv, acc, mode);
+const PET_ART_VER = '4';
+const BAD_ART = Object.create(null);
+const artURL = (sp, lv) => `assets/pets/${sp}_lv${lv}.png`;
+/* 그림이 아직 없으면(다른 작업이 채우는 중) 이모지로 물러난다 */
+function __petArtFail(img){
+  try{
+    const url = (img.getAttribute('src') || '').split('?')[0];
+    BAD_ART[url] = 1;
+    const box = img.closest('.pet-art');
+    img.remove();
+    if(box) box.classList.add('noimg');
+  }catch(e){}
 }
-
-/* ---------- 공통 조각 ---------- */
-function eyesSVG(cxL, cxR, cy, rx, ry, P, uid, lv){
-  /* 삼국지 조합 디펜스2 식 — 순하고 귀여운 검은 알약 눈 + 작은 반짝임 1점 */
-  const erx = Math.max(3.2, rx * .60), ery = Math.max(4.2, ry * .66);
-  const eye = (cx) => `
-    <ellipse cx="${cx}" cy="${cy}" rx="${erx.toFixed(2)}" ry="${ery.toFixed(2)}" fill="#2B2431"/>
-    <circle cx="${(cx - erx * .34).toFixed(2)}" cy="${(cy - ery * .44).toFixed(2)}" r="${Math.max(1.5, erx * .30).toFixed(2)}" fill="#fff" opacity=".95"/>`;
-  return eye(cxL) + eye(cxR);
+window.__petArtFail = __petArtFail;
+const ACC_MAP = {crown:['👑','a-crown'], ribbon:['🎀','a-ribbon'], glasses:['👓','a-glasses'], cape:['🧣','a-cape']};
+function petAccHTML(acc){
+  const on = (acc || []).filter(a => ACC_MAP[a]);
+  if(!on.length) return '';
+  return `<span class="pet-acc" aria-hidden="true">${on.map(a => `<i class="${ACC_MAP[a][1]}">${ACC_MAP[a][0]}</i>`).join('')}</span>`;
 }
-function lx(v){ return v; }
-function cheekSVG(x1, x2, y, P){
-  return `<ellipse cx="${x1}" cy="${y}" rx="5.4" ry="2.7" fill="#FF8FB0" opacity=".40"/>
-          <ellipse cx="${x2}" cy="${y}" rx="5.4" ry="2.7" fill="#FF8FB0" opacity=".40"/>`;
+function petArt(sp, lv, acc, mode){
+  const P = PETS[sp] || PETS.dragon;
+  lv = Math.max(1, Math.min(STAGES.length, parseInt(lv, 10) || 1));
+  const face = mode === 'face';
+  const url = artURL(P.id, lv);
+  const bad = !!BAD_ART[url];
+  const img = bad ? '' : `<img class="pet-img" src="${url}?v=${PET_ART_VER}" alt="${P.name} ${STAGES[lv-1].name}" draggable="false" onerror="__petArtFail(this)">`;
+  const accs = (!face && lv > 1) ? petAccHTML(acc) : '';
+  return `<span class="pet-art ${face?'face':'full'}${bad?' noimg':''}" data-sp="${P.id}" data-lv="${lv}">${img}<i class="pet-fb" aria-hidden="true">${P.icon}</i>${accs}</span>`;
 }
-function sparkleSVG(x, y, s, c){
-  return `<g transform="translate(${x} ${y}) scale(${s})" opacity=".9">
-    <path d="M0 -6 L1.6 -1.6 L6 0 L1.6 1.6 L0 6 L-1.6 1.6 L-6 0 L-1.6 -1.6 Z" fill="${c||'#FFF3C4'}"/>
-  </g>`;
-}
-function tailFoxSVG(P, M){
-  const b = M.bodyBot;
-  return `<g>
-    <path d="M76 ${b-12} C94 ${b+2} 114 ${b-14} 112 ${b-42} C111 ${b-58} 100 ${b-64} 92 ${b-58} C100 ${b-46} 100 ${b-30} 92 ${b-20} C86 ${b-13} 80 ${b-12} 76 ${b-16} Z"
-      fill="${P.fur}" stroke="${OL}" stroke-width="1.8" stroke-linejoin="round"/>
-    <path d="M112 ${b-42} C111 ${b-58} 100 ${b-64} 92 ${b-58} C96 ${b-52} 99 ${b-48} 100 ${b-43} C104 ${b-48} 108 ${b-46} 112 ${b-42} Z" fill="${P.tip}" stroke="${OL}" stroke-width="1.4"/>
-    <path d="M104 ${b-30} C108 ${b-38} 108 ${b-46} 104 ${b-52}" fill="none" stroke="${P.fur2}" stroke-width="2" opacity=".55" stroke-linecap="round"/>
-  </g>`;
-}
-function tailDragonSVG(P, M){
-  const b = M.bodyBot;
-  return `<g>
-    <path d="M78 ${b-10} C96 ${b+4} 114 ${b-8} 108 ${b-34} L114 ${b-46} L102 ${b-44} L96 ${b-56} L94 ${b-40} C102 ${b-26} 96 ${b-14} 80 ${b-20} Z"
-      fill="${P.fur}" stroke="${OL}" stroke-width="1.8" stroke-linejoin="round"/>
-    <path d="M96 ${b-56} L102 ${b-44} L94 ${b-40} Z" fill="${P.accent}" opacity=".85"/>
-    <path d="M86 ${b-24} C92 ${b-30} 96 ${b-34} 98 ${b-40}" fill="none" stroke="${P.furD}" stroke-width="2" opacity=".5" stroke-linecap="round"/>
-  </g>`;
-}
-function wingsDragonSVG(P, M){
-  const t = M.bodyTop + 4;
-  const wing = (dir) => `<g transform="translate(60 0) scale(${dir} 1) translate(-60 0)">
-    <path d="M44 ${t+2} C28 ${t-8} 16 ${t+2} 14 ${t+26} C20 ${t+18} 27 ${t+16} 32 ${t+22} C27 ${t+8} 34 ${t+2} 44 ${t+2} Z"
-      fill="${P.accent}" stroke="${OL}" stroke-width="1.5" stroke-linejoin="round" opacity=".95"/>
-    <path d="M42 ${t+6} C32 ${t+2} 24 ${t+8} 22 ${t+20}" fill="none" stroke="${OL}" stroke-width="1" opacity=".45"/>
-  </g>`;
-  return wing(1) + wing(-1);
-}
-function wingOwlSVG(P, M){
-  const t = M.bodyTop, b = M.bodyBot;
-  const w = (dir) => `<g transform="translate(60 0) scale(${dir} 1) translate(-60 0)">
-    <path d="M44 ${t+6} C34 ${t+10} 30 ${t+26} 34 ${b-10} C38 ${b-2} 46 ${b-2} 48 ${b-8} C44 ${b-22} 44 ${t+20} 44 ${t+6} Z" fill="${P.fur2}" stroke="${OL}" stroke-width="1.6"/>
-    <path d="M40 ${t+18} q6 3 6 10 q-6 -1 -6 -10 M40 ${t+34} q6 3 6 10 q-6 -1 -6 -10" fill="${P.furD}" opacity=".55"/>
-  </g>`;
-  return w(1) + w(-1);
-}
-function legsSVG(P, M, kind){
-  const b = M.bodyBot;
-  if(kind === 'owl'){
-    return `<g stroke="${OL}" stroke-width="1.6">
-      <path d="M50 ${b-2} l-1 7 M56 ${b-2} l0 7 M62 ${b-2} l1 7" fill="none" stroke="#E9A83C" stroke-width="2.2" stroke-linecap="round"/>
-      <path d="M70 ${b-2} l-1 7 M76 ${b-2} l0 7" fill="none" stroke="#E9A83C" stroke-width="2.2" stroke-linecap="round"/>
-    </g>`;
-  }
-  const foot = (x) => `<g>
-    <ellipse cx="${x}" cy="${b+3}" rx="10" ry="6.4" fill="${P.furD}" stroke="${OL}" stroke-width="1.6"/>
-    <path d="M${x-4} ${b+5} l0 4 M${x} ${b+6} l0 4 M${x+4} ${b+5} l0 4" stroke="${OL}" stroke-width="1" opacity=".45" stroke-linecap="round"/>
-  </g>`;
-  return foot(49) + foot(71);
-}
-function bodyFoxSVG(P, M){
-  const t = M.bodyTop, b = M.bodyBot;
-  return `<g>
-    <path d="M45 ${t+2} C50 ${t-3} 70 ${t-3} 75 ${t+2} C83 ${t+12} 84 ${b-14} 80 ${b-2} C70 ${b+3} 50 ${b+3} 40 ${b-2} C36 ${b-14} 37 ${t+12} 45 ${t+2} Z"
-      fill="${P.fur}" stroke="${OL}" stroke-width="1.8" stroke-linejoin="round"/>
-    <path d="M60 ${t+4} C68 ${t+4} 71 ${t+14} 71 ${t+28} C71 ${b-12} 66 ${b-3} 60 ${b-3} C54 ${b-3} 49 ${b-12} 49 ${t+28} C49 ${t+14} 52 ${t+4} 60 ${t+4} Z" fill="${P.belly}"/>
-    <path d="M45 ${t+3} C49 ${t+14} 47 ${t+26} 44 ${t+36}" fill="none" stroke="${P.fur2}" stroke-width="2" opacity=".5" stroke-linecap="round"/>
-    <ellipse cx="38.5" cy="${t+22}" rx="7" ry="11" transform="rotate(-14 38.5 ${t+22})" fill="${P.fur}" stroke="${OL}" stroke-width="1.6"/>
-    <ellipse cx="81.5" cy="${t+22}" rx="7" ry="11" transform="rotate(14 81.5 ${t+22})" fill="${P.fur}" stroke="${OL}" stroke-width="1.6"/>
-  </g>`;
-}
-function bodyDragonSVG(P, M){
-  const t = M.bodyTop, b = M.bodyBot;
-  return `<g>
-    <path d="M46 ${t+2} C51 ${t-3} 69 ${t-3} 74 ${t+2} C82 ${t+13} 83 ${b-14} 79 ${b-2} C69 ${b+3} 51 ${b+3} 41 ${b-2} C37 ${b-14} 38 ${t+13} 46 ${t+2} Z"
-      fill="${P.fur}" stroke="${OL}" stroke-width="1.8" stroke-linejoin="round"/>
-    <path d="M60 ${t+8} C68 ${t+8} 70 ${t+18} 70 ${t+30} C70 ${b-14} 65 ${b-4} 60 ${b-4} C55 ${b-4} 50 ${b-14} 50 ${t+30} C50 ${t+18} 52 ${t+8} 60 ${t+8} Z" fill="${P.belly}"/>
-    <path d="M51 ${t+30} q9 4 18 0 M51 ${t+38} q9 4 18 0 M52 ${t+46} q8 4 16 0" fill="none" stroke="${P.furD}" stroke-width="1.5" opacity=".45" stroke-linecap="round"/>
-    <ellipse cx="39" cy="${t+24}" rx="7" ry="10" transform="rotate(-16 39 ${t+24})" fill="${P.fur}" stroke="${OL}" stroke-width="1.6"/>
-    <ellipse cx="81" cy="${t+24}" rx="7" ry="10" transform="rotate(16 81 ${t+24})" fill="${P.fur}" stroke="${OL}" stroke-width="1.6"/>
-  </g>`;
-}
-function bodyOwlSVG(P, M){
-  const t = M.bodyTop, b = M.bodyBot;
-  const wing = (dir) => `<g transform="translate(60 0) scale(${dir} 1) translate(-60 0)">
-      <path d="M44 ${t+8} C36 ${t+15} 35 ${t+38} 41 ${b-7} C44 ${b-1} 51 ${b-2} 51 ${b-9} C46 ${b-22} 45 ${t+22} 46 ${t+9} Z" fill="${P.fur2}" stroke="${OL}" stroke-width="1.6"/>
-      <path d="M41 ${t+20} q7 4 7 12 q-7 -1 -7 -12 M41 ${t+36} q7 4 7 11 q-7 -1 -7 -11" fill="${P.furD}" opacity=".55"/>
-      <path d="M43 ${b-9} q4 3 7 0" fill="none" stroke="${OL}" stroke-width="1.2" opacity=".6"/>
-    </g>`;
-  return `<g>
-    <path d="M49 ${b-6} l-6 10 l8 -3 l9 5 l9 -5 l8 3 l-6 -10 Z" fill="${P.furD}" stroke="${OL}" stroke-width="1.4" stroke-linejoin="round"/>
-    <path d="M46 ${t+2} C52 ${t-4} 68 ${t-4} 74 ${t+2} C84 ${t+14} 84 ${b-12} 78 ${b-2} C68 ${b+3} 52 ${b+3} 42 ${b-2} C36 ${b-12} 36 ${t+14} 46 ${t+2} Z"
-      fill="${P.fur}" stroke="${OL}" stroke-width="1.8" stroke-linejoin="round"/>
-    <path d="M60 ${t+6} C70 ${t+6} 74 ${t+18} 74 ${t+32} C74 ${b-12} 68 ${b-3} 60 ${b-3} C52 ${b-3} 46 ${b-12} 46 ${t+32} C46 ${t+18} 50 ${t+6} 60 ${t+6} Z" fill="${P.belly}"/>
-    <path d="M52 ${t+22} q8 6 16 0 M52 ${t+32} q8 6 16 0 M53 ${t+42} q7 5 14 0" fill="none" stroke="${P.furD}" stroke-width="1.6" opacity=".42" stroke-linecap="round"/>
-    ${wing(-1)}${wing(1)}
-  </g>`;
-}
-function headFoxSVG(P, M, uid){
-  const cy = M.cy, r = M.r;
-  const ear = (dir) => {
-    const s = dir;
-    const b1x = 60 + s*(r-4), b2x = 60 + s*(r-26), tipx = 60 + s*(r+4);
-    return `<g>
-      <path d="M${b1x} ${cy-r+20} L${tipx} ${cy-r-32} L${b2x} ${cy-r+2} Z" fill="${P.fur}" stroke="${OL}" stroke-width="1.8" stroke-linejoin="round"/>
-      <path d="M${b1x - s*4} ${cy-r+16} L${tipx - s*3} ${cy-r-20} L${b2x + s*2} ${cy-r+8} Z" fill="${P.inner}" opacity=".9"/>
-    </g>`;
-  };
-  return `<g>
-    ${ear(-1)}${ear(1)}
-    <path d="M60 ${cy-r} C${60+r*.80} ${cy-r} ${60+r} ${cy-r*.46} ${60+r} ${cy-r*.08} C${60+r} ${cy+r*.70} ${60+r*.56} ${cy+r} 60 ${cy+r} C${60-r*.56} ${cy+r} ${60-r} ${cy+r*.70} ${60-r} ${cy-r*.08} C${60-r} ${cy-r*.46} ${60-r*.80} ${cy-r} 60 ${cy-r} Z"
-      fill="${P.fur}" stroke="${OL}" stroke-width="1.8"/>
-    <path d="M${60-r+2} ${cy+r*.44} l-5 8 l8 -1 l-4 7 l10 -3" fill="${P.fur}" stroke="${OL}" stroke-width="1.3" stroke-linejoin="round"/>
-    <path d="M${60+r-2} ${cy+r*.44} l5 8 l-8 -1 l4 7 l-10 -3" fill="${P.fur}" stroke="${OL}" stroke-width="1.3" stroke-linejoin="round"/>
-    <ellipse cx="${60-r*.62}" cy="${cy+r*.36}" rx="7.4" ry="6.6" fill="${P.tip}" opacity=".8"/>
-    <ellipse cx="${60+r*.62}" cy="${cy+r*.36}" rx="7.4" ry="6.6" fill="${P.tip}" opacity=".8"/>
-  </g>`;
-}
-function headDragonSVG(P, M){
-  const cy = M.cy, r = M.r;
-  const horn = (dir) => {
-    const bx = 60 + dir*15, by = cy-r+8;
-    return `<g>
-      <path d="M${(bx+dir*5).toFixed(1)} ${by.toFixed(1)} Q${(bx+dir*5).toFixed(1)} ${(by-9).toFixed(1)} ${(bx+dir*9).toFixed(1)} ${(by-16).toFixed(1)} Q${(bx-dir*1).toFixed(1)} ${(by-7).toFixed(1)} ${(bx-dir*4).toFixed(1)} ${(by+1).toFixed(1)} Z"
-        fill="${P.tip}" stroke="${OL}" stroke-width="1.6" stroke-linejoin="round"/>
-      <path d="M${(bx-dir*1).toFixed(1)} ${(by-2).toFixed(1)} Q${(bx+dir*3).toFixed(1)} ${(by-8).toFixed(1)} ${(bx+dir*7).toFixed(1)} ${(by-13).toFixed(1)}" fill="none" stroke="${P.furD}" stroke-width="1.1" opacity=".35"/>
-    </g>`;
-  };
-  return `<g>
-    <path d="M60 ${cy-r} C${(60+r*.82).toFixed(1)} ${cy-r} ${60+r} ${(cy-r*.42).toFixed(1)} ${60+r} ${(cy-r*.02).toFixed(1)} C${60+r} ${(cy+r*.74).toFixed(1)} ${(60+r*.58).toFixed(1)} ${cy+r} 60 ${cy+r} C${(60-r*.58).toFixed(1)} ${cy+r} ${60-r} ${(cy+r*.74).toFixed(1)} ${60-r} ${(cy-r*.02).toFixed(1)} C${60-r} ${(cy-r*.42).toFixed(1)} ${(60-r*.82).toFixed(1)} ${cy-r} 60 ${cy-r} Z"
-      fill="${P.fur}" stroke="${OL}" stroke-width="1.8"/>
-    ${horn(-1)}${horn(1)}
-    <path d="M60 ${(cy-r+2).toFixed(1)} l-5 -9 l11 2 Z" fill="${P.accent}" stroke="${OL}" stroke-width="1.3" stroke-linejoin="round"/>
-    <path d="M${(60-r+3).toFixed(1)} ${(cy+r*.16).toFixed(1)} l-7 3 l6 5 l-7 4 l9 2" fill="${P.inner}" stroke="${OL}" stroke-width="1.2" stroke-linejoin="round" opacity=".95"/>
-    <path d="M${(60+r-3).toFixed(1)} ${(cy+r*.16).toFixed(1)} l7 3 l-6 5 l7 4 l-9 2" fill="${P.inner}" stroke="${OL}" stroke-width="1.2" stroke-linejoin="round" opacity=".95"/>
-    <ellipse cx="60" cy="${(cy+r*.60).toFixed(1)}" rx="${(r*.50).toFixed(1)}" ry="${(r*.38).toFixed(1)}" fill="${P.tip}" stroke="${OL}" stroke-width="1.2"/>
-    <ellipse cx="53.5" cy="${(cy+r*.47).toFixed(1)}" rx="1.6" ry="1.2" fill="${OL}" opacity=".6"/>
-    <ellipse cx="66.5" cy="${(cy+r*.47).toFixed(1)}" rx="1.6" ry="1.2" fill="${OL}" opacity=".6"/>
-    <path d="M${(60-r*.30).toFixed(1)} ${(cy+r*.70).toFixed(1)} q${(r*.30).toFixed(1)} ${(r*.20).toFixed(1)} ${(r*.60).toFixed(1)} 0" fill="none" stroke="${OL}" stroke-width="1.7" stroke-linecap="round"/>
-    <path d="M${(60-r*.26).toFixed(1)} ${(cy+r*.72).toFixed(1)} l3 6 l2.4 -6 M${(60+r*.26).toFixed(1)} ${(cy+r*.72).toFixed(1)} l-3 6 l-2.4 -6" fill="#FFFDF2" stroke="${OL}" stroke-width="1" stroke-linejoin="round"/>
-    <path d="M${(60-r*.55).toFixed(1)} ${(cy-r*.24).toFixed(1)} q6 -5 12 0 M${(60+r*.55).toFixed(1)} ${(cy-r*.24).toFixed(1)} q-6 -5 -12 0" fill="none" stroke="${P.furD}" stroke-width="1.4" opacity=".5" stroke-linecap="round"/>
-  </g>`;
-}
-function headOwlSVG(P, M){
-  const cy = M.cy, r = M.r;
-  return `<g>
-    <path d="M${(60-r+9).toFixed(1)} ${(cy-r+12).toFixed(1)} L${(60-r-2).toFixed(1)} ${(cy-r-4).toFixed(1)} L${(60-r+10).toFixed(1)} ${(cy-r+4).toFixed(1)} L${(60-r+5).toFixed(1)} ${(cy-r-12).toFixed(1)} L${(60-r+22).toFixed(1)} ${(cy-r+1).toFixed(1)} Z" fill="${P.fur}" stroke="${OL}" stroke-width="1.6" stroke-linejoin="round"/>
-    <path d="M${(60+r-9).toFixed(1)} ${(cy-r+12).toFixed(1)} L${(60+r+2).toFixed(1)} ${(cy-r-4).toFixed(1)} L${(60+r-10).toFixed(1)} ${(cy-r+4).toFixed(1)} L${(60+r-5).toFixed(1)} ${(cy-r-12).toFixed(1)} L${(60+r-22).toFixed(1)} ${(cy-r+1).toFixed(1)} Z" fill="${P.fur}" stroke="${OL}" stroke-width="1.6" stroke-linejoin="round"/>
-    <path d="M60 ${cy-r} C${(60+r*.84).toFixed(1)} ${cy-r} ${60+r} ${(cy-r*.44).toFixed(1)} ${60+r} ${(cy-r*.04).toFixed(1)} C${60+r} ${(cy+r*.74).toFixed(1)} ${(60+r*.56).toFixed(1)} ${cy+r} 60 ${cy+r} C${(60-r*.56).toFixed(1)} ${cy+r} ${60-r} ${(cy+r*.74).toFixed(1)} ${60-r} ${(cy-r*.04).toFixed(1)} C${60-r} ${(cy-r*.44).toFixed(1)} ${(60-r*.84).toFixed(1)} ${cy-r} 60 ${cy-r} Z"
-      fill="${P.fur}" stroke="${OL}" stroke-width="1.8"/>
-    <path d="M60 ${(cy-r+8).toFixed(1)} C${(60+r*.70).toFixed(1)} ${(cy-r+5).toFixed(1)} ${(60+r*.74).toFixed(1)} ${(cy+r*.32).toFixed(1)} 60 ${(cy+r*.76).toFixed(1)} C${(60-r*.74).toFixed(1)} ${(cy+r*.32).toFixed(1)} ${(60-r*.70).toFixed(1)} ${(cy-r+5).toFixed(1)} 60 ${(cy-r+8).toFixed(1)} Z" fill="${P.belly}" opacity=".95"/>
-    <path d="M${(60-r*.55).toFixed(1)} ${(cy-r*.30).toFixed(1)} q7 -6 14 0 M${(60+r*.55).toFixed(1)} ${(cy-r*.30).toFixed(1)} q-7 -6 -14 0" fill="none" stroke="${P.furD}" stroke-width="1.5" opacity=".45" stroke-linecap="round"/>
-  </g>`;
-}
-function accSVG(acc, P, M, uid, lv){
-  let s = '';
-  const cy = M.cy, r = M.r;
-  if(acc.indexOf('cape') >= 0){
-    const t = M.bodyTop, b = M.bodyBot;
-    s += `<g>
-      <path d="M44 ${t+2} C30 ${t+16} 22 ${b-8} 26 ${b+6} C36 ${b+2} 46 ${b+2} 56 ${b+8} L64 ${b+8} C74 ${b+2} 84 ${b+2} 94 ${b+6} C98 ${b-8} 90 ${t+16} 76 ${t+2} Z"
-        fill="url(#cape-${uid})" stroke="#6E2536" stroke-width="1.7" stroke-linejoin="round"/>
-      <path d="M44 ${t+2} C38 ${t+12} 34 ${t+28} 34 ${t+44}" fill="none" stroke="#FFE0A0" stroke-width="1.2" opacity=".45"/>
-      <path d="M76 ${t+2} C82 ${t+12} 86 ${t+28} 86 ${t+44}" fill="none" stroke="#FFE0A0" stroke-width="1.2" opacity=".45"/>
-      <circle cx="60" cy="${t+4}" r="4.6" fill="url(#gold-${uid})" stroke="#8A5F16" stroke-width="1.2"/>
-      <circle cx="60" cy="${t+4}" r="1.8" fill="#FFFBEA"/>
-    </g>`;
-  }
-  if(acc.indexOf('crown') >= 0){
-    const y = cy - r - 12;
-    s += `<g>
-      <path d="M43 ${y+11} L45 ${y-3} L52 ${y+4} L60 ${y-9} L68 ${y+4} L75 ${y-3} L77 ${y+11} Z"
-        fill="url(#gold-${uid})" stroke="#8A5F16" stroke-width="1.4" stroke-linejoin="round"/>
-      <rect x="43" y="${y+8}" width="34" height="4.4" rx="2" fill="#FFF0B8" stroke="#8A5F16" stroke-width="1"/>
-      <circle cx="60" cy="${y+2}" r="2.5" fill="#FF7FA3" stroke="#8A5F16" stroke-width=".9"/>
-      <circle cx="49.5" cy="${y+6}" r="2" fill="#63D6C6" stroke="#8A5F16" stroke-width=".9"/>
-      <circle cx="70.5" cy="${y+6}" r="2" fill="#8F7BF2" stroke="#8A5F16" stroke-width=".9"/>
-      <circle cx="60" cy="${y-9}" r="2" fill="#FFF6D2"/>
-    </g>`;
-  }
-  if(acc.indexOf('glasses') >= 0){
-    const y = M.eyeY;
-    s += `<g fill="rgba(180,235,255,.18)" stroke="#B8862B" stroke-width="2">
-      <circle cx="${60-M.eyeDx}" cy="${y}" r="${M.eyeR+4.4}"/>
-      <circle cx="${60+M.eyeDx}" cy="${y}" r="${M.eyeR+4.4}"/>
-      <path d="M${60-M.eyeDx+M.eyeR+4.4} ${y} q${M.eyeDx-(M.eyeR+4.4)} -4 ${(M.eyeDx-(M.eyeR+4.4))*2} 0" fill="none"/>
-    </g>
-    <circle cx="${60-M.eyeDx-M.eyeR*.4}" cy="${y-M.eyeR*.5}" r="2" fill="#fff" opacity=".75"/>`;
-  }
-  if(acc.indexOf('ribbon') >= 0){
-    const y = cy + r - 2;
-    s += `<g transform="translate(60 ${y})">
-      <path d="M0 0 C-16 -12 -24 -2 -14 4 C-8 7 -3 5 0 2 Z" fill="#FF8FB4" stroke="${OL}" stroke-width="1.5"/>
-      <path d="M0 0 C16 -12 24 -2 14 4 C8 7 3 5 0 2 Z" fill="#FF8FB4" stroke="${OL}" stroke-width="1.5"/>
-      <path d="M-1 2 C-4 12 -10 18 -14 20 C-8 20 -2 14 1 6 Z" fill="#F06C96" stroke="${OL}" stroke-width="1.3"/>
-      <path d="M1 2 C4 12 10 18 14 20 C8 20 2 14 -1 6 Z" fill="#F06C96" stroke="${OL}" stroke-width="1.3"/>
-      <circle cx="0" cy="1" r="4.4" fill="#FFC2D4" stroke="${OL}" stroke-width="1.3"/>
-    </g>`;
-  }
-  return s;
-}
-function critterSVG(sp, P, uid, lv, acc, mode){
-  const M = lv === 2
-    ? {cy:70, r:29, eyeY:73, eyeDx:12.4, eyeR:9.4, eyeRy:11.2, bodyTop:99, bodyBot:143}
-    : lv === 3
-    ? {cy:62, r:32, eyeY:66.6, eyeDx:13.4, eyeR:8.8, eyeRy:10.4, bodyTop:93, bodyBot:146}
-    : {cy:60, r:33, eyeY:64.4, eyeDx:13.8, eyeR:9.1, eyeRy:10.7, bodyTop:91, bodyBot:148};
-  const cy = M.cy, r = M.r, b = M.bodyBot, t = M.bodyTop;
-  const defs = `<defs>
-    <radialGradient id="iris-${uid}" cx="38%" cy="30%" r="74%">
-      <stop offset="0" stop-color="#FFFDF4"/><stop offset=".32" stop-color="${P.eye}"/><stop offset="1" stop-color="#2A1C24"/>
-    </radialGradient>
-    <linearGradient id="gold-${uid}" x1="0" y1="0" x2=".4" y2="1">
-      <stop offset="0" stop-color="#FFF6CC"/><stop offset=".48" stop-color="#F3C969"/><stop offset="1" stop-color="#B8862B"/>
-    </linearGradient>
-    <linearGradient id="cape-${uid}" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#8E3A5A"/><stop offset=".6" stop-color="#6A2444"/><stop offset="1" stop-color="#40122A"/>
-    </linearGradient>
-    <radialGradient id="glow-${uid}" cx="50%" cy="50%" r="50%">
-      <stop offset="0" stop-color="#FFF3C4" stop-opacity=".95"/><stop offset="1" stop-color="#FFD36A" stop-opacity="0"/>
-    </radialGradient>
-  </defs>`;
-
-  /* 뒤쪽 레이어 */
-  let back = '';
-  if(acc.indexOf('cape') >= 0){
-    /* 망토는 몸 뒤에 깔린다 */
-  }
-  if(sp === 'fox') back += tailFoxSVG(P, M);
-  if(sp === 'dragon'){ back += wingsDragonSVG(P, M) + tailDragonSVG(P, M); }
-  if(sp === 'owl') back += wingOwlSVG(P, M);
-  back += legsSVG(P, M, sp === 'owl' ? 'owl' : 'paw');
-
-  let body = sp === 'fox' ? bodyFoxSVG(P, M) : sp === 'dragon' ? bodyDragonSVG(P, M) : bodyOwlSVG(P, M);
-  let head = sp === 'fox' ? headFoxSVG(P, M, uid) : sp === 'dragon' ? headDragonSVG(P, M) : headOwlSVG(P, M);
-
-  /* 얼굴 */
-  let face = '';
-  if(sp === 'fox'){
-    face += `<ellipse cx="60" cy="${cy+r*.60}" rx="${r*.43}" ry="${r*.27}" fill="${P.tip}" opacity=".96"/>
-      <ellipse cx="60" cy="${cy+r*.38}" rx="5" ry="3.7" fill="${P.furD}" stroke="${OL}" stroke-width="1.1"/>
-      <path d="M60 ${cy+r*.46} l0 3.4" stroke="${OL}" stroke-width="1.3" stroke-linecap="round"/>
-      <path d="M60 ${cy+r*.56} q-3.4 4.4 -6.6 1 M60 ${cy+r*.56} q3.4 4.4 6.6 1" fill="none" stroke="${OL}" stroke-width="1.5" stroke-linecap="round"/>
-      <circle cx="47.5" cy="${cy+r*.56}" r=".9" fill="${OL}" opacity=".5"/><circle cx="44.5" cy="${cy+r*.60}" r=".9" fill="${OL}" opacity=".5"/>
-      <circle cx="72.5" cy="${cy+r*.56}" r=".9" fill="${OL}" opacity=".5"/><circle cx="75.5" cy="${cy+r*.60}" r=".9" fill="${OL}" opacity=".5"/>`;
-  } else if(sp === 'dragon'){
-    face += `<path d="M60 ${cy+r*.30} q-6 5 -6 1 M60 ${cy+r*.30} q6 5 6 1" fill="none" stroke="${OL}" stroke-width="1.5" stroke-linecap="round"/>`;
-  } else {
-    face += `<path d="M60 ${cy+r*.22} l-7 7 l7 8 l7 -8 Z" fill="#F2B23C" stroke="${OL}" stroke-width="1.4" stroke-linejoin="round"/>
-      <path d="M60 ${cy+r*.36} l-4 4 l4 5 l4 -5 Z" fill="#FFD98A"/>`;
-  }
-  face += eyesSVG(60 - M.eyeDx, 60 + M.eyeDx, M.eyeY, M.eyeR, M.eyeRy, P, uid, lv);
-  face += cheekSVG(60 - r*.62, 60 + r*.62, cy + r*.42, P);
-
-  /* 각성 골드 디테일 */
-  let gold = '';
-  if(lv === 4){
-    gold += `<ellipse cx="60" cy="${cy-r-16}" rx="${r*.46}" ry="${r*.11}" fill="none" stroke="url(#gold-${uid})" stroke-width="2.6" stroke-dasharray="4 5" opacity=".95"/>
-      <circle cx="${60-r*.28}" cy="${cy-r-16}" r="2.2" fill="#FFF6D2"/>
-      <ellipse cx="60" cy="${cy+r*.10}" rx="${r*.9}" ry="${r*.9}" fill="none" stroke="url(#gold-${uid})" stroke-width="1.2" opacity=".35"/>
-      <path d="M${60-r} ${cy-r*.16} q${r} -7 ${r*2} 0" fill="none" stroke="url(#gold-${uid})" stroke-width="1.8" opacity=".55"/>`;
-    gold += sparkleSVG(60 - r*.9, cy - r*.7, .9, '#FFF3C4') + sparkleSVG(60 + r*.86, cy - r*.2, .7, '#FFE9A8') + sparkleSVG(60 + r*.4, cy + r*.9, .55, '#FFF6D2');
-  }
-  const accEl = accSVG(acc, P, M, uid, lv);
-
-  if(mode === 'face'){
-    return `<svg viewBox="10 -14 100 112" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${defs}${head}${face}${gold}${accEl}</svg>`;
-  }
-  return `<svg viewBox="0 0 120 160" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${defs}
-    ${acc.indexOf('cape')>=0 ? accSVG(['cape'],P,M,uid,lv) : ''}
-    ${back}${body}
-    ${head}${face}${gold}
-    ${acc.filter(a=>a!=='cape').length ? accSVG(acc.filter(a=>a!=='cape'),P,M,uid,lv) : ''}
-  </svg>`;
-}
-
-/* ---------- Lv.1 알 ---------- */
-function eggSVG(sp, P, uid, mode){
-  const pat = sp === 'fox'
-    ? `<path d="M30 78 l7 -7 l7 7 l7 -7 l7 7 l7 -7 l7 7 l7 -7 l7 7" fill="none" stroke="${P.fur2}" stroke-width="4" stroke-linejoin="round" opacity=".75"/>
-       <circle cx="45" cy="96" r="3.4" fill="${P.fur2}" opacity=".7"/><circle cx="72" cy="104" r="2.6" fill="${P.fur2}" opacity=".6"/><circle cx="58" cy="116" r="2" fill="${P.fur2}" opacity=".5"/>`
-    : sp === 'dragon'
-    ? `<g fill="none" stroke="${P.furD}" stroke-width="2.6" opacity=".55">
-         <path d="M34 84 q13 -8 26 0 q13 8 26 0"/><path d="M35 98 q13 -8 26 0 q13 8 26 0"/><path d="M38 112 q11 -7 22 0 q11 7 22 0"/>
-       </g><path d="M60 34 l4 8 l-8 0 Z" fill="${P.accent}" opacity=".8"/>`
-    : `<g fill="${P.fur2}" opacity=".55">
-         <circle cx="40" cy="72" r="3"/><circle cx="62" cy="64" r="2.2"/><circle cx="80" cy="78" r="3.4"/>
-         <circle cx="50" cy="94" r="2.4"/><circle cx="72" cy="102" r="3"/><circle cx="42" cy="114" r="2"/><circle cx="64" cy="124" r="2.6"/>
-       </g><path d="M78 58 a9 9 0 1 0 6 14 a7 7 0 1 1 -6 -14" fill="${P.accent}" opacity=".75"/>`;
-  const glow = `<ellipse cx="60" cy="92" rx="44" ry="48" fill="url(#eggl-${uid})" opacity=".55"/>`;
-  const inner = `${glow}
-    <ellipse cx="60" cy="148" rx="33" ry="8.5" fill="rgba(90,50,40,.22)"/>
-    <path d="M28 141 q10 -7 20 -1 q8 5 14 -1 q7 -6 14 0 q7 5 16 1" fill="none" stroke="#C9A45A" stroke-width="4" stroke-linecap="round" opacity=".8"/>
-    <path d="M30 145 q9 -6 18 0 q8 5 14 -1 q7 -5 13 0 q7 5 15 2" fill="none" stroke="#E4C98C" stroke-width="2.6" stroke-linecap="round" opacity=".8"/>
-    <path d="M60 24 C84 24 97 60 97 91 C97 122 80 141 60 141 C40 141 23 122 23 91 C23 60 36 24 60 24 Z" fill="url(#egg-${uid})" stroke="${OL}" stroke-width="1.9"/>
-    ${pat}
-    <path d="M38 50 C32 64 30 82 33 98 C36 84 40 68 50 56 Z" fill="#FFFDF6" opacity=".55"/>
-    <ellipse cx="47" cy="56" rx="7" ry="3.4" transform="rotate(-38 47 56)" fill="#fff" opacity=".8"/>
-    <path d="M56 30 l4 6 l-6 2 l6 6 l-3 5" fill="none" stroke="${OL}" stroke-width="1.5" stroke-linecap="round" opacity=".55"/>
-    <ellipse cx="60" cy="134" rx="14" ry="4.4" fill="#fff" opacity=".26"/>
-    ${sparkleSVG(91, 34, .8, '#FFF3C4')}${sparkleSVG(27, 74, .6, '#FFE9A8')}`;
-  const defs = `<defs>
-    <linearGradient id="egg-${uid}" x1=".2" y1="0" x2=".7" y2="1">
-      <stop offset="0" stop-color="#FFFDF6"/><stop offset=".48" stop-color="${P.tip}"/><stop offset="1" stop-color="${P.crown}"/>
-    </linearGradient>
-    <radialGradient id="eggl-${uid}" cx="50%" cy="50%" r="50%">
-      <stop offset="0" stop-color="#FFF3C4" stop-opacity=".55"/><stop offset="1" stop-color="#FFD36A" stop-opacity="0"/>
-    </radialGradient>
-  </defs>`;
-  if(mode === 'face'){
-    return `<svg viewBox="24 24 72 72" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${defs}${inner}</svg>`;
-  }
-  return `<svg viewBox="0 0 120 160" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${defs}${inner}</svg>`;
-}
+/* 예전 이름 호환 — 호출부는 그대로 둔다 */
+const petSVG = (sp, lv, acc, mode) => petArt(sp, lv, acc, mode);
 
 /* ============================================================
    4. FURNITURE ART
@@ -2004,13 +1864,14 @@ function renderFurniture(){
 /* ============================================================
    6. PET RENDER · 산책 루프
    ============================================================ */
-const R = {x:50, y:79, dir:1, pause:0, tx:50, ty:79, moving:false};
+const R = {x:50, y:76, dir:1, pause:0, tx:50, ty:76, moving:false};
 function petWidth(){
   const W = $('#room').clientWidth || 390;
   const lv = lvOf();
   const base = clamp(W*.29, 88, 214);
-  const mul = lv===1?0.72 : lv===2?0.86 : lv===3?1 : 1.12;
-  return Math.round(base*mul);
+  /* 9단계 성장감 — 알은 작게, 태초는 가장 크게 */
+  const MUL = [0.66, 0.76, 0.82, 0.88, 0.94, 0.98, 1.02, 1.06, 1.12];
+  return Math.round(base * (MUL[Math.max(0, Math.min(8, lv-1))] || 1));
 }
 function renderPet(){
   const wrap = $('#petWrap');
@@ -2052,7 +1913,7 @@ function roamTick(now){
 let roamLast = 0, Evolving = false;
 function pickTarget(){
   R.tx = 24 + Math.random()*52;
-  R.ty = 70 + Math.random()*16;
+  R.ty = 64 + Math.random()*16;
   R.dir = R.tx > R.x ? 1 : -1;
 }
 function petCenter(){
@@ -2098,30 +1959,42 @@ function renderCap(){
   const st = stageOf(pet().xp), p = progressOf(pet().xp), P = PETS[S.active];
   const C = 2*Math.PI*28;
   const off = C*(1-p.pct);
-  const face = petSVG(S.active, st.lv, pet().acc, 'face');
+  const face = petArt(S.active, st.lv, pet().acc, 'face');
   $('#capPet').innerHTML = `
     <div class="cap-portrait">
       <svg class="cap-ring" viewBox="0 0 64 64" aria-hidden="true">
         <circle class="bg" cx="32" cy="32" r="28"></circle>
-        <circle class="fg" cx="32" cy="32" r="28" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" style="stroke:${P.art.accent}"></circle>
+        <circle class="fg" cx="32" cy="32" r="28" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" style="stroke:${P.accent}"></circle>
       </svg>
       <div class="cap-face">${face}</div>
-      <span class="cap-pct">${st.lv===4?'MAX':Math.round(p.pct*100)+'%'}</span>
+      <span class="cap-pct">${st.lv===STAGES.length?'MAX':Math.round(p.pct*100)+'%'}</span>
       <span class="cap-lv">Lv.${st.lv}</span>
     </div>
     <div class="cap-name">${P.icon} ${P.name}</div>
-    <div class="cap-stage">${st.en} · ${st.name}</div>
+    <div class="cap-stage">Lv.${st.lv} ${st.name}</div>
     <div class="cap-heart">💗 <b>${pet().love}</b></div>`;
 }
 
+/* 16종 파트너 독 — 사신수 4 + 12간지를 한 줄로 */
+let railActive = null;
 function renderRail(){
-  $('#petRail').innerHTML = PET_ORDER.map(id => {
-    const P = PETS[id], st = stageOf(S.pets[id].xp), on = id === S.active;
-    return `<button type="button" class="rail-btn ${on?'on':''}" data-pet="${id}" aria-label="${P.name} 선택" aria-pressed="${on}">
-      ${petSVG(id, st.lv, S.pets[id].acc, 'face')}
-      <span class="rt">${st.lv}</span><span class="lvn">Lv.${st.lv} ${st.short}</span>
-    </button>`;
+  const rail = $('#petRail');
+  const byGrp = PET_GROUPS.map(g => {
+    const items = petsOf(g.id).map(id => {
+      const P = PETS[id], st = stageOf(S.pets[id].xp), on = id === S.active;
+      return `<button type="button" class="rail-btn ${on?'on':''}" data-pet="${id}" aria-label="${P.name} Lv.${st.lv} 선택" aria-pressed="${on}">
+        <span class="rail-art">${petArt(id, st.lv, [], 'face')}</span>
+        <span class="rt">${st.lv}</span>
+      </button>`;
+    }).join('');
+    return `<span class="rail-grp" aria-hidden="true">${g.id==='sa'?'四神':'十二支'}</span>${items}`;
   }).join('');
+  rail.innerHTML = byGrp;
+  if(railActive !== S.active){
+    railActive = S.active;
+    const on = rail.querySelector('.rail-btn.on');
+    if(on && on.scrollIntoView) on.scrollIntoView({inline:'center', block:'nearest'});
+  }
 }
 
 function renderPassive(){
@@ -2232,7 +2105,7 @@ function buyCookies(){
 function switchPet(id){
   if(!PETS[id] || id === S.active || Evolving) return;
   S.active = id;
-  R.x = 50; R.y = 79; R.tx = 50; R.ty = 79; R.pause = .6;
+  R.x = 50; R.y = 76; R.tx = 50; R.ty = 76; R.pause = .6;
   save();
   renderAll();
   fxSparks(7);
@@ -2294,11 +2167,53 @@ function closeSheet(){
   $('#scrim').classList.remove('on');
   $('#furniture').classList.remove('deco');
 }
+let dogSel = null;
+function dogDetailHTML(id){
+  const P = PETS[id], xp = S.pets[id].xp, cur = stageOf(xp), nx = nextStage(xp);
+  const steps = STAGES.map(s => {
+    const lock = xp < s.need, now = s.lv === cur.lv;
+    return `<button type="button" class="dog-step ${lock?'lock':''} ${now?'now':''}" data-dog-step="${id}:${s.lv}" title="Lv.${s.lv} ${s.name}">
+      <span class="ds-img">${petArt(id, s.lv, [], 'face')}</span>
+      <span class="ds-lv">${s.lv}</span><span class="ds-nm">${s.short}</span></button>`;
+  }).join('');
+  return `<div class="dog-detail">
+    <div class="dd-head"><b>${P.icon} ${P.name}</b><span>${P.en}${P.z?' · '+P.z:''}</span><em>Lv.${cur.lv} ${cur.name}</em></div>
+    <div class="dd-note">${P.tagline} · XP ${fmt(xp)}${nx ? ' / 다음 <b>'+nx.name+'</b> '+fmt(nx.need) : ' · 최종 단계 달성'}</div>
+    <div class="dog-ladder">${steps}</div>
+    <div class="dog-actions">
+      <button type="button" class="dog-act ${S.active===id?'on':''}" data-partner="${id}">${S.active===id?'✔ 파트너로 활동 중':'이 펫을 파트너로'}</button>
+      <button type="button" class="dog-act ghost" data-dog-close="1">접기</button>
+    </div>
+  </div>`;
+}
+function dogamHTML(){
+  const sel = dogSel && PETS[dogSel] ? dogSel : null;
+  let hatched = 0, maxed = 0;
+  PET_ORDER.forEach(id => {
+    const lv = stageOf(S.pets[id].xp).lv;
+    if(lv >= 2) hatched++;
+    if(lv >= STAGES.length) maxed++;
+  });
+  const groups = PET_GROUPS.map(g => `
+    <div class="dog-sub"><b>${g.name}</b><span>${g.note}</span></div>
+    <div class="dog-grid">${petsOf(g.id).map(id => {
+      const P = PETS[id], st = stageOf(S.pets[id].xp), on = id === S.active;
+      return `<button type="button" class="dog-card ${on?'on':''} ${sel===id?'sel':''}" data-dog="${id}" aria-pressed="${on}">
+        <span class="dog-face">${petArt(id, st.lv, [], 'face')}</span>
+        <b>${P.name}</b><small>Lv.${st.lv} ${st.short}</small>
+        <em>${P.grp==='sa' ? '사신수' : P.z}</em>
+      </button>`;
+    }).join('')}</div>`).join('');
+  return `<p class="sheet-note">사신수 4종 · 12간지 12종 — 모두 <b>9단계</b>까지 진화해요. 카드를 누르면 단계 도감이 펼쳐집니다.<br>
+      부화 <b>${hatched}/16</b> · 태초 <b>${maxed}/16</b></p>
+    ${groups}
+    ${sel ? dogDetailHTML(sel) : ''}`;
+}
 function renderSheet(){
   const isMenu = decoTab === 'menu';
   $('#sheetTabs').style.display = isMenu ? 'none' : 'flex';
   $$('#sheetTabs .sheet-tab').forEach(b => b.classList.toggle('on', b.dataset.tab === decoTab));
-  const titles = {items:['🪑','가구 배치','ROOM DECOR'], acc:['🎀','펫 코디','PET STYLE'], theme:['🏛️','방 테마','ROOM THEME'], menu:['⚙️','메뉴','PET ATELIER']};
+  const titles = {items:['🪑','가구 배치','ROOM DECOR'], dog:['📖','진화 도감','PET CODEX · 16종 × 9단계'], acc:['🎀','펫 코디','PET STYLE'], theme:['🏛️','방 테마','ROOM THEME'], menu:['⚙️','메뉴','PET ATELIER']};
   const t = titles[decoTab] || titles.items;
   $('#sheetIcon').textContent = t[0];
   $('#sheetTitle').textContent = t[1];
@@ -2318,7 +2233,7 @@ function renderSheet(){
       }).join('')}</div>`;
   } else if(decoTab === 'acc'){
     const lv = lvOf();
-    body.innerHTML = `<p class="sheet-note"><b>${PETS[S.active].icon} ${PETS[S.active].name}</b>에게 코디를 직접 씌워 보세요. 한 번 해금하면 계속 보관함에 남아요.</p>
+    body.innerHTML = `<p class="sheet-note"><b>${PETS[S.active].icon} ${PETS[S.active].name}</b>에게 코디를 달아 주세요. 한 번 해금하면 보관함에 남고, 펫 머리 위·옆에 장식으로 떠다녀요.</p>
       <div class="grid-cards">${COSTUMES.map(c => {
         const owned = !!S.closet[c.id], eq = pet().acc.indexOf(c.id) >= 0;
         const art = c.id === 'cape' ? petSVG(S.active, lv, [c.id], 'full') : petSVG(S.active, lv, [c.id], 'face');
@@ -2330,6 +2245,8 @@ function renderSheet(){
           <div class="dstate">${eq?'✔ 착용 중 · 벗기':owned?'착용하기':'🪙 '+c.price+' 해금'}</div>
         </button>`;
       }).join('')}</div>`;
+  } else if(decoTab === 'dog'){
+    body.innerHTML = dogamHTML();
   } else if(decoTab === 'theme'){
     body.innerHTML = `<p class="sheet-note">방 분위기를 통째로 바꿔 보세요. 가구 배치와 펫은 그대로예요.</p>
       <div class="grid-themes">${THEME_ORDER.map(id => {
@@ -2348,6 +2265,7 @@ function renderSheet(){
         <div style="height:7px;border-radius:99px;background:rgba(0,0,0,.35);overflow:hidden;margin:2px 2px 7px;border:1px solid rgba(255,225,170,.2)"><i style="display:block;height:100%;width:${(p.pct*100).toFixed(1)}%;background:linear-gradient(90deg,#FFE3A0,#F0A02E);box-shadow:0 0 8px rgba(255,200,90,.7)"></i></div>
         <button type="button" class="menu-item" data-act="cookie"><i>🍪</i><span>과자 5개 충전<small>먹이면 경험치 +34, 호감도 +5</small></span><em>🪙 60</em></button>
         <button type="button" class="menu-item" data-act="deco"><i>🎀</i><span>코디 · 가구 꾸미기<small>배치 ${ITEMS.filter(i=>S.on[i.id]&&S.own[i.id]).length}/6 · 코디 ${pet().acc.length}/4</small></span><em>열기</em></button>
+        <button type="button" class="menu-item" data-act="dog"><i>📖</i><span>진화 도감<small>사신수 4 · 12간지 12 = 16종 × 9단계</small></span><em>열기</em></button>
         <button type="button" class="menu-item" data-act="friends"><i>💌</i><span>친구 방 방명록<small>친구 ${FRIENDS.length}명 · 내가 남긴 스티커 ${Object.values(S.sent).reduce((a,b)=>a+b.length,0)}개</small></span><em>열기</em></button>
         <button type="button" class="menu-item" data-act="reset"><i>↺</i><span>시범판 초기화<small>코인·펫·방 상태를 처음으로</small></span><em>초기화</em></button>
       </div>
@@ -2417,7 +2335,7 @@ function openFriendRoom(id){
   $('#frRoomArt').innerHTML = buildRoomSVG(f.theme, W, H, 'fr');
   $('#frName').innerHTML = `${f.name} <b>${f.grade}</b> · ${THEMES[f.theme].icon} ${THEMES[f.theme].name}`;
   $('#frBigPet').innerHTML = petSVG(f.pet, f.lv, [], 'full');
-  $('#frBigPet').className = 'fr-bigpet' + (f.lv === 4 ? ' lv4' : '');
+  $('#frBigPet').className = 'fr-bigpet' + (f.lv >= 7 ? ' lv4' : '');
   $('#frBigPet').style.width = Math.round(clamp(W*.24, 76, 120))+'px';
   $('#frMsg').textContent = `“${f.line}”`;
   $('#frMsg').classList.add('on');
@@ -2498,10 +2416,9 @@ function evolveTo(st){
   const el = $('#cutin');
   const P = PETS[S.active];
   const lv = st.lv;
-  const sk = lv===2 ? '첫 비상' : lv===3 ? '성장의 증표' : '황금 오라 해방';
-  const ef = lv===4
-    ? `배틀 치명타 +${lv*2}% · 디펜스 공속 +${Math.round(lv*2.5)}% — 두 게임에 즉시 적용`
-    : `배틀 치명타 +${lv*2}% · 디펜스 공속 +${Math.round(lv*2.5)}% 패시브 강화`;
+  const sk = ({2:'알을 깨고 처음 세상에!',3:'한 뼘 더 자랐어요',4:'발톱과 위엄이 돋았어요',5:'갑주를 두르고 전장으로',6:'정예 수호수의 위엄',7:'황금 오라 해방',8:'하늘의 신수로 거듭남',9:'태초의 사신수 — 별자리를 품다'})[lv] || '새로운 힘';
+  const bf = petBuff();
+  const ef = `배틀 치명 +${pctTx(bf.crit)} · 디펜스 공속 +${pctTx(bf.aspd)} — 두 게임에 즉시 적용`;
   let sparks = '';
   for(let i=0;i<24;i++){
     const a = Math.random()*Math.PI*2, d = 90+Math.random()*260;
@@ -2571,7 +2488,7 @@ function init(){
   $('#btnDeco').addEventListener('click', () => openSheet('items'));
   $('#btnFriend').addEventListener('click', openFriends);
   $('#btnMenu').addEventListener('click', () => openSheet('menu'));
-  $('#btnEvo').addEventListener('click', () => openSheet('menu'));
+  $('#btnEvo').addEventListener('click', () => { dogSel = S.active; openSheet('dog'); });
   $('#btnCookie').addEventListener('click', buyCookies);
   $('#petHit').addEventListener('click', doPet);
   $('#petHit').addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); doPet(); } });
@@ -2593,6 +2510,24 @@ function init(){
     openSheet(decoTab);
   });
   $('#sheetBody').addEventListener('click', e => {
+    const dog = e.target.closest('[data-dog]');
+    if(dog){ dogSel = dog.dataset.dog; renderSheet(); return; }
+    const step = e.target.closest('[data-dog-step]');
+    if(step){
+      const parts = step.dataset.dogStep.split(':');
+      const id = parts[0], lv = parseInt(parts[1], 10) || 1, s = STAGES[lv-1];
+      const xp = S.pets[id] ? S.pets[id].xp : 0;
+      toast(xp >= s.need ? `Lv.${lv} ${s.name} — ${PETS[id].name}가 이미 도달한 단계예요`
+                         : `Lv.${lv} ${s.name} — XP ${fmt(s.need)}부터 (지금 ${fmt(xp)})`);
+      return;
+    }
+    const partner = e.target.closest('[data-partner]');
+    if(partner){
+      const id = partner.dataset.partner;
+      if(id !== S.active) switchPet(id);
+      dogSel = id; renderSheet(); return;
+    }
+    if(e.target.closest('[data-dog-close]')){ dogSel = null; renderSheet(); return; }
     const item = e.target.closest('[data-item]');
     if(item){ itemAction(item.dataset.item); return; }
     const acc = e.target.closest('[data-acc]');
@@ -2604,6 +2539,7 @@ function init(){
       const a = act.dataset.act;
       if(a === 'cookie') buyCookies();
       if(a === 'deco') openSheet('items');
+      if(a === 'dog'){ dogSel = S.active; openSheet('dog'); }
       if(a === 'friends') openFriends();
       if(a === 'reset'){
         if(window.confirm('시범판 상태를 처음으로 되돌릴까요? (코인·펫·방 배치 초기화)')){

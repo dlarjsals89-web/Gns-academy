@@ -757,12 +757,25 @@ body.solo .partner{display:none}
 const GNS_KEY = 'gns_shared_v1';
 const GW = () => (window.GNS_WALLET || null);
 const PET_KIND = {
-  fox:   {name:'여우',   icon:'🦊', bCrit:2.0, bAtk:1.0, dSpd:2.5, dDmg:2.0},
-  dragon:{name:'드래곤', icon:'🐉', bCrit:2.0, bAtk:2.0, dSpd:2.5, dDmg:3.0},
-  owl:   {name:'부엉이', icon:'🦉', bCrit:2.0, bAtk:1.5, dSpd:2.5, dDmg:2.5}
+  dragon:       {name:'청룡',   icon:'🐉', bCrit:2.0, bAtk:2.0, dSpd:2.5, dDmg:3.0},
+  tiger:        {name:'백호',   icon:'🐯', bCrit:2.2, bAtk:1.8, dSpd:2.5, dDmg:2.6},
+  phoenix:      {name:'주작',   icon:'🐦‍🔥', bCrit:2.0, bAtk:1.5, dSpd:2.8, dDmg:2.5},
+  tortoise:     {name:'현무',   icon:'🐢', bCrit:1.6, bAtk:1.4, dSpd:2.2, dDmg:2.2},
+  rat:          {name:'쥐',     icon:'🐭', bCrit:1.8, bAtk:1.4, dSpd:2.6, dDmg:1.8},
+  ox:           {name:'소',     icon:'🐮', bCrit:1.4, bAtk:2.0, dSpd:2.2, dDmg:2.4},
+  zodiac_tiger: {name:'호랑이', icon:'🐯', bCrit:2.0, bAtk:1.8, dSpd:2.4, dDmg:2.4},
+  rabbit:       {name:'토끼',   icon:'🐰', bCrit:1.9, bAtk:1.2, dSpd:2.8, dDmg:2.0},
+  zodiac_dragon:{name:'용',     icon:'🐲', bCrit:1.9, bAtk:1.9, dSpd:2.5, dDmg:2.6},
+  snake:        {name:'뱀',     icon:'🐍', bCrit:2.0, bAtk:1.5, dSpd:2.4, dDmg:2.2},
+  horse:        {name:'말',     icon:'🐴', bCrit:1.6, bAtk:1.6, dSpd:2.9, dDmg:2.3},
+  sheep:        {name:'양',     icon:'🐑', bCrit:1.3, bAtk:1.5, dSpd:2.3, dDmg:1.9},
+  monkey:       {name:'원숭이', icon:'🐵', bCrit:1.9, bAtk:1.5, dSpd:2.7, dDmg:2.1},
+  rooster:      {name:'닭',     icon:'🐔', bCrit:1.8, bAtk:1.4, dSpd:2.6, dDmg:2.0},
+  dog:          {name:'개',     icon:'🐶', bCrit:1.7, bAtk:1.7, dSpd:2.5, dDmg:2.2},
+  pig:          {name:'돼지',   icon:'🐷', bCrit:1.2, bAtk:1.8, dSpd:2.2, dDmg:2.0}
 };
 function gnsDefault(){
-  return {v:1, coins:0, pet:{species:'fox', lv:1, name:'여우', icon:'🦊'}, wins:0, defenseWave:0, updated:0};
+  return {v:1, coins:0, pet:{species:'dragon', lv:1, name:'청룡', icon:'🐉'}, wins:0, defenseWave:0, updated:0};
 }
 function gnsExists(){ const W = GW(); if(W) { try{ return W.exists(); }catch(e){} } try{ return !!localStorage.getItem(GNS_KEY); }catch(e){ return false; } }
 function gnsRead(){
@@ -790,12 +803,13 @@ function gnsSeedFromPet(){
   let d = null;
   try{ d = JSON.parse(localStorage.getItem('gns-pet-proto-v1') || 'null'); }catch(e){}
   if(!d || typeof d !== 'object') return false;
-  const need = [0, 90, 240, 480];
-  const sp = d.active || 'fox';
+  const need = [0, 60, 140, 260, 420, 640, 900, 1200, 1600];
+  const LEG = {fox:'tiger', owl:'phoenix'};
+  const sp = LEG[d.active] || d.active || 'dragon';
   const xp = (d.pets && d.pets[sp] && d.pets[sp].xp) || 0;
   let lv = 1;
   need.forEach((n, i) => { if(xp >= n) lv = i + 1; });
-  const kind = PET_KIND[sp] || PET_KIND.fox;
+  const kind = PET_KIND[sp] || PET_KIND.dragon;
   const s = gnsDefault();
   s.coins = typeof d.coins === 'number' ? d.coins : 0;
   s.pet = {species: sp, lv, name: kind.name, icon: kind.icon};
@@ -804,10 +818,12 @@ function gnsSeedFromPet(){
 }
 function petBuff(shared){
   const s = shared || gnsRead();
-  const kind = PET_KIND[s.pet.species] || PET_KIND.fox;
-  const lv = Math.max(1, Math.min(4, parseInt(s.pet.lv, 10) || 1));
+  const kind = PET_KIND[s.pet.species] || PET_KIND.dragon;
+  const lvRaw = Math.max(1, Math.min(9, parseInt(s.pet.lv, 10) || 1));
+  /* 9단계 진화 — 밸런스는 예전 4단계 최대치 그대로 (9단계 = 옛 4단계) */
+  const lv = 1 + (lvRaw - 1) * 3 / 8;
   const pc = v => v / 100;
-  return {kind, lv,
+  return {kind, lv, lvRaw,
     crit: lv * pc(kind.bCrit), atk: lv * pc(kind.bAtk),
     aspd: lv * pc(kind.dSpd), dmg: lv * pc(kind.dDmg)};
 }
@@ -818,9 +834,9 @@ function paintNav(){
     const s = gnsRead(), b = petBuff(s);
     const c = document.getElementById('navCoin'); if(c) c.textContent = numTx(s.coins);
     const pi = document.getElementById('navPetIc'); if(pi) pi.textContent = b.kind.icon;
-    const pl = document.getElementById('navPetLv'); if(pl) pl.textContent = 'Lv.' + b.lv;
+    const pl = document.getElementById('navPetLv'); if(pl) pl.textContent = 'Lv.' + b.lvRaw;
     const pp = document.getElementById('navPet');
-    if(pp) pp.title = b.kind.name + ' Lv.' + b.lv + ' — 배틀 치명 +' + pctTx(b.crit) + ' · 공격 +' + pctTx(b.atk)
+    if(pp) pp.title = b.kind.name + ' Lv.' + b.lvRaw + ' — 배틀 치명 +' + pctTx(b.crit) + ' · 공격 +' + pctTx(b.atk)
       + ' / 디펜스 공속 +' + pctTx(b.aspd) + ' · 데미지 +' + pctTx(b.dmg);
   }catch(e){}
 }
@@ -1433,8 +1449,8 @@ function paintPet(){
   PET = petBuff();
   const pill = document.getElementById('hudPet');
   if(pill){
-    pill.innerHTML = `<span>${PET.kind.icon}</span><b>Lv.${PET.lv}</b>`;
-    pill.title = `${PET.kind.name} Lv.${PET.lv} — 공속 +${pctTx(PET.aspd)} · 데미지 +${pctTx(PET.dmg)}`;
+    pill.innerHTML = `<span>${PET.kind.icon}</span><b>Lv.${PET.lvRaw}</b>`;
+    pill.title = `${PET.kind.name} Lv.${PET.lvRaw} — 공속 +${pctTx(PET.aspd)} · 데미지 +${pctTx(PET.dmg)}`;
   }
   paintNav();
 }
@@ -2896,7 +2912,7 @@ function boot(){
   showModeBox();
   if(wantMode) toast((COOP.on ? '🤝 협동 디펜스' : '🧍 솔로 디펜스') + ' — 시작 버튼을 누르면 입장합니다');
   slog('🏛️ GNS 수학 신전 광장 — 모드를 고르고, 같은 위인을 겹쳐 합성!','sys');
-  setTimeout(() => slog(`<span>${PET.kind.icon}</span> <b>${PET.kind.name} Lv.${PET.lv}</b> 동행 — 공속 +${pctTx(PET.aspd)} · 데미지 +${pctTx(PET.dmg)} · 🔬 연구력은 이 판에서만 써요`, 'sys'), 260);
+  setTimeout(() => slog(`<span>${PET.kind.icon}</span> <b>${PET.kind.name} Lv.${PET.lvRaw}</b> 동행 — 공속 +${pctTx(PET.aspd)} · 데미지 +${pctTx(PET.dmg)} · 🔬 연구력은 이 판에서만 써요`, 'sys'), 260);
   requestAnimationFrame(loop);
 }
 
