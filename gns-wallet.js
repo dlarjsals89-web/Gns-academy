@@ -430,11 +430,21 @@
       document.head.appendChild(css);
     }
     sel.addEventListener('change', function () {
-      if (setActive(sel.value)) {
-        try { document.dispatchEvent(new CustomEvent('gns:student-change', { detail: { id: sel.value } })); } catch (e) { }
-        emit();
+      var want = sel.value;
+      function go() {
+        if (setActive(want)) {
+          try { document.dispatchEvent(new CustomEvent('gns:student-change', { detail: { id: want } })); } catch (e) { }
+          emit();
+        }
+        repaintSwitcher();
       }
-      repaintSwitcher();
+      /* 부스 설정: 학생이 마음대로 다른 학생 지갑으로 넘어가지 못하게 (원장님 설정에서 켜는 선택) */
+      if (adminCfg().lockSwitch && !isAdmin()) {
+        repaintSwitcher();
+        requireAdmin({ sub: '학생을 바꾸려면 원장님 PIN이 필요합니다.' }, go);
+        return;
+      }
+      go();
     });
     repaintSwitcher();
   }
@@ -452,6 +462,316 @@
     sel.value = l.length ? aid : '';
   }
 
+  /* =========================================================== 원장 PIN 잠금
+     · 4자리 PIN(처음 값 9393)은 해시(FNV-1a)로만 남긴다 — 기기에 번호를 그대로 쓰지 않는다.
+       자리 수가 짧으니 부스에서 남의 설정·코인을 못 건드리게 하는 잠금이지, 계정 보안은 아니다.
+     · 원장 인증은 기본이 탭을 닫으면 풀리는 sessionStorage. '12시간 유지'를 켜면 localStorage.
+     · 학생 전환(설정에서 켤 때) · 점수 수정 · 강제 확정 · world 잠금 해제 · 코인 조정 · 학생 명부는
+       이 인증을 거친다.
+     ============================================================ */
+  var ADMIN_KEY = 'gns-admin-v1';
+  var ADMIN_SESS = 'gns-admin-session';
+  var ADMIN_KEEP = 'gns-admin-keep';
+  var ADMIN_KEEP_MS = 12 * 60 * 60 * 1000;
+  var DEFAULT_PIN = '9393';
+  var pinFail = { n: 0, until: 0 };
+
+  function ssGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+  function ssSet(k, v) { try { sessionStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  function ssDel(k) { try { sessionStorage.removeItem(k); } catch (e) { } }
+  function pinHash(v) {
+    var s = 'gns.9393::' + String(v == null ? '' : v), h = 0x811c9dc5;
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return ('00000000' + h.toString(16)).slice(-8);
+  }
+  function adminCfg() {
+    var raw = parse(lsGet(ADMIN_KEY)) || {};
+    var hash = (typeof raw.hash === 'string' && /^[0-9a-f]{8}$/.test(raw.hash)) ? raw.hash : pinHash(DEFAULT_PIN);
+    return {
+      hash: hash,
+      custom: !!raw.custom || hash !== pinHash(DEFAULT_PIN),
+      keep: !!raw.keep,
+      lockSwitch: !!raw.lockSwitch,
+      confirmPin: !!raw.confirmPin,
+      at: num(raw.at, 0)
+    };
+  }
+  function adminSave(patch) {
+    var c = adminCfg();
+    var o = { hash: c.hash, custom: c.custom, keep: c.keep, lockSwitch: c.lockSwitch, confirmPin: c.confirmPin, at: c.at };
+    if (patch) Object.assign(o, patch);
+    lsSet(ADMIN_KEY, JSON.stringify(o));
+    adminEvent(isAdmin());
+    return o;
+  }
+  function adminEvent(on) {
+    try { document.dispatchEvent(new CustomEvent('gns:admin-change', { detail: { admin: !!on } })); } catch (e) { }
+  }
+  function isAdmin() {
+    if (ssGet(ADMIN_SESS)) return true;
+    var c = adminCfg();
+    if (c.keep) { var t = +lsGet(ADMIN_KEEP) || 0; if (t > Date.now()) return true; }
+    return false;
+  }
+  function grantAdmin(keep) {
+    ssSet(ADMIN_SESS, String(Date.now()));
+    lsSet(ADMIN_KEEP, keep ? String(Date.now() + ADMIN_KEEP_MS) : '0');
+    adminEvent(true);
+  }
+  function lockAdmin() {
+    ssDel(ADMIN_SESS);
+    lsSet(ADMIN_KEEP, '0');
+    pinFail.n = 0; pinFail.until = 0;
+    adminEvent(false);
+  }
+  function checkPin(v) { return pinHash(String(v == null ? '' : v).replace(/\D/g, '')) === adminCfg().hash; }
+  function setPin(current, next) {
+    if (!checkPin(current)) return { ok: false, reason: 'current' };
+    if (!/^\d{4}$/.test(String(next == null ? '' : next))) return { ok: false, reason: 'format' };
+    adminSave({ hash: pinHash(String(next)), custom: true, at: Date.now() });
+    return { ok: true };
+  }
+
+  /* ---------- PIN 입력 창 (두 화면 어디에나 얹히는 독립 레이어) ---------- */
+  var adminCssDone = false;
+  function adminCss() {
+    if (adminCssDone || typeof document === 'undefined' || document.getElementById('gnsAdminCss')) { adminCssDone = true; return; }
+    var css = document.createElement('style');
+    css.id = 'gnsAdminCss';
+    css.textContent =
+      '.gp-wrap{position:fixed;inset:0;z-index:90000;display:flex;align-items:center;justify-content:center;padding:18px}' +
+      '.gp-veil{position:absolute;inset:0;background:rgba(7,11,20,.62);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}' +
+      '.gp-card{position:relative;width:min(340px,100%);border-radius:18px;padding:17px 17px 14px;box-sizing:border-box;' +
+      'background:linear-gradient(165deg,#1C2437,#12172a 72%);border:1px solid rgba(231,184,79,.4);color:#F4EFF9;' +
+      'box-shadow:0 24px 60px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.07);font-family:inherit}' +
+      '.gp-head{display:flex;align-items:center;justify-content:space-between;gap:8px}' +
+      '.gp-head b{font-size:14px;font-weight:900;letter-spacing:.2px}' +
+      '.gp-x{border:0;background:transparent;color:#9FA9C0;font-size:15px;line-height:1;cursor:pointer;padding:5px 7px;border-radius:8px}' +
+      '.gp-sub{margin:7px 0 12px;font-size:11.5px;line-height:1.55;color:#AEB8CD;font-weight:600;word-break:keep-all}' +
+      '.gp-in{width:100%;box-sizing:border-box;height:52px;border-radius:12px;border:1px solid rgba(255,255,255,.18);' +
+      'background:rgba(255,255,255,.06);color:#fff;text-align:center;font-size:24px;letter-spacing:10px;text-indent:10px;' +
+      'font-weight:900;outline:none;font-family:inherit}' +
+      '.gp-in:focus{border-color:#E7B84F;box-shadow:0 0 0 3px rgba(231,184,79,.22)}' +
+      '.gp-err{min-height:15px;margin:7px 2px 0;font-size:11px;font-weight:800;color:#FF9A85}' +
+      '.gp-keep{display:flex;align-items:center;gap:7px;margin:6px 2px 13px;font-size:11px;font-weight:700;color:#C3CCDE;cursor:pointer}' +
+      '.gp-keep input{width:15px;height:15px;accent-color:#E7B84F}' +
+      '.gp-btns{display:flex;gap:8px}' +
+      '.gp-btn{flex:1;height:42px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);' +
+      'color:#E9EEF7;font-size:13px;font-weight:900;cursor:pointer;font-family:inherit}' +
+      '.gp-btn.pri{border:0;background:linear-gradient(180deg,#F0C963,#D9A32C);color:#241B05}' +
+      '.gp-shake{animation:gpShake .32s}' +
+      '@keyframes gpShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}' +
+      /* 학생 명부 (밝은·어두운 화면 공용) */
+      '.gsm{font-size:12px;color:inherit}' +
+      '.gsm-list{display:flex;flex-direction:column;gap:5px;max-height:190px;overflow:auto;margin-bottom:8px}' +
+      '.gsm-row{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:10px;' +
+      'background:rgba(128,128,128,.11);border:1px solid rgba(128,128,128,.24)}' +
+      '.gsm-nm{flex:1;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+      '.gsm-gr{font-size:10.5px;font-weight:700;opacity:.72;flex:0 0 auto}' +
+      '.gsm-del{flex:0 0 auto;border:1px solid rgba(214,86,62,.45);background:rgba(214,86,62,.1);color:#C9503A;' +
+      'font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:8px;cursor:pointer;font-family:inherit}' +
+      '.gsm-none{margin:2px 0 8px;font-size:11.5px;opacity:.72;font-weight:700}' +
+      '.gsm-add{display:flex;gap:5px;flex-wrap:wrap}' +
+      '.gsm-name{flex:1 1 90px;min-width:0;height:34px;padding:0 9px;border-radius:9px;border:1px solid rgba(128,128,128,.4);' +
+      'background:rgba(128,128,128,.1);color:inherit;font-size:12px;font-weight:700;font-family:inherit;outline:none}' +
+      '.gsm-grade{flex:0 0 auto;height:34px;padding:0 6px;border-radius:9px;border:1px solid rgba(128,128,128,.4);' +
+      'background:rgba(128,128,128,.1);color:inherit;font-size:11.5px;font-weight:800;font-family:inherit;outline:none}' +
+      '.gsm-addbtn{flex:0 0 auto;height:34px;padding:0 12px;border-radius:9px;border:0;cursor:pointer;font-family:inherit;' +
+      'background:linear-gradient(180deg,#F0C963,#D9A32C);color:#241B05;font-size:11.5px;font-weight:900}';
+    document.head.appendChild(css); adminCssDone = true;
+  }
+
+  function askPin(opt) {
+    opt = opt || {};
+    return new Promise(function (resolve) {
+      if (isAdmin()) { resolve(true); return; }
+      if (typeof document === 'undefined' || !document.body) { resolve(false); return; }
+      if (pinFail.until > Date.now()) { resolve(false); return; }
+      adminCss();
+      var wrap = document.createElement('div');
+      wrap.className = 'gp-wrap';
+      wrap.innerHTML =
+        '<div class="gp-veil" data-gp-x></div>' +
+        '<div class="gp-card" role="dialog" aria-modal="true" aria-labelledby="gpTitle">' +
+        '<div class="gp-head"><b id="gpTitle">🔐 원장님 PIN</b><button type="button" class="gp-x" data-gp-x aria-label="닫기">✕</button></div>' +
+        '<p class="gp-sub" id="gpSub"></p>' +
+        '<input class="gp-in" id="gpIn" type="password" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="••••" aria-label="원장님 PIN 4자리">' +
+        '<div class="gp-err" id="gpErr"></div>' +
+        '<label class="gp-keep"><input type="checkbox" id="gpKeep"> 이 기기에서 12시간 유지</label>' +
+        '<div class="gp-btns"><button type="button" class="gp-btn" data-gp-x>취소</button><button type="button" class="gp-btn pri" id="gpOk">확인</button></div>' +
+        '</div>';
+      document.body.appendChild(wrap);
+      var sub = wrap.querySelector('#gpSub'), input = wrap.querySelector('#gpIn'), err = wrap.querySelector('#gpErr');
+      var keep = wrap.querySelector('#gpKeep'), card = wrap.querySelector('.gp-card');
+      sub.textContent = opt.sub || '원장님만 바꿀 수 있는 기능입니다. 4자리 PIN을 넣어 주세요.';
+      keep.checked = !!adminCfg().keep;
+      var done = false;
+      function close(ok) {
+        if (done) return;
+        done = true;
+        document.removeEventListener('keydown', onKey, true);
+        if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
+        resolve(ok);
+      }
+      function shake() {
+        card.classList.remove('gp-shake');
+        void card.offsetWidth;
+        card.classList.add('gp-shake');
+      }
+      function submit() {
+        var v = String(input.value || '').replace(/\D/g, '');
+        if (v.length !== 4) { err.textContent = '숫자 4자리를 넣어 주세요'; shake(); input.focus(); return; }
+        if (checkPin(v)) { pinFail.n = 0; pinFail.until = 0; grantAdmin(!!keep.checked); close(true); return; }
+        pinFail.n++;
+        input.value = '';
+        if (pinFail.n >= 5) {
+          pinFail.n = 0; pinFail.until = Date.now() + 30000;
+          err.textContent = '5번 틀렸습니다 · 30초 뒤에 다시 시도해 주세요';
+          close(false);
+          return;
+        }
+        err.textContent = 'PIN이 맞지 않습니다 (' + pinFail.n + '/5)';
+        shake();
+        input.focus();
+      }
+      function onKey(ev) {
+        if (ev.key === 'Escape') { ev.stopPropagation(); close(false); }
+      }
+      wrap.querySelectorAll('[data-gp-x]').forEach(function (b) { b.addEventListener('click', function () { close(false); }); });
+      wrap.querySelector('#gpOk').addEventListener('click', submit);
+      input.addEventListener('input', function () {
+        var d = String(input.value || '').replace(/\D/g, '').slice(0, 4);
+        if (input.value !== d) input.value = d;
+        if (d.length === 4) submit();
+      });
+      input.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); submit(); } });
+      document.addEventListener('keydown', onKey, true);
+      setTimeout(function () { try { input.focus(); } catch (e) { } }, 40);
+    });
+  }
+
+  /* 원장 인증이 필요하면 창을 띄우고, 통과하면 fn 을 실행한다 (열렸으면 true) */
+  function requireAdmin(opt, fn) {
+    if (typeof opt === 'function') { fn = opt; opt = {}; }
+    if (isAdmin()) { if (fn) { try { fn(); } catch (e) { } } return true; }
+    askPin(opt).then(function (ok) { if (ok && fn) { try { fn(); } catch (e) { } } });
+    return false;
+  }
+
+  /* ----------------------------------------------------------- 학생 명부 (추가·삭제)
+     math-3d · world 와 같은 gns-students-v1 을 그대로 고친다 — 모르는 항목은 건드리지 않는다. */
+  var STU_GRADES = [['e4', '초4'], ['e5', '초5'], ['e6', '초6'], ['m1', '중1'], ['m2', '중2'], ['m3', '중3'],
+    ['ch1', '공통수학1'], ['ch2', '공통수학2'], ['alg', '대수'], ['cal', '미적분1'], ['prob', '확률과통계'], ['adv', '기하·미적분2']];
+  function stuRawDoc() {
+    var d = parse(lsGet(STU));
+    if (!isObj(d) || !Array.isArray(d.students)) {
+      d = { app: 'GNS 수학 교육과정 3D 보드게임 여정 맵 · 학생 진도 백업', version: 4, students: [], selected: null };
+    }
+    return d;
+  }
+  function stuSaveRaw(d) {
+    d.exportedAt = new Date().toISOString();
+    var ok = lsSet(STU, JSON.stringify(d));
+    emit();
+    return ok;
+  }
+  function stuAdd(name, grade) {
+    var d = stuRawDoc();
+    var g = STU_GRADES.some(function (x) { return x[0] === grade; }) ? grade : 'm1';
+    var st = {
+      id: 'stu-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6),
+      name: String(name || '').trim().slice(0, 20) || '이름 없음',
+      grade: g, memo: '', createdAt: Date.now(),
+      statuses: {}, conquest: {}, exams: [], pin: null, demo: false
+    };
+    d.students.push(st);
+    if (!d.selected) d.selected = st.id;
+    stuSaveRaw(d);
+    return st;
+  }
+  function stuRemove(id) {
+    var sid = String(id == null ? '' : id), d = stuRawDoc();
+    if (!sid) return false;
+    d.students = d.students.filter(function (s) { return s && String(s.id) !== sid; });
+    if (String(d.selected || '') === sid) d.selected = d.students.length ? d.students[0].id : null;
+    stuSaveRaw(d);
+    var b = loadBox();
+    if (b.byStudent[sid]) { delete b.byStudent[sid]; saveBox(b); }   /* 그 학생 지갑(코인)도 함께 */
+    if (String(lsGet(ACTIVE) || '') === sid) {
+      if (d.selected) lsSet(ACTIVE, String(d.selected)); else { try { localStorage.removeItem(ACTIVE); } catch (e) { } }
+    }
+    emit();
+    return true;
+  }
+  function mountStudentManager(box, opts) {
+    if (!box) return null;
+    opts = opts || {};
+    adminCss();
+    var label = {};
+    STU_GRADES.forEach(function (g) { label[g[0]] = g[1]; });
+    function list() { return stuRawDoc().students.filter(function (s) { return s && s.id; }); }
+    function paint() {
+      var l = list();
+      var rows = l.map(function (s) {
+        return '<div class="gsm-row" data-id="' + String(s.id).replace(/"/g, '&quot;') + '">' +
+          '<span class="gsm-nm">' + String(s.name || '이름 없음').replace(/[<>&]/g, '') + '</span>' +
+          '<span class="gsm-gr">' + (label[s.grade] || String(s.grade || '')) + '</span>' +
+          '<button type="button" class="gsm-del" data-del="1">삭제</button></div>';
+      }).join('') || '<p class="gsm-none">아직 등록된 학생이 없습니다 — 이름과 학년을 넣고 등록해 주세요.</p>';
+      box.innerHTML = '<div class="gsm-list">' + rows + '</div>' +
+        '<div class="gsm-add">' +
+        '<input type="text" class="gsm-name" maxlength="12" placeholder="학생 이름" aria-label="새 학생 이름">' +
+        '<select class="gsm-grade" aria-label="새 학생 학년">' +
+        STU_GRADES.map(function (g) { return '<option value="' + g[0] + '"' + (g[0] === 'm1' ? ' selected' : '') + '>' + g[1] + '</option>'; }).join('') +
+        '</select><button type="button" class="gsm-addbtn">＋ 등록</button></div>';
+      var nm = box.querySelector('.gsm-name'), gr = box.querySelector('.gsm-grade');
+      box.querySelector('.gsm-addbtn').addEventListener('click', function () {
+        var v = String(nm.value || '').trim();
+        if (!v) { if (opts.toast) opts.toast('학생 이름을 넣어 주세요'); try { nm.focus(); } catch (e) { } return; }
+        var st = stuAdd(v, gr.value);
+        paint();
+        if (opts.onChange) opts.onChange(st.id, 'add');
+        if (opts.toast) opts.toast(v + ' 학생을 등록했습니다 · ' + (label[st.grade] || st.grade));
+      });
+      nm.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); box.querySelector('.gsm-addbtn').click(); } });
+      Array.prototype.forEach.call(box.querySelectorAll('[data-del]'), function (b) {
+        b.addEventListener('click', function () {
+          var row = b.closest('.gsm-row');
+          var sid = row ? row.getAttribute('data-id') : '';
+          var s = findStudent(sid);
+          if (!s) return;
+          var nm2 = s.name || '학생';
+          if (typeof confirm === 'function' && !confirm('“' + nm2 + '” 학생을 명부에서 지울까요?\n진도·시험 기록·지갑 코인도 함께 지워지고 되돌릴 수 없습니다.')) return;
+          stuRemove(sid);
+          paint();
+          if (opts.onChange) opts.onChange(sid, 'remove');
+          if (opts.toast) opts.toast(nm2 + ' 학생을 명부에서 지웠습니다');
+        });
+      });
+    }
+    paint();
+    return { paint: paint, list: list };
+  }
+
+  var ADMIN = {
+    isAdmin: isAdmin,
+    ask: askPin,
+    require: requireAdmin,
+    lock: lockAdmin,
+    cfg: adminCfg,
+    save: adminSave,
+    setPin: setPin,
+    checkPin: checkPin,
+    pinHash: pinHash,
+    DEFAULT_PIN: DEFAULT_PIN,
+    GRADES: STU_GRADES.slice(),
+    students: studentList,
+    addStudent: stuAdd,
+    removeStudent: stuRemove,
+    manager: mountStudentManager
+  };
+  window.GNS_LOCK = ADMIN;
+
   /* ----------------------------------------------------------- 내보내기 */
   window.GNS_WALLET = {
     KEY: KEY, LEGACY_KEY: LEGACY, STUDENT_KEY: STU, ACTIVE_KEY: ACTIVE,
@@ -463,7 +783,8 @@
     defaultState: defaultState, norm: norm,
     on: on, emit: emit,
     cloudConfigured: cloudConfigured, cloudSync: cloudSync, cloudDoc: cloudDoc, cloudStatus: function () { return { state: cb.state, msg: cb.msg }; },
-    mountSwitcher: mountSwitcher, repaintSwitcher: repaintSwitcher
+    mountSwitcher: mountSwitcher, repaintSwitcher: repaintSwitcher,
+    admin: ADMIN, lock: ADMIN
   };
 
   /* 시작 */
