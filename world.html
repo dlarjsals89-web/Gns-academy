@@ -1628,7 +1628,23 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     return null;
   }
   function currentStudent() { return findStudent(stuRaw.selected); }
-  function saveStudents() { stuRaw.exportedAt = new Date().toISOString(); return writeJSON(STU_KEY, stuRaw); }
+  function saveStudents() {
+    /* 같은 기기의 다른 화면(exam-zone·math-3d)이 더 새로운 명부를 썼다면 옛 사본으로 덮어쓰지 않는다
+       — 원장님이 exam-zone에서 학생을 지웠는데 이 탭이 되살리는 일을 막는다 */
+    try {
+      var cur = readJSON(STU_KEY);
+      var ids = function (d) { return ((d && Array.isArray(d.students)) ? d.students : []).map(function (s) { return s && s.id; }).filter(Boolean).join('|'); };
+      var mine = +new Date(stuRaw.exportedAt || 0) || 0;
+      var theirs = (cur && cur.exportedAt) ? (+new Date(cur.exportedAt) || 0) : 0;
+      if (cur && ids(cur) !== ids(stuRaw) && theirs > mine) {
+        stuRaw = cur;
+        if (stuRaw.selected && !findStudent(stuRaw.selected)) stuRaw.selected = stuRaw.students.length ? stuRaw.students[0].id : null;
+        return true;
+      }
+    } catch (e) { }
+    stuRaw.exportedAt = new Date().toISOString();
+    return writeJSON(STU_KEY, stuRaw);
+  }
 
   function combatMirror() {
     var o = readJSON(COMBAT_KEY);

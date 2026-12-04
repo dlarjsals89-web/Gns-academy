@@ -3704,6 +3704,14 @@ create policy gns_state_rw on public.gns_state
     toast("🔒 원장 모드를 잠갔습니다 · 지금은 학생 모드입니다");
   });
   document.addEventListener("gns:admin-change", paintPinBlock);
+  /* 다른 탭·화면(math-3d)에서 명부가 바뀌면 이 화면도 따라간다 */
+  window.addEventListener("storage", e => {
+    if (!e.key || e.key === MAP_STU_KEY) {
+      loadStudents();
+      paintCoinPanel();
+      if (stuMgr) stuMgr.paint();
+    }
+  });
 
   /* 단원 고르기 시트 */
   const unitSheet = $("#unitSheet");
