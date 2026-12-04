@@ -1201,8 +1201,8 @@ window.getHero108SVG = function(id, opts){
 };
 
 /* ===================== SD 일러스트 PNG =====================
-   1차 12명 + 2차 24명 = 36명 — assets/heroes/{id}.png (투명 배경 256×256, 삼국지 조합 디펜스풍 2등신)
-   PNG 가 있는 위인은 SVG 대신 PNG 로 그린다. 나머지 72명은 기존 SVG 폴백.
+   1차 12명 + 2차 24명 + 3차 28명 = 64명 — assets/heroes/{id}.png (투명 배경 256×256, 삼국지 조합 디펜스풍 2등신)
+   PNG 가 있는 위인은 SVG 대신 PNG 로 그린다. 나머지 44명(N 36명 + R 8명)은 기존 SVG 폴백.
    기존 CSS(.slot .art svg · .u-spr svg · .h-art svg …)를 그대로 쓰기 위해
    <svg> 안에 <image> 로 감싼다 — 크기·바닥정렬·필터·좌우반전이 그대로 적용된다. */
 const SD_PNG = {
@@ -1214,7 +1214,13 @@ const SD_PNG = {
   noether:1, kepler:1, davinci:1,
   fermat:1, riemann:1, descartes:1, napier:1, galois:1, menelaus:1,
   mobius:1, bernoulli:1, laplace:1, poincare:1, galileo:1, copernicus:1,
-  curie:1, mendel:1, choiseokjeong:1
+  curie:1, mendel:1, choiseokjeong:1,
+  /* 3차 28명 — 남은 SR 4 · R 24 */
+  diophantus:1, apollonius:1, klein:1, escher:1,
+  tesla:1, edison:1, fibonacci:1, jangyeongsil:1, plato:1, thales:1,
+  faraday:1, watt:1, bell:1, ampere:1, bohr:1, schrodinger:1,
+  heisenberg:1, lavoisier:1, khayyam:1, tartaglia:1, demorgan:1, bayes:1,
+  durer:1, brunelleschi:1, mersenne:1, vitruvius:1, peano:1, mahavira:1
 };
 const SD_BASE = 'assets/heroes/';
 window.GNS_SD_PNG = SD_PNG;
