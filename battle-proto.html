@@ -237,6 +237,19 @@ img,svg{max-width:100%}
   color:#2A0410;background:linear-gradient(180deg,#FFC2D1,#F0436F);border-color:#96183A;
   box-shadow:0 0 7px rgba(240,67,111,.45);
 }
+/* 덱 카드 ★1~★5 승급 단계 */
+.slot[data-star="3"]{box-shadow:0 0 0 1px rgba(90,190,255,.6),0 6px 14px rgba(40,90,160,.18)}
+.slot[data-star="4"]{box-shadow:0 0 0 1.5px rgba(255,150,70,.8),0 0 16px rgba(255,140,60,.35)}
+.slot[data-star="5"]{box-shadow:0 0 0 2px rgba(255,225,150,.95),0 0 22px rgba(255,200,90,.55),0 0 34px rgba(184,107,255,.35)}
+.slot[data-star="3"] .lvs{color:#0B3550;background:linear-gradient(180deg,#D7F1FF,#9BD8FF);border-color:#3F8FC0}
+.slot[data-star="4"] .lvs{color:#4A1600;background:linear-gradient(180deg,#FFD9B0,#FF9B4A);border-color:#C05A12}
+.slot[data-star="5"] .lvs{color:#3A2609;background:linear-gradient(180deg,#FFF3C8,#FFC84A);border-color:#8A5F16;box-shadow:0 0 10px rgba(255,210,110,.85)}
+.slot[data-star="5"] .art::after{content:"★5 초월";position:absolute;left:50%;bottom:-2px;transform:translateX(-50%);
+  font-family:var(--mono);font-size:6.5px;font-weight:900;letter-spacing:.08em;color:#7A4A06;
+  background:linear-gradient(180deg,#FFF3C8,#FFD06A);border:1px solid #B8862B;border-radius:99px;padding:0 4px;z-index:3}
+.slot[data-star="4"] .art::after{content:"★4 전설";position:absolute;left:50%;bottom:-2px;transform:translateX(-50%);
+  font-family:var(--mono);font-size:6.5px;font-weight:900;letter-spacing:.05em;color:#6A2A00;
+  background:linear-gradient(180deg,#FFE2C4,#FFB06A);border:1px solid #C05A12;border-radius:99px;padding:0 4px;z-index:3}
 .slot .at{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .libcard{content-visibility:auto;contain-intrinsic-size:118px 150px}
 .libcard[data-attr="light"] .nm{color:#8A6A12}
@@ -432,8 +445,20 @@ img,svg{max-width:100%}
 }
 .dmg small{display:block;font-family:var(--sans);font-size:8px;font-weight:900;letter-spacing:.08em;text-align:center;color:#FFE7A8;text-shadow:0 1px 2px rgba(60,20,20,.8);margin-top:1px}
 .dmg.crit{font-size:24px;color:#FFE36E}
-.dmg.weak{color:#9AF0FF}
+.dmg.weak{font-size:23px;color:#8FEBFF;text-shadow:0 0 5px #fff,0 0 15px #34CBFF,0 2px 0 #0D3A52,0 3px 9px rgba(0,0,0,.6)}
+.dmg.weak small{color:#CFF9FF;font-size:9px;letter-spacing:.1em}
+.dmg.resist{font-size:15px;color:#AE9CB9;opacity:.9}
+.dmg.resist small{color:#C9B6D4}
 .dmg.heal{color:#8CF5B4;font-size:16px}
+.dmg.hitn{font-size:17px;color:#FFE9A8;letter-spacing:.08em;text-shadow:0 0 6px #FFF,0 0 14px #FFC24B,0 2px 0 #6A3B12;
+  animation:hitnPop .72s cubic-bezier(.2,1.4,.4,1) forwards}
+.dmg.hitn small{display:none}
+@keyframes hitnPop{0%{opacity:0;transform:translate(-50%,-30%) scale(.35) rotate(-9deg)}
+  28%{opacity:1;transform:translate(-50%,-62%) scale(1.4) rotate(3deg)}
+  60%{transform:translate(-50%,-96%) scale(1.02) rotate(-1deg)}
+  100%{opacity:0;transform:translate(-50%,-190%) scale(.95) rotate(0)}}
+.dmg.counter{font-size:19px;color:#FFCF6E;letter-spacing:.05em;
+  text-shadow:0 0 6px #fff,0 0 16px #FF9E3C,0 2px 0 #5C2A08}
 .hitfx{position:absolute;inset:0;z-index:22;pointer-events:none}
 .hitfx .burst{
   position:absolute;left:50%;top:46%;width:96%;height:96%;transform:translate(-50%,-50%);
@@ -466,6 +491,33 @@ img,svg{max-width:100%}
   pointer-events:none;border:2px solid #C0392B;
 }
 .u-call::after{content:"";position:absolute;left:50%;bottom:-6px;transform:translateX(-50%) rotate(45deg);width:8px;height:8px;background:#fff;border-right:2px solid #C0392B;border-bottom:2px solid #C0392B}
+
+/* ---------------- ★1~★5 승급 단계 — 발밑 마법진 · 빛기둥 · 궤도 파티클 ---------------- */
+#vfx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:100}
+.u-rank{position:absolute;left:50%;bottom:-2%;width:162%;height:58%;transform:translateX(-50%);pointer-events:none;z-index:0;opacity:.92}
+.u-rank i,.u-rank .sp i{position:absolute;left:50%;top:56%;display:block;pointer-events:none}
+.u-rank .rg{width:62%;height:31%;transform:translate(-50%,-50%);border-radius:50%;
+  border:1.5px solid var(--ac);opacity:.5;box-shadow:0 0 10px var(--ac),inset 0 0 8px var(--ac)}
+.u-rank.lv2 .rg{animation:rankPulse 2.6s ease-in-out infinite}
+.u-rank .g1{width:84%;height:42%;transform:translate(-50%,-50%);border-radius:50%;
+  border:2px dashed var(--ac);opacity:.52;animation:rankSpin 7.5s linear infinite}
+.u-rank .g2{width:72%;height:36%;transform:translate(-50%,-50%);border-radius:50%;
+  border:2px dotted #FFE9A8;opacity:.62;animation:rankSpin 5.2s linear infinite reverse}
+.u-rank .pil{top:-96%;width:26%;height:230%;left:50%;transform:translateX(-50%);border-radius:50%/38%;
+  background:linear-gradient(to top,rgba(255,255,255,0),var(--ac));filter:blur(5px);opacity:.24;
+  animation:rankPil 2.6s ease-in-out infinite}
+.u-rank .sp{position:absolute;left:50%;top:56%;width:84%;height:42%;transform:translate(-50%,-50%);
+  animation:rankSpin 3.6s linear infinite}
+.u-rank .sp i{width:4px;height:4px;border-radius:50%;background:#FFE9A8;box-shadow:0 0 8px #FFD76B,0 0 14px #FFB84A}
+.u-rank .sp i:nth-child(1){left:4%;top:50%}
+.u-rank .sp i:nth-child(2){left:96%;top:44%}
+.u-rank .sp i:nth-child(3){left:50%;top:2%}
+.unit[data-star="4"] .u-spr{filter:drop-shadow(0 0 7px var(--ac))}
+.unit[data-star="5"] .u-spr{filter:drop-shadow(0 0 6px #FFE9A8) drop-shadow(0 0 13px var(--ac))}
+.unit.dead .u-rank{opacity:0}
+@keyframes rankSpin{from{transform:translate(-50%,-50%) rotate(0)}to{transform:translate(-50%,-50%) rotate(360deg)}}
+@keyframes rankPulse{0%,100%{transform:translate(-50%,-50%) scale(.9);opacity:.34}50%{transform:translate(-50%,-50%) scale(1.07);opacity:.68}}
+@keyframes rankPil{0%,100%{opacity:.14}50%{opacity:.36}}
 
 /* stage overlays */
 .wave-tag{
@@ -1313,6 +1365,7 @@ img,svg{max-width:100%}
         <div class="corridor" id="corridor" aria-hidden="true"></div>
         <div class="dust" id="dust" aria-hidden="true"></div>
         <div id="field"></div>
+        <canvas id="vfx" aria-hidden="true"></canvas>
         <div class="wave-tag" id="waveTag"><b>인류 문명</b>WAVE 1 / 3</div>
         <div class="turn-flag" id="turnFlag">TURN 1</div>
         <div class="battle-banner" id="banner"><b>Ch.1</b><span>석기시대</span></div>
@@ -1827,7 +1880,7 @@ function slotHTML(id, i, mods){
   }
   const h = BY[id], a = ATTR[h.attr];
   const atk = Math.round(h.atk * (1 + mods.atk));
-  return `<article class="slot${sel === i ? ' sel' : ''}" data-slot="${i}" data-attr="${h.attr}" role="button" tabindex="0"
+  return `<article class="slot${sel === i ? ' sel' : ''}" data-slot="${i}" data-attr="${h.attr}" data-star="${Math.min(5, h.star || 1)}" role="button" tabindex="0"
       aria-label="${h.name} Lv.${h.lv} 별${h.star} ${a.ko} ${h.role}">
     ${i === 0 ? '<span class="lead">LEADER</span>' : ''}
     <span class="lvs${isAwakeStage(h.lv, h.star) ? ' aw' : ''}">Lv.${h.lv} ★${h.star}${isAwakeStage(h.lv, h.star) ? ' ✨' : ''}</span>
@@ -2426,10 +2479,19 @@ function allAlive(side){ return (side === 'mine' ? B.my.cards : B.foe.cards).fil
 function unitHTML(u){
   const h = u.h, a = ATTR[h.attr];
   const pos = POS[u.side][u.idx] || [50,50];
-  return `<div class="unit ${u.side}" data-uid="${u.uid}" data-lead="${u.idx === 0 ? 1 : 0}"
+  const star = Math.max(1, Math.min(5, (h.star | 0) || 1));
+  const rank = star >= 2 ? `<div class="u-rank lv${star}" aria-hidden="true">`
+    + (star >= 3 ? '<i class="g1"></i>' : '')
+    + '<i class="rg"></i>'
+    + (star >= 5 ? '<i class="g2"></i>' : '')
+    + (star >= 4 ? '<i class="pil"></i>' : '')
+    + (star >= 5 ? '<span class="sp"><i></i><i></i><i></i></span>' : '')
+    + '</div>' : '';
+  return `<div class="unit ${u.side}" data-uid="${u.uid}" data-lead="${u.idx === 0 ? 1 : 0}" data-star="${star}"
     style="left:${pos[0]}%;top:${pos[1]}%;--ac:${a.color};z-index:${Math.round(pos[1])}"
-    aria-label="${h.name} ${a.ko} ${h.role}">
+    aria-label="${h.name} ${a.ko} ${h.role} ★${star}">
     <div class="u-shadow"></div>
+    ${rank}
     <div class="u-aura"><i></i><i></i><i></i><b></b><b></b><b></b></div>
     <div class="u-move"><div class="u-spr">${heroArt(h.id, 'full', {lv:h.lv, star:h.star})}</div></div>
     <div class="u-hpbar"><i></i><span></span></div>
@@ -2597,6 +2659,531 @@ function banner(title, sub){
   el.innerHTML = `<b>${title}</b><span>${sub || ''}</span>`;
   el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
 }
+/* ============================================================
+   VFX — 5속성 × ★1~★5 캔버스 이펙트 엔진
+   · 속성별 투사체 · 타격 파열 · 파티클, 스킬 타입별 궤적, 승급 단계별 스케일업
+   · 파티클 상한(420) + 자동 소멸 + 필요할 때만 rAF → 60fps 유지
+   ============================================================ */
+function starOf(u){ return Math.max(1, Math.min(5, ((u && u.h && u.h.star) | 0) || 1)); }
+function fxPt(el, fy){
+  const a = arenaEl.getBoundingClientRect();
+  if(!el) return {x: a.width / 2, y: a.height / 2};
+  const r = el.getBoundingClientRect();
+  return {x: (r.left + r.width / 2) - a.left, y: (r.top + r.height * (fy == null ? .55 : fy)) - a.top};
+}
+
+const VFX = (function(){
+  const cvEl = document.getElementById('vfx');
+  const g = cvEl ? cvEl.getContext('2d') : null;
+  if(!g) return {burst(){}, strike(){}, chainArc(){}, aoe(){}, finish(){}, guard(){}, reset(){}};
+  const PAL = {
+    fire : {a:'#FFE6C4', b:'#FF8A3C', c:'#C42E18'},
+    water: {a:'#E6F8FF', b:'#57C6FF', c:'#1F5FD8'},
+    grass: {a:'#EEFFF5', b:'#42E39C', c:'#0E9B62'},
+    light: {a:'#FFF9E0', b:'#FFD76B', c:'#E0A21C'},
+    dark : {a:'#F1E6FF', b:'#A98BFF', c:'#5B2CC4'}
+  };
+  const GOLD = '#FFE9A8', WHITE = '#FFFFFF';
+  const MAX_PARTS = 420, MAX_SHOTS = 20, TAU = 6.2831853;
+  const parts = [], rings = [], glyphs = [], shots = [], arcs = [], beams = [], glows = [];
+  let W = 0, H = 0, dpr = 1, on = false, raf = 0, last = 0;
+  const pal = k => PAL[k] || PAL.fire;
+  const spd = () => Math.max(1, speed || 1);
+  const rnd = (a, b) => a + Math.random() * (b - a);
+
+  function fit(){
+    const r = cvEl.getBoundingClientRect();
+    if(!r.width || !r.height) return false;
+    if(W && Math.abs(r.width - W) < 1.5 && Math.abs(r.height - H) < 1.5) return true;
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    W = r.width; H = r.height;
+    cvEl.width = Math.round(W * dpr); cvEl.height = Math.round(H * dpr);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return true;
+  }
+  function busy(){
+    return parts.length + rings.length + glyphs.length + shots.length + arcs.length + beams.length + glows.length > 0;
+  }
+  function kick(){ if(!fit()) return; if(on) return; on = true; last = (window.performance || Date).now(); raf = requestAnimationFrame(tick); }
+
+  function addP(p){ if(parts.length >= MAX_PARTS) parts.shift(); parts.push(p); }
+  function dot(x, y, col, o){
+    o = o || {};
+    addP({k:o.k || 'dot', x, y, vx:o.vx || 0, vy:o.vy || 0, grav:o.grav || 0, dr:o.dr || 0,
+      r:o.r || 2.2, col, a0:o.a == null ? 1 : o.a, t:0, life:o.life || .45,
+      tw:o.tw || 0, rot:o.rot || 0, vr:o.vr || 0});
+  }
+  function ring(x, y, col, r0, r1, w, life, o){
+    o = o || {};
+    rings.push({x, y, col, r0, r1, w:w || 2.4, life:life || .42, t:-(o.delay || 0),
+      dash:!!o.dash, flat:o.flat == null ? .9 : o.flat, a:o.a == null ? 1 : o.a});
+  }
+  function glyph(x, y, r, col, o){
+    o = o || {};
+    glyphs.push({x, y, r, col, col2:o.col2 || GOLD, t:-(o.delay || 0), life:o.life || .85,
+      rot:o.rot || 0, spin:o.spin == null ? 1.5 : o.spin, double:!!o.double, star:!!o.star,
+      runes:o.runes !== false, a:o.a == null ? .95 : o.a, ticks:o.ticks || 12});
+  }
+  function beam(x, y, col, w, life, delay){
+    beams.push({x, y, col, w, t:-(delay || 0), life:life || .5, y0:0});
+  }
+  function glow(o){ glows.push(Object.assign({t:0, life:.2}, o)); }
+
+  /* ---------------- 5속성 파열 파티클 ---------------- */
+  function attrParts(attr, x, y, lv, k, crit){
+    const P = pal(attr);
+    const n = Math.round((9 + lv * 4) * k);
+    if(attr === 'fire'){
+      for(let i = 0; i < n; i++){
+        const an = rnd(0, TAU), sp = rnd(30, 200) * k;
+        dot(x, y, i % 3 ? P.b : P.a, {k:'ember', vx:Math.cos(an) * sp, vy:Math.sin(an) * sp - 30,
+          grav:-120, dr:.94, r:rnd(1.4, 3.4) + lv * .18, life:rnd(.34, .78), tw:rnd(0, 6)});
+      }
+      for(let i = 0; i < Math.max(3, lv); i++){
+        const an = rnd(0, TAU);
+        dot(x, y, P.a, {k:'streak', vx:Math.cos(an) * rnd(160, 330), vy:Math.sin(an) * rnd(160, 330),
+          dr:.9, r:1.8 + lv * .3, life:.32, a:.85});
+      }
+    } else if(attr === 'water'){
+      for(let i = 0; i < n + 4; i++){
+        const an = rnd(-Math.PI, Math.PI), sp = rnd(50, 250) * k;
+        dot(x, y, i % 4 ? P.b : P.a, {k:'drop', vx:Math.cos(an) * sp, vy:Math.sin(an) * sp - 50,
+          grav:340, dr:.99, r:rnd(1.2, 2.8), life:rnd(.3, .6)});
+      }
+      ring(x, y, P.a, 8, 46 * k, 2, .5, {flat:.42});
+      ring(x, y, P.b, 14, 68 * k, 2.6, .62, {flat:.4, delay:.05});
+    } else if(attr === 'grass'){
+      for(let i = 0; i < n; i++){
+        const an = rnd(0, TAU), sp = rnd(50, 210) * k;
+        dot(x, y, i % 3 ? P.b : P.a, {k:'leaf', vx:Math.cos(an) * sp, vy:Math.sin(an) * sp,
+          grav:110, dr:.95, r:rnd(1.6, 3.2), life:rnd(.4, .8), rot:rnd(0, TAU), vr:rnd(-14, 14)});
+      }
+      for(let i = 0; i < Math.max(2, lv - 1); i++){
+        dot(x, y, P.a, {k:'streak', vx:rnd(-260, 260), vy:rnd(-200, 200), dr:.88,
+          r:2.2 + lv * .25, life:.26, a:.9, rot:rnd(0, TAU)});
+      }
+    } else if(attr === 'light'){
+      ring(x, y, P.a, 10, 60 * k, 3, .46, {delay:0});
+      for(let i = 0; i < n; i++){
+        const an = rnd(0, TAU), sp = rnd(20, 120) * k;
+        dot(x, y, i % 2 ? P.a : P.b, {k:'mote', vx:Math.cos(an) * sp, vy:Math.sin(an) * sp - 24,
+          dr:.96, r:rnd(1.4, 3.2), life:rnd(.45, .95), tw:rnd(0, 6)});
+      }
+      /* 십자 섬광 */
+      dot(x, y, P.a, {k:'streak', vx:0, vy:0, r:2.4 + lv * .3, life:.3, a:.95, rot:0});
+      for(let i = 0; i < 2; i++){
+        dot(x, y, i ? P.a : WHITE, {k:'cross', vx:0, vy:0, r:(18 + lv * 7) * k, life:.34, a:.9, rot:i ? Math.PI / 4 : 0});
+      }
+    } else {
+      for(let i = 0; i < n; i++){
+        const an = rnd(0, TAU), sp = rnd(50, 230) * k;
+        dot(x, y, i % 3 ? P.b : P.a, {k:'shard', vx:Math.cos(an) * sp, vy:Math.sin(an) * sp,
+          grav:60, dr:.93, r:rnd(1.6, 3.6), life:rnd(.35, .7), rot:rnd(0, TAU), vr:rnd(-12, 12)});
+      }
+      ring(x, y, P.b, 10, 52 * k, 2.4, .46, {flat:.75});
+      glyph(x, y, 26 * k + lv * 5, P.b, {life:.5, spin:2.6, star:false, runes:false, a:.7});
+    }
+    if(crit || lv >= 5){
+      for(let i = 0; i < (lv >= 5 ? 14 : 6); i++){
+        const an = rnd(0, TAU), sp = rnd(80, 300);
+        dot(x, y, i % 2 ? GOLD : WHITE, {k:'shard', vx:Math.cos(an) * sp, vy:Math.sin(an) * sp,
+          grav:150, dr:.9, r:rnd(1.4, 3), life:rnd(.3, .6), rot:rnd(0, TAU), vr:rnd(-16, 16)});
+      }
+    }
+  }
+
+  /* ---------------- 타격 파열 ---------------- */
+  function burst(attr, x, y, o){
+    o = o || {};
+    if(!fit()) return;
+    const lv = Math.max(1, Math.min(5, o.level || 1));
+    const k = (o.power || 1) * (.78 + lv * .12);
+    const P = pal(attr);
+    glow({x, y, r:34 * k, col:(o.crit ? 'rgba(255,236,160,.5)' : 'rgba(255,255,255,.34)'), life:.18});
+    const rn = lv >= 5 ? 3 : lv >= 4 ? 2 : lv >= 2 ? 1 : 0;
+    for(let i = 0; i < rn; i++){
+      ring(x, y, i === 2 ? GOLD : (i ? P.a : P.b), 10 * k,
+        (lv >= 5 ? 96 : lv >= 4 ? 76 : 56) * k, (lv >= 5 ? 3.6 : 2.6) - i * .4,
+        .44 + i * .09, {delay:i * .05, flat:lv >= 4 ? .86 : .94, dash:i === 2});
+    }
+    if(lv >= 3) glyph(x, y, (26 + lv * 6) * k, P.b, {life:.55, spin:lv >= 5 ? 2.4 : 1.8, star:lv >= 4, double:lv >= 5, a:.75});
+    if(lv >= 4){
+      beam(x, y, P.a, (7 + lv * 2.2) * k, .46);
+      for(let i = 0; i < 3; i++){
+        arcLine(x + rnd(-26, 26), -10, x + rnd(-30, 30), y, P.b, .26, rnd(0, .05), GOLD);
+      }
+    }
+    if(lv >= 5){
+      glyph(x, y, (52 + lv * 8) * k, P.a, {life:.75, spin:-1.1, double:true, star:true, a:.55, delay:.04});
+      for(let i = 0; i < 8; i++){
+        const an = i / 8 * TAU + rnd(-.15, .15);
+        dot(x, y, GOLD, {k:'streak', vx:Math.cos(an) * 300, vy:Math.sin(an) * 300, dr:.9, r:2.2, life:.42, a:.9});
+      }
+      glow({x, y, r:Math.max(W, H) * .34, col:'rgba(255,226,160,.16)', life:.4});
+    }
+    attrParts(attr, x, y, lv, k, o.crit);
+    kick();
+  }
+
+  /* ---------------- 투사체 ---------------- */
+  function strike(fromEl, toEl, attr, o){
+    o = o || {};
+    if(!fit()) return;
+    if(shots.length >= MAX_SHOTS) shots.shift();
+    const a = fxPt(fromEl, .45), b = fxPt(toEl, .5);
+    const lv = Math.max(1, Math.min(5, o.level || 1));
+    shots.push({x:a.x, y:a.y, x0:a.x, y0:a.y, tx:b.x, ty:b.y, t:0,
+      dur:(o.dur || 145) / spd(), attr, lv, power:o.power || 1, crit:!!o.crit,
+      arc:o.arc == null ? -(12 + lv * 6) : o.arc});
+    kick();
+  }
+  function arrive(s){
+    burst(s.attr, s.x, s.y, {level:s.lv, power:s.power || 1, crit:s.crit});
+  }
+  function trail(s){
+    if(parts.length >= MAX_PARTS - 8) return;
+    const P = pal(s.attr), lv = s.lv;
+    const spread = 4 + lv * 1.5;
+    const n = lv >= 4 ? 2 : 1;
+    for(let i = 0; i < n; i++){
+      const pick = Math.random();
+      const col = pick < .45 ? P.a : P.b;
+      if(s.attr === 'grass' && Math.random() < .3){
+        dot(s.x + rnd(-spread, spread), s.y + rnd(-spread, spread), col,
+          {k:'leaf', vx:rnd(-30, 30), vy:rnd(-30, 30), dr:.92, r:rnd(1.2, 2.2), life:.3, rot:rnd(0, TAU), vr:rnd(-10, 10)});
+      } else if(s.attr === 'water' && Math.random() < .35){
+        dot(s.x, s.y, col, {k:'drop', vx:rnd(-30, 30), vy:rnd(-10, 40), grav:180, r:rnd(1, 2), life:.28});
+      } else if(s.attr === 'dark' && Math.random() < .3){
+        dot(s.x, s.y, col, {k:'shard', vx:rnd(-30, 30), vy:rnd(-30, 30), dr:.92, r:rnd(1, 2), life:.3, rot:rnd(0, TAU), vr:rnd(-8, 8)});
+      } else {
+        dot(s.x + rnd(-spread, spread), s.y + rnd(-spread, spread), col,
+          {k:s.attr === 'fire' ? 'ember' : 'dot', vx:rnd(-30, 30), vy:rnd(-30, 30) - 20, dr:.92,
+           grav:s.attr === 'fire' ? -60 : 0, r:1.5 + Math.random() * 1.8 + lv * .16, life:.24 + Math.random() * .2});
+      }
+    }
+  }
+
+  /* ---------------- 연쇄 아크 ---------------- */
+  function arcLine(x0, y0, x1, y1, col, life, delay, col2){
+    const n = 8, pts = [], jit = [];
+    for(let i = 0; i <= n; i++){
+      const t = i / n;
+      pts.push({x: x0 + (x1 - x0) * t, y: y0 + (y1 - y0) * t});
+      jit.push(i === 0 || i === n ? {x:0, y:0} : {x:rnd(-16, 16), y:rnd(-16, 16)});
+    }
+    arcs.push({pts, jit, col, col2:col2 || WHITE, t:-(delay || 0), life:life || .34});
+    kick();
+  }
+
+  /* ---------------- 전체 광역 마법진 ---------------- */
+  function aoe(els, attr, lv){
+    if(!els || !els.length) return;
+    lv = Math.max(1, Math.min(5, lv || 1));
+    const ps = els.map(e => fxPt(e, .5));
+    let cx = 0, cy = 0, r = 40;
+    ps.forEach(p => { cx += p.x; cy += p.y; });
+    cx /= ps.length; cy /= ps.length;
+    ps.forEach(p => { r = Math.max(r, Math.hypot(p.x - cx, p.y - cy)); });
+    const P = pal(attr);
+    glyph(cx, cy, r + 26, P.b, {life:1.05, spin:lv >= 5 ? 2.1 : 1.3, star:lv >= 3, double:lv >= 5, a:.85});
+    glyph(cx, cy, r * .58, P.a, {life:.9, spin:-2.4, runes:false, a:.5, delay:.08});
+    ring(cx, cy, P.b, 20, r + 40, 3, .62, {flat:.9});
+    ring(cx, cy, P.a, 12, r * .7, 2, .5, {flat:.9, delay:.08, dash:true});
+    if(lv >= 4){
+      for(let i = 0; i < 4; i++) beam(cx + rnd(-r * .7, r * .7), cy - r * .2, P.a, 6, .45, i * .06);
+    }
+    kick();
+  }
+
+  /* ---------------- 필살 피니시 ---------------- */
+  function finish(el, attr, lv){
+    lv = Math.max(1, Math.min(5, lv || 1));
+    if(!fit()) return;
+    const p = fxPt(el, .5), P = pal(attr);
+    glow({col:'rgba(255,255,255,.34)', life:.3});
+    glow({x:p.x, y:p.y, r:Math.max(W, H) * .5, col:'rgba(255,236,180,.34)', life:.5});
+    glyph(p.x, p.y, Math.min(W, H) * .34, P.b, {life:1.2, spin:1.15, double:true, star:true, a:.95});
+    for(let i = 0; i < 3; i++) beam(p.x + rnd(-60, 60), p.y, P.a, 12 - i * 2, .6, i * .07);
+    for(let i = 0; i < 3; i++){
+      ring(p.x, p.y, i === 2 ? GOLD : P.a, 16, (Math.min(W, H) * (.3 + i * .14)), 3.4 - i * .6, .62 + i * .1, {delay:i * .06, flat:.92, dash:i === 2});
+    }
+    for(let i = 0; i < 5; i++){
+      arcLine(p.x + rnd(-W * .3, W * .3), -8, p.x + rnd(-W * .16, W * .16), p.y, P.b, .4, i * .04, GOLD);
+    }
+    attrParts(attr, p.x, p.y, Math.max(4, lv), 1.5, true);
+    attrParts(attr, p.x + rnd(-70, 70), p.y + rnd(-30, 30), lv, 1, true);
+    kick();
+  }
+
+  /* ---------------- 방어/반격 방어막 ---------------- */
+  function guard(el, attr){
+    if(!fit()) return;
+    const p = fxPt(el, .5), P = pal(attr || 'light');
+    glow({x:p.x, y:p.y, r:46, col:'rgba(150,240,255,.34)', life:.42});
+    ring(p.x, p.y, '#9EECFF', 8, 54, 2.8, .5);
+    ring(p.x, p.y, P.a, 14, 40, 2, .42, {delay:.05});
+    for(let i = 0; i < 10; i++){
+      const an = i / 10 * TAU;
+      dot(p.x + Math.cos(an) * 26, p.y + Math.sin(an) * 26, '#C8F6FF',
+        {k:'mote', vx:Math.cos(an) * 60, vy:Math.sin(an) * 60, dr:.92, r:1.8, life:.44});
+    }
+    kick();
+  }
+
+  /* ---------------- 렌더링 ---------------- */
+  function drawPart(p){
+    const k = p.t / p.life;
+    if(k < 0 || k > 1) return;
+    let a = p.a0 * (1 - k);
+    if(p.tw) a *= .6 + .4 * Math.sin(p.tw + k * 20);
+    if(a <= 0) return;
+    g.globalAlpha = Math.min(1, a);
+    g.fillStyle = p.col;
+    g.strokeStyle = p.col;
+    if(p.k === 'leaf'){
+      g.save(); g.translate(p.x, p.y); g.rotate(p.rot + p.vr * p.t);
+      g.beginPath(); g.ellipse(0, 0, p.r * 2.1, p.r * .78, 0, 0, TAU); g.fill(); g.restore();
+    } else if(p.k === 'shard'){
+      g.save(); g.translate(p.x, p.y); g.rotate(p.rot + p.vr * p.t);
+      g.beginPath(); g.moveTo(0, -p.r * 2.1); g.lineTo(p.r, p.r * .9); g.lineTo(-p.r, p.r * .5);
+      g.closePath(); g.fill(); g.restore();
+    } else if(p.k === 'streak'){
+      g.save(); g.translate(p.x, p.y); g.rotate(p.rot || Math.atan2(p.vy, p.vx));
+      g.lineWidth = p.r; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(p.r * 2.4, 0); g.lineTo(-p.r * 3.2, 0); g.stroke(); g.restore();
+    } else if(p.k === 'cross'){
+      g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.lineWidth = Math.max(1.4, p.r * .12);
+      g.beginPath(); g.moveTo(-p.r, 0); g.lineTo(p.r, 0); g.moveTo(0, -p.r * .55); g.lineTo(0, p.r * .55); g.stroke();
+      g.globalAlpha *= .5; g.fillStyle = WHITE;
+      g.beginPath(); g.arc(0, 0, p.r * .18, 0, TAU); g.fill(); g.restore();
+    } else if(p.k === 'drop'){
+      g.save(); g.translate(p.x, p.y); g.rotate(Math.atan2(p.vy, p.vx) || 0);
+      g.beginPath(); g.ellipse(0, 0, p.r * 1.7, p.r * .9, 0, 0, TAU); g.fill(); g.restore();
+    } else {
+      g.beginPath();
+      g.arc(p.x, p.y, Math.max(.5, p.r * (p.k === 'ember' ? 1 - k * .55 : 1 - k * .7)), 0, TAU);
+      g.fill();
+      if(p.k === 'mote'){
+        g.globalAlpha *= .35; g.beginPath(); g.arc(p.x, p.y, p.r * 2.4 * (1 - k), 0, TAU); g.fill();
+      }
+    }
+  }
+  function drawRing(o){
+    if(o.t < 0) return;
+    const k = Math.min(1, o.t / o.life);
+    const r = o.r0 + (o.r1 - o.r0) * (1 - Math.pow(1 - k, 2));
+    g.globalAlpha = Math.max(0, (1 - k) * o.a);
+    g.strokeStyle = o.col; g.lineWidth = Math.max(.6, o.w * (1 - k * .55));
+    if(o.dash) g.setLineDash([Math.max(4, r * .2), Math.max(3, r * .14)]);
+    g.beginPath(); g.arc(o.x, o.y, r, 0, TAU); g.stroke();
+    g.setLineDash([]);
+    if(o.flat){
+      g.beginPath(); g.ellipse(o.x, o.y, r, r * o.flat, 0, 0, TAU); g.stroke();
+    }
+  }
+  function drawGlyph(o){
+    if(o.t < 0) return;
+    const k = Math.min(1, o.t / (o.life * .5));
+    const a = o.a * Math.sin(Math.min(1, o.t / o.life) * Math.PI);
+    if(a <= 0) return;
+    const R = o.r * (.62 + .38 * k);
+    g.save(); g.translate(o.x, o.y); g.globalAlpha = a;
+    g.strokeStyle = o.col; g.lineWidth = Math.max(1, o.r * .022);
+    g.shadowColor = o.col; g.shadowBlur = 7;
+    g.rotate(o.rot + o.t * o.spin);
+    g.beginPath(); g.arc(0, 0, R, 0, TAU); g.stroke();
+    for(let i = 0; i < o.ticks; i++){
+      const an = i / o.ticks * TAU;
+      g.beginPath();
+      g.moveTo(Math.cos(an) * R * .92, Math.sin(an) * R * .92);
+      g.lineTo(Math.cos(an) * R * (i % 3 === 0 ? .72 : .83), Math.sin(an) * R * (i % 3 === 0 ? .72 : .83));
+      g.stroke();
+    }
+    g.beginPath();
+    const vn = o.star ? 5 : 3, stepA = o.star ? 4 * Math.PI / 5 : TAU / 3;
+    for(let i = 0; i < vn; i++){
+      const an = -Math.PI / 2 + i * stepA;
+      const X = Math.cos(an) * R * .62, Y = Math.sin(an) * R * .62;
+      if(i) g.lineTo(X, Y); else g.moveTo(X, Y);
+    }
+    g.closePath(); g.stroke();
+    if(o.runes){
+      g.fillStyle = o.col2;
+      for(let i = 0; i < 8; i++){
+        const an = i / 8 * TAU + o.t * .7;
+        g.fillRect(Math.cos(an) * R * .84 - 1.5, Math.sin(an) * R * .84 - 1.5, 3, 3);
+      }
+    }
+    g.restore();
+    if(o.double){
+      g.save(); g.translate(o.x, o.y); g.globalAlpha = a * .8;
+      g.strokeStyle = o.col2; g.lineWidth = Math.max(1, o.r * .016);
+      g.rotate(-o.rot - o.t * o.spin * 1.4);
+      g.beginPath(); g.arc(0, 0, R * 1.2, 0, TAU); g.stroke();
+      g.setLineDash([Math.max(3, R * .09), Math.max(3, R * .08)]);
+      g.beginPath(); g.arc(0, 0, R * 1.33, 0, TAU); g.stroke();
+      g.restore();
+    }
+  }
+  function drawBeam(o){
+    if(o.t < 0) return;
+    const k = Math.min(1, o.t / o.life);
+    const a = Math.max(0, 1 - Math.abs(k - .28) * 1.5);
+    if(a <= 0) return;
+    const len = (o.y - o.y0) * Math.min(1.16, .28 + k * 1.5);
+    const gr = g.createLinearGradient(o.x - o.w, 0, o.x + o.w, 0);
+    gr.addColorStop(0, 'rgba(0,0,0,0)');
+    gr.addColorStop(.5, o.col);
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.globalAlpha = a;
+    g.fillStyle = gr;
+    g.fillRect(o.x - o.w, o.y0, o.w * 2, len);
+    g.fillStyle = 'rgba(255,255,255,.92)';
+    g.fillRect(o.x - o.w * .11, o.y0, o.w * .22, len);
+  }
+  function drawArc(o){
+    if(o.t < 0 || o.t >= o.life) return;
+    const k = o.t / o.life, a = (1 - k) * (1 - k);
+    g.globalAlpha = a;
+    for(let pass = 0; pass < 2; pass++){
+      g.strokeStyle = pass ? o.col2 : o.col;
+      g.lineWidth = pass ? 1.5 : 4.6;
+      g.beginPath();
+      for(let i = 0; i < o.pts.length; i++){
+        const p = o.pts[i], j = o.jit[i] || {x:0, y:0};
+        if(i) g.lineTo(p.x + j.x, p.y + j.y); else g.moveTo(p.x, p.y);
+      }
+      g.stroke();
+    }
+    if(parts.length < MAX_PARTS - 4 && Math.random() < .55){
+      const p = o.pts[1 + ((Math.random() * (o.pts.length - 2)) | 0)] || o.pts[0];
+      dot(p.x + rnd(-8, 8), p.y + rnd(-8, 8), o.col2, {vx:rnd(-70, 70), vy:rnd(-70, 70), dr:.9, r:1.6, life:.2});
+    }
+  }
+  function drawGlow(o){
+    if(o.t < 0 || o.t >= o.life) return;
+    const k = o.t / o.life;
+    if(o.r){
+      const R = o.r * (1 + k * .7);
+      const gr = g.createRadialGradient(o.x, o.y, 0, o.x, o.y, R);
+      gr.addColorStop(0, o.col);
+      gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.globalAlpha = 1 - k;
+      g.fillStyle = gr;
+      g.beginPath(); g.arc(o.x, o.y, R, 0, TAU); g.fill();
+    } else {
+      g.globalAlpha = (1 - k) * .9;
+      g.fillStyle = o.col;
+      g.fillRect(0, 0, W, H);
+    }
+  }
+  function drawShot(s){
+    const P = pal(s.attr), lv = s.lv, sz = 1 + lv * .2;
+    const ang = Math.atan2(s.ty - s.y0, s.tx - s.x0);
+    g.save(); g.globalAlpha = 1; g.translate(s.x, s.y); g.rotate(ang);
+    g.shadowColor = P.b; g.shadowBlur = 10 + lv * 2;
+    if(s.attr === 'fire'){
+      g.fillStyle = 'rgba(255,120,40,.5)';
+      g.beginPath(); g.ellipse(-11 * sz, 0, 12 * sz, 5 * sz, 0, 0, TAU); g.fill();
+      g.fillStyle = P.b; g.beginPath(); g.ellipse(0, 0, 12 * sz, 7 * sz, 0, 0, TAU); g.fill();
+      g.fillStyle = P.a; g.beginPath(); g.arc(4 * sz, 0, 4.6 * sz, 0, TAU); g.fill();
+      g.fillStyle = WHITE; g.beginPath(); g.arc(5.5 * sz, 0, 2 * sz, 0, TAU); g.fill();
+    } else if(s.attr === 'water'){
+      g.fillStyle = 'rgba(80,190,255,.42)';
+      g.beginPath(); g.ellipse(-10 * sz, 0, 13 * sz, 4.4 * sz, 0, 0, TAU); g.fill();
+      g.fillStyle = P.b; g.beginPath(); g.ellipse(0, 0, 9 * sz, 6.4 * sz, 0, 0, TAU); g.fill();
+      g.fillStyle = P.a; g.beginPath(); g.arc(3.4 * sz, -1 * sz, 3 * sz, 0, TAU); g.fill();
+      g.strokeStyle = P.a; g.lineWidth = 1.4;
+      g.beginPath(); g.ellipse(1 * sz, 0, 13 * sz, 7 * sz, 0, 0, TAU); g.stroke();
+    } else if(s.attr === 'grass'){
+      g.fillStyle = P.b;
+      for(let i = 0; i < 2; i++){
+        g.save(); g.rotate(s.t * 9 + i * 3.14);
+        g.beginPath(); g.ellipse(0, 0, 11 * sz, 3.4 * sz, .6, 0, TAU); g.fill();
+        g.restore();
+      }
+      g.fillStyle = P.a; g.beginPath(); g.arc(0, 0, 2.6 * sz, 0, TAU); g.fill();
+    } else if(s.attr === 'light'){
+      g.fillStyle = 'rgba(255,215,107,.45)';
+      g.beginPath(); g.moveTo(20 * sz, 0); g.lineTo(-14 * sz, 5.4 * sz); g.lineTo(-14 * sz, -5.4 * sz); g.closePath(); g.fill();
+      g.fillStyle = P.a; g.beginPath(); g.arc(4 * sz, 0, 4.2 * sz, 0, TAU); g.fill();
+      g.fillStyle = WHITE; g.beginPath(); g.arc(5 * sz, 0, 2.2 * sz, 0, TAU); g.fill();
+      g.strokeStyle = P.a; g.lineWidth = 1.2;
+      g.beginPath(); g.moveTo(18 * sz, 0); g.lineTo(-16 * sz, 0); g.stroke();
+    } else {
+      g.fillStyle = 'rgba(120,70,220,.55)';
+      g.beginPath(); g.ellipse(-8 * sz, 0, 12 * sz, 7 * sz, 0, 0, TAU); g.fill();
+      g.fillStyle = P.b; g.beginPath(); g.arc(0, 0, 7 * sz, 0, TAU); g.fill();
+      g.strokeStyle = P.a; g.lineWidth = 1.6;
+      g.beginPath(); g.arc(0, 0, 9 * sz, -1, 1.2); g.stroke();
+    }
+    g.restore();
+    if(s.attr === 'dark'){
+      g.save(); g.globalCompositeOperation = 'source-over'; g.fillStyle = 'rgba(10,4,24,.92)';
+      g.beginPath(); g.arc(s.x, s.y, 4.4 * sz, 0, TAU); g.fill(); g.restore();
+    }
+    if(lv >= 3){
+      g.globalAlpha = .55; g.strokeStyle = P.a; g.lineWidth = 1.2;
+      g.beginPath(); g.arc(s.x, s.y, (9 + lv * 2) * sz, s.t * 8, s.t * 8 + 4.4); g.stroke();
+    }
+  }
+
+  function step(dt){
+    for(let i = parts.length - 1; i >= 0; i--){
+      const p = parts[i];
+      p.t += dt;
+      if(p.t >= p.life){ parts.splice(i, 1); continue; }
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vy += p.grav * dt;
+      if(p.dr){ p.vx *= p.dr; p.vy *= p.dr; }
+    }
+    for(const arr of [rings, glyphs, beams, arcs, glows]){
+      for(let i = arr.length - 1; i >= 0; i--){
+        arr[i].t += dt;
+        if(arr[i].t >= arr[i].life) arr.splice(i, 1);
+      }
+    }
+    for(let i = shots.length - 1; i >= 0; i--){
+      const s = shots[i];
+      s.t += dt;
+      const k = Math.min(1, s.t / s.dur);
+      const e = 1 - Math.pow(1 - k, 2.1);
+      s.x = s.x0 + (s.tx - s.x0) * e;
+      s.y = s.y0 + (s.ty - s.y0) * e + Math.sin(k * Math.PI) * (s.arc || 0);
+      if(k > .05 && k < .94) trail(s);
+      if(k >= 1){ shots.splice(i, 1); arrive(s); }
+    }
+  }
+  function draw(){
+    g.clearRect(0, 0, W, H);
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    for(const o of glows) drawGlow(o);
+    for(const o of glyphs) drawGlyph(o);
+    for(const o of rings) drawRing(o);
+    for(const o of beams) drawBeam(o);
+    for(const o of arcs) drawArc(o);
+    for(const p of parts) drawPart(p);
+    for(const s of shots) drawShot(s);
+    g.restore();
+    g.globalAlpha = 1;
+  }
+  function tick(ts){
+    const dt = Math.min(.05, ((ts - last) / 1000) || .016);
+    last = ts;
+    step(dt); draw();
+    if(busy()) raf = requestAnimationFrame(tick);
+    else { on = false; g.clearRect(0, 0, W, H); }
+  }
+
+  window.addEventListener('resize', () => { if(!on) { W = 0; } });
+  return {
+    burst, strike, chainArc: arcLine, aoe, finish, guard,
+    reset(){ parts.length = 0; rings.length = 0; glyphs.length = 0; shots.length = 0;
+      arcs.length = 0; beams.length = 0; glows.length = 0; }
+  };
+})();
+
 function setTurnFlag(t){
   const el = $('#turnFlag');
   el.textContent = t; el.classList.add('on');
@@ -2605,25 +3192,37 @@ function setTurnFlag(t){
 }
 
 function popup(u, text, cls, sub){
-  if(!u.el) return;
+  if(!u.el || !arenaEl) return;
+  const p = fxPt(u.el, .30);
   const el = document.createElement('div');
   el.className = 'dmg ' + (cls || '');
+  el.style.left = p.x.toFixed(1) + 'px';
+  el.style.top = p.y.toFixed(1) + 'px';
+  el.style.zIndex = '120';
   el.innerHTML = text + (sub ? `<small>${sub}</small>` : '');
-  u.el.appendChild(el);
-  setTimeout(() => el.remove(), 1100 / speed);
+  arenaEl.appendChild(el);
+  setTimeout(() => el.remove(), 1150 / speed);
+}
+
+/* 연타 히트 수 — 2HIT! 3HIT! */
+function hitCount(u, n){
+  if(!u.el || !arenaEl) return;
+  const p = fxPt(u.el, .16);
+  const el = document.createElement('div');
+  el.className = 'dmg hitn';
+  el.style.left = p.x.toFixed(1) + 'px';
+  el.style.top = p.y.toFixed(1) + 'px';
+  el.style.zIndex = '122';
+  el.textContent = n + ' HIT!';
+  arenaEl.appendChild(el);
+  setTimeout(() => el.remove(), 800 / speed);
 }
 
 function hitFX(src, tgt, hit, ult){
   if(!tgt.el) return;
-  const fx = document.createElement('div');
-  fx.className = 'hitfx' + (ult ? ' ult' : '');
-  fx.style.setProperty('--c', ATTR[src.h.attr].color);
-  fx.style.setProperty('--bsp', String(speed || 1));
-  const r1 = (Math.random() * 150 - 75).toFixed(0), r2 = (Math.random() * 150 - 75).toFixed(0);
-  fx.innerHTML = '<i class="burst"></i><i class="ring"></i><i class="ring2"></i>'
-    + '<i class="slash" style="--r:' + r1 + 'deg"></i><i class="slash s2" style="--r:' + r2 + 'deg"></i>';
-  tgt.el.appendChild(fx);
-  setTimeout(() => fx.remove(), (ult ? 900 : 700) / speed);
+  const lv = Math.min(5, starOf(src) + (ult ? 1 : 0));
+  const p = fxPt(tgt.el, .5);
+  VFX.burst(src.h.attr, p.x, p.y, {level: lv, crit: hit && hit.crit, power: ult ? 1.3 : 1});
   tgt.el.classList.remove('hurt'); void tgt.el.offsetWidth; tgt.el.classList.add('hurt');
   setTimeout(() => { if(tgt.el) tgt.el.classList.remove('hurt'); }, 420 / speed);
 }
@@ -2665,12 +3264,18 @@ function auraFX(u){
 }
 
 function callout(u, text){
-  if(!u.el) return;
+  if(!u.el || !arenaEl) return;
+  const p = fxPt(u.el, .02);
   const el = document.createElement('div');
   el.className = 'u-call';
   el.textContent = text;
-  u.el.appendChild(el);
-  setTimeout(() => el.remove(), 1000 / speed);
+  el.style.left = p.x.toFixed(1) + 'px';
+  el.style.top = (p.y - 4).toFixed(1) + 'px';
+  el.style.bottom = 'auto';
+  el.style.transform = 'translate(-50%,-100%)';
+  el.style.zIndex = '121';
+  arenaEl.appendChild(el);
+  setTimeout(() => el.remove(), 1050 / speed);
 }
 
 /* ---------------- combat math ---------------- */
@@ -2714,15 +3319,22 @@ function heal(u, amount){
   return Math.round(u.hp - before);
 }
 
-function impact(src, tgt, hit, note, ult, noCounter){
+function impact(src, tgt, hit, note, ult, noCounter, style){
   if(!tgt || !tgt.el) return;
   const wasAlive = tgt.alive;
   damage(tgt, hit.d);
   src.dealt += hit.d;
   if(B) B.stats.dmg[src.side] += hit.d;
-  hitFX(src, tgt, hit, ult);
-  const cls = hit.crit ? 'crit' : (hit.tag === '약점!' ? 'weak' : '');
-  const sub = [hit.crit ? 'CRITICAL' : '', hit.tag, (note && note !== hit.tag) ? note : ''].filter(Boolean).join(' · ');
+  const attr = src.h.attr;
+  const lv = Math.min(5, starOf(src) + (ult ? 1 : 0));
+  /* 속성별 투사체 → 도달하는 순간 파열 (승급 단계가 높을수록 크고 화려하게) */
+  VFX.strike(src.el, tgt.el, attr, {level: lv, crit: hit.crit, power: ult ? 1.35 : 1,
+    dur: style === 'multihit' ? 92 : style === 'aoe' ? 118 : style === 'chain' ? 108 : 140});
+  const am = hit.attrMul || 1;
+  const cls = hit.crit ? 'crit' : (am > 1 ? 'weak' : (am < 1 ? 'resist' : ''));
+  const amTx = am > 1 ? '×' + am.toFixed(1) : (am < 1 ? '×' + am.toFixed(1) : '');
+  const sub = [hit.crit ? 'CRITICAL' : '', hit.tag ? (hit.tag + ' ' + amTx).trim() : '',
+    (note && note !== hit.tag && note !== '반격') ? note : ''].filter(Boolean).join(' · ');
   popup(tgt, '−' + hit.d.toLocaleString(), cls, sub);
   if(hit.crit && tgt.alive) callout(tgt, 'MISS?');
   /* 패시브 · 처치 시 게이지 회복 */
@@ -2732,9 +3344,10 @@ function impact(src, tgt, hit, note, ult, noCounter){
     if(src.side === 'mine') updateCaps();
   }
   if(ult){
-    quake(480);
+    quake(500);
     const t = tgt;
     setTimeout(() => ultStrike(t), 0);
+    setTimeout(() => { if(B && !B.over) VFX.finish(t.el, attr, Math.min(5, starOf(src) + 1)); }, 100 / speed);
   }
   /* 확률 반격 — 맞은 쪽이 살아 있으면 공격자에게 즉시 반격 */
   if(!noCounter && tgt.alive && src.alive) maybeCounter(tgt, src);
@@ -2748,8 +3361,9 @@ function maybeCounter(u, src){
   if(ch <= 0 || Math.random() >= ch) return false;
   const hit = rollHit(u, src, .55, 0);
   hit.tag = '반격';
-  callout(u, '⚡ 반격!');
-  impact(u, src, hit, '반격', false, true);
+  VFX.guard(u, u.h.attr);
+  popup(u, 'COUNTER!', 'counter', '반격');
+  impact(u, src, hit, '반격', false, true, 'counter');
   if(B) B.stats.counter = (B.stats.counter || 0) + 1;
   setLog(`⚡ <b>${u.h.name}</b> 반격! → ${src.h.name} <b>${hit.d.toLocaleString()}</b>`);
   return true;
@@ -2927,19 +3541,23 @@ function applySkill(u, s, isUlt){
     const t = first;
     if(t){
       const hit = rollHit(u, t, dmgMult(s.mult), (s.ignoreDef || 0));
-      impact(u, t, hit, isUlt ? '필살' : '스킬 폭딜', isUlt);
+      impact(u, t, hit, isUlt ? '필살' : '스킬 폭딜', isUlt, false, 'burst');
       if(s.debuff) for(const k in s.debuff) addBuff(t, k, s.debuff[k], s.turns || 2);
       setLog(`<b>${u.h.name}</b> <b>${s.name}</b> → ${t.h.name} <b>${hit.d.toLocaleString()}</b>`);
     }
   } else if(s.kind === 'chain' || s.kind === 'chainAll'){
     const ts = s.kind === 'chainAll' ? foes.slice() : foes.slice(0, 3);
     const cb = u.pv === 'chain' ? .20 : 0;   /* 패시브 · 연격의 달인 — 연쇄 시 치명타 +20% */
+    const st = starOf(u);
     ts.forEach((t, i) => {
       setTimeout(() => {
         if(!B || B.over || !t.alive) return;
+        const prev = i === 0 ? u : ts[i - 1];
+        if(prev && prev.el) VFX.chainArc(fxPt(prev.el, .5).x, fxPt(prev.el, .5).y, fxPt(t.el, .5).x, fxPt(t.el, .5).y,
+          ATTR[u.h.attr].color, (0.3 + st * .03) / speed, 0, '#FFFFFF');
         const m = (i === 0 ? s.mult : s.mult * (s.chain || .6));
         const hit = rollHit(u, t, dmgMult(m), 0, cb);
-        impact(u, t, hit, i === 0 ? (isUlt ? '필살 연쇄' : '스킬 연쇄') : '연쇄 확산', isUlt && i === 0);
+        impact(u, t, hit, i === 0 ? (isUlt ? '필살 연쇄' : '스킬 연쇄') : '연쇄 확산', isUlt && i === 0, false, 'chain');
       }, i * 110 / speed);
     });
     setLog(`<b>${u.h.name}</b> <b>${s.name}</b> — ${ts.length}명 순서대로 연쇄 타격`);
@@ -2953,29 +3571,34 @@ function applySkill(u, s, isUlt){
         setTimeout(() => {
           if(!B || B.over || !t.alive) return;
           const hit = rollHit(u, t, dmgMult(s.mult), 0, cb);
-          impact(u, t, hit, `${i + 1}연타`, isUlt && i === 0);
-        }, i * 130 / speed);
+          impact(u, t, hit, `${i + 1}연타`, isUlt && i === 0, false, 'multihit');
+          hitCount(t, i + 1);
+          quake(i === hits - 1 ? 240 : 150);
+        }, i * 165 / speed);
       }
       setLog(`<b>${u.h.name}</b> <b>${s.name}</b> — ${t.h.name}에게 ${hits}연타`);
     }
   } else if(s.kind === 'aoe'){
     /* 광역 — 생존한 적 전체를 한 번에 동시 타격 */
     const ts = foes.slice();
+    VFX.aoe(ts.map(t => t.el), u.h.attr, starOf(u) + (isUlt ? 1 : 0));
     ts.forEach(t => {
       const hit = rollHit(u, t, dmgMult(s.mult), 0);
-      impact(u, t, hit, isUlt ? '광역 필살' : '광역', isUlt);
+      impact(u, t, hit, isUlt ? '광역 필살' : '광역', isUlt, false, 'aoe');
     });
     setLog(`<b>${u.h.name}</b> <b>${s.name}</b> — 적 전체 ${ts.length}명 동시 광역 타격`);
   } else if(s.kind === 'counter'){
     friends.forEach(t => {
       addBuff(t, 'counter', s.counter || .55, s.turns || 2);
       if(s.team && s.team.atk) addBuff(t, 'atk', s.team.atk, s.turns || 2);
+      VFX.guard(t, t.h.attr);
       updateUnit(t);
     });
+    popup(u, 'COUNTER!', 'counter', '반격 태세');
     const t = first;
     if(t){
       const hit = rollHit(u, t, dmgMult(s.mult), 0);
-      impact(u, t, hit, '반격 태세');
+      impact(u, t, hit, '반격 태세', false, false, 'counter');
     }
     setLog(`<b>${u.h.name}</b> <b>${s.name}</b> — 아군 반격 확률 +${Math.round((s.counter || .55) * 100)}% (${s.turns || 2}턴)`);
   } else if(s.kind === 'weaken'){
@@ -2983,7 +3606,7 @@ function applySkill(u, s, isUlt){
     ts.forEach(t => {
       for(const k in s.debuff) addBuff(t, k, s.debuff[k], s.turns || 2);
       const hit = rollHit(u, t, dmgMult(s.mult), 0);
-      impact(u, t, hit, isUlt ? '필살 약화' : '약화', isUlt && t === first);
+      impact(u, t, hit, isUlt ? '필살 약화' : '약화', isUlt && t === first, false, 'burst');
     });
     setLog(`<b>${u.h.name}</b> <b>${s.name}</b> — 적 ${s.all ? '전체' : '1명'} 약화 ${s.turns || 2}턴`);
   } else if(s.kind === 'guard'){
@@ -2992,12 +3615,13 @@ function applySkill(u, s, isUlt){
       t.shieldTurns = 2;
       addBuff(t, 'reduce', s.reduce, s.turns || 1);
       addBuff(t, 'counter', .3, s.turns || 1);   /* 수호 태세 — 반격 확률 +30% */
+      VFX.guard(t, t.h.attr);
       updateUnit(t);
     });
     const t = first;
     if(t){
       const hit = rollHit(u, t, dmgMult(s.mult), 0);
-      impact(u, t, hit, '방어진');
+      impact(u, t, hit, '방어진', false, false, 'burst');
     }
     setLog(`<b>${u.h.name}</b> <b>${s.name}</b> — 아군 보호막 ${Math.round(s.shield * 100)}%`);
   } else if(s.kind === 'heal' || s.kind === 'healAll'){
@@ -3006,12 +3630,13 @@ function applySkill(u, s, isUlt){
       const amt = Math.round(t.st.maxHp * (s.heal + (u.st.heal || 0)) + u.st.atk * (s.mult || 0));
       const got = heal(t, amt);
       if(s.regen) addBuff(t, 'regen', s.regen, s.turns || 2);
+      VFX.guard(t, 'light');
       if(got > 0) popup(t, '+' + got.toLocaleString(), 'heal', '회복');
     });
     const t = first;
     if(t && s.mult){
       const hit = rollHit(u, t, dmgMult(s.mult * .5), 0);
-      impact(u, t, hit, '성수');
+      impact(u, t, hit, '성수', false, false, 'burst');
     }
     setLog(`<b>${u.h.name}</b> <b>${s.name}</b> — 아군 회복`);
   } else if(s.kind === 'buff'){
@@ -3022,12 +3647,13 @@ function applySkill(u, s, isUlt){
         const got = heal(t, Math.round(t.st.maxHp * s.healAll));
         if(got > 0) popup(t, '+' + got, 'heal', '');
       }
+      VFX.guard(t, t.h.attr);
       updateUnit(t);
     });
     const t = first;
     if(t){
       const hit = rollHit(u, t, dmgMult(s.mult), 0);
-      impact(u, t, hit, '버프');
+      impact(u, t, hit, '버프', false, false, 'burst');
     }
     setLog(`<b>${u.h.name}</b> <b>${s.name}</b> — 아군 강화${s.team && s.team.atk ? ' 공격력 +' + Math.round(s.team.atk * 100) + '%' : ''}`);
   }
@@ -3110,7 +3736,7 @@ async function attackTurn(u, kind){
   await dashHit(u, target, () => {
     if(!B || B.over) return;
     const hit = rollHit(u, target, mult, 0);
-    impact(u, target, hit, note);
+    impact(u, target, hit, note, false, false, 'basic');
     if(mySeq) setLog(`<b>${u.h.name}</b> ${note} → ${target.h.name}${dis ? ' <span style="color:#8E7C9E">(상성 불리)</span>' : ''}`);
     else setLog(`적 <s style="color:#C08AB8">${u.h.name}</s> 반격 → ${target.h.name}`);
   });
@@ -3363,6 +3989,7 @@ async function runLoop(myId){
 
 function buildBattle(){
   refreshHeroes();
+  if(window.VFX) VFX.reset();
   const myCalc = teamCalc(deck);
   B = {
     seq: ++bid, mode: BATTLE_MODE, wave: 1, maxWave: BATTLE_MODE === 'pvp' ? 1 : MAX_WAVE,
