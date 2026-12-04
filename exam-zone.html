@@ -1524,6 +1524,8 @@ create policy gns_state_rw on public.gns_state
       <div class="cam-toggles">
         <button class="cam-tog on" type="button" id="asToggle" aria-pressed="true">🤖 자동 스캔 <b id="asToggleTxt">ON</b></button>
         <button class="cam-tog on" type="button" id="camMirrorBtn" aria-pressed="true">↔ 좌우 반전 <b id="camMirrorTxt">ON</b></button>
+        <button class="cam-tog" type="button" id="camFlipVBtn" aria-pressed="false">↕ 상하 반전 <b id="camFlipVTxt">OFF</b></button>
+        <button class="cam-tog" type="button" id="camRot180Btn" aria-pressed="false">🔄 180° 회전 <b id="camRot180Txt">OFF</b></button>
         <button class="cam-tog" type="button" id="camFlip">🔄 전/후면 전환</button>
         <button class="cam-tog" type="button" id="camSrcUsb" aria-pressed="false" hidden>🔌 USB 웹캠</button>
         <button class="cam-tog" type="button" id="camSrcPhone" aria-pressed="true" hidden>📱 내장 카메라</button>
@@ -1534,7 +1536,7 @@ create policy gns_state_rw on public.gns_state
         <button class="btn btn-ghost" type="button" data-close="cam">취소</button>
       </div>
       <input type="file" id="camGallery" accept="image/*" multiple hidden>
-      <p class="cam-hint">태블릿에 <b>GNS 웹캠 브릿지</b> 앱을 깔고 켜 두면, USB 웹캠 화면으로 <b>자동으로</b> 시작합니다(🔌 USB 웹캠). 앱이 없으면 내장 카메라(📱)로 열립니다. <b>처음 한 번은 크롬이 ‘로컬 네트워크 기기’ 접근을 물으면 [허용]</b>을 눌러 주세요(주소창 자물쇠/ⓘ → 로컬 네트워크에서 바꿀 수 있습니다). PC·노트북에서는 <b>USB Camera</b>처럼 목록에 나타나며, 크롬 주소창 오른쪽 카메라 아이콘에서 권한을 허용해 주세요. · 사진은 글자가 바로 읽히도록 좌우 반전 없이 저장됩니다.</p>
+      <p class="cam-hint">태블릿에 <b>GNS 웹캠 브릿지</b> 앱을 깔고 켜 두면, USB 웹캠 화면으로 <b>자동으로</b> 시작합니다(🔌 USB 웹캠). 앱이 없으면 내장 카메라(📱)로 열립니다. <b>처음 한 번은 크롬이 ‘로컬 네트워크 기기’ 접근을 물으면 [허용]</b>을 눌러 주세요(주소창 자물쇠/ⓘ → 로컬 네트워크에서 바꿀 수 있습니다). PC·노트북에서는 <b>USB Camera</b>처럼 목록에 나타나며, 크롬 주소창 오른쪽 카메라 아이콘에서 권한을 허용해 주세요. · 사진은 글자가 바로 읽히도록 좌우 반전 없이 저장됩니다. 태블릿에 <b>클립 거울</b>을 끼우거나 <b>거꾸로·숙여</b> 거치했다면 <b>↕ 상하 반전</b>·<b>🔄 180° 회전</b>을 켜세요 — 미리보기와 저장 사진이 함께 바로잡힙니다.</p>
     </div>
   </div>
 </div>
@@ -2302,6 +2304,8 @@ create policy gns_state_rw on public.gns_state
      · 가이드(A4) 안에 시험지가 들어오면 밝기·글씨 대비·선명도·흔들림을 보고 알아서 찍는다
      ========================================================= */
   const CAM_MIRROR_KEY = "gns-exam-cam-mirror";
+  const CAM_FLIPV_KEY = "gns-exam-cam-flipv";
+  const CAM_ROT180_KEY = "gns-exam-cam-rot180";
   const CAM_FACING_KEY = "gns-exam-cam-facing";
   const CAM_AUTO_KEY = "gns-exam-cam-auto";
   const CAM_A4 = 210 / 297;
@@ -2312,6 +2316,9 @@ create policy gns_state_rw on public.gns_state
   let camStream = null, camStation = 1, camSlot = 1, camList = [], camBusy = false;
   let camFacing = camLS(CAM_FACING_KEY, "user") === "environment" ? "environment" : "user";
   let camMirror = camLS(CAM_MIRROR_KEY, "1") !== "0";
+  /* 거울(반사경)용 상하 반전 · 태블릿을 거꾸로 거치했을 때의 180° 회전 — 둘 다 기본 OFF, 설정 기억 */
+  let camFlipV = camLS(CAM_FLIPV_KEY, "0") === "1";
+  let camRot180 = camLS(CAM_ROT180_KEY, "0") === "1";
   let camAuto = camLS(CAM_AUTO_KEY, "1") !== "0";
 
   const camSheet = $("#camSheet"), camVideo = $("#camVideo"), camMsg = $("#camMsg"), camDevice = $("#camDevice");
@@ -2319,6 +2326,8 @@ create policy gns_state_rw on public.gns_state
   const camTop = $("#camTop"), camStatusEl = $("#asStatus");
   const asToggle = $("#asToggle"), asToggleTxt = $("#asToggleTxt");
   const camMirrorBtn = $("#camMirrorBtn"), camMirrorTxt = $("#camMirrorTxt");
+  const camFlipVBtn = $("#camFlipVBtn"), camFlipVTxt = $("#camFlipVTxt");
+  const camRot180Btn = $("#camRot180Btn"), camRot180Txt = $("#camRot180Txt");
   const camFlip = $("#camFlip"), camGallery = $("#camGallery"), camGalleryBtn = $("#camGalleryBtn");
   const camTitle = $("#camTitle"), camSub = $("#camSub");
 
@@ -2602,19 +2611,50 @@ create policy gns_state_rw on public.gns_state
     const L = CAM_LAY;
     let x = (L.gx - L.ox) / L.s, y = (L.gy - L.oy) / L.s;
     let w = L.gW / L.s, h = L.gH / L.s;
+    /* 화면을 뒤집거나 돌려 보여주면, 가이드가 덮는 원본 영역도 같이 뒤집힌다 (자동 스캔 판정용) */
+    if (camFlipV) y = vh - (y + h);
+    if (camRot180) { x = vw - (x + w); y = vh - (y + h); }
     x = Math.max(0, Math.min(vw - 1, x)); y = Math.max(0, Math.min(vh - 1, y));
     w = Math.max(8, Math.min(vw - x, w)); h = Math.max(8, Math.min(vh - y, h));
     return { x: x, y: y, w: w, h: h };
   }
-  function applyMirror() {
-    if (camStage) camStage.classList.toggle("mirror", !!camMirror && !camBridge && camFacing === "user");
-    if (camMirrorBtn) {
-      camMirrorBtn.classList.toggle("on", !!camMirror);
-      camMirrorBtn.setAttribute("aria-pressed", camMirror ? "true" : "false");
+  /* 미리보기 변환 — 좌우 반전은 전면 카메라에서만, 상하·180°는 거울·거꾸로 거치 보정용.
+     회전은 0°/180°뿐이라 scale(±1,±1) 하나로 모두 표현된다 (rotate(180)=scale(-1,-1)). */
+  function camViewTf() {
+    let sx = (camMirror && !camBridge && camFacing === "user") ? -1 : 1;
+    let sy = 1;
+    if (camFlipV) sy = -sy;
+    if (camRot180) { sx = -sx; sy = -sy; }
+    return { sx: sx, sy: sy };
+  }
+  /* 저장(JPEG) 변환 — 좌우 반전은 저장본에 넣지 않는다(글자가 뒤집히지 않게).
+     상하·180°는 실제로 카메라가 뒤집혀 들어온 것이라 저장본도 함께 바로잡아야 AI가 글자를 읽는다. */
+  function camSaveTf() {
+    let sx = 1, sy = 1;
+    if (camFlipV) sy = -sy;
+    if (camRot180) { sx = -sx; sy = -sy; }
+    return { sx: sx, sy: sy };
+  }
+  function paintTog(btn, txt, on) {
+    if (btn) {
+      btn.classList.toggle("on", !!on);
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
     }
-    if (camMirrorTxt) camMirrorTxt.textContent = camMirror ? "ON" : "OFF";
+    if (txt) txt.textContent = on ? "ON" : "OFF";
+  }
+  function applyMirror() {
+    const tf = camViewTf();
+    const css = (tf.sx === 1 && tf.sy === 1) ? "" : "scale(" + tf.sx + "," + tf.sy + ")";
+    if (camStage) camStage.classList.toggle("mirror", !!camMirror && !camBridge && camFacing === "user");
+    if (camVideo) camVideo.style.transform = css;
+    if (camCanvas) camCanvas.style.transform = css;
+    paintTog(camMirrorBtn, camMirrorTxt, camMirror);
+    paintTog(camFlipVBtn, camFlipVTxt, camFlipV);
+    paintTog(camRot180Btn, camRot180Txt, camRot180);
   }
   function setMirror(on) { camMirror = !!on; camLSset(CAM_MIRROR_KEY, camMirror ? "1" : "0"); applyMirror(); }
+  function setFlipV(on) { camFlipV = !!on; camLSset(CAM_FLIPV_KEY, camFlipV ? "1" : "0"); applyMirror(); }
+  function setRot180(on) { camRot180 = !!on; camLSset(CAM_ROT180_KEY, camRot180 ? "1" : "0"); applyMirror(); }
   function setAuto(on) {
     camAuto = !!on;
     camLSset(CAM_AUTO_KEY, camAuto ? "1" : "0");
@@ -2788,18 +2828,28 @@ create policy gns_state_rw on public.gns_state
     }
     schedule(180);
   }
-  function capture(auto) {
+  function capture(auto, srcIn, wIn, hIn) {
     if (camBusy) return;
-    const src = camSrc();
-    const w = camSrcW(), h = camSrcH();
+    const src = srcIn || camSrc();
+    const w = wIn || camSrcW(), h = hIn || camSrcH();
     if (!src || !w || !h) { camStatus("아직 화면이 준비되지 않았습니다. 잠시 후 다시 눌러 주세요."); return; }
     const sc = Math.min(1, 1700 / Math.max(w, h));
     const cv = document.createElement("canvas");
     cv.width = Math.round(w * sc); cv.height = Math.round(h * sc);
     const cx = cv.getContext("2d");
     if (!cx) { camStatus("화면을 저장할 수 없습니다. 사진 올리기를 이용해 주세요."); return; }
-    /* 미리보기가 거울 반전이어도 저장 사진은 글자가 바로 읽히도록 반전 없이 굽는다 */
-    cx.drawImage(src, 0, 0, cv.width, cv.height);
+    /* 미리보기가 거울 반전이어도 저장 사진은 글자가 바로 읽히도록 반전 없이 굽는다.
+       대신 ↕ 상하 반전 / 🔄 180° 회전은 실제로 뒤집혀 들어온 화면이라 저장본도 함께 바로잡는다. */
+    const tf = camSaveTf();
+    if (tf.sx === 1 && tf.sy === 1) {
+      cx.drawImage(src, 0, 0, cv.width, cv.height);
+    } else {
+      cx.save();
+      cx.translate(cv.width / 2, cv.height / 2);
+      cx.scale(tf.sx, tf.sy);
+      cx.drawImage(src, -cv.width / 2, -cv.height / 2, cv.width, cv.height);
+      cx.restore();
+    }
     const dataUrl = cv.toDataURL("image/jpeg", 0.92);
     const k = camStation, slot = camSlot;
     camBusy = true;
@@ -2843,6 +2893,14 @@ create policy gns_state_rw on public.gns_state
   if (camMirrorBtn) camMirrorBtn.addEventListener("click", () => {
     setMirror(!camMirror);
     toast(camMirror ? "거울처럼 좌우를 뒤집어 보여줍니다 (저장 사진은 그대로)" : "좌우 반전을 껐어요");
+  });
+  if (camFlipVBtn) camFlipVBtn.addEventListener("click", () => {
+    setFlipV(!camFlipV);
+    toast(camFlipV ? "상하를 뒤집어 보여주고, 저장 사진도 바로잡아요 (클립 거울용)" : "상하 반전을 껐어요");
+  });
+  if (camRot180Btn) camRot180Btn.addEventListener("click", () => {
+    setRot180(!camRot180);
+    toast(camRot180 ? "180° 돌려 보여주고, 저장 사진도 바로잡아요 (거꾸로 거치용)" : "180° 회전을 껐어요");
   });
   if (camFlip) camFlip.addEventListener("click", flipCam);
   if (camSrcUsb) camSrcUsb.addEventListener("click", async () => {
@@ -4673,8 +4731,11 @@ create policy gns_state_rw on public.gns_state
       open: openCamera,
       close: closeCamera,
       shoot: capture,
+      shootFrom: (src, auto) => capture(auto, src, src && src.width, src && src.height),
       setAuto: setAuto,
       setMirror: setMirror,
+      setFlipV: setFlipV,
+      setRot180: setRot180,
       flip: flipCam,
       layout: () => { layoutGuide(); return CAM_LAY; },
       arm: asArm,
@@ -4687,6 +4748,7 @@ create policy gns_state_rw on public.gns_state
       state: () => ({
         open: !!(camSheet && camSheet.classList.contains("show")),
         slot: camSlot, station: camStation, facing: camFacing, auto: camAuto, mirror: camMirror,
+        flipV: camFlipV, rot180: camRot180, view: camViewTf(), save: camSaveTf(),
         scan: AS.state, stable: AS.stable, frames: AS.frames, needReset: AS.needReset, resetSeen: AS.resetSeen,
         paint: AS.paint, video: !!(camVideo && camVideo.videoWidth),
         bridge: camBridge, bridgeOk: camBridgeOk, bridgeProbe: camBridgeProbe,
