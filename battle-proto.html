@@ -2917,18 +2917,17 @@ const VFX = (function(){
     lv = Math.max(1, Math.min(5, lv || 1));
     if(!fit()) return;
     const p = fxPt(el, .5), P = pal(attr);
-    glow({col:'rgba(255,255,255,.34)', life:.3});
-    glow({x:p.x, y:p.y, r:Math.max(W, H) * .5, col:'rgba(255,236,180,.34)', life:.5});
-    glyph(p.x, p.y, Math.min(W, H) * .34, P.b, {life:1.2, spin:1.15, double:true, star:true, a:.95});
-    for(let i = 0; i < 3; i++) beam(p.x + rnd(-60, 60), p.y, P.a, 12 - i * 2, .6, i * .07);
+    glow({col:'rgba(255,246,220,.12)', life:.22});
+    glow({x:p.x, y:p.y, r:Math.max(W, H) * .34, col:'rgba(255,236,180,.2)', life:.42});
+    glyph(p.x, p.y, Math.min(W, H) * .3, P.b, {life:1, spin:1.15, double:true, star:true, a:.85});
+    for(let i = 0; i < 2; i++) beam(p.x + rnd(-50, 50), p.y, P.a, 9 - i * 2, .5, i * .07);
+    for(let i = 0; i < 2; i++){
+      ring(p.x, p.y, i ? GOLD : P.a, 16, (Math.min(W, H) * (.26 + i * .12)), 3 - i * .6, .6, {delay:i * .06, flat:.92, dash:!!i});
+    }
     for(let i = 0; i < 3; i++){
-      ring(p.x, p.y, i === 2 ? GOLD : P.a, 16, (Math.min(W, H) * (.3 + i * .14)), 3.4 - i * .6, .62 + i * .1, {delay:i * .06, flat:.92, dash:i === 2});
+      arcLine(p.x + rnd(-W * .28, W * .28), -8, p.x + rnd(-W * .14, W * .14), p.y, P.b, .34, i * .05, GOLD);
     }
-    for(let i = 0; i < 5; i++){
-      arcLine(p.x + rnd(-W * .3, W * .3), -8, p.x + rnd(-W * .16, W * .16), p.y, P.b, .4, i * .04, GOLD);
-    }
-    attrParts(attr, p.x, p.y, Math.max(4, lv), 1.5, true);
-    attrParts(attr, p.x + rnd(-70, 70), p.y + rnd(-30, 30), lv, 1, true);
+    attrParts(attr, p.x, p.y, lv, 1.1, true);
     kick();
   }
 
@@ -3363,9 +3362,7 @@ function impact(src, tgt, hit, note, ult, noCounter, style){
   }
   if(ult){
     quake(500);
-    const t = tgt;
-    setTimeout(() => ultStrike(t), 0);
-    setTimeout(() => { if(B && !B.over) VFX.finish(t.el, attr, Math.min(5, starOf(src) + 1)); }, 100 / speed);
+    setTimeout(() => { if(B && !B.over) VFX.finish(tgt.el, attr, Math.min(5, starOf(src) + 1)); }, 100 / speed);
   }
   /* 확률 반격 — 맞은 쪽이 살아 있으면 공격자에게 즉시 반격 */
   if(!noCounter && tgt.alive && src.alive) maybeCounter(tgt, src);
