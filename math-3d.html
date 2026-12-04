@@ -7239,7 +7239,7 @@ const GNS = (function () {
       else if (isPre) col.lerp(new THREE.Color(0x2BE8D0), 0.34);
       if (state.selected === u.id || state.hover === u.id) col.lerp(whiteC(), 0.18);
       var dimF = dim ? 0.50 : cityFactor(CITY[u.city]);
-      if (outside) dimF = 0.88;
+      if (outside) dimF = 0.93;
       if (dimF > 0) col.lerp(fogC, dimF);
       /* 연결 보기 — 고른 단원은 황금, 선수는 시안, 후속은 에메랄드로 또렷하게 */
       if (fRole) col.copy(new THREE.Color(FOCUS_COLORS[fRole])).lerp(whiteC(), fRole === 'sel' ? 0.10 : 0.04);
@@ -7350,7 +7350,7 @@ const GNS = (function () {
       /* 섬 테두리 색 · 밝기 */
       var focusOn = !!state.linkFocus && !!state.focusSet;
       var inFocus = focusOn && !!(state.focusCities && state.focusCities[id]);
-      var dimF = Math.max(cityFactor(c), focusOn ? (inFocus ? 0.42 : 0.86) : 0);
+      var dimF = Math.max(cityFactor(c), focusOn ? (inFocus ? 0.55 : 0.90) : 0);
       var rimC = new THREE.Color(c.active || viewMode === 'region' ? (state.hoverCity === id ? 0xFFFFFF : TH.rim) : TH.rim);
       if (dimF > 0) rimC.lerp(new THREE.Color(TH.fog), dimF);
       c.mats.rim.color.copy(rimC);
@@ -7366,9 +7366,9 @@ const GNS = (function () {
       c.mats.side.color.copy(sideC);
 
       /* 연결 보기 — 배경 빌딩 숲과 회로 링은 가라앉혀 빛기둥만 남긴다 */
-      if (c.fillMesh) c.fillMesh.material.opacity = focusOn ? (inFocus ? 0.24 : 0.05) : 0.92;
-      if (c.fillEdgeMat) c.fillEdgeMat.opacity = focusOn ? (inFocus ? 0.12 : 0.035) : 0.52;
-      if (c.mats.holoRing) c.mats.holoRing.opacity = focusOn ? (inFocus ? 0.07 : 0.025) : 0.20;
+      if (c.fillMesh) c.fillMesh.material.opacity = focusOn ? (inFocus ? 0.14 : 0.04) : 0.92;
+      if (c.fillEdgeMat) c.fillEdgeMat.opacity = focusOn ? (inFocus ? 0.07 : 0.03) : 0.52;
+      if (c.mats.holoRing) c.mats.holoRing.opacity = focusOn ? (inFocus ? 0.05 : 0.02) : 0.20;
     });
   }
 
@@ -7774,10 +7774,10 @@ const GNS = (function () {
 
       /* 수직 빛기둥 — 위로 갈수록 넓게 퍼지는 반투명 광주 */
       var beamMat = new THREE.MeshBasicMaterial({
-        color: col, transparent: true, opacity: role === 'sel' ? 0.28 : 0.20,
+        color: col, transparent: true, opacity: role === 'sel' ? 0.38 : 0.28,
         blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false
       });
-      var beam = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 0.50, h, 18, 1, true), beamMat);
+      var beam = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 0.80, h, 20, 1, true), beamMat);
       beam.position.set(spot.x, spot.base + h / 2, spot.z);
       FOCUS.root.add(beam);
 
@@ -7786,7 +7786,7 @@ const GNS = (function () {
         color: col, transparent: true, opacity: 0.88,
         blending: THREE.AdditiveBlending, depthWrite: false, fog: false
       });
-      var core = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.30, h, 10, 1, true), coreMat);
+      var core = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.40, h, 12, 1, true), coreMat);
       core.position.copy(beam.position);
       FOCUS.root.add(core);
 
@@ -7795,7 +7795,7 @@ const GNS = (function () {
         map: GLOW, color: col, transparent: true, opacity: 0.92,
         blending: THREE.AdditiveBlending, depthWrite: false, fog: false
       }));
-      glow.scale.setScalar(role === 'sel' ? 13 : 9.5);
+      glow.scale.setScalar(role === 'sel' ? 16 : 12);
       glow.position.set(spot.x, spot.base + 0.8, spot.z);
       FOCUS.root.add(glow);
 
@@ -7846,16 +7846,16 @@ const GNS = (function () {
       var out = new THREE.Vector3(mid.x, 0, mid.z);
       if (out.lengthSq() < 1e-4) out.set(1, 0, 0);
       out.normalize();
-      var ctrl = mid.clone().addScaledVector(out, d * 0.30);
-      ctrl.y = Math.max(A.y, B.y) + Math.max(3.4, d * 0.16);
+      var ctrl = mid.clone().addScaledVector(out, d * 0.52);
+      ctrl.y = Math.max(A.y, B.y) + Math.max(4.2, d * 0.22);
       var curve = new THREE.QuadraticBezierCurve3(A, ctrl, B);
       var col = new THREE.Color(FOCUS_COLORS[o.role]);
 
-      var tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, 0.72, 10, false),
+      var tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, 0.88, 12, false),
         new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.95,
           blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
       FOCUS.root.add(tube);
-      var halo = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, 1.85, 10, false),
+      var halo = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, 2.2, 12, false),
         new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.12,
           blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
       FOCUS.root.add(halo);
@@ -10860,7 +10860,7 @@ const GNS = (function () {
     if (FOCUS.root.visible) {
       for (var fi2 = 0; fi2 < FOCUS.items.length; fi2++) {
         var fit = FOCUS.items[fi2];
-        fit.beamMat.opacity = (fit.role === 'sel' ? 0.30 : 0.20) + 0.05 * Math.sin(now * 0.0022 + fit.ph);
+        fit.beamMat.opacity = (fit.role === 'sel' ? 0.38 : 0.28) + 0.06 * Math.sin(now * 0.0022 + fit.ph);
         fit.coreMat.opacity = 0.74 + 0.20 * Math.sin(now * 0.0030 + fit.ph * 1.3);
         fit.capGlow.material.opacity = 0.62 + 0.28 * Math.sin(now * 0.0034 + fit.ph);
         for (var ri2 = 0; ri2 < fit.rings.length; ri2++) {
