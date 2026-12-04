@@ -743,7 +743,7 @@ body.solo .partner{display:none}
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="ghost"></div>
 <script src="gns-wallet.js?v=3"></script>
-<script src="heroes-108.js?v=7"></script>
+<script src="heroes-108.js?v=8"></script>
 <script>
 (function(){
 'use strict';
@@ -1241,9 +1241,16 @@ function getHeroSpriteSVG(id, tierKey){
   return svg;
 }
 /* ---------------- 몬스터 ---------------- */
-/* 108 공용 SD 스프라이트 (heroes-108.js) — 기존 렌더러보다 뒤에 선언해 대체한다 */
+/* 108 공용 SD 스프라이트 (heroes-108.js) — 기존 렌더러보다 뒤에 선언해 대체한다.
+   진화 등급 1단계(common · 기본 소환) = 강화 전 일러스트(assets/heroes-base)
+   2단계 이상(rare/epic/legend/mythic · 합성 진화·영웅/전설/신화) = 각성 후 일러스트(assets/heroes) */
+function defenseStageOf(tierKey){
+  const T = TIER[tierKey] || TIERS[0];
+  return T.i > 0 ? 'awakened' : 'base';
+}
 function getHeroSpriteSVG(id, tierKey){
-  if(window.getHero108Art) return window.getHero108Art(id, {});
+  const stage = defenseStageOf(tierKey);
+  if(window.getHero108Art) return window.getHero108Art(id, { stage: stage });
   return window.getHero108SVG ? window.getHero108SVG(id, {}) : '';
 }
 

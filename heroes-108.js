@@ -1200,9 +1200,14 @@ window.getHero108SVG = function(id, opts){
   return heroSVG(h, opts.mode === 'face' ? 'face' : 'full', opts);
 };
 
-/* ===================== SD 일러스트 PNG =====================
-   1차 12 + 2차 24 + 3차 28 + 4차 44 = 108명 전원 — assets/heroes/{id}.png (투명 배경 256×256, 삼국지 조합 디펜스풍 2등신)
-   PNG 가 있는 위인은 SVG 대신 PNG 로 그린다. 4차로 남은 N 36명 + R 8명까지 채워 SD PNG 가 없는 위인은 없다(전원 PNG).
+/* ===================== SD 일러스트 PNG — 강화 전 / 각성 후 2단계 =====================
+   108명 전원 × 2단계 (투명 배경 256×256, 삼국지 조합 디펜스풍 2등신)
+     · 강화 전  assets/heroes-base/{id}.png — 수수한 초심자(학자) 모습
+     · 각성 후  assets/heroes/{id}.png      — 화려하게 각성한 모습
+   전환 기준: ★2 이상 또는 Lv.3 이상이면 각성 후, 그 아래(★1·Lv.1~2)는 강화 전.
+   opts.stage('base'|'awakened') · opts.awakened · opts.star · opts.lv 로 직접 지정할 수 있고,
+   아무것도 주지 않으면 지금 학생이 보유한 그 위인의 ★/Lv 를 읽어 자동으로 고른다.
+   PNG 가 있는 위인은 SVG 대신 PNG 로 그린다(전원 PNG).
    기존 CSS(.slot .art svg · .u-spr svg · .h-art svg …)를 그대로 쓰기 위해
    <svg> 안에 <image> 로 감싼다 — 크기·바닥정렬·필터·좌우반전이 그대로 적용된다. */
 const SD_PNG = {
@@ -1230,18 +1235,46 @@ const SD_PNG = {
   roentgen:1, guericke:1, anaximander:1, zeno:1, eudoxus:1, hipparchus:1, ptolemy:1,
   biruni:1, zhangheng:1, shenkuo:1, pappus:1
 };
-const SD_BASE = 'assets/heroes/';
+const SD_BASE = 'assets/heroes/';          /* 각성 후 — 화려한 각성 SD */
+const SD_PLAIN = 'assets/heroes-base/';    /* 강화 전 — 수수한 학자 SD */
+const AWAKEN_STAR = 2, AWAKEN_LV = 3;      /* ★2 이상 또는 Lv.3 이상이면 각성 */
 window.GNS_SD_PNG = SD_PNG;
-window.getHero108PNG = function(id){ return SD_PNG[id] ? SD_BASE + id + '.png' : ''; };
+window.GNS_AWAKEN = { star: AWAKEN_STAR, lv: AWAKEN_LV };
+
+/* 이 위인이 지금 '각성 후'인가?
+   · opts.stage / opts.awakened / opts.star·opts.lv 가 있으면 그것을 우선
+   · 없으면 보유 상태(★/Lv)를 읽어 자동 판정 → 미보유·★1은 강화 전 */
+function isAwakened(id, opts){
+  opts = opts || {};
+  if(opts.stage === 'base' || opts.stage === 'plain') return false;
+  if(opts.stage === 'awake' || opts.stage === 'awakened') return true;
+  if(opts.awakened != null) return !!opts.awakened;
+  if(opts.star != null || opts.lv != null){
+    return (opts.star | 0) >= AWAKEN_STAR || (opts.lv | 0) >= AWAKEN_LV;
+  }
+  try{
+    const o = own(id);
+    if(o) return o.star >= AWAKEN_STAR || o.lv >= AWAKEN_LV;
+  }catch(e){}
+  return false;
+}
+window.isHero108Awakened = isAwakened;
+window.getHero108PNG = function(id, opts){
+  if(!SD_PNG[id]) return '';
+  return (isAwakened(id, opts) ? SD_BASE : SD_PLAIN) + id + '.png';
+};
 window.getHero108Art = function(id, opts){
   opts = opts || {};
-  const src = window.getHero108PNG(id);
   const face = opts.mode === 'face';
+  const awake = isAwakened(id, opts);
+  const src = window.getHero108PNG(id, opts);
   if(src){
     /* face: 머리·어깨만 잘라 보여준다 (캐릭터 초상 원) */
     const vb = face ? '19 2 62 62' : '0 0 100 100';
     const par = face ? 'xMidYMin slice' : 'xMidYMax meet';
-    return '<svg class="gns-sd" viewBox="' + vb + '" preserveAspectRatio="' + par + '" aria-hidden="true">'
+    return '<svg class="gns-sd ' + (awake ? 'awake' : 'plain') + '" data-id="' + id + '"'
+      + ' data-stage="' + (awake ? 'awakened' : 'base') + '" data-src="' + src + '"'
+      + ' viewBox="' + vb + '" preserveAspectRatio="' + par + '" aria-hidden="true">'
       + '<image href="' + src + '" x="0" y="0" width="100" height="100" preserveAspectRatio="xMidYMid meet"></image>'
       + '</svg>';
   }

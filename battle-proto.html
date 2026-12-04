@@ -233,6 +233,10 @@ img,svg{max-width:100%}
   position:absolute;right:4px;top:5px;z-index:2;font-family:var(--mono);font-size:7.5px;font-weight:900;
   color:#6B4A15;background:rgba(255,255,255,.7);border:1px solid rgba(160,120,60,.28);border-radius:99px;padding:1px 4px;
 }
+.slot .lvs.aw{
+  color:#2A0410;background:linear-gradient(180deg,#FFC2D1,#F0436F);border-color:#96183A;
+  box-shadow:0 0 7px rgba(240,67,111,.45);
+}
 .slot .at{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .libcard{content-visibility:auto;contain-intrinsic-size:118px 150px}
 .libcard[data-attr="light"] .nm{color:#8A6A12}
@@ -246,6 +250,10 @@ img,svg{max-width:100%}
 .libcard .lvb{
   position:absolute;left:4px;top:4px;z-index:2;font-family:var(--mono);font-size:7.5px;font-weight:900;
   color:#2A1B07;background:linear-gradient(180deg,#FFE9A8,#E7B84F);border-radius:99px;padding:1px 4px;
+}
+.libcard .lvb.aw{
+  color:#2A0410;background:linear-gradient(180deg,#FFC2D1,#F0436F);
+  box-shadow:0 0 7px rgba(240,67,111,.45);
 }
 
 .pvpbox{
@@ -1378,7 +1386,7 @@ img,svg{max-width:100%}
 <div id="result" class="result" aria-hidden="true"></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="gns-wallet.js?v=3"></script>
-<script src="heroes-108.js?v=7"></script>
+<script src="heroes-108.js?v=8"></script>
 <script>
 /* ============================================================
    GNS · MATH LEGEND ARENA — battle prototype
@@ -1543,11 +1551,23 @@ const ETIER = window.GNS_TIER || {};
 const RAWB = {};
 H108.forEach(h => { RAWB[h.id] = h; });
 
-function heroArt(id, mode){
-  if(window.getHero108Art) return window.getHero108Art(id, { mode: mode === 'face' ? 'face' : 'full' });
+/* stage: 'base' | 'awakened' 로 직접 지정하거나, {lv, star} 를 주면 그 단계의 일러스트.
+   아무것도 주지 않으면 보유 ★/Lv 로 자동 판정 — ★2·Lv.3부터 각성 후(assets/heroes). */
+function heroArt(id, mode, stage){
+  const opts = { mode: mode === 'face' ? 'face' : 'full' };
+  if(stage === 'base' || stage === 'awakened'){
+    opts.stage = stage;
+  } else if(stage && (stage.lv != null || stage.star != null)){
+    opts.lv = stage.lv; opts.star = stage.star;
+  } else if(G && G.own){
+    const o = G.own(id);
+    if(o){ opts.lv = o.lv; opts.star = o.star; }
+  }
+  if(window.getHero108Art) return window.getHero108Art(id, opts);
   if(!window.getHero108SVG) return '';
-  return window.getHero108SVG(id, { mode: mode === 'face' ? 'face' : 'full' });
+  return window.getHero108SVG(id, opts);
 }
+function isAwakeStage(lv, star){ return (star | 0) >= 2 || (lv | 0) >= 3; }
 function statOf(raw, lv, star){
   const am = (1 + .06 * (lv - 1)) * (1 + .10 * (star - 1));
   const sm = (1 + .04 * (lv - 1)) * (1 + .16 * (star - 1));
@@ -1801,8 +1821,8 @@ function slotHTML(id, i, mods){
   return `<article class="slot${sel === i ? ' sel' : ''}" data-slot="${i}" data-attr="${h.attr}" role="button" tabindex="0"
       aria-label="${h.name} Lv.${h.lv} 별${h.star} ${a.ko} ${h.role}">
     ${i === 0 ? '<span class="lead">LEADER</span>' : ''}
-    <span class="lvs">Lv.${h.lv} ★${h.star}</span>
-    <div class="art">${heroArt(id)}</div>
+    <span class="lvs${isAwakeStage(h.lv, h.star) ? ' aw' : ''}">Lv.${h.lv} ★${h.star}${isAwakeStage(h.lv, h.star) ? ' ✨' : ''}</span>
+    <div class="art">${heroArt(id, 'full', {lv:h.lv, star:h.star})}</div>
     <div class="nm">${h.name}</div>
     <div class="at">${a.icon} ${h.role} · ATK <b>${atk.toLocaleString()}</b></div>
     <div class="pv" title="${h.passive ? h.passive.desc : ''}">◆ ${h.passive ? h.passive.name : '패시브 없음'}</div>
@@ -1822,8 +1842,8 @@ function libCardHTML(h){
   return `<article class="libcard${inDeck ? ' in' : ''}${o ? '' : ' locked'}" data-hero="${h.id}" data-attr="${h.attr}"
       role="button" tabindex="0" aria-label="${h.name} ${a.ko} ${T.key || h.tier} ${o ? 'Lv.' + o.lv + ' 별' + o.star + ' 보유' : '미보유 상점 해금'}">
     ${inDeck ? '<span class="inb">IN</span>' : ''}
-    ${o ? `<span class="lvb">Lv.${o.lv}★${o.star}</span>` : `<span class="lkb">🔒 ${Math.round(raw.price).toLocaleString()}</span>`}
-    <div class="art">${heroArt(h.id)}</div>
+    ${o ? `<span class="lvb${isAwakeStage(o.lv, o.star) ? ' aw' : ''}">Lv.${o.lv}★${o.star}${isAwakeStage(o.lv, o.star) ? ' ✨' : ''}</span>` : `<span class="lkb">🔒 ${Math.round(raw.price).toLocaleString()}</span>`}
+    <div class="art">${heroArt(h.id, 'full', o ? {lv:o.lv, star:o.star} : 'base')}</div>
     <div class="nm">${h.name}</div>
     <div class="mt">${a.icon} ${T.key || h.tier} · ${o ? h.role : '미보유'}</div>
   </article>`;
@@ -2402,7 +2422,7 @@ function unitHTML(u){
     aria-label="${h.name} ${a.ko} ${h.role}">
     <div class="u-shadow"></div>
     <div class="u-aura"><i></i><i></i><i></i><b></b><b></b><b></b></div>
-    <div class="u-move"><div class="u-spr">${heroArt(h.id)}</div></div>
+    <div class="u-move"><div class="u-spr">${heroArt(h.id, 'full', {lv:h.lv, star:h.star})}</div></div>
     <div class="u-hpbar"><i></i><span></span></div>
     <div class="u-tag">${u.idx === 0 ? 'LEAD' : u.idx + 1}</div>
     <div class="u-name">${h.name}</div>
@@ -2433,7 +2453,7 @@ function capHTML(u){
           <circle class="bg" cx="50" cy="50" r="46"/>
           <circle class="fg" cx="50" cy="50" r="46" stroke-dasharray="${RING_C}" stroke-dashoffset="0"/>
         </svg>
-        <div class="pface">${heroArt(h.id, 'face')}</div>
+        <div class="pface">${heroArt(h.id, 'face', {lv:h.lv, star:h.star})}</div>
         <span class="cap-pct">100%</span>
       </div>
       <button type="button" class="cap-skill r" data-act="r" data-i="${u.idx}" aria-label="${h.name} R 필살기"><i>R</i><span class="lbl">ULT</span><span class="cd">0</span></button>
@@ -2834,7 +2854,7 @@ async function cutIn(u){
         <div class="ci-wing right">${ciWing('r')}</div>
         <div class="ci-wing left">${ciWing('l')}</div>
         <div class="ci-pad"></div>
-        <div class="ci-body">${heroArt(h.id)}</div>
+        <div class="ci-body">${heroArt(h.id, 'full', {lv:h.lv, star:h.star})}</div>
         <div class="ci-sparks">${sparks}</div>
       </div>
       <div class="ci-tx">

@@ -196,6 +196,12 @@ button{font-family:inherit; color:inherit; cursor:pointer}
   font-family:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
   color:#9C8EB4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
 }
+.card .awb{
+  position:absolute; left:4px; bottom:4px; z-index:2;
+  font-size:7.5px; font-weight:900; letter-spacing:.02em; padding:1px 4px; border-radius:5px;
+  color:#2A0410; background:linear-gradient(180deg,#FFC2D1,#F0436F); border:1px solid #96183A;
+  box-shadow:0 0 8px rgba(240,67,111,.5);
+}
 .card .st.price{color:#FFD98A}
 .card .st .star{color:#FFC24B; letter-spacing:-.5px}
 .card .st .star .off{color:#584A70}
@@ -304,6 +310,26 @@ button{font-family:inherit; color:inherit; cursor:pointer}
   position:absolute; left:8px; bottom:5px; right:8px; text-align:center;
   font-size:9.5px; font-weight:800; color:#CDBDDF;
 }
+.mart .stagetag{
+  position:absolute; left:7px; top:7px; z-index:2;
+  font-size:9px; font-weight:900; padding:2px 6px; border-radius:999px;
+  color:#CBBBDD; background:rgba(0,0,0,.55); border:1px solid rgba(255,255,255,.18);
+}
+.mart .stagetag.aw{
+  color:#2A0410; background:linear-gradient(180deg,#FFC2D1,#F0436F); border-color:#96183A;
+  box-shadow:0 0 10px rgba(240,67,111,.55);
+}
+.mleft{display:flex; flex-direction:column; gap:6px; min-width:0}
+.stagebar{display:flex; gap:5px}
+.stagebar button{
+  flex:1; height:27px; border-radius:9px; font-size:10px; font-weight:900;
+  color:#B9A7D2; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.13);
+  transition:transform .12s, background .15s, color .15s;
+}
+.stagebar button:active{transform:translateY(1px)}
+.stagebar button.on{color:#2A1B07; background:linear-gradient(180deg,#FFE9A8,#E7B84F); border-color:#A87B22}
+.stagebar button.aw.on{color:#2A0410; background:linear-gradient(180deg,#FFC2D1,#F0436F); border-color:#96183A}
+.stagehint{font-size:8.5px; font-weight:800; color:#8E7EA8; text-align:center; line-height:1.3}
 .mright{min-width:0}
 .mdesc{margin:0 0 8px; font-size:12px; line-height:1.5; color:#DCCFEC; font-weight:700}
 .stats{display:grid; grid-template-columns:repeat(4,1fr); gap:5px}
@@ -498,7 +524,7 @@ button{font-family:inherit; color:inherit; cursor:pointer}
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script src="gns-wallet.js?v=3"></script>
-<script src="heroes-108.js?v=7"></script>
+<script src="heroes-108.js?v=8"></script>
 <script>
 (function(){
 'use strict';
@@ -545,6 +571,7 @@ function filtered(){
 function cardHTML(h){
   const o = S.own(h.id);
   const T = TIER[h.tier], E = ELEM[h.elem];
+  const awake = !!o && (o.star >= 2 || o.lv >= 3);
   const stars = o ? '★'.repeat(o.star) + '<span class="off">' + '☆'.repeat(5 - o.star) + '</span>' : '';
   const status = o
     ? `<i class="ck">✓</i><span class="star">${stars}</span> Lv.${o.lv}`
@@ -553,7 +580,7 @@ function cardHTML(h){
       aria-label="${h.name} ${h.title} ${T.ko} ${E.ko} ${o ? 'Lv.' + o.lv + ' 별' + o.star + ' 보유' : '미보유 ' + num(h.price) + '코인'}">
     <span class="elem" title="${E.ko}">${E.icon}</span>
     <span class="tier" style="color:${T.color}">${h.tier}</span>
-    <span class="art">${heroArt(h.id)}</span>
+    <span class="art">${heroArt(h.id, o ? {star:o.star, lv:o.lv} : {stage:'base'})}${awake && o ? '<span class="awb" title="각성 후 일러스트">각성</span>' : ''}</span>
     <span class="nm">${h.name}</span>
     <span class="tt">${h.title}</span>
     <span class="st${o ? '' : ' price'}">${status}</span>
@@ -598,10 +625,13 @@ function pwLabel(type, pct){
 
 /* ---------------- 모달 ---------------- */
 let curId = null;
+let stageView = null;          /* 'base' | 'awakened' — 상세창 일러스트 미리보기 단계 */
 function openModal(id){
   const h = S.hero(id); if(!h) return;
   curId = id;
   const st = S.stats(id), o = S.own(id), T = TIER[h.tier], E = ELEM[h.elem];
+  const awakeNow = !!o && (o.star >= 2 || o.lv >= 3);
+  if(stageView == null) stageView = awakeNow ? 'awakened' : 'base';
   const nextStats = (() => {
     if(!o) return null;
     const lv = Math.min(S.MAX_LV, o.lv + 1);
@@ -661,9 +691,17 @@ function openModal(id){
       <span class="pill el" data-el="${h.elem}">${E.icon} ${E.ko}</span>
     </div>
     <div class="mbody">
-      <div class="mart">
-        ${heroArt(h.id, {aura:true})}
-        <span class="tagline">${h.en || ''}</span>
+      <div class="mleft">
+        <div class="mart">
+          ${heroArt(h.id, {aura:true, stage:stageView})}
+          <span class="stagetag${stageView === 'awakened' ? ' aw' : ''}">${stageView === 'awakened' ? '✨ 각성 후' : '🔰 강화 전'}</span>
+          <span class="tagline">${h.en || ''}</span>
+        </div>
+        <div class="stagebar" role="group" aria-label="일러스트 단계 미리보기">
+          <button type="button" data-act="stage" data-sv="base" class="${stageView === 'base' ? 'on' : ''}">🔰 강화 전</button>
+          <button type="button" data-act="stage" data-sv="awakened" class="aw${stageView === 'awakened' ? ' on' : ''}">✨ 각성 후</button>
+        </div>
+        <small class="stagehint">★2 · Lv.3 부터 각성 일러스트</small>
       </div>
       <div class="mright">
         <p class="mdesc">${h.desc}</p>
@@ -694,6 +732,7 @@ function closeModal(){
   $('#modal').hidden = true;
   document.body.style.overflow = '';
   curId = null;
+  stageView = null;
 }
 
 $('#mClose').addEventListener('click', closeModal);
@@ -713,6 +752,11 @@ function toast(msg, bad){
 $('#mContent').addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if(!b || !curId) return;
   const act = b.dataset.act;
+  if(act === 'stage'){
+    stageView = (b.dataset.sv === 'awakened') ? 'awakened' : 'base';
+    openModal(curId);
+    return;
+  }
   if(act === 'bonus'){
     S.addCoins(1000, 'exam-bonus');
     toast('📝 시험 보너스 +1,000 코인');
@@ -741,6 +785,7 @@ $('#mContent').addEventListener('click', e => {
     else if(r.reason === 'no_coin') toast('코인이 부족합니다 · ' + num(r.need) + '코인 더 필요', true);
     else if(r.reason === 'max_star') toast('이미 ★5 최대입니다', true);
   }
+  stageView = null;          /* 강화·승급 뒤에는 실제 단계로 되돌린다 */
   openModal(curId);
   render();
 });
