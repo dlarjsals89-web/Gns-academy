@@ -799,6 +799,7 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
 .set-block h4{margin:0;font-size:13px;font-weight:900;letter-spacing:-.01em;display:flex;align-items:center;gap:6px}
 .set-block p{margin:0;font-size:11.5px;line-height:1.6;color:var(--muted);font-weight:600}
 .set-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.set-row[hidden]{display:none}
 .set-row input[type=password],.set-row input[type=text],.set-row input[type=url],.set-row select{
   flex:1 1 220px;min-height:44px;padding:8px 12px;border-radius:11px;border:1.5px solid var(--line-2);
   font:inherit;font-size:13.5px;color:var(--ink);background:#fff;min-width:0;
@@ -1509,7 +1510,7 @@ create policy gns_state_rw on public.gns_state
       <button class="x" type="button" data-close="cam" aria-label="닫기">✕</button>
     </div>
     <div class="mcard-body">
-      <div class="set-row">
+      <div class="set-row" id="camPickRow">
         <select id="camDevice" aria-label="카메라 선택"></select>
         <button class="btn btn-ghost" type="button" id="camRefresh">🔄 목록</button>
       </div>
@@ -2329,7 +2330,7 @@ create policy gns_state_rw on public.gns_state
   const CAM_SRC_KEY = "gns-exam-cam-src";
   let camBridge = false, camBridgeProbe = false, camBridgeOk = false;
   let camBridgeTimer = 0, camBridgeBusy = false;
-  const camCanvas = $("#camCanvas"), camSrcUsb = $("#camSrcUsb"), camSrcPhone = $("#camSrcPhone");
+  const camCanvas = $("#camCanvas"), camSrcUsb = $("#camSrcUsb"), camSrcPhone = $("#camSrcPhone"), camPickRow = $("#camPickRow");
   let camBctx = camCanvas ? camCanvas.getContext("2d") : null;
 
   function camSrc() { return camBridge ? (camBridgeOk ? camCanvas : null) : camVideo; }
@@ -2356,6 +2357,7 @@ create policy gns_state_rw on public.gns_state
     }
     if (camFlip) camFlip.hidden = camBridge;
     if (camMirrorBtn) camMirrorBtn.hidden = camBridge;
+    if (camPickRow) camPickRow.hidden = camBridge;
   }
   function stopBridgeLoop() {
     if (camBridgeTimer) { clearTimeout(camBridgeTimer); camBridgeTimer = 0; }

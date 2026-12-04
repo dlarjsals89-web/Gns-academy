@@ -59,6 +59,10 @@ cd android-webcam-bridge
 GitHub Actions(`.github/workflows/build-webcam-apk.yml`)가 `android-webcam-bridge/**` 가 바뀔 때마다
 APK 를 빌드해 **Release `webcam-bridge-latest`** 에 자동으로 올립니다.
 
+> 워크플로 파일은 [`ci/build-webcam-apk.yml`](ci/build-webcam-apk.yml) 에 같은 내용으로 들어 있습니다.
+> 저장소에 자동으로 올릴 권한이 없는 도구(예: 권한이 제한된 GitHub App)로 작업할 때는
+> 이 파일을 `.github/workflows/build-webcam-apk.yml` 로 한 번 복사해 두면 그다음부터 자동 빌드됩니다.
+
 ## 서명 키
 
 `keystore/gns-bridge.jks` (별칭 `gnsbridge`, 비밀번호 `gnsbridge2026`) 는
