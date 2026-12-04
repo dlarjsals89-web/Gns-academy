@@ -4317,7 +4317,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
       '<span>이 화면 지갑</span><b>gns-coins-v1</b>' +
       '<span>클라우드</span><b>' + (cc.url ? (CLOUD.state === 'ok' ? '연결됨 · 동기화됨' : '설정됨') : '미설정') + '</b>' +
       '</div><p class="sh-note" style="margin:8px 0 0">math-3d.html · exam-zone.html과 같은 저장소를 씁니다. 클라우드는 math-3d.html의 ☁️ 메뉴에서 연결합니다. <a href="math-3d.html">교육과정 3D 열기</a> · <a href="exam-zone.html">시험지 열기</a></p></div>' +
-      '<div class="ublk"><h3>🔐 원장님 관리 <em style="font-style:normal;font-weight:800;font-size:9.5px;color:' +
+      '<div class="ublk"><h3>🔐 원장님 관리 <em id="admState" style="font-style:normal;font-weight:800;font-size:9.5px;color:' +
         (!LOCK ? '#7E9AAF' : (LOCK.isAdmin() ? '#7AFFCC' : '#FFA24F')) + '">' +
         (!LOCK ? '잠금 없음' : (LOCK.isAdmin() ? '원장 모드' : '학생 모드')) + '</em></h3>' +
       '<p class="sh-note" style="margin:0 0 9px">선수 단원 잠금 해제 · 단원 통과/완공 처리 · 학생 명부는 원장님 PIN으로 잠겨 있습니다. (처음 PIN <b>9393</b> · exam-zone의 <b>⚙ 원장님 설정</b>에서 바꿀 수 있습니다)</p>' +
@@ -4331,6 +4331,12 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
   function paintAdminBlock() {
     var box = document.getElementById('admBody');
     if (!box) return;
+    var tag = document.getElementById('admState');
+    if (tag) {
+      var on = !!(LOCK && LOCK.isAdmin());
+      tag.textContent = !LOCK ? '잠금 없음' : (on ? '원장 모드' : '학생 모드');
+      tag.style.color = on ? '#7AFFCC' : '#FFA24F';
+    }
     if (!LOCK || !LOCK.manager) {
       box.innerHTML = '<p class="sh-note" style="margin:0">잠금 스크립트를 읽지 못했습니다 — math-3d.html에서 학생을 등록해 주세요.</p>';
       return;
