@@ -2644,7 +2644,8 @@ create policy gns_state_rw on public.gns_state
   }
   function applyMirror() {
     const tf = camViewTf();
-    const css = (tf.sx === 1 && tf.sy === 1) ? "" : "scale(" + tf.sx + "," + tf.sy + ")";
+    /* "" 로 두면 CSS 의 .mirror 규칙(scaleX(-1))이 다시 걸리므로, 변환이 없을 때는 none 으로 덮는다 */
+    const css = (tf.sx === 1 && tf.sy === 1) ? "none" : "scale(" + tf.sx + "," + tf.sy + ")";
     if (camStage) camStage.classList.toggle("mirror", !!camMirror && !camBridge && camFacing === "user");
     if (camVideo) camVideo.style.transform = css;
     if (camCanvas) camCanvas.style.transform = css;
