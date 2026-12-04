@@ -426,6 +426,24 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
 .exitbtn.on{border-color:#7CF7B8;background:rgba(124,247,184,.12);color:#C9FFE5}
 .modeinfo{font-size:10.5px;line-height:1.5;color:#9EB2CC;margin:6px 0 8px;padding:7px 9px;border-radius:9px;background:rgba(255,255,255,.04)}
 .modeinfo b{color:#FFE9A8}
+/* 문명 챕터 · 난이도 */
+.chap-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:11px 0 6px}
+.chap-head b{font-size:11px;font-weight:900;color:#FFE9A8}
+.chap-head span{font-family:ui-monospace,monospace;font-size:9px;font-weight:800;color:#9EB2CC}
+.dchgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.dch{display:flex;flex-direction:column;gap:1px;align-items:flex-start;padding:6px 6px 7px;border-radius:9px;
+  border:1px solid rgba(120,150,190,.28);background:rgba(255,255,255,.035);color:#DCE8F8;text-align:left;cursor:pointer;min-width:0}
+.dch .ic{font-size:14px;line-height:1.1}
+.dch .nm{font-size:9.5px;font-weight:900;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.dch .st{font-size:7.5px;line-height:1.4;letter-spacing:.02em;color:#8FA4BE;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.dch.on{border-color:#FFC24B;background:linear-gradient(180deg,rgba(255,233,168,.22),rgba(255,194,75,.10));box-shadow:0 0 0 1px rgba(255,194,75,.35) inset}
+.dch.lock{opacity:.5}
+.dchstory{font-size:10px;line-height:1.55;color:#B9C8DC;margin:7px 0 0;padding:7px 9px;border-radius:9px;background:rgba(255,255,255,.035);border-left:2px solid rgba(255,194,75,.5)}
+.ddifrow{display:flex;align-items:center;gap:5px;margin:8px 0 2px;flex-wrap:wrap}
+.ddif{padding:4px 9px;border-radius:999px;font-size:10px;font-weight:900;color:#B9C8DC;
+  border:1px solid rgba(120,150,190,.3);background:rgba(255,255,255,.04);cursor:pointer}
+.ddif.on{border-color:#FFC24B;background:linear-gradient(180deg,rgba(255,233,168,.25),rgba(255,194,75,.12));color:#FFE9A8}
+.ddif-note{margin-left:auto;font-family:ui-monospace,monospace;font-size:8.5px;font-weight:800;color:#8FA4BE}
 .roomrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0;font-size:10.5px;color:#9EB2CC}
 .roomrow>b{flex:0 0 80px;color:#C6D6EA;font-size:10px}
 .roomrow input{
@@ -553,6 +571,15 @@ body.solo .partner{display:none}
       <button type="button" class="modebtn" data-mode="solo">🧍 솔로 디펜스<small>혼자서 스테이지를 밀기</small></button>
       <button type="button" class="modebtn on" data-mode="coop">🤝 협동 디펜스<small>2인 협동 · 봇 파트너와 테스트</small></button>
     </div>
+    <div class="chap-head"><b>🏛️ 인류 문명 챕터</b><span id="dchProg"></span></div>
+    <div class="dchgrid" id="dchGrid"></div>
+    <p class="dchstory" id="dchStory"></p>
+    <div class="ddifrow" id="ddifRow">
+      <button type="button" class="ddif" data-diff="easy">🟢 쉬움</button>
+      <button type="button" class="ddif on" data-diff="normal">🟡 보통</button>
+      <button type="button" class="ddif" data-diff="hard">🔴 어려움</button>
+      <span class="ddif-note" id="ddifNote"></span>
+    </div>
     <div class="exit-row" id="exitRow">
       <b>출구 방식</b>
       <button type="button" class="exitbtn on" data-exit="shared">🚪 공동 출구<small>하나의 문을 함께</small></button>
@@ -585,9 +612,10 @@ body.solo .partner{display:none}
 
 <div id="over" role="dialog" aria-modal="true">
   <div class="ocard">
-    <div class="otitle">신전 방어 실패…</div>
+    <div class="otitle" id="overTitle">신전 방어 실패…</div>
     <div class="odesc" id="overDesc"></div>
     <button class="again" id="btnAgain">다시 도전 ⚔️</button>
+    <button class="again" id="btnNext" hidden>다음 챕터 ▸</button>
   </div>
 </div>
 
@@ -609,7 +637,7 @@ body.solo .partner{display:none}
 
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="ghost"></div>
-<script src="heroes-108.js?v=4"></script>
+<script src="heroes-108.js?v=5"></script>
 <script>
 (function(){
 'use strict';
@@ -690,14 +718,22 @@ window.addEventListener('storage', e => { if(!e.key || e.key === GNS_KEY) paintN
 const COLS = 5, ROWS = 4, N = COLS * ROWS;
 const MAX_LEAK = 50;
 
-/* ---------------- 계열(4계열) / 등급 ---------------- */
+/* ---------------- 속성(5속성) / 등급 ---------------- */
 const ATTR = {
-  fire : {key:'fire',  ko:'연산', icon:'🔥', color:'#FF8A4C', color2:'#C22F44', hi:'#FFD2A8', beats:'wood' },
-  wood : {key:'wood',  ko:'도형', icon:'🌿', color:'#3EF0AE', color2:'#0E8A64', hi:'#B6FFE4', beats:'water'},
-  water: {key:'water', ko:'응용', icon:'💧', color:'#6FD0FF', color2:'#2A4FD0', hi:'#C8EDFF', beats:'void' },
-  void : {key:'void',  ko:'초월', icon:'⭐', color:'#FFD76B', color2:'#B8801A', hi:'#FFF6D2', beats:'fire' }
+  fire : {key:'fire',  ko:'불',   icon:'🔥', color:'#FF8A4C', color2:'#C22F44', hi:'#FFD2A8'},
+  water: {key:'water', ko:'물',   icon:'💧', color:'#6FD0FF', color2:'#2A4FD0', hi:'#C8EDFF'},
+  grass: {key:'grass', ko:'풀',   icon:'🌿', color:'#3EF0AE', color2:'#0E8A64', hi:'#B6FFE4'},
+  light: {key:'light', ko:'빛',   icon:'✨', color:'#FFD76B', color2:'#B8801A', hi:'#FFF6D2'},
+  dark : {key:'dark',  ko:'어둠', icon:'🌑', color:'#B48CFF', color2:'#5B2AC4', hi:'#E6D6FF'}
 };
-const ATTR_KEYS = ['fire','wood','water','void'];
+const ATTR_KEYS = ['fire','water','grass','light','dark'];
+const ELEM_BEATS = window.GNS_ELEM_BEATS || {fire:'grass', grass:'water', water:'fire', light:'dark', dark:'light'};
+function elemMul(a, b){
+  if(!a || !b || a === b) return 1;
+  if(ELEM_BEATS[a] === b) return 1.3;
+  if(ELEM_BEATS[b] === a) return .8;
+  return 1;
+}
 
 const TIERS = [
   {key:'common', ko:'일반', color:'#9AA9BC', ring:'#B6C4D6', glow:.10, mult:1,   i:0},
@@ -715,10 +751,9 @@ const G = window.GNS_SHARED;
 const H108 = window.GNS_HEROES_108 || [];
 const DT = window.GNS_TIER || {};
 const RAW = {}; H108.forEach(h => { RAW[h.id] = h; });
-const ATTR_OF = {fire:'fire', leaf:'wood', water:'water', star:'void'};
 const SHOT_OF = {'폭딜':'bolt', '연쇄':'orb', '수호':'slash', '지원':'scroll', '회복':'dice', '약화':'slash'};
 const HEROES = H108.map(h => ({
-  id:h.id, name:h.name, attr:ATTR_OF[h.elem] || 'fire', glyph:h.glyph,
+  id:h.id, name:h.name, attr:ATTR[h.elem] ? h.elem : 'fire', glyph:h.glyph,
   shot:SHOT_OF[h.role] || 'orb', elem:h.elem, tier:h.tier, range:h.range, atk:h.atk
 }));
 const BY = {}; HEROES.forEach(h => { BY[h.id] = h; });
@@ -1208,6 +1243,16 @@ function drawMonster(m, now){
     g.addColorStop(0,'#FF6B8B'); g.addColorStop(.5,'#FFC24B'); g.addColorStop(1,'#7CF7B8');
     ctx.fillStyle=g; rr(ctx,bx,by,bw*p,bh,2); ctx.fill();
   }
+  /* 속성 배지 — 약점 속성으로 때리면 1.3배 */
+  if(m.el && ATTR[m.el]){
+    const a=ATTR[m.el], bx=x-s*.25, by=y-s*(m.kind==='dragon'?1.12:.74);
+    ctx.save();
+    ctx.fillStyle='rgba(6,10,20,.82)'; ctx.strokeStyle=a.color; ctx.lineWidth=1.2;
+    ctx.beginPath(); ctx.arc(bx+5,by+5,6.5,0,7); ctx.fill(); ctx.stroke();
+    ctx.font='8px system-ui,sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(a.icon, bx+5, by+5.5);
+    ctx.restore();
+  }
 }
 function drawShot(s, now){
   ctx.save(); ctx.translate(s.x,s.y); ctx.rotate(s.ang||0);
@@ -1311,7 +1356,8 @@ const S = {
   leaked:0, leakedMe:0, leakedPartner:0, rp:150, gems:3, speed:1, bonusUsed:false, running:true, boss:false,
   board:new Array(N).fill(null), monsters:[], shots:[], parts:[], pops:[],
   sel:[], rangeIdx:null, uid:0, kills:0, dmg:{}, heroInfo:{}, partnerDmg:0,
-  paused:true, mode:'coop', exitMode:'shared', spawnSeq:0, wavesCleared:0
+  paused:true, mode:'coop', exitMode:'shared', spawnSeq:0, wavesCleared:0,
+  chapter:1, diff:'normal', target:0
 };
 const MAX_LEAK_SPLIT = 25;
 /* 입장료 — 한 판 시작할 때 공부 코인(🪙)을 쓴다 (중독 방지).
@@ -1322,6 +1368,52 @@ const RP_START = 150;        /* 판 시작 연구력 */
 const SUMMON_COST = 15;      /* 소환 1회 비용 */
 const RP_BONUS = 100;        /* 시험 보너스 1회 */
 const COOP = {on:true, exit:'shared', partnerName:'민수'};
+
+/* ============================================================
+   인류 문명 6챕터 · 난이도 · 무한 챌린지
+   ============================================================ */
+const DCH = [
+  {id:1, icon:'🪨', era:'기원전 20,000년', name:'석기시대', sub:'수의 탄생', power:.80, target:8,
+   story:'매머드 사냥에서 돌아온 밤, 동굴 벽에 뼈로 눈금을 새긴다. “하나, 둘, 셋…” — 인류가 처음으로 수를 세었다.',
+   ending:'뼈에 새긴 눈금이 인류 최초의 수가 되었다.'},
+  {id:2, icon:'🏛️', era:'기원전 2000년 · 나일강', name:'고대 문명', sub:'피라미드와 기하', power:.88, target:10,
+   story:'나일강이 범람할 때마다 밭의 경계가 사라진다. 밧줄에 매듭을 묶어 직각을 만들자 피라미드 위로 기하학이 솟는다.',
+   ending:'밧줄 하나로 대지의 모양을 재다 — 기하학의 탄생.'},
+  {id:3, icon:'🏰', era:'서기 1200년 · 중세 성채', name:'중세', sub:'방정식과 황금비', power:.96, target:12,
+   story:'성벽 위의 석공이 황금비로 아치를 세운다. 성문 앞에서 대수학의 방정식이 시위를 당기고, 미지수 x가 이름을 얻는다.',
+   ending:'미지수 x가 성문을 열었다 — 대수학의 시대.'},
+  {id:4, icon:'⚙️', era:'서기 1760년 · 산업혁명', name:'산업혁명', sub:'미적분과 증기기관', power:1.04, target:14,
+   story:'증기기관이 숨을 몰아쉬고 톱니바퀴가 도시를 흔든다. 뉴턴의 운동 법칙과 오일러의 미적분이 강철 위에서 속도로 바뀐다.',
+   ending:'운동을 수로 적다 — 기계가 수학의 힘으로 돌아갔다.'},
+  {id:5, icon:'💻', era:'서기 1950년 · 정보화', name:'정보화 시대', sub:'암호와 확률', power:1.12, target:16,
+   story:'형광등 아래, 튜링이 암호문을 두드린다. 오답 바이러스가 네트워크를 타고 번지고, 확률과 암호가 화면을 뒤덮는다.',
+   ending:'해독된 한 줄 — 기계가 수학의 말을 하기 시작했다.'},
+  {id:6, icon:'🚀', era:'서기 2200년 · 궤도', name:'우주 정복 시대', sub:'차원 항법', power:1.20, target:18,
+   story:'궤도 역학을 넘어 은하 항로가 열린다. 차원 좌표 위에서 인류의 모든 수가 하나의 항법으로 모인다.',
+   ending:'은하의 좌표가 열렸다 — 수학은 끝내 인류를 데려갔다.'},
+  {id:7, icon:'♾️', era:'무한', name:'무한 챌린지', sub:'목표 없는 신전', power:1.10, target:0,
+   story:'시대의 끝, 문이 닫히지 않는다. 정해진 목표 없이 밀려오는 군단을 최대한 오래 막아내는 무한 챌린지.',
+   ending:'끝없는 파도 앞에서도 신전은 서 있었다.'}
+];
+const DDIF = {
+  easy  : {key:'easy',  ko:'쉬움',  icon:'🟢', hp:.82, spd:.92, bonus:120, bxp:70},
+  normal: {key:'normal',ko:'보통',  icon:'🟡', hp:1.00, spd:1.00, bonus:160, bxp:90},
+  hard  : {key:'hard',  ko:'어려움', icon:'🔴', hp:1.28, spd:1.10, bonus:200, bxp:130}
+};
+const DEF_KEY = 'gns_def_v1';
+function defLoad(){
+  let d = null;
+  try{ d = JSON.parse(localStorage.getItem(DEF_KEY) || 'null'); }catch(e){}
+  d = d || {};
+  return {cleared:(d.cleared && typeof d.cleared === 'object') ? d.cleared : {},
+          chapter:Math.min(7, Math.max(1, parseInt(d.chapter, 10) || 1)),
+          diff:DDIF[d.diff] ? d.diff : 'normal'};
+}
+function defSave(){ try{ localStorage.setItem(DEF_KEY, JSON.stringify(DEFSTATE)); }catch(e){} }
+let DEFSTATE = defLoad();
+const dchAt = id => DCH.find(c => c.id === id) || DCH[0];
+function dchClears(id){ const c = DEFSTATE.cleared[id]; return c && typeof c === 'object' ? Object.keys(c).filter(k => c[k]) : []; }
+function dchOpen(id){ return id === 7 || id <= 1 || dchClears(id - 1).length > 0; }  /* 무한 챌린지는 항상 열림 */
 /* 공유 지갑은 건드리지 않는다 — 연구력은 판 안에서만 쓰고 사라진다 */
 gnsSeedFromPet();
 
@@ -1796,7 +1888,7 @@ function flashCell(i, cls){
    계열 인연(시너지)
    ============================================================ */
 function famCounts(){
-  const c={fire:0,wood:0,water:0,void:0};
+  const c={}; ATTR_KEYS.forEach(k=>c[k]=0);
   S.board.forEach(h=>{ if(h) c[BY[h.id].attr]++; });
   return c;
 }
@@ -1986,6 +2078,7 @@ function startWave(){
   updateHUD();
 }
 function endWave(){
+  if(S.target && S.wave>=S.target){ chapterClear(); return; }
   S.phase='gap'; S.gapLeft=3.0;
   const bonusRp=20+S.wave*5;
   S.rp+=bonusRp;
@@ -1998,6 +2091,36 @@ function endWave(){
   if(S.wave > (shW.defenseWave || 0)){ shW.defenseWave = S.wave; gnsWrite(shW); }
   if(G && G.addReward) G.addReward({coins:0, xp:6 + S.wave*4, mode:(COOP.on ? 'coop' : 'defense')});
 }
+function chapterClear(){
+  S.phase='clear'; S.running=false;
+  const ch=dchAt(S.chapter), df=DDIF[S.diff]||DDIF.normal;
+  let coins=40+S.wave*4, xp=50+S.wave*8, first=false;
+  if(dchClears(ch.id).indexOf(df.key)<0){
+    first=true; coins+=df.bonus; xp+=df.bxp;
+    DEFSTATE.cleared[ch.id]=DEFSTATE.cleared[ch.id]||{};
+    DEFSTATE.cleared[ch.id][df.key]=1;
+    const nx=DCH.find(c=>c.id===ch.id+1);
+    if(nx && nx.id<=6 && dchOpen(nx.id)) DEFSTATE.chapter=nx.id;
+    defSave();
+  }
+  let gain=null;
+  if(G && G.addReward) gain=G.addReward({coins:coins, xp:xp, win:true, mode:(COOP.on?'coop':'defense')});
+  paintNav();
+  const rank = gain ? gain.rank : (G && G.rank ? G.rank() : {name:'브론즈', icon:'🥉'});
+  const myths=S.board.filter(h=>h&&h.myth).length;
+  const t=$('#overTitle');
+  if(t){ t.textContent='챕터 클리어!'; t.style.color='#FFE9A8'; }
+  $('#overDesc').innerHTML=`Ch.${ch.id} ${ch.icon} ${ch.name} — <b>${ch.sub}</b><br>
+    <span style="color:#CFE0F5">${ch.ending}</span><br>
+    처치 <b>${S.kills}</b>마리 · 신화 <b>${myths}</b>명 · WAVE <b>${S.wave}/${S.target}</b><br>
+    <span style="color:#FFD86B">🪙 +${coins} · XP +${xp}${first?' · 🎁 최초 클리어 +'+df.bonus+'🪙':''}</span><br>
+    <span style="color:#FFD86B">🎖 ${rank.icon} ${rank.name} · ${gain ? gain.xp : 0} XP</span>`;
+  $('#btnNext').hidden = true;
+  const nx = DCH.find(c => c.id === ch.id + 1);
+  const ba = $('#btnAgain');
+  if(ba) ba.textContent = (nx && ch.id < 6) ? `${nx.icon} Ch.${nx.id} ${nx.name} 시작 ▸` : '다시 도전 ⚔️';
+  $('#over').classList.add('on');
+}
 function pickKind(){
   const w=S.wave, r=Math.random();
   if(w%5===0 && r<0.13) return 'dragon';
@@ -2006,17 +2129,20 @@ function pickKind(){
   return 'slime';
 }
 function spawnMonster(kind){
-  const b=MTYPE[kind], scale=Math.pow(1.28,S.wave-1);
-  const hp=Math.round(b.hp*scale);
+  const b=MTYPE[kind], ch=dchAt(S.chapter), df=DDIF[S.diff]||DDIF.normal;
+  const scale=Math.pow(1.28,S.wave-1)*ch.power;
+  const hp=Math.round(b.hp*scale*df.hp);
   const gapd = b.sz*cw*0.85;
   const near = S.monsters.filter(m=>!m.dead && m.d<110).sort((a,c)=>a.d-c.d);
   let d0 = -6;
   if(near.length){ d0 = Math.min(-6, near[near.length-1].d - gapd); }
   d0 = Math.max(d0, -cw*5.5);
+  const seqNow = S.spawnSeq++;
   S.monsters.push({kind, hp, max:hp, d:d0,
-    spd:b.spd*(0.94+Math.random()*0.12)*(1+S.wave*0.012),
+    el: ATTR_KEYS[seqNow % ATTR_KEYS.length],
+    spd:b.spd*(0.94+Math.random()*0.12)*(1+S.wave*0.012)*df.spd,
     sz:b.sz*cw, seed:Math.random()*9, flash:0, dead:false, x:0, y:0,
-    own: S.exitMode==='split' ? ((S.spawnSeq++ % 2 === 0) ? 'me' : 'partner') : 'all',
+    own: S.exitMode==='split' ? (seqNow % 2 === 0 ? 'me' : 'partner') : 'all',
     off:(Math.random()-.5)*(track.rw*0.55)});
 }
 function leak(m){
@@ -2050,6 +2176,9 @@ function gameOver(){
   let gain = null;
   if(G && G.addReward) gain = G.addReward({coins:0, xp:10 + S.wavesCleared*5, mode:(COOP.on ? 'coop' : 'defense')});
   const rank = gain ? gain.rank : (G && G.rank ? G.rank() : {name:'브론즈', icon:'🥉'});
+  const t=$('#overTitle'); if(t){ t.textContent='신전 방어 실패…'; t.style.color=''; }
+  $('#btnNext').hidden = true;
+  const ba0 = $('#btnAgain'); if(ba0) ba0.textContent = '다시 도전 ⚔️';
   const exitTx = S.exitMode==='split'
     ? `내 문 <b>${S.leakedMe}</b> · 친구 문 <b>${S.leakedPartner}</b> / ${MAX_LEAK_SPLIT}`
     : `몬스터 <b>${S.leaked}</b> / ${MAX_LEAK}`;
@@ -2115,11 +2244,18 @@ function fire(x,y,t,kind,color,dmg,src){
 }
 function hit(m,dmg,src,kind,color,x,y){
   const crit=Math.random()<0.12;
-  const d=Math.round(dmg*(crit?1.9:1));
+  let em=1, tag='';
+  if(src && src.id && m.el){
+    const sa = BY[src.id] ? BY[src.id].attr : null;
+    em = elemMul(sa, m.el);
+    if(em > 1) tag='약점!'; else if(em < 1) tag='상성불리';
+  }
+  const d=Math.round(dmg*em*(crit?1.9:1));
   m.hp-=d; m.flash=.12;
   if(src&&src.uid) S.dmg[src.uid]=(S.dmg[src.uid]||0)+d;
   else S.partnerDmg+=d;
-  pop(x+(Math.random()-.5)*16,y-6,d>=10000?Math.round(d/1000)+'K':d,crit?'#FFD86B':color,crit);
+  const txt=(tag? tag+' ':'')+(d>=10000?Math.round(d/1000)+'K':d);
+  pop(x+(Math.random()-.5)*16,y-6,txt,em>1?'#FFD86B':(em<1?'#8FA0C0':(crit?'#FFD86B':color)),crit||em>1);
   spark(x,y,color,crit?8:4);
   if(m.hp<=0 && !m.dead) killMonster(m);
 }
@@ -2236,7 +2372,7 @@ function updateHUD(){
   $('#rpTx').textContent=S.rp;
   paintWallet();
   $('#gemTx').textContent=S.gems;
-  $('#waveTx').textContent = S.paused ? '준비' : Math.max(1,S.wave);
+  $('#waveTx').textContent = S.paused ? '준비' : (S.target ? Math.max(1,S.wave) + '/' + S.target : Math.max(1,S.wave));
   const tt = S.phase==='gap' ? S.gapLeft : Math.max(0,S.timeLeft);
   if(S.paused){
     $('#timeTx').textContent = '게임 시작 전';
@@ -2261,7 +2397,7 @@ function updateHUD(){
   }
   $('#pDmg').textContent=fmt(S.partnerDmg);
   const tg=$('#stageTag');
-  if(tg) tg.textContent='🏛️ 신전 광장';
+  if(tg){ const ch=dchAt(S.chapter); tg.textContent = `${ch.icon} Ch.${ch.id} ${ch.name} · ${(DDIF[S.diff]||DDIF.normal).ko}`; }
   const rt=$('#rangeTag');
   if(rt){
     const h=(S.rangeIdx!=null)?S.board[S.rangeIdx]:null;
@@ -2334,11 +2470,12 @@ function renderDeck(){
 }
 function renderBond(){
   const c=famCounts();
+  const RANGE={fire:'근거리~중거리', water:'중거리~장거리', grass:'근거리~중거리', light:'중거리~장거리', dark:'중거리~장거리'};
   const rows=ATTR_KEYS.map(k=>{
     const a=ATTR[k], n=c[k]||0, st=famState(n);
     return `<div class="bondrow${n>=3?' on':''}" style="--bc:${a.color};--bc2:${a.color2}">
       <div class="bi">${a.icon}</div>
-      <div class="bt"><b>${a.ko} 인연 · 지금 ${n}명</b><span>${st.label} · 사거리 ${a.ko==='연산'?'근거리~중거리':a.ko==='도형'?'근거리~중거리':a.ko==='응용'?'중거리~장거리':'중거리~장거리'}</span></div>
+      <div class="bt"><b>${a.ko} 인연 · 지금 ${n}명</b><span>${st.label} · 사거리 ${RANGE[k]||'중거리'}</span></div>
       <div class="bv">×${st.m.toFixed(2)}</div></div>`;
   }).join('');
   const myths=`<div class="mnote" style="margin:10px 0 6px">⚡ 신화 인연 — 재료 3명이 광장에 모이면 강림</div>`+
@@ -2431,6 +2568,7 @@ $('#btnBonus').addEventListener('click', bonus);
 $('#btnSpeed').addEventListener('click', setSpeed);
 $('#btnReset').addEventListener('click', ()=>location.reload());
 $('#btnAgain').addEventListener('click', ()=>location.reload());
+$('#btnNext').addEventListener('click', ()=>location.reload());
 $('#btnDps').addEventListener('click', ()=>{
   const on=$('#dpsPop').classList.toggle('on');
   $('#btnDps').classList.toggle('on', on);
@@ -2518,6 +2656,24 @@ function readRoomFromUrl(){
   applyRoom(r);
   return true;
 }
+function renderDch(){
+  const g=$('#dchGrid'); if(!g) return;
+  let done=0;
+  g.innerHTML=DCH.map(c=>{
+    const open=dchOpen(c.id), cl=dchClears(c.id); done+=cl.length;
+    return `<button type="button" class="dch${DEFSTATE.chapter===c.id?' on':''}${open?'':' lock'}" data-ch="${c.id}" ${open?'':'disabled'}
+      aria-label="Ch.${c.id} ${c.name} ${c.sub}${open?' · '+(c.target?'목표 '+c.target+'웨이브':'무한 모드')+' · 클리어 '+cl.length+'/3':' · 이전 챕터 클리어 후 해금'}">
+      <span class="ic">${open?c.icon:'🔒'}</span>
+      <span class="nm">Ch.${c.id} ${c.name}</span>
+      <span class="st">${c.target? c.target+'웨이브':'무한'} · ${'★'.repeat(cl.length)}${'☆'.repeat(3-cl.length)}</span>
+    </button>`;
+  }).join('');
+  const p=$('#dchProg'); if(p) p.textContent=`클리어 ${done} / ${6*3}`;
+  $$('.ddif').forEach(b=>b.classList.toggle('on', b.dataset.diff===DEFSTATE.diff));
+  const ch=dchAt(DEFSTATE.chapter), df=DDIF[DEFSTATE.diff]||DDIF.normal;
+  const st=$('#dchStory'); if(st) st.textContent=`${ch.era} — ${ch.story}`;
+  const dn=$('#ddifNote'); if(dn) dn.textContent=`적 체력 ×${df.hp.toFixed(2)} · 속도 ×${df.spd.toFixed(2)} · 최초 클리어 +${df.bonus}🪙`;
+}
 function paintModeUI(){
   $$('.modebtn').forEach(b => b.classList.toggle('on', b.dataset.mode === (COOP.on ? 'coop' : 'solo')));
   const ex=$('#exitRow'); if(ex) ex.classList.toggle('dim', !COOP.on);
@@ -2525,16 +2681,18 @@ function paintModeUI(){
   const info=$('#modeInfo');
   const bal = (G && G.state) ? G.state().coins : 0;
   const cost = ENTRY_COST[COOP.on ? 'coop' : 'solo'];
-  if(info) info.innerHTML = COOP.on
+  const ch=dchAt(DEFSTATE.chapter), df=DDIF[DEFSTATE.diff]||DDIF.normal;
+  if(info) info.innerHTML = (COOP.on
     ? `🤝 <b>${COOP.partnerName}</b>와 2인 협동 · <b>${COOP.exit==='split'?'각자 출구':'공동 출구'}</b><br>파트너 위인 ${PARTNER.map(p=>BY[p.id]?BY[p.id].name:p.id).join(' · ')}`
-    : '🧍 혼자서 신전을 지킵니다 — 출구 하나 · 누수 50마리까지';
-  if(info) info.innerHTML += `<br>입장 <b>🪙${cost}</b> · 보유 <b>🪙${bal}</b>`;
+    : '🧍 혼자서 신전을 지킵니다 — 출구 하나 · 누수 50마리까지')
+    + `<br>📖 <b>Ch.${ch.id} ${ch.name}</b> · ${df.icon} ${df.ko} · ${ch.target?'목표 '+ch.target+'웨이브':'무한'} · 입장 <b>🪙${cost}</b> · 보유 <b>🪙${bal}</b>`;
   const ro=$('#roomOut'); if(ro) ro.textContent = roomCode();
   const sb=$('#btnModeStart');
   if(sb) sb.innerHTML = (COOP.on ? '협동 디펜스 시작' : '솔로 디펜스 시작') + ` <em style="font-style:normal;font-size:11px;opacity:.85">🪙${ENTRY_COST[COOP.on ? 'coop' : 'solo']}</em> ⚔️`;
 }
 function showModeBox(){
   S.paused = true; S.running = true;
+  renderDch();
   paintModeUI();
   $('#modebox').classList.add('on');
 }
@@ -2554,6 +2712,10 @@ function beginDefense(){
     return;
   }
   S.rp = RP_START;                 /* 입장료는 공부 코인에서만 — 연구력은 판마다 새로 시작 */
+  S.chapter = DEFSTATE.chapter; S.diff = DEFSTATE.diff;
+  S.target = (dchAt(S.chapter).target || 0);
+  if(!S.target) S.target = 0;
+  defSave();
   paintNav(); updateButtons();
   S.paused = false; S.running = true;
   S.exitMode = COOP.on ? COOP.exit : 'shared';
@@ -2565,9 +2727,13 @@ function beginDefense(){
     ? (COOP.exit==='split' ? '🚪🚪 각자 출구 — 내 문과 친구 문을 따로 지켜요' : '🚪 공동 출구 — 하나의 문을 함께 지켜요')
     : '🧍 솔로 디펜스 시작'));
   slog(COOP.on ? `🤝 협동 디펜스 · ${COOP.exit==='split'?'각자 출구':'공동 출구'} · 파트너 ${COOP.partnerName}` : '🧍 솔로 디펜스 시작', 'sys');
+  const c0=dchAt(S.chapter);
+  slog(`📖 <b>Ch.${c0.id} ${c0.name} — ${c0.sub}</b> · ${c0.story}`, 'sys');
+  banner(`${c0.icon} Ch.${c0.id} ${c0.name}`, '#FFE9A8');
 }
 
 function boot(){
+  S.chapter = DEFSTATE.chapter; S.diff = DEFSTATE.diff;
   layout();
   buildPartner();
   syncPartnerUI();
@@ -2596,6 +2762,22 @@ $$('.modebtn').forEach(b => b.addEventListener('click', () => {
 $$('.exitbtn').forEach(b => b.addEventListener('click', () => {
   COOP.exit = b.dataset.exit; paintModeUI(); syncPartnerUI();
 }));
+$('#dchGrid').addEventListener('click', e => {
+  const b = e.target.closest('.dch'); if(!b) return;
+  const id = +b.dataset.ch;
+  if(!dchOpen(id)){ toast('🔒 이전 챕터를 먼저 클리어하면 열립니다'); return; }
+  DEFSTATE.chapter = id; defSave();
+  renderDch(); paintModeUI();
+  const ch = dchAt(id);
+  toast(`${ch.icon} Ch.${ch.id} ${ch.name} — ${ch.sub}`);
+});
+$('#ddifRow').addEventListener('click', e => {
+  const b = e.target.closest('.ddif'); if(!b) return;
+  DEFSTATE.diff = b.dataset.diff; defSave();
+  renderDch(); paintModeUI();
+  const df = DDIF[DEFSTATE.diff];
+  toast(`${df.icon} ${df.ko} — 적 체력 ×${df.hp.toFixed(2)} · 속도 ×${df.spd.toFixed(2)}`);
+});
 $('#btnModeStart').addEventListener('click', beginDefense);
 $('#btnRoomLoad').addEventListener('click', () => {
   const r = parseRoom($('#roomIn').value);
@@ -2631,6 +2813,11 @@ window.__def = {
   rangePx:(i)=>{ const h=S.board[i]; return h?rangePx(h):0; },
   cellCenter:(i)=>cellCenter(i),
   gridInfo:()=>({cw,ch,gap,boardX,boardY,boardW,boardH,gcw,gch,trackLen:track?track.len:0}),
+  chapter:()=>({chapter:DEFSTATE.chapter, diff:DEFSTATE.diff, target:S.target, cleared:JSON.parse(JSON.stringify(DEFSTATE.cleared)), open:DCH.map(c=>dchOpen(c.id))}),
+  setChapter:(id,diff)=>{ if(id && dchAt(id).id===id) DEFSTATE.chapter=id; if(diff && DDIF[diff]) DEFSTATE.diff=diff; defSave(); renderDch(); paintModeUI(); return {chapter:DEFSTATE.chapter,diff:DEFSTATE.diff}; },
+  begin:()=>beginDefense(),
+  monsters:()=>S.monsters.map(m=>({kind:m.kind, hp:Math.round(m.hp), max:m.max, el:m.el, d:Math.round(m.d)})),
+  elementMult:(a,b)=>elemMul(a,b),
   myths:MYTHS.map(m=>({key:m.key,mat:m.mat,name:m.name}))
 };
 boot();
