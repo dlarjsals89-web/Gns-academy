@@ -9,7 +9,7 @@
 :root{
   --gold:#F6CE72; --gold-d:#B98A2C; --cyan:#5AC8FF; --violet:#B368FF; --rose:#FF6B8B;
   --ink:#05070F; --line:rgba(120,180,255,.16); --txt:#E9F1FF; --dim:#8FA3C0;
-  --t-common:#9AA9BC; --t-rare:#4FA8FF; --t-epic:#B368FF; --t-legend:#FFC24B; --t-mythic:#FF7BE8;
+  --t-common:#9AA9BC; --t-rare:#2FD98F; --t-epic:#3E9BFF; --t-legend:#FF5A32; --t-mythic:#FFC94A;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%;overflow:hidden;background:var(--ink);color:var(--txt);
@@ -107,16 +107,106 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
   white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis;z-index:2;color:#FFF6E2}
 .h-tier{position:absolute;bottom:2px;right:2px;font-size:6.6px;font-weight:900;letter-spacing:.3px;z-index:2;
   color:#161008;background:var(--tc);padding:0 3px;border-radius:4px;line-height:1.55;opacity:.96}
-.cell.t-common{--tc:var(--t-common)}
-.cell.t-rare{--tc:var(--t-rare)}
-.cell.t-epic{--tc:var(--t-epic)}
-.cell.t-legend{--tc:var(--t-legend)}
-.cell.t-mythic{--tc:var(--t-mythic);
-  background:radial-gradient(80% 70% at 50% 45%,rgba(255,225,150,.5),rgba(255,123,232,.18) 70%,transparent);
-  box-shadow:inset 0 0 0 2px var(--tc),inset 0 0 26px rgba(255,123,232,.5),0 0 14px rgba(255,194,75,.45);
+/* ---------- 진화 등급 연출 — 발밑 오라 · 회전 링 · 후광 · 빛기둥 · 별/왕관 ---------- */
+.cell.t-common{--tc:var(--t-common);--a1:#A7B4C6;--a2:#E4EDF8}
+.cell.t-rare{--tc:var(--t-rare);--a1:#2FE39A;--a2:#B7FFDB;
+  box-shadow:inset 0 0 0 1.5px var(--tc),inset 0 0 14px rgba(47,227,154,.22),0 0 7px rgba(47,227,154,.22)}
+.cell.t-epic{--tc:var(--t-epic);--a1:#3E9BFF;--a2:#B8E2FF;
+  box-shadow:inset 0 0 0 1.5px var(--tc),inset 0 0 18px rgba(62,155,255,.3),0 0 10px rgba(62,155,255,.28)}
+.cell.t-legend{--tc:var(--t-legend);--a1:#FF4E22;--a2:#FFD052;
+  box-shadow:inset 0 0 0 1.5px var(--tc),inset 0 0 20px rgba(255,78,34,.34),0 0 13px rgba(255,78,34,.36)}
+.cell.t-mythic{--tc:var(--t-mythic);--a1:#FFC93A;--a2:#B86BFF;
+  background:radial-gradient(80% 70% at 50% 45%,rgba(255,225,150,.5),rgba(184,107,255,.2) 70%,transparent);
+  box-shadow:inset 0 0 0 2px var(--tc),inset 0 0 26px rgba(255,201,58,.5),0 0 14px rgba(255,201,58,.45);
   animation:mythPulse 1.7s ease-in-out infinite}
-@keyframes mythPulse{0%,100%{box-shadow:inset 0 0 0 2px var(--tc),inset 0 0 20px rgba(255,123,232,.4),0 0 10px rgba(255,194,75,.3)}
-  50%{box-shadow:inset 0 0 0 2px var(--tc),inset 0 0 30px rgba(255,123,232,.62),0 0 20px rgba(255,194,75,.6)}}
+@keyframes mythPulse{0%,100%{box-shadow:inset 0 0 0 2px var(--tc),inset 0 0 20px rgba(255,201,58,.4),0 0 10px rgba(255,201,58,.3)}
+  50%{box-shadow:inset 0 0 0 2px var(--tc),inset 0 0 30px rgba(255,201,58,.62),0 0 20px rgba(184,107,255,.55)}}
+
+.cell.hero .h-art{z-index:1}
+.fx{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:visible}
+.fx i{display:block;font-style:normal}
+
+/* 발밑 오라 */
+.fx-foot{position:absolute;left:50%;bottom:3%;width:92%;height:30%;margin-left:-46%;border-radius:50%;
+  background:radial-gradient(ellipse at 50% 50%,color-mix(in srgb,var(--a1) 66%,transparent),color-mix(in srgb,var(--a1) 18%,transparent) 55%,transparent 74%)}
+.cell.t-common .fx-foot{background:radial-gradient(ellipse at 50% 50%,rgba(8,18,12,.55),rgba(8,18,12,.16) 55%,transparent 74%)}
+.cell.t-rare .fx-foot{opacity:.8}
+.cell.t-epic .fx-foot{opacity:.95;animation:fxfoot 2.6s ease-in-out infinite}
+.cell.t-legend .fx-foot,.cell.t-mythic .fx-foot{animation:fxfoot 1.9s ease-in-out infinite}
+@keyframes fxfoot{0%,100%{opacity:.7;transform:scale(.94)}50%{opacity:1;transform:scale(1.07)}}
+
+/* 발밑 링 · 회전 링 */
+.fx-ring,.fx-ring2{position:absolute;left:50%;bottom:-5%;width:78%;aspect-ratio:1/1;margin-left:-39%;
+  transform:scaleY(.34);transform-origin:50% 100%}
+.fx-ring2{border:1.5px solid color-mix(in srgb,var(--a2) 85%,transparent);border-radius:50%;opacity:.75;
+  box-shadow:0 0 10px color-mix(in srgb,var(--a1) 75%,transparent),inset 0 0 10px color-mix(in srgb,var(--a1) 45%,transparent);
+  animation:fxbreath 2.4s ease-in-out infinite}
+@keyframes fxbreath{0%,100%{opacity:.45}50%{opacity:.95}}
+.fx-ring i{position:absolute;inset:0;border-radius:50%;
+  background:conic-gradient(from 0deg,transparent 0 14%,color-mix(in srgb,var(--a2) 92%,transparent) 27%,transparent 43% 57%,color-mix(in srgb,var(--a1) 92%,transparent) 71%,transparent 87%);
+  -webkit-mask:radial-gradient(closest-side,transparent 62%,#000 68%,#000 94%,transparent 99%);
+  mask:radial-gradient(closest-side,transparent 62%,#000 68%,#000 94%,transparent 99%);
+  animation:fxspin 4.6s linear infinite;will-change:transform}
+@keyframes fxspin{to{transform:rotate(1turn)}}
+
+/* 후광 */
+.fx-halo{position:absolute;left:50%;top:-2%;width:138%;height:92%;margin-left:-69%;
+  background:radial-gradient(ellipse at 50% 44%,color-mix(in srgb,var(--a1) 42%,transparent),color-mix(in srgb,var(--a1) 14%,transparent) 46%,transparent 72%);
+  animation:fxhalo 3.4s ease-in-out infinite}
+@keyframes fxhalo{0%,100%{opacity:.58}50%{opacity:1}}
+
+/* 전설 불꽃 오라 */
+.fx-flame{position:absolute;left:50%;bottom:-4%;width:94%;aspect-ratio:1/1;margin-left:-47%;opacity:.9;
+  transform:scaleY(.52);transform-origin:50% 100%;
+  background:conic-gradient(from 0deg,transparent 0 6%,#FF7A18 18%,#FFD052 30%,transparent 42% 56%,#FF4E2A 68%,#FFB347 80%,transparent 93%);
+  -webkit-mask:radial-gradient(closest-side,transparent 50%,#000 58%,#000 92%,transparent 100%);
+  mask:radial-gradient(closest-side,transparent 50%,#000 58%,#000 92%,transparent 100%);
+  animation:fxspin 3.4s linear infinite reverse;will-change:transform}
+
+/* 신화 빛기둥 */
+.fx-pillar{position:absolute;left:50%;bottom:0;width:128%;height:100%;margin-left:-64%;
+  background:linear-gradient(to top,transparent 0%,rgba(255,201,58,.34) 24%,rgba(255,201,58,.2) 52%,rgba(184,107,255,.28) 80%,transparent 98%);
+  clip-path:polygon(39% 100%,61% 100%,55.5% 0,44.5% 0);animation:fxpillar 3s ease-in-out infinite}
+@keyframes fxpillar{0%,100%{opacity:.42}50%{opacity:.95}}
+
+/* 반짝임 입자 */
+.fx-sparks i{position:absolute;width:3px;height:3px;border-radius:50%;background:var(--a2);
+  box-shadow:0 0 7px var(--a1);opacity:0;animation:fxspark 3.2s ease-in-out infinite}
+.fx-sparks i:nth-child(1){left:16%;bottom:24%}
+.fx-sparks i:nth-child(2){left:80%;bottom:42%;animation-delay:.8s;width:2.4px;height:2.4px}
+.fx-sparks i:nth-child(3){left:34%;bottom:64%;animation-delay:1.7s}
+.fx-sparks i:nth-child(4){left:66%;bottom:12%;animation-delay:2.4s;width:2.2px;height:2.2px}
+@keyframes fxspark{0%,100%{opacity:0;transform:translateY(5px) scale(.5)}35%{opacity:1;transform:translateY(-9px) scale(1)}65%{opacity:.25;transform:translateY(-14px) scale(.8)}}
+
+/* 등급 표식 — 전설 ★★★ · 신화 왕관 */
+.rankmark{position:absolute;right:-1px;top:-2px;z-index:3;pointer-events:none;line-height:1;font-weight:900;
+  white-space:nowrap;border-radius:5px;padding:1px 3px}
+.rankmark.legend{font-size:6.4px;letter-spacing:-.2px;color:#FFF6D2;
+  background:linear-gradient(180deg,rgba(88,18,8,.9),rgba(30,6,2,.92));border:1px solid rgba(255,208,82,.72);
+  text-shadow:0 0 5px rgba(255,190,70,.95),0 0 10px rgba(255,78,34,.7);animation:starGlow 2.2s ease-in-out infinite}
+@keyframes starGlow{0%,100%{box-shadow:0 0 6px rgba(255,160,60,.55)}50%{box-shadow:0 0 14px rgba(255,208,82,.9)}}
+.rankmark.myth{font-size:8px;background:linear-gradient(180deg,#FFE9A8,#FFC24B 52%,#B86BFF);
+  border:1px solid #FFF3C4;box-shadow:0 0 10px rgba(255,201,58,.9),0 0 18px rgba(184,107,255,.6);
+  animation:mythCrown 1.9s ease-in-out infinite}
+@keyframes mythCrown{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-1px) scale(1.08)}}
+.cell.t-legend .h-name,.cell.t-mythic .h-name{max-width:68%}
+.cell.t-legend .h-tier{border:1px solid rgba(255,243,196,.6)}
+.cell.t-mythic .h-tier{font-size:5.6px;letter-spacing:.2px;
+  background:linear-gradient(180deg,#FFE9A8,#FFC24B 55%,#C98BE8);border:1px solid rgba(255,243,196,.8)}
+
+/* 등급별 후광 · 미세 확대 */
+.cell.t-rare .h-art svg{transform:scale(1.02);transform-origin:50% 96%;
+  filter:drop-shadow(0 4px 6px rgba(40,28,10,.5)) drop-shadow(0 0 4px rgba(47,227,154,.55))}
+.cell.t-epic .h-art svg{transform:scale(1.05);transform-origin:50% 96%;
+  filter:drop-shadow(0 4px 6px rgba(40,28,10,.5)) drop-shadow(0 0 6px rgba(62,155,255,.7))}
+.cell.t-legend .h-art svg{transform:scale(1.08);transform-origin:50% 96%;
+  filter:drop-shadow(0 4px 7px rgba(40,28,10,.55)) drop-shadow(0 0 5px rgba(255,78,34,.75)) drop-shadow(0 0 11px rgba(255,208,82,.5))}
+.cell.t-mythic .h-art svg{transform:scale(1.12);transform-origin:50% 96%;
+  filter:drop-shadow(0 4px 8px rgba(30,14,30,.6)) drop-shadow(0 0 6px rgba(255,201,58,.85)) drop-shadow(0 0 14px rgba(184,107,255,.7))}
+
+@media(prefers-reduced-motion:reduce){
+  .fx-ring i,.fx-flame,.fx-sparks i,.fx-foot,.fx-halo,.fx-pillar,.rankmark,.cell.t-mythic{animation:none!important}
+}
 .cell.sel{outline:2.5px solid #7FE3FF;outline-offset:1px;z-index:5;
   box-shadow:0 0 22px rgba(90,200,255,.8),inset 0 0 24px rgba(90,200,255,.34)}
 .cell.drop{outline:3px solid #FFD76B;outline-offset:1px;z-index:6;
@@ -637,7 +727,7 @@ body.solo .partner{display:none}
 
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="ghost"></div>
-<script src="gns-wallet.js?v=1"></script>
+<script src="gns-wallet.js?v=2"></script>
 <script src="heroes-108.js?v=7"></script>
 <script>
 (function(){
@@ -747,10 +837,10 @@ function elemMul(a, b){
 
 const TIERS = [
   {key:'common', ko:'일반', color:'#9AA9BC', ring:'#B6C4D6', glow:.10, mult:1,   i:0},
-  {key:'rare',   ko:'희귀', color:'#4FA8FF', ring:'#8FD6FF', glow:.18, mult:2.4, i:1},
-  {key:'epic',   ko:'영웅', color:'#B368FF', ring:'#D9B4FF', glow:.26, mult:6,   i:2},
-  {key:'legend', ko:'전설', color:'#FFC24B', ring:'#FFE08A', glow:.34, mult:14,  i:3},
-  {key:'mythic', ko:'신화', color:'#FF7BE8', ring:'#FFE9A8', glow:.46, mult:34,  i:4}
+  {key:'rare',   ko:'희귀', color:'#2FD98F', ring:'#B7FFDB', glow:.20, mult:2.4, i:1},
+  {key:'epic',   ko:'영웅', color:'#3E9BFF', ring:'#B8E2FF', glow:.28, mult:6,   i:2},
+  {key:'legend', ko:'전설', color:'#FF5A32', ring:'#FFD052', glow:.36, mult:14,  i:3},
+  {key:'mythic', ko:'신화', color:'#FFC94A', ring:'#B86BFF', glow:.48, mult:34,  i:4}
 ];
 const TIER = {}; TIERS.forEach(t=>TIER[t.key]=t);
 
@@ -1883,15 +1973,34 @@ function firstEmpty(){ for(let i=0;i<N;i++) if(!S.board[i]) return i; return -1;
 function freeCount(){ return S.board.filter(x=>!x).length; }
 const RECIPE_READY = () => MYTHS.find(m=>m.mat.every(id=>S.board.some(h=>h&&h.id===id&&!h.myth))) || null;
 
+/* ---------- 등급 연출 DOM — 발밑 오라 · 링 · 후광 · 불꽃 · 빛기둥 ---------- */
+const RANKMARK = {
+  legend:'<span class="rankmark legend">★★★</span>',
+  mythic:'<span class="rankmark myth">👑</span>'
+};
+function tierFx(T){
+  const i = T.i;
+  if(i <= 0) return `<span class="fx fx-common"><span class="fx-foot"></span></span>`;
+  let s = `<span class="fx fx-${T.key}"><span class="fx-foot"></span>`;
+  if(i === 1) s += `<span class="fx-ring2"></span>`;                       /* 은은한 발밑 링 */
+  if(i >= 2) s += `<span class="fx-halo"></span><span class="fx-ring"><i></i></span>`;
+  if(i >= 3) s += `<span class="fx-flame"></span><span class="fx-sparks"><i></i><i></i><i></i><i></i></span>`;
+  if(i >= 4) s += `<span class="fx-pillar"></span>`;                      /* 신성 빛기둥 */
+  return s + `</span>`;
+}
+
 function cellHTML(h,i){
   if(!h) return `<button class="cell empty" data-i="${i}" aria-label="${i+1}번 빈 칸"><span class="plus">+</span></button>`;
   const T=TIER[h.tier], a=ATTR[BY[h.id].attr];
   const sel=S.sel.includes(i)?' sel':'';
+  const label = T.i>=4 ? 'MYTHIC' : T.ko;
   return `<button class="cell hero t-${T.key}${sel}" data-i="${i}" data-uid="${h.uid}"
       style="--tc:${T.color}" aria-label="${h.name} ${T.ko} ${a.ko} · 사거리 ${h.rf.toFixed(1)}칸">
+    ${tierFx(T)}
     <span class="h-art"><span class="bob">${getHeroSpriteSVG(h.id,h.tier)}</span></span>
     <span class="h-name">${h.name}</span>
-    <span class="h-tier">${T.ko}</span>
+    <span class="h-tier">${label}</span>
+    ${RANKMARK[T.key]||''}
   </button>`;
 }
 function renderBoard(){
