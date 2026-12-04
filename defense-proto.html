@@ -1838,7 +1838,7 @@ const pct = p => (Math.round(p*10000)/100)+'%';
 const josa = (name, a, b) => { const c=name.charCodeAt(name.length-1); return ((c-0xAC00)%28) ? a : b; };
 
 function summon(){
-  if(!S.running) return;
+  if(!S.running || S.paused) return;
   if(S.coins<15){ flashBtn('#btnSummon'); toast('코인이 부족해요! 몬스터를 잡아 모아요 🪙'); return; }
   const i=firstEmpty();
   if(i<0){ flashBtn('#btnSummon'); toast('광장이 가득! <b>겹쳐서 합성</b>해 자리를 비워요'); return; }
@@ -2544,6 +2544,7 @@ function beginDefense(){
       })();
   if(!pay.ok){
     toast(`🪙 코인이 부족합니다 — 입장 ${cost}코인 · 보유 ${pay.coins}코인. 시험·공부로 코인을 모아 오세요`);
+    paintModeUI();
     return;
   }
   S.coins = (G && G.state) ? G.state().coins : Math.max(0, S.coins - cost);
