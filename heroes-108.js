@@ -996,8 +996,29 @@ const SKL_LV   = lv => 1 + 0.04 * (lv - 1);
 const SKL_STAR = st => 1 + 0.16 * (st - 1);   /* ★승급은 스킬이 크게 */
 const SKL_MUL  = (lv, st) => SKL_LV(lv) * SKL_STAR(st);
 
+/* 4게임 공용 경험치 · 등급 — 코인과 함께 gns_shared_v1 에 쌓인다 */
+const RANKS = [
+  {xp:0,     name:'브론즈',   icon:'🥉'},
+  {xp:400,   name:'실버',     icon:'🥈'},
+  {xp:1000,  name:'골드',     icon:'🥇'},
+  {xp:2200,  name:'플래티넘', icon:'💎'},
+  {xp:4200,  name:'다이아',   icon:'🔷'},
+  {xp:7500,  name:'마스터',   icon:'👑'},
+  {xp:12000, name:'레전드',   icon:'🏆'}
+];
+function rankOf(xp){
+  let r = RANKS[0];
+  for(let i = 0; i < RANKS.length; i++){ if((xp|0) >= RANKS[i].xp) r = RANKS[i]; }
+  return r;
+}
+function nextRank(xp){
+  for(let i = 0; i < RANKS.length; i++){ if((xp|0) < RANKS[i].xp) return RANKS[i]; }
+  return null;
+}
+
 function defaultState(){
-  return {v:1, coins:0, pet:{species:'fox', lv:1, name:'여우', icon:'🦊'}, wins:0, defenseWave:0, owned:{}, updated:0};
+  return {v:2, coins:0, xp:0, pet:{species:'fox', lv:1, name:'여우', icon:'🦊'},
+    wins:0, pvpWins:0, battleClears:0, defenseWave:0, coopClears:0, owned:{}, updated:0};
 }
 function readState(){
   let d = null;
@@ -1096,12 +1117,36 @@ function addCoins(n, why){
   return {ok:true, coins:s.coins, delta:n, why:why || 'bonus'};
 }
 
+/* 전투·디펜스 보상 — 코인 + 경험치를 한 번에 적립한다.
+   g = {coins, xp, win, mode:'battle'|'pvp'|'defense'|'coop'} */
+function addReward(g){
+  g = g || {};
+  const s = readState();
+  const coins = Math.round(g.coins || 0);
+  const xp = Math.round(g.xp || 0);
+  s.coins = Math.max(0, s.coins + coins);
+  s.xp = Math.max(0, (s.xp | 0) + xp);
+  if(g.win){
+    s.wins = (s.wins | 0) + 1;
+    if(g.mode === 'pvp') s.pvpWins = (s.pvpWins | 0) + 1;
+    if(g.mode === 'battle') s.battleClears = (s.battleClears | 0) + 1;
+    if(g.mode === 'coop') s.coopClears = (s.coopClears | 0) + 1;
+  }
+  writeState(s);
+  return {ok:true, coins:s.coins, xp:s.xp, coinsGain:coins, xpGain:xp,
+    rank:rankOf(s.xp), next:nextRank(s.xp)};
+}
+
 const api = {
   KEY: SKEY, MAX_LV: MAX_LV, MAX_STAR: MAX_STAR, STARTER: STARTER.slice(),
   state: readState, hero: hero, price: price, own: own, isOwned: isOwned,
   stats: stats, getHeroStats: stats, getHero: hero,
   levelCost: id => { const o = own(id); return o ? LV_COST(o.lv) : 0; },
   buyOrStarUp: buyOrStarUp, levelUp: levelUp, addCoins: addCoins,
+  addReward: addReward, RANKS: RANKS,
+  xp: () => readState().xp | 0,
+  rank: xp => rankOf(xp == null ? (readState().xp | 0) : xp),
+  nextRank: xp => nextRank(xp == null ? (readState().xp | 0) : xp),
   ownedCount: () => Object.keys(readState().owned).length,
   on: fn => { listeners.push(fn); return () => { const i = listeners.indexOf(fn); if(i >= 0) listeners.splice(i, 1); }; },
   emit: emit
