@@ -1466,6 +1466,13 @@ img,svg{max-width:100%}
 (function(){
 'use strict';
 
+/* QA — 런타임 오류 수집 (__arena.errors() 로 확인) */
+const __ERRS = [];
+window.addEventListener('error', e => { __ERRS.push('error: ' + (e.message || '') + ' @' + (e.lineno || 0)); });
+window.addEventListener('unhandledrejection', e => {
+  const r = e.reason;
+  __ERRS.push('rejection: ' + String((r && (r.stack || r.message)) || r));
+});
 /* ============================================================
    GNS 공유 연동 — gns_shared_v1
    펫 패시브(배틀 치명/공격 · 디펜스 공속/데미지)와 코인 지갑을
@@ -4260,6 +4267,7 @@ window.__arena = {
   petbuff(){ return {name:PET.kind.name, lv:PET.lvRaw, crit:PET.crit, atk:PET.atk, aspd:PET.aspd, dmg:PET.dmg}; },
   stats(){ return B ? B.my.cards.map(c => ({id:c.h.id, atk:Math.round(c.st.atk), crit:+(c.st.crit * 100).toFixed(2), baseAtk:c.h.raw.atk, side:c.side})) : []; },
   sprite(){ return heroArt('gauss'); },
+  errors(){ return __ERRS.slice(); },
   /* QA — 승급(★1~★5) 단계별 VFX 미리보기: 숫자 하나 또는 [1,2,3,4,5] 배열
      (스탯은 그대로, 유닛의 별 단계 표시·발밑 마법진·공격 이펙트 단계만 바뀐다) */
   previewStar(n){
