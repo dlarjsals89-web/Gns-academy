@@ -925,6 +925,7 @@ img,svg{max-width:100%}
 
 <div id="cutin" class="cutin" aria-hidden="true"></div>
 <div id="toast" role="status" aria-live="polite"></div>
+<script src="gns-wallet.js?v=1"></script>
 <script>
 /* ============================================================
    GNS · PET ATELIER — pet-proto
@@ -936,9 +937,11 @@ img,svg{max-width:100%}
 /* ============================================================
    GNS 공유 연동 — gns_shared_v1
    펫 패시브(배틀 치명/공격 · 디펜스 공속/데미지)와 코인 지갑을
-   battle / defense / pet 세 프로토타입이 함께 읽고 쓴다.
+   battle / defense / pet / shop 이 같은 학생 지갑을 읽고 쓴다.
+   저장은 gns-wallet.js 가 활성 학생별로 나눠 갖는다.
    ============================================================ */
 const GNS_KEY = 'gns_shared_v1';
+const GW = () => (window.GNS_WALLET || null);
 const PET_KIND = {
   fox:   {name:'여우',   icon:'🦊', bCrit:2.0, bAtk:1.0, dSpd:2.5, dDmg:2.0},
   dragon:{name:'드래곤', icon:'🐉', bCrit:2.0, bAtk:2.0, dSpd:2.5, dDmg:3.0},
@@ -947,8 +950,10 @@ const PET_KIND = {
 function gnsDefault(){
   return {v:1, coins:0, pet:{species:'fox', lv:1, name:'여우', icon:'🦊'}, wins:0, defenseWave:0, updated:0};
 }
-function gnsExists(){ try{ return !!localStorage.getItem(GNS_KEY); }catch(e){ return false; } }
+function gnsExists(){ const W = GW(); if(W) { try{ return W.exists(); }catch(e){} } try{ return !!localStorage.getItem(GNS_KEY); }catch(e){ return false; } }
 function gnsRead(){
+  const W = GW();
+  if(W && W.state){ try{ return W.state(); }catch(e){} }
   let d = null;
   try{ d = JSON.parse(localStorage.getItem(GNS_KEY) || 'null'); }catch(e){}
   const s = Object.assign(gnsDefault(), (d && typeof d === 'object') ? d : {});
@@ -957,12 +962,16 @@ function gnsRead(){
   return s;
 }
 function gnsWrite(s){
+  const W = GW();
+  if(W && W.write){ try{ return W.write(s); }catch(e){} }
   s.updated = Date.now();
   try{ localStorage.setItem(GNS_KEY, JSON.stringify(s)); }catch(e){}
   return s;
 }
-/* 공유 저장소가 아직 없으면, 펫 프로토타입에 쌓인 진행을 그대로 물려받는다 */
+/* 공유 저장소가 아직 없으면, 펫 프로토타입에 쌓인 진행을 그대로 물려받는다
+   (학생별 지갑이 있으면 gns-wallet.js 의 1회 이전이 맡는다) */
 function gnsSeedFromPet(){
+  if(GW()) return false;
   if(gnsExists()) return false;
   let d = null;
   try{ d = JSON.parse(localStorage.getItem('gns-pet-proto-v1') || 'null'); }catch(e){}
@@ -1001,7 +1010,7 @@ function paintNav(){
       + ' / 디펜스 공속 +' + pctTx(b.aspd) + ' · 데미지 +' + pctTx(b.dmg);
   }catch(e){}
 }
-window.addEventListener('storage', e => { if(!e.key || e.key === GNS_KEY) paintNav(); });
+window.addEventListener('storage', e => { if(!e.key || e.key === GNS_KEY || e.key === 'gns_shared_by_student_v1' || e.key === 'gns-students-v1' || e.key === 'gns-active-student-v1') { paintNav(); watchStudent(); } });
 
 
 const $ = s => document.querySelector(s);
@@ -1069,6 +1078,18 @@ const LINES = {
    2. STATE
    ============================================================ */
 const SAVE_KEY = 'gns-pet-proto-v1';
+const NEED_XP = [0, 90, 240, 480];
+/* 방 저장소 — 활성 학생별(gns-wallet.js) · 없으면 예전 한 칸(구버전 대비) */
+function roomRead(){
+  const W = GW();
+  if(W && W.roomRead){ try{ return W.roomRead(SAVE_KEY); }catch(e){} }
+  try{ const raw = localStorage.getItem(SAVE_KEY); return raw ? JSON.parse(raw) : null; }catch(e){ return null; }
+}
+function roomWrite(v){
+  const W = GW();
+  if(W && W.roomWrite){ try{ return W.roomWrite(SAVE_KEY, v); }catch(e){} }
+  try{ localStorage.setItem(SAVE_KEY, JSON.stringify(v)); return true; }catch(e){ return false; }
+}
 function defaultState(){
   return {
     active:'fox',
@@ -1089,28 +1110,48 @@ function defaultState(){
 }
 let S = defaultState();
 function load(){
-  try{
-    const raw = localStorage.getItem(SAVE_KEY);
-    const d = raw ? JSON.parse(raw) : null;
-    if(d && typeof d === 'object'){
-      S = Object.assign(defaultState(), d);
-      S.pets = Object.assign(defaultState().pets, d.pets || {});
-      S.own = Object.assign(defaultState().own, d.own || {});
-      S.on  = Object.assign(defaultState().on,  d.on  || {});
-      S.closet = Object.assign(defaultState().closet, d.closet || {});
-      S.sent = d.sent || {};
-      if(!PETS[S.active]) S.active = 'fox';
-      if(!THEMES[S.theme]) S.theme = 'temple';
-    }
-  }catch(e){}
-  /* 공유 지갑 — 이미 있으면 그 잔고를 그대로 쓰고, 없으면 지금 코인을 첫 잔고로 올린다 */
+  S = defaultState();
+  const d = roomRead();
+  if(d && typeof d === 'object'){
+    S = Object.assign(defaultState(), d);
+    S.pets = Object.assign(defaultState().pets, d.pets || {});
+    S.own = Object.assign(defaultState().own, d.own || {});
+    S.on  = Object.assign(defaultState().on,  d.on  || {});
+    S.closet = Object.assign(defaultState().closet, d.closet || {});
+    S.sent = d.sent || {};
+    if(!PETS[S.active]) S.active = 'fox';
+    if(!THEMES[S.theme]) S.theme = 'temple';
+  }
+  /* 코인은 학생 지갑이 유일한 기준 — 판·디펜스·상점과 같은 잔고 */
   const sh = gnsRead();
-  if(gnsExists()) S.coins = sh.coins;
-  else { sh.coins = S.coins; gnsWrite(sh); }
+  S.coins = typeof sh.coins === 'number' ? sh.coins : 0;
+  /* 새 학생이라 방이 비어 있고 지갑에 펫이 있으면, 그 펫(종류·레벨)으로 시작 */
+  if((!d || typeof d !== 'object') && sh.pet && sh.pet.species && PETS[sh.pet.species]){
+    const lv = clamp(parseInt(sh.pet.lv, 10) || 1, 1, 4);
+    S.active = sh.pet.species;
+    S.pets[S.active] = S.pets[S.active] || { xp: 0, love: 40, acc: [] };
+    S.pets[S.active].xp = Math.max(S.pets[S.active].xp || 0, NEED_XP[lv - 1]);
+  }
 }
 function save(){
-  try{ localStorage.setItem(SAVE_KEY, JSON.stringify(S)); }catch(e){}
+  roomWrite(S);
   pushShared();
+}
+/* 학생 전환 — 그 학생의 방·지갑·펫으로 다시 그린다 */
+let lastStuId = null, watching = false;
+function watchStudent(){
+  const W = GW();
+  if(!W || !W.on || watching) return;
+  watching = true;
+  if(W.activeId) lastStuId = W.activeId();
+  W.on(function(){
+    try{
+      const sid = W.activeId();
+      if(sid !== lastStuId){ lastStuId = sid; load(); renderRoom(); renderFurniture(); renderAll(); paintNav(); return; }
+      S.coins = gnsRead().coins;
+      renderHUD(); paintNav();
+    }catch(e){}
+  });
 }
 /* 공유 저장소 — 활성 펫(종류·레벨)과 코인 지갑을 battle/defense에 넘긴다 */
 function pushShared(){
@@ -2514,6 +2555,7 @@ function init(){
   renderRoom();
   renderFurniture();
   renderAll();
+  watchStudent();
   requestAnimationFrame(roamTick);
 
   /* HUD */

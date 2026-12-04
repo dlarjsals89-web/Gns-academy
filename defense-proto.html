@@ -637,7 +637,8 @@ body.solo .partner{display:none}
 
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="ghost"></div>
-<script src="heroes-108.js?v=6"></script>
+<script src="gns-wallet.js?v=1"></script>
+<script src="heroes-108.js?v=7"></script>
 <script>
 (function(){
 'use strict';
@@ -645,9 +646,11 @@ body.solo .partner{display:none}
 /* ============================================================
    GNS 공유 연동 — gns_shared_v1
    펫 패시브(배틀 치명/공격 · 디펜스 공속/데미지)와 코인 지갑을
-   battle / defense / pet 세 프로토타입이 함께 읽고 쓴다.
+   battle / defense / pet / shop 이 같은 학생 지갑을 읽고 쓴다.
+   저장은 gns-wallet.js 가 활성 학생별로 나눠 갖는다.
    ============================================================ */
 const GNS_KEY = 'gns_shared_v1';
+const GW = () => (window.GNS_WALLET || null);
 const PET_KIND = {
   fox:   {name:'여우',   icon:'🦊', bCrit:2.0, bAtk:1.0, dSpd:2.5, dDmg:2.0},
   dragon:{name:'드래곤', icon:'🐉', bCrit:2.0, bAtk:2.0, dSpd:2.5, dDmg:3.0},
@@ -656,8 +659,10 @@ const PET_KIND = {
 function gnsDefault(){
   return {v:1, coins:0, pet:{species:'fox', lv:1, name:'여우', icon:'🦊'}, wins:0, defenseWave:0, updated:0};
 }
-function gnsExists(){ try{ return !!localStorage.getItem(GNS_KEY); }catch(e){ return false; } }
+function gnsExists(){ const W = GW(); if(W) { try{ return W.exists(); }catch(e){} } try{ return !!localStorage.getItem(GNS_KEY); }catch(e){ return false; } }
 function gnsRead(){
+  const W = GW();
+  if(W && W.state){ try{ return W.state(); }catch(e){} }
   let d = null;
   try{ d = JSON.parse(localStorage.getItem(GNS_KEY) || 'null'); }catch(e){}
   const s = Object.assign(gnsDefault(), (d && typeof d === 'object') ? d : {});
@@ -666,12 +671,16 @@ function gnsRead(){
   return s;
 }
 function gnsWrite(s){
+  const W = GW();
+  if(W && W.write){ try{ return W.write(s); }catch(e){} }
   s.updated = Date.now();
   try{ localStorage.setItem(GNS_KEY, JSON.stringify(s)); }catch(e){}
   return s;
 }
-/* 공유 저장소가 아직 없으면, 펫 프로토타입에 쌓인 진행을 그대로 물려받는다 */
+/* 공유 저장소가 아직 없으면, 펫 프로토타입에 쌓인 진행을 그대로 물려받는다
+   (학생별 지갑이 있으면 gns-wallet.js 의 1회 이전이 맡는다) */
 function gnsSeedFromPet(){
+  if(GW()) return false;
   if(gnsExists()) return false;
   let d = null;
   try{ d = JSON.parse(localStorage.getItem('gns-pet-proto-v1') || 'null'); }catch(e){}
@@ -710,7 +719,8 @@ function paintNav(){
       + ' / 디펜스 공속 +' + pctTx(b.aspd) + ' · 데미지 +' + pctTx(b.dmg);
   }catch(e){}
 }
-window.addEventListener('storage', e => { if(!e.key || e.key === GNS_KEY) paintNav(); });
+window.addEventListener('storage', e => { if(!e.key || e.key === GNS_KEY || e.key === 'gns_shared_by_student_v1' || e.key === 'gns-students-v1' || e.key === 'gns-active-student-v1' || e.key === DEF_KEY) { paintNav(); paintDefNav(); } });
+if(GW() && GW().on) GW().on(() => { try{ paintNav(); paintDefNav(); }catch(e){} });
 
 /* ============================================================
    GNS · 수학자 협동 디펜스 — 수학 신전 광장 (5 × 4)
@@ -1310,11 +1320,12 @@ function drawPops(){
    ============================================================ */
 /* ---------------- 활성 펫 패시브 · 공유 코인 (pet-proto 연동) ---------------- */
 gnsSeedFromPet();
-const PET = petBuff();
+let PET = petBuff();
 /* 공유 지갑(🪙 공부 코인)은 입장료로만 쓴다 — 판 안 화폐(🔬 연구력)와 섞지 않는다 */
 function paintWallet(){ paintNav(); }
 function paintPet(){
   gnsSeedFromPet();
+  PET = petBuff();
   const pill = document.getElementById('hudPet');
   if(pill){
     pill.innerHTML = `<span>${PET.kind.icon}</span><b>Lv.${PET.lv}</b>`;
@@ -1402,7 +1413,10 @@ const DDIF = {
   hard  : {key:'hard',  ko:'어려움', icon:'🔴', hp:1.28, spd:1.10, bonus:200, bxp:130}
 };
 const DEF_KEY = 'gns_def_v1';
+/* 디펜스 챕터 진행도 —— 활성 학생별로 따로 저장한다 (지갑과 함께 클라우드 동기화) */
 function defLoad(){
+  const W = GW();
+  if(W && W.defGet){ try{ return W.defGet(); }catch(e){} }
   let d = null;
   try{ d = JSON.parse(localStorage.getItem(DEF_KEY) || 'null'); }catch(e){}
   d = d || {};
@@ -1410,11 +1424,19 @@ function defLoad(){
           chapter:Math.min(7, Math.max(1, parseInt(d.chapter, 10) || 1)),
           diff:DDIF[d.diff] ? d.diff : 'normal'};
 }
-function defSave(){ try{ localStorage.setItem(DEF_KEY, JSON.stringify(DEFSTATE)); }catch(e){} }
+function defSave(){
+  const W = GW();
+  if(W && W.defSet){ try{ W.defSet(DEFSTATE); return; }catch(e){} }
+  try{ localStorage.setItem(DEF_KEY, JSON.stringify(DEFSTATE)); }catch(e){}
+}
 let DEFSTATE = defLoad();
 const dchAt = id => DCH.find(c => c.id === id) || DCH[0];
 function dchClears(id){ const c = DEFSTATE.cleared[id]; return c && typeof c === 'object' ? Object.keys(c).filter(k => c[k]) : []; }
 function dchOpen(id){ return id === 7 || id <= 1 || dchClears(id - 1).length > 0; }  /* 무한 챌린지는 항상 열림 */
+/* 학생을 바꾸면 그 학생의 챕터 진행도 · 펫 버프로 다시 그린다 */
+function paintDefNav(){
+  try{ DEFSTATE = defLoad(); renderDch(); paintModeUI(); paintPet(); }catch(e){}
+}
 /* 공유 지갑은 건드리지 않는다 — 연구력은 판 안에서만 쓰고 사라진다 */
 gnsSeedFromPet();
 

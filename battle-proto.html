@@ -1377,7 +1377,8 @@ img,svg{max-width:100%}
 <div id="cutin" class="cutin" aria-hidden="true"></div>
 <div id="result" class="result" aria-hidden="true"></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<script src="heroes-108.js?v=6"></script>
+<script src="gns-wallet.js?v=1"></script>
+<script src="heroes-108.js?v=7"></script>
 <script>
 /* ============================================================
    GNS · MATH LEGEND ARENA — battle prototype
@@ -1389,9 +1390,11 @@ img,svg{max-width:100%}
 /* ============================================================
    GNS 공유 연동 — gns_shared_v1
    펫 패시브(배틀 치명/공격 · 디펜스 공속/데미지)와 코인 지갑을
-   battle / defense / pet 세 프로토타입이 함께 읽고 쓴다.
+   battle / defense / pet / shop 이 같은 학생 지갑을 읽고 쓴다.
+   저장은 gns-wallet.js 가 활성 학생(gns-students-v1 · selected)별로 나눠 갖는다.
    ============================================================ */
 const GNS_KEY = 'gns_shared_v1';
+const GW = () => (window.GNS_WALLET || null);
 const PET_KIND = {
   fox:   {name:'여우',   icon:'🦊', bCrit:2.0, bAtk:1.0, dSpd:2.5, dDmg:2.0},
   dragon:{name:'드래곤', icon:'🐉', bCrit:2.0, bAtk:2.0, dSpd:2.5, dDmg:3.0},
@@ -1400,8 +1403,10 @@ const PET_KIND = {
 function gnsDefault(){
   return {v:1, coins:0, pet:{species:'fox', lv:1, name:'여우', icon:'🦊'}, wins:0, defenseWave:0, updated:0};
 }
-function gnsExists(){ try{ return !!localStorage.getItem(GNS_KEY); }catch(e){ return false; } }
+function gnsExists(){ const W = GW(); if(W) { try{ return W.exists(); }catch(e){} } try{ return !!localStorage.getItem(GNS_KEY); }catch(e){ return false; } }
 function gnsRead(){
+  const W = GW();
+  if(W && W.state){ try{ return W.state(); }catch(e){} }
   let d = null;
   try{ d = JSON.parse(localStorage.getItem(GNS_KEY) || 'null'); }catch(e){}
   const s = Object.assign(gnsDefault(), (d && typeof d === 'object') ? d : {});
@@ -1410,12 +1415,16 @@ function gnsRead(){
   return s;
 }
 function gnsWrite(s){
+  const W = GW();
+  if(W && W.write){ try{ return W.write(s); }catch(e){} }
   s.updated = Date.now();
   try{ localStorage.setItem(GNS_KEY, JSON.stringify(s)); }catch(e){}
   return s;
 }
-/* 공유 저장소가 아직 없으면, 펫 프로토타입에 쌓인 진행을 그대로 물려받는다 */
+/* 공유 저장소가 아직 없으면, 펫 프로토타입에 쌓인 진행을 그대로 물려받는다
+   (학생별 지갑이 있으면 gns-wallet.js 의 1회 이전이 맡는다) */
 function gnsSeedFromPet(){
+  if(GW()) return false;
   if(gnsExists()) return false;
   let d = null;
   try{ d = JSON.parse(localStorage.getItem('gns-pet-proto-v1') || 'null'); }catch(e){}
@@ -1454,7 +1463,19 @@ function paintNav(){
       + ' / 디펜스 공속 +' + pctTx(b.aspd) + ' · 데미지 +' + pctTx(b.dmg);
   }catch(e){}
 }
-window.addEventListener('storage', e => { if(!e.key || e.key === GNS_KEY) paintNav(); });
+window.addEventListener('storage', e => { if(!e.key || e.key === GNS_KEY || e.key === 'gns_shared_by_student_v1' || e.key === 'gns-students-v1' || e.key === 'gns-active-student-v1') paintNav(); });
+let battleStuId = (GW() && GW().activeId) ? GW().activeId() : null;
+if(GW() && GW().on) GW().on(() => {
+  try{
+    const sid = GW().activeId();
+    if(sid !== battleStuId){
+      battleStuId = sid;
+      deck = [];                        /* 그 학생이 보유한 위인으로 덱을 다시 짠다 */
+      if(typeof renderSetup === 'function') renderSetup();
+    }
+    paintPet();
+  }catch(e){ try{ paintNav(); }catch(_){} }
+});
 
 
 /* ---------------- 활성 펫 패시브 (pet-proto 연동) ---------------- */

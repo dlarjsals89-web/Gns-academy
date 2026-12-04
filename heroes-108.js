@@ -552,7 +552,7 @@ const HEROES_108 = [
    GNS · 108명 공용 영웅 엔진  (heroes-108.js)
    - window.GNS_HEROES_108 : 108명 데이터 (5속성 · 불22 물22 풀22 빛21 어둠21)
    - window.getHero108SVG(id, opts) : 모듈형 2.5등신 SD 캐릭터 SVG
-   - window.GNS_SHARED : 공용 보유·강화 API (localStorage gns_shared_v1)
+   - window.GNS_SHARED : 보유·강화 API (학생별 지갑 gns-wallet.js · 폴백 gns_shared_v1)
    battle / defense / pet / shop 이 같은 파일을 함께 쓴다.
    ===================================================================== */
 (function(){
@@ -996,8 +996,12 @@ function heroSVG(h, mode, opts){
 const BY = {};
 HEROES_108.forEach(function(h){ BY[h.id] = h; });
 
-/* ===================== 공용 보유 · 강화 (GNS_SHARED) ===================== */
+/* ===================== 학생별 보유 · 강화 (GNS_SHARED) =====================
+   저장은 gns-wallet.js 가 맡는다 — 활성 학생(gns-students-v1 · selected)마다
+   코인 · 보유 위인 · XP · 펫 · 챕터를 따로 갖는다. gns-wallet.js 가 없으면
+   예전처럼 이 파일이 gns_shared_v1 하나를 쓴다(구버전 화면 대비). */
 const SKEY = 'gns_shared_v1';
+const WALLET = () => (window.GNS_WALLET || null);
 const STARTER = ['gauss','pythagoras','newton','euclid','pascal','ada'];
 const MAX_LV = 20, MAX_STAR = 5;
 const LV_COST = lv => lv * 35;            /* 다음 레벨로 올리는 코인 */
@@ -1032,6 +1036,8 @@ function defaultState(){
     wins:0, pvpWins:0, battleClears:0, defenseWave:0, coopClears:0, owned:{}, updated:0};
 }
 function readState(){
+  const W = WALLET();
+  if(W && W.state){ try{ return W.state(); }catch(e){} }
   let d = null;
   try{ d = JSON.parse(localStorage.getItem(SKEY) || 'null'); }catch(e){}
   const s = Object.assign(defaultState(), (d && typeof d === 'object') ? d : {});
@@ -1044,6 +1050,10 @@ function readState(){
   return s;
 }
 function writeState(s){
+  const W = WALLET();
+  if(W && W.write){
+    try{ const r = W.write(s); emit(); return r; }catch(e){}
+  }
   s.updated = Date.now();
   try{ localStorage.setItem(SKEY, JSON.stringify(s)); }catch(e){}
   emit();
@@ -1055,7 +1065,10 @@ function emit(){
     try{ listeners[i](api.state()); }catch(e){}
   }
 }
-window.addEventListener('storage', function(e){ if(!e.key || e.key === SKEY) emit(); });
+window.addEventListener('storage', function(e){
+  if(!e.key || e.key === SKEY || e.key === 'gns_shared_by_student_v1' || e.key === 'gns-students-v1' || e.key === 'gns-active-student-v1') emit();
+});
+if(WALLET() && WALLET().on) WALLET().on(function(){ emit(); });
 
 function hero(id){ return BY[id] || null; }
 function price(id){ const h = BY[id]; return h ? h.price : 0; }

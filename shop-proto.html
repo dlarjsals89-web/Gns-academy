@@ -441,7 +441,7 @@ button{font-family:inherit; color:inherit; cursor:pointer}
       <h1>위인 <em>상점</em> · 강화소<span>108명</span></h1>
     </div>
     <div class="wallet">
-      <span class="coinbox" title="공유 코인 지갑 (gns_shared_v1)"><span class="ic" aria-hidden="true">🪙</span><b id="coinTx">0</b></span>
+      <span class="coinbox" title="학생별 코인 지갑 (gns-wallet)"><span class="ic" aria-hidden="true">🪙</span><b id="coinTx">0</b></span>
       <span class="ownbox">보유 <b id="ownTx">0</b> / 108</span>
     </div>
   </header>
@@ -483,7 +483,7 @@ button{font-family:inherit; color:inherit; cursor:pointer}
   <div class="grid" id="grid" aria-live="polite"></div>
   <div class="empty" id="empty">조건에 맞는 위인이 없습니다.</div>
   <p class="note">
-    구매·★승급 기록은 <b>gns_shared_v1</b>에 저장되어 진도맵·배틀·디펜스·펫이 함께 씁니다.
+    구매·★승급 기록은 <b>학생별 지갑</b>에 저장되어 진도맵·배틀·디펜스·펫이 함께 씁니다.
     같은 위인을 다시 사면 <b>★승급</b>, 코인으로 <b>레벨업</b>(최대 Lv.20).
   </p>
 </main>
@@ -497,7 +497,8 @@ button{font-family:inherit; color:inherit; cursor:pointer}
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
 
-<script src="heroes-108.js?v=6"></script>
+<script src="gns-wallet.js?v=1"></script>
+<script src="heroes-108.js?v=7"></script>
 <script>
 (function(){
 'use strict';
@@ -749,8 +750,13 @@ $('#grid').addEventListener('click', e => {
   openModal(c.dataset.id);
 });
 
-/* 다른 탭/게임에서 지갑이 바뀌면 */
-S.on(() => { paintWallet(); });
+/* 다른 탭/게임에서 지갑이 바뀌면 — 학생이 바뀌면 보유 위인도 다시 그린다 */
+let lastStuId = (window.GNS_WALLET && window.GNS_WALLET.activeId) ? window.GNS_WALLET.activeId() : null;
+S.on(() => {
+  paintWallet();
+  const sid = (window.GNS_WALLET && window.GNS_WALLET.activeId) ? window.GNS_WALLET.activeId() : null;
+  if(sid !== lastStuId){ lastStuId = sid; render(); }
+});
 
 render();
 })();

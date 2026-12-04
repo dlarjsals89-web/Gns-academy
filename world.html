@@ -1311,7 +1311,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
       <a class="pill map3d" href="math-3d.html" title="3D 여정 맵으로 이동" aria-label="3D 여정 맵 열기">
         <span aria-hidden="true">🏙️</span><b>3D 맵</b>
       </a>
-      <span class="pill coin" id="coinChip" title="공유 코인 — 진도표와 네 게임이 함께 쓰는 지갑 (gns_shared_v1)">
+      <span class="pill coin" id="coinChip" title="코인 지갑 — 지금 선택한 학생의 지갑. 진도표와 네 게임이 함께 씁니다 (학생별)">
         <span aria-hidden="true">🪙</span><b id="coinBal">0</b><span class="unit">COIN</span>
       </span>
       <button class="pill unlock" type="button" id="unlockBtn" aria-pressed="false" title="선수 단원 잠금 해제 (원장님 스위치)">
@@ -1411,7 +1411,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
               <span class="gt">108 상점·강화소</span>
             </a>
           </div>
-          <p class="l-note">진도표에서 단원을 통과하면 코인이 <b>gns_shared_v1</b>에 함께 쌓이고, 네 게임 모두 그 코인을 <b>입장료</b>로 씁니다. 디펜스 판 안에서 쓰는 <b>🔬 연구력</b>은 입장료와 별개입니다.</p>
+          <p class="l-note">진도표에서 단원을 통과하면 코인이 <b>이 학생의 지갑</b>에 쌓이고, 네 게임 모두 그 코인을 <b>입장료</b>로 씁니다. 디펜스 판 안에서 쓰는 <b>🔬 연구력</b>은 입장료와 별개입니다.</p>
         </div>
       </section>
     </aside>
@@ -1501,6 +1501,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
   <div class="ci-skip">TAP · CLICK TO SKIP</div>
 </div>
 
+<script src="gns-wallet.js?v=1"></script>
 <script>
 /* ===== GNS 2022 개정 수학 98단원 — 기존 world.html/math-3d.html 데이터 그대로 ===== */
 /* ===== curriculum data — copied verbatim from world.html v3 (math-3d.html EDGES) ===== */
@@ -1672,6 +1673,12 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
      3b. 공유 지갑 · 펫 버프 · 게임 런처 — 네 게임과 같은 저장소(gns_shared_v1)
      ================================================================ */
   var SHARED_KEY = 'gns_shared_v1';
+  var WL = window.GNS_WALLET || null;
+  /* 지금 학생의 지갑 상태 — gns-wallet.js 가 학생별로 나눠 갖는다 */
+  function walletState() {
+    if (WL && WL.state) { try { return WL.state(); } catch (e) { } }
+    return readJSON(SHARED_KEY) || {};
+  }
   var PET_KEY = 'gns-pet-proto-v1';
   var PET_KIND = {
     fox:    { n: '여우',   ico: '🦊', bCrit: 2.0, bAtk: 1.0, dSpd: 2.5, dDmg: 2.0 },
@@ -1680,10 +1687,10 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
   };
   /* 활성 펫 — 펫 아지트(pet-proto)가 gns_shared_v1에 남긴 종류·레벨을 그대로 읽는다 */
   function sharedPet() {
-    var sh = readJSON(SHARED_KEY) || {};
+    var sh = walletState();
     var p = sh.pet;
     if (!p || typeof p !== 'object' || !p.species) {
-      var d = readJSON(PET_KEY);
+      var d = (WL && WL.roomRead) ? WL.roomRead('gns-pet-proto-v1') : readJSON(PET_KEY);
       if (!d || !d.pets) return null;
       var sp = PET_KIND[d.active] ? d.active : 'fox';
       var xp = (d.pets[sp] && +d.pets[sp].xp) || 0;
@@ -1705,7 +1712,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
   function towerCoinsOf(st) { return st ? balanceOf(st) : 0; }
   /* gns_shared_v1 지갑 — 게임이 번/쓴 코인을 지우지 않고 진도표 몫의 차이만 더한다 */
   function mergeWallet(st) {
-    var prev = readJSON(SHARED_KEY) || {};
+    var prev = walletState();
     var pc = (typeof prev.coins === 'number' && isFinite(prev.coins)) ? prev.coins : 0;
     if (!st) return Math.max(0, Math.round(pc));
     var mine = towerCoinsOf(st), tb = prev.towerBase;
@@ -1718,7 +1725,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
 
   function writeShared(st) {
     var t = templeStats(st), rk = RANKS[t.rank], pet = sharedPet();
-    var prev = readJSON(SHARED_KEY) || {};
+    var prev = walletState();
     var units = {}, byGrade = {};
     UNITS.forEach(function (u) {
       var p = progressOf(st, u);
@@ -1738,7 +1745,8 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
       pet: pet ? { species: pet.id, lv: pet.lv, name: pet.name, icon: pet.icon, coinPct: pet.coinPct } : prev.pet,
       units: units
     });
-    writeJSON(SHARED_KEY, obj);
+    if (WL && WL.write) { try { WL.write(obj); } catch (e) { writeJSON(SHARED_KEY, obj); } }
+    else writeJSON(SHARED_KEY, obj);
     return obj;
   }
 
@@ -2214,6 +2222,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
         writeJSON(CLOUD_SYNC_KEY, { at: CLOUD.at });
         setCloud('ok');
         refreshAll();
+        if (WL && WL.cloudSync && WL.cloudConfigured && WL.cloudConfigured()) WL.cloudSync();
         if (manual) toast('☁️ 클라우드와 동기화했습니다 · ' + new Date(CLOUD.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }));
       })
       .catch(function (e) {
@@ -4286,7 +4295,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
       '<div class="ublk"><h3>게임 런처</h3><p class="sh-note" style="margin:0">오른쪽 런처에서 <b>⚔️ 수학자 배틀 · 🏛️ GNS 신전 디펜스 · 🦊 펫 아지트 · 🛒 108 영웅 상점</b>으로 바로 갑니다. 단원을 통과해 모은 코인과 활성 펫 버프가 네 게임에 그대로 이어집니다.</p></div>' +
       '<div class="ublk"><h3>저장 · 연결</h3><div class="kv">' +
       '<span>학생 진도</span><b>gns-students-v1</b>' +
-      '<span>공유 지갑 · 펫</span><b>gns_shared_v1</b>' +
+      '<span>학생별 지갑 · 펫 · 챕터</span><b>gns_shared_by_student_v1</b>' +
       '<span>이 화면 지갑</span><b>gns-coins-v1</b>' +
       '<span>클라우드</span><b>' + (cc.url ? (CLOUD.state === 'ok' ? '연결됨 · 동기화됨' : '설정됨') : '미설정') + '</b>' +
       '</div><p class="sh-note" style="margin:8px 0 0">math-3d.html · exam-zone.html과 같은 저장소를 씁니다. 클라우드는 math-3d.html의 ☁️ 메뉴에서 연결합니다. <a href="math-3d.html">교육과정 3D 열기</a> · <a href="exam-zone.html">시험지 열기</a></p></div>';
@@ -4362,6 +4371,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     });
     document.getElementById('stuSel').addEventListener('change', function (e) {
       stuRaw.selected = e.target.value || null;
+      if (WL && WL.setActive && stuRaw.selected) WL.setActive(stuRaw.selected);
       saveStudents();
       selNode = null; closeUnitSheet();
       buildMap();
@@ -4486,7 +4496,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     closePanel: closeUnitSheet,
 
     openInfo: openInfo,
-    launcher: function () { return { coin: hudCoins(), pet: sharedPet(), shared: readJSON(SHARED_KEY) || null }; },
+    launcher: function () { return { coin: hudCoins(), pet: sharedPet(), shared: walletState() || null }; },
     writeShared: function () { return writeShared(currentStudent()); },
     closeModals: function () {
       closeUnitSheet();
@@ -4617,6 +4627,22 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     writeShared(currentStudent());
     window.GNS_WORLD.ready = true;
     document.documentElement.dataset.ready = '1';
+    /* 다른 탭·게임에서 학생을 바꾸면 이 화면도 그 학생 것으로 */
+    if (WL && WL.on) {
+      var lastSid = WL.activeId();
+      WL.on(function () {
+        var sid = WL.activeId();
+        if (sid === lastSid) return;
+        lastSid = sid;
+        stuRaw.selected = (sid === 'guest') ? null : sid;
+        saveStudents();
+        selNode = null; closeUnitSheet();
+        refreshAll();
+        buildMap();
+        paintAll();
+        toast('👤 ' + (currentStudent() ? currentStudent().name : '학생') + ' 지갑으로 바꿨어요');
+      });
+    }
     setTimeout(function () { cloudSync(false); }, 1200);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
