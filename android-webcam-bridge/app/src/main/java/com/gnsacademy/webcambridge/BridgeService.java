@@ -21,6 +21,7 @@ import android.util.Log;
 
 import androidx.core.app.NotificationCompat;
 
+import com.herohan.uvcapp.CameraException;
 import com.herohan.uvcapp.CameraHelper;
 import com.herohan.uvcapp.ICameraHelper;
 import com.serenegiant.usb.Size;
@@ -28,6 +29,7 @@ import com.serenegiant.usb.UVCCamera;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -56,6 +58,9 @@ public class BridgeService extends Service implements ICameraHelper.StateCallbac
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private volatile long lastJpegAt = 0L;
     private volatile boolean frameCallbackSet = false;
+    private volatile int framesSeen = 0;
+    private volatile List<Size> candidates = new ArrayList<>();
+    private volatile int candidateIndex = 0;
 
     @Override
     public void onCreate() {
@@ -142,7 +147,10 @@ public class BridgeService extends Service implements ICameraHelper.StateCallbac
         Log.d(TAG, "onDeviceOpen first=" + isFirstOpen);
         if (cameraHelper == null) return;
         state.message = "카메라를 여는 중…";
-        Size size = pickPreviewSize(cameraHelper.getSupportedSizeList());
+        candidates = orderSizes(cameraHelper.getSupportedSizeList());
+        candidateIndex = 0;
+        framesSeen = 0;
+        Size size = candidates.isEmpty() ? null : candidates.get(0);
         if (size != null) {
             cameraHelper.openCamera(size);
         } else {
@@ -165,6 +173,11 @@ public class BridgeService extends Service implements ICameraHelper.StateCallbac
         setFrameCallback(size);
         state.connected = true;
         state.message = "연결됨 " + state.width + "×" + state.height + " · 시험장 페이지에서 자동으로 잡힙니다";
+
+        /* 이 크기로 영상이 안 들어오면(카메라마다 지원 포맷이 달라서) 다음 크기로 한 번 더 시도한다 */
+        framesSeen = 0;
+        mainHandler.removeCallbacks(frameWatchdog);
+        mainHandler.postDelayed(frameWatchdog, 4000);
     }
 
     @Override
@@ -201,22 +214,76 @@ public class BridgeService extends Service implements ICameraHelper.StateCallbac
         state.jpeg = null;
     }
 
-    /** 4:3 · 720p 정도가 스캔 품질과 발열의 균형이 좋다 */
-    private Size pickPreviewSize(List<Size> sizes) {
-        if (sizes == null || sizes.isEmpty()) return null;
+    @Override
+    public void onError(UsbDevice device, CameraException e) {
+        Log.w(TAG, "onError code=" + e.getCode(), e);
+        state.connected = false;
+        state.jpeg = null;
+        frameCallbackSet = false;
+        if (candidateIndex + 1 < candidates.size()) {
+            candidateIndex++;
+            reopenWithCandidate();
+        } else {
+            state.message = "카메라를 열지 못했습니다(코드 " + e.getCode() + "). 케이블을 뽑았다가 다시 꽂아 주세요.";
+        }
+    }
+
+    /** 4초 동안 프레임이 없으면 다음 크기로 다시 연다 */
+    private final Runnable frameWatchdog = new Runnable() {
+        @Override
+        public void run() {
+            if (framesSeen > 0 || cameraHelper == null) return;
+            if (candidateIndex + 1 < candidates.size()) {
+                Log.w(TAG, "no frames at " + state.width + "x" + state.height + " — trying next size");
+                candidateIndex++;
+                reopenWithCandidate();
+            } else {
+                state.message = "웹캠에서 영상이 오지 않습니다. 케이블을 뽑았다 다시 꽂아 주세요.";
+            }
+        }
+    };
+
+    private void reopenWithCandidate() {
+        if (cameraHelper == null || candidates.isEmpty()) return;
+        frameCallbackSet = false;
+        state.connected = false;
+        state.jpeg = null;
+        try {
+            cameraHelper.closeCamera();
+        } catch (Exception e) {
+            Log.w(TAG, "closeCamera", e);
+        }
+        final Size next = candidates.get(Math.min(candidateIndex, candidates.size() - 1));
+        state.message = "카메라 다시 여는 중… (" + next.width + "×" + next.height + ")";
+        mainHandler.postDelayed(() -> {
+            if (cameraHelper == null) return;
+            framesSeen = 0;
+            state.width = next.width;
+            state.height = next.height;
+            cameraHelper.openCamera(next);
+        }, 700);
+    }
+
+    /** 4:3 · 720p 정도가 스캔 품질과 발열의 균형이 좋다. 앞에서부터 차례로 시도한다. */
+    private List<Size> orderSizes(List<Size> sizes) {
+        final List<Size> out = new ArrayList<>();
+        if (sizes == null || sizes.isEmpty()) return out;
         final int[][] wanted = {{1280, 960}, {1280, 720}, {1024, 768}, {960, 720}, {800, 600}, {640, 480}};
         for (int[] want : wanted) {
             for (Size s : sizes) {
-                if (s.width == want[0] && s.height == want[1]) return s;
+                if (s.width == want[0] && s.height == want[1] && !out.contains(s)) out.add(s);
             }
         }
-        // 원하는 크기가 없으면 1600 이하에서 가장 큰 것을 쓴다
-        Size best = null;
+        // 남은 크기는 1600 이하끼리 큰 것부터 뒤에 붙인다
+        final List<Size> rest = new ArrayList<>();
         for (Size s : sizes) {
-            if (s.width > 1600 || s.height > 1200) continue;
-            if (best == null || (long) s.width * s.height > (long) best.width * best.height) best = s;
+            if (s.width > 1600 || s.height > 1200 || out.contains(s)) continue;
+            rest.add(s);
         }
-        return best != null ? best : sizes.get(0);
+        rest.sort((a, b) -> Long.compare((long) b.width * b.height, (long) a.width * a.height));
+        out.addAll(rest);
+        if (out.isEmpty()) out.add(sizes.get(0));
+        return out;
     }
 
     private void setFrameCallback(Size size) {
@@ -227,6 +294,7 @@ public class BridgeService extends Service implements ICameraHelper.StateCallbac
 
         try {
             cameraHelper.setFrameCallback(frame -> {
+                framesSeen++;
                 final long now = SystemClock.elapsedRealtime();
                 if (now - lastJpegAt < MIN_JPEG_INTERVAL_MS) return;
                 lastJpegAt = now;
