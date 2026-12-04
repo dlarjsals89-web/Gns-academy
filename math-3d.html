@@ -5689,7 +5689,7 @@ const GNS = (function () {
   HOLO.apex = { x: 0, z: 0, y: HOLO.apexY, R: 15.0 };
   SKY.minX = Math.min(SKY.minX, -HOLO.apex.R); SKY.maxX = Math.max(SKY.maxX, HOLO.apex.R);
   SKY.minZ = Math.min(SKY.minZ, -HOLO.apex.R); SKY.maxZ = Math.max(SKY.maxZ, HOLO.apex.R);
-  SKY.maxY = Math.max(SKY.maxY, HOLO.apexY + 34);
+  SKY.maxY = Math.max(SKY.maxY, HOLO.apexY + 58);   /* APEX 표찰까지 */
 
   /* 섬 안 배치 — 영역(5색)별 부채꼴 구역, 그 안에 단원 타워 */
   TIERS.forEach(function (t) {
@@ -7545,8 +7545,8 @@ const GNS = (function () {
   }
   function regionBox() {
     return new THREE.Box3(
-      new THREE.Vector3(SKY.minX - 6, -18, SKY.minZ - 8),
-      new THREE.Vector3(SKY.maxX + 6, SKY.maxY + 8, SKY.maxZ + 8)
+      new THREE.Vector3(SKY.minX - 5, -14, SKY.minZ - 5),
+      new THREE.Vector3(SKY.maxX + 5, SKY.maxY + 4, SKY.maxZ + 5)
     );
   }
   function cityPoints(c) {
@@ -7567,7 +7567,7 @@ const GNS = (function () {
   function frameAll(dur) {
     var c = CITY[state.tier];
     if (c) frameCity(c, dur, 0.86);
-    else framePoints(regionPoints(), HOME_VIEW.yaw, HOME_VIEW.pitch, (window.innerWidth < 700 ? 1.08 : (window.innerWidth <= 1100 ? 1.00 : 0.94)), dur);
+    else frameBox(regionBox(), HOME_VIEW.yaw, HOME_VIEW.pitch, 0.98, dur);
   }
 
   function riseBox() {
