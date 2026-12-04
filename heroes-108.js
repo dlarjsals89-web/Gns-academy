@@ -1201,8 +1201,8 @@ window.getHero108SVG = function(id, opts){
 };
 
 /* ===================== SD 일러스트 PNG =====================
-   1차 12명 + 2차 24명 + 3차 28명 = 64명 — assets/heroes/{id}.png (투명 배경 256×256, 삼국지 조합 디펜스풍 2등신)
-   PNG 가 있는 위인은 SVG 대신 PNG 로 그린다. 나머지 44명(N 36명 + R 8명)은 기존 SVG 폴백.
+   1차 12 + 2차 24 + 3차 28 + 4차 44 = 108명 전원 — assets/heroes/{id}.png (투명 배경 256×256, 삼국지 조합 디펜스풍 2등신)
+   PNG 가 있는 위인은 SVG 대신 PNG 로 그린다. 4차로 남은 N 36명 + R 8명까지 채워 SD PNG 가 없는 위인은 없다(전원 PNG).
    기존 CSS(.slot .art svg · .u-spr svg · .h-art svg …)를 그대로 쓰기 위해
    <svg> 안에 <image> 로 감싼다 — 크기·바닥정렬·필터·좌우반전이 그대로 적용된다. */
 const SD_PNG = {
@@ -1220,7 +1220,15 @@ const SD_PNG = {
   tesla:1, edison:1, fibonacci:1, jangyeongsil:1, plato:1, thales:1,
   faraday:1, watt:1, bell:1, ampere:1, bohr:1, schrodinger:1,
   heisenberg:1, lavoisier:1, khayyam:1, tartaglia:1, demorgan:1, bayes:1,
-  durer:1, brunelleschi:1, mersenne:1, vitruvius:1, peano:1, mahavira:1
+  durer:1, brunelleschi:1, mersenne:1, vitruvius:1, peano:1, mahavira:1,
+  /* 4차 44명 — 남은 N 36 · R 8 (전원 PNG 완성) */
+  fractio:1, prime:1, equal:1, ahmose:1, liuhui:1, oresme:1, stevin:1, recorde:1,
+  harriot:1, burgi:1, briggs:1,
+  angle:1, circle:1, mirror:1, imhotep:1, ictinus:1, apollodorus:1, polykleitos:1,
+  theodorus:1, dinostratus:1, desargues:1, poncelet:1, monge:1, eutocius:1, alhazen:1,
+  ratio:1, curve:1, chance:1, ctesibius:1, hooke:1, foucault:1, boyle:1, joule:1,
+  roentgen:1, guericke:1, anaximander:1, zeno:1, eudoxus:1, hipparchus:1, ptolemy:1,
+  biruni:1, zhangheng:1, shenkuo:1, pappus:1
 };
 const SD_BASE = 'assets/heroes/';
 window.GNS_SD_PNG = SD_PNG;
