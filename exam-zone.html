@@ -2368,13 +2368,23 @@ create policy gns_state_rw on public.gns_state
      · 실패가 400ms 안에 오면 앱이 없다는 뜻이라 바로 내장 카메라로 넘어간다.
      · 응답이 없어 시간 초과로 끝나면, 크롬이 ‘로컬 네트워크 기기’ 접근을 물어보고 있는 중일 수 있어
        안내를 띄우고 한 번 더 길게 기다린다. */
+  async function bridgePerm() {
+    try {
+      if (!navigator.permissions || !navigator.permissions.query) return "unknown";
+      const st = await navigator.permissions.query({ name: "loopback-network" });
+      return st && st.state ? st.state : "unknown";
+    } catch (e) {
+      return "unknown";
+    }
+  }
+
   async function bridgeHealth(ms) {
     let ctl = null;
     try { if (typeof AbortController !== "undefined") ctl = new AbortController(); } catch (e) { ctl = null; }
     let timedOut = false;
     const timer = setTimeout(() => { timedOut = true; if (ctl) { try { ctl.abort(); } catch (e) {} } }, ms || 400);
     try {
-      const opt = { cache: "no-store" };
+      const opt = { cache: "no-store", targetAddressSpace: "loopback" };
       if (ctl) opt.signal = ctl.signal;
       const res = await fetch(BRIDGE_BASE + "/health?t=" + Date.now(), opt);
       if (!res.ok) return { json: null, timedOut: false };
@@ -2421,7 +2431,7 @@ create policy gns_state_rw on public.gns_state
     if (camBridgeBusy) { bridgeSchedule(80); return; }
     camBridgeBusy = true;
     try {
-      const res = await fetch(BRIDGE_BASE + "/shot.jpg?t=" + Date.now(), { cache: "no-store" });
+      const res = await fetch(BRIDGE_BASE + "/shot.jpg?t=" + Date.now(), { cache: "no-store", targetAddressSpace: "loopback" });
       if (res.status === 503) {
         if (camBridgeOk) { camBridgeOk = false; paintSourceBtns(); }
         camStatus("USB 웹캠이 아직 연결되지 않았어요. 브릿지 앱에 웹캠을 꽂고 ‘허용’을 눌러 주세요.");
@@ -2533,10 +2543,13 @@ create policy gns_state_rw on public.gns_state
     if (camSheet) camSheet.classList.add("show");
     layoutGuide();
     camStatus("카메라를 여는 중…" + (camSlot === 2 ? " (2쪽·뒷면)" : ""));
-    const probe = await probeBridge(400);
+    const perm = await bridgePerm();
+    const probe = perm === "denied" ? { json: null, timedOut: false } : await probeBridge(400);
     if (probe.json && probe.json.connected === true) { startBridge(); return; }
     if (probe.json) toast("브릿지 앱은 켜져 있어요. USB 웹캠을 꽂으면 🔌 USB 웹캠으로 바꿀 수 있습니다.");
-    if (!probe.json && probe.timedOut) {
+    if (perm === "denied") {
+      camStatus("크롬이 이 사이트의 ‘로컬 네트워크’ 접근을 막고 있어요. 주소창 왼쪽 ⓘ/자물쇠 → 로컬 네트워크 → 허용으로 바꾼 뒤 🔌 USB 웹캠을 눌러 주세요.");
+    } else if (!probe.json && probe.timedOut) {
       camStatus("USB 웹캠 브릿지를 찾는 중… 크롬이 ‘로컬 네트워크 기기’ 접근을 물으면 [허용]을 눌러 주세요.");
       const again = await probeBridge(12000);
       if (again.json && again.json.connected === true) { startBridge(); return; }
