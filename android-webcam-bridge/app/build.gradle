@@ -1,0 +1,67 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.gnsacademy.webcambridge'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.gnsacademy.webcambridge"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+    }
+
+    // 저장소에 들어 있는 고정 키로 서명한다.
+    // 그래야 새 APK 를 받아도 기존 앱을 지우지 않고 덮어쓸 수 있다.
+    signingConfigs {
+        gns {
+            storeFile file('../keystore/gns-bridge.jks')
+            storePassword 'gnsbridge2026'
+            keyAlias 'gnsbridge'
+            keyPassword 'gnsbridge2026'
+        }
+    }
+
+    buildTypes {
+        debug {
+            minifyEnabled false
+            signingConfig signingConfigs.gns
+        }
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.gns
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+
+    packagingOptions {
+        resources {
+            excludes += ['META-INF/DEPENDENCIES', 'META-INF/LICENSE', 'META-INF/LICENSE.txt',
+                         'META-INF/NOTICE', 'META-INF/NOTICE.txt']
+        }
+    }
+}
+
+configurations.all {
+    // hutool-core 가 예전 kotlin-stdlib-jdk7/jdk8 을 끌고 와서 kotlin-stdlib 1.8 과 클래스가 겹친다.
+    // jdk7/jdk8 모듈은 kotlin-stdlib 1.8 에 이미 포함되어 있으므로 빼 준다.
+    exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk7'
+    exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk8'
+}
+
+dependencies {
+    implementation 'com.herohan:UVCAndroid:1.0.13'
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+}

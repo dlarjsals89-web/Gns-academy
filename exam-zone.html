@@ -724,6 +724,13 @@ footer .reset{
 .gear-btn.on{background:var(--mint-soft);border-color:var(--mint);color:var(--mint-dark)}
 .gear-dot{width:8px;height:8px;border-radius:50%;background:var(--clay);flex:none}
 .gear-dot.ok{background:var(--mint)}
+.hub-btn{
+  display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:4px 12px;border-radius:999px;
+  font-size:12.5px;font-weight:800;letter-spacing:-.01em;text-decoration:none;white-space:nowrap;
+  background:var(--mint-soft);border:1px solid var(--mint);color:var(--mint-dark);
+}
+.hub-btn:hover{background:var(--mint);color:#fff;border-color:var(--mint)}
+footer .hub-link{font-weight:900;color:var(--mint-dark)}
 
 .unit-btn{cursor:pointer;font:inherit;transition:.15s}
 .unit-btn:hover{background:#F3E3CC;border-color:var(--wood)}
@@ -821,6 +828,9 @@ footer .reset{
 .cam-stage{position:relative;background:radial-gradient(circle at 50% 40%,#2A2016,#191308 78%);border-radius:14px;overflow:hidden;aspect-ratio:4/3;display:grid;place-items:center}
 .cam-stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;background:#20180F;transform-origin:center}
 .cam-stage.mirror video{transform:scaleX(-1)}
+.cam-stage canvas#camCanvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:none;background:#20180F}
+.cam-stage.bridge video#camVideo{display:none}
+.cam-stage.bridge canvas#camCanvas{display:block}
 .cam-stage .cam-msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:#F2E5D2;font-size:12.5px;font-weight:700;line-height:1.6;z-index:4}
 .cam-stage .cam-msg[hidden]{display:none}
 .cam-guide{position:absolute;left:0;top:0;width:60%;height:80%;border:2px dashed rgba(255,255,255,.72);border-radius:12px;pointer-events:none;z-index:2;
@@ -937,6 +947,7 @@ footer .reset{
         📘 <span id="unitTag">일차함수와 그래프</span> ▾
       </button>
       <span class="key-badge off" id="keyBadge" title="공식 정답표(초4~6 32단원) 연동 상태">📗 정답표 확인 중…</span>
+      <a class="hub-btn" href="world.html" title="학생 진도표(하늘 도시 3D)로 이동">🗺️ 진도표로</a>
       <button type="button" class="gear-btn" id="settingsBtn" title="원장님 설정 — Gemini API 키 · 학생 · 하늘 도시 연동">
         <span class="gear-dot" id="gearDot"></span>⚙ 원장님 설정
       </button>
@@ -1338,7 +1349,7 @@ footer .reset{
 
 <footer>
   <div>
-    GNS 영어수학 · 대구 동구 봉무동 · <a href="index.html">학원 안내로 돌아가기</a> · <a href="math-3d.html">하늘 도시 3D 열기</a>
+    GNS 영어수학 · 대구 동구 봉무동 · <a href="index.html">학원 안내로 돌아가기</a> · <a class="hub-link" href="world.html">🗺️ 진도표로</a> · <a href="math-3d.html">하늘 도시 3D 열기</a>
   </div>
   <button class="reset" id="resetBtn" type="button">↺ 이 기기의 시험 기록 초기화</button>
 </footer>
@@ -1504,6 +1515,7 @@ create policy gns_state_rw on public.gns_state
       </div>
       <div class="cam-stage" id="camStage">
         <video id="camVideo" playsinline autoplay muted></video>
+        <canvas id="camCanvas" aria-hidden="true"></canvas>
         <div class="cam-guide" id="camGuide" aria-hidden="true"><span class="cg-lbl" id="camGuideLbl">A4 시험지</span></div>
         <div class="cam-msg" id="camMsg" hidden>카메라를 여는 중…</div>
       </div>
@@ -1512,6 +1524,8 @@ create policy gns_state_rw on public.gns_state
         <button class="cam-tog on" type="button" id="asToggle" aria-pressed="true">🤖 자동 스캔 <b id="asToggleTxt">ON</b></button>
         <button class="cam-tog on" type="button" id="camMirrorBtn" aria-pressed="true">↔ 좌우 반전 <b id="camMirrorTxt">ON</b></button>
         <button class="cam-tog" type="button" id="camFlip">🔄 전/후면 전환</button>
+        <button class="cam-tog" type="button" id="camSrcUsb" aria-pressed="false" hidden>🔌 USB 웹캠</button>
+        <button class="cam-tog" type="button" id="camSrcPhone" aria-pressed="true" hidden>📱 내장 카메라</button>
       </div>
       <div class="cam-actions">
         <button class="btn big cam-shoot" type="button" id="camShoot">📸 지금 찍기</button>
@@ -1519,7 +1533,7 @@ create policy gns_state_rw on public.gns_state
         <button class="btn btn-ghost" type="button" data-close="cam">취소</button>
       </div>
       <input type="file" id="camGallery" accept="image/*" multiple hidden>
-      <p class="cam-hint">USB 웹캠을 꽂으면 목록에 <b>USB Camera</b>처럼 나타납니다. 크롬 주소창 오른쪽 카메라 아이콘에서 권한을 허용해 주세요. (https 또는 localhost에서만 카메라가 열립니다) · 사진은 글자가 바로 읽히도록 좌우 반전 없이 저장됩니다.</p>
+      <p class="cam-hint">태블릿에 <b>GNS 웹캠 브릿지</b> 앱을 깔고 켜 두면, USB 웹캠 화면으로 <b>자동으로</b> 시작합니다(🔌 USB 웹캠). 앱이 없으면 내장 카메라(📱)로 열립니다. PC·노트북에서는 <b>USB Camera</b>처럼 목록에 나타나며, 크롬 주소창 오른쪽 카메라 아이콘에서 권한을 허용해 주세요. · 사진은 글자가 바로 읽히도록 좌우 반전 없이 저장됩니다.</p>
     </div>
   </div>
 </div>
@@ -2307,6 +2321,128 @@ create policy gns_state_rw on public.gns_state
   const camFlip = $("#camFlip"), camGallery = $("#camGallery"), camGalleryBtn = $("#camGalleryBtn");
   const camTitle = $("#camTitle"), camSub = $("#camSub");
 
+  /* ── USB 웹캠 브릿지 (안드로이드 앱) ─────────────────────────
+     태블릿에 깔아 둔 'GNS 웹캠 브릿지' 앱이 127.0.0.1:18765 로 최신 사진을 내보낸다.
+     그 사진을 canvas 에 그려서 기존 자동 스캔(AS)·1쪽→2쪽 연속 촬영을 그대로 쓴다.
+     https 페이지에서 http://127.0.0.1 은 브라우저가 안전한 출처로 보므로 CORS 만 열려 있으면 된다. */
+  const BRIDGE_BASE = "http://127.0.0.1:18765";
+  const CAM_SRC_KEY = "gns-exam-cam-src";
+  let camBridge = false, camBridgeProbe = false, camBridgeOk = false;
+  let camBridgeTimer = 0, camBridgeBusy = false;
+  const camCanvas = $("#camCanvas"), camSrcUsb = $("#camSrcUsb"), camSrcPhone = $("#camSrcPhone");
+  let camBctx = camCanvas ? camCanvas.getContext("2d") : null;
+
+  function camSrc() { return camBridge ? (camBridgeOk ? camCanvas : null) : camVideo; }
+  function camSrcW() { return camBridge ? (camBridgeOk && camCanvas ? camCanvas.width : 0) : ((camVideo && camVideo.videoWidth) || 0); }
+  function camSrcH() { return camBridge ? (camBridgeOk && camCanvas ? camCanvas.height : 0) : ((camVideo && camVideo.videoHeight) || 0); }
+
+  function useSource(usb) {
+    camBridge = !!usb;
+    if (camStage) camStage.classList.toggle("bridge", camBridge);
+    paintSourceBtns();
+    applyMirror();
+  }
+  function paintSourceBtns() {
+    const show = camBridge || camBridgeProbe;
+    if (camSrcUsb) {
+      camSrcUsb.hidden = !show;
+      camSrcUsb.classList.toggle("on", camBridge);
+      camSrcUsb.setAttribute("aria-pressed", camBridge ? "true" : "false");
+    }
+    if (camSrcPhone) {
+      camSrcPhone.hidden = !show;
+      camSrcPhone.classList.toggle("on", !camBridge);
+      camSrcPhone.setAttribute("aria-pressed", camBridge ? "false" : "true");
+    }
+    if (camFlip) camFlip.hidden = camBridge;
+    if (camMirrorBtn) camMirrorBtn.hidden = camBridge;
+  }
+  function stopBridgeLoop() {
+    if (camBridgeTimer) { clearTimeout(camBridgeTimer); camBridgeTimer = 0; }
+    camBridgeBusy = false;
+    camBridgeOk = false;
+  }
+
+  /* 브릿지 앱이 켜져 있는지 짧게 확인한다 (없으면 곧바로 실패해서 내장 카메라로 간다) */
+  async function bridgeHealth(ms) {
+    let ctl = null;
+    try { if (typeof AbortController !== "undefined") ctl = new AbortController(); } catch (e) { ctl = null; }
+    const timer = setTimeout(() => { if (ctl) { try { ctl.abort(); } catch (e) {} } }, ms || 400);
+    try {
+      const opt = { cache: "no-store" };
+      if (ctl) opt.signal = ctl.signal;
+      const res = await fetch(BRIDGE_BASE + "/health?t=" + Date.now(), opt);
+      if (!res.ok) return null;
+      const j = await res.json();
+      return j && j.ok === true ? j : null;
+    } catch (e) {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  async function probeBridge(ms) {
+    const h = await bridgeHealth(ms || 400);
+    camBridgeProbe = !!(h && h.ok === true);
+    paintSourceBtns();
+    return h;
+  }
+
+  function startBridge() {
+    stopCam();
+    useSource(true);
+    camBridgeOk = false;
+    if (camCanvas) {
+      if (!camCanvas.width) { camCanvas.width = 1280; camCanvas.height = 720; }
+      if (!camBctx) camBctx = camCanvas.getContext("2d");
+    }
+    camStatus("USB 웹캠 신호를 받는 중…");
+    AS.needReset = false; AS.resetSeen = false;
+    AS.prev = null; AS.stable = 0; AS.state = "idle"; AS.hitAt = 0;
+    layoutGuide();
+    bridgeSchedule(0);
+    asArm(true);
+  }
+
+  function bridgeSchedule(ms) {
+    if (!camBridge || camBridgeTimer) return;
+    camBridgeTimer = setTimeout(bridgeTick, ms == null ? 180 : ms);
+  }
+  async function bridgeTick() {
+    camBridgeTimer = 0;
+    if (!camBridge) return;
+    const shown = !!(camSheet && camSheet.classList.contains("show"));
+    if (document.hidden || !shown) { bridgeSchedule(500); return; }
+    if (camBridgeBusy) { bridgeSchedule(80); return; }
+    camBridgeBusy = true;
+    try {
+      const res = await fetch(BRIDGE_BASE + "/shot.jpg?t=" + Date.now(), { cache: "no-store" });
+      if (res.status === 503) {
+        if (camBridgeOk) { camBridgeOk = false; paintSourceBtns(); }
+        camStatus("USB 웹캠이 아직 연결되지 않았어요. 브릿지 앱에 웹캠을 꽂고 ‘허용’을 눌러 주세요.");
+      } else if (!res.ok) {
+        throw new Error("HTTP " + res.status);
+      } else {
+        const blob = await res.blob();
+        const bmp = await createImageBitmap(blob);
+        const changed = camCanvas.width !== bmp.width || camCanvas.height !== bmp.height;
+        if (changed) { camCanvas.width = bmp.width; camCanvas.height = bmp.height; camBctx = camCanvas.getContext("2d"); }
+        if (!camBctx) camBctx = camCanvas.getContext("2d");
+        camBctx.drawImage(bmp, 0, 0);
+        if (bmp.close) { try { bmp.close(); } catch (e) {} }
+        if (!camBridgeOk) { camBridgeOk = true; paintSourceBtns(); }
+        if (changed) layoutGuide();
+        if (camMsg && !camMsg.hidden) camStatus("");
+      }
+    } catch (e) {
+      if (camBridgeOk) { camBridgeOk = false; paintSourceBtns(); }
+      camStatus("USB 웹캠 연결이 끊겼습니다. 태블릿에서 ‘GNS 웹캠 브릿지’ 앱이 켜져 있는지 확인해 주세요.");
+    } finally {
+      camBridgeBusy = false;
+      bridgeSchedule(camBridgeOk ? 180 : 1000);
+    }
+  }
+
   /* 자동 스캔 임계값 — 240×339 축소 프레임 기준으로 잡았다 (아래 analyzeFrame) */
   const AS = {
     T: { mean: 120, p50: 130, std: 6, edge: 2.6, ink: 0.22, sharp: 80, still: 9.0 },
@@ -2322,6 +2458,7 @@ create policy gns_state_rw on public.gns_state
   }
   function stopCam() {
     asArm(false);
+    stopBridgeLoop();
     if (camStream) { camStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} }); camStream = null; }
     if (camVideo) { try { camVideo.pause(); } catch (e) {} camVideo.srcObject = null; }
   }
@@ -2343,6 +2480,7 @@ create policy gns_state_rw on public.gns_state
   /* ── 카메라 열기: 전면(exact) → 전면(ideal) → 아무 카메라 순으로 시도 ── */
   async function startCam(deviceId) {
     stopCam();
+    useSource(false);
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       camStatus("이 브라우저에서는 카메라를 열 수 없습니다. ‘파일/갤러리에서 올리기’를 이용해 주세요.");
       return false;
@@ -2390,6 +2528,9 @@ create policy gns_state_rw on public.gns_state
     if (camSheet) camSheet.classList.add("show");
     layoutGuide();
     camStatus("카메라를 여는 중…" + (camSlot === 2 ? " (2쪽·뒷면)" : ""));
+    const bridge = await probeBridge(400);
+    if (bridge && bridge.connected === true) { startBridge(); return; }
+    if (bridge) toast("브릿지 앱은 켜져 있어요. USB 웹캠을 꽂으면 🔌 USB 웹캠으로 바꿀 수 있습니다.");
     const ok = await startCam();
     if (!ok) { await listDevices(); paintCamHead(); }
   }
@@ -2412,8 +2553,8 @@ create policy gns_state_rw on public.gns_state
     if (!camStage || !camGuide) return;
     const box = camStage.getBoundingClientRect();
     if (!box || !box.width || !box.height) return;
-    const vw = (camVideo && camVideo.videoWidth) || 4;
-    const vh = (camVideo && camVideo.videoHeight) || 3;
+    const vw = camSrcW() || 4;
+    const vh = camSrcH() || 3;
     const s = Math.min(box.width / vw, box.height / vh);
     const cw = vw * s, ch = vh * s;
     const ox = (box.width - cw) / 2, oy = (box.height - ch) / 2;
@@ -2428,7 +2569,7 @@ create policy gns_state_rw on public.gns_state
     CAM_LAY = { s: s, ox: ox, oy: oy, gx: gx, gy: gy, gW: gW, gH: gH };
   }
   function guideRectInVideo() {
-    const vw = (camVideo && camVideo.videoWidth) || 0, vh = (camVideo && camVideo.videoHeight) || 0;
+    const vw = camSrcW(), vh = camSrcH();
     if (!CAM_LAY || !vw || !vh) return { x: 0, y: 0, w: vw || 1, h: vh || 1 };
     const L = CAM_LAY;
     let x = (L.gx - L.ox) / L.s, y = (L.gy - L.oy) / L.s;
@@ -2438,7 +2579,7 @@ create policy gns_state_rw on public.gns_state
     return { x: x, y: y, w: w, h: h };
   }
   function applyMirror() {
-    if (camStage) camStage.classList.toggle("mirror", !!camMirror && camFacing === "user");
+    if (camStage) camStage.classList.toggle("mirror", !!camMirror && !camBridge && camFacing === "user");
     if (camMirrorBtn) {
       camMirrorBtn.classList.toggle("on", !!camMirror);
       camMirrorBtn.setAttribute("aria-pressed", camMirror ? "true" : "false");
@@ -2582,9 +2723,11 @@ create policy gns_state_rw on public.gns_state
     AS.timer = 0;
     if (!AS.running) return;
     const shown = camSheet && camSheet.classList.contains("show");
-    if (document.hidden || !shown || !camVideo || !camVideo.videoWidth || camVideo.readyState < 2) { schedule(400); return; }
+    const src = camSrc();
+    const ready = camBridge ? !!src : (!!src && camVideo.readyState >= 2);
+    if (document.hidden || !shown || !ready || !camSrcW()) { schedule(400); return; }
     const r = guideRectInVideo();
-    const m = analyzeFrame(camVideo, r.x, r.y, r.w, r.h);
+    const m = analyzeFrame(src, r.x, r.y, r.w, r.h);
     AS.metrics = m; AS.frames++;
     if (!m) { schedule(180); return; }
     if (!camAuto) {
@@ -2619,15 +2762,16 @@ create policy gns_state_rw on public.gns_state
   }
   function capture(auto) {
     if (camBusy) return;
-    if (!camVideo || !camVideo.videoWidth) { camStatus("아직 화면이 준비되지 않았습니다. 잠시 후 다시 눌러 주세요."); return; }
-    const w = camVideo.videoWidth, h = camVideo.videoHeight;
+    const src = camSrc();
+    const w = camSrcW(), h = camSrcH();
+    if (!src || !w || !h) { camStatus("아직 화면이 준비되지 않았습니다. 잠시 후 다시 눌러 주세요."); return; }
     const sc = Math.min(1, 1700 / Math.max(w, h));
     const cv = document.createElement("canvas");
     cv.width = Math.round(w * sc); cv.height = Math.round(h * sc);
     const cx = cv.getContext("2d");
     if (!cx) { camStatus("화면을 저장할 수 없습니다. 사진 올리기를 이용해 주세요."); return; }
     /* 미리보기가 거울 반전이어도 저장 사진은 글자가 바로 읽히도록 반전 없이 굽는다 */
-    cx.drawImage(camVideo, 0, 0, cv.width, cv.height);
+    cx.drawImage(src, 0, 0, cv.width, cv.height);
     const dataUrl = cv.toDataURL("image/jpeg", 0.92);
     const k = camStation, slot = camSlot;
     camBusy = true;
@@ -2673,6 +2817,17 @@ create policy gns_state_rw on public.gns_state
     toast(camMirror ? "거울처럼 좌우를 뒤집어 보여줍니다 (저장 사진은 그대로)" : "좌우 반전을 껐어요");
   });
   if (camFlip) camFlip.addEventListener("click", flipCam);
+  if (camSrcUsb) camSrcUsb.addEventListener("click", () => {
+    camLSset(CAM_SRC_KEY, "usb");
+    startBridge();
+    toast("🔌 USB 웹캠(브릿지) 화면으로 바꿨어요");
+  });
+  if (camSrcPhone) camSrcPhone.addEventListener("click", async () => {
+    camLSset(CAM_SRC_KEY, "phone");
+    useSource(false);
+    const ok = await startCam();
+    if (ok) toast("📱 내장 카메라로 바꿨어요");
+  });
   if (camGalleryBtn) camGalleryBtn.addEventListener("click", () => { if (camGallery) camGallery.click(); });
   if (camGallery) camGallery.addEventListener("change", ev => {
     const files = Array.from(ev.target.files || []);
@@ -4500,6 +4655,8 @@ create policy gns_state_rw on public.gns_state
         slot: camSlot, station: camStation, facing: camFacing, auto: camAuto, mirror: camMirror,
         scan: AS.state, stable: AS.stable, frames: AS.frames, needReset: AS.needReset, resetSeen: AS.resetSeen,
         paint: AS.paint, video: !!(camVideo && camVideo.videoWidth),
+        bridge: camBridge, bridgeOk: camBridgeOk, bridgeProbe: camBridgeProbe,
+        srcW: camSrcW(), srcH: camSrcH(),
         metrics: AS.metrics ? {
           mean: Math.round(AS.metrics.mean * 10) / 10, std: Math.round(AS.metrics.std * 10) / 10,
           edge: Math.round(AS.metrics.edge * 10) / 10, lvar: Math.round(AS.metrics.lvar),
