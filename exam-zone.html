@@ -2121,8 +2121,9 @@ create policy gns_state_rw on public.gns_state
       await setPhoto(k, url, "file", targets[i]);
     }
     const e = entry(k);
-    if (e.photo && e.photo2) toast("1쪽·2쪽 사진 두 장을 함께 올렸어요. AI 채점을 실행해 보세요.");
-    else toast((targets[0] === 2 ? "2쪽(뒷면) " : "1쪽 ") + "사진을 올렸어요. AI 채점을 실행해 보세요.");
+    const both = !!(e.photo && e.photo2);
+    if (use.length > 1) toast("사진 " + use.length + "장을 올렸어요." + (both ? " 1쪽·2쪽 두 장이 준비됐습니다." : ""));
+    else toast((targets[0] === 2 ? "2쪽(뒷면) " : "1쪽 ") + "사진을 올렸어요." + (both ? " 1쪽·2쪽 두 장이 준비됐어요." : " AI 채점을 실행해 보세요."));
     if (!e.photo2 && e.photo) focusSecondSlot(k);
   }
   function bindFileInput(inp, k, slot) {
