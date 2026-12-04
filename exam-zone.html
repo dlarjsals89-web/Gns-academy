@@ -879,6 +879,12 @@ footer .reset{
 .p2-body img{width:84px;height:auto;border-radius:8px;border:1px solid var(--line-2)}
 .p2-meta{font-size:11px;font-weight:700;color:var(--muted)}
 .p2-slot.off{opacity:.6}
+/* 1쪽을 찍은 뒤 2쪽(뒷면) 차례를 눈에 띄게 */
+.btn.need{background:linear-gradient(180deg,#D89A2A,#B97B12);color:#FFF9EC;box-shadow:0 6px 16px rgba(185,123,18,.3);animation:needPulse 1.7s ease-in-out infinite}
+@keyframes needPulse{0%,100%{box-shadow:0 6px 16px rgba(185,123,18,.28)}50%{box-shadow:0 8px 24px rgba(185,123,18,.62)}}
+.p2-slot.pulse{border-color:#C4814A;background:#FFF6E9;box-shadow:0 0 0 3px rgba(196,129,74,.2)}
+.p2-slot.pulse .p2-head b{color:#8A4A12}
+@media (prefers-reduced-motion: reduce){.btn.need{animation:none}}
 
 /* == exam-extra:end == */
 </style>
@@ -958,10 +964,13 @@ footer .reset{
     <div class="grid-2">
       <div class="card">
         <h3><span class="num">1</span>시험지 사진 등록</h3>
-        <p class="hint">거치대에 시험지를 세워 두고 <b>찍거나</b>, 연결된 <b>USB 웹캠</b>으로 실시간 화면을 보며 찍으세요.</p>
+        <p class="hint">시험지 <b>앞면(1쪽)</b>을 먼저 찍고, 이어서 <b>뒷면(2쪽)</b>을 찍어 주세요. 두 장을 한꺼번에 올려도 함께 채점합니다.</p>
         <div class="s1-actions">
-          <label class="btn btn-wood big" for="fileInput1">📷 촬영 / 사진 올리기</label>
-          <input type="file" id="fileInput1" accept="image/*" capture="environment" hidden>
+          <label class="btn btn-wood big" for="fileInput1" id="fileLbl1">📷 1쪽 촬영 / 사진 올리기</label>
+          <input type="file" id="fileInput1" accept="image/*" capture="user" multiple hidden>
+          <label class="btn btn-wood big" for="fileInput1b" id="fileLbl1b">📷 2쪽(뒷면) 촬영 / 올리기</label>
+          <label class="btn btn-ghost big" for="fileInput1pair">🖼️ 갤러리 · 앞뒤 2장 한꺼번에</label>
+          <input type="file" id="fileInput1pair" accept="image/*" multiple hidden>
           <button class="btn btn-sky big" type="button" id="camBtn1">🎥 웹캠으로 촬영</button>
           <button class="btn btn-ghost big" type="button" id="sampleBtn1">🖼 샘플 시험지</button>
         </div>
@@ -989,8 +998,8 @@ footer .reset{
           <div class="p2-head">
             <b>2쪽 사진 <span class="p2-opt">(뒷면 · 있으면 함께 채점)</span></b>
             <span class="p2-btns">
-              <label class="mini-btn" for="fileInput1b">📷 2쪽 올리기</label>
-              <input type="file" id="fileInput1b" accept="image/*" capture="environment" hidden>
+              <label class="mini-btn" for="fileInput1b">📷 2쪽 촬영/올리기</label>
+              <input type="file" id="fileInput1b" accept="image/*" capture="user" hidden>
               <button class="mini-btn" type="button" data-cam2="1">🎥 촬영</button>
               <button class="mini-btn" type="button" data-clear2="1" id="clear2b1" hidden>✕</button>
             </span>
@@ -1086,8 +1095,11 @@ footer .reset{
       <div class="card">
         <h3><span class="num">2</span>시험지 사진 · 맞은 개수</h3>
         <div class="s1-actions">
-          <label class="btn btn-wood big" for="fileInput2">📷 촬영 / 사진 올리기</label>
-          <input type="file" id="fileInput2" accept="image/*" capture="environment" hidden>
+          <label class="btn btn-wood big" for="fileInput2" id="fileLbl2">📷 1쪽 촬영 / 사진 올리기</label>
+          <input type="file" id="fileInput2" accept="image/*" capture="user" multiple hidden>
+          <label class="btn btn-wood big" for="fileInput2b" id="fileLbl2b">📷 2쪽(뒷면) 촬영 / 올리기</label>
+          <label class="btn btn-ghost big" for="fileInput2pair">🖼️ 갤러리 · 앞뒤 2장 한꺼번에</label>
+          <input type="file" id="fileInput2pair" accept="image/*" multiple hidden>
           <button class="btn btn-sky big" type="button" id="camBtn2">🎥 웹캠으로 촬영</button>
           <button class="btn btn-ghost big" type="button" id="sampleBtn2">🖼 샘플 시험지</button>
         </div>
@@ -1115,8 +1127,8 @@ footer .reset{
           <div class="p2-head">
             <b>2쪽 사진 <span class="p2-opt">(뒷면 · 있으면 함께 채점)</span></b>
             <span class="p2-btns">
-              <label class="mini-btn" for="fileInput2b">📷 2쪽 올리기</label>
-              <input type="file" id="fileInput2b" accept="image/*" capture="environment" hidden>
+              <label class="mini-btn" for="fileInput2b">📷 2쪽 촬영/올리기</label>
+              <input type="file" id="fileInput2b" accept="image/*" capture="user" hidden>
               <button class="mini-btn" type="button" data-cam2="2">🎥 촬영</button>
               <button class="mini-btn" type="button" data-clear2="2" id="clear2b2" hidden>✕</button>
             </span>
@@ -1188,8 +1200,11 @@ footer .reset{
         <h3><span class="num">1</span>응용 시험지 사진</h3>
         <p class="hint">시험지를 펴서 찍어 주세요. 10문항이 한 장에 들어오면 인식이 가장 정확합니다.</p>
         <div class="s1-actions">
-          <label class="btn btn-wood big" for="fileInput3">📷 촬영 / 사진 올리기</label>
-          <input type="file" id="fileInput3" accept="image/*" capture="environment" hidden>
+          <label class="btn btn-wood big" for="fileInput3" id="fileLbl3">📷 1쪽 촬영 / 사진 올리기</label>
+          <input type="file" id="fileInput3" accept="image/*" capture="user" multiple hidden>
+          <label class="btn btn-wood big" for="fileInput3b" id="fileLbl3b">📷 2쪽(뒷면) 촬영 / 올리기</label>
+          <label class="btn btn-ghost big" for="fileInput3pair">🖼️ 갤러리 · 앞뒤 2장 한꺼번에</label>
+          <input type="file" id="fileInput3pair" accept="image/*" multiple hidden>
           <button class="btn btn-sky big" type="button" id="camBtn3">🎥 웹캠으로 촬영</button>
           <button class="btn btn-ghost big" id="sampleBtn3" type="button">🖼 샘플 시험지</button>
         </div>
@@ -1217,8 +1232,8 @@ footer .reset{
           <div class="p2-head">
             <b>2쪽 사진 <span class="p2-opt">(뒷면 · 있으면 함께 채점)</span></b>
             <span class="p2-btns">
-              <label class="mini-btn" for="fileInput3b">📷 2쪽 올리기</label>
-              <input type="file" id="fileInput3b" accept="image/*" capture="environment" hidden>
+              <label class="mini-btn" for="fileInput3b">📷 2쪽 촬영/올리기</label>
+              <input type="file" id="fileInput3b" accept="image/*" capture="user" hidden>
               <button class="mini-btn" type="button" data-cam2="3">🎥 촬영</button>
               <button class="mini-btn" type="button" data-clear2="3" id="clear2b3" hidden>✕</button>
             </span>
@@ -1647,7 +1662,7 @@ create policy gns_state_rw on public.gns_state
         e.unit = currentUnitId;
         e.stage = defaultStage(k);
         e.side = null;
-        e.photo = null; e.thumb = null; e.photo2 = null; e.thumb2 = null; e.result = null; e.confirmed = false;
+        e.photo = null; e.thumb = null; e.photo2 = null; e.thumb2 = null; e.store = null; e.store2 = null; e.result = null; e.confirmed = false;
         e.score = null; e.timeMs = null; e.src = null; e.at = 0;
       }
     });
@@ -1668,7 +1683,7 @@ create policy gns_state_rw on public.gns_state
      ========================================================= */
   let zone = {};
   function blankEntry(k) {
-    return { unit: currentUnitId, stage: defaultStage(k), side: null, photo: null, thumb: null, photo2: null, thumb2: null, result: null, confirmed: false, score: null, timeMs: null, src: null, at: 0 };
+    return { unit: currentUnitId, stage: defaultStage(k), side: null, photo: null, thumb: null, photo2: null, thumb2: null, store: null, store2: null, result: null, confirmed: false, score: null, timeMs: null, src: null, at: 0 };
   }
   function loadZone() {
     zone = {};
@@ -1676,6 +1691,13 @@ create policy gns_state_rw on public.gns_state
       const raw = JSON.parse(localStorage.getItem(ZONE_KEY) || "null");
       if (raw && typeof raw === "object") zone = raw;
     } catch (e) { zone = {}; }
+    /* 저장된 사진은 1024px 사본이다 — 다시 열었을 때도 그대로 보이고 채점된다 */
+    Object.keys(zone).forEach(key => {
+      const e = zone[key];
+      if (!e || typeof e !== "object") return;
+      if (!e.store && e.photo) e.store = e.photo;
+      if (!e.store2 && e.photo2) e.store2 = e.photo2;
+    });
   }
   function storeKey(k) { return (currentId || "none") + "|" + k; }
   function entry(k) {
@@ -1689,8 +1711,39 @@ create policy gns_state_rw on public.gns_state
     }
     return e;
   }
+  /* localStorage에는 1024px 저장용 사본만 담는다(메모리의 선명한 원본은 화면·채점에만) */
+  function zoneForStore() {
+    const out = {};
+    Object.keys(zone).forEach(key => {
+      const e = zone[key];
+      const c = Object.assign({}, e);
+      if (e.store || e.photo) c.photo = e.store || e.photo;
+      if (e.store2 || e.photo2) c.photo2 = e.store2 || e.photo2;
+      delete c.store;
+      delete c.store2;
+      out[key] = c;
+    });
+    return out;
+  }
+  let zoneQuotaWarned = false;
   function persistZone() {
-    try { localStorage.setItem(ZONE_KEY, JSON.stringify(zone)); } catch (e) {}
+    try { localStorage.setItem(ZONE_KEY, JSON.stringify(zoneForStore())); return true; }
+    catch (e) {
+      /* 용량이 넘치면 다시 만들 수 있는 썸네일만 버리고 한 번 더 시도한다 */
+      try {
+        const slim = zoneForStore();
+        Object.keys(slim).forEach(k => { delete slim[k].thumb; delete slim[k].thumb2; });
+        localStorage.setItem(ZONE_KEY, JSON.stringify(slim));
+        return true;
+      } catch (e2) {
+        /* 저장은 실패해도 지금 화면의 사진·채점은 메모리로 그대로 동작한다 */
+        if (!zoneQuotaWarned) {
+          zoneQuotaWarned = true;
+          toast("⚠️ 브라우저 저장공간이 부족해 사진을 기기에 저장하지 못했어요. 지금 채점은 그대로 됩니다.");
+        }
+        return false;
+      }
+    }
   }
   function resetZone() {
     zone = {};
@@ -1894,15 +1947,17 @@ create policy gns_state_rw on public.gns_state
     if (/^data:image\/svg/i.test(String(dataUrl))) {
       dataUrl = await shrink(dataUrl, 1400, 0.88);
     }
-    /* 한 자리에 사진 2장을 담으므로 localStorage가 넘치지 않게 긴 변 1280px로 맞춘다 */
-    dataUrl = await shrink(dataUrl, 1280, 0.84);
-    if (two) e.photo2 = dataUrl; else e.photo = dataUrl;
+    /* 화면·채점용은 선명하게(1400px), 기기 저장용은 1024px/0.78로 따로 만들어
+       앞뒤 두 장이 세 자리에 쌓여도 localStorage가 버티게 한다 */
+    const live = await shrink(dataUrl, 1400, 0.86);
+    const saved = await shrink(live, 1024, 0.78);
+    if (two) { e.photo2 = live; e.store2 = saved; } else { e.photo = live; e.store = saved; }
     e.result = null;
     e.confirmed = false;
     e.score = null;
     e.src = src || null;
     e.at = 0;
-    const thumb = await shrink(dataUrl, 420, 0.6);
+    const thumb = await shrink(saved, 320, 0.55);
     if (two) e.thumb2 = thumb; else e.thumb = thumb;
     persistZone();
     renderPhoto(k);
@@ -1941,21 +1996,30 @@ create policy gns_state_rw on public.gns_state
     const slot2 = $("#p2slot" + k);
     const sh = stageSheet(e);
     const pages = sh ? sh.pages.length : 0;
+    const has2 = !!(e.photo2 || e.thumb2);
     if (img2 && body2) {
-      const has2 = !!(e.photo2 || e.thumb2);
       img2.src = e.photo2 || e.thumb2 || "";
       body2.hidden = !has2;
       if (meta2) meta2.textContent = has2
         ? "2쪽 · " + (e.photo2 ? "원본 사진" : "이전 세션 미리보기") + (pages > 1 ? " · 정답표 2쪽과 함께 대조" : " · 정답표에 2쪽 없음(1쪽만 대조)")
         : (pages > 1 ? "2쪽 시험지가 있으면 올려 주세요 — 한 번에 같이 채점합니다" : "올리지 않아도 됨 (이 단계는 1쪽만)");
       if (clr2) clr2.hidden = !has2;
-      if (slot2) slot2.className = "p2-slot" + (pages > 1 ? "" : " off");
+      if (slot2) slot2.className = "p2-slot" + (pages === 1 ? " off" : "");
     }
     if (gb) gb.disabled = !any;
+    /* 1쪽/2쪽 버튼 글씨 — 1쪽을 찍으면 다음 차례인 2쪽이 눈에 띄게 바뀐다 */
+    const l1 = $("#fileLbl" + k);
+    if (l1) l1.textContent = has ? "📷 1쪽 다시 찍기" : "📷 1쪽 촬영 / 사진 올리기";
+    const l2 = $("#fileLbl" + k + "b");
+    if (l2) {
+      l2.textContent = has2 ? "📷 2쪽(뒷면) 다시 찍기" : (has ? "👉 2쪽(뒷면) 찍기" : "📷 2쪽(뒷면) 촬영 / 올리기");
+      l2.classList.toggle("need", !!(!has2 && has && pages !== 1));
+    }
     if (hint) {
       if (any) {
         const two = !!(e.photo && e.photo2) ? "1·2쪽 두 장을 함께 채점합니다" : (e.photo2 ? "2쪽 한 장만 채점합니다" : "1쪽 한 장만 채점합니다");
         hint.textContent = "‘" + (k === 2 ? "AI로 사진 채점" : "AI 채점 실행") + "’을 누르면 " + two + "." + (settings.apiKey ? "" : " (키가 없으면 샘플 채점으로 동작합니다)");
+        if (pages > 1 && !e.photo2) hint.textContent += " 2쪽(뒷면)은 아직 비어 있어요.";
       } else {
         hint.textContent = k === 2 ? "사진을 올리거나 맞은 개수를 직접 넣어 주세요." : "사진을 먼저 올리면 채점 버튼이 열려요.";
       }
@@ -2017,26 +2081,63 @@ create policy gns_state_rw on public.gns_state
   }
 
   /* 파일 업로드 — 1쪽/2쪽 두 슬롯 */
+  function readFileDataUrl(f) {
+    return new Promise(resolve => {
+      const rd = new FileReader();
+      rd.onload = () => resolve(String(rd.result || ""));
+      rd.onerror = () => resolve("");
+      rd.readAsDataURL(f);
+    });
+  }
+  function isImageFile(f) {
+    if (!f) return false;
+    if (/^image\//.test(f.type || "")) return true;
+    return /\.(jpe?g|png|webp|bmp|heic|heif)$/i.test(f.name || "");
+  }
+  /* 1쪽을 먼저 찍었으면 2쪽(뒷면) 슬롯으로 안내한다 */
+  function focusSecondSlot(k) {
+    const e = entry(k);
+    if (e.photo2) return false;
+    const sh = stageSheet(e);
+    if (sh && sh.pages && sh.pages.length < 2) return false;
+    const slot = $("#p2slot" + k);
+    if (!slot) return false;
+    setTimeout(() => {
+      try { slot.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (err) { try { slot.scrollIntoView(); } catch (e2) {} }
+      slot.classList.add("pulse");
+      setTimeout(() => slot.classList.remove("pulse"), 2600);
+    }, 260);
+    return true;
+  }
+  /* 고른 사진을 1쪽 → 2쪽 순서로 넣는다(두 장을 한꺼번에 골라도 둘 다 살아 있게) */
+  async function takeFiles(k, slot, files) {
+    const list = Array.from(files || []).filter(isImageFile);
+    if (!list.length) { toast("이미지 파일만 올릴 수 있어요."); return; }
+    const targets = slot === 2 ? [2, 1] : [1, 2];
+    const use = list.slice(0, 2);
+    for (let i = 0; i < use.length; i++) {
+      const url = await readFileDataUrl(use[i]);
+      if (!url) { toast("사진을 읽지 못했어요. 다시 시도해 주세요."); continue; }
+      await setPhoto(k, url, "file", targets[i]);
+    }
+    const e = entry(k);
+    if (e.photo && e.photo2) toast("1쪽·2쪽 사진 두 장을 함께 올렸어요. AI 채점을 실행해 보세요.");
+    else toast((targets[0] === 2 ? "2쪽(뒷면) " : "1쪽 ") + "사진을 올렸어요. AI 채점을 실행해 보세요.");
+    if (!e.photo2 && e.photo) focusSecondSlot(k);
+  }
   function bindFileInput(inp, k, slot) {
     if (!inp) return;
     inp.addEventListener("change", ev => {
-      const f = ev.target.files && ev.target.files[0];
-      if (!f) return;
-      if (!/^image\//.test(f.type)) { toast("이미지 파일만 올릴 수 있어요."); return; }
-      const rd = new FileReader();
-      rd.onload = async e2 => {
-        const big = await shrink(String(e2.target.result), 1600, 0.9);
-        await setPhoto(k, big, "file", slot);
-        toast((slot === 2 ? "2쪽(뒷면) " : "1쪽 ") + "사진을 올렸어요. AI 채점을 실행해 보세요.");
-      };
-      rd.onerror = () => toast("사진을 읽지 못했어요. 다시 시도해 주세요.");
-      rd.readAsDataURL(f);
-      ev.target.value = "";
+      const files = Array.from(ev.target.files || []);
+      ev.target.value = "";   /* 같은 사진을 다시 골라도 change가 또 일어나게 */
+      if (!files.length) return;
+      takeFiles(k, slot, files);
     });
   }
   STATIONS.forEach(k => {
     bindFileInput($("#fileInput" + k), k, 1);
     bindFileInput($("#fileInput" + k + "b"), k, 2);
+    bindFileInput($("#fileInput" + k + "pair"), k, 1);
     const sb = $("#sampleBtn" + k);
     if (sb) sb.addEventListener("click", async () => {
       /* 샘플 시험지는 SVG — Gemini에 보낼 수 있도록 JPEG로 굽는다 */
@@ -2056,7 +2157,7 @@ create policy gns_state_rw on public.gns_state
     const clr = ev.target.closest("[data-clear]");
     if (clr) {
       const k = Number(clr.dataset.clear), e = entry(k);
-      e.photo = null; e.thumb = null; e.result = null; e.confirmed = false; e.score = null; e.src = null; e.at = 0;
+      e.photo = null; e.thumb = null; e.store = null; e.result = null; e.confirmed = false; e.score = null; e.src = null; e.at = 0;
       persistZone(); renderPhoto(k); renderResult(k); renderGauge(); renderKeyBar(k);
       toast("1쪽 사진을 지웠어요.");
       return;
@@ -2064,7 +2165,7 @@ create policy gns_state_rw on public.gns_state
     const clr2 = ev.target.closest("[data-clear2]");
     if (clr2) {
       const k = Number(clr2.dataset.clear2), e = entry(k);
-      e.photo2 = null; e.thumb2 = null; e.result = null; e.confirmed = false; e.score = null; e.src = null; e.at = 0;
+      e.photo2 = null; e.thumb2 = null; e.store2 = null; e.result = null; e.confirmed = false; e.score = null; e.src = null; e.at = 0;
       persistZone(); renderPhoto(k); renderResult(k); renderGauge(); renderKeyBar(k);
       toast("2쪽 사진을 지웠어요.");
       return;
@@ -2110,7 +2211,7 @@ create policy gns_state_rw on public.gns_state
     camStatus("카메라를 여는 중…");
     const video = deviceId
       ? { deviceId: { exact: deviceId }, width: { ideal: 1920 }, height: { ideal: 1080 } }
-      : { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } };
+      : { facingMode: { ideal: "user" }, width: { ideal: 1920 }, height: { ideal: 1080 } };
     try {
       camStream = await navigator.mediaDevices.getUserMedia({ video: video, audio: false });
     } catch (err) {
