@@ -607,7 +607,7 @@ body.solo .partner{display:none}
 
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="ghost"></div>
-<script src="heroes-108.js?v=3"></script>
+<script src="heroes-108.js?v=4"></script>
 <script>
 (function(){
 'use strict';
@@ -2535,7 +2535,13 @@ function showModeBox(){
 function beginDefense(){
   if(!S.paused) return;
   const cost = ENTRY_COST[COOP.on ? 'coop' : 'solo'];
-  const pay = (G && G.spendCoins) ? G.spendCoins(cost, 'defense-entry') : {ok:true};
+  const pay = (G && G.spendCoins) ? G.spendCoins(cost, 'defense-entry')
+    : (function(){                                    /* 구버전 캐시 대비 */
+        const st = G.state();
+        if(st.coins < cost) return {ok:false, coins:st.coins, need:cost - st.coins};
+        G.addCoins(-cost, 'defense-entry');
+        return {ok:true, coins:G.state().coins};
+      })();
   if(!pay.ok){
     toast(`🪙 코인이 부족합니다 — 입장 ${cost}코인 · 보유 ${pay.coins}코인. 시험·공부로 코인을 모아 오세요`);
     return;
@@ -2543,16 +2549,15 @@ function beginDefense(){
   S.coins = (G && G.state) ? G.state().coins : Math.max(0, S.coins - cost);
   coinMirror = S.coins;
   paintNav(); updateButtons();
-  toast(`🪙 입장 ${cost}코인 사용 · 남은 ${S.coins}코인`);
   S.paused = false; S.running = true;
   S.exitMode = COOP.on ? COOP.exit : 'shared';
   document.body.classList.toggle('solo', !COOP.on);
   $('#modebox').classList.remove('on');
   startWave();
   renderSide(); updateHUD();
-  toast(COOP.on
+  toast(`🪙 입장 ${cost}코인 사용 · ` + (COOP.on
     ? (COOP.exit==='split' ? '🚪🚪 각자 출구 — 내 문과 친구 문을 따로 지켜요' : '🚪 공동 출구 — 하나의 문을 함께 지켜요')
-    : '🧍 솔로 디펜스 시작');
+    : '🧍 솔로 디펜스 시작'));
   slog(COOP.on ? `🤝 협동 디펜스 · ${COOP.exit==='split'?'각자 출구':'공동 출구'} · 파트너 ${COOP.partnerName}` : '🧍 솔로 디펜스 시작', 'sys');
 }
 
