@@ -926,6 +926,30 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
   font:inherit;font-size:13.5px;font-weight:800;color:var(--ink);background:#fff}
 #pinOld,#pinNew,#pinNew2{flex:1 1 92px;min-width:0}
 
+/* 상단 5탭 바로가기 + 지금 학생 코인 */
+.quicknav{display:flex;align-items:center;gap:5px;padding:0 13px 9px;flex-wrap:wrap}
+.quicknav .qn{display:inline-flex;align-items:center;gap:4px;min-height:30px;padding:3px 10px;border-radius:999px;
+  font-size:11.5px;font-weight:800;letter-spacing:-.01em;text-decoration:none;white-space:nowrap;
+  background:var(--paper);border:1px solid var(--line-2);color:var(--ink-2);transition:.15s}
+.quicknav .qn:hover{background:var(--mint-soft);border-color:var(--mint);color:var(--mint-dark)}
+.quicknav .qn.on{background:var(--mint-soft);border-color:var(--mint);color:var(--mint-dark)}
+.quicknav .qcoin{margin-left:auto;display:inline-flex;align-items:center;gap:4px;min-height:30px;padding:3px 10px;
+  border-radius:999px;background:#FFF3DD;border:1px solid #E3C58A;color:#7A5416;font-size:11.5px;font-weight:900;white-space:nowrap}
+.quicknav .qcoin b{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:#B97B12}
+@media (max-width:430px){
+  .quicknav{gap:3px}
+  .quicknav .qn{padding:3px 6px;font-size:10.5px;gap:2px}
+  .quicknav .qn i{font-size:11px}
+  .quicknav .qcoin{padding:3px 7px;font-size:10.5px}
+  .quicknav .qcoin b{font-size:11px}
+}
+/* 확정 화면의 코인 적립 칩 */
+.coin-gain{display:inline-flex;align-items:center;gap:4px;margin:2px 4px 0;padding:2px 9px;border-radius:999px;
+  background:linear-gradient(180deg,#FFF3CC,#F3C765);border:1px solid #B98A2A;color:#5A3A0C;
+  font-weight:900;font-size:11.5px;white-space:nowrap;animation:coinPop .5s ease-out}
+@keyframes coinPop{0%{transform:scale(.55);opacity:0}60%{transform:scale(1.1)}100%{transform:scale(1);opacity:1}}
+@media (prefers-reduced-motion:reduce){.coin-gain{animation:none}}
+
 /* == exam-extra:end == */
 </style>
 </head>
@@ -948,12 +972,21 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
         📘 <span id="unitTag">일차함수와 그래프</span> ▾
       </button>
       <span class="key-badge off" id="keyBadge" title="공식 정답표(초4~중3 64단원) 연동 상태">📗 정답표 확인 중…</span>
-      <a class="hub-btn" href="world.html" title="학생 진도표(하늘 도시 3D)로 이동">🗺️ 진도표로</a>
       <button type="button" class="gear-btn" id="settingsBtn" title="원장님 설정 — Gemini API 키 · 학생 · 하늘 도시 연동">
         <span class="gear-dot" id="gearDot"></span>⚙ 원장님 설정
       </button>
     </div>
   </div>
+
+  <!-- 상단 5탭 — 게임·진도맵과 같은 자리 (진도맵 · 배틀 · 디펜스 · 펫 · 상점) -->
+  <nav class="quicknav" aria-label="GNS 바로가기">
+    <a class="qn" href="world.html" title="학생 진도표(하늘 도시 3D)"><i aria-hidden="true">🗺️</i>진도맵</a>
+    <a class="qn" href="battle-proto.html"><i aria-hidden="true">⚔️</i>배틀</a>
+    <a class="qn" href="defense-proto.html"><i aria-hidden="true">🏛️</i>디펜스</a>
+    <a class="qn" href="pet-proto.html"><i aria-hidden="true">🦊</i>펫</a>
+    <a class="qn" href="shop-proto.html"><i aria-hidden="true">🛒</i>상점</a>
+    <span class="qcoin" id="navCoinChip" title="지금 학생의 공부 코인 — 게임·상점과 같은 지갑">🪙 <b id="navCoin">0</b></span>
+  </nav>
 
   <nav class="tabs" role="tablist" aria-label="자리 선택">
     <button class="tab" id="tab1" role="tab" data-station="1" aria-selected="true" aria-controls="panel1">
@@ -1758,14 +1791,26 @@ create policy gns_state_rw on public.gns_state
     const guess = UNITS.find(u => u.name && u.name.indexOf("일차함수") >= 0);
     currentUnitId = guess ? guess.id : (UNITS[0] ? UNITS[0].id : "m2-linfn");
   }
+  /* 상단 헤더 — 지금 고른 학생 · 단원을 그대로 보여준다 (하드코딩 문구 없음) */
+  function paintBrand() {
+    const brand = $("#brandUnit");
+    if (!brand) return;
+    const u = UNIT[currentUnitId];
+    const grade = u ? (GRADE_LABEL[u.tier] || u.tier) : "";
+    const unitTx = u ? (grade + " " + u.name) : (currentUnitId || "");
+    const s = currentStudent();
+    const who = s ? (s.name + (s.demo ? " (시범)" : "")) : "학생 미선택";
+    brand.textContent = who + " · " + unitTx;
+    try { document.title = "GNS 시험 존 · " + (s ? s.name + " " : "") + (u ? u.name : ""); } catch (e) {}
+  }
   function setUnit(id) {
     if (!UNIT[id] && !UNITS.length) { currentUnitId = id; }
     else if (UNIT[id]) currentUnitId = id;
     try { localStorage.setItem(MAP_UNIT_KEY, currentUnitId); } catch (e) {}
     const u = UNIT[currentUnitId];
-    const tag = $("#unitTag"), brand = $("#brandUnit");
+    const tag = $("#unitTag");
     if (tag) tag.textContent = u ? u.name : currentUnitId;
-    if (brand) brand.textContent = u ? ((GRADE_LABEL[u.tier] || u.tier) + " " + u.name) : "";
+    paintBrand();
     const setU = $("#setUnit");
     if (setU) setU.value = currentUnitId;
     /* 단원이 바뀌면 다른 단원 시험지·결과는 버린다 */
@@ -2031,6 +2076,8 @@ create policy gns_state_rw on public.gns_state
     const setStu = $("#setStudent");
     if (setStu) setStu.value = id;
     resetTimer();
+    paintBrand();
+    paintNavCoin();
     renderAll();
     const s = currentStudent();
     toast((s ? s.name : "학생") + " 학생으로 바꿨어요 · " + unitShort(currentUnitId));
@@ -3839,7 +3886,7 @@ create policy gns_state_rw on public.gns_state
           esc((STAGE_DEF[e.stage] || {}).short) + " 단계에 반영되었습니다." +
           (linked
             ? ' 하늘 도시에서 건물 층수를 확인하세요. <a class="link-city" href="math-3d.html?student=' + encodeURIComponent(stu.id) + '&unit=' + encodeURIComponent(e.unit) + '" target="_blank" rel="noopener">하늘 도시에서 보기 →</a>'
-            : " (시범 학생·연동 꺼짐 상태라 하늘 도시에는 저장되지 않았습니다)");
+            : " (시범 학생·연동 꺼짐 상태라 하늘 도시에는 저장되지 않았습니다)") + coinGainHtml(e);
       }
     }
     const adj = $("#adjust" + k);
@@ -3956,11 +4003,17 @@ create policy gns_state_rw on public.gns_state
   function commitConfirm(k, e, score) {
     if (stationBlocked(k)) { toast("이 단원은 계산력 없는 2단계 단원입니다 — 1번(개념)·3번(응용) 자리에서 확정하세요"); return; }
     if (e.confirmed) return;
+    /* 새로 통과하는 단계만 코인을 준다 — 이미 통과한 단계 재응시는 적립 없음 */
+    const wasPassed = !!cqOf(currentStudent(), e.unit)[e.stage];
     const link = applyToMap(k, e, score);
     e.confirmed = true;
     e.score = score;
     e.at = Date.now();
     if (k === 2) e.saved = true;
+    /* 🪙 시험 보상 코인 — 통과 즉시 그 학생 지갑에 적립 */
+    const gain = (link.ok && link.pass && !wasPassed) ? creditExamCoins(e, score, link) : null;
+    e.coinGain = gain;
+    if (gain) paintNavCoin();
     persistZone();
     renderResult(k);
     renderGauge();
@@ -3969,6 +4022,11 @@ create policy gns_state_rw on public.gns_state
     cloudPushSoon(400);
     const u = UNIT[e.unit];
     const stg = STAGE_DEF[e.stage] || {};
+    if (gain) {
+      toast("🪙 +" + gain.total + " 코인 적립 · " + studentName() + " 지갑 " +
+        gain.before.toLocaleString("ko-KR") + " → " + gain.after.toLocaleString("ko-KR") +
+        (gain.bonus ? " (고득점 보너스 +" + gain.bonus + " 포함)" : ""));
+    }
     if (link.ok) {
       toast("✓ " + score + "점 확정 · " + studentName() + " " + (u ? u.name : "") + " " + stg.short +
         " " + (link.pass ? "통과" : "미통과") + " · 하늘 도시 " + link.level + "/" + link.total + "층");
@@ -4313,6 +4371,64 @@ create policy gns_state_rw on public.gns_state
   if (setStudent) setStudent.addEventListener("change", () => { switchStudent(setStudent.value); });
   const setUnitSel = $("#setUnit");
   if (setUnitSel) setUnitSel.addEventListener("change", () => { switchUnit(setUnitSel.value); });
+
+  /* =========================================================
+     🪙 시험 보상 코인 — 확정하는 순간 그 학생 지갑(gns-wallet)에 바로 적립
+     · 코인 단위는 진도맵(world.html)과 같은 표를 쓴다:
+       1단계(초등) 10 · 2단계(중등) 40 · 3단계(고등) 150, 단원 완공 +15/60/220
+     · 고득점 보너스: 95점 이상 +10%, 만점(100점) +20%
+     · world.html 은 진도에서 코인을 다시 계산해 지갑과 맞추는데(towerBase),
+       여기서는 towerBase 를 '보상 기본값'만큼만 올려 두어 나중에 두 번 더해지지 않는다.
+     ========================================================= */
+  function walletApi() {
+    const w = window.GNS_WALLET;
+    return (w && w.stateOf && w.writeOf && w.defaultState) ? w : null;
+  }
+  function stageCoinOf(unitId) {
+    const u = UNIT[unitId] || {};
+    const sg = CELEB_STAGE_OF[u.tier] || 3;
+    return { step: CELEB_COIN[sg] || 0, finish: CELEB_FINISH[sg] || 0, stage: sg };
+  }
+  function paintNavCoin() {
+    const el = $("#navCoin");
+    if (!el) return;
+    const w = walletApi();
+    const r = w ? w.stateOf(currentId) : null;
+    const n = (r && isFinite(r.coins)) ? Math.max(0, Math.round(r.coins)) : 0;
+    el.textContent = n.toLocaleString("ko-KR");
+  }
+  /* e.stage 를 새로 통과했을 때만 부른다 (이미 통과한 단계 재응시는 코인 없음) */
+  function creditExamCoins(e, score, link) {
+    const w = walletApi();
+    const stu = currentStudent();
+    if (!w || !stu || stu.demo) return null;
+    const coin = stageCoinOf(e.unit);
+    const full = !!(link && link.total && link.level >= link.total);
+    const base = coin.step + (full ? coin.finish : 0);
+    if (!base) return null;
+    let bonus = 0;
+    if (score >= 100) bonus = Math.round(base * 0.2);
+    else if (score >= 95) bonus = Math.round(base * 0.1);
+    const add = base + bonus;
+    const sid = String(stu.id);
+    const cur = w.stateOf(sid) || w.defaultState();
+    const before = Math.max(0, Math.round(+cur.coins || 0));
+    const tbOld = (cur.towerBase && String(cur.towerBase.studentId) === sid)
+      ? Math.max(0, Math.round(+cur.towerBase.coins || 0)) : null;
+    const next = Object.assign({}, cur, {
+      coins: before + add,
+      towerBase: { studentId: sid, coins: (tbOld == null ? base : tbOld + base) },
+      lastExamCoin: { unit: e.unit, stage: e.stage, base: base, bonus: bonus, at: Date.now() }
+    });
+    try { w.writeOf(sid, next); } catch (err) { return null; }
+    return { total: add, base: base, bonus: bonus, before: before, after: before + add, full: full };
+  }
+  function coinGainHtml(e) {
+    const g = e && e.coinGain;
+    if (!g || !g.total) return "";
+    return ' <span class="coin-gain" title="게임·상점과 같은 학생 지갑에 바로 들어갔습니다">🪙 +' + g.total +
+      " 코인 적립" + (g.bonus ? " · 고득점 보너스 +" + g.bonus : "") + "</span>";
+  }
 
   /* =========================================================
      13-b. 🪙 공부 코인 · 🎓 학생 명부 · 🔐 원장 PIN
@@ -4853,10 +4969,17 @@ create policy gns_state_rw on public.gns_state
   loadZone();
   loadStudents();
   setUnit(currentUnitId);
+  paintBrand();
+  paintNavCoin();
   renderAll();
   paintKeyState();
   selectStation(1);
   loadAnswerKeys();
+
+  /* 지갑이 바뀌면(클라우드 병합·게임에서 돌아옴) 상단 코인 칩도 따라간다 */
+  if (window.GNS_WALLET && GNS_WALLET.on) {
+    try { GNS_WALLET.on(() => { paintNavCoin(); paintCoinNow(); }); } catch (e) {}
+  }
 
   /* ☁️ 클라우드 DB — 설정이 있으면 열자마자 최신 학생·채점 기록을 받아 온다 */
   CLOUD.on = true;
