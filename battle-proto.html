@@ -2172,14 +2172,15 @@ function updateCaps(){
     const rb = cap.querySelector('.cap-skill.r');
     lb.querySelector('.cd').textContent = u.lcd > 0 ? u.lcd : '0';
     lb.classList.toggle('cool', u.lcd > 0);
-    lb.classList.toggle('ready', u.lcd === 0 && u.alive && B.my.cards[B.actIdx] === u && B.manual);
+    const cur = currentAlly();
+    lb.classList.toggle('ready', u.lcd === 0 && u.alive && cur === u && B.manual);
     lb.disabled = !u.alive || B.over;
     rb.querySelector('.cd').textContent = u.gauge >= 100 ? 'MAX' : Math.round(u.gauge);
     rb.classList.toggle('ready', u.gauge >= 100 && u.alive);
     rb.classList.toggle('cool', u.gauge < 100);
     rb.disabled = !u.alive || B.over;
     cap.classList.toggle('dead', !u.alive);
-    const active = B.manual && B.my.cards[B.actIdx] === u && u.alive;
+    const active = B.manual && cur === u && u.alive;
     cap.classList.toggle('active', active);
     cap.classList.toggle('waiting', B.manual && u.alive && !active);
     cap.querySelector('.cap-name').textContent = u.h.name;
@@ -2715,10 +2716,12 @@ function doSwap(a, b){
   toast('🔁 ' + A.h.name + ' ↔ ' + Bo.h.name + ' 자리 교체');
   return true;
 }
+/* 이번 턴에 아직 행동하지 않은 아군 — 6명 중 아무 순서로나 고를 수 있다 */
 function currentAlly(){
   if(!B) return null;
-  for(let i = B.actIdx; i < B.my.cards.length; i++){
-    if(B.my.cards[i] && B.my.cards[i].alive) return B.my.cards[i];
+  for(let i = 0; i < B.my.cards.length; i++){
+    const c = B.my.cards[i];
+    if(c && c.alive && !(B.acted && B.acted[c.uid])) return c;
   }
   return null;
 }
@@ -2726,7 +2729,7 @@ function currentAlly(){
 function manualTurn(){
   return new Promise(resolve => {
     if(!B){ resolve(); return; }
-    B.manual = true; B.actIdx = 0; B.manualResolve = resolve;
+    B.manual = true; B.actIdx = 0; B.acted = {}; B.manualResolve = resolve;
     setLog('내 차례 — L 스킬 / R 필살기 / 캐릭터 탭 공격 / DEF 수비');
     $('#manualHint').classList.add('on');
     updateCaps();
@@ -2751,24 +2754,26 @@ function endManual(){
 }
 function advanceManual(){
   if(!B || !B.manual) return;
-  const u = currentAlly();
-  B.actIdx = u ? u.idx + 1 : B.my.cards.length;
-  updateCaps();
   const next = currentAlly();
+  B.actIdx = next ? next.idx : B.my.cards.length;
+  updateCaps();
   if(!next) endManual();
   else toast(next.h.name + ' 차례');
 }
 
-async function manualAction(kind){
+async function manualAction(kind, heroIdx){
   if(!B || !B.manual || B.busy || B.over) return;
-  const u = currentAlly();
+  const pick = (heroIdx != null && B.my.cards[heroIdx]) ? B.my.cards[heroIdx] : currentAlly();
+  const u = (pick && pick.alive) ? pick : currentAlly();
   if(!u) return endManual();
-  if(kind === 'l' && u.lcd > 0){ toast('L 스킬 쿨타임 ' + u.lcd + '턴'); return; }
-  if(kind === 'r' && u.gauge < 100){ toast('DRIVE 100%가 필요합니다 (' + Math.round(u.gauge) + '%)'); return; }
+  if(B.acted && B.acted[u.uid]){ toast(u.h.name + ' — 이번 턴에 이미 행동했습니다'); return; }
+  if(kind === 'l' && u.lcd > 0){ toast(u.h.name + ' L 스킬 쿨타임 ' + u.lcd + '턴'); return; }
+  if(kind === 'r' && u.gauge < 100){ toast(u.h.name + ' — DRIVE 100%가 필요합니다 (' + Math.round(u.gauge) + '%)'); return; }
   B.busy = true;
   await attackTurn(u, kind);
   B.busy = false;
   if(!B || B.over) return;
+  B.acted[u.uid] = true;
   if(B.foe.cards.every(c => !c.alive)){ endManual(); return; }
   advanceManual();
 }
@@ -3049,18 +3054,20 @@ document.addEventListener('click', e => {
 
 capsEl.addEventListener('click', e => {
   const b = e.target.closest('[data-act]');
-  if(b){ manualAction(b.dataset.act); return; }
+  if(b){ manualAction(b.dataset.act, +b.dataset.i); return; }
   const cap = e.target.closest('.cap');
   if(!cap || !B || !B.manual) return;
   if(B.swapPick !== null){
     const me = B.swapPick;
+    const who = B.my.cards[me];
     B.swapPick = null;
     if(!doSwap(me, +cap.dataset.cap)) return;
+    if(who && B.acted) B.acted[who.uid] = true;
     B.busy = true;
-    setTimeout(() => { if(!B) return; B.busy = false; advanceManual(); }, 220);
+    setTimeout(() => { if(!B) return; B.busy = false; advanceManual(); }, 240);
     return;
   }
-  manualAction('attack');
+  manualAction('attack', +cap.dataset.cap);
 });
 fieldEl.addEventListener('click', e => {
   const unit = e.target.closest('.unit.mine');
