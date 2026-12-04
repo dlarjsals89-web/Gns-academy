@@ -784,6 +784,14 @@ body.solo .partner{display:none}
 (function(){
 'use strict';
 
+/* QA — 런타임 오류 수집 (__def.errors() 로 확인) */
+const __ERRS = [];
+window.addEventListener('error', e => { __ERRS.push('error: ' + (e.message || '') + ' @' + (e.lineno || 0)); });
+window.addEventListener('unhandledrejection', e => {
+  const r = e.reason;
+  __ERRS.push('rejection: ' + String((r && (r.stack || r.message)) || r));
+});
+
 /* ============================================================
    GNS 공유 연동 — gns_shared_v1
    펫 패시브(배틀 치명/공격 · 디펜스 공속/데미지)와 코인 지갑을
@@ -3347,7 +3355,8 @@ window.__def = {
   begin:()=>beginDefense(),
   monsters:()=>S.monsters.map(m=>({kind:m.kind, hp:Math.round(m.hp), max:m.max, el:m.el, d:Math.round(m.d)})),
   elementMult:(a,b)=>elemMul(a,b),
-  myths:MYTHS.map(m=>({key:m.key,mat:m.mat,name:m.name}))
+  myths:MYTHS.map(m=>({key:m.key,mat:m.mat,name:m.name})),
+  errors:()=>__ERRS.slice()
 };
 boot();
 })();
