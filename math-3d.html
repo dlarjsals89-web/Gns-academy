@@ -2235,6 +2235,16 @@ header.topbar{
   transform:none;opacity:1;
 }
 .drawer.tier-panel{width:392px}
+/* 폰에서 🔗 연결 보기 — 단원 카드는 아래 절반 시트로 내려, 위쪽에 빛기둥·아치가 보이게 */
+@media (max-width:900px){
+  body.link-focus .drawer.detail.show{
+    top:auto;left:8px;right:8px;width:auto;max-width:none;
+    height:min(52vh,430px);
+    bottom:calc(var(--bar-actual,var(--bar-h)) + 6px);
+    border-radius:18px 18px 0 0;
+    box-shadow:0 -18px 50px rgba(0,0,0,.45);
+  }
+}
 .detail-head{flex:0 0 auto}
 .detail-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:14px 18px 30px}
 
@@ -7518,6 +7528,11 @@ const GNS = (function () {
     if (vw >= 760 && dw > 40 && dw < vw * 0.5) R = dw + 16;
     var T = barH(document.getElementById('topbar'), 56) + 6;
     var B = barH(document.getElementById('gradebar'), 56) + 8;
+    /* 폰 연결 보기 — 단원 카드가 아래 절반 시트면 그만큼 위쪽만 남기고 카메라를 앉힌다 */
+    if (vw <= 900 && document.body.classList.contains('link-focus') && card && card.classList.contains('show')) {
+      var cr = card.getBoundingClientRect();
+      if (cr.height > 40 && cr.top > 0) B = Math.max(B, Math.round(vh - cr.top) + 6);
+    }
     return { l: L, t: T, w: Math.max(140, vw - L - R), h: Math.max(140, vh - T - B), vw: vw, vh: vh };
   }
   function frameBox(box, yaw, pitch, pad, dur) {
@@ -7918,8 +7933,9 @@ const GNS = (function () {
 
   function syncFocusBtn() {
     var b = document.getElementById('link-focus');
-    if (!b) return;
     var on = !!state.linkFocus;
+    document.body.classList.toggle('link-focus', on);
+    if (!b) return;
     b.classList.toggle('on', on);
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
     var txt = b.querySelector('.lf-txt');
@@ -7956,7 +7972,15 @@ const GNS = (function () {
     applyViewMode();
     refreshVisuals();
     syncFocusBtn();
-    if (opts.camera !== false) frameFocusCamera();
+    if (opts.camera !== false) {
+      frameFocusCamera();
+      if (window.innerWidth <= 900) {
+        /* 폰은 카드가 아래 시트로 내려앉은 뒤 한 번 더 맞춘다 */
+        setTimeout(function () {
+          if (state.linkFocus && FOCUS.builtFor === id) frameFocusCamera(650);
+        }, 340);
+      }
+    }
   }
 
   function clearFocus(opts) {
