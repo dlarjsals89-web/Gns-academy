@@ -331,7 +331,18 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
 .btn.emerald:hover{filter:brightness(1.05)}
 
 .mapwrap{position:relative;flex:1 1 auto;min-height:0;margin:0;overflow:hidden}
-#world{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+/* 진도 보드 — 캔버스(지도 전체)를 품은 실제 스크롤 창. 휠·스와이프·스크롤바 모두 네이티브 */
+.board{
+  position:absolute;inset:0;overflow:auto;overflow-anchor:none;overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:rgba(90,230,245,.3) rgba(255,255,255,.03);
+  background:radial-gradient(80% 70% at 50% 42%,rgba(14,46,68,.5),transparent 72%)
+}
+.board::-webkit-scrollbar{width:10px;height:10px}
+.board::-webkit-scrollbar-thumb{background:rgba(90,230,245,.3);border-radius:9px;border:2px solid rgba(5,10,20,.9)}
+.board::-webkit-scrollbar-thumb:hover{background:rgba(90,230,245,.52)}
+.board::-webkit-scrollbar-corner{background:transparent}
+.board-in{display:grid;place-items:center;min-width:100%;min-height:100%;pointer-events:none}
+#world{display:block;touch-action:none;cursor:grab;pointer-events:auto;-webkit-user-select:none;user-select:none}
 #world.dragging{cursor:grabbing}
 #world.pointing{cursor:pointer}
 .mapwrap .vignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 70% 70% at 50% 46%,transparent 45%,rgba(4,9,18,.55) 100%)}
@@ -357,6 +368,12 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
   background:rgba(8,20,34,.85);color:#BFEAF5;font-size:13px;font-weight:900;line-height:1
 }
 .zoombar button:hover{background:rgba(20,48,70,.95);border-color:var(--line-2)}
+.zoombar button:active{transform:translateY(1px)}
+.zoombar button#zoomPct{
+  width:auto;min-width:34px;padding:0 5px;font-family:var(--mono);font-size:10px;font-weight:800;
+  letter-spacing:0;font-variant-numeric:tabular-nums;color:#8FE9F5
+}
+.zoombar button#zoomPct:hover{color:#EAFBFF}
 .map-tip{
   position:absolute;z-index:9;pointer-events:none;opacity:0;transform:translateY(4px);transition:opacity .12s,transform .12s;
   max-width:250px;background:linear-gradient(170deg,rgba(12,30,50,.97),rgba(6,16,30,.98));
@@ -1162,7 +1179,8 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
   .panel{overflow:visible}
   .panel .p-body{overflow:visible}
   .panel.map{min-height:0;height:auto}
-  .mapwrap{height:700px}
+  /* 보드가 화면 안에 들어오게 — 확대·축소 버튼까지 한 화면에서 잡힌다 */
+  .mapwrap{height:calc(100vh - 250px);height:calc(100dvh - 250px);min-height:340px}
   .notice .nt-main{font-size:13px}
   .notice .nt-sub{font-size:10px}
   .status-grid{display:flex;flex-direction:column;gap:10px}
@@ -1310,9 +1328,13 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
         </div>
       </div>
       <div class="mapwrap" id="mapWrap">
-        <canvas id="world" role="application" aria-label="98단원 육각 전략 노드 맵"></canvas>
+        <div class="board" id="board" tabindex="0" aria-label="진도 보드 — 휠·스와이프로 이동, Ctrl+휠·두 손가락으로 확대 축소">
+          <div class="board-in" id="boardIn">
+            <canvas id="world" role="application" aria-label="98단원 육각 전략 노드 맵"></canvas>
+          </div>
+        </div>
         <div class="vignette"></div>
-        <div class="map-hint"><b>CLICK</b> 단원 열기 · <b>DRAG</b> 이동 · <b>WHEEL</b> 확대</div>
+        <div class="map-hint"><b>CLICK</b> 단원 열기 · <b>DRAG</b> 이동 · <b>휠</b> 스크롤 · <b>Ctrl+휠</b> 확대</div>
         <div class="map-legend" id="mapLegend">
           <span><i class="done"></i>완료</span>
           <span><i class="target"></i>도전 가능</span>
@@ -1322,7 +1344,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
         <div class="zoombar" role="group" aria-label="지도 확대 축소">
           <button type="button" data-z="in" aria-label="확대">＋</button>
           <button type="button" data-z="out" aria-label="축소">－</button>
-          <button type="button" data-z="fit" aria-label="전체 보기">⤢</button>
+          <button type="button" data-z="reset" id="zoomPct" aria-label="배율 100%로 초기화">100%</button>
         </div>
         <div class="map-tip" id="mapTip"></div>
       </div>
@@ -2190,9 +2212,16 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
   var MAP = { stage: 1, nodes: [], core: { x: 0, y: 0 }, portrait: false, bbox: { x0: 0, y0: 0, x1: 0, y1: 0 } };
   var CAM = { x: 0, y: 0, scale: 1, min: 0.3, max: 2.8, w: 0, h: 0, dpr: 1 };
   var canvas = null, ctx = null, mapWrap = null, mapTip = null;
+  var board = null, boardIn = null, zoomPctEl = null;
   var hoverNode = null, selNode = null, mapRaf = 0;
-  var drag = { on: false, moved: 0, sx: 0, sy: 0, cx: 0, cy: 0 };
+  var drag = { on: false, moved: 0, sx: 0, sy: 0, lx: 0, ly: 0, vx: 0, vy: 0, pvy: 0, t: 0, pid: null };
   var pinch = null, touchPts = {};
+  var inertia = { raf: 0, vx: 0, vy: 0, py: 0 };
+  /* 보드 뷰포트 — 창 크기(VIEW) 위에 지도 전체 크기 캔버스를 놓고 스크롤한다. Z=1 이면 지도 전체가 꼭 맞는다 */
+  var VIEW = { w: 0, h: 0, dpr: 1 };
+  var VIS = { x0: 0, y0: 0, x1: 0, y1: 0 };
+  var ZMIN = 0.65, ZMAX = 1.6, Z = 1;
+  var PIXCAP = 9.0e6;
 
   function nodeR() { return MAP.laneR || (MAP.portrait ? 28 : 42); }
 
@@ -2221,7 +2250,9 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     (PREREQ[cid] || []).forEach(function (pid) { (CHILDREN[pid] || (CHILDREN[pid] = [])).push(cid); });
   });
 
-  function buildMap() {
+  function buildMap(opt) {
+    opt = opt || {};
+    var keepWorld = (opt.keepView && MAP.nodes.length) ? viewCenterWorld() : null;
     var stage = currentStage;
     MAP.stage = stage;
     MAP.portrait = !!(mapWrap && mapWrap.clientWidth < 560);
@@ -2265,8 +2296,11 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     nodes.forEach(function (n) { if (n.unit) MAP.nodeById[n.unit.id] = n; });
     MAP.prevState = null;
     paintMapStatus();
-    sizeCanvas();
-    fitMap(false);
+    measureView();
+    applyView();
+    if (keepWorld) centerWorld(keepWorld.x, keepWorld.y);
+    else centerScroll();
+    updateZoomPct();
   }
 
   /* ---------- 학년별 레인 배치 — 노드 겹침 0 을 좌표 계산으로 보장 ---------- */
@@ -2877,30 +2911,118 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     return true;
   }
 
-  function sizeCanvas() {
-    if (!canvas || !mapWrap) return;
-    var dpr = Math.min(window.devicePixelRatio || 1, 2);
-    var w = Math.max(1, mapWrap.clientWidth), h = Math.max(1, mapWrap.clientHeight);
-    CAM.w = w; CAM.h = h; CAM.dpr = dpr;
-    canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(h * dpr);
-    canvas.style.width = '100%';
-    canvas.style.height = '100%';
-    canvas._dpr = dpr;
+  /* ---------- 보드 뷰 — 스크롤 창 + 확대·축소 ---------- */
+  function measureView() {
+    if (!mapWrap) return;
+    var host = board && board.clientWidth ? board : mapWrap;
+    /* 소수점 반올림으로 스크롤바가 생기는 것을 막기 위해 1px 여유를 둔다 */
+    VIEW.w = Math.max(1, Math.floor(host.clientWidth) - 1);
+    VIEW.h = Math.max(1, Math.floor(host.clientHeight) - 1);
+    VIEW.dpr = Math.min(window.devicePixelRatio || 1, 2);
   }
-  function fitMap(animate) {
-    if (!MAP.nodes.length) return;
-    var pad = MAP.lanes ? (MAP.portrait ? 12 : 16) : (MAP.portrait ? 34 : 56);
-    var padB = MAP.lanes ? 34 : 0;
+  /* 100%(Z=1)에서 지도 전체가 창에 꼭 맞는 배율 */
+  function fitMetrics() {
+    var lane = !!MAP.lanes;
+    var padX = MAP.portrait ? 14 : 22;
+    var padY = MAP.portrait ? 14 : 18;
+    var padB = lane ? (MAP.portrait ? 46 : 38) : padY;
     var bw = Math.max(1, MAP.bbox.x1 - MAP.bbox.x0);
     var bh = Math.max(1, MAP.bbox.y1 - MAP.bbox.y0);
-    var s = Math.min((CAM.w - pad * 2) / bw, (CAM.h - pad * 2 - padB) / bh);
-    s = clamp(s, MAP.portrait ? 0.55 : 0.42, 1.25);
-    CAM.x = (MAP.bbox.x0 + MAP.bbox.x1) / 2;
-    CAM.y = (MAP.bbox.y0 + MAP.bbox.y1) / 2 + (padB / 2) / s;
-    CAM.scale = s;
+    var s = Math.min((VIEW.w - padX * 2) / bw, (VIEW.h - padY - padB) / bh);
+    return { s: clamp(s, 0.1, 1.6), padX: padX, padY: padY, padB: padB, bw: bw, bh: bh };
   }
-  function w2s(x, y) { return { x: (x - CAM.x) * CAM.scale + CAM.w / 2, y: (y - CAM.y) * CAM.scale + CAM.h / 2 }; }
+  function updateVis() {
+    if (!canvas || !board) return;
+    var r = canvas.getBoundingClientRect(), b = board.getBoundingClientRect();
+    VIS.x0 = b.left - r.left; VIS.x1 = b.right - r.left;
+    VIS.y0 = b.top - r.top; VIS.y1 = b.bottom - r.top;
+  }
+  /* 캔버스를 지도 전체 크기로 잡고, 그 위를 보드(스크롤 창)가 비춘다 */
+  function applyView() {
+    if (!canvas || !mapWrap || !board) return;
+    var f = fitMetrics();
+    var s = f.s * Z;
+    var cw = Math.max(1, Math.round(f.bw * s + f.padX * 2));
+    var ch = Math.max(1, Math.round(f.bh * s + f.padY + f.padB));
+    CAM.scale = s; CAM.w = cw; CAM.h = ch;
+    CAM.min = f.s * ZMIN; CAM.max = f.s * ZMAX;
+    CAM.x = MAP.bbox.x0 + (cw / 2 - f.padX) / s;
+    CAM.y = MAP.bbox.y0 + (ch / 2 - f.padY) / s;
+
+    var dpr = VIEW.dpr;
+    if (cw * ch * dpr * dpr > PIXCAP) dpr = Math.max(1, Math.sqrt(PIXCAP / (cw * ch)));
+    CAM.dpr = dpr;
+    canvas.width = Math.max(1, Math.round(cw * dpr));
+    canvas.height = Math.max(1, Math.round(ch * dpr));
+    canvas.style.width = cw + 'px';
+    canvas.style.height = ch + 'px';
+    canvas._dpr = dpr;
+
+    boardIn.style.width = Math.max(cw, VIEW.w) + 'px';
+    boardIn.style.height = Math.max(ch, VIEW.h) + 'px';
+    updateVis();
+  }
+  function c2w(sx, sy) { return { x: (sx - CAM.w / 2) / CAM.scale + CAM.x, y: (sy - CAM.h / 2) / CAM.scale + CAM.y }; }
+  function w2c(x, y) { return { x: (x - CAM.x) * CAM.scale + CAM.w / 2, y: (y - CAM.y) * CAM.scale + CAM.h / 2 }; }
+  function w2s(x, y) { return w2c(x, y); }
+  function clientToCanvas(clientX, clientY) {
+    var r = canvas.getBoundingClientRect();
+    return { x: clientX - r.left, y: clientY - r.top };
+  }
+  /* 월드 좌표가 놓이는 스크롤 콘텐츠 좌표 */
+  function contentPoint(x, y) {
+    var c = w2c(x, y);
+    return { x: canvas.offsetLeft + c.x, y: canvas.offsetTop + c.y };
+  }
+  function worldAtViewport(clientX, clientY) {
+    var b = board.getBoundingClientRect();
+    var x = board.scrollLeft + (clientX - b.left) - canvas.offsetLeft;
+    var y = board.scrollTop + (clientY - b.top) - canvas.offsetTop;
+    return c2w(x, y);
+  }
+  function updateZoomPct() {
+    if (!zoomPctEl) zoomPctEl = document.getElementById('zoomPct');
+    if (!zoomPctEl) return;
+    zoomPctEl.textContent = Math.round(Z * 100) + '%';
+    zoomPctEl.setAttribute('aria-label', '배율 ' + Math.round(Z * 100) + '% — 누르면 100%로 초기화');
+  }
+  /* 확대·축소 — 화면의 기준점(없으면 보드 가운데)이 제자리에 있도록 스크롤을 같이 움직인다 */
+  function setZoom(z, clientX, clientY) {
+    if (!board) return;
+    z = clamp(z, ZMIN, ZMAX);
+    var b = board.getBoundingClientRect();
+    if (clientX == null || clientY == null) { clientX = b.left + b.width / 2; clientY = b.top + b.height / 2; }
+    var wx = worldAtViewport(clientX, clientY);
+    var changed = Math.abs(z - Z) > 0.0005;
+    Z = z;
+    applyView();
+    var p = contentPoint(wx.x, wx.y);
+    board.scrollLeft = p.x - (clientX - b.left);
+    board.scrollTop = p.y - (clientY - b.top);
+    if (changed) updateZoomPct();
+  }
+  function centerScroll() {
+    if (!board) return;
+    board.scrollLeft = Math.max(0, (board.scrollWidth - board.clientWidth) / 2);
+    board.scrollTop = Math.max(0, (board.scrollHeight - board.clientHeight) / 2);
+  }
+  function centerWorld(x, y) {
+    if (!board) return;
+    var b = board.getBoundingClientRect();
+    var p = contentPoint(x, y);
+    board.scrollLeft = p.x - b.width / 2;
+    board.scrollTop = p.y - b.height / 2;
+  }
+  function viewCenterWorld() {
+    var b = board.getBoundingClientRect();
+    return worldAtViewport(b.left + b.width / 2, b.top + b.height / 2);
+  }
+  function fitMap(animate) {
+    Z = 1;
+    applyView();
+    centerScroll();
+    updateZoomPct();
+  }
 
   function hexPath(g, cx, cy, r) {
     g.beginPath();
@@ -2978,7 +3100,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
         pop = 1 + 0.26 * Math.sin(Math.PI * pt);
       }
       var r = R0 * CAM.scale * pop;
-      if (p.x < -r * 2 || p.x > CAM.w + r * 2 || p.y < -r * 2 || p.y > CAM.h + r * 2) return;
+      if (p.x < VIS.x0 - r * 2 || p.x > VIS.x1 + r * 2 || p.y < VIS.y0 - r * 2 || p.y > VIS.y1 + r * 2) return;
       var isTarget = n.state === 'target';
       var done = n.state === 'done';
       var lock = n.state === 'lock';
@@ -3520,6 +3642,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
   function drawMapFrame(now) {
     if (!ctx || !canvas) return;
     var dpr = canvas._dpr || 1;
+    updateVis();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, CAM.w, CAM.h);
 
@@ -3550,8 +3673,12 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     }
   }
 
+  var lastDrawAt = 0;
   function mapLoop(now) {
-    drawMapFrame(now || performance.now());
+    var t = now || performance.now();
+    /* 캔버스가 큰(확대한) 화면에서는 30fps 로 그려 발열·끊김을 막는다 */
+    var heavy = CAM.w * CAM.h * (CAM.dpr * CAM.dpr) > 4.5e6;
+    if (!heavy || t - lastDrawAt > 28) { lastDrawAt = t; drawMapFrame(t); }
     mapRaf = requestAnimationFrame(mapLoop);
   }
 
@@ -3580,116 +3707,177 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     }
     return '<b>' + esc(n.label) + ' ' + esc(n.sub) + '</b><span>FINAL 국가 3요소</span><span class="tip-state open">단상을 눌러 확인</span>';
   }
-  function showTip(n, sx, sy) {
+  function showTip(n, clientX, clientY) {
     if (!mapTip) return;
     mapTip.innerHTML = tipHTML(n);
     mapTip.classList.add('show');
+    var wr = mapWrap.getBoundingClientRect();
     var w = mapTip.offsetWidth, h = mapTip.offsetHeight;
-    var x = clamp(sx + 14, 8, CAM.w - w - 8);
-    var y = clamp(sy - h - 12, 8, CAM.h - h - 8);
+    var x = clamp(clientX - wr.left + 14, 8, Math.max(8, wr.width - w - 8));
+    var y = clamp(clientY - wr.top - h - 12, 8, Math.max(8, wr.height - h - 8));
+    if (clientY - wr.top - h - 12 < 8) y = clamp(clientY - wr.top + 16, 8, Math.max(8, wr.height - h - 8));
     mapTip.style.left = x + 'px';
     mapTip.style.top = y + 'px';
   }
   function hideTip() { if (mapTip) mapTip.classList.remove('show'); }
 
+  function stopInertia() {
+    if (inertia.raf) cancelAnimationFrame(inertia.raf);
+    inertia.raf = 0; inertia.vx = 0; inertia.vy = 0; inertia.py = 0;
+  }
+  /* 터치로 밀던 손을 떼면 관성으로 조금 더 굴러간다 — 네이티브 스크롤 느낌 */
+  function startInertia() {
+    stopInertia();
+    var vx = drag.vx, vy = drag.vy, py = drag.pvy || 0;
+    if (Math.hypot(vx, vy) < 0.25 && Math.abs(py) < 0.25) return;
+    var last = performance.now();
+    function step(now) {
+      var dt = Math.min(48, Math.max(1, now - last)); last = now;
+      if (vx || vy) { board.scrollLeft += vx * dt; board.scrollTop += vy * dt; }
+      if (py) window.scrollBy(0, py * dt);
+      var d = Math.pow(0.94, dt / 16);
+      vx *= d; vy *= d; py *= d;
+      if (Math.hypot(vx, vy) < 0.03 && Math.abs(py) < 0.03) { inertia.raf = 0; return; }
+      inertia.raf = requestAnimationFrame(step);
+    }
+    inertia.raf = requestAnimationFrame(step);
+  }
+
   function bindMap() {
+    /* 휠 — 그냥 굴리면 보드가 스크롤되고, Ctrl(⌘)+휠 이면 그 자리를 기준으로 확대·축소 */
+    board.addEventListener('wheel', function (e) {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        stopInertia();
+        hideTip();
+        setZoom(Z * Math.pow(1.0022, -e.deltaY), e.clientX, e.clientY);
+      } else {
+        hideTip();
+      }
+    }, { passive: false });
+    board.addEventListener('scroll', function () { hideTip(); }, { passive: true });
+
     canvas.addEventListener('pointerdown', function (e) {
       if (e.button != null && e.button > 0) return;
+      stopInertia();
       touchPts[e.pointerId] = { x: e.clientX, y: e.clientY };
       var ids = Object.keys(touchPts);
-      if (ids.length === 2) {
+      if (ids.length >= 2) {
         var a = touchPts[ids[0]], b = touchPts[ids[1]];
-        pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: CAM.scale };
-        drag.on = false;
+        pinch = { d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), z: Z };
+        drag.on = false; drag.moved = 99;
+        canvas.classList.remove('dragging');
+        hideTip();
         return;
       }
-      drag.on = true; drag.moved = 0;
-      drag.sx = e.clientX; drag.sy = e.clientY;
-      drag.cx = CAM.x; drag.cy = CAM.y;
-      canvas.classList.add('dragging');
+      drag.on = true; drag.moved = 0; drag.pid = e.pointerId;
+      drag.lx = e.clientX; drag.ly = e.clientY;
+      drag.t = performance.now(); drag.vx = 0; drag.vy = 0; drag.pvy = 0;
+      if (e.pointerType === 'mouse') canvas.classList.add('dragging');
       try { canvas.setPointerCapture(e.pointerId); } catch (err) { }
     });
+
     canvas.addEventListener('pointermove', function (e) {
-      var rect = canvas.getBoundingClientRect();
-      var sx = e.clientX - rect.left, sy = e.clientY - rect.top;
-      touchPts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var pt = touchPts[e.pointerId];
+      if (pt) { pt.x = e.clientX; pt.y = e.clientY; }
       if (pinch) {
         var ids = Object.keys(touchPts);
         if (ids.length >= 2) {
           var a = touchPts[ids[0]], b = touchPts[ids[1]];
           var d = Math.hypot(a.x - b.x, a.y - b.y);
-          CAM.scale = clamp(pinch.s * d / Math.max(1, pinch.d), CAM.min, CAM.max);
+          setZoom(pinch.z * d / pinch.d, (a.x + b.x) / 2, (a.y + b.y) / 2);
         }
         return;
       }
       if (drag.on) {
-        var dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
-        drag.moved = Math.max(drag.moved, Math.hypot(dx, dy));
-        if (drag.moved > 3) {
-          CAM.x = drag.cx - dx / CAM.scale;
-          CAM.y = drag.cy - dy / CAM.scale;
+        var dx = e.clientX - drag.lx, dy = e.clientY - drag.ly;
+        if (!dx && !dy) return;
+        var now = performance.now(), dt = Math.max(1, now - drag.t);
+        drag.t = now;
+        drag.lx = e.clientX; drag.ly = e.clientY;
+        drag.moved += Math.hypot(dx, dy);
+        if (drag.moved > 6) {
+          drag.vx = -dx / dt; drag.vy = -dy / dt;
+          var bx = board.scrollLeft, by = board.scrollTop;
+          board.scrollLeft = bx - dx;
+          board.scrollTop = by - dy;
+          /* 터치: 보드가 끝까지 갔으면 남은 움직임으로 페이지를 이어서 굴린다 */
+          if (e.pointerType !== 'mouse') {
+            var restY = -dy - (board.scrollTop - by);
+            if (Math.abs(restY) > 0.5) { window.scrollBy(0, restY); drag.pvy = restY / dt; }
+          }
           hideTip();
         }
         return;
       }
-      var n = hitNodeAt(sx, sy);
-      hoverNode = n;
-      setHighlight(n && n.unit ? n.unit.id : null);
-      canvas.classList.toggle('pointing', !!n);
-      if (n) showTip(n, sx, sy); else hideTip();
+      if (e.pointerType === 'mouse') {
+        var c = clientToCanvas(e.clientX, e.clientY);
+        var n = hitNodeAt(c.x, c.y);
+        hoverNode = n;
+        setHighlight(n && n.unit ? n.unit.id : null);
+        canvas.classList.toggle('pointing', !!n);
+        if (n) showTip(n, e.clientX, e.clientY); else hideTip();
+      }
     });
+
     function endPointer(e) {
       delete touchPts[e.pointerId];
-      if (pinch && Object.keys(touchPts).length < 2) pinch = null;
+      if (pinch) {
+        if (Object.keys(touchPts).length < 2) pinch = null;
+        drag.on = false; drag.moved = 99;
+        return;
+      }
       if (!drag.on) return;
       drag.on = false;
       canvas.classList.remove('dragging');
-      if (drag.moved < 5) {
-        var rect = canvas.getBoundingClientRect();
-        var n = hitNodeAt(e.clientX - rect.left, e.clientY - rect.top);
+      if (drag.moved < 6) {
+        var c = clientToCanvas(e.clientX, e.clientY);
+        var n = hitNodeAt(c.x, c.y);
         if (n) openNode(n);
         else hideTip();
+      } else if (e.pointerType !== 'mouse') {
+        startInertia();
       }
     }
     canvas.addEventListener('pointerup', endPointer);
-    canvas.addEventListener('pointercancel', function (e) { delete touchPts[e.pointerId]; pinch = null; drag.on = false; canvas.classList.remove('dragging'); });
+    canvas.addEventListener('pointercancel', function (e) {
+      delete touchPts[e.pointerId];
+      pinch = null; drag.on = false; drag.moved = 99;
+      canvas.classList.remove('dragging');
+    });
     canvas.addEventListener('pointerleave', function () {
-      if (!drag.on) {
+      if (!drag.on && !pinch) {
         hoverNode = null; hideTip(); canvas.classList.remove('pointing');
         setHighlight(selNode && selNode.unit ? selNode.unit.id : null);
       }
     });
 
-    canvas.addEventListener('wheel', function (e) {
-      e.preventDefault();
-      var rect = canvas.getBoundingClientRect();
-      var mx = e.clientX - rect.left, my = e.clientY - rect.top;
-      var wx = (mx - CAM.w / 2) / CAM.scale + CAM.x;
-      var wy = (my - CAM.h / 2) / CAM.scale + CAM.y;
-      var ns = clamp(CAM.scale * Math.pow(1.0016, -e.deltaY), CAM.min, CAM.max);
-      CAM.scale = ns;
-      CAM.x = wx - (mx - CAM.w / 2) / ns;
-      CAM.y = wy - (my - CAM.h / 2) / ns;
-    }, { passive: false });
-
     document.querySelectorAll('.zoombar button').forEach(function (b) {
       b.addEventListener('click', function () {
         var z = b.dataset.z;
-        if (z === 'fit') { fitMap(true); return; }
-        var f = z === 'in' ? 1.22 : 1 / 1.22;
-        CAM.scale = clamp(CAM.scale * f, CAM.min, CAM.max);
+        if (z === 'reset') { fitMap(true); return; }
+        setZoom(Z * (z === 'in' ? 1.2 : 1 / 1.2));
       });
     });
+
+    /* 보드에 포커스가 있을 때 키보드로도 확대·축소 */
+    board.addEventListener('keydown', function (e) {
+      if (e.key === '+' || e.key === '=') { e.preventDefault(); setZoom(Z * 1.2); }
+      else if (e.key === '-' || e.key === '_') { e.preventDefault(); setZoom(Z / 1.2); }
+      else if (e.key === '0') { e.preventDefault(); fitMap(true); }
+    });
+    /* Safari 두 손가락 페이지 확대 방지 — 보드가 직접 처리한다 */
+    board.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive: false });
   }
 
   function focusUnit(unitId, open) {
     var n = null;
     MAP.nodes.forEach(function (x) { if (x.kind === 'unit' && x.unit.id === unitId) n = x; });
     if (!n) return false;
-    if (CAM.scale < .7) CAM.scale = .9;
-    CAM.x = n.x; CAM.y = n.y;
+    if (Z < 1) { Z = 1; applyView(); updateZoomPct(); }
     hoverNode = n; selNode = n;
     setHighlight(n.unit.id);
+    centerWorld(n.x, n.y);
     if (open !== false) openNode(n);
     return true;
   }
@@ -3868,10 +4056,12 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
   }
 
   /* ---------- 단원 상세 시트 ---------- */
+  var sheetGuardUntil = 0;
   function openNode(n) {
     if (!n) return;
     selNode = n;
     setHighlight(n.unit ? n.unit.id : null);
+    sheetGuardUntil = performance.now() + 450;   /* 터치 탭의 뒤따르는 click 이 스크림을 닫지 않게 */
     if (n.kind === 'unit') openUnitSheet(n);
     else openFinalSheet(n);
   }
@@ -4161,7 +4351,10 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     document.getElementById('unlockBtn').addEventListener('click', function () { setUnlock(!unlockAll); });
     document.getElementById('cloudBtn').addEventListener('click', function () { cloudSync(true); });
     document.getElementById('infoBtn').addEventListener('click', openInfo);
-    document.getElementById('uScrim').addEventListener('click', closeUnitSheet);
+    document.getElementById('uScrim').addEventListener('click', function () {
+      if (performance.now() < sheetGuardUntil) return;
+      closeUnitSheet();
+    });
 
     document.getElementById('statusBody').addEventListener('click', function (e) {
       var b = e.target.closest('[data-act]');
@@ -4207,19 +4400,29 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     });
   }
 
-  var rsTimer = null;
+  var rsTimer = null, roTimer = null;
+  function relayout() {
+    if (!mapWrap || !board) return;
+    var portrait = mapWrap.clientWidth < 560;
+    if (portrait !== MAP.portrait) buildMap({ keepView: true });
+    else { measureView(); applyView(); updateZoomPct(); }
+  }
   function bindResize() {
     function onResize() {
       clearTimeout(rsTimer);
-      rsTimer = setTimeout(function () {
-        if (!mapWrap) return;
-        var portrait = mapWrap.clientWidth < 560;
-        if (portrait !== MAP.portrait) buildMap();
-        else { sizeCanvas(); fitMap(false); }
-      }, 140);
+      rsTimer = setTimeout(relayout, 140);
     }
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', function () { setTimeout(onResize, 240); });
+    /* 안내문 줄 수·폰트 로딩·레이아웃 변화로 보드 크기가 달라지면 배율을 다시 맞춘다 */
+    if (window.ResizeObserver) {
+      try {
+        new ResizeObserver(function () {
+          clearTimeout(roTimer);
+          roTimer = setTimeout(relayout, 60);
+        }).observe(mapWrap);
+      } catch (err) { }
+    }
   }
 
   /* ---------- 검증 · 자동화 API ---------- */
@@ -4270,7 +4473,20 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
       closeUnitSheet();
       document.getElementById('infoModal').classList.remove('open');
     },
-    mapInfo: function () { return { bbox: MAP.bbox, cam: { x: CAM.x, y: CAM.y, scale: CAM.scale, w: CAM.w, h: CAM.h }, portrait: MAP.portrait }; },
+    mapInfo: function () {
+      return {
+        bbox: MAP.bbox, portrait: MAP.portrait,
+        cam: { x: +CAM.x.toFixed(2), y: +CAM.y.toFixed(2), scale: +CAM.scale.toFixed(4), w: CAM.w, h: CAM.h, dpr: +CAM.dpr.toFixed(2) },
+        zoom: +Z.toFixed(3),
+        view: { w: VIEW.w, h: VIEW.h },
+        board: board ? {
+          scrollLeft: Math.round(board.scrollLeft), scrollTop: Math.round(board.scrollTop),
+          clientW: board.clientWidth, clientH: board.clientHeight,
+          scrollW: board.scrollWidth, scrollH: board.scrollHeight,
+          maxX: board.scrollWidth - board.clientWidth, maxY: board.scrollHeight - board.clientHeight
+        } : null
+      };
+    },
     layout: function () {
       var R = nodeR(), units = MAP.nodes.filter(function (n) { return n.kind === 'unit'; });
       var min = Infinity, minPair = null, over = 0;
@@ -4362,6 +4578,9 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     ctx = canvas.getContext('2d');
     mapWrap = document.getElementById('mapWrap');
     mapTip = document.getElementById('mapTip');
+    board = document.getElementById('board');
+    boardIn = document.getElementById('boardIn');
+    zoomPctEl = document.getElementById('zoomPct');
     bindChrome();
     bindMap();
     loadUnlock();
@@ -4373,8 +4592,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     currentStage = (s0 >= 1 && s0 <= 4) ? s0 : 1;
     buildMap();
     paintAll();
-    sizeCanvas();
-    fitMap(false);
+    updateZoomPct();
     mapRaf = requestAnimationFrame(mapLoop);
     bindResize();
     writeShared(currentStudent());
