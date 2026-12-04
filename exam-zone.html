@@ -2369,8 +2369,10 @@ create policy gns_state_rw on public.gns_state
   }
 
   function camSrc() { return (camBridge || camNative) ? ((camBridgeOk || camNativeOk) ? camCanvas : null) : camVideo; }
-  function camSrcW() { return (camBridge || camNative) ? ((camBridgeOk || camNativeOk) && camCanvas ? camCanvas.width : 0) : ((camVideo && camVideo.videoWidth) || 0); }
-  function camSrcH() { return (camBridge || camNative) ? ((camBridgeOk || camNativeOk) && camCanvas ? camCanvas.height : 0) : ((camVideo && camVideo.videoHeight) || 0); }
+  /* 크기는 canvas 에 이미 정해 둔 값이 있으면 그것을 쓴다 — 첫 프레임이 오기 전에 가이드(CAM_LAY)를
+     잡아 두는데, 그때 0 을 돌려주면 축척이 엉뚱하게 굳어 자동 스캔이 8×8 픽셀만 보게 된다. */
+  function camSrcW() { return (camBridge || camNative) ? (camCanvas ? camCanvas.width : 0) : ((camVideo && camVideo.videoWidth) || 0); }
+  function camSrcH() { return (camBridge || camNative) ? (camCanvas ? camCanvas.height : 0) : ((camVideo && camVideo.videoHeight) || 0); }
 
   function useSource(kind) {
     camNative = kind === "native";
@@ -2490,7 +2492,7 @@ create policy gns_state_rw on public.gns_state
           if (changed) { camCanvas.width = w; camCanvas.height = h; camBctx = camCanvas.getContext("2d"); }
           if (!camBctx) camBctx = camCanvas.getContext("2d");
           try { camBctx.drawImage(img, 0, 0, w, h); } catch (e) {}
-          if (!camNativeOk) { camNativeOk = true; paintSourceBtns(); }
+          if (!camNativeOk) { camNativeOk = true; paintSourceBtns(); layoutGuide(); }
           if (changed) layoutGuide();
           if (camMsg && !camMsg.hidden) camStatus("");
         }
