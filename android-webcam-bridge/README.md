@@ -18,6 +18,9 @@
 4. 앱 화면에 `🟢 연결됨 1280×720` 이 뜨면 준비 완료입니다.
 5. `시험장 열기` → `exam-zone` 에서 📷 를 누르면 **자동으로 🔌 USB 웹캠 모드**로 시작합니다.
    (앱이 꺼져 있으면 예전처럼 📱 내장 카메라로 열립니다.)
+6. 크롬이 **‘로컬 네트워크 기기’ 접근**을 물으면 **[허용]** 을 눌러 주세요. (한 번만 물어봐요)
+   크롬 142 부터는 https 페이지가 내 기기의 127.0.0.1 에 접근할 때 이 권한을 묻습니다.
+   잘못 눌러 막혔다면 주소창 왼쪽 ⓘ/자물쇠 → **로컬 네트워크 → 허용**.
 
 > 계속 켜 두려면 앱의 `🔋 배터리 최적화 해제` 를 한 번 눌러 주세요.
 > 알림창에 "GNS 웹캠 브릿지 실행 중" 이 떠 있는 동안에는 화면을 꺼도 동작합니다.
@@ -33,6 +36,9 @@
 모든 응답에 `Access-Control-Allow-Origin: *`, `Access-Control-Allow-Methods: GET, HEAD, OPTIONS`,
 `Access-Control-Allow-Private-Network: true`, `Cache-Control: no-store` 헤더가 붙습니다.
 서버는 **127.0.0.1(루프백)** 에만 바인딩되어 같은 기기 밖에서는 접근할 수 없습니다.
+
+> 크롬의 Local Network Access(142+) 때문에 페이지는 `targetAddressSpace: "loopback"` 으로 요청하고,
+> `loopback-network` 권한이 `denied` 면 안내 문구를 띄웁니다. 권한을 허용하면 바로 동작합니다.
 
 ## 구조
 
