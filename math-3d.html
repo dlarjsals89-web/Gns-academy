@@ -6008,10 +6008,21 @@ const GNS = (function () {
     /* 중앙 랜드마크 — 학년 결정탑 */
     var lmMat = new THREE.MeshLambertMaterial({ color: TH.glass, transparent: true, opacity: 0.85, emissive: new THREE.Color(TH.glassEdge), emissiveIntensity: 0.25 });
     c.mats.landmark = lmMat;
-    var lm = new THREE.Mesh(new THREE.ConeGeometry(1.05, 7.4, 4, 1), lmMat);
-    lm.position.y = 4.4;
-    lm.rotation.y = Math.PI / 4;
+    var lm = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.86, 6.6, 6, 1), lmMat);
+    lm.position.y = 4.1;
     g.add(lm);
+    /* 안쪽 빛기둥 — 뾰족한 뿔 없이 깔끔한 네온 기둥 */
+    var lmCore = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.30, 6.9, 6, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xBFEFFF, transparent: true, opacity: 0.55,
+        blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    lmCore.position.y = 4.2;
+    g.add(lmCore);
+    var lmCap = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.06, 4, 24),
+      new THREE.MeshBasicMaterial({ color: 0x22D3EE, transparent: true, opacity: 0.85,
+        blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    lmCap.rotation.x = -Math.PI / 2;
+    lmCap.position.y = 7.5;
+    g.add(lmCap);
     c.mats.landmarkGlow = tmat('glassEdge', 1);
     c.landRing = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.07, 6, 36), c.mats.landmarkGlow);
     c.landRing.rotation.x = -Math.PI / 2;
