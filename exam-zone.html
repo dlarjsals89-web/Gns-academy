@@ -1527,6 +1527,7 @@ create policy gns_state_rw on public.gns_state
         <button class="cam-tog" type="button" id="camFlipVBtn" aria-pressed="false">↕ 상하 반전 <b id="camFlipVTxt">OFF</b></button>
         <button class="cam-tog" type="button" id="camRot180Btn" aria-pressed="false">🔄 180° 회전 <b id="camRot180Txt">OFF</b></button>
         <button class="cam-tog" type="button" id="camFlip">🔄 전/후면 전환</button>
+        <button class="cam-tog" type="button" id="camSrcNative" aria-pressed="false" hidden>📱 일체형 웹캠</button>
         <button class="cam-tog" type="button" id="camSrcUsb" aria-pressed="false" hidden>🔌 USB 웹캠</button>
         <button class="cam-tog" type="button" id="camSrcPhone" aria-pressed="true" hidden>📱 내장 카메라</button>
       </div>
@@ -1536,7 +1537,7 @@ create policy gns_state_rw on public.gns_state
         <button class="btn btn-ghost" type="button" data-close="cam">취소</button>
       </div>
       <input type="file" id="camGallery" accept="image/*" multiple hidden>
-      <p class="cam-hint">태블릿에 <b>GNS 웹캠 브릿지</b> 앱을 깔고 켜 두면, USB 웹캠 화면으로 <b>자동으로</b> 시작합니다(🔌 USB 웹캠). 앱이 없으면 내장 카메라(📱)로 열립니다. <b>처음 한 번은 크롬이 ‘로컬 네트워크 기기’ 접근을 물으면 [허용]</b>을 눌러 주세요(주소창 자물쇠/ⓘ → 로컬 네트워크에서 바꿀 수 있습니다). PC·노트북에서는 <b>USB Camera</b>처럼 목록에 나타나며, 크롬 주소창 오른쪽 카메라 아이콘에서 권한을 허용해 주세요. · 사진은 글자가 바로 읽히도록 좌우 반전 없이 저장됩니다. 태블릿에 <b>클립 거울</b>을 끼우거나 <b>거꾸로·숙여</b> 거치했다면 <b>↕ 상하 반전</b>·<b>🔄 180° 회전</b>을 켜세요 — 미리보기와 저장 사진이 함께 바로잡힙니다.</p>
+      <p class="cam-hint">태블릿에 <b>GNS 시험장</b> 앱(일체형 부스)을 깔고 그 앱에서 열면 USB 웹캠 화면으로 <b>바로</b> 시작합니다(📱 일체형 웹캠). 크롬으로 열 때는 <b>GNS 웹캠 브릿지</b> 앱을 켜 두면 USB 웹캠으로 시작합니다(🔌 USB 웹캠). 앱이 없으면 내장 카메라(📱)로 열립니다. <b>처음 한 번은 크롬이 ‘로컬 네트워크 기기’ 접근을 물으면 [허용]</b>을 눌러 주세요(주소창 자물쇠/ⓘ → 로컬 네트워크에서 바꿀 수 있습니다). PC·노트북에서는 <b>USB Camera</b>처럼 목록에 나타나며, 크롬 주소창 오른쪽 카메라 아이콘에서 권한을 허용해 주세요. · 사진은 글자가 바로 읽히도록 좌우 반전 없이 저장됩니다. 태블릿에 <b>클립 거울</b>을 끼우거나 <b>거꾸로·숙여</b> 거치했다면 <b>↕ 상하 반전</b>·<b>🔄 180° 회전</b>을 켜세요 — 미리보기와 저장 사진이 함께 바로잡힙니다.</p>
     </div>
   </div>
 </div>
@@ -2342,35 +2343,167 @@ create policy gns_state_rw on public.gns_state
   const camCanvas = $("#camCanvas"), camSrcUsb = $("#camSrcUsb"), camSrcPhone = $("#camSrcPhone"), camPickRow = $("#camPickRow");
   let camBctx = camCanvas ? camCanvas.getContext("2d") : null;
 
-  function camSrc() { return camBridge ? (camBridgeOk ? camCanvas : null) : camVideo; }
-  function camSrcW() { return camBridge ? (camBridgeOk && camCanvas ? camCanvas.width : 0) : ((camVideo && camVideo.videoWidth) || 0); }
-  function camSrcH() { return camBridge ? (camBridgeOk && camCanvas ? camCanvas.height : 0) : ((camVideo && camVideo.videoHeight) || 0); }
+  /* ── 일체형 USB 웹캠 (GNS 시험장 앱) ─────────────────────────
+     앱이 window.GnsNativeWebcam 으로 최신 사진(data URL)을 넘겨 준다.
+     크롬도 로컬 HTTP 서버도 거치지 않고, 앱 안에서 바로 받는다.
+       isConnected() → boolean · getWidth()/getHeight() → int · getLatestFrameBase64() → data URL */
+  const camSrcNativeBtn = $("#camSrcNative");
+  let camNative = false, camNativeTimer = 0, camNativeBusy = false, camNativeOk = false;
+  let camNativeImg = null, camNativeLast = "", camNativeWatch = 0;
 
-  function useSource(usb) {
-    camBridge = !!usb;
-    if (camStage) camStage.classList.toggle("bridge", camBridge);
+  function nativeApi() {
+    try { return (typeof window !== "undefined" && window.GnsNativeWebcam) ? window.GnsNativeWebcam : null; }
+    catch (e) { return null; }
+  }
+  function nativeReady() {
+    try { const a = nativeApi(); return !!(a && typeof a.isConnected === "function" && a.isConnected()); }
+    catch (e) { return false; }
+  }
+  function nativeSize() {
+    try {
+      const a = nativeApi();
+      const w = a && a.getWidth ? Number(a.getWidth()) : 0;
+      const h = a && a.getHeight ? Number(a.getHeight()) : 0;
+      return (w > 0 && h > 0) ? { w: w, h: h } : null;
+    } catch (e) { return null; }
+  }
+
+  function camSrc() { return (camBridge || camNative) ? ((camBridgeOk || camNativeOk) ? camCanvas : null) : camVideo; }
+  function camSrcW() { return (camBridge || camNative) ? ((camBridgeOk || camNativeOk) && camCanvas ? camCanvas.width : 0) : ((camVideo && camVideo.videoWidth) || 0); }
+  function camSrcH() { return (camBridge || camNative) ? ((camBridgeOk || camNativeOk) && camCanvas ? camCanvas.height : 0) : ((camVideo && camVideo.videoHeight) || 0); }
+
+  function useSource(kind) {
+    camNative = kind === "native";
+    camBridge = kind === true || kind === "bridge";
+    if (camStage) camStage.classList.toggle("bridge", camBridge || camNative);
     paintSourceBtns();
     applyMirror();
   }
   function paintSourceBtns() {
+    const hasNative = !!nativeApi();
+    if (camSrcNativeBtn) {
+      camSrcNativeBtn.hidden = !hasNative;
+      camSrcNativeBtn.classList.toggle("on", camNative);
+      camSrcNativeBtn.setAttribute("aria-pressed", camNative ? "true" : "false");
+    }
     if (camSrcUsb) {
-      camSrcUsb.hidden = false;
+      /* 일체형 앱에서는 로컬 HTTP 브릿지가 필요 없으니 그 버튼은 숨긴다 */
+      camSrcUsb.hidden = hasNative;
       camSrcUsb.classList.toggle("on", camBridge);
       camSrcUsb.setAttribute("aria-pressed", camBridge ? "true" : "false");
     }
     if (camSrcPhone) {
       camSrcPhone.hidden = false;
-      camSrcPhone.classList.toggle("on", !camBridge);
-      camSrcPhone.setAttribute("aria-pressed", camBridge ? "false" : "true");
+      camSrcPhone.classList.toggle("on", !camBridge && !camNative);
+      camSrcPhone.setAttribute("aria-pressed", (camBridge || camNative) ? "false" : "true");
     }
-    if (camFlip) camFlip.hidden = camBridge;
-    if (camMirrorBtn) camMirrorBtn.hidden = camBridge;
-    if (camPickRow) camPickRow.hidden = camBridge;
+    if (camFlip) camFlip.hidden = camBridge || camNative;
+    if (camMirrorBtn) camMirrorBtn.hidden = camBridge || camNative;
+    if (camPickRow) camPickRow.hidden = camBridge || camNative;
   }
   function stopBridgeLoop() {
     if (camBridgeTimer) { clearTimeout(camBridgeTimer); camBridgeTimer = 0; }
     camBridgeBusy = false;
     camBridgeOk = false;
+  }
+  function stopNativeLoop() {
+    if (camNativeTimer) { clearTimeout(camNativeTimer); camNativeTimer = 0; }
+    camNativeBusy = false;
+    camNativeOk = false;
+    camNativeLast = "";
+  }
+  function stopNativeWatch() {
+    if (camNativeWatch) { clearInterval(camNativeWatch); camNativeWatch = 0; }
+  }
+  /* 웹캠을 꽂기 전에 열었을 때 — 꽂히면(앱이 isConnected=true 가 되면) 알아서 일체형 모드로 바꾼다 */
+  function startNativeWatch() {
+    if (camNativeWatch || !nativeApi()) return;
+    camNativeWatch = setInterval(() => {
+      const shown = camSheet && camSheet.classList.contains("show");
+      if (!shown || camNative) { stopNativeWatch(); return; }
+      if (nativeReady()) {
+        stopNativeWatch();
+        startNative();
+        toast("USB 웹캠이 연결돼 일체형 모드로 바꿨어요");
+      }
+    }, 1500);
+  }
+
+  /* ── 일체형 웹캠 모드: 180ms 마다 앱에서 최신 사진을 받아 canvas 에 그린다 ── */
+  function startNative() {
+    stopCam();
+    stopNativeWatch();
+    useSource("native");
+    camNativeOk = false;
+    camNativeLast = "";
+    if (camCanvas) {
+      const sz = nativeSize();
+      if (sz) { camCanvas.width = sz.w; camCanvas.height = sz.h; }
+      else if (!camCanvas.width) { camCanvas.width = 1280; camCanvas.height = 720; }
+      if (!camBctx) camBctx = camCanvas.getContext("2d");
+    }
+    camStatus("일체형 USB 웹캠을 준비하는 중…");
+    AS.needReset = false; AS.resetSeen = false;
+    AS.prev = null; AS.stable = 0; AS.state = "idle"; AS.hitAt = 0;
+    layoutGuide();
+    nativeSchedule(0);
+    asArm(true);
+  }
+  function nativeSchedule(ms) {
+    if (!camNative || camNativeTimer) return;
+    camNativeTimer = setTimeout(nativeTick, ms == null ? 180 : ms);
+  }
+  function nativeTick() {
+    camNativeTimer = 0;
+    if (!camNative) return;
+    const shown = !!(camSheet && camSheet.classList.contains("show"));
+    if (document.hidden || !shown) { nativeSchedule(600); return; }
+    if (camNativeBusy) { nativeSchedule(80); return; }
+    let dataUrl = null;
+    try {
+      const api = nativeApi();
+      dataUrl = api && api.getLatestFrameBase64 ? api.getLatestFrameBase64() : null;
+    } catch (e) { dataUrl = null; }
+    if (!dataUrl) {
+      if (camNativeOk) { camNativeOk = false; paintSourceBtns(); }
+      camStatus(nativeReady()
+        ? "카메라 영상을 준비하는 중…"
+        : "USB 웹캠을 기다리는 중이에요 · OTG 젠더에 웹캠을 꽂고 ‘허용’을 눌러 주세요");
+      nativeSchedule(500);
+      return;
+    }
+    /* 같은 사진이면 다시 그리지 않는다 (발열·메모리 줄이기) */
+    if (dataUrl === camNativeLast) { nativeSchedule(180); return; }
+    camNativeLast = dataUrl;
+    camNativeBusy = true;
+    if (!camNativeImg) {
+      camNativeImg = new Image();
+      try { camNativeImg.decoding = "async"; } catch (e) {}
+    }
+    const img = camNativeImg;
+    img.onload = () => {
+      try {
+        const w = img.naturalWidth || img.width || 0;
+        const h = img.naturalHeight || img.height || 0;
+        if (w > 0 && h > 0 && camCanvas) {
+          const changed = camCanvas.width !== w || camCanvas.height !== h;
+          if (changed) { camCanvas.width = w; camCanvas.height = h; camBctx = camCanvas.getContext("2d"); }
+          if (!camBctx) camBctx = camCanvas.getContext("2d");
+          try { camBctx.drawImage(img, 0, 0, w, h); } catch (e) {}
+          if (!camNativeOk) { camNativeOk = true; paintSourceBtns(); }
+          if (changed) layoutGuide();
+          if (camMsg && !camMsg.hidden) camStatus("");
+        }
+      } catch (e) {}
+      camNativeBusy = false;
+      nativeSchedule(180);
+    };
+    img.onerror = () => {
+      camNativeBusy = false;
+      camNativeLast = "";
+      nativeSchedule(400);
+    };
+    img.src = dataUrl;
   }
 
   /* 브릿지 앱이 켜져 있는지 짧게 확인한다 (없으면 곧바로 실패해서 내장 카메라로 간다)
@@ -2487,6 +2620,8 @@ create policy gns_state_rw on public.gns_state
   function stopCam() {
     asArm(false);
     stopBridgeLoop();
+    stopNativeLoop();
+    stopNativeWatch();
     if (camStream) { camStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} }); camStream = null; }
     if (camVideo) { try { camVideo.pause(); } catch (e) {} camVideo.srcObject = null; }
   }
@@ -2556,6 +2691,11 @@ create policy gns_state_rw on public.gns_state
     if (camSheet) camSheet.classList.add("show");
     layoutGuide();
     camStatus("카메라를 여는 중…" + (camSlot === 2 ? " (2쪽·뒷면)" : ""));
+    /* 일체형 앱(GNS 시험장) 안이면 크롬·브릿지를 거치지 않고 USB 웹캠을 바로 쓴다 */
+    if (nativeApi()) {
+      if (nativeReady()) { startNative(); return; }
+      startNativeWatch();
+    }
     const perm = await bridgePerm();
     const probe = await probeBridge(400);
     if (probe.json && probe.json.connected === true) { startBridge(); return; }
@@ -2574,6 +2714,7 @@ create policy gns_state_rw on public.gns_state
   function closeCamera() {
     asArm(false);
     stopCam();
+    stopNativeWatch();
     AS.needReset = false; AS.resetSeen = false; AS.prev = null;
     AS.state = "idle"; AS.stable = 0; AS.hitAt = 0;
     if (camSheet) camSheet.classList.remove("show");
@@ -2621,7 +2762,7 @@ create policy gns_state_rw on public.gns_state
   /* 미리보기 변환 — 좌우 반전은 전면 카메라에서만, 상하·180°는 거울·거꾸로 거치 보정용.
      회전은 0°/180°뿐이라 scale(±1,±1) 하나로 모두 표현된다 (rotate(180)=scale(-1,-1)). */
   function camViewTf() {
-    let sx = (camMirror && !camBridge && camFacing === "user") ? -1 : 1;
+    let sx = (camMirror && !camBridge && !camNative && camFacing === "user") ? -1 : 1;
     let sy = 1;
     if (camFlipV) sy = -sy;
     if (camRot180) { sx = -sx; sy = -sy; }
@@ -2646,7 +2787,7 @@ create policy gns_state_rw on public.gns_state
     const tf = camViewTf();
     /* "" 로 두면 CSS 의 .mirror 규칙(scaleX(-1))이 다시 걸리므로, 변환이 없을 때는 none 으로 덮는다 */
     const css = (tf.sx === 1 && tf.sy === 1) ? "none" : "scale(" + tf.sx + "," + tf.sy + ")";
-    if (camStage) camStage.classList.toggle("mirror", !!camMirror && !camBridge && camFacing === "user");
+    if (camStage) camStage.classList.toggle("mirror", !!camMirror && !camBridge && !camNative && camFacing === "user");
     if (camVideo) camVideo.style.transform = css;
     if (camCanvas) camCanvas.style.transform = css;
     paintTog(camMirrorBtn, camMirrorTxt, camMirror);
@@ -2793,7 +2934,7 @@ create policy gns_state_rw on public.gns_state
     if (!AS.running) return;
     const shown = camSheet && camSheet.classList.contains("show");
     const src = camSrc();
-    const ready = camBridge ? !!src : (!!src && camVideo.readyState >= 2);
+    const ready = (camBridge || camNative) ? !!src : (!!src && camVideo.readyState >= 2);
     if (document.hidden || !shown || !ready || !camSrcW()) { schedule(400); return; }
     const r = guideRectInVideo();
     const m = analyzeFrame(src, r.x, r.y, r.w, r.h);
@@ -2884,6 +3025,7 @@ create policy gns_state_rw on public.gns_state
 
   applyMirror();
   setAuto(camAuto);
+  paintSourceBtns();
 
   if (camDevice) camDevice.addEventListener("change", () => { if (camDevice.value) startCam(camDevice.value); });
   const camRefresh = $("#camRefresh");
@@ -2914,6 +3056,16 @@ create policy gns_state_rw on public.gns_state
     } else {
       camStatus("USB 웹캠 브릿지를 찾지 못했습니다. 태블릿에서 ‘GNS 웹캠 브릿지’ 앱을 켜 두고, 크롬 주소창의 자물쇠/ⓘ → ‘로컬 네트워크’ → 허용도 확인해 주세요.");
     }
+  });
+  if (camSrcNativeBtn) camSrcNativeBtn.addEventListener("click", () => {
+    if (!nativeApi()) { camStatus("일체형 웹캠은 ‘GNS 시험장’ 앱 안에서만 쓸 수 있어요."); return; }
+    if (!nativeReady()) {
+      startNative();
+      toast("USB 웹캠을 기다리는 중이에요 · 꽂으면 바로 시작합니다");
+      return;
+    }
+    startNative();
+    toast("📱 일체형 USB 웹캠으로 바꿨어요");
   });
   if (camSrcPhone) camSrcPhone.addEventListener("click", async () => {
     camLSset(CAM_SRC_KEY, "phone");
