@@ -129,10 +129,14 @@ def main():
 
     # ---- 2. 단원·단계·쪽 매핑 -----------------------------------------------------
     units = doc["units"]
+    # 페이지가 실제로 쓰는 단계 키(STATION_STAGE) — 키 이름이 어긋나면 연동이 조용히 끊긴다
+    mstage = re.search(r"const STATION_STAGE\s*=\s*\{([^}]*)\}", html)
+    stage_order = [v for k, v in sorted(re.findall(r"(\d+)\s*:\s*\"([a-z]+)\"", mstage.group(1)),
+                                        key=lambda x: int(x[0]))]
     checks = 0
     for code, u in units.items():
         stages = u["stages"]
-        want_stages = ["concept", "apply"] if u["noCalc"] else ["concept", "calc", "apply"]
+        want_stages = [x for x in stage_order if not (u["noCalc"] and x == "calc")]
         if list(stages) != want_stages:
             fail("%s 단계 %s ≠ %s" % (code, list(stages), want_stages))
         for sid, sh in stages.items():
@@ -195,7 +199,7 @@ def main():
     if "1쪽 · 개념 빈칸 10문항" not in pr3:
         fail("초4 개념 1쪽 라벨 없음")
 
-    pr4 = ctx.eval("promptOf('e56-line','apply',true,true)")
+    pr4 = ctx.eval("promptOf('e56-line','app',true,true)")
     for needle in ["시험지 · 1쪽 + 2쪽", "1쪽 활용 4문항 / 2쪽 활용 4문항 = 모두 8문항", "1) ", "5) ", "배점 합계: 80점"]:
         if needle not in pr4:
             fail("초6 2단계 활용 프롬프트에 '%s' 없음" % needle)
@@ -212,8 +216,8 @@ def main():
     def expect_score(earned, total):
         return round(earned / total * 100) if total else 0
 
-    sample = [("e34-num", "calc"), ("e56-mixed", "concept"), ("e56-mixed", "apply"),
-              ("e56-fracdiv", "calc"), ("e56-line", "apply"), ("e34-plane", "concept")]
+    sample = [("e34-num", "calc"), ("e56-mixed", "concept"), ("e56-mixed", "app"),
+              ("e56-fracdiv", "calc"), ("e56-line", "app"), ("e34-plane", "concept")]
     for code, sid in sample:
         sh = units[code]["stages"][sid]
         total = sum(float(it["points"]) for p in sh["pages"] for pr_ in p["parts"] for it in pr_["items"])
@@ -298,7 +302,7 @@ def main():
 
     # 동점은 '위 등수'로 센다 — 100점은 1등
     ctx.eval("setRecs([])")
-    top = bench(100, "e56-mixed", "apply")
+    top = bench(100, "e56-mixed", "app")
     if top["rank"] != 1 or abs(top["pct"] - 0.1) > 1e-9:
         fail("100점 등수/상위 %% %s" % top)
 

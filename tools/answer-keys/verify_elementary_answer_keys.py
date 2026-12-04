@@ -38,7 +38,7 @@ EXPECT_UNITS = {"e4": 11, "e5": 13, "e6": 8, "total": 32}
 EXPECT_EXAMS = {"e4": 28, "e5": 34, "e6": 21, "total": 83}
 EXPECT_ITEMS = {"e4": 529, "e5": 606, "e6": 378, "total": 1513}
 
-STAGE_ORDER = ["concept", "calc", "apply"]
+STAGE_ORDER = ["concept", "calc", "app"]        # exam-zone.html 의 단계 키
 KIND_OF_PART = {"blank", "essay", "arith", "app"}
 
 errors = []
@@ -51,6 +51,19 @@ def err(msg):
 
 def warn(msg):
     warns.append(msg)
+
+
+def site_stage_order():
+    """exam-zone.html 이 쓰는 단계 키 순서를 페이지에서 직접 읽는다 (concept·calc·app)."""
+    html = open(HTML_PATH, encoding="utf-8").read()
+    m = re.search(r"const STATION_STAGE\s*=\s*\{([^}]*)\}", html)
+    if not m:
+        raise SystemExit("exam-zone.html 에서 STATION_STAGE 를 찾지 못했습니다")
+    pairs = re.findall(r"(\d+)\s*:\s*\"([a-z]+)\"", m.group(1))
+    order = [v for k, v in sorted(pairs, key=lambda x: int(x[0]))]
+    if not order:
+        raise SystemExit("STATION_STAGE 에서 단계 키를 읽지 못했습니다")
+    return order
 
 
 def site_units():
@@ -166,7 +179,8 @@ def check_unit(code, u, site):
         err("%s exam-zone 단원 목록에 없음" % tag)
 
     stages = u.get("stages") or {}
-    want = ["concept", "apply"] if u["noCalc"] else STAGE_ORDER
+    order = site_stage_order()                      # 페이지가 쓰는 키: concept · calc · app
+    want = [x for x in order if not (u["noCalc"] and x == "calc")]
     if list(stages) != want:
         err("%s 단계 구성 %s (기대 %s)" % (tag, list(stages), want))
 
@@ -177,7 +191,7 @@ def check_unit(code, u, site):
             check_concept(code, stage)
         elif sid == "calc":
             check_arith(code, sid, stage, u["grade"], u)
-        elif sid == "apply":
+        elif sid == "app":
             check_apply(code, stage, u["grade"])
         else:
             err("%s 알 수 없는 단계 키 %s" % (tag, sid))
@@ -238,10 +252,13 @@ def check_against_canonical(units):
             if str(cu.get("title")).strip() != u["title"]:
                 err("[정본] %s 이름 '%s' ≠ '%s'" % (code, cu.get("title"), u["title"]))
             c_stages = cu.get("stages") or {}
-            if set(c_stages) != set(u.get("stages") or {}):
+            # 정본은 apply, 사이트 JSON 은 app — 이름만 다르고 같은 단계다
+            c_ids = {"app" if k == "apply" else k for k in c_stages}
+            if set(c_ids) != set(u.get("stages") or {}):
                 err("[정본] %s 단계 %s ≠ %s" % (code, sorted(c_stages), sorted(u.get("stages") or {})))
                 continue
-            for sid, csh in c_stages.items():
+            for src_sid, csh in c_stages.items():
+                sid = "app" if src_sid == "apply" else src_sid
                 cq = {int(q["no"]): q for q in csh.get("questions") or []}
                 ours = {}
                 for p, it in items_of(u["stages"][sid]):

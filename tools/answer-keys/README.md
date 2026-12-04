@@ -58,7 +58,7 @@ GNS_EXAMS=/경로/gns_exams/elementary python3 tools/answer-keys/build_elementar
                 { "no": 1, "type": "arith", "label": "3000 + 400 + 50 + 7", "answer": "3457",
                   "why": "…", "points": 1 } ] } ] },
             { "label": "2쪽 · ② 연산 24–46번", "parts": [ /* 이어서 24–46번 */ ] } ] },
-        "apply": { "label": "③ 활용", "pages": [ /* 1쪽 1–5번 · 2쪽 6–9번, kind "app" */ ] }
+        "app":   { "label": "③ 활용", "pages": [ /* 1쪽 1–5번 · 2쪽 6–9번, kind "app" */ ] }
       }
     }
   }
@@ -74,7 +74,8 @@ GNS_EXAMS=/경로/gns_exams/elementary python3 tools/answer-keys/build_elementar
 | 초6 | 빈칸 1–12 (2단계 단원 1–10) | PART B 서술형·논술 13–15 | 40문항 → 1–20 / 21–40 (정본 `pageSplit`) | 8문항 → 1–4 / 5–8 |
 
 - 초4·초6은 2쪽 서술형이 인쇄된 번호를 그대로 쓰고(초4는 1부터 다시), 초5는 11~14번으로 이어진다.
-- `calc` 구역 id는 인쇄에 PART 표시가 없어 `""`, 초4 `apply` 는 두 쪽 모두 `PART A` 라 `"A"`.
+- 단계 키는 `exam-zone.html` 의 `concept` · `calc` · `app` 을 쓴다(정본의 `apply` 를 `app` 으로 옮겨 담는다).
+- `calc` 구역 id는 인쇄에 PART 표시가 없어 `""`, 초4 `app` 은 두 쪽 모두 `PART A` 라 `"A"`.
 
 ## 1,000명 기준 상위 % (BENCHMARK_1000 · exam-zone.html 내장)
 

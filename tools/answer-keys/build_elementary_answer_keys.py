@@ -55,7 +55,9 @@ BLANK_TYPES = {"blank", "개념 빈칸"}
 CALC_TYPES = {"calc", "연산"}
 APP_TYPES = {"apply", "app", "활용"}
 
-STAGE_ORDER = ["concept", "calc", "apply"]
+# 정본은 "apply", exam-zone.html 의 단계 키는 "app" — 내보낼 때 이름을 맞춘다
+STAGE_OUT = {"concept": "concept", "calc": "calc", "apply": "app"}
+STAGE_ORDER = ["concept", "calc", "app"]
 
 
 # --------------------------------------------------------------------- util --
@@ -296,12 +298,13 @@ def norm_unit(grade, label, u, meta, uid):
     if "calc" in stages_in:
         stages["calc"] = stage_wrap(stages_in["calc"], norm_calc(grade, stages_in["calc"]))
     if "apply" in stages_in:
-        stages["apply"] = stage_wrap(stages_in["apply"], norm_apply(grade, stages_in["apply"]))
+        stages["app"] = stage_wrap(stages_in["apply"], norm_apply(grade, stages_in["apply"]))
 
     if list(stages) != [s for s in STAGE_ORDER if s in stages]:
-        raise SystemExit("%s 단계 순서가 concept → calc → apply 가 아닙니다: %s" % (code, list(stages)))
+        raise SystemExit("%s 단계 순서가 concept → calc → app 이 아닙니다: %s" % (code, list(stages)))
 
     no_calc = bool(u.get("noCalc")) or "calc" not in stages
+
     tag = str(u.get("tag") or "").strip()
     if not tag:
         no = int(u.get("no") or 0)
