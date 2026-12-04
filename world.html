@@ -2950,7 +2950,8 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     CAM.y = MAP.bbox.y0 + (ch / 2 - f.padY) / s;
 
     var dpr = VIEW.dpr;
-    if (cw * ch * dpr * dpr > PIXCAP) dpr = Math.max(1, Math.sqrt(PIXCAP / (cw * ch)));
+    /* 큰 화면·확대 시 메모리·발열 상한 — 픽셀 예산을 넘으면 해상도를 낮춘다(최소 0.75배) */
+    if (cw * ch * dpr * dpr > PIXCAP) dpr = Math.max(0.75, Math.sqrt(PIXCAP / (cw * ch)));
     CAM.dpr = dpr;
     canvas.width = Math.max(1, Math.round(cw * dpr));
     canvas.height = Math.max(1, Math.round(ch * dpr));
