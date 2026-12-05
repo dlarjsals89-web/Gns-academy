@@ -5261,6 +5261,12 @@ create policy gns_state_rw on public.gns_state
     toast("🔒 원장 모드를 잠갔습니다 · 지금은 학생 모드입니다");
   });
   document.addEventListener("gns:admin-change", paintPinBlock);
+  /* 지갑(localStorage) 저장 실패 — 코인·진도 저장이 막힌 것을 바로 알린다 */
+  document.addEventListener("gns:storage-full", () => {
+    if (zoneQuotaWarned) return;
+    zoneQuotaWarned = true;
+    toast("⚠️ 브라우저 저장공간이 부족해 코인·진도를 저장하지 못했습니다 — 원장님 설정에서 전체 백업 후 시험 기록을 정리해 주세요");
+  });
   /* 다른 탭·화면(math-3d)에서 명부가 바뀌면 이 화면도 따라간다 */
   window.addEventListener("storage", e => {
     if (!e.key || e.key === MAP_STU_KEY) {

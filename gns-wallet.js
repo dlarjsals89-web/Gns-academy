@@ -197,8 +197,13 @@
     b.v = 1;
     b.updated = Date.now();
     var raw = JSON.stringify(b);
-    lsSet(KEY, raw);
+    var ok = lsSet(KEY, raw);
     boxCache = { raw: raw, box: b };
+    if (!ok) {
+      /* 저장공간(quota)이 꽉 찬 경우 — 화면들이 조용히 지나가지 않게 알린다 */
+      try { document.dispatchEvent(new CustomEvent('gns:storage-full', { detail: { key: KEY } })); } catch (e) { }
+      try { console.warn('GNS 지갑을 저장하지 못했습니다 (localStorage quota)'); } catch (e) { }
+    }
     return b;
   }
   /* 예전 공용 지갑 · 디펜스 · 펫 방에 남은 자료를 새 상태로 옮긴다 */
