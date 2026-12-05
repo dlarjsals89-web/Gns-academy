@@ -188,6 +188,24 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
 .icobtn.ok i{background:var(--emerald);box-shadow:0 0 8px var(--emerald)}
 .icobtn.err i{background:#FF6B6B;box-shadow:0 0 8px #FF6B6B}
 .icobtn.busy i{background:var(--gold);animation:pulse 1s infinite}
+/* ⛶ 전체화면 — 상단 바 소형 버튼 */
+.fs-btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  height:34px;padding:0 11px;border-radius:11px;cursor:pointer;flex:0 0 auto;
+  border:1px solid var(--line);background:linear-gradient(160deg,rgba(18,38,62,.9),rgba(10,22,38,.9));color:#DCEBFA;
+  font:inherit;font-size:11.5px;font-weight:900;letter-spacing:-.01em;white-space:nowrap;
+  transition:transform .15s,border-color .15s,box-shadow .15s;
+}
+.fs-btn:hover{transform:translateY(-1px);border-color:var(--line-2)}
+.fs-btn:active{transform:none}
+.fs-btn .fs-ico{font-size:14px;line-height:1}
+.fs-btn.on{border-color:rgba(255,214,130,.85);background:linear-gradient(160deg,rgba(74,52,14,.9),rgba(30,20,6,.92));color:#FFE9B8}
+@media (max-width:1280px){ .fs-btn .fs-txt{display:none} .fs-btn{padding:0 9px} }
+@media (max-width:560px){ .fs-btn{height:30px;padding:0 8px;border-radius:9px} }
+@media (max-width:380px){ .fs-btn{height:26px;padding:0 5px;border-radius:8px}
+  .hud{gap:3px} #topbar{gap:8px;padding:6px 8px} .pill{padding:5px 6px;font-size:10px}
+  .icobtn{width:28px;height:28px;font-size:12px} .brand-tx b{font-size:11.5px} }
+
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.28}}
 
 /* ---------- layout ---------- */
@@ -1461,6 +1479,9 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
       </button>
       <button class="icobtn" type="button" id="cloudBtn" aria-label="클라우드 동기화" title="클라우드 동기화">☁️<i></i></button>
       <button class="icobtn" type="button" id="infoBtn" aria-label="안내" title="안내 · 규칙">?</button>
+      <button type="button" class="fs-btn" id="fsBtn" aria-pressed="false" title="전체화면 — 이 화면을 꽉 채워 봅니다" aria-label="전체화면">
+        <span class="fs-ico" aria-hidden="true">⛶</span><span class="fs-txt">전체화면</span>
+      </button>
     </div>
   </header>
 
@@ -5195,6 +5216,76 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
 
 })();
 
+</script>
+
+<!-- ⛶ 전체화면 — 버튼 하나로 지금 화면을 꽉 채운다 (모든 페이지 공통 스크립트) -->
+<script>
+(function () {
+  var btn = document.getElementById('fsBtn');
+  if (!btn) return;
+  var doc = document, root = doc.documentElement;
+  var icon = btn.querySelector('.fs-ico'), txt = btn.querySelector('.fs-txt');
+  var toastEl = null, toastTimer = null;
+
+  function fsNow() {
+    return doc.fullscreenElement || doc.webkitFullscreenElement || doc.msFullscreenElement ||
+           doc.webkitCurrentFullScreenElement || null;
+  }
+  function supported() {
+    return !!(root.requestFullscreen || root.webkitRequestFullscreen || root.msRequestFullscreen || root.mozRequestFullScreen);
+  }
+  function say(msg) {
+    if (!toastEl) {
+      toastEl = doc.createElement('div');
+      toastEl.id = 'fs-toast';
+      toastEl.setAttribute('role', 'status');
+      toastEl.style.cssText = 'position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom,0px));' +
+        'transform:translateX(-50%);z-index:2147483000;max-width:86vw;padding:11px 16px;border-radius:14px;' +
+        'background:rgba(8,16,28,.94);color:#EAF7FF;border:1px solid rgba(120,220,255,.42);' +
+        'font:700 12.5px/1.45 system-ui,-apple-system,"Noto Sans KR","Apple SD Gothic Neo",sans-serif;' +
+        'text-align:center;box-shadow:0 14px 34px rgba(0,0,0,.5);pointer-events:none;opacity:0;transition:opacity .2s';
+      doc.body.appendChild(toastEl);
+    }
+    toastEl.textContent = msg; toastEl.style.opacity = '1';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.style.opacity = '0'; }, 3000);
+  }
+  function paint() {
+    var on = !!fsNow();
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.setAttribute('aria-label', on ? '전체화면 나가기' : '전체화면');
+    btn.title = on ? '전체화면 나가기 — 원래 화면으로 (Esc)' : '전체화면 — 이 화면을 꽉 채워 봅니다';
+    if (txt) txt.textContent = on ? '나가기' : '전체화면';
+    if (icon) icon.textContent = '⛶';
+  }
+  btn.addEventListener('click', function () {
+    if (fsNow()) {
+      var ex = doc.exitFullscreen || doc.webkitExitFullscreen || doc.msExitFullscreen || doc.mozCancelFullScreen;
+      if (ex) { try { ex.call(doc); } catch (e) { } }
+      return;
+    }
+    if (!supported()) {
+      say('이 브라우저는 전체화면을 지원하지 않아요 — 홈 화면에 추가해 앱으로 열면 꽉 찹니다');
+      return;
+    }
+    var req = root.requestFullscreen || root.webkitRequestFullscreen || root.msRequestFullscreen || root.mozRequestFullScreen;
+    var r = null;
+    try { r = req.call(root, { navigationUI: 'hide' }); }
+    catch (e) { try { r = req.call(root); } catch (e2) { r = null; } }
+    if (r && typeof r.then === 'function') {
+      r.then(function () { paint(); }, function () {
+        say('전체화면이 막혔어요 — 브라우저가 허용하지 않았습니다');
+      });
+    }
+    setTimeout(paint, 120);
+  });
+  ['fullscreenchange', 'webkitfullscreenchange', 'msfullscreenchange'].forEach(function (ev) {
+    doc.addEventListener(ev, function () { paint(); setTimeout(paint, 80); });
+  });
+  paint();
+  window.GNS_FS = { on: function () { return !!fsNow(); }, supported: supported };
+})();
 </script>
 </body>
 </html>

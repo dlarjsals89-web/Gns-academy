@@ -517,6 +517,21 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
   margin-left:auto; color:#FFDCA8;
   background:rgba(243,201,105,.15); border-color:rgba(243,201,105,.42);
 }
+
+/* ⛶ 전체화면 — 전환 바 맨 끝 소형 칩 */
+#gnsNav .fs-chip{
+  flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; gap:2px;
+  height:21px; padding:0 7px; border-radius:999px; cursor:pointer; font:inherit;
+  font-size:9.5px; font-weight:900; letter-spacing:-.01em; white-space:nowrap;
+  color:#D8CBE6; background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.10);
+}
+#gnsNav .fs-chip:active{ transform:translateY(1px); }
+#gnsNav .fs-chip .fs-ico{ font-size:10.5px; line-height:1; font-style:normal; }
+#gnsNav .fs-chip .fs-txt{ display:none; }
+#gnsNav .fs-chip.on{ color:#2A1B07; background:linear-gradient(180deg,#FFE9A8,#E7B84F); border-color:#A87B22; }
+@media (min-width:900px){ #gnsNav .fs-chip .fs-txt{ display:inline; } }
+@media (max-width:380px){ #gnsNav .fs-chip{ padding:0 4px; } #gnsNav{ gap:2px; padding-left:4px; padding-right:4px; } #gnsNav .gv{ padding:0 4px; } }
+
 #gnsNav .gcoin{
   flex:0 0 auto; display:inline-flex; align-items:center; gap:2px;
   height:21px; padding:0 7px; border-radius:999px;
@@ -620,6 +635,7 @@ body.solo .partner{display:none}
   <a class="gv" href="shop-proto.html"><i aria-hidden="true">🛒</i>상점</a>
   <a class="gv pet" id="navPet" href="pet-proto.html" title="활성 펫"><i id="navPetIc" aria-hidden="true">🦊</i><span id="navPetLv">Lv.1</span></a>
   <span class="gcoin" title="공유 코인 지갑"><span aria-hidden="true">🪙</span><b id="navCoin">0</b></span>
+  <button class="fs-chip" type="button" id="fsBtn" aria-pressed="false" title="전체화면 — 이 화면을 꽉 채워 봅니다" aria-label="전체화면"><i class="fs-ico" aria-hidden="true">⛶</i><span class="fs-txt">전체화면</span></button>
 </nav>
 
 <div id="app">
@@ -3359,6 +3375,76 @@ window.__def = {
   errors:()=>__ERRS.slice()
 };
 boot();
+})();
+</script>
+
+<!-- ⛶ 전체화면 — 버튼 하나로 지금 화면을 꽉 채운다 (모든 페이지 공통 스크립트) -->
+<script>
+(function () {
+  var btn = document.getElementById('fsBtn');
+  if (!btn) return;
+  var doc = document, root = doc.documentElement;
+  var icon = btn.querySelector('.fs-ico'), txt = btn.querySelector('.fs-txt');
+  var toastEl = null, toastTimer = null;
+
+  function fsNow() {
+    return doc.fullscreenElement || doc.webkitFullscreenElement || doc.msFullscreenElement ||
+           doc.webkitCurrentFullScreenElement || null;
+  }
+  function supported() {
+    return !!(root.requestFullscreen || root.webkitRequestFullscreen || root.msRequestFullscreen || root.mozRequestFullScreen);
+  }
+  function say(msg) {
+    if (!toastEl) {
+      toastEl = doc.createElement('div');
+      toastEl.id = 'fs-toast';
+      toastEl.setAttribute('role', 'status');
+      toastEl.style.cssText = 'position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom,0px));' +
+        'transform:translateX(-50%);z-index:2147483000;max-width:86vw;padding:11px 16px;border-radius:14px;' +
+        'background:rgba(8,16,28,.94);color:#EAF7FF;border:1px solid rgba(120,220,255,.42);' +
+        'font:700 12.5px/1.45 system-ui,-apple-system,"Noto Sans KR","Apple SD Gothic Neo",sans-serif;' +
+        'text-align:center;box-shadow:0 14px 34px rgba(0,0,0,.5);pointer-events:none;opacity:0;transition:opacity .2s';
+      doc.body.appendChild(toastEl);
+    }
+    toastEl.textContent = msg; toastEl.style.opacity = '1';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.style.opacity = '0'; }, 3000);
+  }
+  function paint() {
+    var on = !!fsNow();
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.setAttribute('aria-label', on ? '전체화면 나가기' : '전체화면');
+    btn.title = on ? '전체화면 나가기 — 원래 화면으로 (Esc)' : '전체화면 — 이 화면을 꽉 채워 봅니다';
+    if (txt) txt.textContent = on ? '나가기' : '전체화면';
+    if (icon) icon.textContent = '⛶';
+  }
+  btn.addEventListener('click', function () {
+    if (fsNow()) {
+      var ex = doc.exitFullscreen || doc.webkitExitFullscreen || doc.msExitFullscreen || doc.mozCancelFullScreen;
+      if (ex) { try { ex.call(doc); } catch (e) { } }
+      return;
+    }
+    if (!supported()) {
+      say('이 브라우저는 전체화면을 지원하지 않아요 — 홈 화면에 추가해 앱으로 열면 꽉 찹니다');
+      return;
+    }
+    var req = root.requestFullscreen || root.webkitRequestFullscreen || root.msRequestFullscreen || root.mozRequestFullScreen;
+    var r = null;
+    try { r = req.call(root, { navigationUI: 'hide' }); }
+    catch (e) { try { r = req.call(root); } catch (e2) { r = null; } }
+    if (r && typeof r.then === 'function') {
+      r.then(function () { paint(); }, function () {
+        say('전체화면이 막혔어요 — 브라우저가 허용하지 않았습니다');
+      });
+    }
+    setTimeout(paint, 120);
+  });
+  ['fullscreenchange', 'webkitfullscreenchange', 'msfullscreenchange'].forEach(function (ev) {
+    doc.addEventListener(ev, function () { paint(); setTimeout(paint, 80); });
+  });
+  paint();
+  window.GNS_FS = { on: function () { return !!fsNow(); }, supported: supported };
 })();
 </script>
 </body>
