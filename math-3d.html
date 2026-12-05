@@ -2741,6 +2741,7 @@ body:not(.in-city) .isl-card .ic-top em{display:none}
   <span><i class="lg-free"></i>미완료 · 와이어프레임 설계도</span>
   <span><i class="lg-run"></i>진행 중</span>
   <span><i class="lg-gold"></i>주요 단원 완공</span>
+  <span><i class="lg-seal"></i>🔒 봉인 다리 · 앞 단원 1개 통과하면 열림</span>
 </div>
 
 <!-- 🚶 보유 위인·펫·학생 본인이 섬 바닥을 걷는지 · 이름표 켜고 끄기 -->
@@ -6689,69 +6690,11 @@ const GNS = (function () {
   buildApex();
 
   /* ================================================================
-     층과 층을 잇는 빛의 선 — 101단원의 선수 → 후수 연결
-     전체 뷰로 멀리서 볼 때 학습 흐름이 층을 수직·대각선으로 꿰뚫어 보인다.
-     (한 단원을 고르면 그 단원의 빛기둥·라벨만 밝아지고 나머지는 가라앉는다)
+     섬 사이 얇은 연결선(거미줄) — **없다** (2026-12-05 걷어 냄 · EDGE_WEB 0개)
+     전체 리전 뷰의 흐름은 넓적한 3D 다리만 보여 주고,
+     단원을 누르면 그 단원의 바로 앞(직접 선수)·바로 뒤(직접 후속) 1-hop 만
+     3D 네온 아치로 잇는다 (buildFocusScene).
      ================================================================ */
-  var EDGE_WEB = { group: new THREE.Group(), lines: null, heads: null, mat: null, headMat: null };
-  EDGE_WEB.group.visible = false;
-  scene.add(EDGE_WEB.group);
-  (function buildEdgeWeb() {
-    var pos = [], col = [], heads = [];
-    var c0 = new THREE.Color(0x2FD8F0), c1 = new THREE.Color();
-    edges.forEach(function (e) {
-      var a = byId[e.a], b = byId[e.b];
-      if (!a || !b) return;
-      var ca = CITY[a.city], cb = CITY[b.city];
-      if (!ca || !cb) return;
-      /* 건물 꼭대기 바로 위 '항구' 높이에서 이어, 진도를 올려도 선이 떠 보이지 않게 한다 */
-      var A = new THREE.Vector3(ca.px + a.x, ca.py + 12.2, ca.pz + a.z);
-      var B = new THREE.Vector3(cb.px + b.x, cb.py + 12.2, cb.pz + b.z);
-      var d = A.distanceTo(B);
-      var mid = A.clone().add(B).multiplyScalar(0.5);
-      var dir = B.clone().sub(A);
-      var side = new THREE.Vector3(-dir.z, 0, dir.x);
-      if (side.lengthSq() < 1e-4) side.set(1, 0, 0);
-      side.normalize();
-      mid.addScaledVector(side, d * 0.055);      /* 살짝 휘어 층을 대각선으로 가로지른다 */
-      var curve = new THREE.QuadraticBezierCurve3(A, mid, B);
-      c1.set(DOM[a.domain].color);
-      var prev = curve.getPoint(0);
-      for (var k = 1; k <= 8; k++) {
-        var p = curve.getPoint(k / 8), f = k / 8;
-        pos.push(prev.x, prev.y, prev.z, p.x, p.y, p.z);
-        var cc = c0.clone().lerp(c1, f * 0.7);
-        col.push(c0.r, c0.g, c0.b, cc.r, cc.g, cc.b);
-        prev = p;
-      }
-      heads.push({ p: curve.getPoint(0.985), t: curve.getTangent(1).normalize() });
-    });
-    var geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    EDGE_WEB.mat = new THREE.LineBasicMaterial({
-      vertexColors: true, transparent: true, opacity: 0.46,
-      blending: THREE.AdditiveBlending, depthWrite: false, fog: false
-    });
-    EDGE_WEB.lines = new THREE.LineSegments(geo, EDGE_WEB.mat);
-    EDGE_WEB.group.add(EDGE_WEB.lines);
-    var headGeo = new THREE.ConeGeometry(0.5, 1.7, 6);
-    EDGE_WEB.headMat = new THREE.MeshBasicMaterial({
-      color: 0x8FF0FF, transparent: true, opacity: 0.55,
-      blending: THREE.AdditiveBlending, depthWrite: false, fog: false
-    });
-    var hm = new THREE.InstancedMesh(headGeo, EDGE_WEB.headMat, Math.max(1, heads.length));
-    var m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), vs = new THREE.Vector3(1, 1, 1);
-    heads.forEach(function (h, i) {
-      q.setFromUnitVectors(up, h.t);
-      m4.compose(h.p, q, vs);
-      hm.setMatrixAt(i, m4);
-    });
-    hm.count = heads.length;
-    hm.instanceMatrix.needsUpdate = true;
-    EDGE_WEB.heads = hm;
-    EDGE_WEB.group.add(hm);
-  })();
 
   /* ================================================================
      층과 층을 잇는 길 — 이제 나선 계단이 아니라 **넓적한 3D 다리**가 잇는다
@@ -6778,9 +6721,309 @@ const GNS = (function () {
   });
 
   /* ================================================================
-     ④ (비어 있음) — 다리·봉인 게이트는 걷어 냈다.
-        섬과 섬은 지그재그 배치만으로 이어지고, 층 이동은 ↑/↓ 와 학년 레일로 한다.
+     ④ 하늘길 다리 — 섬과 섬을 잇는 **넓적한 3D 데크 + 난간 + 빛기둥**
+        · 가는 선이 아니라 캐릭터가 실제로 걸어 다닐 수 있는 폭(4.6)·두께의 상판
+        · 다리 입구에는 봉인 게이트 — 앞 섬 단원을 하나라도 통과하면 열린다(🔒)
+        · 열린 다리 위로 학생·위인이 실제로 건넌다 (WALK.bridge · walkTick)
      ================================================================ */
+  var bridgeMat = new THREE.MeshLambertMaterial({ color: TH.bridge });
+  THEME_MATS.push({ m: bridgeMat, key: 'bridge', mul: 1 });
+  var BRIDGE_W = 4.6;          /* 데크 폭 — 캐릭터 둘이 나란히 걸어도 남는다 */
+  var BRIDGE_T = 0.55;         /* 데크 두께 */
+  var BRIDGE_MIX = 0.55;       /* 데크 색 — 밤 홀로그램에서도 또렷한 청록으로 */
+  var BRIDGES = [];
+  var SEAL_HEX = 0xA855F7, OPEN_HEX = 0x2FD8F0;
+
+  /* 곡선을 따라 일정 폭의 평평한 띠 — 데크 상판·빛줄·난간에 모두 쓴다 */
+  function bandGeo(curve, oA, oB, yA, yB, seg) {
+    var pos = [];
+    function pt(t, off, y) {
+      var p = curve.getPoint(t), tg = curve.getTangent(t);
+      var s = new THREE.Vector3(-tg.z, 0, tg.x);
+      if (s.lengthSq() < 1e-6) s.set(1, 0, 0);
+      s.normalize();
+      return new THREE.Vector3(p.x + s.x * off, p.y + y, p.z + s.z * off);
+    }
+    for (var i = 0; i < seg; i++) {
+      var t0 = i / seg, t1 = (i + 1) / seg;
+      var a0 = pt(t0, oA, yA), a1 = pt(t1, oA, yA), b1 = pt(t1, oB, yB), b0 = pt(t0, oB, yB);
+      pos.push(a0.x, a0.y, a0.z, b0.x, b0.y, b0.z, b1.x, b1.y, b1.z,
+               a0.x, a0.y, a0.z, b1.x, b1.y, b1.z, a1.x, a1.y, a1.z);
+    }
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.computeVertexNormals();
+    return g;
+  }
+  /* 두께 있는 넓은 상판 — 위·아래·옆 네 면 */
+  function deckGeo(curve, halfW, thick, seg) {
+    var pos = [];
+    function pt(t, off, y) {
+      var p = curve.getPoint(t), tg = curve.getTangent(t);
+      var s = new THREE.Vector3(-tg.z, 0, tg.x);
+      if (s.lengthSq() < 1e-6) s.set(1, 0, 0);
+      s.normalize();
+      return new THREE.Vector3(p.x + s.x * off, p.y + y, p.z + s.z * off);
+    }
+    var h = thick / 2;
+    for (var i = 0; i < seg; i++) {
+      var t0 = i / seg, t1 = (i + 1) / seg;
+      var TL0 = pt(t0, -halfW, h), TR0 = pt(t0, halfW, h), TL1 = pt(t1, -halfW, h), TR1 = pt(t1, halfW, h);
+      var BL0 = pt(t0, -halfW, -h), BR0 = pt(t0, halfW, -h), BL1 = pt(t1, -halfW, -h), BR1 = pt(t1, halfW, -h);
+      function q(a, b, c, d) { pos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z,
+                                             a.x, a.y, a.z, c.x, c.y, c.z, d.x, d.y, d.z); }
+      q(TL0, TR0, TR1, TL1);      /* 윗면 */
+      q(BL1, BR1, BR0, BL0);      /* 아랫면 */
+      q(TL0, TL1, BL1, BL0);      /* 왼쪽 옆 */
+      q(TR1, TR0, BR0, BR1);      /* 오른쪽 옆 */
+    }
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.computeVertexNormals();
+    return g;
+  }
+
+  /* 봉인 게이트 그림 — 보랏빛 홀로그램 + 자물쇠 */
+  function sealTexture() {
+    var s = 256, cv = document.createElement('canvas'); cv.width = s; cv.height = s;
+    var c = cv.getContext('2d');
+    var g = c.createLinearGradient(0, 0, 0, s);
+    g.addColorStop(0, 'rgba(168,85,247,.62)');
+    g.addColorStop(0.55, 'rgba(120,60,220,.30)');
+    g.addColorStop(1, 'rgba(80,30,160,.62)');
+    c.fillStyle = g; c.fillRect(0, 0, s, s);
+    /* 육각 홀로그램 격자 */
+    c.strokeStyle = 'rgba(233,190,255,.55)'; c.lineWidth = 2;
+    for (var y = 0; y < s; y += 32) {
+      for (var x = 0; x < s; x += 32) {
+        c.beginPath();
+        for (var k = 0; k < 6; k++) {
+          var a = Math.PI / 3 * k + Math.PI / 6;
+          var px = x + 16 + Math.cos(a) * 13, py = y + 16 + Math.sin(a) * 13;
+          if (k === 0) c.moveTo(px, py); else c.lineTo(px, py);
+        }
+        c.closePath(); c.stroke();
+      }
+    }
+    /* 자물쇠 */
+    c.strokeStyle = '#FFF0FF'; c.fillStyle = 'rgba(24,6,44,.72)'; c.lineWidth = 9;
+    c.beginPath(); c.arc(s / 2, s * 0.42, 34, Math.PI, 0);         /* 고리 */
+    c.stroke();
+    c.beginPath(); c.roundRect ? c.roundRect(s / 2 - 52, s * 0.42, 104, 82, 14) : c.rect(s / 2 - 52, s * 0.42, 104, 82);
+    c.fill(); c.stroke();
+    c.fillStyle = '#FFF0FF';
+    c.beginPath(); c.arc(s / 2, s * 0.42 + 34, 9, 0, Math.PI * 2); c.fill();
+    c.fillRect(s / 2 - 4, s * 0.42 + 40, 8, 22);
+    var tex = new THREE.CanvasTexture(cv);
+    tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false;
+    return tex;
+  }
+  var SEAL_TEX = sealTexture();
+
+  function buildBridge(a, b, kind) {
+    var A = new THREE.Vector3(a.px, a.py + 0.86, a.pz);
+    var B = new THREE.Vector3(b.px, b.py + 0.86, b.pz);
+    var dir = B.clone().sub(A).normalize();
+    var start = A.clone().addScaledVector(dir, a.R * 0.80);
+    var end = B.clone().addScaledVector(dir, -b.R * 0.86);
+    var span = start.distanceTo(end);
+    if (span < 6) return null;
+    var mid = start.clone().add(end).multiplyScalar(0.5);
+    var ctrl = mid.clone();
+    ctrl.y += 1.0 + span * 0.035;          /* 가운데가 살짝 솟은 완만한 아치 */
+    var curve = new THREE.QuadraticBezierCurve3(start, ctrl, end);
+    var roots = [];
+    var g = new THREE.Group();
+    skyRoot.add(g);
+    roots.push(g);
+
+    /* ① 상판 — 어두운 밤하늘에서도 또렷하게 보이는 홀로그램 데크 */
+    var deckMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(TH.bridge).lerp(new THREE.Color(0x2FD8F0), BRIDGE_MIX),
+      side: THREE.DoubleSide, fog: true
+    });
+    THEME_MATS.push({ m: deckMat, key: 'bridge', mul: 1, mix: BRIDGE_MIX });
+    var deck = new THREE.Mesh(deckGeo(curve, BRIDGE_W / 2, BRIDGE_T, 28), deckMat);
+    deck.renderOrder = 3;
+    g.add(deck);
+    /* 가운데 길 안내선 — 걷는 길이 보이게 */
+    var midMat = new THREE.MeshBasicMaterial({
+      color: 0xFFD98A, transparent: true, opacity: 0.30,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false
+    });
+    var midLine = new THREE.Mesh(bandGeo(curve, -0.16, 0.16, 0.30, 0.30, 28), midMat);
+    midLine.renderOrder = 4;
+    g.add(midLine);
+
+    /* ② 양쪽 빛줄 — 열리면 밝게 켜지는 길 안내선 */
+    var glowMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(OPEN_HEX), transparent: true, opacity: 0.30,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false
+    });
+    var stripL = new THREE.Mesh(bandGeo(curve, -BRIDGE_W / 2 + 0.10, -BRIDGE_W / 2 + 0.62, 0.31, 0.31, 28), glowMat);
+    var stripR = new THREE.Mesh(bandGeo(curve, BRIDGE_W / 2 - 0.62, BRIDGE_W / 2 - 0.10, 0.31, 0.31, 28), glowMat);
+    stripL.renderOrder = 4; stripR.renderOrder = 4;
+    g.add(stripL); g.add(stripR);
+
+    /* ③ 난간 — 양옆 세로 홀로그램 벽 + 기둥 */
+    var railMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(OPEN_HEX), transparent: true, opacity: 0.16,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false
+    });
+    var railL = new THREE.Mesh(bandGeo(curve, -BRIDGE_W / 2, -BRIDGE_W / 2, 0.34, 1.62, 28), railMat);
+    var railR = new THREE.Mesh(bandGeo(curve, BRIDGE_W / 2, BRIDGE_W / 2, 0.34, 1.62, 28), railMat);
+    g.add(railL); g.add(railR);
+    var topMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(0x9FEFFF), transparent: true, opacity: 0.55,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+    });
+    g.add(new THREE.Mesh(bandGeo(curve, -BRIDGE_W / 2 - 0.05, -BRIDGE_W / 2 + 0.05, 1.62, 1.62, 28), topMat));
+    g.add(new THREE.Mesh(bandGeo(curve, BRIDGE_W / 2 - 0.05, BRIDGE_W / 2 + 0.05, 1.62, 1.62, 28), topMat));
+
+    /* 난간 기둥 — 인스턴스 하나로 */
+    var postN = 9;
+    var postGeo = new THREE.BoxGeometry(0.14, 1.28, 0.14);
+    var postMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x7FE6FF), transparent: true, opacity: 0.72, fog: false });
+    var posts = new THREE.InstancedMesh(postGeo, postMat, postN * 2);
+    var m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), vp = new THREE.Vector3(), vs = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
+    for (var pi = 0; pi < postN; pi++) {
+      var tt = (pi + 0.5) / postN;
+      var p = curve.getPoint(tt), tg = curve.getTangent(tt);
+      var sp = new THREE.Vector3(-tg.z, 0, tg.x).normalize();
+      for (var sdi = 0; sdi < 2; sdi++) {
+        var off = (sdi ? 1 : -1) * BRIDGE_W / 2;
+        vp.set(p.x + sp.x * off, p.y + 0.95, p.z + sp.z * off);
+        q.setFromUnitVectors(up, up);
+        m4.compose(vp, q, vs);
+        posts.setMatrixAt(pi * 2 + sdi, m4);
+      }
+    }
+    posts.instanceMatrix.needsUpdate = true;
+    g.add(posts);
+
+    /* ④ 빛기둥 — 입구·가운데·출구 양옆 (인스턴스 한 번으로) */
+    var pillars = [];
+    var pilMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(OPEN_HEX), transparent: true, opacity: 0.55,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+    });
+    var pilSpots = [];
+    [0.10, 0.50, 0.90].forEach(function (tt) {
+      var p = curve.getPoint(tt), tg = curve.getTangent(tt);
+      var sp = new THREE.Vector3(-tg.z, 0, tg.x).normalize();
+      for (var sdi = 0; sdi < 2; sdi++) {
+        var off = (sdi ? 1 : -1) * (BRIDGE_W / 2 + 0.22);
+        pilSpots.push({ x: p.x + sp.x * off, y: p.y + 2.0, z: p.z + sp.z * off, top: p.y + 3.7 });
+      }
+    });
+    var pilGeo = new THREE.CylinderGeometry(0.10, 0.16, 3.4, 8, 1, true);
+    var pilMesh = new THREE.InstancedMesh(pilGeo, pilMat, pilSpots.length);
+    var pm4 = new THREE.Matrix4(), pq = new THREE.Quaternion(), pp = new THREE.Vector3(), ps = new THREE.Vector3(1, 1, 1);
+    pilSpots.forEach(function (sp2, si2) {
+      pp.set(sp2.x, sp2.y, sp2.z);
+      pm4.compose(pp, pq, ps);
+      pilMesh.setMatrixAt(si2, pm4);
+    });
+    pilMesh.instanceMatrix.needsUpdate = true;
+    g.add(pilMesh);
+    [0, pilSpots.length - 1].forEach(function (si3) {
+      var sp3 = pilSpots[si3];
+      if (!sp3) return;
+      var halo = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: GLOW, color: new THREE.Color(0x9FEFFF), transparent: true, opacity: 0.5,
+        blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+      }));
+      halo.scale.setScalar(2.4);
+      halo.position.set(sp3.x, sp3.top, sp3.z);
+      g.add(halo);
+      pillars.push({ pil: pilMesh, halo: halo });
+    });
+
+    /* ⑤ 봉인 게이트 — 다리 입구(앞 섬 쪽)의 홀로그램 문 */
+    var gt = 0.075;
+    var gp = curve.getPoint(gt), gtg = curve.getTangent(gt);
+    var gs = new THREE.Vector3(-gtg.z, 0, gtg.x).normalize();
+    var gate = new THREE.Group();
+    gate.position.copy(gp);
+    gate.rotation.y = Math.atan2(gs.x, gs.z);
+    g.add(gate);
+    var sealMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(SEAL_HEX), transparent: true, opacity: 0.72,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false
+    });
+    /* 문짝 두 장 — 열리면 양옆으로 밀려난다 */
+    var doorGeo = new THREE.PlaneGeometry(BRIDGE_W / 2 - 0.06, 2.9);
+    var doorL = new THREE.Mesh(doorGeo, sealMat);
+    doorL.position.set(-(BRIDGE_W / 4), 1.55, 0);
+    doorL.rotation.y = Math.PI / 2;
+    var doorR = new THREE.Mesh(doorGeo, sealMat);
+    doorR.position.set(BRIDGE_W / 4, 1.55, 0);
+    doorR.rotation.y = Math.PI / 2;
+    gate.add(doorL); gate.add(doorR);
+    /* 자물쇠 마크 */
+    var lockSpr = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: SEAL_TEX, color: 0xFFFFFF, transparent: true, opacity: 0.95,
+      depthWrite: false, fog: false
+    }));
+    lockSpr.scale.setScalar(1.9);
+    lockSpr.position.set(0, 2.1, 0);
+    gate.add(lockSpr);
+    /* 문틀 — 양옆 기둥 + 윗보 */
+    var frameMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(SEAL_HEX), transparent: true, opacity: 0.9,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+    });
+    [-1, 1].forEach(function (sd) {
+      var post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 3.3, 0.22), frameMat);
+      post.position.set(sd * (BRIDGE_W / 2 + 0.1), 1.65, 0);
+      gate.add(post);
+    });
+    var beam = new THREE.Mesh(new THREE.BoxGeometry(BRIDGE_W + 0.44, 0.24, 0.24), frameMat);
+    beam.position.y = 3.3;
+    gate.add(beam);
+
+    /* 봉인 표찰 — 겹치지 않게 다리 위쪽에 작게 */
+    var tagEl = document.createElement('div');
+    tagEl.className = 'seal-tag';
+    tagEl.innerHTML = '<b>🔒 봉인</b><span></span>';
+    var tagObj = new THREE.CSS2DObject(tagEl);
+    tagObj.position.set(gp.x, gp.y + 4.6, gp.z);
+    skyRoot.add(tagObj);
+
+    /* ⑥ 흐르는 빛 입자 */
+    var pulse = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: GLOW, color: new THREE.Color(TH.goldHi), transparent: true, opacity: 0.9,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+    }));
+    pulse.scale.setScalar(3.0);
+    skyRoot.add(pulse);
+
+    var br = {
+      curve: curve, a: a.id, b: b.id, kind: kind || 'tier',
+      root: g, deck: deck, deckMat: deckMat, glowMat: glowMat, railMat: railMat, topMat: topMat,
+      pilMat: pilMat, midMat: midMat, pillars: pillars, gate: gate, doorL: doorL, doorR: doorR,
+      sealMat: sealMat, lockSpr: lockSpr, frameMat: frameMat, tagObj: tagObj, tagEl: tagEl,
+      pulse: pulse, openK: 0, dimK: 0, state: 'preview', span: span,
+      speed: 0.05 + Math.random() * 0.02, t: Math.random()
+    };
+    BRIDGES.push(br);
+    return br;
+  }
+
+  (function buildBridges() {
+    var seq = EXAM_TIER_LIST.map(function (t) { return t.id; }).concat(['adv']);
+    for (var i = 0; i < seq.length - 1; i++) buildBridge(CITY[seq[i]], CITY[seq[i + 1]], 'tier');
+    /* 마지막 — 심화 섬에서 2028 수능 신전으로 */
+    buildBridge(CITY.adv, { id: 'apex', px: HOLO.apex.x, py: HOLO.apex.y, pz: HOLO.apex.z, R: HOLO.apex.R }, 'apex');
+  })();
+
+  /* ── 다리 봉인 규칙 ────────────────────────────────────────────
+     · 학생을 고르지 않았으면 = 전체 흐름 프리뷰(문이 열린 듯 밝게, 다만 은은하게)
+     · 학생이 고르면 두 조건 중 하나로 열린다
+         ① 이미 그 학년을 지나온 학생(현재 학년 ≥ 앞 섬)
+         ② 앞 섬(이전 학년) 단원을 1개 이상 통과(1단계라도 완료)
+     · 둘 다 아니면 입구에 보랏빛 홀로그램 봉인 게이트(🔒)가 서고 다리는 꺼진다 */
+
 
   function unitPassed(st, u) {
     if (!st || !u) return false;
@@ -6792,6 +7035,31 @@ const GNS = (function () {
     var list = byTier[cid] || [], n = 0;
     for (var i = 0; i < list.length; i++) if (unitPassed(st, list[i])) n++;
     return n;
+  }
+  function bridgeStateOf(b) {
+    var st = currentStudent();
+    if (!st) return 'preview';
+    var ai = TIER[b.a] ? TIER[b.a].index : 0;
+    var gi = TIER[st.grade] ? TIER[st.grade].index : 0;
+    if (ai < gi) return 'open';
+    if (islandPassCount(b.a, st) > 0) return 'open';
+    return 'sealed';
+  }
+  function syncBridgeSeals() {
+    BRIDGES.forEach(function (b) {
+      b.state = bridgeStateOf(b);
+      if (b.tagEl) {
+        var bEl = b.tagEl.querySelector('b'), sEl = b.tagEl.querySelector('span');
+        if (bEl) bEl.textContent = '🔒 봉인';
+        if (sEl) sEl.textContent = (TIER[b.a] ? TIER[b.a].label : '앞 섬') + ' 단원 1개 통과하면 열림';
+      }
+    });
+  }
+  function bridgeTagVisible(b) {
+    if (b.state !== 'sealed') return false;
+    if (state.linkFocus) return false;
+    if (viewMode === 'region') return true;
+    return b.a === state.tier || b.b === state.tier;
   }
   /* 결승 아치는 정상 APEX 신전의 금빛 빛기둥이 대신한다 */
 
@@ -6986,7 +7254,6 @@ const GNS = (function () {
   }
 
   /* ================================================================
-     ⑧ 보기 모드 · 화면 갱신  /* ================================================================
      ⑧ 보기 모드 · 화면 갱신
      ================================================================ */
   var viewMode = 'region';
@@ -7029,8 +7296,14 @@ const GNS = (function () {
     scene.fog.near = viewMode === 'city' ? TH.fogNear * 0.30 : TH.fogNear;
     scene.fog.far = viewMode === 'city' ? TH.fogFar * 0.26 : TH.fogFar;
 
+    /* 3D 다리 — 리전에서는 전부, 학년 도시에서는 그 학년에 붙은 다리만 */
+    BRIDGES.forEach(function (b) {
+      var on = viewMode === 'region' || b.a === state.tier || b.b === state.tier;
+      b.root.visible = on;
+      b.pulse.visible = on && b.state !== 'sealed';
+      b.tagObj.visible = on && bridgeTagVisible(b);
+    });
     if (HOLO.stairs) HOLO.stairs.visible = viewMode === 'region';
-    if (EDGE_WEB) EDGE_WEB.group.visible = viewMode === 'region';
     HOLO.levels.forEach(function (lv) { if (lv.tagObj) lv.tagObj.visible = viewMode === 'region'; });
     if (APEX.group) APEX.group.visible = viewMode === 'region';
     document.body.classList.toggle('in-city', viewMode === 'city');
@@ -7038,7 +7311,7 @@ const GNS = (function () {
     if (vbNow) vbNow.textContent = city ? (city.tier.label + ' 도시') : '전체 하늘 리전';
     if (vbHint) vbHint.textContent = city
       ? (byTier[city.id].length + '단원 · 필수 선수 ' + city.gIn.length + ' · 다음 학년 연결 ' + city.gOut.length + ' · 타워를 누르면 먼 단원과 이어집니다')
-      : '초4층 → 수능 APEX 지그재그 하늘 도시 — 섬을 누르면 그 학년 도시로 · ↑/↓ 로 한 층씩';
+      : '초4층 → 수능 APEX 지그재그 하늘 도시 — 층 사이는 걷는 3D 다리, 섬을 누르면 그 학년 도시로 · ↑/↓ 로 한 층씩';
     if (vbRegion) vbRegion.classList.toggle('on', viewMode === 'region');
     syncFloorJump();
     syncBoard();
@@ -7204,6 +7477,7 @@ const GNS = (function () {
     var actC = CITY[state.tier];
     if (actC) actC.regLabelObj.visible = !state.selected && (viewMode === 'region' || actC.active);
     syncGates();
+    syncBridgeSeals();
     updateMarker();
 
     var vc = document.getElementById('vis-count');
@@ -7772,6 +8046,64 @@ const GNS = (function () {
       });
     });
 
+    /* ── 3D 네온 아치 — **바로 앞(직접 선수) ↔ 선택 ↔ 바로 뒤(직접 후속) 1-hop 만** ──
+       전체 체인(수십 개)을 선으로 잇지 않는다. 먼 조상·자손은 빛기둥·라벨로만 밝힌다. */
+    var hops1 = [];
+    (sel.prereqs || []).forEach(function (pid) { hops1.push({ id: pid, role: 'pre' }); });
+    (sel.postreqs || []).forEach(function (pid) { hops1.push({ id: pid, role: 'post' }); });
+    var arcSeen = {};
+    hops1.forEach(function (o) {
+      if (o.id === id || arcSeen[o.id]) return;
+      arcSeen[o.id] = 1;
+      var tu = byId[o.id];
+      if (!tu || !CITY[tu.city] || !roles[o.id]) return;   /* 체인 밖(깊이 제한)이면 건너뛴다 */
+      var nearS = focusUnitSpot(tu);
+      var A0 = o.role === 'pre' ? nearS : selSpot;
+      var B0 = o.role === 'pre' ? selSpot : nearS;
+      var A = new THREE.Vector3(A0.x, A0.top + 1.0, A0.z);
+      var B = new THREE.Vector3(B0.x, B0.top + 1.0, B0.z);
+      var d = A.distanceTo(B);
+      var mid = A.clone().add(B).multiplyScalar(0.5);
+      var out = new THREE.Vector3(mid.x, 0, mid.z);
+      if (out.lengthSq() < 1e-4) out.set(1, 0, 0);
+      out.normalize();
+      var ctrl = mid.clone().addScaledVector(out, d * 0.42);
+      ctrl.y = Math.max(A.y, B.y) + Math.max(4.2, d * 0.22);
+      var curve = new THREE.QuadraticBezierCurve3(A, ctrl, B);
+      var col = new THREE.Color(FOCUS_COLORS[o.role]);
+
+      var tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 56, 0.85, 10, false),
+        new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.95,
+          blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, fog: false }));
+      tube.renderOrder = 9;
+      FOCUS.root.add(tube);
+      var halo = new THREE.Mesh(new THREE.TubeGeometry(curve, 56, 2.4, 10, false),
+        new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.12,
+          blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, fog: false }));
+      halo.renderOrder = 9;
+      FOCUS.root.add(halo);
+
+      var tan = curve.getTangent(1).normalize();
+      var head = new THREE.Mesh(new THREE.ConeGeometry(1.15, 3.0, 12),
+        new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.95,
+          blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, fog: false }));
+      head.position.copy(B).addScaledVector(tan, -1.4);
+      head.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tan);
+      head.renderOrder = 10;
+      FOCUS.root.add(head);
+
+      var pulse = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: GLOW, color: col, transparent: true, opacity: 0.95,
+        blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, fog: false
+      }));
+      pulse.scale.setScalar(3.4);
+      pulse.renderOrder = 10;
+      FOCUS.root.add(pulse);
+
+      FOCUS.arcs.push({ id: o.id, role: o.role, curve: curve, tube: tube, halo: halo, head: head, pulse: pulse,
+                        t: Math.random(), speed: 0.15 + Math.random() * 0.06 });
+    });
+
     /* 플로팅 라벨 — 선택·직결은 역할 배지, 먼 체인은 작은 이름표(겹치면 숨김) */
     var mobLift = window.innerWidth <= 900 ? 4.5 : 0;
     var slot = { pre: 0, post: 0 };
@@ -8221,7 +8553,10 @@ const GNS = (function () {
     rimLight.intensity = TH.rimInt;
     sunSprite.material.color.setHex(TH.sunSpot);
     sunSprite.material.opacity = TH.sunOp;
-    THEME_MATS.forEach(function (o) { o.m.color.setHex(TH[o.key]).multiplyScalar(o.mul); });
+    THEME_MATS.forEach(function (o) {
+      o.m.color.setHex(TH[o.key]).multiplyScalar(o.mul);
+      if (o.mix) o.m.color.lerp(new THREE.Color(0x2FD8F0), o.mix);
+    });
     clouds.forEach(function (s) {
       s.material.color.setHex(TH.cloud);
       s.material.opacity = s.userData.base;
@@ -10823,6 +11158,49 @@ const GNS = (function () {
       if (s.position.x > ud.x0 + ud.range / 2) s.position.x = ud.x0 - ud.range / 2;
     }
 
+    /* 다리 위 빛 입자 + 봉인 게이트 열림/닫힘 */
+    for (var bi = 0; bi < BRIDGES.length; bi++) {
+      var b = BRIDGES[bi];
+      var bOn = b.root.visible;
+      var wantOpen = b.state === 'sealed' ? 0 : 1;
+      b.openK += (wantOpen - b.openK) * Math.min(1, dt * 4.5);
+      if (Math.abs(wantOpen - b.openK) < 0.004) b.openK = wantOpen;
+      b.dimK += ((b.state === 'preview' ? 1 : 0) - b.dimK) * Math.min(1, dt * 4.5);
+      var kk = b.openK, dk = b.dimK;
+      b.t = (b.t == null ? Math.random() : b.t) + dt * b.speed;
+      if (b.t > 1) b.t -= 1;
+      if (b.pulse.visible) {
+        b.pulse.position.copy(b.curve.getPoint(b.t));
+        b.pulse.position.y += 0.6;
+        b.pulse.material.opacity = (0.35 + 0.35 * Math.sin(now * 0.004 + bi)) * kk * (1 - 0.55 * dk);
+      }
+      /* 빛줄·난간 — 열린 다리만 밝게 켜진다 */
+      b.glowMat.opacity = 0.08 + 0.82 * kk * (1 - 0.55 * dk);
+      b.railMat.opacity = 0.03 + 0.22 * kk * (1 - 0.55 * dk);
+      b.topMat.opacity = 0.12 + 0.45 * kk * (1 - 0.45 * dk);
+      b.pilMat.opacity = 0.18 + 0.44 * kk * (1 - 0.5 * dk);
+      if (b.midMat) b.midMat.opacity = 0.10 + 0.34 * kk * (1 - 0.5 * dk);
+      b.pulse.material.color.setHex(kk > 0.5 ? TH.goldHi : SEAL_HEX);
+      /* 봉인 문 — 보랏빛 두 짝이 양옆으로 밀려나고 자물쇠가 꺼진다 */
+      b.sealMat.opacity = 0.74 * (1 - kk);
+      var slide = kk * (BRIDGE_W / 4 + 0.55);
+      b.doorL.position.x = -(BRIDGE_W / 4) - slide;
+      b.doorR.position.x = (BRIDGE_W / 4) + slide;
+      b.doorL.visible = b.doorR.visible = b.sealMat.opacity > 0.02;
+      b.lockSpr.material.opacity = Math.max(0, 1 - kk * 1.6) * 0.95;
+      b.lockSpr.visible = b.lockSpr.material.opacity > 0.03;
+      b.lockSpr.scale.setScalar(1.9 + 0.16 * Math.sin(now * 0.004 + bi));
+      var fc = _fc.setHex(SEAL_HEX).lerp(new THREE.Color(OPEN_HEX), kk);
+      if (b.frameMat && b.frameMat.color) b.frameMat.color.copy(fc);
+      b.frameMat.opacity = 0.35 + 0.55 * kk;
+      /* 봉인 표찰은 다리에 가까이 왔을 때만 — 멀리서는 보랏빛 문과 자물쇠로 충분하다 */
+      if (bOn) {
+        var gd = camera.position.distanceTo(b.gate.position);
+        var wantTag = bridgeTagVisible(b) && gd < 190;
+        if (b.tagObj.visible !== wantTag) b.tagObj.visible = wantTag;
+      }
+    }
+
     /* 연결 보기 — 빛기둥은 숨쉬듯, 바닥 링은 퍼지듯, 아치는 빛 입자가 흐른다 */
     if (FOCUS.root.visible) {
       for (var fi2 = 0; fi2 < FOCUS.items.length; fi2++) {
@@ -10838,6 +11216,17 @@ const GNS = (function () {
           rg.mesh.scale.set(fsc, fsc, 1);
           rg.mesh.material.opacity = rg.op * (1 - ft) * (1 - ft);
         }
+      }
+      /* 1-hop 네온 아치 — 빛 입자가 선수→선택→후속으로 흐른다 */
+      for (var ai2 = 0; ai2 < FOCUS.arcs.length; ai2++) {
+        var fa = FOCUS.arcs[ai2];
+        if (fa.pulse) {
+          fa.t += dt * fa.speed;
+          if (fa.t > 1) fa.t -= 1;
+          fa.pulse.position.copy(fa.curve.getPoint(fa.t));
+          fa.pulse.material.opacity = 0.45 + 0.45 * Math.sin(now * 0.005 + ai2 * 1.9);
+        }
+        if (fa.halo) fa.halo.material.opacity = 0.07 + 0.04 * Math.sin(now * 0.0025 + ai2);
       }
     }
 
@@ -11182,6 +11571,20 @@ const GNS = (function () {
     }
     return null;
   }
+  /* 건물 안에 들어가 버린 자리에서 바깥으로 밀어낸다 (다리에서 막 내려온 자리 정리용) */
+  function walkUnstick(c, x, z) {
+    var obs = (c && c.walkObs) || [];
+    for (var it = 0; it < 10; it++) {
+      var hit = walkHitAt(obs, x, z, WALK_PAD);
+      if (!hit) break;
+      var dx = x - hit.x, dz = z - hit.z, d = Math.sqrt(dx * dx + dz * dz);
+      if (d < 0.001) { dx = 1; dz = 0; d = 1; }
+      var need = hit.r + WALK_PAD + 0.06;
+      x = hit.x + dx / d * need;
+      z = hit.z + dz / d * need;
+    }
+    return { x: x, z: z };
+  }
   /* 직선 길이 어떤 건물도 스치지 않는지 — 원과 선분의 거리 */
   function walkPathClear(obs, x0, z0, x1, z1, pad) {
     var dx = x1 - x0, dz = z1 - z0, L2 = dx * dx + dz * dz;
@@ -11221,6 +11624,19 @@ const GNS = (function () {
     ch.tx = t.x; ch.tz = t.z;
     ch.v = Math.max(0.45, Math.min(2.8, t.d / (2.0 + Math.random() * 1.0)));
     return true;
+  }
+
+  /* 걸을 수 있는 다리 — 열린(preview/open) 다리만 건넌다 */
+  function walkOpenBridgeFrom(cid) {
+    var cands = [];
+    for (var i = 0; i < BRIDGES.length; i++) {
+      var b = BRIDGES[i];
+      if (b.state === 'sealed') continue;
+      if (!b.root.visible) continue;
+      if (b.a === cid) cands.push({ b: b, to: b.b, dir: 1 });
+      else if (b.b === cid) cands.push({ b: b, to: b.a, dir: -1 });
+    }
+    return cands.length ? cands[Math.floor(Math.random() * cands.length)] : null;
   }
 
   function walkClear() {
@@ -11307,7 +11723,7 @@ const GNS = (function () {
         ph: Math.random() * 6.28, fph: Math.random() * 4,
         face: 1, aspect: 1, h: WALK.HERO_H, label: null, sprite: null,
         name: '', sub: '', color: '#7FE6FF', isStudent: false, frameset: null,
-        stuck: 0, lastX: sx, lastZ: sz
+        stuck: 0, lastX: sx, lastZ: sz, bridge: null, bt: 0, bdir: 1, crossCool: 4 + Math.random() * 8
       };
       walkSetTarget(ch, c);
       var spr = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -11425,20 +11841,64 @@ const GNS = (function () {
       spr.visible = !!vis && (spr.material.opacity > 0.01 || !dim);
 
       var speed = 0;
-      /* ── 섬 위 자유 보행 — 건물(타워·빌딩 숲)을 절대 통과하지 않는다 ── */
       var cur = CITY[ch.island];
       if (!cur) { spr.visible = false; continue; }
       var obs = walkObstacles(ch.island);
-      if (ch.pause > 0) {
+
+      if (ch.mode === 'bridge' && ch.bridge) {
+        /* ── 넓적한 3D 다리 위 — 데크 중심선을 따라 걸어 옆 섬으로 건넌다 ── */
+        var bb = ch.bridge;
+        if (ch.pause > 0) {
+          ch.pause -= dt;
+        } else {
+          var len = Math.max(6, bb.span);
+          ch.bt += ch.bdir * (ch.v * dt / len);
+          speed = ch.v;
+        }
+        if (ch.bt >= 1 || ch.bt <= 0) {
+          var arrived = ch.bdir > 0 ? bb.b : bb.a;
+          var endP = bb.curve.getPoint(ch.bdir > 0 ? 1 : 0);
+          ch.island = CITY[arrived] ? arrived : bb.a;
+          ch.mode = 'roam'; ch.bridge = null;
+          ch.crossCool = 55 + Math.random() * 40;
+          ch.pause = 0.8 + Math.random() * 2.2;
+          var nc = CITY[ch.island];
+          if (nc) {
+            var land = walkUnstick(nc, endP.x - nc.px, endP.z - nc.pz);
+            ch.x = land.x; ch.z = land.z;
+            var rl = Math.sqrt(ch.x * ch.x + ch.z * ch.z), lim0 = nc.R * 0.9;
+            if (rl > lim0) { ch.x *= lim0 / rl; ch.z *= lim0 / rl; }
+            if (walkHitAt(walkObstacles(ch.island), ch.x, ch.z, WALK_PAD)) {
+              var fs2 = walkFreeSpot(nc, ch.x, ch.z, 0.5, 4.0);
+              if (fs2) { ch.x = fs2.x; ch.z = fs2.z; }
+            }
+            walkSetTarget(ch, nc);
+          }
+        } else {
+          var bp = bb.curve.getPoint(ch.bt);
+          spr.position.set(bp.x, bp.y + 0.30, bp.z);
+        }
+      } else if (ch.pause > 0) {
         ch.pause -= dt;
       } else {
         var dx = ch.tx - ch.x, dz = ch.tz - ch.z;
         var dd = Math.sqrt(dx * dx + dz * dz);
+        if (ch.crossCool > 0) ch.crossCool -= dt;
         if (dd < 0.30) {
-          /* 도착 — 4~8초 여유 있게 제자리에 서 있다가 다음 목표로 천천히 */
+          /* 도착 — 4~8초 여유 있게 제자리에 서 있다가 다음 목표로 천천히.
+             이따금 열린 다리를 만나면 그 다리를 걸어 옆 섬으로 넘어간다. */
           WALK.arrivals = (WALK.arrivals || 0) + 1;
-          ch.pause = 4 + Math.random() * 4;
-          walkSetTarget(ch, cur);
+          var cross = (ch.crossCool <= 0 && state.tier === 'all' && Math.random() < 0.40) ? walkOpenBridgeFrom(ch.island) : null;
+          if (cross) {
+            ch.mode = 'bridge'; ch.bridge = cross.b; ch.bdir = cross.dir;
+            ch.bt = cross.dir > 0 ? 0.02 : 0.98;
+            ch.pause = 0;
+            ch.stuck = 0;
+            WALK.crossings = (WALK.crossings || 0) + 1;
+          } else {
+            ch.pause = 4 + Math.random() * 4;
+            walkSetTarget(ch, cur);
+          }
         } else {
           var mx = dx / dd, mz = dz / dd;
           var step = Math.min(dd, ch.v * dt);
@@ -11511,7 +11971,8 @@ const GNS = (function () {
     var owned = wal ? Object.keys(wal.owned || {}).sort().join('.') : '';
     var pet = (wal && wal.pet) ? (wal.pet.species + '|' + wal.pet.lv + '|' + wal.pet.name) : '';
     var cos = (wal && wal.cosmetics) ? JSON.stringify(wal.cosmetics) : '';
-    return [walkIslandId(), sid, st ? JSON.stringify(st.avatar || null) : '', owned, pet, cos, viewMode].join('~');
+    var gates = BRIDGES.map(function (b) { return b.state.charAt(0); }).join('');
+    return [walkIslandId(), sid, st ? JSON.stringify(st.avatar || null) : '', owned, pet, cos, gates, viewMode].join('~');
   }
 
   /* 0.4초에 한 번 — 학생·지갑·층이 바뀌면 산책 멤버를 다시 세운다 */
@@ -11601,7 +12062,7 @@ const GNS = (function () {
         heights: { hero: WALK.HERO_H, pet: WALK.PET_H, student: WALK.STU_H, ratio: WALK.STU_H / WALK.HERO_H },
         student: st ? { id: st.id, name: st.name, avatar: normAvatarOf(st.avatar) } : null,
         hint: WALK.hint || '',
-        arrivals: WALK.arrivals || 0, blocked: WALK.blocked || 0,
+        arrivals: WALK.arrivals || 0, blocked: WALK.blocked || 0, crossings: WALK.crossings || 0,
         freeRoam: true,
         frames: Object.keys(WALK.frames),
         chars: WALK.chars.map(function (ch) {
@@ -11623,7 +12084,8 @@ const GNS = (function () {
       dt = dt || 0.05;
       var n = Math.max(1, Math.min(20000, Math.round((sec || 10) / dt)));
       for (var i = 0; i < n; i++) walkTick(dt);
-      return { arrivals: WALK.arrivals || 0, blocked: WALK.blocked || 0, chars: WALK.chars.map(function (c) { return { n: c.name, m: c.mode, isl: c.island }; }) };
+      return { arrivals: WALK.arrivals || 0, blocked: WALK.blocked || 0, crossings: WALK.crossings || 0,
+               chars: WALK.chars.map(function (c) { return { n: c.name, m: c.mode, isl: c.island }; }) };
     },
     invalidate: function () { walkInvalidate(); },
     /* 걷기 프레임 스프라이트 훅 — 시트를 넣으면 걷는 동안 그 프레임을 재생한다 */
@@ -11702,8 +12164,20 @@ const GNS = (function () {
     board: BOARD, layout: LAY, bands: [], cities: CITY, region: SKY, cityIds: CITY_IDS,
     view: function () { return { mode: viewMode, city: state.tier }; },
     gates: function (tid) { var c = CITY[tid]; return c ? c.gates.map(function (g) { return { id: g.id, side: g.side, n: g.n }; }) : []; },
-    /* 🚶 산책 검증용 — 다리 0개 · 건물 침범 0건 확인 */
-    bridges: function () { return []; },
+    /* 🌉 다리를 가까이에서 보는 QA 카메라 */
+    bridgeView: function (i, dist) {
+      var bb = BRIDGES[i]; if (!bb) return null;
+      var pt = bb.curve.getPoint(0.5);
+      flyTo(new THREE.Vector3(pt.x, pt.y + 2.2, pt.z), 0.95, 0.20, dist || 24, 900);
+      return { a: bb.a, b: bb.b, state: bb.state, span: Math.round(bb.span) };
+    },
+    /* 🌉 다리·봉인 게이트 검증용 */
+    bridges: function () {
+      return BRIDGES.map(function (b) {
+        return { a: b.a, b: b.b, kind: b.kind, state: b.state, openK: +b.openK.toFixed(2),
+                 span: Math.round(b.span), visible: !!b.root.visible };
+      });
+    },
     walk: {
       obstacles: function (cid) { var c = CITY[cid || state.tier]; return c ? (c.walkObs || []).length : 0; },
       /* 검증 — 지금 모든 캐릭터가 건물 안으로 들어가 있는지 */
@@ -11737,7 +12211,8 @@ const GNS = (function () {
     frameStairs: frameStairs, frameAll: frameAll, frameTierBand: frameTierBand,
     floorStep: stepFloor, floorJump: jumpToLevel,
     floorBox: function (id) { var t = FLOOR_TARGETS[id]; return t ? bandBox(t.ids) : null; },
-    edgeWeb: function () { return { on: !!(EDGE_WEB && EDGE_WEB.group.visible), edges: edges.length }; },
+    /* 🕸 거미줄 연결선은 걷어 냈다 — 항상 0개 (검증용) */
+    edgeWeb: function () { return { removed: true, on: false, count: 0, edges: edges.length }; },
     skyLayout: function () { return { gap: HOLO.floorGap, apexY: HOLO.apexY, radius: R_OF, pos: POS_OF, floors: HOLO.floorIds }; },
     progress: setProgress, links: setLinks, journey: journeyStats,
     unitJourney: unitJourney, home: frameAll, story: startStory, stepBy: stepBy,
