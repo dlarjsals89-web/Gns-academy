@@ -622,7 +622,7 @@ main{flex:1 1 auto;width:100%;max-width:1180px;margin:0 auto;padding:16px 16px 4
 
 <div id="toast" role="status" aria-live="polite"></div>
 
-<script src="gns-wallet.js"></script>
+<script src="gns-wallet.js?v=5"></script>
 <script>
 (function () {
   'use strict';
@@ -752,12 +752,12 @@ main{flex:1 1 auto;width:100%;max-width:1180px;margin:0 auto;padding:16px 16px 4
     var r = walletRecord(sid);
     return r ? Math.max(0, n(r.coins, 0)) : 0;
   }
-  function writeCoins(sid, coins, extra) {
+  function writeCoins(sid, coins, extra, why) {
     if (!WL || !WL.writeOf) return false;
     var cur = walletRecord(sid) || (WL.defaultState ? WL.defaultState() : {});
     var next = Object.assign({}, cur, { coins: Math.max(0, Math.round(coins)) });
     if (extra) Object.assign(next, extra);
-    try { WL.writeOf(sid, next); return true; } catch (e) { return false; }
+    try { WL.writeOf(sid, next, why || '코인 상점'); return true; } catch (e) { return false; }
   }
 
   /* ---------------------------------------------------------- 토스트 */
@@ -828,7 +828,14 @@ main{flex:1 1 auto;width:100%;max-width:1180px;margin:0 auto;padding:16px 16px 4
         toast('👤 ' + (activeStudent() ? activeStudent().name : '학생') + ' 지갑으로 바꿨어요');
       }
     };
-    if (WL.admin && WL.admin.cfg && WL.admin.cfg().lockSwitch && !WL.admin.isAdmin()) {
+    if (WL.admin && WL.admin.isAdmin && WL.admin.isAdmin()) { go(); return; }
+    /* 학생 비밀번호(4자리)가 있으면 그것으로, 없으면 부스 잠금(원장 PIN)으로 확인 */
+    if (WL.admin && WL.admin.studentPin && WL.admin.studentPin(id)) {
+      paintStudents();
+      WL.admin.gateStudent(id, go, { sub: '이 학생의 코인·교환권을 열려면 학생이 정한 4자리 비밀번호가 필요합니다.' });
+      return;
+    }
+    if (WL.admin && WL.admin.cfg && WL.admin.cfg().lockSwitch && !(WL.admin.isAdmin && WL.admin.isAdmin())) {
       paintStudents();
       WL.admin.require({ sub: '학생을 바꾸려면 원장님 PIN이 필요합니다.' }, go);
       return;
@@ -1257,7 +1264,7 @@ main{flex:1 1 auto;width:100%;max-width:1180px;margin:0 auto;padding:16px 16px 4
     var sid = String(st.id);
     var coins = coinsOf(sid);           /* 확인 창을 연 뒤 바뀌었을 수 있으니 다시 확인 */
     if (coins < it.price) return toast('코인이 모자랍니다 · 잔액 ' + fmt(coins), true);
-    if (!writeCoins(sid, coins - it.price, { lastShopCoin: { item: it.name, price: it.price, at: Date.now() } })) {
+    if (!writeCoins(sid, coins - it.price, { lastShopCoin: { item: it.name, price: it.price, at: Date.now() } }, '교환 · ' + it.name)) {
       return toast('코인을 차감하지 못했습니다 · 잠시 뒤 다시 시도해 주세요', true);
     }
     var o = {
@@ -1375,9 +1382,31 @@ main{flex:1 1 auto;width:100%;max-width:1180px;margin:0 auto;padding:16px 16px 4
       '</div>';
   }
 
+  /* 🪙 코인 감사 로그 — 지갑에 남은 최근 20건 (수동 조정·환불·적립) */
+  function coinLogBlock(n) {
+    var w = WL || window.GNS_WALLET;
+    if (!w || !w.coinLogs) return '';
+    var list = [];
+    try { list = w.coinLogs(null, n || 20); } catch (e) { list = []; }
+    if (!list.length) return '<p class="adm-note">🪙 코인 감사 로그가 아직 없습니다. 조정·환불·적립이 생기면 여기에 남습니다.</p>';
+    return '<p class="adm-note">🪙 <b>코인 감사 로그</b> — 최근 ' + list.length + '건 · 누가 얼마를 바꿨는지 남습니다.</p>' +
+      '<div style="max-height:220px;overflow:auto;border:1px solid rgba(255,255,255,.1);border-radius:10px">' +
+      '<table class="log-tb" style="width:100%;border-collapse:collapse;font-size:10.5px">' +
+      '<thead><tr><th style="text-align:left;padding:6px 8px;color:#9FB4C7">학생</th><th style="text-align:right;padding:6px 8px;color:#9FB4C7">변화</th>' +
+      '<th style="text-align:right;padding:6px 8px;color:#9FB4C7">전 → 후</th><th style="text-align:left;padding:6px 8px;color:#9FB4C7">이유</th>' +
+      '<th style="text-align:right;padding:6px 8px;color:#9FB4C7">시각</th></tr></thead><tbody>' +
+      list.map(function (x) {
+        return '<tr><td style="padding:5px 8px;color:#EAF0F8;font-weight:700">' + esc(x.name || x.sid || '') + '</td>' +
+          '<td style="padding:5px 8px;text-align:right;font-weight:900;color:' + ((x.d || 0) < 0 ? '#FF9A85' : '#7AFFCC') + '">' +
+          ((x.d || 0) > 0 ? '+' : '') + fmt(x.d || 0) + '</td>' +
+          '<td style="padding:5px 8px;text-align:right;color:#B9C7D7">' + fmt(x.before || 0) + ' → ' + fmt(x.after || 0) + '</td>' +
+          '<td style="padding:5px 8px;color:#B9C7D7">' + esc(x.why || '') + '</td>' +
+          '<td style="padding:5px 8px;text-align:right;color:#8FA5B8">' + whenText(new Date(x.at || Date.now()).toISOString()) + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }
   function paintAdminLog(box) {
     var list = STORE.orders.slice().sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); });
-    if (!list.length) { box.innerHTML = '<div class="empty">아직 교환 내역이 없습니다.</div>'; return; }
+    if (!list.length) { box.innerHTML = '<div class="empty">아직 교환 내역이 없습니다.</div>' + coinLogBlock(20); return; }
     box.innerHTML = '<p class="adm-note">최근 교환 ' + list.length + '건입니다. 대기 ' +
       list.filter(function (o) { return o.status === 'pending'; }).length + '건 · 완료 ' +
       list.filter(function (o) { return o.status === 'done'; }).length + '건 · 취소 ' +
@@ -1391,7 +1420,7 @@ main{flex:1 1 auto;width:100%;max-width:1180px;margin:0 auto;padding:16px 16px 4
           '<span class="who2">' + esc(o.sname || '학생') + '</span>' +
           '<span class="who2">' + whenText(o.at) + '</span>' + stc +
           '</div>';
-      }).join('');
+      }).join('') + coinLogBlock(20);
   }
 
   /* 관리 버튼 처리 — 한 번만 위임 등록 */
@@ -1448,7 +1477,7 @@ main{flex:1 1 auto;width:100%;max-width:1180px;margin:0 auto;padding:16px 16px 4
     var o = findOrder(id);
     if (!o || o.status !== 'pending') return;
     var cur = coinsOf(o.sid);
-    writeCoins(o.sid, cur + o.price, { lastShopCoin: { item: '환불 · ' + o.name, price: -o.price, at: Date.now() } });
+    writeCoins(o.sid, cur + o.price, { lastShopCoin: { item: '환불 · ' + o.name, price: -o.price, at: Date.now() } }, '환불 · ' + o.name);
     o.status = 'cancel'; o.statusAt = nowIso(); o.by = '원장님'; o.note = 'refund';
     saveStore(true); paintAll(); paintAdmin();
     toast('↩️ 취소·환불 완료 · ' + fmt(o.price) + ' 코인을 돌려줬습니다');
@@ -1509,10 +1538,16 @@ main{flex:1 1 auto;width:100%;max-width:1180px;margin:0 auto;padding:16px 16px 4
     el.className = 'cloud' + (cls ? ' ' + cls : '');
   }
   function cloudDoc() { return { v: 1, app: 'GNS 코인 상점', items: STORE.items, orders: STORE.orders, updated: nowIso() }; }
+  function fnv1a(str) {
+    var t = String(str == null ? '' : str), h = 0x811c9dc5;
+    for (var i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return h >>> 0;
+  }
+  /* 전체 문자열 해시 — 가운데 상품 가격·주문 상태만 바뀌어도 지문이 달라진다 */
   function cloudSig() {
     var s = '';
     try { s = JSON.stringify({ i: STORE.items, o: STORE.orders }); } catch (e) { s = ''; }
-    return s.length + '|' + s.slice(0, 48) + '|' + s.slice(-48);
+    return s.length + '|' + fnv1a(s).toString(16);
   }
   function cloudHeaders(key, extra) {
     return Object.assign({ apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, extra || {});

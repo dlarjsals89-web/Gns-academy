@@ -660,6 +660,25 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
 .u-x{margin-left:auto;width:30px;height:30px;flex:0 0 auto;border-radius:8px;border:1px solid rgba(72,196,224,.22);background:rgba(10,24,40,.8);cursor:pointer;font-size:12px;color:#BFEAF5}
 .u-body{flex:1 1 auto;min-height:0;overflow:auto;padding:14px 16px 22px;display:flex;flex-direction:column;gap:11px}
 .ublk{border:1px solid rgba(72,196,224,.16);border-radius:10px;padding:11px 12px;background:linear-gradient(170deg,rgba(14,30,50,.72),rgba(8,18,32,.72))}
+/* 📊 40명 현황판 */
+.board-sheet{max-width:min(920px,96vw);max-height:92vh}
+.board-sum{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 9px;font-size:11px;font-weight:700;color:#9FC2D4}
+.board-sum span{padding:4px 10px;border-radius:999px;background:rgba(72,196,224,.09);border:1px solid rgba(72,196,224,.22)}
+.board-sum b{color:#EAF7FF;font-weight:900}
+.board-wrap{max-height:46vh;overflow:auto;border:1px solid rgba(72,196,224,.14);border-radius:10px;-webkit-overflow-scrolling:touch}
+.board-tb{width:100%;border-collapse:collapse;font-size:11.5px}
+.board-tb th{position:sticky;top:0;background:#0E1E30;color:#9FC2D4;font-size:10.5px;font-weight:900;text-align:left;padding:7px 8px;border-bottom:1px solid rgba(72,196,224,.22);white-space:nowrap}
+.board-tb td{padding:6px 8px;border-bottom:1px solid rgba(72,196,224,.1);color:#DCEBF5;font-weight:600;vertical-align:middle}
+.board-tb td small{color:#8FB0C2;font-weight:600;font-size:10px}
+.board-tb tr:hover td{background:rgba(72,196,224,.05)}
+.board-tb .bd-pct{color:#7AFFCC;font-weight:900}
+.board-tb .bd-coin{color:#FFD166;font-weight:900;white-space:nowrap}
+.board-tb .bd-wait{display:inline-block;padding:1px 7px;border-radius:999px;background:rgba(255,166,64,.16);border:1px solid rgba(255,166,64,.5);color:#FFB45A;font-weight:900;font-size:10.5px}
+.pow.hot{background:rgba(255,166,64,.18);border-color:rgba(255,166,64,.55);color:#FFC36B}
+/* 전역 오류 배너 */
+#errBanner{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:99000;display:flex;gap:8px;align-items:center;padding:9px 13px;border-radius:12px;background:#3A1218;border:1px solid #B4573F;color:#FFD9D1;font:800 12.5px/1.4 system-ui,-apple-system,"Noto Sans KR",sans-serif;box-shadow:0 12px 30px rgba(0,0,0,.4);max-width:92vw}
+#errBanner[hidden]{display:none!important}
+#errBanner button{appearance:none;border:1px solid #B4573F;background:transparent;color:#FFD9D1;font:inherit;font-size:11.5px;padding:5px 9px;border-radius:8px;cursor:pointer}
 .ublk h3{margin:0 0 8px;font-family:var(--mono);font-size:9px;font-weight:800;letter-spacing:.18em;color:#7FE6F2;text-transform:uppercase}
 .lvline{display:flex;flex-direction:column;gap:6px}
 .lvrow{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:#93B2C6}
@@ -1422,6 +1441,34 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
 </style>
 </head>
 <body data-skin="default">
+<div id="errBanner" role="alert" hidden>
+  <span>⚠️ 일시적 오류가 발생했습니다</span>
+  <button type="button" onclick="location.reload()">새로고침</button>
+  <button type="button" onclick="this.parentNode.hidden=true">닫기</button>
+</div>
+<script>
+(function () {
+  var n = 0;
+  function banner() {
+    var el = document.getElementById('errBanner');
+    if (!el) return;
+    el.hidden = false;
+    if (++n > 5) el.hidden = true;
+  }
+  function skip(t) {
+    t = String(t || '').toLowerCase();
+    return t.indexOf('resizeobserver') >= 0 || t.indexOf('failed to fetch') >= 0 || t.indexOf('networkerror') >= 0 ||
+           t.indexOf('indexeddb') >= 0 || t.indexOf('aborterror') >= 0 || t.indexOf('quota') >= 0;
+  }
+  window.addEventListener('error', function (e) {
+    if (e && e.message && !skip(e.message)) banner();
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    var r = e && e.reason;
+    if (!skip((r && (r.message || r)) || '')) banner();
+  });
+})();
+</script>
 <div id="app">
 
   <header id="topbar">
@@ -1636,6 +1683,18 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
   </div>
 </div>
 
+<!-- ================= 📊 40명 전체 현황판 · 미확정 검토함 (원장님) ================= -->
+<div class="modal" id="boardModal" aria-hidden="true">
+  <div class="veil" data-close="board"></div>
+  <div class="sheet board-sheet" role="dialog" aria-modal="true" aria-labelledby="boardTitle">
+    <div class="sh-head">
+      <h2 id="boardTitle">📊 40명 전체 현황판 <span class="sh-cap">DIRECTOR</span></h2>
+      <button class="sh-x" type="button" data-close="board" aria-label="닫기">✕</button>
+    </div>
+    <div class="sh-body" id="boardBody"></div>
+  </div>
+</div>
+
 <!-- ================= 홀로그램 단계 전환 ================= -->
 <div id="trans" aria-hidden="true">
   <div class="hexburst"></div>
@@ -1705,7 +1764,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
   <button class="be-x" id="backExamX" type="button" aria-label="닫기">✕</button>
 </div>
 
-<script src="gns-wallet.js?v=4"></script>
+<script src="gns-wallet.js?v=5"></script>
 <script>
 /* ===== QA — 런타임 오류 수집 (window.__world.errors()) · 화면에는 아무 영향 없음 ===== */
 (function () {
@@ -1777,11 +1836,12 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
   var COMBAT_KEY = 'gns-world-combat-v1';
   var DAY_MS = 864e5;
 
-  /* 🔐 원장 잠금 — gns-wallet.js 가 내주는 PIN·인증 (없으면 예전처럼 동작) */
+  /* 🔐 원장 잠금 — gns-wallet.js 가 내주는 PIN·인증
+     · 잠금 스크립트를 못 읽었으면 **잠긴 것으로 본다 (fail-closed)** */
   var LOCK = window.GNS_LOCK || null;
-  function lockCfg() { return LOCK ? LOCK.cfg() : { keep: false, lockSwitch: false, confirmPin: false }; }
+  function lockCfg() { return LOCK ? LOCK.cfg() : { keep: false, lockSwitch: true, confirmPin: true }; }
   function adminOk(reason, fn) {
-    if (!LOCK) { try { fn(); } catch (e) { } return true; }
+    if (!LOCK) { toast('🔐 원장님 잠금 모듈을 읽지 못했습니다 — 화면을 새로고침해 주세요'); return false; }
     return LOCK.require({ sub: reason }, fn);
   }
 
@@ -1992,16 +2052,20 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
 
   /* 이 화면이 쌓은 코인(학생별) */
   function towerCoinsOf(st) { return st ? balanceOf(st) : 0; }
-  /* gns_shared_v1 지갑 — 게임이 번/쓴 코인을 지우지 않고 진도표 몫의 차이만 더한다 */
+  /* gns_shared_v1 지갑 — 게임이 번/쓴 코인을 지우지 않고 진도표 몫의 차이만 더한다.
+     기준(towerBase)이 없을 때 Math.max 로 되살리던 버그를 없앴다 — 쓴 코인이 다시 살아나던 원인.
+     이제 지갑 기록(transaction)이 기준이고, 기록이 없는 첫 학생만 진도 계산값을 쓴다. */
   function mergeWallet(st) {
     var prev = walletState();
     var pc = (typeof prev.coins === 'number' && isFinite(prev.coins)) ? prev.coins : 0;
     if (!st) return Math.max(0, Math.round(pc));
     var mine = towerCoinsOf(st), tb = prev.towerBase;
-    if (tb && tb.studentId === st.id && typeof tb.coins === 'number') {
+    if (tb && String(tb.studentId) === String(st.id) && typeof tb.coins === 'number') {
       return Math.max(0, Math.round(pc + (mine - tb.coins)));
     }
-    return Math.max(Math.round(mine), Math.round(pc));
+    /* 기준이 아직 없는 경우: 지갑에 돈이 있고 쓴 내역(지출·거래)이 있으면 지갑을 믿는다 */
+    if (pc > 0 || (prev.spent && prev.spent > 0) || prev.lastShopCoin) return Math.max(0, Math.round(pc));
+    return Math.max(0, Math.round(mine));
   }
   function hudCoins() { return mergeWallet(currentStudent()); }
 
@@ -2034,6 +2098,16 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
 
   /* ---------- 🎁 GNS 코인 상점 런처 · 최근 교환 내역 ---------- */
   var SHOP_KEY = 'gns-shop-v1';
+  /* 모든 학생의 지급 대기 교환권 (상단 상시 뱃지·현황판용) */
+  function allPendingOrders() {
+    var d = readJSON(SHOP_KEY);
+    if (!d || !Array.isArray(d.orders)) return [];
+    return d.orders.filter(function (o) { return o && o.status === 'pending'; });
+  }
+  function allOrders() {
+    var d = readJSON(SHOP_KEY);
+    return (d && Array.isArray(d.orders)) ? d.orders : [];
+  }
   function shopOrdersOf(st) {
     if (!st || !st.id) return [];
     var d = readJSON(SHOP_KEY);
@@ -2217,19 +2291,31 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     amount = Math.round(amount);
     if (!st || amount <= 0) return false;
     if (balanceOf(st) < amount) { toast('🪙 코인이 모자랍니다 (필요 ' + fmt(amount) + ')'); return false; }
+    var before = balanceOf(st);
     var c = combatOf(st, true);
     c.coinSpent += amount;
     addLog(st, 'spend', memo + ' · -' + fmt(amount) + '코인');
     persistStudent();
+    coinLog(st, before, before - amount, memo || '쓰기');
     return true;
   }
   function gainCoins(st, amount, memo) {
     amount = Math.round(amount);
     if (!st || amount <= 0) return;
+    var before = balanceOf(st);
     var c = combatOf(st, true);
     c.coinGained += amount;
     addLog(st, 'gain', memo + ' · +' + fmt(amount) + '코인');
     persistStudent();
+    coinLog(st, before, before + amount, memo || '받기');
+  }
+  /* 🪙 코인 감사 로그 — gns-wallet 의 기록(최근 20건 열람)에 남긴다 */
+  function coinLog(st, before, after, why) {
+    if (!st || before === after) return;
+    try {
+      var w = WL || window.GNS_WALLET;
+      if (w && w.logCoin) w.logCoin(String(st.id), Math.round(before), Math.round(after), '진도표 · ' + String(why || ''));
+    } catch (e) { }
   }
 
   /* ================================================================
@@ -4241,7 +4327,15 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     var bal = document.getElementById('coinBal');
     if (bal) bal.textContent = fmt(hudCoins());
     var tw = document.getElementById('topWait');
-    if (tw) tw.textContent = shopOrdersOf(st).filter(function (o) { return o.status === 'pending'; }).length;
+    if (tw) {
+      /* 상시 뱃지 — 지금 학생뿐 아니라 **모든 학생의 지급 대기**를 보여 준다 (원장님이 바로 알아채게) */
+      var all = allPendingOrders().length;
+      var mine = shopOrdersOf(st).filter(function (o) { return o.status === 'pending'; }).length;
+      tw.textContent = all;
+      tw.title = '전체 학생 지급 대기 ' + all + '건 · 이 학생 ' + mine + '건';
+      var host = tw.parentNode;
+      if (host) host.classList.toggle('hot', all > 0);
+    }
     var lv = document.getElementById('lvNum');
     if (lv) lv.textContent = st ? levelOf(st) : 1;
     [1, 2, 3].forEach(function (n) {
@@ -4660,8 +4754,14 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
       return;
     }
     box.innerHTML = '<div id="admMgr" class="gsm"></div>' +
-      '<div class="btnrow" style="margin-top:9px"><button class="btn ghost grow" type="button" id="admLockBtn">🔒 원장 모드 잠그기</button>' +
-      '<a class="btn gold grow" href="exam-zone.html" style="text-align:center">⚙ 원장님 설정</a></div>';
+      '<div class="btnrow" style="margin-top:9px">' +
+      '<button class="btn ghost grow" type="button" id="admBoardBtn">📊 40명 현황판</button>' +
+      '<button class="btn ghost grow" type="button" id="admLockBtn">🔒 원장 모드 잠그기</button>' +
+      '</div><div class="btnrow" style="margin-top:7px">' +
+      '<a class="btn gold grow" href="report.html" style="text-align:center">📊 성적표·성적 관리</a>' +
+      '<a class="btn ghost grow" href="exam-zone.html" style="text-align:center">⚙ 원장님 설정</a>' +
+      '</div>' +
+      '<div id="admPc" style="margin-top:10px"></div>';
     LOCK.manager(box.querySelector('#admMgr'), {
       toast: toast,
       onChange: function () {
@@ -4678,6 +4778,118 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
       paintAll();
       toast('🔒 원장 모드를 잠갔습니다 · 학생 모드');
     });
+    var bb = box.querySelector('#admBoardBtn');
+    if (bb) bb.addEventListener('click', openBoard);
+    var pc = box.querySelector('#admPc');
+    if (pc && window.GNS_PC) { try { window.GNS_PC.mount(pc, { toast: toast }); } catch (e) { } }
+  }
+
+  /* ================================================================
+     📊 40명 전체 현황판 · 미확정 검토함 — 원장님이 한 화면에서 본다
+       이름 · 학년 · 진도% · 코인 · 최근 점수 · 지급 대기 + (아래) 미확정 검토
+     ================================================================ */
+  var LIVE_EXAMS = [];
+  function boardRows() {
+    var rows = [];
+    var exDoc = readJSON(EXAM_KEY) || {};
+    LIVE_EXAMS = Array.isArray(exDoc.records) ? exDoc.records.filter(function (r) { return r && !r.demo; }) : [];
+    (stuRaw.students || []).forEach(function (s) {
+      if (!s || !s.id) return;
+      var t = templeStats(s);
+      var bestAt = 0, recent = null;
+      /* 최근 점수 — 학생 기록(s.exams)과 시험장 기록(gns-exams-v1)을 함께 본다 */
+      var all = (s.exams || []).slice();
+      LIVE_EXAMS.forEach(function (r) { if (String(r.studentId) === String(s.id)) all.push(r); });
+      all.forEach(function (e) {
+        if ((+e.at || 0) > bestAt) { bestAt = +e.at || 0; recent = e; }
+      });
+      var wallet = WL && WL.stateOf ? WL.stateOf(s.id) : null;
+      var coins = wallet ? Math.max(0, Math.round(+wallet.coins || 0)) : 0;
+      var pend = allOrders().filter(function (o) { return String(o.sid) === String(s.id) && o.status === 'pending'; }).length;
+      rows.push({
+        id: String(s.id), name: s.name || '이름 없음', grade: GRADE_LABEL[s.grade] || s.grade || '',
+        pct: t.tot ? Math.round(t.full / t.tot * 100) : 0, coins: coins,
+        recent: recent ? (Math.round(+recent.score || 0) + '점') : '—',
+        recentUnit: recent ? (UNIT_BY_ID[recent.unit] ? UNIT_BY_ID[recent.unit].n : recent.unit) : '',
+        recentAt: recent ? (recent.at || 0) : 0,
+        pending: pend
+      });
+    });
+    rows.sort(function (a, b) { return String(a.grade).localeCompare(String(b.grade)) || String(a.name).localeCompare(String(b.name)); });
+    return rows;
+  }
+  /* 시험장에 사진만 올리고 확정하지 않은 건 (gns-exam-zone-v2) */
+  function pendingExams() {
+    var out = [];
+    var z = readJSON('gns-exam-zone-v2');
+    if (!z || typeof z !== 'object') return out;
+    Object.keys(z).forEach(function (key) {
+      var e = z[key];
+      if (!e || e.confirmed) return;
+      if (!(e.hasPhoto || e.hasPhoto2 || e.photo || e.photo2)) return;
+      var parts = String(key).split('|');
+      var sid = parts[0], unit = e.unit || parts[1] || '';
+      var st = findStudent(sid);
+      out.push({
+        sid: sid, name: st ? st.name : (sid === 'none' ? '학생 미선택' : sid),
+        unit: (UNIT_BY_ID[unit] ? UNIT_BY_ID[unit].n : unit),
+        at: +e.shotAt || +e.at || 0, station: parts[parts.length - 1]
+      });
+    });
+    return out.sort(function (a, b) { return b.at - a.at; });
+  }
+  function openBoard() {
+    if (!LOCK || !LOCK.isAdmin()) {
+      adminOk('40명 현황판은 원장님 PIN이 필요합니다.', openBoard);  /* adminOk 가 실패시키면 여기서 멈춘다 */
+      return;
+    }
+    var body = document.getElementById('boardBody');
+    if (!body) return;
+    var rows = boardRows();
+    var pend = pendingExams();
+    var wait = allPendingOrders();
+    var html = '<div class="ublk"><h3>전체 현황 <span class="sh-cap">' + rows.length + '명</span></h3>' +
+      '<div class="board-sum">' +
+      '<span>전체 <b>' + rows.length + '명</b></span>' +
+      '<span>지급 대기 <b>' + wait.length + '건</b></span>' +
+      '<span>미확정 시험지 <b>' + pend.length + '건</b></span>' +
+      '</div>' +
+      '<div class="board-wrap"><table class="board-tb"><thead><tr><th>이름<th>학년<th>진도<th>코인<th>최근 점수<th>지급 대기</tr></thead><tbody>' +
+      (rows.length ? rows.map(function (r) {
+        return '<tr><td><b>' + esc(r.name) + '</b></td>' +
+          '<td>' + esc(r.grade) + '</td>' +
+          '<td><span class="bd-pct">' + r.pct + '%</span></td>' +
+          '<td class="bd-coin">🪙 ' + fmt(r.coins) + '</td>' +
+          '<td>' + esc(r.recent) + (r.recentUnit ? ' <small>' + esc(r.recentUnit) + '</small>' : '') + '</td>' +
+          '<td>' + (r.pending ? '<span class="bd-wait">' + r.pending + '건</span>' : '—') + '</td></tr>';
+      }).join('') : '<tr><td colspan="6">등록된 학생이 없습니다.</td></tr>') +
+      '</tbody></table></div></div>';
+    html += '<div class="ublk"><h3>🔎 미확정 시험지 <span class="sh-cap">' + pend.length + '건</span></h3>' +
+      (pend.length
+        ? '<div class="board-wrap"><table class="board-tb"><thead><tr><th>학생<th>단원<th>자리<th>촬영</tr></thead><tbody>' +
+          pend.map(function (p) {
+            return '<tr><td><b>' + esc(p.name) + '</b></td><td>' + esc(p.unit) + '</td><td>' + esc(p.station) + '번</td><td>' +
+              (p.at ? new Date(p.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—') + '</td></tr>';
+          }).join('') + '</tbody></table></div>'
+        : '<p class="sh-note" style="margin:0">사진만 올리고 확정하지 않은 시험지는 없습니다.</p>') +
+      '</div>';
+    html += '<div class="ublk"><h3>🎫 지급 대기 교환권 <span class="sh-cap">' + wait.length + '건</span></h3>' +
+      (wait.length
+        ? '<div class="board-wrap"><table class="board-tb"><thead><tr><th>학생<th>상품<th>코인<th>신청</tr></thead><tbody>' +
+          wait.slice(0, 40).map(function (o) {
+            return '<tr><td><b>' + esc(o.sname || '학생') + '</b></td><td>' + esc(o.emo || '') + ' ' + esc(o.name || '') + '</td><td>🪙 ' + fmt(o.price) + '</td><td>' +
+              (o.at ? String(o.at).slice(5, 16).replace('T', ' ') : '') + '</td></tr>';
+          }).join('') + '</tbody></table></div>' +
+          '<p class="sh-note" style="margin:8px 0 0">지급·환불은 <a href="coin-shop.html">🎁 코인 상점 → ⚙ 상점 관리</a>에서 합니다.</p>'
+        : '<p class="sh-note" style="margin:0">지급을 기다리는 교환권이 없습니다.</p>') +
+      '</div>' +
+      '<div class="btnrow" style="margin-top:10px"><a class="btn gold grow" href="report.html" style="text-align:center">📊 학생별 성적표 만들기</a>' +
+      '<button class="btn ghost grow" type="button" id="boardReload">🔄 새로고침</button></div>';
+    body.innerHTML = html;
+    var m = document.getElementById('boardModal');
+    if (m) { m.classList.add('open'); m.setAttribute('aria-hidden', 'false'); }
+    var rl = document.getElementById('boardReload');
+    if (rl) rl.addEventListener('click', openBoard);
   }
   /* ================================================================
      10. 화면 갱신 · 이벤트 · 단계 전환 · 시작
@@ -4756,11 +4968,18 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
         buildMap();
         paintAll();
       }
-      /* 부스 설정: 학생이 마음대로 다른 학생으로 넘어가지 못하게 */
-      if (lockCfg().lockSwitch && LOCK && !LOCK.isAdmin()) {
-        e.target.value = stuRaw.selected || '';
-        LOCK.require({ sub: '학생을 바꾸려면 원장님 PIN이 필요합니다.' }, apply);
-        return;
+      /* 학생 비밀번호(4자리)가 있으면 그것으로, 없으면 부스 잠금(원장 PIN)으로 확인 */
+      if (LOCK && !LOCK.isAdmin()) {
+        if (LOCK.studentPin && LOCK.studentPin(pick)) {
+          e.target.value = stuRaw.selected || '';
+          LOCK.gateStudent(pick, apply, { sub: '이 학생의 진도·코인을 열려면 학생이 정한 4자리 비밀번호가 필요합니다.' });
+          return;
+        }
+        if (lockCfg().lockSwitch) {
+          e.target.value = stuRaw.selected || '';
+          LOCK.require({ sub: '학생을 바꾸려면 원장님 PIN이 필요합니다.' }, apply);
+          return;
+        }
       }
       apply();
     });
@@ -4849,6 +5068,12 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
         document.getElementById('infoModal').setAttribute('aria-hidden', 'true');
       });
     });
+    document.querySelectorAll('[data-close="board"]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var bm = document.getElementById('boardModal');
+        if (bm) { bm.classList.remove('open'); bm.setAttribute('aria-hidden', 'true'); }
+      });
+    });
     document.addEventListener('click', function (e) {
       var b = e.target.closest('[data-closeU]');
       if (b) closeUnitSheet();
@@ -4858,6 +5083,8 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
       closeUnitSheet();
       var m = document.getElementById('infoModal');
       if (m && m.classList.contains('open')) { m.classList.remove('open'); m.setAttribute('aria-hidden', 'true'); }
+      var bm = document.getElementById('boardModal');
+      if (bm && bm.classList.contains('open')) { bm.classList.remove('open'); bm.setAttribute('aria-hidden', 'true'); }
     });
 
     /* 다른 탭(게임·펫 아지트)이 공유 지갑·펫·학생 진도를 바꾸면 바로 다시 그린다 */

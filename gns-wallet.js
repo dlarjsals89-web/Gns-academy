@@ -40,6 +40,45 @@
   function isObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
   function num(v, d) { v = +v; return isFinite(v) ? Math.round(v) : (d || 0); }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  /* 전체 문자열 FNV-1a — 앞뒤 64자만 보던 지문을 대신한다 (가운데만 바뀐 자료도 잡아낸다) */
+  function fnv1a(str) {
+    var s = String(str == null ? '' : str), h = 0x811c9dc5;
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return h >>> 0;
+  }
+
+  /* ----------------------------------------------------------- 🪙 코인 감사 로그
+     수동 조정·환불·적립처럼 코인이 움직인 순간을 최근 200건 남긴다 (학생별 최근 20건 열람).
+     지갑 저장(write/writeOf)에서 자동으로 기록되므로 어느 화면에서 바꿔도 남는다. */
+  var COIN_LOG = 'gns-coin-logs-v1';
+  var COIN_LOG_MAX = 200;
+  function studentNameOf(sid) {
+    var st = findStudent(sid);
+    return st ? String(st.name || '') : '';
+  }
+  function coinLogDiff(sid, before, after, why) {
+    if (!before || !after) return;
+    var b0 = Math.max(0, num(before.coins, 0)), a0 = Math.max(0, num(after.coins, 0));
+    if (b0 === a0) return;
+    coinLogAdd(sid, b0, a0, why);
+  }
+  function coinLogAdd(sid, before, after, why) {
+    var list = [];
+    try { var raw = parse(lsGet(COIN_LOG)); if (raw && Array.isArray(raw.logs)) list = raw.logs; } catch (e) { }
+    list.unshift({
+      sid: String(sid), name: studentNameOf(sid), before: num(before, 0), after: num(after, 0),
+      d: num(after, 0) - num(before, 0), why: String(why || '').slice(0, 60), at: Date.now()
+    });
+    if (list.length > COIN_LOG_MAX) list.length = COIN_LOG_MAX;
+    lsSet(COIN_LOG, JSON.stringify({ v: 1, logs: list }));
+    return list[0];
+  }
+  function coinLogs(sid, n) {
+    var list = [];
+    try { var raw = parse(lsGet(COIN_LOG)); if (raw && Array.isArray(raw.logs)) list = raw.logs; } catch (e) { }
+    if (sid != null && sid !== '') list = list.filter(function (x) { return String(x.sid) === String(sid); });
+    return list.slice(0, n || 20);
+  }
 
   /* ----------------------------------------------------------- 학생 명부 */
   function studentsDoc() {
@@ -214,10 +253,11 @@
     lsSet(LEGACY, JSON.stringify(out));
     return out;
   }
-  function write(s) {
+  function write(s, why) {
     var b = ensure(), aid = activeId();
     var rec = norm(Object.assign({}, s));
     rec.updated = Date.now();
+    coinLogDiff(aid, b.byStudent[aid], rec, why);
     b.byStudent[aid] = rec;
     saveBox(b);
     mirror(rec);
@@ -225,10 +265,11 @@
     cloudTouch();
     return rec;
   }
-  function writeOf(id, s) {
+  function writeOf(id, s, why) {
     var b = ensure(), sid = String(id);
     var rec = norm(Object.assign({}, s));
     rec.updated = Date.now();
+    coinLogDiff(sid, b.byStudent[sid], rec, why);
     b.byStudent[sid] = rec;
     saveBox(b);
     if (sid === activeId()) mirror(rec);
@@ -373,7 +414,8 @@
   function cloudSig() {
     var s = '';
     try { s = JSON.stringify(cloudDoc().sharedByStudent); } catch (e) { s = ''; }
-    return s.length + '|' + s.slice(0, 64) + '|' + s.slice(-64);
+    /* 전체 문자열 해시 — 중간 학생의 코인만 바뀌어도 지문이 달라진다 */
+    return s.length + '|' + fnv1a(s).toString(16).padStart(8, '0');
   }
   function cloudSync() {
     if (!cloudConfigured()) { cb.state = 'off'; return Promise.resolve({ ok: false, reason: 'nocfg' }); }
@@ -504,7 +546,8 @@
       hash: hash,
       custom: !!raw.custom || hash !== pinHash(DEFAULT_PIN),
       keep: !!raw.keep,
-      lockSwitch: !!raw.lockSwitch,
+      /* 부스 기본값 — 학생이 마음대로 다른 학생 지갑으로 넘어가지 못하게 잠근다 (원장님이 끌 수 있다) */
+      lockSwitch: (raw.lockSwitch === undefined || raw.lockSwitch === null) ? true : !!raw.lockSwitch,
       confirmPin: !!raw.confirmPin,
       at: num(raw.at, 0)
     };
@@ -530,12 +573,35 @@
     ssSet(ADMIN_SESS, String(Date.now()));
     lsSet(ADMIN_KEEP, keep ? String(Date.now() + ADMIN_KEEP_MS) : '0');
     adminEvent(true);
+    idleReset();
   }
   function lockAdmin() {
     ssDel(ADMIN_SESS);
     lsSet(ADMIN_KEEP, '0');
     pinFail.n = 0; pinFail.until = 0;
+    clearTimeout(idleTimer); idleTimer = 0;
     adminEvent(false);
+  }
+
+  /* ---------- ⏱ 무조작 3분 자동 잠금 ----------
+     원장 모드로 열어 둔 채 자리를 떠나도 부스에 원장 권한이 남지 않게 한다.
+     (탭을 닫으면 sessionStorage 가 사라지므로 그때도 풀린다) */
+  var IDLE_MS = 3 * 60 * 1000;
+  var idleTimer = 0;
+  function idleReset() {
+    if (idleTimer) { clearTimeout(idleTimer); idleTimer = 0; }
+    if (!isAdmin()) return;
+    idleTimer = setTimeout(function () {
+      idleTimer = 0;
+      if (!isAdmin()) return;
+      lockAdmin();
+      try { document.dispatchEvent(new CustomEvent('gns:admin-idle-lock')); } catch (e) { }
+    }, IDLE_MS);
+  }
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    ['pointerdown', 'keydown', 'touchstart', 'input', 'wheel'].forEach(function (ev) {
+      document.addEventListener(ev, function () { if (isAdmin()) idleReset(); }, { passive: true, capture: true });
+    });
   }
   function checkPin(v) { return pinHash(String(v == null ? '' : v).replace(/\D/g, '')) === adminCfg().hash; }
   function setPin(current, next) {
@@ -622,7 +688,7 @@
         '<p class="gp-sub" id="gpSub"></p>' +
         '<input class="gp-in" id="gpIn" type="password" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="••••" aria-label="원장님 PIN 4자리">' +
         '<div class="gp-err" id="gpErr"></div>' +
-        '<label class="gp-keep"><input type="checkbox" id="gpKeep"> 이 기기에서 12시간 유지</label>' +
+        '<label class="gp-keep"><input type="checkbox" id="gpKeep"> 이 기기에서 원장 모드 유지 (최대 12시간 · 무조작 3분이면 잠금)</label>' +
         '<div class="gp-btns"><button type="button" class="gp-btn" data-gp-x>취소</button><button type="button" class="gp-btn pri" id="gpOk">확인</button></div>' +
         '</div>';
       document.body.appendChild(wrap);
@@ -680,6 +746,131 @@
     if (typeof opt === 'function') { fn = opt; opt = {}; }
     if (isAdmin()) { if (fn) { try { fn(); } catch (e) { } } return true; }
     askPin(opt).then(function (ok) { if (ok && fn) { try { fn(); } catch (e) { } } });
+    return false;
+  }
+
+  /* =========================================================== 학생 비밀번호 (4자리)
+     · math-3d.html 이 학생마다 정해 둔 pin {salt, hash, alg} 을 그대로 확인한다.
+       (exam-zone · world · coin-shop 도 같은 명부를 읽으므로 같은 번호로 열린다)
+     · 번호가 없는 학생은 바로 통과한다. 원장 모드이면 묻지 않는다.
+     ============================================================ */
+  function fnvHex(str) {
+    var h1 = 0x811c9dc5, h2 = 0x01000193, i, out = '';
+    for (i = 0; i < str.length; i++) {
+      h1 ^= str.charCodeAt(i); h1 = Math.imul(h1, 0x01000193) >>> 0;
+      h2 = (Math.imul(h2 ^ (h1 >>> 7), 0x85ebca6b)) >>> 0;
+    }
+    for (i = 0; i < 8; i++) {
+      out += ('0000000' + ((h1 ^ (h2 >>> i)) >>> 0).toString(16)).slice(-8);
+      h1 = Math.imul(h1 ^ 0x9e3779b9, 0x85ebca6b) >>> 0;
+    }
+    return out;
+  }
+  function digestPin(pin, salt, alg) {
+    var text = 'gns-pin:' + salt + ':' + pin;
+    var subtle = (window.crypto && window.crypto.subtle) ? window.crypto.subtle : null;
+    if (alg !== 'fnv' && subtle && window.TextEncoder) {
+      try {
+        return subtle.digest('SHA-256', new TextEncoder().encode(text)).then(function (buf) {
+          var b = new Uint8Array(buf), out = '', i;
+          for (i = 0; i < b.length; i++) out += ('0' + b[i].toString(16)).slice(-2);
+          return { hash: out, alg: 'sha256' };
+        }).catch(function () { return { hash: fnvHex(text), alg: 'fnv' }; });
+      } catch (e) { }
+    }
+    return Promise.resolve({ hash: fnvHex(text), alg: 'fnv' });
+  }
+  function studentPinOf(sid) {
+    var st = findStudent(sid);
+    if (!st || !st.pin || !st.pin.hash) return null;
+    return st.pin;
+  }
+  function verifyStudentPin(sid, pin) {
+    var rec = studentPinOf(sid);
+    if (!rec) return Promise.resolve(true);
+    var alg = rec.alg || 'sha256';
+    return digestPin(String(pin == null ? '' : pin).replace(/\D/g, ''), rec.salt, alg).then(function (r) {
+      if (r.alg !== alg) return false;
+      return r.hash === rec.hash;
+    });
+  }
+  var STU_UNLOCK = 'gns-stu-unlocked-v1';
+  var STU_UNLOCK_MS = 10 * 60 * 1000;
+  function stuUnlockMap() {
+    var m = {};
+    try { var raw = JSON.parse(ssGet(STU_UNLOCK) || '{}'); if (isObj(raw)) m = raw; } catch (e) { }
+    return m;
+  }
+  function stuIsOpen(sid) {
+    var m = stuUnlockMap(), t = +m[String(sid)] || 0;
+    return t > Date.now();
+  }
+  function stuOpen(sid) {
+    var m = stuUnlockMap();
+    m[String(sid)] = Date.now() + STU_UNLOCK_MS;
+    ssSet(STU_UNLOCK, JSON.stringify(m));
+  }
+  /* 학생 비밀번호 입력 창 — 맞으면 true */
+  function askStudentPin(sid, opt) {
+    opt = opt || {};
+    var st = findStudent(sid);
+    if (!st) return Promise.resolve(false);
+    if (!studentPinOf(sid) || isAdmin()) return Promise.resolve(true);
+    return new Promise(function (resolve) {
+      if (typeof document === 'undefined' || !document.body) { resolve(false); return; }
+      adminCss();
+      var wrap = document.createElement('div');
+      wrap.className = 'gp-wrap';
+      wrap.innerHTML =
+        '<div class="gp-veil" data-sp-x></div>' +
+        '<div class="gp-card" role="dialog" aria-modal="true" aria-labelledby="spTitle">' +
+        '<div class="gp-head"><b id="spTitle">🔒 ' + String(st.name || '학생').replace(/[<>&]/g, '') + ' 학생 비밀번호</b>' +
+        '<button type="button" class="gp-x" data-sp-x aria-label="닫기">✕</button></div>' +
+        '<p class="gp-sub">' + (opt.sub || '이 학생의 진도·코인은 4자리 비밀번호로 잠겨 있습니다.') + '</p>' +
+        '<input class="gp-in" id="spIn" type="password" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="••••" aria-label="학생 비밀번호 4자리">' +
+        '<div class="gp-err" id="spErr"></div>' +
+        '<div class="gp-btns"><button type="button" class="gp-btn" data-sp-x>취소</button>' +
+        '<button type="button" class="gp-btn pri" id="spOk">열기</button></div>' +
+        '</div>';
+      document.body.appendChild(wrap);
+      var input = wrap.querySelector('#spIn'), err = wrap.querySelector('#spErr'), card = wrap.querySelector('.gp-card');
+      var done = false, tries = 0;
+      function close(ok) {
+        if (done) return;
+        done = true;
+        if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
+        resolve(ok);
+      }
+      function shake() { card.classList.remove('gp-shake'); void card.offsetWidth; card.classList.add('gp-shake'); }
+      function submit() {
+        var v = String(input.value || '').replace(/\D/g, '');
+        if (v.length !== 4) { err.textContent = '숫자 4자리를 넣어 주세요'; shake(); input.focus(); return; }
+        verifyStudentPin(sid, v).then(function (ok) {
+          if (ok) { stuOpen(sid); close(true); return; }
+          tries++;
+          input.value = '';
+          if (tries >= 5) { err.textContent = '5번 틀렸습니다 · 원장님께 다시 정해 달라고 하세요'; close(false); return; }
+          err.textContent = '비밀번호가 맞지 않습니다 (' + tries + '/5)';
+          shake(); input.focus();
+        });
+      }
+      wrap.querySelectorAll('[data-sp-x]').forEach(function (b) { b.addEventListener('click', function () { close(false); }); });
+      wrap.querySelector('#spOk').addEventListener('click', submit);
+      input.addEventListener('input', function () {
+        var d = String(input.value || '').replace(/\D/g, '').slice(0, 4);
+        if (input.value !== d) input.value = d;
+        if (d.length === 4) submit();
+      });
+      input.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); submit(); } });
+      setTimeout(function () { try { input.focus(); } catch (e) { } }, 40);
+    });
+  }
+  /* 학생 전환 관문 — 비밀번호가 없거나 이미 연 학생·원장 모드면 그대로 실행 */
+  function gateStudent(sid, go, opt) {
+    var st = findStudent(sid);
+    if (!st) return false;
+    if (!studentPinOf(sid) || stuIsOpen(sid) || isAdmin()) { try { go(); } catch (e) { } return true; }
+    askStudentPin(sid, opt).then(function (ok) { if (ok) { try { go(); } catch (e) { } } });
     return false;
   }
 
@@ -868,13 +1059,19 @@
     checkPin: checkPin,
     pinHash: pinHash,
     DEFAULT_PIN: DEFAULT_PIN,
+    IDLE_MS: IDLE_MS,
+    touch: idleReset,
     GRADES: STU_GRADES.slice(),
     students: studentList,
     addStudent: stuAdd,
     removeStudent: stuRemove,
     avatar: stuAvatar,
     setAvatar: stuSetAvatar,
-    manager: mountStudentManager
+    manager: mountStudentManager,
+    studentPin: studentPinOf,
+    verifyStudentPin: verifyStudentPin,
+    askStudentPin: askStudentPin,
+    gateStudent: gateStudent
   };
   window.GNS_LOCK = ADMIN;
 
@@ -3131,6 +3328,287 @@ var AV_SPR = {"v":"v8-sd","scale":0.55,"fixed":{"cx":515,"feet":1414,"hh":1338},
     }
   };
 
+  /* =====================================================================
+     💾 내 PC 저장 폴더 · 📦 전체 백업 (원장님 PC 크롬·엣지)
+       · showDirectoryPicker 로 폴더를 한 번 연결해 두면, 시험 확정 때 시험지 사진과
+         전체 백업 JSON 이 그 폴더에 파일로 바로 저장된다 (브라우저가 못 하면 다운로드).
+       · 폴더 핸들은 IndexedDB(gns-pc-v1)에 보관해 다음에도 다시 연결하지 않는다.
+       · 백업 JSON = 학생 명부 · 진도 · 시험기록 · 코인 · 상점 주문 · 펫 · 옷장 · 게임 진행.
+     ===================================================================== */
+  var PC_DB = 'gns-pc-v1';
+  var PC_STORE = 'handles';
+  var PC_DIR = 'dir';
+  var BACKUP_KEYS = [
+    'gns-students-v1', 'gns_shared_by_student_v1', 'gns_shared_v1', 'gns-exams-v1',
+    'gns-shop-v1', 'gns-coins-v1', 'gns-report-v1', 'gns-pet-proto-v1', 'gns_stage_v1',
+    'gns-math-map-progress-v2', 'gns-city-quality-v1', 'gns-world-combat-v1',
+    'gns-world-unlock-v1', 'gns-exam-unit-v1', 'gns_def_v1', 'gns-coin-logs-v1'
+  ];
+  var BACKUP_SECRET_KEYS = ['gns-exam-settings-v1', 'gns-cloud-v1'];
+
+  function idbOpen(name, store) {
+    return new Promise(function (resolve, reject) {
+      if (typeof indexedDB === 'undefined') { reject(new Error('IndexedDB 없음')); return; }
+      var req = indexedDB.open(name, 1);
+      req.onupgradeneeded = function () {
+        var db = req.result;
+        if (!db.objectStoreNames.contains(store)) db.createObjectStore(store);
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error || new Error('IndexedDB 열기 실패')); };
+    });
+  }
+  function idbRun(name, store, mode, fn) {
+    return idbOpen(name, store).then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(store, mode);
+        var os = tx.objectStore(store);
+        var out;
+        try { out = fn(os); } catch (e) { reject(e); return; }
+        tx.oncomplete = function () { resolve(out && out.result !== undefined ? out.result : out); };
+        tx.onerror = function () { reject(tx.error); };
+        tx.onabort = function () { reject(tx.error || new Error('aborted')); };
+      });
+    });
+  }
+  function pcSupported() { return typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function'; }
+  function pcGetHandle() {
+    if (!idbOpen) return Promise.resolve(null);
+    return idbRun(PC_DB, PC_STORE, 'readonly', function (os) { return os.get(PC_DIR); })
+      .then(function (h) { return h || null; }, function () { return null; });
+  }
+  function pcSetHandle(h) {
+    return idbRun(PC_DB, PC_STORE, 'readwrite', function (os) { os.put(h, PC_DIR); return true; })
+      .then(function () { return true; }, function () { return false; });
+  }
+  function pcClearHandle() {
+    return idbRun(PC_DB, PC_STORE, 'readwrite', function (os) { os.delete(PC_DIR); return true; })
+      .then(function () { return true; }, function () { return false; });
+  }
+  function pcPerm(h) {
+    if (!h || !h.queryPermission) return Promise.resolve('unknown');
+    var opt = { mode: 'readwrite' };
+    return h.queryPermission(opt).then(function (s) { return s; }, function () { return 'unknown'; });
+  }
+  function pcEnsure(interactive) {
+    return pcGetHandle().then(function (h) {
+      if (!h) return null;
+      return pcPerm(h).then(function (s) {
+        if (s === 'granted') return h;
+        if (!interactive || !h.requestPermission) return null;
+        return h.requestPermission({ mode: 'readwrite' }).then(function (r) { return r === 'granted' ? h : null; }, function () { return null; });
+      });
+    });
+  }
+  function pcPick() {
+    if (!pcSupported()) return Promise.resolve({ ok: false, reason: 'unsupported' });
+    return window.showDirectoryPicker({ id: 'gns-pc', mode: 'readwrite' }).then(function (h) {
+      return pcSetHandle(h).then(function () {
+        return { ok: true, name: h.name || '내 폴더' };
+      });
+    }, function (e) {
+      return { ok: false, reason: (e && e.name === 'AbortError') ? 'cancel' : 'error', error: String((e && e.message) || e) };
+    });
+  }
+  function pcSafeName(s) {
+    return String(s == null ? '' : s).replace(/[\\/:*?"<>|\n\r\t]+/g, '_').replace(/\s+/g, ' ').trim().slice(0, 120) || 'gns';
+  }
+  function downloadBlob(name, data, mime) {
+    try {
+      var blob = (data instanceof Blob) ? data : new Blob([data], { type: mime || 'application/octet-stream' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click();
+      setTimeout(function () { try { document.body.removeChild(a); URL.revokeObjectURL(url); } catch (e) { } }, 1500);
+      return { ok: true, how: 'download', name: name };
+    } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+  }
+  /* 폴더에 쓰기 — 폴더가 없거나 권한이 없으면 다운로드로 대신한다 */
+  function pcWrite(name, data, mime) {
+    var safe = pcSafeName(name);
+    return pcEnsure(false).then(function (h) {
+      if (!h) return downloadBlob(safe, data, mime);
+      var blob = (data instanceof Blob) ? data : new Blob([data], { type: mime || 'application/octet-stream' });
+      return h.getFileHandle(safe, { create: true }).then(function (fh) {
+        return fh.createWritable().then(function (w) {
+          return w.write(blob).then(function () { return w.close(); });
+        });
+      }).then(function () {
+        return { ok: true, how: 'folder', name: safe, dir: h.name || '' };
+      }, function (e) {
+        return downloadBlob(safe, data, mime);
+      });
+    });
+  }
+  function dataUrlToBlob(dataUrl) {
+    try {
+      var s = String(dataUrl || ''), i = s.indexOf(',');
+      var head = s.slice(0, i), body = s.slice(i + 1);
+      var mime = (/data:([^;,]+)/.exec(head) || [])[1] || 'image/jpeg';
+      var bin = atob(body), arr = new Uint8Array(bin.length);
+      for (var k = 0; k < bin.length; k++) arr[k] = bin.charCodeAt(k);
+      return new Blob([arr], { type: mime });
+    } catch (e) { return null; }
+  }
+  function stampNow(d) {
+    d = d || new Date();
+    var p = function (x) { return (x < 10 ? '0' : '') + x; };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '_' + p(d.getHours()) + p(d.getMinutes());
+  }
+  function backupDoc(opts) {
+    opts = opts || {};
+    var data = {}, keys = BACKUP_KEYS.slice();
+    if (opts.secrets) keys = keys.concat(BACKUP_SECRET_KEYS);
+    keys.forEach(function (k) {
+      var raw = lsGet(k);
+      if (raw == null) return;
+      try { data[k] = JSON.parse(raw); } catch (e) { data[k] = raw; }
+    });
+    /* 펫 아지트 방처럼 학생별로 붙는 키도 함께 */
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var key = localStorage.key(i);
+        if (!key || BACKUP_KEYS.indexOf(key) >= 0) continue;
+        if (key.indexOf('gns-pet-proto-v1::') !== 0 && key.indexOf('gns-room') !== 0) continue;
+        var rv = lsGet(key);
+        if (rv == null) continue;
+        try { data[key] = JSON.parse(rv); } catch (e) { data[key] = rv; }
+      }
+    } catch (e) { }
+    return {
+      app: 'GNS 영어수학 · 전체 통합 백업', version: 1,
+      exportedAt: new Date().toISOString(),
+      students: studentList().length, keys: Object.keys(data), data: data
+    };
+  }
+  function backupAll(opts) {
+    var doc = backupDoc(opts);
+    var txt = JSON.stringify(doc, null, 1);
+    return pcWrite('GNS_전체백업_' + stampNow() + '.json', txt, 'application/json').then(function (r) {
+      return Object.assign({}, r, { keys: doc.keys.length, bytes: txt.length });
+    });
+  }
+  function restoreBackup(obj, opts) {
+    opts = opts || {};
+    var data = (obj && obj.data) ? obj.data : (obj && typeof obj === 'object' ? obj : null);
+    if (!data || typeof data !== 'object') return { ok: false, reason: 'format' };
+    var allowed = BACKUP_KEYS.concat(BACKUP_SECRET_KEYS);
+    var n = 0;
+    Object.keys(data).forEach(function (k) {
+      if (allowed.indexOf(k) < 0 && k.indexOf('gns-pet-proto-v1::') !== 0) return;
+      if (!opts.overwrite) return;
+      var v = data[k];
+      lsSet(k, typeof v === 'string' ? v : JSON.stringify(v));
+      n++;
+    });
+    /* 지금 창의 메모리 사본도 다시 읽도록 알린다 */
+    try { window.dispatchEvent(new CustomEvent('gns:backup-restored', { detail: { keys: n } })); } catch (e) { }
+    boxCache = { raw: null, box: null };
+    emit();
+    return { ok: true, keys: n };
+  }
+  /* 시험지 사진 저장 파일 이름 — 학생이름_단원_단계_날짜.jpg */
+  function examPhotoName(o) {
+    o = o || {};
+    var d = new Date(o.at || Date.now());
+    var p = function (x) { return (x < 10 ? '0' : '') + x; };
+    var date = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+    return pcSafeName([o.student, o.unit, o.stage, date].filter(Boolean).join('_')) + (o.slot === 2 ? '_2쪽' : '') + '.jpg';
+  }
+  function saveExamPhoto(name, dataUrl) {
+    var blob = dataUrlToBlob(dataUrl);
+    if (!blob) return Promise.resolve({ ok: false, reason: 'data' });
+    return pcWrite(name, blob, blob.type || 'image/jpeg');
+  }
+  function pcStatus() {
+    return pcGetHandle().then(function (h) {
+      if (!h) return { supported: pcSupported(), connected: false, name: '' };
+      return pcPerm(h).then(function (s) {
+        return { supported: pcSupported(), connected: s === 'granted', permission: s, name: h.name || '' };
+      });
+    });
+  }
+  function pcCss() {
+    if (typeof document === 'undefined' || document.getElementById('gnsPcCss')) return;
+    var css = document.createElement('style');
+    css.id = 'gnsPcCss';
+    css.textContent =
+      '.gnpc{display:flex;flex-direction:column;gap:7px;margin-top:8px}' +
+      '.gnpc-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}' +
+      '.gnpc-st{font-size:11px;font-weight:800;padding:4px 9px;border-radius:999px;background:rgba(128,128,128,.16);border:1px solid rgba(128,128,128,.3)}' +
+      '.gnpc-st.on{color:#0E7A4F;background:rgba(14,164,122,.14);border-color:rgba(14,164,122,.45)}' +
+      '.gnpc-note{font-size:10.5px;line-height:1.5;opacity:.72;font-weight:600;margin:0}';
+    document.head.appendChild(css);
+  }
+  /* 설정 화면에 붙는 💾 PC 폴더 · 📦 백업 블록 */
+  function mountPcBlock(box, opts) {
+    if (!box) return null;
+    opts = opts || {};
+    pcCss();
+    box.innerHTML =
+      '<div class="gnpc">' +
+      '<div class="gnpc-row"><span class="gnpc-st" id="gnpcSt">확인 중…</span>' +
+      '<button class="btn btn-ghost" type="button" id="gnpcPick">💾 내 PC 저장 폴더 연결</button>' +
+      (pcSupported() ? '' : '<span class="gnpc-st">이 브라우저는 폴더 연결 미지원 → 다운로드로 저장</span>') +
+      '</div>' +
+      '<div class="gnpc-row">' +
+      '<button class="btn btn-ghost" type="button" id="gnpcBackup">📦 전체 백업 JSON 저장</button>' +
+      '<button class="btn btn-ghost" type="button" id="gnpcRestore">📤 백업 복원</button>' +
+      '<input type="file" id="gnpcFile" accept=".json,application/json" hidden>' +
+      '</div>' +
+      '<p class="gnpc-note">폴더를 연결해 두면 <b>시험 확정 때 시험지 사진</b>(학생이름_단원_단계_날짜.jpg)과 <b>전체 백업 JSON</b>(명부·진도·시험기록·코인·상점주문·펫·옷장)이 그 폴더에 파일로 바로 저장됩니다. 연결하지 않으면 다운로드 폴더로 내려받습니다.</p>' +
+      '</div>';
+    var st = box.querySelector('#gnpcSt');
+    function paint() {
+      pcStatus().then(function (s) {
+        if (!st) return;
+        st.className = 'gnpc-st' + (s.connected ? ' on' : '');
+        st.textContent = s.connected ? ('폴더 연결됨 · ' + s.name) : (s.supported ? '폴더 연결 안 됨 · 다운로드로 저장' : '폴더 미지원 · 다운로드로 저장');
+      });
+    }
+    paint();
+    var pick = box.querySelector('#gnpcPick');
+    if (pick) pick.addEventListener('click', function () {
+      if (!pcSupported()) { if (opts.toast) opts.toast('이 브라우저는 폴더 연결을 지원하지 않아 다운로드 폴더로 저장합니다'); return; }
+      pcPick().then(function (r) {
+        if (r.ok) { if (opts.toast) opts.toast('💾 ' + r.name + ' 폴더에 저장합니다'); paint(); }
+        else if (r.reason !== 'cancel' && opts.toast) opts.toast('폴더를 연결하지 못했습니다 · ' + (r.error || r.reason));
+      });
+    });
+    var bk = box.querySelector('#gnpcBackup');
+    if (bk) bk.addEventListener('click', function () {
+      bk.disabled = true;
+      backupAll().then(function (r) {
+        bk.disabled = false;
+        if (opts.toast) opts.toast(r.ok
+          ? (r.how === 'folder' ? '📦 백업 저장 완료 · ' + r.name : '📦 백업 파일을 다운로드 폴더로 내려받았습니다')
+          : '백업하지 못했습니다 · ' + (r.error || ''));
+        paint();
+      });
+    });
+    var rs = box.querySelector('#gnpcRestore'), fl = box.querySelector('#gnpcFile');
+    if (rs && fl) {
+      rs.addEventListener('click', function () { fl.click(); });
+      fl.addEventListener('change', function () {
+        var f = fl.files && fl.files[0];
+        fl.value = '';
+        if (!f) return;
+        f.text().then(function (t) {
+          var obj = null;
+          try { obj = JSON.parse(t); } catch (e) { obj = null; }
+          if (!obj) { if (opts.toast) opts.toast('백업 파일을 읽지 못했습니다 (JSON 아님)'); return; }
+          var cnt = (obj.data ? Object.keys(obj.data).length : Object.keys(obj).length);
+          if (typeof confirm === 'function' && !confirm('백업 파일의 자료 ' + cnt + '종으로 이 기기의 자료를 바꿀까요?\n지금 자료는 덮어써집니다.')) return;
+          var r = restoreBackup(obj, { overwrite: true });
+          if (opts.toast) opts.toast(r.ok ? '📤 복원 완료 · ' + r.keys + '종 · 화면을 새로고침합니다' : '복원하지 못했습니다');
+          if (r.ok) setTimeout(function () { try { location.reload(); } catch (e) { } }, 900);
+        });
+      });
+    }
+    return { paint: paint };
+  }
+
   /* ----------------------------------------------------------- 내보내기 */
   window.GNS_WALLET = {
     KEY: KEY, LEGACY_KEY: LEGACY, STUDENT_KEY: STU, ACTIVE_KEY: ACTIVE,
@@ -3141,7 +3619,8 @@ var AV_SPR = {"v":"v8-sd","scale":0.55,"fixed":{"cx":515,"feet":1414,"hh":1338},
     roomRead: roomRead, roomWrite: roomWrite, roomClear: roomClear,
     defaultState: defaultState, norm: norm,
     on: on, emit: emit,
-    cloudConfigured: cloudConfigured, cloudSync: cloudSync, cloudDoc: cloudDoc, cloudStatus: function () { return { state: cb.state, msg: cb.msg }; },
+    cloudConfigured: cloudConfigured, cloudSync: cloudSync, cloudDoc: cloudDoc,
+    cloudSig: cloudSig, cloudStatus: function () { return { state: cb.state, msg: cb.msg }; },
     mountSwitcher: mountSwitcher, repaintSwitcher: repaintSwitcher,
     avatarOf: stuAvatar, setAvatar: stuSetAvatar,
     /* 🧥 옷장 — 코인 상점에서 사고, 착용하면 3D 산책·미리보기에 바로 반영 */
@@ -3149,8 +3628,21 @@ var AV_SPR = {"v":"v8-sd","scale":0.55,"fixed":{"cx":515,"feet":1414,"hh":1338},
     buyCosmetic: function (id, sid) { return cosBuy(sid == null ? activeId() : sid, id); },
     wearCosmetic: function (id, on, sid) { return cosWear(sid == null ? activeId() : sid, id, on !== false); },
     cosmeticItem: cosItem,
+    /* 🪙 코인 감사 로그 (최근 20건) */
+    coinLogs: coinLogs, logCoin: coinLogAdd,
     admin: ADMIN, lock: ADMIN
   };
+
+  /* 💾 내 PC 저장 폴더 · 📦 전체 백업 — 모든 화면에서 같은 API */
+  window.GNS_PC = {
+    supported: pcSupported,
+    status: pcStatus, pick: pcPick, clear: pcClearHandle,
+    write: pcWrite, download: downloadBlob, photoName: examPhotoName, savePhoto: saveExamPhoto,
+    backupDoc: backupDoc, backup: backupAll, restore: restoreBackup,
+    mount: mountPcBlock
+  };
+  window.GNS_HASH = fnv1a;
+  window.__GNS_BUILD__ = '2026.12.06-harden1';
 
   /* 시작 */
   try { ensure(); } catch (e) { }

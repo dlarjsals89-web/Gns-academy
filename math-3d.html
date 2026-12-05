@@ -1847,6 +1847,12 @@ body[data-theme="dark"] .pr-pin{color:#7CF3DB}
 }
 .omr-ask button.ok{background:#E11D48;border-color:transparent;color:#fff}
 .omr-keybtn.locked{color:#B91C44;border-color:rgba(225,29,72,.4);background:rgba(225,29,72,.06)}
+/* 답안 찍기(가짜 난수 정답표) 화면을 없애고, 진도 확인·시험 안내 카드로 대신한다 */
+.omr-off{padding:16px 15px;border-radius:14px;background:var(--panel-2);border:1px solid var(--card-line)}
+.omr-off b{display:block;font-size:14px;font-weight:900;color:var(--ink);margin-bottom:6px}
+.omr-off p{margin:0 0 10px;font-size:11.5px;line-height:1.65;font-weight:600;color:var(--ink-dim)}
+.omr-off .of-go{display:inline-flex;align-items:center;gap:6px;padding:10px 14px;border-radius:11px;background:linear-gradient(180deg,#FFD479,#FFB020);color:#3A2A05;font-size:12px;font-weight:900;text-decoration:none}
+.omr-off .of-note{display:block;margin-top:9px;font-size:10.5px;font-weight:700;color:var(--ink-faint)}
 
 /* 데스크톱 — 겹침 없이 */
 @media (min-width:901px){
@@ -2793,6 +2799,7 @@ body:not(.in-city) .isl-card .ic-top em{display:none}
     <button type="button" id="cloud-pop-sync">지금 동기화</button>
   </div>
   <div class="cp-state" id="cloud-pop-state">로컬만 사용 — 이 브라우저에만 저장합니다.</div>
+  <div id="pcBlock3d" style="margin-top:10px"></div>
   <details>
     <summary>처음 한 번 — Supabase SQL Editor에서 실행할 표 만들기 SQL</summary>
     <pre>create table if not exists public.gns_state (
@@ -2804,7 +2811,9 @@ body:not(.in-city) .isl-card .ic-top em{display:none}
 alter table public.gns_state enable row level security;
 drop policy if exists gns_state_rw on public.gns_state;
 create policy gns_state_rw on public.gns_state
-  for all to anon using (true) with check (true);</pre>
+  for all to anon using (true) with check (true);
+-- 🔐 이 정책은 anon key를 아는 사람이면 누구나 읽고 쓸 수 있습니다.
+--    저장소의 supabase-rls-hardening.sql 로 쓰기를 세 줄로 좁히는 것을 권합니다.</pre>
   </details>
 </div>
 
@@ -4774,7 +4783,7 @@ const GNS = (function () {
 })();
 </script>
 <!-- 🎒 학생별 게임 지갑(보유 위인·펫·코인) + 108 위인 데이터 — 3D 대도시 산책 캐릭터가 이 두 파일을 읽는다 -->
-<script src="gns-wallet.js?v=4"></script>
+<script src="gns-wallet.js?v=5"></script>
 <script src="heroes-108.js?v=8"></script>
 <script>/* =====================================================================
    GNS 영어수학 · 2022 개정 수학 교육과정 3D 보드게임 여정 맵
@@ -9680,7 +9689,8 @@ const GNS = (function () {
   function adminGate(reason, fn) {
     if (isAdmin()) { fn(); return; }
     if (window.GNS_LOCK && GNS_LOCK.require) { GNS_LOCK.require({ sub: reason }, fn); return; }
-    fn();
+    /* 잠금 스크립트를 못 읽었으면 열어 주지 않는다 (fail-closed) */
+    toast('🔐 원장님 잠금 모듈을 읽지 못했습니다 — 화면을 새로고침해 주세요');
   }
 
   function toast(msg) {
@@ -10679,6 +10689,19 @@ const GNS = (function () {
     }
     var key = answerKey(pad.unit, pad.stage);
     var mk = ['①', '②', '③', '④', '⑤'];
+    /* ⛔ 예전 OMR '답안 찍기' — 난수로 만든 정답표와 대조해 점수를 내던 화면이다.
+       실제 시험지 사진 채점은 시험장(exam-zone.html)에서만 한다. 카드는 진도 확인·안내용으로 정리. */
+    padSheet.innerHTML = '<div class="omr-off">' +
+      '<b>📝 이 단계는 시험장에서 사진으로 채점합니다</b>' +
+      '<p>예전의 ‘답안 찍기’ 화면은 난수로 만든 정답표와 대조해 점수를 내서 실제 시험과 맞지 않았습니다. ' +
+      '종이 시험지를 <b>시험장(3자리 부스)</b>에서 찍으면 AI가 공식 정답표와 대조해 채점하고, ' +
+      '통과한 점수가 이 화면의 진도에 그대로 반영됩니다.</p>' +
+      '<a class="of-go" href="exam-zone.html">📝 시험장 열기 — 사진으로 채점</a>' +
+      '<span class="of-note">지금 이 단원 카드는 진도 확인 · 선수 단원 · 시험 안내용입니다.</span>' +
+      '</div>';
+    if (padSubmitBtn) { padSubmitBtn.disabled = true; padSubmitBtn.textContent = '시험장에서 채점합니다'; }
+    return;
+    /* eslint-disable no-unreachable */
     var rows = '';
     for (var i = 0; i < s.items; i++) {
       var q = i + 1, pick = pad.picks[q];
@@ -10714,6 +10737,7 @@ const GNS = (function () {
 
   function fillPadSample() {
     var s = STAGE[pad.stage];
+    if (s && s.mode !== 'count') { toast('샘플 답안은 계산력 단계에서만 쓸 수 있습니다 — 시험장에서 사진으로 채점하세요'); return; }
     if (s.mode === 'count') {
       setPadCount(88 + Math.floor(Math.random() * 8));
       toast('샘플 계산력 점수를 넣었습니다 — 제출을 눌러 즉시 채점해 보세요');
@@ -10766,6 +10790,10 @@ const GNS = (function () {
   }
 
   function submitPad() {
+    if (STAGE[pad.stage] && STAGE[pad.stage].mode !== 'count') {
+      toast('이 단계는 시험장(exam-zone.html)에서 시험지 사진으로 채점합니다');
+      return;
+    }
     var st = padCurrentStudent();
     if (!stuStore.students.length) {
       toast('먼저 학생을 등록해 주세요 — 채점 기록은 학생 진도에 저장됩니다');
@@ -12816,7 +12844,10 @@ const GNS = (function () {
         e.stopPropagation();
         pop.hidden = !pop.hidden;
         chip.setAttribute('aria-expanded', pop.hidden ? 'false' : 'true');
-        if (!pop.hidden) { cloudFillInputs(); cloudPaint(); }
+        if (!pop.hidden) {
+          cloudFillInputs(); cloudPaint();
+          if (window.GNS_PC) { try { window.GNS_PC.mount(document.getElementById('pcBlock3d'), { toast: toast }); } catch (e) { } }
+        }
       });
       document.addEventListener('click', function (e) {
         if (pop.hidden) return;
