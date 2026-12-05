@@ -10546,8 +10546,10 @@ const GNS = (function () {
   /* 응시 학생 칸 — 등록된 학생이 없으면 '＋ 학생 등록'을 바로 여기서 */
   function renderPadStudentRow() {
     var empty = !stuStore.students.length;
+    var offStage = !!(STAGE[pad.stage] && STAGE[pad.stage].mode !== 'count');
     padStudentSel.disabled = empty;
-    padSubmitBtn.disabled = empty;
+    padSubmitBtn.disabled = empty || offStage;
+    if (offStage) padSubmitBtn.textContent = '시험장에서 채점합니다';
     if (padAddStuBtn) {
       padAddStuBtn.classList.toggle('hot', empty);
       padAddStuBtn.textContent = empty ? '＋ 학생 등록' : '＋ 학생';
@@ -10661,7 +10663,7 @@ const GNS = (function () {
     renderPadSheet();
     if (!pad.submitted || pad.submitted.unit !== pad.unit || pad.submitted.stage !== pad.stage) {
       padResult.hidden = true; padResult.innerHTML = '';
-      padSubmitBtn.textContent = '제출 및 즉시 채점';
+      padSubmitBtn.textContent = (STAGE[pad.stage] && STAGE[pad.stage].mode !== 'count') ? '시험장에서 채점합니다' : '제출 및 즉시 채점';
     } else {
       padSheet.hidden = true;
     }
