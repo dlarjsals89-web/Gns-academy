@@ -70,7 +70,7 @@ def run(w, h, tag, shopper=False):
         ok(tag + ': 다리 12개', len(bs) == 12, [b['a'] + '>' + b['b'] for b in bs])
         ok(tag + ': 봉인/열림 상태 존재', any(b['state'] == 'sealed' for b in bs) and any(b['state'] == 'open' for b in bs),
            [(b['a'], b['state']) for b in bs])
-        ok(tag + ': 다리 길이 10~90', all(10 < b['span'] < 90 for b in bs), [b['span'] for b in bs])
+        ok(tag + ': 다리 길이 10~130', all(10 < b['span'] < 130 for b in bs), [b['span'] for b in bs])
         ov = pg.evaluate("() => ({sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth})")
         ok(tag + ': 가로 넘침 없음', ov['sw'] <= ov['cw'], ov)
         ok(tag + ': 콘솔 에러 0', len(e) == 0, e[:5])

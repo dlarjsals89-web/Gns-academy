@@ -1181,6 +1181,28 @@ body[data-theme="dark"] .link-focus-btn.on{color:#FFE58A;border-color:rgba(250,2
   .link-focus-btn .lf-txt{display:none}
 }
 
+/* ⛶ 전체화면 — 상단 바 소형 버튼 (모든 페이지 공통 모양) */
+.fs-btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  min-height:38px;padding:6px 11px;border-radius:12px;
+  border:1px solid var(--line);background:var(--panel);color:var(--ink-dim);
+  font:inherit;font-size:12px;font-weight:800;letter-spacing:-.01em;cursor:pointer;white-space:nowrap;
+  pointer-events:auto;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  transition:.2s cubic-bezier(.4,0,.2,1);
+}
+.fs-btn:hover{color:var(--ink);transform:translateY(-1px)}
+.fs-btn:active{transform:none}
+.fs-btn .fs-ico{font-size:15px;line-height:1}
+.fs-btn.on{
+  border-color:rgba(250,204,21,.78);color:#7A5100;
+  background:linear-gradient(160deg,rgba(250,204,21,.26),rgba(250,204,21,.08));
+  box-shadow:0 0 0 1px rgba(250,204,21,.32),0 6px 20px rgba(250,204,21,.18);
+}
+body[data-theme="dark"] .fs-btn.on{color:#FFE58A}
+/* 좁은 화면에서는 글자를 접고 아이콘만 — 상단 한 줄이 깨지지 않게 */
+@media (max-width:1420px){ .fs-btn .fs-txt{display:none} .fs-btn{padding:6px 9px} }
+@media (max-width:900px){ .fs-btn{min-height:34px;padding:5px 8px;border-radius:10px} .fs-btn .fs-txt{display:none} }
+
 .focus-tag{
   display:inline-flex;align-items:center;gap:.40em;padding:.30em .72em;border-radius:2em;
   background:rgba(6,14,24,.90);border:1px solid rgba(250,204,21,.9);
@@ -2690,6 +2712,10 @@ body:not(.in-city) .isl-card .ic-top em{display:none}
     <button type="button" class="link-focus-btn" id="link-focus" aria-pressed="false"
             title="고른 단원의 선수·후속 단원을 빛기둥·3D 아치로 이어 보고, 여러 층을 한 화면에 담습니다">
       <span class="lf-ico" aria-hidden="true">🔗</span><span class="lf-txt">연결 보기</span>
+    </button>
+
+    <button type="button" class="fs-btn" id="fsBtn" aria-pressed="false" title="전체화면 — 이 화면을 꽉 채워 봅니다" aria-label="전체화면">
+      <span class="fs-ico" aria-hidden="true">⛶</span><span class="fs-txt">전체화면</span>
     </button>
 
     <button type="button" class="menu-btn" id="menu-open" aria-controls="menu-drawer" aria-expanded="false" title="학원 진도 · 라인 필터 · 발표 코스 열기">
@@ -5776,7 +5802,7 @@ const GNS = (function () {
   var HOLO = {
     floorGap: 10,        /* 한 층(학년 섬) 사이 높이 */
     apexGap: 40,         /* 심화 섬 위 정상 신전까지 */
-    colX: 104,           /* 지그재그 세 기둥의 좌우 간격 — 섬이 서로 겹치지 않게 벌린다 */
+    colX: 145,           /* 지그재그 세 기둥의 좌우 간격 — 16:9 화면 좌우 끝까지 꽉 차게 넓게 벌린다 */
     levels: [
       { id: 'elem', name: '초등', floors: '초4~6층', rank: '루키',   tiers: ['e4', 'e5', 'e6'],                   label: '초등 START 시티' },
       { id: 'mid',  name: '중등', floors: '중1~3층', rank: '챌린저', tiers: ['m1', 'm2', 'm3'],                   label: '중등 시티' },
@@ -5802,7 +5828,7 @@ const GNS = (function () {
   var POS_OF = {};
   var EXAM_TIER_LIST = TIERS.filter(function (t) { return t.exam; });
   /* 왼쪽 → 가운데 → 오른쪽 → 가운데 … 로 크게 흔들며 오르는 지그재그.
-     다리 길이를 넉넉히 두려고 세 기둥(±104)만 쓴다. */
+     세 기둥(±145)으로 넓게 벌려 전체(ALL) 보기에서 좌우 화면을 꽉 채운다. */
   var ZIG_X = [-HOLO.colX, 0, HOLO.colX, 0];
   EXAM_TIER_LIST.forEach(function (t, i) {
     POS_OF[t.id] = {
@@ -7763,6 +7789,80 @@ const GNS = (function () {
     scene.fog.far = far;
   }
 
+  /* 점 묶음의 **화면 경계 그 자체**에 꼭 맞춰 카메라를 앉힌다.
+     framePoints 는 점들의 '평균'을 중심으로 잡아 위로 긴 하늘 도시에서 아래 빈칸이 크게 남았다.
+     이 함수는 카메라 축의 경계 상자 → 실제 투영 경계 → 거리·중심 순서로 몇 번 다듬어
+     위아래 여백을 같이 줄이고 16:9 화면 좌우를 최대한 넓게 쓴다. */
+  function frameCloud(pts, yaw, pitch, pad, dur) {
+    if (!pts.length) return;
+    pad = pad || 1.02;
+    var dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).normalize();
+    var right = new THREE.Vector3().crossVectors(camera.up, dir).normalize();
+    var upv = new THREE.Vector3().crossVectors(dir, right).normalize();
+    var sr = safeRect();
+    /* 오른쪽 층 이동 레일(↑ 한 층 위 … 진도표)은 3D 위에 겹쳐 있다 —
+       넓은 화면에서는 그 폭만큼 자리를 비켜서 섬이 레일에 가리지 않게 한다 */
+    if (window.innerWidth > 820) {
+      var rail = document.getElementById('floor-jump');
+      if (rail) {
+        var rr = rail.getBoundingClientRect();
+        if (rr.width > 20 && rr.left > sr.vw * 0.6) {
+          var needR = Math.round(sr.vw - rr.left) + 6;
+          if (needR > sr.vw - sr.l - sr.w) sr.w = Math.max(140, sr.vw - sr.l - needR);
+        }
+      }
+    }
+    var vf = camera.fov * Math.PI / 180, tanV = Math.tan(vf / 2), tanH = tanV * camera.aspect;
+    var fw = Math.max(0.34, sr.w / sr.vw), fh = Math.max(0.30, sr.h / sr.vh);
+    /* 카메라 축(r·u·depth) 경계 — 평균이 아니라 경계의 한가운데를 중심으로 */
+    var rMin = 1e9, rMax = -1e9, uMin = 1e9, uMax = -1e9, dMin = 1e9, dMax = -1e9;
+    pts.forEach(function (p) {
+      var r = p.dot(right), u = p.dot(upv), d = p.dot(dir);
+      if (r < rMin) rMin = r; if (r > rMax) rMax = r;
+      if (u < uMin) uMin = u; if (u > uMax) uMax = u;
+      if (d < dMin) dMin = d; if (d > dMax) dMax = d;
+    });
+    var center = right.clone().multiplyScalar((rMin + rMax) / 2)
+      .addScaledVector(upv, (uMin + uMax) / 2)
+      .addScaledVector(dir, (dMin + dMax) / 2);
+    var D = Math.max(24, (rMax - rMin) * pad / (2 * tanH * fw) + (dMax - dMin) / 2);
+    /* ② 실제 투영 경계를 보며 거리·중심을 다듬는다 (서랍이 열려 있으면 그만큼 비켜 앉는다) */
+    var wantW = 2 * fw / pad, wantH = 2 * fh / pad;
+    var ndcCx = (sr.l + sr.w / 2) / sr.vw * 2 - 1;
+    var ndcCy = 1 - (sr.t + sr.h / 2) / sr.vh * 2;
+    for (var it = 0; it < 12; it++) {
+      var camPos = center.clone().addScaledVector(dir, D);
+      var minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+      for (var i = 0; i < pts.length; i++) {
+        var rel = pts[i].clone().sub(camPos);
+        var depth = Math.max(0.6, -rel.dot(dir));
+        var nx = rel.dot(right) / (depth * tanH);
+        var ny = rel.dot(upv) / (depth * tanV);
+        if (nx < minX) minX = nx; if (nx > maxX) maxX = nx;
+        if (ny < minY) minY = ny; if (ny > maxY) maxY = ny;
+      }
+      var scale = Math.max((maxX - minX) / wantW, (maxY - minY) / wantH);
+      var cx = (minX + maxX) / 2 - ndcCx, cy = (minY + maxY) / 2 - ndcCy;
+      var okScale = Math.abs(scale - 1) < 0.004;
+      var okPos = Math.abs(cx) < 0.003 && Math.abs(cy) < 0.003;
+      if (okScale && okPos) break;
+      if (!okScale) D = Math.max(20, Math.min(3000, D * scale));
+      /* 화면 안에서 밀어야 할 양(NDC) → 월드 거리로 환산해 목표점을 옴긴다 */
+      center.addScaledVector(right, cx * D * tanH);
+      center.addScaledVector(upv, cy * D * tanV);
+    }
+    D = Math.max(14, Math.min(3000, D));
+    syncFog(D);
+    state.camYaw = yaw;
+    state.camPitch = pitch;
+    camTween = {
+      t0: performance.now(), dur: dur == null ? 1050 : Math.max(1, dur),
+      fromP: camera.position.clone(),
+      toP: center.clone().addScaledVector(dir, D),
+      fromT: controls.target.clone(), toT: center.clone()
+    };
+  }
+
   /* 점 묶음에 꼭 맞춰 카메라를 앉힌다 — 비스듬한 하늘길도 화면을 꽉 채운다 */
   function framePoints(pts, yaw, pitch, pad, dur) {
     pad = pad || 1.03;
@@ -7803,13 +7903,24 @@ const GNS = (function () {
     var pts = [];
     TIERS.forEach(function (t) {
       var c = CITY[t.id];
-      for (var a = 0; a < 8; a++) {
-        var ang = a * Math.PI / 4;
+      for (var a = 0; a < 12; a++) {
+        var ang = a * Math.PI / 6;
         pts.push(new THREE.Vector3(c.px + Math.cos(ang) * c.R, c.py + 0.6, c.pz + Math.sin(ang) * c.R));
       }
-      pts.push(new THREE.Vector3(c.px, c.py + 18, c.pz));
+      /* 섬 이름 카드(섬 위 15.5~21)까지 화면 안에 */
+      pts.push(new THREE.Vector3(c.px, c.py + 24, c.pz));
       pts.push(new THREE.Vector3(c.px, c.py - c.R * 0.42, c.pz));
     });
+    /* 초·중·고 반 이름표 — 가장 왼쪽 섬 바깥에 서므로 그것까지 프레임에 넣는다
+       (좁은 화면에서는 그 이름표를 숨기므로 자리도 잡지 않는다) */
+    if (window.innerWidth > 820) {
+      HOLO.levels.forEach(function (lv) {
+        var leftX = 0;
+        lv.tiers.forEach(function (id) { var c = CITY[id]; if (c) leftX = Math.min(leftX, c.px - c.R); });
+        pts.push(new THREE.Vector3(leftX - 24, lv.y - 5, 0));
+        pts.push(new THREE.Vector3(leftX - 24, lv.y + 5, 0));
+      });
+    }
     /* 정상 APEX 신전 */
     var A = HOLO.apex;
     for (var aa = 0; aa < 8; aa++) {
@@ -7854,7 +7965,9 @@ const GNS = (function () {
   function frameAll(dur) {
     var c = CITY[state.tier];
     if (c) frameCity(c, dur, 0.86);
-    else frameBox(regionBox(), HOME_VIEW.yaw, HOME_VIEW.pitch, 0.98, dur);
+    /* 전체(ALL) — 12개 학년 섬 + 정상 신전 + 반 이름표까지 점마다 꼭 맞춰 앉힌다.
+       상자(Box) 대신 실제 내용 점으로 맞추므로 16:9 화면 좌우를 훨씬 넓게 쓴다. */
+    else frameCloud(regionPoints(), HOME_VIEW.yaw, HOME_VIEW.pitch, 1.02, dur);
   }
 
   function riseBox() {
@@ -11332,7 +11445,8 @@ const GNS = (function () {
   /* ==================================================================
      🚶 3D 하늘 도시 산책 — 학생 본인 · 위인 · 펫이 섬을 **자유롭게** 돌아다닌다
      ─────────────────────────────────────────────────────────────────
-     · 크기: 건물(2~9m)보다 작게 — 위인 0.55 · 펫 0.45 · 학생 0.85 (위인의 약 1.55배)
+     · 크기: 건물(2~9m)보다 작게 — 위인 0.83 · 펫 0.68 · 학생 1.28 (위인의 약 1.55배)
+       (2026-12-06: 산책 캐릭터를 정확히 1.5배 키움 — 0.55/0.45/0.85 → 0.83/0.68/1.28)
      · 이동: 섬 바닥의 빈 자리(도로·광장)로 목표(tx,tz)를 찍고 걸어간다.
        단원 타워·장식 빌딩 숲은 충돌 목록(c.walkObs)에 넣어 절대 뚫지 않는다.
      · 도착하면 4~8초 여유 있게 쉬었다가(걷는 시간은 2~3초) 또 다른 빈 자리로
@@ -11340,7 +11454,7 @@ const GNS = (function () {
        → 지금은 한 장 그림이지만, 프레임 시트를 넣으면 그대로 재생된다
      ================================================================== */
   var WALK = {
-    HERO_H: 0.55, PET_H: 0.45, STU_H: 0.85,        /* 빌딩 대비 1/4 크기 */
+    HERO_H: 0.83, PET_H: 0.68, STU_H: 1.28,        /* 빌딩 대비 1/4 크기 · 2026-12-06 1.5배 확대 */
     RATIO: 1.55,
     chars: [], sig: '', labels: true, lastCheck: 0, tex: {}, heroMap: null,
     grp: null, city: null, built: 0, frames: {}, spotted: false, lastBuild: 0
@@ -11559,8 +11673,8 @@ const GNS = (function () {
      · 목표는 '건물과 겹치지 않고, 지금 자리에서 곧장 걸어갈 수 있는' 빈 바닥만 고른다
      · 매 프레임 다음 자리가 건물과 겹치면 진입을 막고 옆으로 비켜 가거나 목표를 새로 잡는다
      ================================================================ */
-  var WALK_CH_R = 0.42;              /* 캐릭터 몸 반경 */
-  var WALK_PAD = WALK_CH_R + 0.10;   /* 건물 경계에서 이만큼 더 떨어져 걷는다 */
+  var WALK_CH_R = 0.63;              /* 캐릭터 몸 반경 — 1.5배 커진 몸에 맞춰 0.42 → 0.63 */
+  var WALK_PAD = WALK_CH_R + 0.15;   /* 건물 경계에서 이만큼 더 떨어져 걷는다 */
 
   function walkObstacles(cid) { return (CITY[cid] && CITY[cid].walkObs) || []; }
 
@@ -11743,8 +11857,8 @@ const GNS = (function () {
           spr.material.map = t.tex; spr.userData.sharedMap = true; spr.material.needsUpdate = true;
           ch.aspect = t.aspect;
         });
-        ch.label = walkLabel(ch.name, ch.sub, ch.color, 0.155);
-        ch.label.position.y = ch.h + 0.10;
+        ch.label = walkLabel(ch.name, ch.sub, ch.color, 0.233);
+        ch.label.position.y = ch.h + 0.15;
       } else if (r.kind === 'pet') {
         var pet = r.pet;
         var sp = String(pet.species || 'dragon'), lv = Math.max(1, Math.min(9, +pet.lv || 1));
@@ -11755,8 +11869,8 @@ const GNS = (function () {
           spr.material.map = t.tex; spr.userData.sharedMap = true; spr.material.needsUpdate = true;
           ch.aspect = t.aspect;
         });
-        ch.label = walkLabel(ch.name, ch.sub, ch.color, 0.145);
-        ch.label.position.y = ch.h + 0.09;
+        ch.label = walkLabel(ch.name, ch.sub, ch.color, 0.218);
+        ch.label.position.y = ch.h + 0.135;
       } else {
         var st = r.stu;
         ch.isStudent = true;
@@ -11774,16 +11888,16 @@ const GNS = (function () {
           spr.material.map = tex; spr.material.needsUpdate = true;
           ch.aspect = cv.width / cv.height;
         }
-        ch.label = walkLabel(ch.name, '', '#7FE6FF', 0.195, true);
-        ch.label.position.y = ch.h + 0.10;
-        /* 발밑 하이라이트 링 — 작아진 캐릭터에 맞춰 1/4 크기로 */
+        ch.label = walkLabel(ch.name, '', '#7FE6FF', 0.293, true);
+        ch.label.position.y = ch.h + 0.15;
+        /* 발밑 하이라이트 링 — 커진 캐릭터에 맞춰 1.5배 */
         var ringMat = new THREE.MeshBasicMaterial({
           color: 0x7FE6FF, transparent: true, opacity: 0.55, side: THREE.DoubleSide,
           depthWrite: false, blending: THREE.AdditiveBlending, fog: false
         });
-        var ring = new THREE.Mesh(new THREE.RingGeometry(0.17, 0.235, 24), ringMat);
+        var ring = new THREE.Mesh(new THREE.RingGeometry(0.255, 0.353, 24), ringMat);
         ring.rotation.x = -Math.PI / 2;
-        ring.position.y = 0.03;
+        ring.position.y = 0.045;
         grp.add(ring);
         ch.ring = ring;
       }
@@ -11852,7 +11966,10 @@ const GNS = (function () {
           ch.pause -= dt;
         } else {
           var len = Math.max(6, bb.span);
-          ch.bt += ch.bdir * (ch.v * dt / len);
+          /* 지그재그를 ±145로 넓혀 다리가 길어졌다 — 다리 길이에 맞춰 발놀림도 올려
+             건너는 데 40초를 넘기지 않게 한다 (짧은 다리는 그대로) */
+          var crossV = Math.max(ch.v, len / 40);
+          ch.bt += ch.bdir * (crossV * dt / len);
           speed = ch.v;
         }
         if (ch.bt >= 1 || ch.bt <= 0) {
@@ -11931,7 +12048,7 @@ const GNS = (function () {
 
       ch.dd = ch.mode === 'roam' ? Math.sqrt((ch.tx - ch.x) * (ch.tx - ch.x) + (ch.tz - ch.z) * (ch.tz - ch.z)) : 0;
       var moving = speed > 0 && ch.pause <= 0;
-      var bob = moving ? Math.abs(Math.sin(ch.ph)) * 0.018 * (ch.h / WALK.HERO_H) : 0;
+      var bob = moving ? Math.abs(Math.sin(ch.ph)) * 0.027 * (ch.h / WALK.HERO_H) : 0;
       ch.ph += dt * (moving ? 7.2 : 2.4);
       ch.fph += dt * (moving ? 1 : 0.15);
       if (spr.position.lengthSq() > 0) spr.position.y += bob;
@@ -11951,13 +12068,13 @@ const GNS = (function () {
       spr.material.opacity += (wantOp - spr.material.opacity) * Math.min(1, dt * 4.5);
 
       if (ch.label) {
-        ch.label.position.set(spr.position.x, spr.position.y + ch.h + (ch.isStudent ? 0.10 : 0.09) + bob * 0.5, spr.position.z);
+        ch.label.position.set(spr.position.x, spr.position.y + ch.h + (ch.isStudent ? 0.15 : 0.135) + bob * 0.5, spr.position.z);
         var wantLb = !dim && (ch.isStudent ? true : (WALK.labels && islandPx > 40));
         ch.label.material.opacity += ((wantLb ? 1 : 0) - ch.label.material.opacity) * Math.min(1, dt * 7);
         ch.label.visible = ch.label.material.opacity > 0.02;
       }
       if (ch.ring) {
-        ch.ring.position.set(spr.position.x, spr.position.y + 0.02 - bob, spr.position.z);
+        ch.ring.position.set(spr.position.x, spr.position.y + 0.03 - bob, spr.position.z);
         ch.ring.material.opacity = dim ? 0.12 : (0.30 + 0.14 * Math.sin(ch.ph * 0.8));
         ch.ring.visible = !!vis;
       }
@@ -12005,7 +12122,7 @@ const GNS = (function () {
   function walkSpotCam(ch) {
     var narrow = window.innerWidth < 700;
     /* 건물(4~10m) 숲 위에서 내려다보며 잡는다 — 눈높이에 두면 건물에 가려 캐릭터가 안 보인다 */
-    var out = narrow ? 5.4 : 4.2, up = narrow ? 5.2 : 4.6;
+    var out = narrow ? 6.8 : 5.3, up = narrow ? 6.5 : 5.8;
     var px = ch.sprite ? ch.sprite.position.x : 0;
     var py = ch.sprite ? ch.sprite.position.y : 0;
     var pz = ch.sprite ? ch.sprite.position.z : 0;
@@ -12209,6 +12326,8 @@ const GNS = (function () {
     need: EXAM_NEED, needSources: NEED_SOURCES,
     select: selectUnit, tier: setTier, line: setLine, theme: setTheme,
     frameStairs: frameStairs, frameAll: frameAll, frameTierBand: frameTierBand,
+    /* 전체(ALL) 프레임에 쓰는 실제 내용 점 — 화면 채움 검증용 */
+    regionPoints: regionPoints,
     floorStep: stepFloor, floorJump: jumpToLevel,
     floorBox: function (id) { var t = FLOOR_TARGETS[id]; return t ? bandBox(t.ids) : null; },
     /* 🕸 거미줄 연결선은 걷어 냈다 — 항상 0개 (검증용) */
@@ -12761,6 +12880,76 @@ const GNS = (function () {
     };
   }
   cloudInit();
+})();
+</script>
+
+<!-- ⛶ 전체화면 — 버튼 하나로 지금 화면을 꽉 채운다 (모든 페이지 공통 스크립트) -->
+<script>
+(function () {
+  var btn = document.getElementById('fsBtn');
+  if (!btn) return;
+  var doc = document, root = doc.documentElement;
+  var icon = btn.querySelector('.fs-ico'), txt = btn.querySelector('.fs-txt');
+  var toastEl = null, toastTimer = null;
+
+  function fsNow() {
+    return doc.fullscreenElement || doc.webkitFullscreenElement || doc.msFullscreenElement ||
+           doc.webkitCurrentFullScreenElement || null;
+  }
+  function supported() {
+    return !!(root.requestFullscreen || root.webkitRequestFullscreen || root.msRequestFullscreen || root.mozRequestFullScreen);
+  }
+  function say(msg) {
+    if (!toastEl) {
+      toastEl = doc.createElement('div');
+      toastEl.id = 'fs-toast';
+      toastEl.setAttribute('role', 'status');
+      toastEl.style.cssText = 'position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom,0px));' +
+        'transform:translateX(-50%);z-index:2147483000;max-width:86vw;padding:11px 16px;border-radius:14px;' +
+        'background:rgba(8,16,28,.94);color:#EAF7FF;border:1px solid rgba(120,220,255,.42);' +
+        'font:700 12.5px/1.45 system-ui,-apple-system,"Noto Sans KR","Apple SD Gothic Neo",sans-serif;' +
+        'text-align:center;box-shadow:0 14px 34px rgba(0,0,0,.5);pointer-events:none;opacity:0;transition:opacity .2s';
+      doc.body.appendChild(toastEl);
+    }
+    toastEl.textContent = msg; toastEl.style.opacity = '1';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.style.opacity = '0'; }, 3000);
+  }
+  function paint() {
+    var on = !!fsNow();
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.setAttribute('aria-label', on ? '전체화면 나가기' : '전체화면');
+    btn.title = on ? '전체화면 나가기 — 원래 화면으로 (Esc)' : '전체화면 — 이 화면을 꽉 채워 봅니다';
+    if (txt) txt.textContent = on ? '나가기' : '전체화면';
+    if (icon) icon.textContent = '⛶';
+  }
+  btn.addEventListener('click', function () {
+    if (fsNow()) {
+      var ex = doc.exitFullscreen || doc.webkitExitFullscreen || doc.msExitFullscreen || doc.mozCancelFullScreen;
+      if (ex) { try { ex.call(doc); } catch (e) { } }
+      return;
+    }
+    if (!supported()) {
+      say('이 브라우저는 전체화면을 지원하지 않아요 — 홈 화면에 추가해 앱으로 열면 꽉 찹니다');
+      return;
+    }
+    var req = root.requestFullscreen || root.webkitRequestFullscreen || root.msRequestFullscreen || root.mozRequestFullScreen;
+    var r = null;
+    try { r = req.call(root, { navigationUI: 'hide' }); }
+    catch (e) { try { r = req.call(root); } catch (e2) { r = null; } }
+    if (r && typeof r.then === 'function') {
+      r.then(function () { paint(); }, function () {
+        say('전체화면이 막혔어요 — 브라우저가 허용하지 않았습니다');
+      });
+    }
+    setTimeout(paint, 120);
+  });
+  ['fullscreenchange', 'webkitfullscreenchange', 'msfullscreenchange'].forEach(function (ev) {
+    doc.addEventListener(ev, function () { paint(); setTimeout(paint, 80); });
+  });
+  paint();
+  window.GNS_FS = { on: function () { return !!fsNow(); }, supported: supported };
 })();
 </script>
 </body>
