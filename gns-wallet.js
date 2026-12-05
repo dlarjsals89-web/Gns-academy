@@ -2605,8 +2605,243 @@
     }
   }
 
-  /* 메인 — 캔버스에 2.5등신 SD 학생 캐릭터를 그린다 */
+var AV_SPR = {"v":"v8-sd","scale":0.55,"fixed":{"cx":515,"feet":1414,"hh":1338},"body":{"navy":{"f":"body-navy.png","x":205,"y":69,"w":619,"h":1350},"sky":{"f":"body-sky.png","x":205,"y":69,"w":619,"h":1350},"mint":{"f":"body-mint.png","x":205,"y":69,"w":619,"h":1350},"leaf":{"f":"body-leaf.png","x":205,"y":69,"w":619,"h":1350},"sun":{"f":"body-sun.png","x":205,"y":69,"w":619,"h":1350},"coral":{"f":"body-coral.png","x":205,"y":69,"w":619,"h":1350},"ruby":{"f":"body-ruby.png","x":205,"y":69,"w":619,"h":1350},"pink":{"f":"body-pink.png","x":205,"y":69,"w":619,"h":1350},"violet":{"f":"body-violet.png","x":205,"y":69,"w":619,"h":1350},"slate":{"f":"body-slate.png","x":205,"y":69,"w":619,"h":1350},"crimson":{"f":"body-crimson.png","x":205,"y":69,"w":619,"h":1350},"pastel":{"f":"body-pastel.png","x":205,"y":69,"w":619,"h":1350}},"hair":{"bob":{"f":"hair-bob.png","x":191,"y":81,"w":633,"h":904},"pony":{"f":"hair-pony.png","x":214,"y":62,"w":624,"h":700},"twin":{"f":"hair-twin.png","x":87,"y":81,"w":844,"h":877},"spiky":{"f":"hair-spiky.png","x":204,"y":57,"w":611,"h":1096},"curl":{"f":"hair-curl.png","x":186,"y":67,"w":646,"h":528},"long":{"f":"hair-long.png","x":222,"y":114,"w":585,"h":1039},"bun":{"f":"hair-bun.png","x":229,"y":52,"w":560,"h":1101},"wave":{"f":"hair-wave.png","x":178,"y":64,"w":693,"h":926},"twoblock":{"f":"hair-twoblock.png","x":231,"y":81,"w":553,"h":514},"wolf":{"f":"hair-wolf.png","x":198,"y":80,"w":621,"h":879},"halfbun":{"f":"hair-halfbun.png","x":218,"y":29,"w":599,"h":994}},"face":{"wink":{"f":"face-wink.png","x":312,"y":410,"w":365,"h":164},"happy":{"f":"face-happy.png","x":260,"y":378,"w":538,"h":312},"cool":{"f":"face-cool.png","x":327,"y":380,"w":466,"h":323},"cat":{"f":"face-cat.png","x":315,"y":378,"w":454,"h":245},"blush":{"f":"face-blush.png","x":326,"y":409,"w":467,"h":290},"star":{"f":"face-star.png","x":259,"y":378,"w":533,"h":278},"focus":{"f":"face-focus.png","x":342,"y":409,"w":351,"h":82}},"acc":{"cap":{"f":"acc-cap.png","x":209,"y":65,"w":592,"h":538},"glasses":{"f":"acc-glasses.png","x":239,"y":379,"w":554,"h":324},"bow":{"f":"acc-bow.png","x":226,"y":79,"w":596,"h":519},"crown":{"f":"acc-crown.png","x":244,"y":61,"w":572,"h":562},"phones":{"f":"acc-phones.png","x":220,"y":147,"w":590,"h":525},"scarf":{"f":"acc-scarf.png","x":348,"y":630,"w":352,"h":213},"wizard":{"f":"acc-wizard.png","x":51,"y":36,"w":922,"h":587}},"cos":{"visor":{"f":"cos-visor.png","x":214,"y":82,"w":603,"h":513},"cat_ears":{"f":"cos-cat_ears.png","x":202,"y":63,"w":615,"h":534},"hood":{"f":"cos-hood.png","x":193,"y":49,"w":634,"h":574},"bunny_ears":{"f":"cos-bunny_ears.png","x":241,"y":14,"w":542,"h":609},"wizard_hat":{"f":"cos-wizard_hat.png","x":136,"y":7,"w":750,"h":616},"crown":{"f":"cos-crown.png","x":228,"y":26,"w":591,"h":570},"dragon_horns":{"f":"cos-dragon_horns.png","x":211,"y":51,"w":606,"h":545},"halo":{"f":"cos-halo.png","x":215,"y":0,"w":598,"h":622},"round_glasses":{"f":"cos-round_glasses.png","x":218,"y":347,"w":599,"h":256},"star_shades":{"f":"cos-star_shades.png","x":219,"y":347,"w":598,"h":250},"goggles":{"f":"cos-goggles.png","x":218,"y":347,"w":600,"h":345},"thief_mask":{"f":"cos-thief_mask.png","x":222,"y":347,"w":595,"h":251},"red_awaken":{"f":"cos-red_awaken.png","x":222,"y":347,"w":595,"h":237},"galaxy_band":{"f":"cos-galaxy_band.png","x":222,"y":347,"w":594,"h":227},"jumper":{"f":"cos-jumper.png","x":247,"y":565,"w":528,"h":848},"hoodie":{"f":"cos-hoodie.png","x":249,"y":565,"w":525,"h":849},"detective_coat":{"f":"cos-detective_coat.png","x":250,"y":565,"w":524,"h":880},"archmage_robe":{"f":"cos-archmage_robe.png","x":206,"y":565,"w":609,"h":858},"paladin_armor":{"f":"cos-paladin_armor.png","x":248,"y":565,"w":527,"h":849},"astronaut_suit":{"f":"cos-astronaut_suit.png","x":246,"y":565,"w":532,"h":853},"cloak":{"f":"cos-cloak.png","x":191,"y":79,"w":634,"h":1307},"butterfly_wings":{"f":"cos-butterfly_wings.png","x":65,"y":79,"w":879,"h":1330},"wings":{"f":"cos-wings.png","x":114,"y":81,"w":799,"h":1306},"demon_wings":{"f":"cos-demon_wings.png","x":47,"y":81,"w":930,"h":1312},"jetpack":{"f":"cos-jetpack.png","x":201,"y":181,"w":623,"h":1210},"fox_tail":{"f":"cos-fox_tail.png","x":14,"y":80,"w":1001,"h":1310},"pencil_sword":{"f":"cos-pencil_sword.png","x":85,"y":133,"w":732,"h":1230},"math_wand":{"f":"cos-math_wand.png","x":217,"y":127,"w":688,"h":1159},"golden_calc":{"f":"cos-golden_calc.png","x":577,"y":259,"w":241,"h":1084},"grimoire":{"f":"cos-grimoire.png","x":345,"y":425,"w":638,"h":540},"thunder_trident":{"f":"cos-thunder_trident.png","x":57,"y":117,"w":760,"h":1246},"galaxy_staff":{"f":"cos-galaxy_staff.png","x":214,"y":133,"w":753,"h":1230}}};;
+  var AV_SPR_BASE = 'assets/avatar/';
+  var AV_IMG = {}, AV_DRAW_REG = [], AV_REPAINT_Q = false;
+
+  function avColorId(hex) {
+    var h = String(hex || '').toLowerCase();
+    for (var i = 0; i < AV_COLORS.length; i++)
+      if (AV_COLORS[i].v.toLowerCase() === h || AV_COLORS[i].id === h) return AV_COLORS[i].id;
+    return 'navy';
+  }
+  function avPic(group, id) {
+    var g = AV_SPR && AV_SPR[group];
+    return (g && id && g[id]) ? g[id] : null;
+  }
+  function avLoad(a) {
+    if (!a || !a.f) return null;
+    var n = a.f, c = AV_IMG[n];
+    if (c) return c.state === 1 ? c.img : null;
+    c = AV_IMG[n] = { state: 0, img: null };
+    var im = new Image();
+    im.onload = function () { c.img = im; c.state = 1; avQueueRepaint(); };
+    im.onerror = function () { c.state = 2; avQueueRepaint(); };
+    im.src = AV_SPR_BASE + n;
+    return null;
+  }
+  function avImgState(a) {
+    var c = a && a.f ? AV_IMG[a.f] : null;
+    return c ? c.state : -1;
+  }
+  function avQueueRepaint() {
+    var run = function () { avRepaintAll(); };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
+    else setTimeout(run, 40);
+  }
+  function avRepaintAll() {
+    var list = AV_DRAW_REG; AV_DRAW_REG = [];
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i];
+      if (!r || !r.ctx || !r.ctx.canvas) continue;
+      var cv = r.ctx.canvas;
+      if (typeof cv.isConnected === 'boolean' && !cv.isConnected) continue;
+      try {
+        r.ctx.save();
+        if (r.tx && r.ctx.setTransform) r.ctx.setTransform(r.tx[0], r.tx[1], r.tx[2], r.tx[3], r.tx[4], r.tx[5]);
+        drawAvatar(r.ctx, r.W, r.H, r.av, r.opt);
+        r.ctx.restore();
+      } catch (e) { }
+    }
+    try { document.dispatchEvent(new CustomEvent('gns:avatar-repaint')); } catch (e) { }
+  }
+  /* 스프라이트 한 장 — 아직 안 왔으면 조용히 넘어가고, 오면 다시 그린다 */
+  function avLayer(ctx, a, pre) {
+    if (!a) return 0;
+    var im = pre || avLoad(a);
+    if (!im) return 0;
+    ctx.drawImage(im, a.x, a.y, a.w, a.h);
+    return 1;
+  }
+
+  /* 오라 — 발밑 글로우 · 파티클 (캔버스로 그린다) */
+  function avAuraSprite(ctx, id, front) {
+    if (!id) return;
+    var CX = AV_SPR.fixed.cx, FY = 1408;
+    function rad(cx, cy, r, stops) {
+      var g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+      for (var i = 0; i < stops.length; i++) g.addColorStop(stops[i][0], stops[i][1]);
+      return g;
+    }
+    function star(x, y, r, col) {
+      ctx.beginPath();
+      for (var i = 0; i < 8; i++) {
+        var a = i * Math.PI / 4, rr = i % 2 ? r * 0.34 : r;
+        var px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath(); ctx.fillStyle = col; ctx.fill();
+    }
+    function ground(rx, ry, stops) {
+      ctx.fillStyle = rad(CX, FY, rx, stops);
+      ctx.beginPath(); ctx.ellipse(CX, FY, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    if (!front) {
+      if (id === 'clover') {
+        ground(320, 96, [[0, 'rgba(110,240,170,.42)'], [0.5, 'rgba(52,190,116,.20)'], [1, 'rgba(52,190,116,0)']]);
+        var cl = [[-262, 10, 15], [-206, 40, 18], [-140, 56, 16], [-70, 64, 20], [10, 60, 18], [86, 56, 16], [158, 44, 19], [228, 22, 15], [-176, -24, 13], [-96, 4, 12], [40, 6, 13], [128, -8, 12], [196, -18, 11]];
+        for (var i = 0; i < cl.length; i++) {
+          var x = CX + cl[i][0], y = FY + cl[i][1], r = cl[i][2];
+          ctx.save(); ctx.translate(x, y); ctx.rotate(0.2 + (i % 3) * 0.5);
+          for (var k = 0; k < 4; k++) {
+            ctx.save(); ctx.rotate(k * Math.PI / 2 + 0.4);
+            ctx.beginPath(); ctx.moveTo(0, 0);
+            ctx.bezierCurveTo(-r * .95, -r * 1.15, -r * 1.2, -r * 2.3, 0, -r * 2.2);
+            ctx.bezierCurveTo(r * 1.2, -r * 2.3, r * .95, -r * 1.15, 0, 0);
+            ctx.fillStyle = k % 2 ? 'rgba(96,226,148,.95)' : 'rgba(58,192,112,.97)';
+            ctx.fill(); ctx.strokeStyle = 'rgba(20,92,50,.6)'; ctx.lineWidth = 1.6; ctx.stroke();
+            ctx.restore();
+          }
+          ctx.beginPath(); ctx.arc(0, 0, r * .32, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(200,255,222,.9)'; ctx.fill();
+          ctx.restore();
+        }
+      } else if (id === 'star_ring') {
+        ground(300, 92, [[0, 'rgba(255,232,160,.44)'], [0.55, 'rgba(255,198,84,.18)'], [1, 'rgba(255,198,84,0)']]);
+        ctx.strokeStyle = 'rgba(255,226,140,.8)'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.ellipse(CX, FY - 4, 268, 62, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.ellipse(CX, FY - 4, 268, 62, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,238,180,.45)'; ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.ellipse(CX, FY - 4, 196, 44, 0, 0, Math.PI * 2); ctx.stroke();
+        for (var j = 0; j < 22; j++) {
+          var t = j / 22 * Math.PI * 2, sx = CX + Math.cos(t) * 268, sy = FY - 4 + Math.sin(t) * 62;
+          star(sx, sy, 9 + (j % 3) * 2.6, j % 2 ? 'rgba(255,248,214,.97)' : 'rgba(255,212,104,.94)');
+        }
+      } else if (id === 'ice_crystal') {
+        ground(320, 96, [[0, 'rgba(160,236,255,.42)'], [0.55, 'rgba(92,184,244,.18)'], [1, 'rgba(92,184,244,0)']]);
+        var sh = [[-268, 96, 0], [-212, 158, -0.12], [-146, 196, 0], [-84, 128, 0.1], [0, 96, 0], [86, 132, -0.1], [148, 190, 0], [214, 150, 0.12], [268, 92, 0]];
+        for (var m = 0; m < sh.length; m++) {
+          var bx = CX + sh[m][0], hh = sh[m][1], wd = hh * 0.36;
+          ctx.save(); ctx.translate(bx, FY + 10); ctx.rotate(sh[m][2]);
+          var g2 = ctx.createLinearGradient(0, 0, 0, -hh);
+          g2.addColorStop(0, 'rgba(58,138,214,.95)'); g2.addColorStop(0.5, 'rgba(168,236,255,.96)'); g2.addColorStop(1, 'rgba(255,255,255,.99)');
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(-wd * 0.55, -hh * 0.5);
+          ctx.lineTo(-wd * 0.12, -hh);
+          ctx.lineTo(wd * 0.5, -hh * 0.55);
+          ctx.lineTo(wd * 0.6, -hh * 0.14);
+          ctx.closePath();
+          ctx.fillStyle = g2; ctx.fill();
+          ctx.strokeStyle = 'rgba(220,250,255,.92)'; ctx.lineWidth = 1.8; ctx.stroke();
+          ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.moveTo(-wd * 0.1, -hh * 0.12); ctx.lineTo(-wd * 0.06, -hh * 0.86); ctx.stroke();
+          ctx.restore();
+        }
+      } else if (id === 'aura') {
+        ground(330, 120, [[0, 'rgba(255,200,96,.5)'], [0.45, 'rgba(255,124,42,.26)'], [1, 'rgba(255,90,30,0)']]);
+        var fx = [-252, -196, -142, -88, -30, 30, 88, 142, 196, 252];
+        for (var f = 0; f < fx.length; f++) {
+          var px = CX + fx[f], hgt = 150 + (f % 3) * 52 + Math.abs(fx[f]) * 0.12;
+          var g3 = ctx.createLinearGradient(px, FY + 14, px, FY - hgt);
+          g3.addColorStop(0, 'rgba(255,92,26,.95)'); g3.addColorStop(0.4, 'rgba(255,158,42,.88)'); g3.addColorStop(1, 'rgba(255,240,166,0)');
+          ctx.beginPath();
+          ctx.moveTo(px - 30, FY + 14);
+          ctx.bezierCurveTo(px - 52, FY - hgt * 0.42, px - 14, FY - hgt * 0.78, px + 4, FY - hgt);
+          ctx.bezierCurveTo(px + 30, FY - hgt * 0.66, px + 46, FY - hgt * 0.32, px + 30, FY + 14);
+          ctx.closePath(); ctx.fillStyle = g3; ctx.fill();
+        }
+        ctx.fillStyle = rad(CX, FY + 6, 170, [[0, 'rgba(255,244,196,.62)'], [1, 'rgba(255,180,90,0)']]);
+        ctx.beginPath(); ctx.ellipse(CX, FY + 6, 170, 44, 0, 0, Math.PI * 2); ctx.fill();
+      } else if (id === 'rainbow_aurora') {
+        var bands = ['rgba(255,120,150,.34)', 'rgba(255,196,110,.32)', 'rgba(255,248,160,.30)', 'rgba(140,236,180,.30)', 'rgba(120,190,255,.32)', 'rgba(190,150,255,.32)'];
+        for (var b = 0; b < bands.length; b++) {
+          ctx.beginPath();
+          ctx.ellipse(CX, FY + 20, 470 + b * 22, 470 + b * 20, 0, Math.PI * 1.02, Math.PI * 1.98);
+          ctx.strokeStyle = bands[b]; ctx.lineWidth = 26 - b * 1.6; ctx.stroke();
+        }
+        for (var b2 = 0; b2 < bands.length; b2++) {
+          ctx.beginPath();
+          ctx.ellipse(CX, FY + 8, 300 + b2 * 12, 74 + b2 * 5, 0, 0, Math.PI * 2);
+          ctx.strokeStyle = bands[b2]; ctx.lineWidth = 12 - b2; ctx.stroke();
+        }
+        ground(320, 96, [[0, 'rgba(210,235,255,.34)'], [1, 'rgba(210,235,255,0)']]);
+      } else if (id === 'blackhole') {
+        ctx.fillStyle = rad(CX, FY - 10, 340, [[0, 'rgba(22,4,42,.96)'], [0.4, 'rgba(50,14,90,.9)'], [0.66, 'rgba(104,44,160,.5)'], [1, 'rgba(60,20,110,0)']]);
+        ctx.beginPath(); ctx.ellipse(CX, FY - 10, 340, 112, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(CX, FY - 6, 196, 58, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(6,2,16,.97)'; ctx.fill();
+        ctx.strokeStyle = 'rgba(206,150,255,.9)'; ctx.lineWidth = 3.4;
+        ctx.beginPath(); ctx.ellipse(CX, FY - 6, 200, 60, 0, 0, Math.PI * 2); ctx.stroke();
+        for (var s = 0; s < 4; s++) {
+          ctx.strokeStyle = 'rgba(178,120,255,' + (0.6 - s * 0.12) + ')'; ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.ellipse(CX, FY - 6, 236 + s * 26, 74 + s * 10, s * 0.2, 0, Math.PI * 1.7); ctx.stroke();
+        }
+        var stars = [[-272, -26], [-212, 30], [-146, -40], [130, -34], [190, 24], [270, -14], [56, 44], [-56, -38], [0, -70]];
+        for (var q = 0; q < stars.length; q++) star(CX + stars[q][0], FY + stars[q][1], 6 + (q % 3) * 3.4, 'rgba(240,220,255,.92)');
+      }
+      return;
+    }
+    /* 앞쪽 — 발밑 반짝임 */
+    var frontPts = {
+      clover: [[-206, 1452, 7], [-98, 1462, 6], [18, 1466, 7], [126, 1458, 6], [212, 1446, 7]],
+      star_ring: [[-230, 1420, 8], [-150, 1470, 6], [-60, 1480, 7], [40, 1476, 6], [130, 1468, 8], [214, 1428, 7]],
+      ice_crystal: [[-180, 1450, 7], [-60, 1464, 6], [70, 1460, 7], [180, 1446, 6]],
+      aura: [[-200, 1440, 7], [-120, 1462, 6], [-30, 1470, 8], [80, 1462, 6], [170, 1444, 7], [-160, 1300, 5], [150, 1284, 5]],
+      rainbow_aurora: [[-214, 1436, 8], [-120, 1470, 6], [-20, 1480, 7], [90, 1470, 6], [190, 1440, 8]],
+      blackhole: [[-240, 1420, 8], [-150, 1466, 6], [-40, 1484, 7], [60, 1478, 6], [160, 1462, 8], [240, 1410, 7]]
+    }[id];
+    if (frontPts) for (var p = 0; p < frontPts.length; p++) star(CX + frontPts[p][0], frontPts[p][1], frontPts[p][2], 'rgba(255,255,255,.9)');
+  }
+
+  /* 메인 (v8) — 고퀄 SD 일러스트 스프라이트를 조립해 그린다 */
   function drawAvatar(ctx, W, H, av, opt) {
+    if (!ctx) return null;
+    if (!AV_SPR) return avDrawLegacy(ctx, W, H, av, opt);
+    av = normAvatar(av); opt = opt || {};
+    var bodyA = avPic('body', avColorId(av.color));
+    var bi = avLoad(bodyA);
+    if (!bi && avImgState(bodyA) === 2) return avDrawLegacy(ctx, W, H, av, opt);   // 그림을 못 받으면 예전 그림으로
+    var tx = null;
+    try {
+      if (ctx.getTransform) { var m = ctx.getTransform(); tx = [m.a, m.b, m.c, m.d, m.e, m.f]; }
+    } catch (e) { }
+    var reg = { ctx: ctx, W: W, H: H, av: av, opt: opt, tx: tx };
+    AV_DRAW_REG.push(reg);
+    if (AV_DRAW_REG.length > 80) AV_DRAW_REG.shift();
+    ctx.clearRect(0, 0, W, H);
+    if (!bi) return av;                                        // 오는 중 — 오면 다시 그린다
+    var F = AV_SPR.fixed;
+    var S = (H * 0.86) / F.hh;
+    var sw = (W * 0.98) / (bodyA.w || 620);
+    if (sw < S) S = sw;
+    ctx.save();
+    ctx.translate(W / 2 - F.cx * S, H * 0.95 - F.feet * S);
+    ctx.scale(S, S);
+    ctx.imageSmoothingEnabled = true;
+    if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
+    var cos = av.cos || [];
+    var auraId = cosWornOf(cos, 'aura'), backId = cosWornOf(cos, 'back'), bodyId = cosWornOf(cos, 'body'),
+        eyeId = cosWornOf(cos, 'eye'), headId = cosWornOf(cos, 'head'), handId = cosWornOf(cos, 'hand');
+    avAuraSprite(ctx, auraId, false);
+    avLayer(ctx, avPic('cos', backId));
+    avLayer(ctx, bodyA, bi);
+    avLayer(ctx, avPic('cos', bodyId));
+    avLayer(ctx, avPic('hair', av.hair));
+    avLayer(ctx, avPic('cos', headId));   /* 모자·귀 — 머리 위에, 표정보다 아래 */
+    avLayer(ctx, avPic('face', av.face)); /* 표정은 항상 마지막 얼굴 값이 이긴다 */
+    avLayer(ctx, avPic('cos', eyeId));
+    avLayer(ctx, avPic('acc', av.acc && av.acc !== 'none' ? av.acc : null));
+    avLayer(ctx, avPic('cos', handId));
+    avAuraSprite(ctx, auraId, true);
+    ctx.restore();
+    return av;
+  }
+
+  /* 예전 그림(도형) — 그림 파일을 못 받았을 때만 쓴다 */
+  function avDrawLegacy(ctx, W, H, av, opt) {
     if (!ctx) return null;
     av = normAvatar(av); opt = opt || {};
     var S = Math.min(W / 114, H / 114);
@@ -2877,7 +3112,7 @@
     return (saved || av).cos || [];
   }
 
-  window.__AVV = 'v7-hair';
+  window.__AVV = 'v8-sd';
   window.GNS_AVATAR = {
     DEF: AV_DEF,
     HAIRS: AV_HAIRS.slice(), FACES: AV_FACES.slice(), COLORS: AV_COLORS.slice(), ACCS: AV_ACCS.slice(),
