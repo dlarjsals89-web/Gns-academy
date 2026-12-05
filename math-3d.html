@@ -11490,7 +11490,16 @@ const GNS = (function () {
       return;
     }
     if (e.key !== STU_KEY && e.key !== EXAM_KEY) return;
+    /* 학생 명부를 다시 읽어도 **보고 있던 학생은 그대로** — 다른 탭에서 옷·진도를 바꿔도
+       선택이 풀려 산책 캐릭터가 사라지지 않게 한다 */
+    var keepSel = stuStore.selected;
     stuStore = loadStuStore();
+    if (keepSel && findStudent(keepSel)) stuStore.selected = keepSel;
+    else {
+      var aid2 = null;
+      try { aid2 = localStorage.getItem('gns-active-student-v1'); } catch (err0) { }
+      if (aid2 && findStudent(aid2)) stuStore.selected = aid2;
+    }
     walkInvalidate();
     if (stuStore.selected) {
       var cur2 = findStudent(stuStore.selected);
