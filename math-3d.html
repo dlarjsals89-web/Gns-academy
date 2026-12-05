@@ -659,6 +659,29 @@ body[data-theme="clinic"] .seg button.on{background:linear-gradient(160deg,#2CB8
 .stu-auto b{font-size:11.5px;font-weight:800;color:var(--gold);letter-spacing:-.01em}
 .stu-auto em{font-style:normal;font-size:10.5px;color:var(--ink-faint);font-weight:600;line-height:1.45}
 .stu-form-btns{display:flex;justify-content:flex-end;gap:7px;margin:12px 0 14px}
+/* 🎨 내 캐릭터 — 머리 · 옷 색 · 소품 */
+.stu-av{margin-top:11px;padding:10px 11px 11px;border-radius:11px;background:rgba(128,128,128,.06);border:1px solid var(--card-line)}
+.sav-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.sav-head .sav-ico{font-size:11px}
+.sav-head b{font-size:11.5px;font-weight:800;color:var(--ink)}
+.sav-head em{font-style:normal;font-size:10px;font-weight:600;color:var(--ink-faint);letter-spacing:-.01em}
+#stu-av-picker .gav{background:rgba(128,128,128,.10)}
+/* 🚶 위인·펫 산책 칩 */
+.walk-chip{position:fixed;left:14px;top:calc(var(--top-actual,var(--top-h,56px)) + 10px);z-index:11;display:flex;align-items:center;gap:6px;padding:6px 8px 6px 9px;border-radius:999px;background:rgba(6,16,30,.72);border:1px solid rgba(90,230,245,.30);color:#DCEBFA;font-family:inherit;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 8px 22px rgba(0,0,0,.32)}
+.walk-chip[hidden]{display:none}
+.walk-chip .wc-main{appearance:none;font:inherit;border:0;background:transparent;color:inherit;cursor:pointer;display:flex;align-items:center;gap:6px;padding:0}
+.walk-chip .wc-main:hover .wc-txt b{color:#B9F4FF}
+.walk-chip .wc-ico{font-size:12px;line-height:1}
+.walk-chip .wc-txt{font-size:10.5px;font-weight:800;letter-spacing:-.01em;white-space:nowrap}
+.walk-chip .wc-txt b{color:#7FE6FF;font-weight:900}
+.walk-chip .wc-btn{appearance:none;font:inherit;cursor:pointer;font-size:9.5px;font-weight:800;padding:3px 7px;border-radius:999px;
+  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.18);color:#B9CBDD;white-space:nowrap}
+.walk-chip .wc-btn.on{background:rgba(242,200,104,.20);border-color:rgba(242,200,104,.72);color:#FFE9A8}
+@media (max-width:560px){
+  .walk-chip{left:8px;top:auto;bottom:calc(var(--bar-actual,var(--bar-h,62px)) + 8px);padding:5px 7px;gap:5px}
+  .walk-chip .wc-txt{font-size:9.5px}
+  .walk-chip .wc-btn{font-size:9px;padding:2px 6px}
+}
 .stu-btn{
   appearance:none;font:inherit;font-size:11.5px;font-weight:800;cursor:pointer;padding:8px 15px;border-radius:9px;
   background:var(--card-hover);border:1px solid var(--card-line);color:var(--ink);
@@ -684,6 +707,7 @@ body[data-theme="clinic"] .seg button.on{background:linear-gradient(160deg,#2CB8
 .student-pill .sp-lock{font-size:10px;flex:0 0 auto;line-height:1;filter:saturate(.8)}
 .student-pill .sp-lock[hidden]{display:none}
 .stu-row .sr-lock{font-size:10px;flex:0 0 auto;opacity:.75}
+.stu-row .sr-av{flex:0 0 auto;width:20px;height:26px;border-radius:5px;background:rgba(128,128,128,.14)}
 .stu-pin{margin-top:11px;padding:10px 11px 11px;border-radius:11px;background:var(--accent-soft);border:1px solid var(--line-strong)}
 .stu-pin[hidden]{display:none}
 .spn-head{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:800;color:var(--ink)}
@@ -2716,6 +2740,16 @@ body:not(.in-city) .isl-card .ic-top em{display:none}
   <span><i class="lg-gold"></i>주요 단원 완공</span>
 </div>
 
+<!-- 🚶 보유 위인·펫·학생 본인이 섬 바닥을 걷는지 · 이름표 켜고 끄기 -->
+<div class="walk-chip" id="walk-chip" hidden aria-live="polite">
+  <button type="button" class="wc-main" id="walk-spot-btn" title="내 캐릭터 클로즈업 — 다시 누르면 원래 도시 보기">
+    <span class="wc-ico" aria-hidden="true">🚶</span>
+    <span class="wc-txt" id="walk-txt"><b>0</b>명 산책 중</span>
+  </button>
+  <button type="button" class="wc-btn on" id="walk-label-btn" aria-pressed="true"
+          title="위인·펫 이름표 켜기/끄기 — 학생 이름표는 항상 보입니다">🏷 이름표</button>
+</div>
+
 <!-- ☁️ 클라우드 DB 동기화 설정 (오른쪽 위 칩을 누르면 열립니다) -->
 <div class="cloud-pop" id="cloud-pop" hidden role="dialog" aria-label="클라우드 DB 동기화 설정">
   <b class="cp-ttl">☁️ 클라우드 DB 동기화</b>
@@ -2988,6 +3022,16 @@ create policy gns_state_rw on public.gns_state
             <span>간단 메모 <i>(선택)</i></span>
             <input id="stu-memo" maxlength="40" placeholder="예: 화·목 7시 반">
           </label>
+        </div>
+
+        <!-- 🎨 내 캐릭터 — 3D 하늘 도시를 같이 걷는 SD 캐릭터 (머리 · 옷 색 · 소품) -->
+        <div class="stu-av" id="stu-av">
+          <div class="sav-head">
+            <span class="sav-ico" aria-hidden="true">🎨</span>
+            <b>내 캐릭터</b>
+            <em>3D 하늘 도시를 같이 걸어요 · 나중에 바꿔도 됩니다</em>
+          </div>
+          <div class="sav-body" id="stu-av-picker"></div>
         </div>
 
         <!-- 학생 비밀번호 (4자리) -->
@@ -4697,6 +4741,9 @@ const GNS = (function () {
            EXAM_NEED, NEED, NEED_SOURCES, EXAM_STAGES, NO_CALC, UNIT_NO_CALC };
 })();
 </script>
+<!-- 🎒 학생별 게임 지갑(보유 위인·펫·코인) + 108 위인 데이터 — 3D 대도시 산책 캐릭터가 이 두 파일을 읽는다 -->
+<script src="gns-wallet.js?v=4"></script>
+<script src="heroes-108.js?v=8"></script>
 <script>/* =====================================================================
    GNS 영어수학 · 2022 개정 수학 교육과정 3D 보드게임 여정 맵
    ─────────────────────────────────────────────────────────────────────
@@ -5070,6 +5117,16 @@ const GNS = (function () {
       };
     }).slice(-80);
   }
+  function normAvatarOf(v) {
+    var A = window.GNS_AVATAR;
+    if (A && A.norm) { try { return A.norm(v); } catch (e) { } }
+    var o = (v && typeof v === 'object') ? v : {};
+    return {
+      hair: String(o.hair || 'short'),
+      color: /^#[0-9a-f]{6}$/i.test(String(o.color || '')) ? String(o.color) : '#34518F',
+      acc: String(o.acc || 'none')
+    };
+  }
   function makeStudent(raw) {
     raw = raw || {};
     var grade = (raw.grade && TIER[raw.grade] && TIER[raw.grade].exam) ? raw.grade : 'm1';
@@ -5084,7 +5141,9 @@ const GNS = (function () {
       conquest: normConquest(raw.conquest),
       exams: normExams(raw.exams),
       pin: pinFrom(raw.pin),
-      demo: !!raw.demo
+      demo: !!raw.demo,
+      /* 🎨 캐릭터 — 머리 · 옷 색 · 소품 (gns-wallet.js 의 GNS_AVATAR 와 같은 모양) */
+      avatar: normAvatarOf(raw.avatar)
     };
     st._live = liveStatusesOf(st.statuses);
     return st;
@@ -5117,7 +5176,8 @@ const GNS = (function () {
           createdAt: st.createdAt, statuses: compactStatuses(st._live),
           conquest: compactConquest(st.conquest), exams: st.exams || [],
           pin: st.pin ? { salt: st.pin.salt, hash: st.pin.hash, alg: st.pin.alg || 'sha256', at: st.pin.at } : null,
-          demo: !!st.demo
+          demo: !!st.demo,
+          avatar: normAvatarOf(st.avatar)
         };
       }),
       /* 누적 채점 기록(백분위 계산용) — 샘플 응시생은 빼고 실제 기록만 */
@@ -9375,6 +9435,23 @@ const GNS = (function () {
   var confirmingId = null;
   var pendingImport = null;
 
+  /* 🎨 내 캐릭터 고르개 — gns-wallet.js 의 GNS_AVATAR(같은 그림)를 그대로 쓴다 */
+  var stuAvPicker = null;
+  function paintAvatarPicker(av) {
+    var host = document.getElementById('stu-av-picker');
+    if (!host) return;
+    if (!window.GNS_AVATAR || !window.GNS_AVATAR.picker) {
+      host.innerHTML = '<p class="sav-none">캐릭터 그리기를 읽지 못했습니다 (gns-wallet.js)</p>';
+      return;
+    }
+    if (!stuAvPicker) stuAvPicker = window.GNS_AVATAR.picker(host, av, null);
+    else stuAvPicker.set(av);
+  }
+  function stuAvatarPicked() {
+    if (stuAvPicker) { try { return stuAvPicker.get(); } catch (e) { } }
+    return normAvatarOf(null);
+  }
+
   /* 학생 비밀번호 UI 요소 */
   var stuPillLock = document.getElementById('student-pill-lock');
   var stuPinInput = document.getElementById('stu-pin');
@@ -9503,6 +9580,7 @@ const GNS = (function () {
       }
       html += '<div class="stu-row' + (on ? ' on' : '') + '" data-act="pick" data-id="' + st.id + '">' +
         (isLocked(st) ? '<span class="sr-lock" title="학생 비밀번호로 잠겨 있습니다">🔒</span>' : '') +
+        '<canvas class="sr-av" data-av="' + st.id + '" aria-hidden="true"></canvas>' +
         '<span class="sr-main">' +
         '<span class="sr-name">' + esc(st.name) + (on ? ' <em class="sr-on">진도 보는 중</em>' : '') + '</span>' +
         '<span class="sr-meta">' + TIER[st.grade].label + (st.memo ? ' · ' + esc(st.memo) : '') + '</span>' +
@@ -9515,6 +9593,19 @@ const GNS = (function () {
         '</span></div>';
     });
     stuListEl.innerHTML = html;
+    /* 🎨 명부의 작은 캐릭터 미리보기 */
+    if (window.GNS_AVATAR) {
+      Array.prototype.forEach.call(stuListEl.querySelectorAll('canvas[data-av]'), function (cv) {
+        var s2 = findStudent(cv.getAttribute('data-av'));
+        if (!s2) return;
+        var dpr = Math.min(2, window.devicePixelRatio || 1);
+        cv.width = Math.round(20 * dpr); cv.height = Math.round(26 * dpr);
+        var g2 = cv.getContext('2d');
+        g2.save(); g2.scale(cv.width / 20, cv.height / 26);
+        window.GNS_AVATAR.draw(g2, 20, 26, s2.avatar);
+        g2.restore();
+      });
+    }
   }
 
   /* ---------------- 학생 비밀번호 창 (학생이 직접 정할 때 · 진도를 열 때) ---------------- */
@@ -9793,6 +9884,7 @@ const GNS = (function () {
     stuAuto.checked = true;
     updateAutoHint();
     updatePinBlock();
+    paintAvatarPicker(normAvatarOf(null));
   }
   function startEdit(st) {
     editingId = st.id;
@@ -9806,6 +9898,7 @@ const GNS = (function () {
     stuAuto.checked = false;
     updateAutoHint();
     updatePinBlock();
+    paintAvatarPicker(st.avatar);
     try { stuForm.scrollIntoView({ block: 'nearest' }); } catch (e) {}
   }
   function deleteStudent(st) {
@@ -9892,7 +9985,7 @@ const GNS = (function () {
     var out = [], seen = {};
     arr.forEach(function (s) {
       if (!s || typeof s.name !== 'string' || !s.name.trim()) return;
-      var st = makeStudent({ id: s.id, name: s.name, grade: s.grade, memo: s.memo, createdAt: s.createdAt, statuses: s.statuses, conquest: s.conquest, exams: s.exams, pin: s.pin, demo: s.demo });
+      var st = makeStudent({ id: s.id, name: s.name, grade: s.grade, memo: s.memo, createdAt: s.createdAt, statuses: s.statuses, conquest: s.conquest, exams: s.exams, pin: s.pin, demo: s.demo, avatar: s.avatar });
       if (seen[st.id]) st.id = newStuId();
       seen[st.id] = 1;
       out.push(st);
@@ -10012,6 +10105,7 @@ const GNS = (function () {
       st.name = name.slice(0, 20);
       st.grade = grade;
       st.memo = memo.slice(0, 40);
+      st.avatar = stuAvatarPicked();
       var added = stuAuto.checked ? applyPriorDone(st) : 0;
       var finishEdit = function () {
         stuSaveBtn.disabled = false;
@@ -10036,7 +10130,7 @@ const GNS = (function () {
         finishEdit();
       }
     } else {
-      var nu = makeStudent({ name: name, grade: grade, memo: memo });
+      var nu = makeStudent({ name: name, grade: grade, memo: memo, avatar: stuAvatarPicked() });
       var cnt = stuAuto.checked ? applyPriorDone(nu) : 0;
       var finishNew = function () {
         stuSaveBtn.disabled = false;
@@ -10955,6 +11049,9 @@ const GNS = (function () {
       if (ct >= 1) camTween = null;
     }
 
+    walkCheck(now);
+    walkTick(dt);
+
     fitLabels(now);
     controls.update();
     renderer.render(scene, camera);
@@ -10992,6 +11089,569 @@ const GNS = (function () {
     if (e.key === EXAM_KEY) examStore = loadExamStore();
     toast('시험 앱에서 진도가 갱신되었습니다 · 건물 층수를 다시 올렸습니다');
   });
+
+  /* ==================================================================
+     🚶 3D 대도시 산책 — 보유 위인 · 펫 · 학생 본인(SD 캐릭터)
+     ─────────────────────────────────────────────────────────────────
+     · shop-proto(108 상점) · pet-proto(펫 아지트)에서 산 위인/펫을
+       gns-wallet.js 의 학생별 지갑(owned · pet)에서 그대로 읽어 온다.
+     · 둥근 섬의 **순환 도로 위**만 걷는다 — 광장 링(안쪽)·외곽 링(테두리)
+       두 길을 쓰므로 건물과 겹치지 않는다. (건물은 안쪽 40%~87% 반경에만 있다)
+     · 그림은 저장소에 이미 있는 SD 일러스트를 그대로 쓴다.
+         위인 assets/heroes(-base)/{id}.png · 펫 assets/pets/{species}_lv{n}.png
+         학생은 gns-wallet.js 의 GNS_AVATAR(2.5등신) 캔버스 — 등록 화면 미리보기와 같은 그림
+     · 걸을 때: 살짝 통통 튀는 보폭 · 좌우 방향 전환 · 가끔 서서 쉼
+     · 🔗 연결 보기(디밍)에서는 투명도를 낮추고 느리게 가라앉힌다.
+     ================================================================== */
+  var WALK = {
+    HERO_H: 2.20, PET_H: 1.80, RATIO: 1.5,
+    STU_H: 2.20 * 1.5,
+    chars: [], sig: '', labels: true, lastCheck: 0, tex: {}, heroMap: null,
+    grp: null, city: null, built: 0
+  };
+
+  function walkInvalidate() { WALK.sig = ''; WALK.lastCheck = 0; }
+
+  function walkHeroMap() {
+    if (WALK.heroMap) return WALK.heroMap;
+    var m = {}, arr = window.GNS_HEROES_108 || [];
+    for (var i = 0; i < arr.length; i++) if (arr[i] && arr[i].id) m[arr[i].id] = arr[i];
+    WALK.heroMap = m;
+    return m;
+  }
+  function walkTierRank(t) {
+    var o = { N: 0, R: 1, SR: 2, SSR: 3, MYTHIC: 4 };
+    return o[t] == null ? 0 : o[t];
+  }
+  function walkTierColor(t) {
+    var T = window.GNS_TIER || {};
+    return (T[t] && T[t].color) || '#9AA6B2';
+  }
+  function walkRoundRect(ctx, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  /* 캔버스 → 투명 여백을 잘라 낸 작은 캔버스 (학생 SD 캐릭터 키 맞춤) */
+  function walkCropCanvas(src) {
+    try {
+      var w = src.width, h = src.height;
+      var d = src.getContext('2d').getImageData(0, 0, w, h).data;
+      var minX = w, minY = h, maxX = -1, maxY = -1;
+      for (var y = 0; y < h; y++) {
+        for (var x = 0; x < w; x++) {
+          if (d[(y * w + x) * 4 + 3] > 10) {
+            if (x < minX) minX = x; if (x > maxX) maxX = x;
+            if (y < minY) minY = y; if (y > maxY) maxY = y;
+          }
+        }
+      }
+      if (maxX <= minX || maxY <= minY) return src;
+      var out = document.createElement('canvas');
+      out.width = maxX - minX + 1; out.height = maxY - minY + 1;
+      out.getContext('2d').drawImage(src, minX, minY, out.width, out.height, 0, 0, out.width, out.height);
+      return out;
+    } catch (e) { return src; }
+  }
+
+  /* SD 일러스트 → 투명 여백을 잘라 낸 텍스처 (같은 그림은 한 번만) */
+  function walkLoadTex(url, cb) {
+    if (!url) { cb(null); return; }
+    if (Object.prototype.hasOwnProperty.call(WALK.tex, url)) { cb(WALK.tex[url]); return; }
+    WALK.tex[url] = null;
+    var img = new Image();
+    img.onload = function () {
+      var cw = img.naturalWidth || img.width, chh = img.naturalHeight || img.height;
+      var c = document.createElement('canvas'); c.width = cw; c.height = chh;
+      var g = c.getContext('2d'); g.drawImage(img, 0, 0);
+      var dx = 0, dy = 0, dw = cw, dh = chh;
+      try {
+        var d = g.getImageData(0, 0, cw, chh).data;
+        var minX = cw, minY = chh, maxX = -1, maxY = -1;
+        for (var y = 0; y < chh; y++) {
+          for (var x = 0; x < cw; x++) {
+            if (d[(y * cw + x) * 4 + 3] > 10) {
+              if (x < minX) minX = x; if (x > maxX) maxX = x;
+              if (y < minY) minY = y; if (y > maxY) maxY = y;
+            }
+          }
+        }
+        if (maxX > minX && maxY > minY) { dx = minX; dy = minY; dw = maxX - minX + 1; dh = maxY - minY + 1; }
+      } catch (e) { }
+      var out = document.createElement('canvas');
+      out.width = Math.max(8, dw); out.height = Math.max(8, dh);
+      out.getContext('2d').drawImage(c, dx, dy, dw, dh, 0, 0, dw, dh);
+      var tex = new THREE.CanvasTexture(out);
+      tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = false;
+      WALK.tex[url] = { tex: tex, aspect: dw / dh };
+      cb(WALK.tex[url]);
+    };
+    img.onerror = function () { WALK.tex[url] = { tex: null, aspect: 1 }; cb(null); };
+    img.src = url;
+  }
+
+  /* 이름표 — 작은 캔버스 스프라이트 (학생은 ⭐ 이름, 위인은 이름·등급, 펫은 이름·레벨) */
+  function walkStar(ctx, cx, cy, r) {
+    ctx.beginPath();
+    for (var i = 0; i < 10; i++) {
+      var a = -Math.PI / 2 + i * Math.PI / 5;
+      var rr = (i % 2) ? r * 0.44 : r;
+      var x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fillStyle = '#FFD84D'; ctx.fill();
+    ctx.strokeStyle = '#8A6520'; ctx.lineWidth = 1.6; ctx.stroke();
+  }
+  function walkLabel(text, sub, color, hWorld, star) {
+    var fs = 30, fs2 = 19, pad = 11;
+    var starW = star ? 34 : 0;
+    var cv = document.createElement('canvas');
+    var ctx = cv.getContext('2d');
+    var f1 = '900 ' + fs + 'px system-ui,-apple-system,"Noto Sans KR","Apple SD Gothic Neo",sans-serif';
+    var f2 = '800 ' + fs2 + 'px system-ui,-apple-system,"Noto Sans KR","Apple SD Gothic Neo",sans-serif';
+    ctx.font = f1;
+    var w1 = Math.ceil(ctx.measureText(text).width) + 3;
+    var w2 = 0;
+    if (sub) { ctx.font = f2; w2 = Math.ceil(ctx.measureText(sub).width) + 2; }
+    var w = Math.max(58, pad * 2 + starW + w1 + (sub ? w2 + 9 : 0));
+    var h = pad * 2 + fs + (sub ? fs2 : 0) + 2;
+    cv.width = w; cv.height = h;
+    ctx = cv.getContext('2d');
+    walkRoundRect(ctx, 1.5, 1.5, w - 3, h - 3, 11);
+    ctx.fillStyle = 'rgba(5,12,24,.82)'; ctx.fill();
+    ctx.strokeStyle = color; ctx.lineWidth = 2.6; ctx.stroke();
+    ctx.textBaseline = 'middle';
+    var cy = pad + fs / 2 + 1;
+    if (star) walkStar(ctx, pad + 13, cy, 12);
+    ctx.font = f1; ctx.fillStyle = '#FFFFFF';
+    ctx.fillText(text, pad + starW, cy);
+    if (sub) {
+      ctx.font = f2; ctx.fillStyle = color;
+      ctx.fillText(sub, pad + starW + w1 + 9, cy + 3);
+    }
+    var tex = new THREE.CanvasTexture(cv);
+    tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false;
+    var spr = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: tex, transparent: true, opacity: 0, depthWrite: false, depthTest: false, fog: false
+    }));
+    spr.renderOrder = 24;
+    spr.center.set(0.5, 0);
+    var hh = hWorld || 0.46;
+    spr.scale.set(hh * (w / h), hh, 1);
+    spr.userData.tex = tex;
+    return spr;
+  }
+
+  /* 지금 보고 있는 섬 — 도시로 들어왔으면 그 섬, 리전이면 학생 진도 학년 섬 */
+  function walkIslandId() {
+    if (state.tier && state.tier !== 'all' && CITY[state.tier]) return state.tier;
+    var st = currentStudent();
+    var g = st ? st.grade : null;
+    if (g && CITY[g]) return g;
+    return null;
+  }
+
+  /* 보유 자산 — 학생별 지갑에서 읽는다 (없으면 기본 지급 위인·펫) */
+  function walkPack() {
+    var st = currentStudent();
+    if (!st) return { student: null, wallet: null, heroes: [], pet: null };   /* 학생을 고르면 그 학생 것이 산책한다 */
+    var sid = st.id;
+    var wal = null;
+    if (window.GNS_WALLET) {
+      try { wal = GNS_WALLET.record(sid) || GNS_WALLET.norm({}); } catch (e) { wal = null; }
+    }
+    var map = walkHeroMap(), heroes = [];
+    if (wal && wal.owned) {
+      Object.keys(wal.owned).forEach(function (id) {
+        if (!map[id]) return;
+        var o = wal.owned[id] || {};
+        heroes.push({ id: id, lv: o.lv || 1, star: o.star || 1, tier: map[id].tier || 'N', name: map[id].name || id });
+      });
+      heroes.sort(function (a, b) {
+        return (walkTierRank(b.tier) - walkTierRank(a.tier)) || String(a.id).localeCompare(String(b.id));
+      });
+    }
+    return { student: st, wallet: wal, heroes: heroes, pet: (wal && wal.pet) || null };
+  }
+
+  /* 걷는 길 — 순환 도로 두 줄. 건물(안쪽 40~87% 반경)과 겹치지 않는 반경만 쓴다 */
+  function walkBands(c) {
+    var list = byTier[c.id] || [], maxR = 0;
+    for (var i = 0; i < list.length; i++) maxR = Math.max(maxR, list[i].rad || 0);
+    var out = Math.max(c.R - 1.55, maxR + 1.35);
+    if (out > c.R - 0.95) out = 0;
+    return { out: out, in: 4.05 };
+  }
+
+  function walkClear() {
+    for (var i = 0; i < WALK.chars.length; i++) {
+      var ch = WALK.chars[i];
+      if (ch.sprite) {
+        if (ch.sprite.parent) ch.sprite.parent.remove(ch.sprite);
+        if (ch.sprite.material) { if (ch.sprite.material.map && !ch.sprite.userData.sharedMap) ch.sprite.material.map.dispose(); ch.sprite.material.dispose(); }
+      }
+      if (ch.label) {
+        if (ch.label.parent) ch.label.parent.remove(ch.label);
+        if (ch.label.material) ch.label.material.dispose();
+        if (ch.label.userData.tex) ch.label.userData.tex.dispose();
+      }
+      if (ch.ring) {
+        if (ch.ring.parent) ch.ring.parent.remove(ch.ring);
+        if (ch.ring.material) ch.ring.material.dispose();
+        if (ch.ring.geometry) ch.ring.geometry.dispose();
+      }
+    }
+    WALK.chars.length = 0;
+    if (WALK.grp && WALK.grp.parent) WALK.grp.parent.remove(WALK.grp);
+    WALK.grp = null; WALK.city = null; WALK.built = 0;
+  }
+
+  function walkChip(n) {
+    var el = document.getElementById('walk-chip');
+    var t = document.getElementById('walk-txt');
+    if (!el) return;
+    el.hidden = !n;
+    if (t) t.innerHTML = '<b>' + n + '</b>명 산책 중';
+  }
+
+  function walkBuild() {
+    walkClear();
+    WALK.spotted = false;
+    var cid = walkIslandId();
+    if (!cid || !CITY[cid] || !CITY[cid].group) { walkChip(0); return; }
+    var c = CITY[cid];
+    var pack = walkPack();
+    if (!pack.student && !pack.heroes.length && !pack.pet) { walkChip(0); return; }
+    var bands = walkBands(c);
+    var grp = new THREE.Group();
+    grp.position.set(0, 0.95, 0);        /* 섬 상판(0.80) 위 순환 도로 높이 */
+    c.group.add(grp);
+    WALK.grp = grp; WALK.city = c;
+
+    /* 카메라 쪽(앞)에 학생을 세운다 — 층을 열자마자 본인 캐릭터가 보이게 */
+    var camAng = Math.atan2(camera.position.z - c.pz, camera.position.x - c.px);
+
+    var roles = [];
+    pack.heroes.slice(0, 14).forEach(function (h) { roles.push({ kind: 'hero', hero: h }); });
+    if (pack.pet) roles.push({ kind: 'pet', pet: pack.pet });
+    if (pack.student) roles.push({ kind: 'student', stu: pack.student });
+    var total = roles.length;
+
+    roles.forEach(function (r, i) {
+      var useOut = (r.kind === 'hero') && !!bands.out && (i % 2 === 1);
+      var baseR = useOut ? bands.out : bands.in;
+      var lane = ((i % 5) - 2) * 0.42;                    /* 도로 폭 안에서 조금씩 옆으로 */
+      /* 학생 본인은 카메라 쪽 링 앞자리에, 펫은 바로 옆에 — 층을 열면 둘이 같이 보인다 */
+      var angle = (r.kind === 'student')
+        ? camAng + 0.16
+        : (r.kind === 'pet' ? camAng - 0.40 : camAng + 1.05 + (i / total) * Math.PI * 2 + (Math.random() - 0.5) * 0.16);
+      if (r.kind === 'student') lane = 0.55;
+      if (r.kind === 'pet') lane = 1.50;
+      var dir = (i % 2) ? -1 : 1;
+      var ch = {
+        kind: r.kind, group: grp, city: c.id,
+        r: Math.max(2.6, baseR + lane), ang: angle, dir: dir,
+        v: 1.7 + Math.random() * 1.5,                     /* 초당 이동 거리 */
+        ph: Math.random() * 6.28, paused: false, timer: 1.5 + Math.random() * 6,
+        face: 1, aspect: 1, h: WALK.HERO_H, label: null, sprite: null,
+        name: '', sub: '', color: '#7FE6FF', isStudent: false
+      };
+      var spr = new THREE.Sprite(new THREE.SpriteMaterial({
+        transparent: true, opacity: 0, depthWrite: false, depthTest: true, fog: false
+      }));
+      spr.center.set(0.5, 0);
+      ch.sprite = spr;
+      grp.add(spr);
+
+      if (r.kind === 'hero') {
+        var hero = r.hero;
+        ch.name = hero.name; ch.sub = hero.tier; ch.color = walkTierColor(hero.tier);
+        ch.h = WALK.HERO_H;
+        var url = window.getHero108PNG ? window.getHero108PNG(hero.id, { star: hero.star, lv: hero.lv }) : '';
+        walkLoadTex(url, function (t) {
+          if (!t || !t.tex) return;
+          spr.material.map = t.tex; spr.userData.sharedMap = true; spr.material.needsUpdate = true;
+          ch.aspect = t.aspect;
+        });
+        ch.label = walkLabel(ch.name, ch.sub, ch.color, 0.40);
+        ch.label.position.y = ch.h + 0.30;
+      } else if (r.kind === 'pet') {
+        var pet = r.pet;
+        var sp = String(pet.species || 'dragon'), lv = Math.max(1, Math.min(9, +pet.lv || 1));
+        ch.name = String(pet.name || '펫'); ch.sub = 'Lv.' + lv; ch.color = '#FFC24B';
+        ch.h = WALK.PET_H;
+        walkLoadTex('assets/pets/' + sp + '_lv' + lv + '.png', function (t) {
+          if (!t || !t.tex) return;
+          spr.material.map = t.tex; spr.userData.sharedMap = true; spr.material.needsUpdate = true;
+          ch.aspect = t.aspect;
+        });
+        ch.label = walkLabel(ch.name, ch.sub, ch.color, 0.38);
+        ch.label.position.y = ch.h + 0.26;
+      } else {
+        var st = r.stu;
+        ch.isStudent = true;
+        ch.name = String(st.name || '학생');
+        ch.sub = '';
+        ch.color = '#7FE6FF';
+        ch.h = WALK.STU_H;                                /* 위인·펫보다 1.5배 */
+        var av = st.avatar ? st.avatar : null;
+        var cv = window.GNS_AVATAR ? window.GNS_AVATAR.canvas(av, 240, 320) : null;
+        if (cv) {
+          cv = walkCropCanvas(cv);                       /* 여백을 잘라 내 키를 정확히 1.5배로 */
+          var tex = new THREE.CanvasTexture(cv);
+          tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false;
+          spr.material.map = tex; spr.material.needsUpdate = true;
+          ch.aspect = cv.width / cv.height;
+        }
+        ch.label = walkLabel(ch.name, '', '#7FE6FF', 0.56, true);
+        ch.label.position.y = ch.h + 0.30;
+        /* 발밑 하이라이트 링 — 여러 명 사이에서도 본인임이 한눈에 */
+        var ringMat = new THREE.MeshBasicMaterial({
+          color: 0x7FE6FF, transparent: true, opacity: 0.55, side: THREE.DoubleSide,
+          depthWrite: false, blending: THREE.AdditiveBlending, fog: false
+        });
+        var ring = new THREE.Mesh(new THREE.RingGeometry(0.68, 0.92, 28), ringMat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.03;
+        grp.add(ring);
+        ch.ring = ring;
+      }
+      if (ch.label) grp.add(ch.label);
+      WALK.chars.push(ch);
+    });
+
+    WALK.built = WALK.chars.length;
+    walkChip(WALK.chars.length);
+  }
+
+  /* 매 프레임 — 걷기 · 방향 전환 · 통통 튀기 · 이름표 · 디밍 */
+  var _walkRight = new THREE.Vector3();
+  var _walkCamT = new THREE.Vector3(), _walkPosT = new THREE.Vector3();
+  function controlFollow(pvx, pvy, pvz, tvx, tvy, tvz, dt) {
+    var k = Math.min(1, dt * 5.0);
+    _walkPosT.set(pvx, pvy, pvz);
+    _walkCamT.set(tvx, tvy, tvz);
+    camera.position.lerp(_walkPosT, k);
+    controls.target.lerp(_walkCamT, k);
+  }
+  function walkTick(dt) {
+    if (!WALK.chars.length) return;
+    camera.updateMatrixWorld();
+    _walkRight.setFromMatrixColumn(camera.matrixWorld, 0);
+    var rx = _walkRight.x, rz = _walkRight.z;
+    var dim = !!state.linkFocus;
+    var c = WALK.city;
+    var near = true, islandPx = 0;
+    if (c) {
+      var dc = camera.position.distanceTo(new THREE.Vector3(c.px, c.py + 2, c.pz));
+      var tanH = Math.tan(camera.fov * Math.PI / 360);
+      var kPx = (window.innerHeight * 0.5) / (Math.max(6, dc) * tanH);
+      islandPx = c.R * kPx;
+      near = islandPx > 120 && islandPx < 1400;
+    }
+    var vis = c && c.group ? c.group.visible : true;
+    /* 🎯 클로즈업 중 — 학생이 걸어가도 카메라가 따라간다 */
+    if (WALK.spotted && c && !camTween) {
+      for (var si = 0; si < WALK.chars.length; si++) {
+        var sc = WALK.chars[si];
+        if (!sc.isStudent || !sc.sprite) continue;
+        var g = walkSpotCam(c, sc, sc.ang, sc.r);
+        controlFollow(g.cx, g.cy, g.cz, g.tx, g.ty, g.tz, dt);
+        break;
+      }
+    }
+    for (var i = 0; i < WALK.chars.length; i++) {
+      var ch = WALK.chars[i];
+      var spr = ch.sprite;
+      if (!spr) continue;
+      spr.visible = !!vis;
+
+      /* 가끔 서서 쉬고, 쉬고 나면 방향을 바꾼다 */
+      ch.timer -= dt;
+      if (ch.timer <= 0) {
+        if (ch.paused) {
+          ch.paused = false; ch.timer = 3 + Math.random() * 7;
+          if (Math.random() < 0.4) ch.dir *= -1;
+        } else {
+          ch.paused = true; ch.timer = 0.8 + Math.random() * 1.9;
+        }
+      }
+      var speed = (dim ? 0.35 : 1) * (ch.paused ? 0 : ch.v);
+      ch.ang += ch.dir * (speed / Math.max(1.5, ch.r)) * dt;
+
+      var bob = ch.paused ? 0 : Math.abs(Math.sin(ch.ph)) * 0.085 * (ch.h / WALK.HERO_H);
+      ch.ph += dt * (ch.paused ? 2.4 : 6.4);
+      spr.position.set(Math.cos(ch.ang) * ch.r, bob, Math.sin(ch.ang) * ch.r);
+
+      /* 화면에서 오른쪽으로 가면 오른쪽, 왼쪽으로 가면 왼쪽을 보게 */
+      var vx = -Math.sin(ch.ang) * ch.dir, vz = Math.cos(ch.ang) * ch.dir;
+      var dot = vx * rx + vz * rz;
+      if (dot < -0.07) ch.face = -1; else if (dot > 0.07) ch.face = 1;
+      var asp = ch.aspect || 1;
+      spr.scale.set(ch.face * ch.h * asp, ch.h, 1);
+      spr.material.rotation = ch.paused ? 0 : Math.sin(ch.ph) * 0.03;
+
+      var wantOp = dim ? 0.16 : 1;
+      spr.material.opacity += (wantOp - spr.material.opacity) * Math.min(1, dt * 4.5);
+
+      if (ch.label) {
+        ch.label.position.set(spr.position.x, ch.h + (ch.isStudent ? 0.30 : 0.28) + bob * 0.5, spr.position.z);
+        var wantLb = !dim && (ch.isStudent ? islandPx > 110 : (near && WALK.labels));
+        ch.label.material.opacity += ((wantLb ? 1 : 0) - ch.label.material.opacity) * Math.min(1, dt * 7);
+        ch.label.visible = ch.label.material.opacity > 0.02;
+      }
+      if (ch.ring) {
+        ch.ring.position.set(spr.position.x, 0.03, spr.position.z);
+        ch.ring.material.opacity = dim ? 0.12 : (0.34 + 0.16 * Math.sin(ch.ph * 0.8));
+        ch.ring.visible = !!vis;
+      }
+    }
+  }
+
+  function walkSigOf() {
+    var st = currentStudent();
+    var sid = st ? st.id : '';
+    var wal = null;
+    if (window.GNS_WALLET && sid) { try { wal = GNS_WALLET.record(sid); } catch (e) { } }
+    var owned = wal ? Object.keys(wal.owned || {}).sort().join('.') : '';
+    var pet = (wal && wal.pet) ? (wal.pet.species + '|' + wal.pet.lv + '|' + wal.pet.name) : '';
+    return [walkIslandId(), sid, st ? JSON.stringify(st.avatar || null) : '', owned, pet].join('~');
+  }
+
+  /* 0.4초에 한 번 — 학생·지갑·층이 바뀌면 산책 멤버를 다시 세운다 */
+  function walkCheck(now) {
+    if (now - WALK.lastCheck < 400) return;
+    WALK.lastCheck = now;
+    var s = walkSigOf();
+    if (s !== WALK.sig) { WALK.sig = s; walkBuild(); }
+  }
+
+  /* 🏷 이름표 켜기/끄기 (위인·펫만 · 학생 이름표는 항상) */
+  (function () {
+    var b = document.getElementById('walk-label-btn');
+    try { WALK.labels = localStorage.getItem('gns-walk-labels') !== '0'; } catch (e) { }
+    function paint() {
+      if (!b) return;
+      b.classList.toggle('on', WALK.labels);
+      b.setAttribute('aria-pressed', WALK.labels ? 'true' : 'false');
+      b.textContent = WALK.labels ? '🏷 이름표' : '🏷 이름표 꺼짐';
+    }
+    if (b) b.addEventListener('click', function () {
+      WALK.labels = !WALK.labels;
+      try { localStorage.setItem('gns-walk-labels', WALK.labels ? '1' : '0'); } catch (e) { }
+      paint();
+    });
+    paint();
+  })();
+
+  /* 클로즈업 카메라 자리 — 폰(좁은 화면)은 더 뒤에서 잡아 캐릭터가 화면을 덮지 않게 */
+  function walkSpotCam(c, ch, ang, r) {
+    var narrow = window.innerWidth < 700;
+    var out = narrow ? 17.5 : 13.0, up = narrow ? 15.0 : 11.8;
+    var px = c.px + Math.cos(ang) * r, pz = c.pz + Math.sin(ang) * r;
+    var ox = Math.cos(ang), oz = Math.sin(ang);
+    return { cx: px + ox * out, cy: c.py + up, cz: pz + oz * out, tx: px, ty: c.py + 2.4, tz: pz };
+  }
+
+  /* 🎯 학생 캐릭터 클로즈업 — 칩을 누르면 본인 캐릭터 앞으로 날아간다 (다시 누르면 도시 보기) */
+  function walkSpot(dur) {
+    var ch = null;
+    for (var i = 0; i < WALK.chars.length; i++) if (WALK.chars[i].isStudent) { ch = WALK.chars[i]; break; }
+    if (!ch || !WALK.city) return false;
+    var c = WALK.city;
+    var g = walkSpotCam(c, ch, ch.ang, ch.r);
+    var toP = new THREE.Vector3(g.cx, g.cy, g.cz);
+    var toT = new THREE.Vector3(g.tx, g.ty, g.tz);
+    camTween = {
+      t0: performance.now(), dur: dur == null ? 900 : dur,
+      fromP: camera.position.clone(), toP: toP,
+      fromT: controls.target.clone(), toT: toT
+    };
+    WALK.spotted = true;
+    return true;
+  }
+  (function () {
+    var b = document.getElementById('walk-spot-btn');
+    if (!b) return;
+    b.addEventListener('click', function () {
+      if (WALK.spotted) { WALK.spotted = false; frameTierBand(state.tier === 'all' ? (walkIslandId() || state.tier) : state.tier, 900); return; }
+      walkSpot();
+    });
+    /* 손으로 도시를 돌리면 클로즈업은 스스로 풀린다 */
+    try {
+      renderer.domElement.addEventListener('pointerdown', function () { WALK.spotted = false; }, { passive: true });
+    } catch (e) { }
+  })();
+
+  /* 다른 탭·다른 화면(월드·시험존)에서 캐릭터를 바꿈 → 다음 프레임에 다시 세운다 */
+  document.addEventListener('gns:avatar-change', function () { walkInvalidate(); });
+
+  window.__GNS_WALK = {
+    info: function () {
+      var st = currentStudent();
+      return {
+        on: WALK.chars.length > 0,
+        city: WALK.city ? WALK.city.id : null,
+        count: WALK.chars.length,
+        built: WALK.built,
+        labels: WALK.labels,
+        dim: !!state.linkFocus,
+        view: viewMode,
+        heights: { hero: WALK.HERO_H, pet: WALK.PET_H, student: WALK.STU_H, ratio: WALK.STU_H / WALK.HERO_H },
+        student: st ? { id: st.id, name: st.name, avatar: normAvatarOf(st.avatar) } : null,
+        chars: WALK.chars.map(function (ch) {
+          return {
+            kind: ch.kind, name: ch.name, h: ch.h, r: ch.r, ang: ch.ang,
+            x: ch.sprite ? ch.sprite.position.x : 0,
+            y: ch.sprite ? ch.sprite.position.y : 0,
+            z: ch.sprite ? ch.sprite.position.z : 0,
+            opacity: ch.sprite ? ch.sprite.material.opacity : 0,
+            mapped: !!(ch.sprite && ch.sprite.material.map),
+            label: ch.label ? { text: ch.name, visible: ch.label.visible, opacity: ch.label.material.opacity } : null
+          };
+        })
+      };
+    },
+    rebuild: function () { walkInvalidate(); walkBuild(); return WALK.chars.length; },
+    labels: function (v) {
+      if (v != null) {
+        WALK.labels = !!v;
+        var b = document.getElementById('walk-label-btn');
+        if (b) { b.classList.toggle('on', WALK.labels); b.textContent = WALK.labels ? '🏷 이름표' : '🏷 이름표 꺼짐'; }
+      }
+      return WALK.labels;
+    },
+    group: function () { return WALK.grp; },
+    /* 화면에 실제로 몇 픽셀로 그려지는지 — 검증용 */
+    screen: function () {
+      var out = [];
+      if (!WALK.grp) return out;
+      var v = new THREE.Vector3();
+      WALK.chars.forEach(function (ch) {
+        var o = ch.sprite; if (!o) return;
+        o.getWorldPosition(v);
+        var feet = v.clone().project(camera);
+        var top = v.clone(); top.y += Math.abs(o.scale.y);
+        top.project(camera);
+        out.push({
+          kind: ch.kind, name: ch.name,
+          worldH: +(Math.abs(o.scale.y)).toFixed(2),
+          px: Math.round(Math.abs(top.y - feet.y) * window.innerHeight / 2),
+          dist: Math.round(camera.position.distanceTo(v)),
+          visible: o.visible && o.material.opacity > 0.05
+        });
+      });
+      return out;
+    }
+  };
 
   /* ------------------------------------------------------------------ boot */
   if (!RENDER_OK) { var labelHostNoGL = document.getElementById('labels'); if (labelHostNoGL) labelHostNoGL.style.display = 'none'; }
