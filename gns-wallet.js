@@ -90,7 +90,7 @@
       v: 2, coins: 0, xp: 0,
       pet: { species: 'dragon', lv: 1, name: '청룡', icon: '🐉' },
       wins: 0, pvpWins: 0, battleClears: 0, defenseWave: 0, coopClears: 0,
-      owned: {}, def: defaultDef(), updated: 0
+      owned: {}, def: defaultDef(), cosmetics: { owned: {} }, updated: 0
     };
   }
   function normDef(raw) {
@@ -134,6 +134,12 @@
     };
     if (s.pet.coinPct === undefined) delete s.pet.coinPct;
     s.def = normDef(s.def);
+    var cw = isObj(s.cosmetics) ? s.cosmetics : {};
+    var owned = {};
+    if (isObj(cw.owned)) {
+      Object.keys(cw.owned).forEach(function (id) { if (cosItem(id) && cw.owned[id]) owned[id] = true; });
+    }
+    s.cosmetics = { owned: owned };
     return s;
   }
 
@@ -911,6 +917,33 @@
     { id: 'scarf', name: '목도리' },
     { id: 'wizard', name: '마법 모자' }
   ];
+  /* 🧥 코인 상점에서 사는 **디지털 의상·소품** — 산 캐릭터가 그대로 입는다
+     · 지갑(gns_shared_by_student_v1)의 cosmetics.owned 에 영구 보관
+     · 착용 상태는 학생 명부의 avatar.cos 에 남겨 3D 산책·미리보기가 같이 읽는다 */
+  var AV_COS = [
+    { id: 'visor',   name: '별빛 왕관핀',   icon: '✨', price: 80,  slot: 'head', ds: '머리에 반짝이는 별 핀' },
+    { id: 'hood',    name: '네온 후드',     icon: '🧥', price: 120, slot: 'head', ds: '시안 빛이 흐르는 네온 후드' },
+    { id: 'jumper',  name: 'GNS 학원 점퍼', icon: '🎽', price: 180, slot: 'body', ds: 'GNS 로고가 박힌 학원 점퍼' },
+    { id: 'cloak',   name: '마법사 망토',   icon: '🧙', price: 220, slot: 'back', ds: '보랏빛 망토가 바람에 휘날린다' },
+    { id: 'goggles', name: '사이버 고글',   icon: '🥽', price: 260, slot: 'eye',  ds: '스캔 라인이 흐르는 사이버 고글' },
+    { id: 'crown',   name: '황금 왕관',     icon: '👑', price: 380, slot: 'head', ds: '반짝이는 황금 왕관' },
+    { id: 'wings',   name: '천사 날개',     icon: '🪽', price: 520, slot: 'back', ds: '등 뒤로 펼쳐지는 빛의 날개' },
+    { id: 'aura',    name: '불꽃 오라',     icon: '🔥', price: 600, slot: 'aura', ds: '발밑에서 타오르는 불꽃 오라' }
+  ];
+  var AV_COS_IDS = AV_COS.map(function (c) { return c.id; });
+  function cosItem(id) {
+    for (var i = 0; i < AV_COS.length; i++) if (AV_COS[i].id === id) return AV_COS[i];
+    return null;
+  }
+  function normCosList(v) {
+    var out = [], seen = {};
+    (Array.isArray(v) ? v : []).forEach(function (id) {
+      id = String(id == null ? '' : id);
+      if (!cosItem(id) || seen[id]) return;
+      seen[id] = 1; out.push(id);
+    });
+    return out;
+  }
   var AV_DEF = { hair: 'short', color: '#34518F', acc: 'none' };
   var AV_OL = '#2A2233';
 
@@ -927,7 +960,7 @@
     if (i >= AV_HAIRS.length) okHair = AV_DEF.hair;
     for (var j = 0; j < AV_ACCS.length; j++) if (AV_ACCS[j].id === acc) { okAcc = acc; break; }
     if (j >= AV_ACCS.length) okAcc = AV_DEF.acc;
-    return { hair: okHair, color: avHex(o.color), acc: okAcc };
+    return { hair: okHair, color: avHex(o.color), acc: okAcc, cos: normCosList(o.cos) };
   }
   function avShade(hex, k) {
     var h = String(hex || '').replace('#', '');
@@ -1099,6 +1132,129 @@
     }
   }
 
+  /* 의상·소품 그리기 — 뒤(back) 겹부터, 몸·머리 위(front) 겹 순서로 */
+  function avCosBack(ctx, cos) {
+    if (!cos || !cos.length) return;
+    if (cos.indexOf('aura') >= 0) {
+      var g = ctx.createRadialGradient(0, 86, 2, 0, 86, 36);
+      g.addColorStop(0, 'rgba(255,214,120,.60)');
+      g.addColorStop(0.42, 'rgba(255,120,60,.26)');
+      g.addColorStop(1, 'rgba(255,80,20,0)');
+      ctx.fillStyle = g;
+      avEll(ctx, 0, 86, 34, 18, 0); ctx.fill();
+      ctx.fillStyle = 'rgba(255,176,64,.80)';
+      for (var i = 0; i < 7; i++) {
+        var a = Math.PI + (i / 6) * Math.PI, rr = 13 + (i % 3) * 4;
+        var fx = Math.cos(a) * rr, fy = 86 + Math.sin(a) * 4;
+        ctx.beginPath();
+        ctx.moveTo(fx - 3.4, fy + 2);
+        ctx.quadraticCurveTo(fx, fy - 10 - (i % 2) * 5, fx + 3.4, fy + 2);
+        ctx.closePath(); ctx.fill();
+      }
+    }
+    if (cos.indexOf('wings') >= 0) {
+      [-1, 1].forEach(function (s) {
+        ctx.fillStyle = 'rgba(228,247,255,.94)';
+        ctx.strokeStyle = 'rgba(120,200,255,.92)'; ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(s * 9, 56);
+        ctx.quadraticCurveTo(s * 34, 34, s * 41, 58);
+        ctx.quadraticCurveTo(s * 31, 62, s * 31, 70);
+        ctx.quadraticCurveTo(s * 23, 66, s * 19, 74);
+        ctx.quadraticCurveTo(s * 13, 66, s * 9, 70);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = 'rgba(150,215,255,.75)'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(s * 12, 58); ctx.quadraticCurveTo(s * 26, 48, s * 36, 60); ctx.stroke();
+      });
+    }
+    if (cos.indexOf('cloak') >= 0) {
+      ctx.fillStyle = '#5C3FA8'; ctx.strokeStyle = '#2E1F5C'; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-14, 50); ctx.lineTo(14, 50);
+      ctx.quadraticCurveTo(26, 74, 26, 90);
+      ctx.quadraticCurveTo(0, 96, -26, 90);
+      ctx.quadraticCurveTo(-26, 74, -14, 50);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.14)';
+      ctx.beginPath();
+      ctx.moveTo(-14, 50); ctx.lineTo(-3, 50); ctx.lineTo(-7, 92); ctx.lineTo(-24, 88);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#FFE9A8';
+      [[-14, 66], [12, 72], [0, 82]].forEach(function (p) {
+        ctx.beginPath(); ctx.arc(p[0], p[1], 1.5, 0, Math.PI * 2); ctx.fill();
+      });
+    }
+  }
+
+  function avCosFront(ctx, cos) {
+    if (!cos || !cos.length) return;
+    if (cos.indexOf('jumper') >= 0) {
+      ctx.beginPath();
+      ctx.moveTo(-13.6, 50.4);
+      ctx.quadraticCurveTo(0, 46.4, 13.6, 50.4);
+      ctx.lineTo(16.4, 70.4);
+      ctx.quadraticCurveTo(0, 75.6, -16.4, 70.4);
+      ctx.closePath();
+      ctx.fillStyle = '#12213A'; ctx.fill();
+      ctx.strokeStyle = '#5AE6F5'; ctx.lineWidth = 1.4; ctx.stroke();
+      ctx.fillStyle = '#5AE6F5';
+      ctx.font = '900 7.4px system-ui,-apple-system,sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('GNS', 0, 60.5);
+      ctx.strokeStyle = 'rgba(90,230,245,.65)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(-10.6, 66.4); ctx.lineTo(10.6, 66.4); ctx.stroke();
+      /* 지퍼 */
+      ctx.strokeStyle = 'rgba(200,244,255,.55)';
+      ctx.beginPath(); ctx.moveTo(0, 51.5); ctx.lineTo(0, 70); ctx.stroke();
+    }
+    if (cos.indexOf('hood') >= 0) {
+      ctx.beginPath();
+      ctx.moveTo(-22.5, 30.5);
+      ctx.quadraticCurveTo(-25, -2, 0, -4.5);
+      ctx.quadraticCurveTo(25, -2, 22.5, 30.5);
+      ctx.quadraticCurveTo(12, 16.5, 0, 16.5);
+      ctx.quadraticCurveTo(-12, 16.5, -22.5, 30.5);
+      ctx.closePath();
+      ctx.fillStyle = '#101A2E'; ctx.fill();
+      ctx.strokeStyle = '#5AE6F5'; ctx.lineWidth = 1.9; ctx.stroke();
+      ctx.strokeStyle = 'rgba(90,230,245,.55)'; ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.moveTo(-15, 22.5); ctx.quadraticCurveTo(0, 12.5, 15, 22.5); ctx.stroke();
+    }
+    if (cos.indexOf('goggles') >= 0) {
+      ctx.strokeStyle = '#0E2230'; ctx.lineWidth = 3.4;
+      ctx.beginPath(); ctx.moveTo(-20, 26.5); ctx.lineTo(20, 26.5); ctx.stroke();
+      ctx.fillStyle = 'rgba(90,230,245,.50)'; ctx.strokeStyle = '#5AE6F5'; ctx.lineWidth = 1.3;
+      avRR(ctx, -17.5, 21, 14.4, 9, 3.4); ctx.fill(); ctx.stroke();
+      avRR(ctx, 3.1, 21, 14.4, 9, 3.4); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.55)';
+      avRR(ctx, -15.6, 22.8, 4.6, 2, 1); ctx.fill();
+      avRR(ctx, 5, 22.8, 4.6, 2, 1); ctx.fill();
+    }
+    if (cos.indexOf('crown') >= 0) {
+      ctx.fillStyle = '#FFC94D'; ctx.strokeStyle = '#8A5E14'; ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-13, 8.5); ctx.lineTo(-13, 0); ctx.lineTo(-6.6, 5); ctx.lineTo(0, -3.4);
+      ctx.lineTo(6.6, 5); ctx.lineTo(13, 0); ctx.lineTo(13, 8.5);
+      ctx.quadraticCurveTo(0, 12.4, -13, 8.5);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#FF5C8A';
+      ctx.beginPath(); ctx.arc(0, 6.2, 1.9, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.75)';
+      ctx.beginPath(); ctx.arc(-8.6, 3.4, 1.1, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(8.6, 3.4, 1.1, 0, Math.PI * 2); ctx.fill();
+    }
+    if (cos.indexOf('visor') >= 0) {
+      ctx.fillStyle = '#FFE9A8'; ctx.strokeStyle = '#8A6520'; ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      for (var i = 0; i < 10; i++) {
+        var a2 = -Math.PI / 2 + i * Math.PI / 5, rr = (i % 2) ? 2.1 : 4.8;
+        var px = 13.5 + Math.cos(a2) * rr, py = 8.5 + Math.sin(a2) * rr;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+  }
+
   /* 메인 — 캔버스에 2.5등신 SD 학생 캐릭터를 그린다 */
   function drawAvatar(ctx, W, H, av, opt) {
     if (!ctx) return null;
@@ -1116,6 +1272,8 @@
     /* 발밑 그림자 */
     ctx.fillStyle = 'rgba(18,24,36,.20)';
     avEll(ctx, 0, 96.6, 25, 5, 0); ctx.fill();
+    /* 🧥 옷장 소품 — 뒤겹(오라·날개·망토) */
+    avCosBack(ctx, av.cos);
 
     /* 다리 · 신발 */
     ctx.strokeStyle = clothesD; ctx.lineWidth = 10.4; ctx.lineCap = 'round';
@@ -1181,6 +1339,8 @@
     avHairTop(ctx, av.hair, hair, hairD, hairL);
     avFace(ctx, skin, skinD);
     avAcc(ctx, av.acc, av);
+    /* 🧥 옷장 소품 — 앞겹(점퍼·후드·고글·왕관·핀) */
+    avCosFront(ctx, av.cos);
 
     ctx.restore();
     return av;
@@ -1290,8 +1450,41 @@
     return hit.avatar;
   }
 
+  /* ── 옷장 API — 구매(코인 차감) · 보유 · 착용/해제 ───────────────── */
+  function cosOwnedMap(sid) {
+    var r = record(sid);
+    var o = (r && r.cosmetics && isObj(r.cosmetics.owned)) ? r.cosmetics.owned : null;
+    return o ? Object.assign({}, o) : {};
+  }
+  function cosBuy(sid, id) {
+    var item = cosItem(id);
+    if (!item) return { ok: false, reason: 'item' };
+    var r = record(sid);
+    if (!r) return { ok: false, reason: 'student' };
+    if (r.cosmetics && r.cosmetics.owned && r.cosmetics.owned[id]) return { ok: false, reason: 'owned', item: item };
+    if (r.coins < item.price) return { ok: false, reason: 'coins', item: item, need: item.price - r.coins };
+    var next = Object.assign({}, r);
+    next.coins = r.coins - item.price;
+    var owned = Object.assign({}, r.cosmetics && r.cosmetics.owned ? r.cosmetics.owned : {});
+    owned[id] = true;
+    next.cosmetics = { owned: owned };
+    writeOf(sid, next);
+    return { ok: true, item: item, coins: next.coins, owned: owned };
+  }
+  function cosWear(sid, id, on) {
+    var av = stuAvatar(sid);
+    var list = normCosList(av.cos);
+    var i = list.indexOf(id);
+    if (on === false) { if (i >= 0) list.splice(i, 1); }
+    else if (i < 0) list.push(id);
+    var saved = stuSetAvatar(sid, Object.assign({}, av, { cos: list }));
+    try { document.dispatchEvent(new CustomEvent('gns:avatar-change', { detail: { id: sid } })); } catch (e) { }
+    return (saved || av).cos || [];
+  }
+
   window.GNS_AVATAR = {
     DEF: AV_DEF, HAIRS: AV_HAIRS.slice(), COLORS: AV_COLORS.slice(), ACCS: AV_ACCS.slice(),
+    COSMETICS: AV_COS.map(function (c) { return Object.assign({}, c); }),
     norm: normAvatar, draw: drawAvatar, label: avLabel, picker: avPicker,
     of: stuAvatar, set: stuSetAvatar,
     canvas: function (av, w, h) {
@@ -1315,6 +1508,11 @@
     cloudConfigured: cloudConfigured, cloudSync: cloudSync, cloudDoc: cloudDoc, cloudStatus: function () { return { state: cb.state, msg: cb.msg }; },
     mountSwitcher: mountSwitcher, repaintSwitcher: repaintSwitcher,
     avatarOf: stuAvatar, setAvatar: stuSetAvatar,
+    /* 🧥 옷장 — 코인 상점에서 사고, 착용하면 3D 산책·미리보기에 바로 반영 */
+    cosmeticsOf: function (sid) { return cosOwnedMap(sid == null ? activeId() : sid); },
+    buyCosmetic: function (id, sid) { return cosBuy(sid == null ? activeId() : sid, id); },
+    wearCosmetic: function (id, on, sid) { return cosWear(sid == null ? activeId() : sid, id, on !== false); },
+    cosmeticItem: cosItem,
     admin: ADMIN, lock: ADMIN
   };
 
