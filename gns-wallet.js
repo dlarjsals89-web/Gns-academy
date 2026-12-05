@@ -2646,7 +2646,12 @@ var AV_SPR = {"v":"v8-sd","scale":0.55,"fixed":{"cx":515,"feet":1414,"hh":1338},
       if (!r || !r.ctx || !r.ctx.canvas) continue;
       var cv = r.ctx.canvas;
       if (typeof cv.isConnected === 'boolean' && !cv.isConnected) continue;
-      try { drawAvatar(r.ctx, r.W, r.H, r.av, r.opt); } catch (e) { }
+      try {
+        r.ctx.save();
+        if (r.tx && r.ctx.setTransform) r.ctx.setTransform(r.tx[0], r.tx[1], r.tx[2], r.tx[3], r.tx[4], r.tx[5]);
+        drawAvatar(r.ctx, r.W, r.H, r.av, r.opt);
+        r.ctx.restore();
+      } catch (e) { }
     }
     try { document.dispatchEvent(new CustomEvent('gns:avatar-repaint')); } catch (e) { }
   }
@@ -2784,7 +2789,11 @@ var AV_SPR = {"v":"v8-sd","scale":0.55,"fixed":{"cx":515,"feet":1414,"hh":1338},
     var bodyA = avPic('body', avColorId(av.color));
     var bi = avLoad(bodyA);
     if (!bi && avImgState(bodyA) === 2) return avDrawLegacy(ctx, W, H, av, opt);   // 그림을 못 받으면 예전 그림으로
-    var reg = { ctx: ctx, W: W, H: H, av: av, opt: opt };
+    var tx = null;
+    try {
+      if (ctx.getTransform) { var m = ctx.getTransform(); tx = [m.a, m.b, m.c, m.d, m.e, m.f]; }
+    } catch (e) { }
+    var reg = { ctx: ctx, W: W, H: H, av: av, opt: opt, tx: tx };
     AV_DRAW_REG.push(reg);
     if (AV_DRAW_REG.length > 80) AV_DRAW_REG.shift();
     ctx.clearRect(0, 0, W, H);
