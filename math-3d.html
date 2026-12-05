@@ -12146,7 +12146,8 @@ const GNS = (function () {
   /* 클로즈업 카메라 자리 — 작아진 캐릭터에 맞춘 거리 (폰은 더 뒤에서) */
   function walkSpotCam(ch) {
     var narrow = window.innerWidth < 700;
-    var out = narrow ? 4.6 : 3.4, up = narrow ? 3.4 : 2.6;
+    /* 건물(4~10m) 숲 위에서 내려다보며 잡는다 — 눈높이에 두면 건물에 가려 캐릭터가 안 보인다 */
+    var out = narrow ? 5.4 : 4.2, up = narrow ? 5.2 : 4.6;
     var px = ch.sprite ? ch.sprite.position.x : 0;
     var py = ch.sprite ? ch.sprite.position.y : 0;
     var pz = ch.sprite ? ch.sprite.position.z : 0;
@@ -12154,7 +12155,7 @@ const GNS = (function () {
     var cx0 = camera.position.x - px, cz0 = camera.position.z - pz;
     var l = Math.sqrt(cx0 * cx0 + cz0 * cz0) || 1;
     var ox = cx0 / l, oz = cz0 / l;
-    return { cx: px + ox * out, cy: py + up, cz: pz + oz * out, tx: px, ty: py + ch.h * 0.55, tz: pz };
+    return { cx: px + ox * out, cy: py + up, cz: pz + oz * out, tx: px, ty: py + ch.h * 0.75, tz: pz };
   }
 
   /* 🎯 학생 캐릭터 클로즈업 — 칩을 누르면 본인 캐릭터 앞으로 날아간다 (다시 누르면 도시 보기) */
