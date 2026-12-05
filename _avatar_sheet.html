@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>avatar sheet</title>
+<style>body{margin:0;background:#1b2030}canvas{display:block}</style>
+<script src="gns-wallet.js"></script>
+</head><body>
+<canvas id="c" width="1080" height="1560"></canvas>
+<script>
+var A = window.GNS_AVATAR;
+var c = document.getElementById('c'), g = c.getContext('2d');
+var CW = 120, CH = 156, cols = 9, x = 0, y = 0;
+function cell(label, av) {
+  g.save();
+  g.fillStyle = 'rgba(255,255,255,.06)';
+  g.fillRect(x + 2, y + 2, CW - 4, CH - 4);
+  g.translate(x + 6, y + 18);
+  A.draw(g, CW - 12, CH - 22, av);
+  g.restore();
+  g.fillStyle = '#dfe8ff'; g.font = '11px system-ui,sans-serif';
+  g.fillText(label, x + 5, y + 13);
+  x += CW;
+  if (x + CW > c.width) { x = 0; y += CH; }
+}
+var hairs = A.HAIRS.map(function (h) { return h.id; });
+var faces = A.FACES.map(function (f) { return f.id; });
+var cols12 = A.COLORS.map(function (cc) { return cc.id; });
+var sets = A.SETS;
+var cosAll = A.COSMETICS.map(function (cc) { return cc.id; });
+
+hairs.forEach(function (h) { cell('hair:' + h, { hair: h, color: '#34518F', face: 'sparkle', cos: [] }); });
+faces.forEach(function (f) { cell('face:' + f, { hair: 'short', color: '#34518F', face: f, cos: [] }); });
+sets.forEach(function (s) {
+  cell('set:' + s.id, { hair: s.hair || 'short', color: s.color || '#34518F', face: s.face || 'sparkle', cos: s.items.slice() });
+});
+cosAll.forEach(function (id) {
+  var it = A.cosmeticItem(id);
+  cell(it ? it.slot + ':' + id : id, { hair: 'short', color: '#34518F', face: 'sparkle', cos: [id] });
+});
+cell('acc:cap', { hair: 'long', color: '#DE6C9B', face: 'wink', cos: [], acc: 'cap' });
+cell('acc:glasses', { hair: 'bob', color: '#2FA98C', face: 'focus', cos: [], acc: 'glasses' });
+cell('acc:wizard', { hair: 'curl', color: '#8260C6', face: 'happy', cos: [], acc: 'wizard' });
+cols12.forEach(function (col) { cell('color:' + col, { hair: 'bun', color: col, face: 'cool', cos: [] }); });
+window.__DONE = true;
+</script>
+</body></html>
