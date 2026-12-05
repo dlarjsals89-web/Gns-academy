@@ -217,47 +217,94 @@ main{flex:1 1 auto;width:100%;max-width:1180px;margin:0 auto;padding:16px 16px 4
 .need{margin:0;font-size:10.5px;font-weight:800;color:#FFA9BC}
 .card.mine{border-color:rgba(244,200,97,.34);background:linear-gradient(168deg,rgba(34,32,22,.95),rgba(12,16,26,.95))}
 
-/* ---------- 🧥 내 캐릭터 옷장 ---------- */
-.cos-hero{
-  display:flex;gap:16px;align-items:center;padding:14px;margin-bottom:12px;border-radius:var(--r);
+/* ---------- 🧥 내 캐릭터 옷장 · 코디 피팅룸 ---------- */
+.fit{
+  display:flex;gap:18px;align-items:stretch;padding:16px;margin-bottom:12px;border-radius:var(--r);
   border:1px solid rgba(154,140,245,.34);
-  background:radial-gradient(420px 200px at 12% 15%,rgba(122,96,220,.22),transparent 70%),linear-gradient(168deg,rgba(18,26,48,.96),rgba(8,14,26,.96));
+  background:radial-gradient(420px 220px at 12% 12%,rgba(122,96,220,.24),transparent 70%),linear-gradient(168deg,rgba(18,26,48,.96),rgba(8,14,26,.96));
   box-shadow:0 12px 30px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.05);
 }
-.cos-stage{flex:0 0 auto;width:168px;height:224px;border-radius:14px;display:grid;place-items:center;
-  background:radial-gradient(circle at 50% 34%,rgba(122,96,220,.22),rgba(10,18,32,.9) 72%);border:1px solid rgba(140,160,220,.22)}
-.cos-stage canvas{width:168px;height:224px;display:block}
-.cos-info{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:7px}
-.cos-info > b{font-size:16px;font-weight:900;color:#F2FAFF}
-.cos-info > span{font-size:11.5px;font-weight:700;color:#98B2C8;line-height:1.5}
-.cos-worn{display:flex;flex-wrap:wrap;gap:5px;min-height:24px}
-.cos-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:10.5px;font-weight:900;
-  color:#E9E2FF;background:rgba(154,140,245,.16);border:1px solid rgba(154,140,245,.5)}
-.cos-chip.empty{color:#7E93A8;background:rgba(255,255,255,.04);border-color:var(--line)}
-.cos-clear{align-self:flex-start;appearance:none;font:inherit;cursor:pointer;height:28px;padding:0 11px;border-radius:9px;
-  font-size:11px;font-weight:900;color:#CFE8F5;background:rgba(255,255,255,.05);border:1px solid var(--line)}
-.cos-clear:hover{border-color:rgba(255,124,158,.6);color:#FFC3D2}
-.cos-grid{grid-template-columns:repeat(auto-fill,minmax(214px,1fr))}
-.cos-card{position:relative;display:flex;flex-direction:column;gap:7px;padding:13px;border-radius:var(--r);
-  border:1px solid var(--line);background:linear-gradient(168deg,rgba(16,28,50,.95),rgba(8,15,28,.95));
-  box-shadow:0 10px 24px rgba(0,0,0,.3);transition:transform .16s,border-color .16s}
-.cos-card:hover{transform:translateY(-2px);border-color:rgba(154,140,245,.5)}
-.cos-card.owned{border-color:rgba(90,230,245,.34)}
-.cos-card.on{border-color:rgba(244,200,97,.72);background:linear-gradient(168deg,rgba(38,34,20,.95),rgba(12,16,26,.95))}
-.cos-card .ico{font-size:32px;line-height:1;filter:drop-shadow(0 6px 12px rgba(0,0,0,.45))}
-.cos-card .nm{font-size:13.5px;font-weight:900;color:#F0FAFF}
-.cos-card .ds{font-size:10.5px;font-weight:700;color:#8FA9C1;line-height:1.45;min-height:14px}
-.cos-card .foot{margin-top:2px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-.cos-btn{margin-left:auto;min-width:88px;height:34px;padding:0 12px;border-radius:10px;cursor:pointer;border:0;
-  font-size:11.5px;font-weight:900;color:#241B05;background:linear-gradient(180deg,#FFE9A8,#F0C963 55%,#D9A32C)}
+.fit-stage{position:relative;flex:0 0 auto;width:300px;max-width:100%;height:380px;border-radius:16px;display:grid;place-items:center;overflow:hidden;
+  background:radial-gradient(circle at 50% 30%,rgba(122,96,220,.26),rgba(10,18,32,.92) 72%);
+  border:1px solid rgba(140,160,220,.26)}
+.fit-stage canvas{width:300px;height:380px;display:block}
+.fit-stage::after{content:"";position:absolute;left:50%;bottom:22px;width:170px;height:26px;transform:translateX(-50%);
+  background:radial-gradient(ellipse at center,rgba(120,220,255,.22),transparent 70%);pointer-events:none}
+.fit-try{position:absolute;top:10px;left:10px;font-size:10px;font-weight:900;letter-spacing:.03em;padding:4px 9px;border-radius:999px;
+  color:#241B05;background:linear-gradient(180deg,#FFE9A8,#F0C963);box-shadow:0 4px 12px rgba(0,0,0,.35)}
+.fit-side{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:10px}
+.fit-head{display:flex;flex-direction:column;gap:4px}
+.fit-head b{font-size:17px;font-weight:900;color:#F2FAFF;letter-spacing:-.01em}
+.fit-head span{font-size:11.5px;font-weight:700;color:#98B2C8;line-height:1.5}
+.fit-coins{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;padding:5px 12px;border-radius:999px;
+  font-family:var(--mono);font-size:12.5px;font-weight:900;color:#FFE9B8;
+  background:rgba(244,200,97,.10);border:1px solid rgba(244,200,97,.42)}
+.fit-slots{display:flex;flex-wrap:wrap;gap:6px;min-height:30px}
+.cos-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 8px 4px 6px;border-radius:10px;font-size:10.5px;font-weight:900;
+  color:#E9E2FF;background:rgba(154,140,245,.16);border:1px solid rgba(154,140,245,.5);cursor:pointer;transition:.14s}
+.cos-chip:hover{border-color:rgba(255,124,158,.7);color:#FFC3D2;background:rgba(255,124,158,.12)}
+.cos-chip i{font-style:normal;font-size:9px;font-weight:900;letter-spacing:.02em;color:#A9C6FF;padding:1px 5px;border-radius:6px;
+  background:rgba(10,16,30,.55);border:1px solid rgba(154,140,245,.32)}
+.cos-chip u{text-decoration:none;opacity:.6;font-size:10px}
+.cos-chip.empty{color:#6F8499;background:rgba(255,255,255,.03);border:1px dashed var(--line);cursor:default}
+.fit-acts{display:flex;gap:7px;flex-wrap:wrap}
+.fit-btn{appearance:none;font:inherit;cursor:pointer;height:34px;padding:0 13px;border-radius:10px;
+  font-size:11.5px;font-weight:900;color:#241B05;background:linear-gradient(180deg,#FFE9A8,#F0C963 55%,#D9A32C);border:0}
+.fit-btn.ghost{color:#CFE8F5;background:rgba(255,255,255,.05);border:1px solid var(--line)}
+.fit-btn.ghost:hover{border-color:rgba(255,124,158,.6);color:#FFC3D2}
+.fit-hint{margin:0;font-size:10.5px;font-weight:700;color:#8FA9C1;line-height:1.6}
+.fit-hint b{color:#CFE8F5}
+
+/* 추천 세트 */
+.set-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(214px,1fr));gap:8px;margin-bottom:12px}
+.set-card{position:relative;display:flex;flex-direction:column;gap:6px;padding:11px 12px;border-radius:14px;cursor:pointer;
+  text-align:left;font:inherit;color:inherit;appearance:none;
+  border:1px solid rgba(154,140,245,.32);background:linear-gradient(166deg,rgba(28,24,54,.94),rgba(10,16,30,.94));transition:.16s}
+.set-card:hover{transform:translateY(-2px);border-color:rgba(244,200,97,.7);box-shadow:0 10px 24px rgba(0,0,0,.34)}
+.set-card .st-top{display:flex;align-items:center;gap:7px}
+.set-card .st-ico{font-size:19px;line-height:1}
+.set-card .st-nm{font-size:12.5px;font-weight:900;color:#F0FAFF}
+.set-card .st-ds{font-size:10px;font-weight:700;color:#8FA9C1;line-height:1.45;min-height:28px}
+.set-card .st-foot{display:flex;align-items:center;gap:6px;font-size:10px;font-weight:900;color:#C9A25A}
+.set-card .st-foot .st-buy{margin-left:auto;color:#A9F6FF}
+.set-card.on{border-color:rgba(244,200,97,.85);background:linear-gradient(166deg,rgba(46,38,20,.96),rgba(12,16,26,.96))}
+
+/* 부위 필터 */
+.cos-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.cos-tabs button{appearance:none;font:inherit;cursor:pointer;height:32px;padding:0 12px;border-radius:999px;
+  font-size:11.5px;font-weight:900;color:#CFE8F5;background:rgba(255,255,255,.05);border:1px solid var(--line)}
+.cos-tabs button.on{color:#241B05;background:linear-gradient(180deg,#FFE9A8,#F0C963 60%,#D9A32C);border-color:transparent}
+.cos-tabs button .n{font-family:var(--mono);font-size:9.5px;opacity:.7;margin-left:4px}
+
+.cos-grid{grid-template-columns:repeat(auto-fill,minmax(206px,1fr))}
+.cos-card{position:relative;display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:var(--r);
+  border:1px solid var(--rcs,rgba(255,255,255,.14));background:linear-gradient(168deg,rgba(16,28,50,.95),rgba(8,15,28,.95));
+  box-shadow:0 10px 24px rgba(0,0,0,.3);transition:transform .16s,border-color .16s,box-shadow .16s;cursor:pointer}
+.cos-card:hover{transform:translateY(-2px);border-color:var(--rc,rgba(154,140,245,.6));box-shadow:0 12px 26px rgba(0,0,0,.36)}
+.cos-card.on{border-color:var(--rc,rgba(244,200,97,.8));box-shadow:0 0 0 1px var(--rcs,rgba(244,200,97,.3)),0 12px 26px rgba(0,0,0,.36)}
+.cos-card.pv{background:linear-gradient(168deg,rgba(34,30,20,.95),rgba(10,16,28,.95))}
+.cos-card .ico{font-size:30px;line-height:1}
+.cos-card .nm{font-size:13px;font-weight:900;color:#F0FAFF;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.cos-card .rar{font-size:9px;font-weight:900;letter-spacing:.03em;padding:2px 7px;border-radius:999px;
+  color:#0B1220;background:linear-gradient(180deg,var(--rc2,#DFE9F2),var(--rc,#9FB4C7))}
+.cos-card .ds{font-size:10.5px;font-weight:700;color:#8FA9C1;line-height:1.45;min-height:28px}
+.cos-card .foot{margin-top:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.cos-card .price{font-family:var(--mono);font-size:11.5px;font-weight:900;color:#FFE9B8}
+.cos-card .need{margin:0;font-size:10px;font-weight:800;color:#FFA9BC}
+.cos-btn{height:32px;padding:0 11px;border-radius:9px;cursor:pointer;border:0;font-size:11px;font-weight:900;
+  color:#241B05;background:linear-gradient(180deg,#FFE9A8,#F0C963 55%,#D9A32C)}
 .cos-btn.wear{color:#04141C;background:linear-gradient(180deg,#A9F6FF,#5AE6F5 55%,#2BA9C4)}
 .cos-btn.off{color:#DCEBFA;background:rgba(255,255,255,.06);border:1px solid rgba(244,200,97,.6)}
+.cos-btn.try{color:#E9E2FF;background:rgba(154,140,245,.18);border:1px solid rgba(154,140,245,.5)}
 .cos-btn:disabled{cursor:not-allowed;color:#8FA2B6;background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.03));border:1px solid var(--line)}
-.cos-badge{position:absolute;top:10px;right:10px;font-size:9.5px;font-weight:900;letter-spacing:.03em;padding:3px 8px;border-radius:999px;
+.cos-badge{position:absolute;top:9px;right:9px;font-size:9px;font-weight:900;letter-spacing:.03em;padding:2px 7px;border-radius:999px;
   background:rgba(90,230,245,.14);border:1px solid rgba(90,230,245,.5);color:#A9F6FF}
 .cos-badge.on{background:rgba(244,200,97,.18);border-color:rgba(244,200,97,.7);color:#FFE9B8}
-@media (max-width:700px){ .cos-hero{flex-direction:column;align-items:stretch}
-  .cos-stage{align-self:center} .cos-grid{grid-template-columns:1fr 1fr} }
+.cos-badge.pv{background:rgba(185,140,255,.2);border-color:rgba(185,140,255,.7);color:#E7D7FF}
+@media (max-width:760px){ .fit{flex-direction:column;align-items:stretch;gap:12px}
+  .fit-stage{width:100%;height:330px} .fit-stage canvas{width:260px;height:330px}
+  .cos-grid{grid-template-columns:1fr 1fr} .set-row{grid-template-columns:1fr 1fr} }
+@media (max-width:460px){ .set-row{grid-template-columns:1fr} }
 
 /* ---------- 교환 내역 ---------- */
 .tlist{display:flex;flex-direction:column;gap:8px}
@@ -502,15 +549,27 @@ main{flex:1 1 auto;width:100%;max-width:1180px;margin:0 auto;padding:16px 16px 4
         <span class="cap">WARDROBE</span>
         <span class="r" id="cosMeta">—</span>
       </div>
-      <div class="cos-hero">
-        <div class="cos-stage"><canvas id="cosPrev" width="168" height="224" role="img" aria-label="내 캐릭터 미리보기"></canvas></div>
-        <div class="cos-info">
-          <b id="cosName">학생을 선택해 주세요</b>
-          <span id="cosSub">코인으로 사면 바로 입습니다 · 3D 산책·미리보기에 즉시 반영</span>
-          <div class="cos-worn" id="cosWorn"></div>
-          <button class="cos-clear" type="button" id="cosClear">전체 해제</button>
+      <div class="fit">
+        <div class="fit-stage">
+          <canvas id="cosPrev" width="300" height="380" role="img" aria-label="코디 피팅룸 · 내 캐릭터 미리보기"></canvas>
+          <span class="fit-try" id="fitTry" hidden>미리 입는 중</span>
+        </div>
+        <div class="fit-side">
+          <div class="fit-head">
+            <b id="cosName">학생을 선택해 주세요</b>
+            <span id="cosSub">코인으로 사면 바로 입습니다 · 3D 산책에도 그대로</span>
+          </div>
+          <div class="fit-coins"><span aria-hidden="true">🪙</span> <b id="fitCoins">0</b> 코인</div>
+          <div class="fit-slots" id="cosWorn"></div>
+          <div class="fit-acts">
+            <button class="fit-btn" type="button" id="cosReset">↩ 원래대로</button>
+            <button class="fit-btn ghost" type="button" id="cosClear">전체 해제</button>
+          </div>
+          <p class="fit-hint">아이템을 누르면 <b>바로 입어볼 수</b> 있어요 · 산 옷은 <b>착용하기</b>로 실제로 입습니다</p>
         </div>
       </div>
+      <div class="set-row" id="cosSets" aria-label="추천 코디 세트"></div>
+      <div class="cos-tabs" id="cosTabs" role="tablist" aria-label="부위별 보기"></div>
       <div class="grid cos-grid" id="cosGrid"></div>
     </section>
 
@@ -818,83 +877,226 @@ main{flex:1 1 auto;width:100%;max-width:1180px;margin:0 auto;padding:16px 16px 4
     }).join('');
   }
 
-  /* ---------------------------------------------------------- 🧥 내 캐릭터 옷장 */
-  var COS = (WL && WL.cosmeticsOf) ? null : [];
-  function cosList() {
-    var A = window.GNS_AVATAR;
-    return (A && A.COSMETICS) ? A.COSMETICS : [];
-  }
+  /* ---------------------------------------------------------- 🧥 내 캐릭터 옷장 · 피팅룸 */
+  var cosFilter = 'all';
+  var cosPreview = null;              /* {sid, av} — 저장하지 않은 '미리 입어보기' 상태 */
+  function cosAv() { return window.GNS_AVATAR || null; }
+  function cosList() { var A = cosAv(); return (A && A.COSMETICS) ? A.COSMETICS : []; }
+  function cosSlots() { var A = cosAv(); return (A && A.SLOTS) ? A.SLOTS : []; }
+  function cosRares() { var A = cosAv(); return (A && A.RARITY) ? A.RARITY : {}; }
+  function cosSets() { var A = cosAv(); return (A && A.SETS) ? A.SETS : []; }
+  function cosNorm(av) { var A = cosAv(); return (A && A.norm) ? A.norm(av) : (av || {}); }
   function cosOwned() {
     if (!WL || !WL.cosmeticsOf) return {};
     try { return WL.cosmeticsOf(activeId()) || {}; } catch (e) { return {}; }
-  }
-  function cosWorn() {
-    var av = null;
-    if (WL && WL.avatarOf) { try { av = WL.avatarOf(activeId()); } catch (e) { av = null; } }
-    return (av && av.cos) ? av.cos.slice() : [];
   }
   function cosItemOf(id) {
     var list = cosList();
     for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
     return null;
   }
+  function slotOfItem(id) { var it = cosItemOf(id); return it ? it.slot : ''; }
+  function slotName(id) {
+    var sl = cosSlots();
+    for (var i = 0; i < sl.length; i++) if (sl[i].id === id) return sl[i].short || sl[i].name;
+    return id;
+  }
+  function wornAv() {
+    var av = null;
+    if (WL && WL.avatarOf) { try { av = WL.avatarOf(activeId()); } catch (e) { av = null; } }
+    return cosNorm(av);
+  }
+  function shownAv() {
+    return (cosPreview && cosPreview.sid === activeId()) ? cosPreview.av : wornAv();
+  }
+  function sameAvatar(a, b) {
+    if (!a || !b) return false;
+    return a.hair === b.hair && a.color === b.color && a.acc === b.acc && a.face === b.face &&
+      a.cos.join(',') === b.cos.join(',');
+  }
+  function setPreview(av) {
+    if (!av) { cosPreview = null; return; }
+    cosPreview = { sid: activeId(), av: cosNorm(av) };
+    if (sameAvatar(cosPreview.av, wornAv())) cosPreview = null;
+  }
+  /* 같은 부위만 교체하면서 입어보기 */
+  function tryOn(id) {
+    var it = cosItemOf(id);
+    if (!it) return;
+    var av = shownAv();
+    var list = av.cos.slice();
+    var i = list.indexOf(id);
+    if (i >= 0) list.splice(i, 1);
+    else {
+      list = list.filter(function (x) { var o = cosItemOf(x); return !o || o.slot !== it.slot; });
+      list.push(id);
+    }
+    setPreview(Object.assign({}, av, { cos: list }));
+    paintCosmetics();
+    if (i < 0) toast('👀 ' + it.name + ' 미리 입어봤어요');
+  }
+  /* 슬롯 배지에서 해제 — 실제로 입고 있었으면 벗고, 미리보기에서도 뺀다 */
+  function dropSlot(id) {
+    var worn = wornAv();
+    if (worn.cos.indexOf(id) >= 0 && WL && WL.wearCosmetic) {
+      try { WL.wearCosmetic(id, false); } catch (e) { }
+    }
+    var av = wornAv();
+    var list = av.cos.filter(function (x) { return x !== id; });
+    setPreview(Object.assign({}, av, { cos: list }));
+  }
+  function trySet(s) {
+    var av = wornAv();
+    var list = av.cos.slice();
+    s.items.forEach(function (id) {
+      var it = cosItemOf(id);
+      if (!it) return;
+      list = list.filter(function (x) { var o = cosItemOf(x); return !o || o.slot !== it.slot; });
+      list.push(id);
+    });
+    var next = Object.assign({}, av, { cos: list });
+    if (s.face) next.face = s.face;
+    if (s.hair) next.hair = s.hair;
+    if (s.color) next.color = s.color;
+    setPreview(next);
+    paintCosmetics();
+    var miss = s.items.filter(function (id) { return !cosOwned()[id]; }).length;
+    toast('👀 ' + s.name + ' 미리 입어봤어요' + (miss ? ' · 안 산 아이템 ' + miss + '개 포함' : ''));
+  }
   function paintCosPreview() {
     var cv = document.getElementById('cosPrev');
     if (!cv) return;
     var dpr = Math.min(2, window.devicePixelRatio || 1);
-    var W = 168, H = 224;
-    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-    var ctx = cv.getContext('2d');
-    var av = null;
-    if (WL && WL.avatarOf) { try { av = WL.avatarOf(activeId()); } catch (e) { av = null; } }
-    if (window.GNS_AVATAR && GNS_AVATAR.draw) {
-      ctx.save(); ctx.scale(dpr, dpr);
-      GNS_AVATAR.draw(ctx, W, H, av);
-      ctx.restore();
+    var W = 300, H = 380;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     }
+    var ctx = cv.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.scale(dpr, dpr);
+    if (window.GNS_AVATAR && GNS_AVATAR.draw) GNS_AVATAR.draw(ctx, W, H, shownAv());
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+  function paintCosChips() {
+    var box = document.getElementById('cosWorn');
+    if (!box) return;
+    var av = shownAv(), worn = wornAv(), chips = [];
+    cosSlots().forEach(function (sl) {
+      var id = null;
+      av.cos.forEach(function (x) { if (slotOfItem(x) === sl.id) id = x; });
+      if (id) {
+        var it = cosItemOf(id);
+        var isWorn = worn.cos.indexOf(id) >= 0;
+        chips.push('<button class="cos-chip" type="button" data-slotdrop="' + esc(id) + '" title="눌러서 해제">' +
+          '<i>' + esc(sl.short || sl.name) + '</i>' + esc(it ? it.icon + ' ' + it.name : id) +
+          (isWorn ? '' : '<u>미리</u>') + ' <u>✕</u></button>');
+      } else {
+        chips.push('<span class="cos-chip empty">' + esc(sl.short || sl.name) + ' 비어 있음</span>');
+      }
+    });
+    box.innerHTML = chips.join('');
+  }
+  function paintCosTabs() {
+    var box = document.getElementById('cosTabs');
+    if (!box) return;
+    var all = cosList();
+    var tabs = [{ id: 'all', name: '전체', n: all.length }].concat(cosSlots().map(function (sl) {
+      return { id: sl.id, name: sl.short || sl.name, n: all.filter(function (c) { return c.slot === sl.id; }).length };
+    }));
+    box.innerHTML = tabs.map(function (t) {
+      return '<button type="button" role="tab" data-cosfilter="' + esc(t.id) + '" aria-selected="' + (cosFilter === t.id) + '"' +
+        (cosFilter === t.id ? ' class="on"' : '') + '>' + esc(t.name) + '<span class="n">' + t.n + '</span></button>';
+    }).join('');
+  }
+  function paintCosSets() {
+    var box = document.getElementById('cosSets');
+    if (!box) return;
+    var owned = cosOwned(), pv = shownAv().cos;
+    box.innerHTML = cosSets().map(function (s) {
+      var total = 0, have = 0;
+      s.items.forEach(function (id) { var it = cosItemOf(id); if (it) { total += it.price; if (owned[id]) have++; } });
+      var on = s.items.every(function (id) { return pv.indexOf(id) >= 0; });
+      return '<button type="button" class="set-card' + (on ? ' on' : '') + '" data-cosset="' + esc(s.id) + '">' +
+        '<span class="st-top"><span class="st-ico" aria-hidden="true">' + esc(s.icon || '✨') + '</span>' +
+          '<span class="st-nm">' + esc(s.name) + '</span></span>' +
+        '<span class="st-ds">' + esc(s.ds || '') + '</span>' +
+        '<span class="st-foot"><span>🪙 ' + fmt(total) + '</span>' +
+          '<span>' + have + '/' + s.items.length + ' 보유</span>' +
+          '<span class="st-buy">' + (on ? '입어보는 중' : '👀 미리 입어보기') + '</span></span>' +
+        '</button>';
+    }).join('');
   }
   function paintCosmetics() {
     var grid = document.getElementById('cosGrid');
     if (!grid) return;
+    var A = cosAv();
     var st = activeStudent(), sid = activeId();
     var coins = st ? coinsOf(sid) : 0;
-    var owned = cosOwned(), worn = cosWorn();
+    var owned = cosOwned(), worn = wornAv().cos, pv = shownAv().cos;
     var list = cosList();
-    var ownedN = Object.keys(owned).length;
-    document.getElementById('cosMeta').textContent = list.length + '종 · 보유 ' + ownedN + ' · 착용 ' + worn.length;
-    document.getElementById('cosName').textContent = st ? (st.name || '이름 없음') + '의 캐릭터' : '학생을 선택해 주세요';
-    document.getElementById('cosSub').textContent = st
+    var meta = document.getElementById('cosMeta');
+    if (meta) meta.textContent = (A ? A.COSMETICS.length : list.length) + '종 · 보유 ' + Object.keys(owned).length + ' · 착용 ' + worn.length;
+    var nameEl = document.getElementById('cosName');
+    if (nameEl) nameEl.textContent = st ? (st.name || '이름 없음') + '의 피팅룸' : '학생을 선택해 주세요';
+    var subEl = document.getElementById('cosSub');
+    if (subEl) subEl.textContent = st
       ? '코인으로 사면 바로 입고, 3D 산책·미리보기에 즉시 반영됩니다'
-      : '등록된 학생이 없습니다 · math-3d.html에서 등록';
-    var wbox = document.getElementById('cosWorn');
-    if (wbox) {
-      if (!worn.length) {
-        wbox.innerHTML = '<span class="cos-chip empty">아직 착용한 소품이 없습니다</span>';
-      } else {
-        wbox.innerHTML = worn.map(function (id) {
-          var it = cosItemOf(id);
-          return '<span class="cos-chip">' + (it ? esc(it.icon) + ' ' + esc(it.name) : esc(id)) + '</span>';
-        }).join('');
-      }
-    }
+      : '등록된 학생이 없습니다 · math-3d.html에서 학생을 등록하세요';
+    var coinEl = document.getElementById('fitCoins');
+    if (coinEl) coinEl.textContent = fmt(coins);
+    var tryTag = document.getElementById('fitTry');
+    if (tryTag) tryTag.hidden = !cosPreview;
+
     paintCosPreview();
-    grid.innerHTML = list.map(function (it) {
-      var has = !!owned[it.id], on = worn.indexOf(it.id) >= 0;
-      var cls = 'cos-card' + (has ? ' owned' : '') + (on ? ' on' : '');
-      var badge = on ? '<span class="cos-badge on">착용 중</span>' : (has ? '<span class="cos-badge">보유 중</span>' : '');
-      var btn = !st ? '<button class="cos-btn" type="button" disabled>학생 선택</button>'
-        : (!has ? '<button class="cos-btn" type="button" data-cosbuy="' + esc(it.id) + '"' + (coins < it.price ? ' disabled' : '') + '>'
-                 + (coins < it.price ? fmt(it.price - coins) + ' 코인 부족' : '🪙 ' + fmt(it.price) + ' 구매') + '</button>'
-          : (on ? '<button class="cos-btn off" type="button" data-coswear="' + esc(it.id) + '" data-on="0">해제</button>'
-                : '<button class="cos-btn wear" type="button" data-coswear="' + esc(it.id) + '" data-on="1">착용하기</button>'));
-      return '<article class="' + cls + '" data-cos="' + esc(it.id) + '">' + badge +
+    paintCosChips();
+    paintCosTabs();
+    paintCosSets();
+
+    /* 부위 → 가격 순으로 카드 */
+    var slotIdx = {};
+    cosSlots().forEach(function (sl, i) { slotIdx[sl.id] = i; });
+    var show = list.filter(function (it) { return cosFilter === 'all' || it.slot === cosFilter; })
+      .sort(function (a, b) {
+        var d = (slotIdx[a.slot] || 0) - (slotIdx[b.slot] || 0);
+        return d !== 0 ? d : (a.price - b.price);
+      });
+
+    grid.innerHTML = show.map(function (it) {
+      var has = !!owned[it.id], on = worn.indexOf(it.id) >= 0, pvNow = pv.indexOf(it.id) >= 0;
+      var rar = cosRares()[it.rarity] || { name: it.rarity || '일반', c: '#9FB4C7', c2: '#DFE9F2' };
+      var cls = 'cos-card' + (on ? ' on' : '') + (pvNow && !on ? ' pv' : '');
+      var badge = on ? '<span class="cos-badge on">착용 중</span>'
+        : (pvNow ? '<span class="cos-badge pv">입어보는 중</span>'
+          : (has ? '<span class="cos-badge">보유</span>' : ''));
+      var need = '';
+      var btn;
+      if (!st) btn = '<button class="cos-btn" type="button" disabled>학생 선택</button>';
+      else if (!has) {
+        btn = (coins < it.price
+          ? '<button class="cos-btn" type="button" disabled>' + fmt(it.price - coins) + ' 코인 부족</button>'
+          : '<button class="cos-btn" type="button" data-cosbuy="' + esc(it.id) + '">🪙 ' + fmt(it.price) + ' 구매</button>') +
+          '<button class="cos-btn try" type="button" data-costry="' + esc(it.id) + '">👀 입어보기</button>';
+        if (coins < it.price) need = '<p class="need">' + fmt(it.price - coins) + ' 코인만 더 모으면 구매 가능!</p>';
+      } else if (on) {
+        btn = '<button class="cos-btn off" type="button" data-coswear="' + esc(it.id) + '" data-on="0">해제</button>';
+      } else {
+        btn = '<button class="cos-btn wear" type="button" data-coswear="' + esc(it.id) + '" data-on="1">착용하기</button>' +
+          '<button class="cos-btn try" type="button" data-costry="' + esc(it.id) + '">👀 입어보기</button>';
+      }
+      return '<article class="' + cls + '" data-cos="' + esc(it.id) + '"' +
+        ' style="--rc:' + rar.c + ';--rc2:' + rar.c2 + ';--rcs:' + hexA(rar.c, .42) + '">' + badge +
         '<div class="ico" aria-hidden="true">' + esc(it.icon) + '</div>' +
-        '<div class="nm">' + esc(it.name) + '</div>' +
-        '<div class="ds">' + esc(it.ds || '') + '</div>' +
-        '<div class="foot">' + (has ? '<span class="price"><span aria-hidden="true">🪙</span>' + fmt(it.price) + '</span>'
-                                     : '<span class="price"><span aria-hidden="true">🪙</span>' + fmt(it.price) + '</span>') +
-          btn + '</div></article>';
+        '<div class="nm">' + esc(it.name) + '<span class="rar">' + esc(rar.name) + '</span></div>' +
+        '<div class="ds">' + esc(it.ds || '') + '</div>' + need +
+        '<div class="foot">' + (has ? '<span class="price"><span aria-hidden="true">🪙</span> ' + fmt(it.price) + '</span>' : '') + btn + '</div></article>';
     }).join('');
+  }
+  function hexA(hex, a) {
+    var h = String(hex || '').replace('#', '');
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    var n = parseInt(h, 16); if (!isFinite(n)) n = 0x9FB4C7;
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
   }
   function buyCosmetic(id) {
     var it = cosItemOf(id);
@@ -904,11 +1106,12 @@ main{flex:1 1 auto;width:100%;max-width:1180px;margin:0 auto;padding:16px 16px 4
     if (!WL || !WL.buyCosmetic) return toast('지갑을 읽지 못했습니다', true);
     var coins = coinsOf(activeId());
     if (coins < it.price) return toast('코인이 모자랍니다 · ' + fmt(it.price - coins) + '개 더 필요해요', true);
+    var rar = cosRares()[it.rarity] || { name: '일반' };
     openConfirm({
       title: '🧥 이 옷을 살까요?',
       sub: '코인이 바로 차감되고, 사면 지금 입고 있는 캐릭터에 바로 입혀 드려요.',
       body: '<div class="big"><span class="em" aria-hidden="true">' + esc(it.icon) + '</span>' +
-        '<span><b>' + esc(it.name) + '</b><span>🪙 ' + fmt(it.price) + ' 코인 · 영구 보관</span></span></div>' +
+        '<span><b>' + esc(it.name) + '</b><span>' + esc(rar.name) + ' · 🪙 ' + fmt(it.price) + ' 코인 · 영구 보관</span></span></div>' +
         '<div class="calc"><span>지금 코인</span><b>' + fmt(coins) + '</b></div>' +
         '<div class="calc"><span>– ' + esc(it.name) + '</span><b>–' + fmt(it.price) + '</b></div>' +
         '<div class="calc after"><span>구매 후 코인</span><b>' + fmt(coins - it.price) + '</b></div>',
@@ -921,6 +1124,7 @@ main{flex:1 1 auto;width:100%;max-width:1180px;margin:0 auto;padding:16px 16px 4
           return toast('구매하지 못했습니다 · 잠시 뒤 다시 시도해 주세요', true);
         }
         if (WL.wearCosmetic) { try { WL.wearCosmetic(it.id, true); } catch (e) { } }
+        cosPreview = null;
         paintAll();
         toast('🧥 ' + it.name + ' 구매 완료 · 바로 착용했어요');
       }
@@ -929,23 +1133,58 @@ main{flex:1 1 auto;width:100%;max-width:1180px;margin:0 auto;padding:16px 16px 4
   function wearCosmetic(id, on) {
     if (!WL || !WL.wearCosmetic) return;
     try { WL.wearCosmetic(id, !!on); } catch (e) { }
+    var av = wornAv();
+    setPreview(Object.assign({}, av, { cos: av.cos.slice() }));
     paintAll();
     var it = cosItemOf(id);
     toast((on ? '🧥 ' + (it ? it.name : '소품') + ' 착용' : '🧥 ' + (it ? it.name : '소품') + ' 해제') + ' · 3D 산책에 반영됩니다');
   }
   document.getElementById('cosGrid').addEventListener('click', function (e) {
-    var b = e.target && e.target.closest ? e.target.closest('[data-cosbuy],[data-coswear]') : null;
-    if (!b || b.disabled) return;
-    if (b.hasAttribute('data-cosbuy')) buyCosmetic(b.getAttribute('data-cosbuy'));
-    else wearCosmetic(b.getAttribute('data-coswear'), b.getAttribute('data-on') === '1');
+    var b = e.target && e.target.closest ? e.target.closest('[data-cosbuy],[data-coswear],[data-costry]') : null;
+    if (b) {
+      if (b.disabled) return;
+      if (b.hasAttribute('data-cosbuy')) return buyCosmetic(b.getAttribute('data-cosbuy'));
+      if (b.hasAttribute('data-coswear')) return wearCosmetic(b.getAttribute('data-coswear'), b.getAttribute('data-on') === '1');
+      return tryOn(b.getAttribute('data-costry'));
+    }
+    var card = e.target && e.target.closest ? e.target.closest('[data-cos]') : null;
+    if (card) tryOn(card.getAttribute('data-cos'));
   });
   (function () {
+    var box = document.getElementById('cosWorn');
+    if (box) box.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-slotdrop]') : null;
+      if (!b) return;
+      dropSlot(b.getAttribute('data-slotdrop'));
+      paintCosmetics();
+    });
+    var tabs = document.getElementById('cosTabs');
+    if (tabs) tabs.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-cosfilter]') : null;
+      if (!b) return;
+      cosFilter = b.getAttribute('data-cosfilter') || 'all';
+      paintCosmetics();
+    });
+    var sets = document.getElementById('cosSets');
+    if (sets) sets.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-cosset]') : null;
+      if (!b) return;
+      var id = b.getAttribute('data-cosset');
+      var list = cosSets(), hit = null;
+      for (var i = 0; i < list.length; i++) if (list[i].id === id) hit = list[i];
+      if (hit) trySet(hit);
+    });
+    var r = document.getElementById('cosReset');
+    if (r) r.addEventListener('click', function () {
+      if (!cosPreview) return toast('이미 원래 코디입니다');
+      cosPreview = null; paintCosmetics(); toast('↩ 원래 코디로 돌아왔어요');
+    });
     var c = document.getElementById('cosClear');
-    if (!c) return;
-    c.addEventListener('click', function () {
-      var worn = cosWorn();
+    if (c) c.addEventListener('click', function () {
+      var worn = wornAv().cos;
       if (!worn.length) return toast('착용 중인 소품이 없습니다');
       worn.slice().forEach(function (id) { try { WL.wearCosmetic(id, false); } catch (e) { } });
+      cosPreview = null;
       paintAll();
       toast('🧥 모든 소품을 해제했습니다');
     });
