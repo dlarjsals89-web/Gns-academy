@@ -1662,23 +1662,23 @@
   function avAuraDraw(ctx, id) {
     if (!id) return;
     if (id === 'clover') {
-      avGlowSpot(ctx, 0, 92, 26, '#7BD86A', .30);
+      avGlowSpot(ctx, 0, 96, 26, '#7BD86A', .30);
       var leaf = function (x, y, rot) {
         ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
-        ctx.fillStyle = avLG(ctx, -5, -6, 5, 6, '#A6EE7E', '#3E9E46');
-        ctx.strokeStyle = '#2C6B32'; ctx.lineWidth = 0.9;
+        ctx.fillStyle = avLG(ctx, -4, -5, 4, 5, '#B4F28C', '#3E9E46');
+        ctx.strokeStyle = '#2C6B32'; ctx.lineWidth = 0.8;
         ctx.beginPath();
         ctx.moveTo(0, 0);
-        ctx.bezierCurveTo(-7.4, -2.6, -7.8, -10.6, 0, -12.6);
-        ctx.bezierCurveTo(7.8, -10.6, 7.4, -2.6, 0, 0);
+        ctx.bezierCurveTo(-5.8, -2.2, -6.2, -8.4, 0, -10);
+        ctx.bezierCurveTo(6.2, -8.4, 5.8, -2.2, 0, 0);
         ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 0.9;
-        ctx.beginPath(); ctx.moveTo(0, -1); ctx.quadraticCurveTo(0.8, -6, 0, -10.6); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 0.8;
+        ctx.beginPath(); ctx.moveTo(0, -1); ctx.quadraticCurveTo(0.7, -5, 0, -8.4); ctx.stroke();
         ctx.restore();
       };
-      leaf(-11, 92, -0.55); leaf(11, 92, 0.55); leaf(-4, 96.4, -2.5); leaf(4, 96.4, 2.5);
-      ctx.strokeStyle = '#3E9E46'; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(0, 94); ctx.quadraticCurveTo(1.4, 98, 0, 101); ctx.stroke();
+      leaf(-13.4, 95.4, -0.6); leaf(13.4, 95.4, 0.6); leaf(-5.4, 99, -2.4); leaf(5.4, 99, 2.4);
+      ctx.strokeStyle = '#3E9E46'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(0, 97.4); ctx.quadraticCurveTo(1.2, 100, 0, 102); ctx.stroke();
       avSparkle(ctx, -19, 86, 2, '#D8FFC0', .9);
       avSparkle(ctx, 18, 89, 1.6, '#D8FFC0', .8);
     } else if (id === 'star_ring') {
