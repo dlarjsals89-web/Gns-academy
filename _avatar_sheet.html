@@ -8,13 +8,19 @@
 var A = window.GNS_AVATAR;
 var c = document.getElementById('c'), g = c.getContext('2d');
 var CW = 120, CH = 156, cols = 9, x = 0, y = 0;
+window.__ERR = [];
 function cell(label, av) {
   g.save();
+  try { cell2(label, av); } catch (e) { window.__ERR.push(label + ': ' + e.message); }
+  g.restore();
+}
+function cell2(label, av) {
+  var x0 = x, y0 = y;
   g.fillStyle = 'rgba(255,255,255,.06)';
   g.fillRect(x + 2, y + 2, CW - 4, CH - 4);
   g.translate(x + 6, y + 18);
   A.draw(g, CW - 12, CH - 22, av);
-  g.restore();
+  g.setTransform(1, 0, 0, 1, 0, 0);
   g.fillStyle = '#dfe8ff'; g.font = '11px system-ui,sans-serif';
   g.fillText(label, x + 5, y + 13);
   x += CW;
@@ -26,6 +32,10 @@ var cols12 = A.COLORS.map(function (cc) { return cc.id; });
 var sets = A.SETS;
 var cosAll = A.COSMETICS.map(function (cc) { return cc.id; });
 
+function redraw() {
+  x = 0; y = 0; window.__ERR = [];
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, c.width, c.height);
 hairs.forEach(function (h) { cell('hair:' + h, { hair: h, color: '#34518F', face: 'sparkle', cos: [] }); });
 faces.forEach(function (f) { cell('face:' + f, { hair: 'short', color: '#34518F', face: f, cos: [] }); });
 sets.forEach(function (s) {
@@ -39,6 +49,7 @@ cell('acc:cap', { hair: 'long', color: '#DE6C9B', face: 'wink', cos: [], acc: 'c
 cell('acc:glasses', { hair: 'bob', color: '#2FA98C', face: 'focus', cos: [], acc: 'glasses' });
 cell('acc:wizard', { hair: 'curl', color: '#8260C6', face: 'happy', cos: [], acc: 'wizard' });
 cols12.forEach(function (col) { cell('color:' + col, { hair: 'bun', color: col, face: 'cool', cos: [] }); });
-window.__DONE = true;
+window.redraw = redraw; redraw(); window.__DONE = true;
+document.addEventListener('gns:avatar-repaint', function () { window.__RP = (window.__RP || 0) + 1; });
 </script>
 </body></html>

@@ -2635,22 +2635,20 @@ var AV_SPR = {"v":"v8-sd","scale":0.55,"fixed":{"cx":515,"feet":1414,"hh":1338},
     return c ? c.state : -1;
   }
   function avQueueRepaint() {
-    if (AV_REPAINT_Q) return;
-    AV_REPAINT_Q = true;
-    var run = function () {
-      AV_REPAINT_Q = false;
-      var list = AV_DRAW_REG; AV_DRAW_REG = [];
-      for (var i = 0; i < list.length; i++) {
-        var r = list[i];
-        if (!r || !r.ctx || !r.ctx.canvas) continue;
-        var cv = r.ctx.canvas;
-        if (typeof cv.isConnected === 'boolean' && !cv.isConnected) continue;
-        try { drawAvatar(r.ctx, r.W, r.H, r.av, r.opt); } catch (e) { }
-      }
-      try { document.dispatchEvent(new CustomEvent('gns:avatar-repaint')); } catch (e) { }
-    };
+    var run = function () { avRepaintAll(); };
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
     else setTimeout(run, 40);
+  }
+  function avRepaintAll() {
+    var list = AV_DRAW_REG; AV_DRAW_REG = [];
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i];
+      if (!r || !r.ctx || !r.ctx.canvas) continue;
+      var cv = r.ctx.canvas;
+      if (typeof cv.isConnected === 'boolean' && !cv.isConnected) continue;
+      try { drawAvatar(r.ctx, r.W, r.H, r.av, r.opt); } catch (e) { }
+    }
+    try { document.dispatchEvent(new CustomEvent('gns:avatar-repaint')); } catch (e) { }
   }
   /* 스프라이트 한 장 — 아직 안 왔으면 조용히 넘어가고, 오면 다시 그린다 */
   function avLayer(ctx, a, pre) {
