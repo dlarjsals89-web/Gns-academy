@@ -6656,6 +6656,8 @@ create policy gns_state_rw on public.gns_state
       ? Math.max(0, Math.round(+cur.towerBase.coins || 0)) : null;
     const next = Object.assign({}, cur, {
       coins: before + add,
+      /* 🔋 게임 에너지 — 새 단계를 통과할 때마다 +3 (배틀 1스테이지 · 디펜스 1판에 1씩) */
+      energy: Math.min(60, (typeof cur.energy === "number" && isFinite(cur.energy) ? Math.round(cur.energy) : 10) + 3),
       towerBase: { studentId: sid, coins: (tbOld == null ? base : tbOld + base) },
       lastExamCoin: { unit: e.unit, stage: e.stage, base: base, bonus: bonus, at: Date.now() }
     });
@@ -6666,7 +6668,7 @@ create policy gns_state_rw on public.gns_state
     const g = e && e.coinGain;
     if (!g || !g.total) return "";
     return ' <span class="coin-gain" title="게임·상점과 같은 학생 지갑에 바로 들어갔습니다">🪙 +' + g.total +
-      " 코인 적립" + (g.bonus ? " · 고득점 보너스 +" + g.bonus : "") + "</span>";
+      " 코인 적립" + (g.bonus ? " · 고득점 보너스 +" + g.bonus : "") + " · 🔋 에너지 +3</span>";
   }
 
   /* =========================================================
