@@ -11487,7 +11487,9 @@ const GNS = (function () {
     HERO_H: 0.83, PET_H: 0.68, STU_H: 1.28,        /* 빌딩 대비 1/4 크기 · 2026-12-06 1.5배 확대 */
     RATIO: 1.55,
     chars: [], sig: '', labels: true, lastCheck: 0, tex: {}, heroMap: null,
-    grp: null, city: null, built: 0, frames: {}, spotted: false, lastBuild: 0
+    grp: null, city: null, built: 0, frames: {}, spotted: false, lastBuild: 0,
+    atlas: {}, bakeQ: [], posePhase: null,        /* 걷기 아틀라스 캐시 · 굽기 대기열 · 검증용 고정 자세 */
+    shadowTex: null, dustTex: null, dustGrp: null, dust: [], dustAt: 0, steps: 0
   };
 
   function walkInvalidate() { WALK.sig = ''; WALK.lastCheck = 0; }
@@ -11601,11 +11603,232 @@ const GNS = (function () {
       var tex = new THREE.CanvasTexture(out);
       tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter;
       tex.generateMipmaps = false;
-      WALK.tex[url] = { tex: tex, aspect: dw / dh };
+      WALK.tex[url] = { tex: tex, aspect: dw / dh, canvas: out };
       cb(WALK.tex[url]);
     };
     img.onerror = function () { WALK.tex[url] = { tex: null, aspect: 1 }; cb(null); };
     img.src = url;
+  }
+
+  /* ══════════════════════════════════════════════════════════════════════
+     🚶 걷기 프레임 굽기 (2026-12-06 ‘진짜 걷는 것처럼’)
+     ──────────────────────────────────────────────────────────────────────
+     한 장짜리 SD 그림을 6프레임 걷기 시트로 구워 낸다.
+     · 다리: 힙(허리)을 축으로 좌·우 다리를 번갈아 벌리고, 들린 쪽은 짧아져
+       발이 바닥에서 떠 보인다 (앞/뒤 스텝)
+     · 몸통: 걸음에 맞춰 좌우로 살짝 기울고, 허리에서 반대로 비틀린다
+     · 상하 바운스는 프레임 안에 이미 들어 있으니 3D에서 또 흔들지 않는다
+     · 프레임 사이 1px 투명 여백 — 선형 보간 때 옆 프레임이 새어 들어오지 않게
+     ══════════════════════════════════════════════════════════════════════ */
+  var WALK_FR = 6;
+  function walkAtlasOpt(kind) {
+    /* maxW: 아틀라스 한 프레임의 최대 가로 픽셀 — 화면 크기에 맞춰 GPU 메모리를 아낀다 */
+    if (kind === 'pet') return { n: WALK_FR, hip: 0.80, swing: 6, lift: 0.05, bob: 0.035, sway: 2.0, legW: 0.52, twist: 0.30, maxW: 112 };
+    if (kind === 'student') return { n: WALK_FR, hip: 0.665, swing: 9, lift: 0.15, bob: 0.022, sway: 1.3, legW: 0.34, twist: 0.50, maxW: 320 };
+    return { n: WALK_FR, hip: 0.66, swing: 9, lift: 0.15, bob: 0.025, sway: 1.3, legW: 0.32, twist: 0.45, maxW: 112 };
+  }
+  function walkBakeAtlas(src, key, kind) {
+    var o = walkAtlasOpt(kind), n = o.n, GAP = 1;
+    if (!src || !src.width) return null;
+    var sw = src.width, sh = src.height;
+    if (o.maxW && sw > o.maxW) {
+      var k = o.maxW / sw;
+      var tmp = document.createElement('canvas');
+      tmp.width = Math.max(8, Math.round(sw * k));
+      tmp.height = Math.max(8, Math.round(sh * k));
+      var tg = tmp.getContext('2d'); tg.imageSmoothingQuality = 'high';
+      tg.drawImage(src, 0, 0, tmp.width, tmp.height);
+      src = tmp; sw = src.width; sh = src.height;
+    }
+    var padX = Math.round(sw * 0.12), padT = Math.round(sh * 0.04), padB = Math.round(sh * 0.035);
+    var fw = sw + padX * 2, fh = sh + padT + padB;
+    var hipY = padT + sh * o.hip, footY = padT + sh;
+    var legW = sw * o.legW;
+    var bx0 = padX + sw / 2 - legW / 2, bx1 = padX + sw / 2 + legW / 2;
+    var cell = fw + GAP * 2;
+    var cv = document.createElement('canvas');
+    cv.width = cell * (n + 1); cv.height = fh;      /* 0번은 서 있는 자세, 1~6번이 걷기 */
+    var A = cv.getContext('2d');
+    A.imageSmoothingQuality = 'high';
+    /* 클립 안에서만, 클립 뒤에 걸린 변환(다리·몸통)으로 원본을 그린다 */
+    function piece(clip, tf) {
+      A.save();
+      A.beginPath(); A.rect(clip[0], clip[1], clip[2], clip[3]); A.clip();
+      if (tf) tf();
+      A.drawImage(src, 0, 0);
+      A.restore();
+    }
+    for (var f = 0; f <= n; f++) {
+      var ph = f === 0 ? 0 : (f - 0.5) / n;
+      var s = f === 0 ? 0 : Math.sin(ph * Math.PI * 2);
+      var bobY = -o.bob * sh * Math.abs(s);
+      A.save();
+      A.translate(f * cell + GAP, 0);
+      A.translate(0, bobY);
+      A.translate(fw / 2, footY); A.rotate(o.sway * Math.PI / 180 * s); A.translate(-fw / 2, -footY);
+      /* ── 다리 두 개: 서로 반대 위상으로 벌어지고 들린다 ── */
+      for (var li = 0; li < 2; li++) {
+        (function (sign) {
+          var half = (bx0 + bx1) / 2;
+          var x0 = sign < 0 ? bx0 : half, x1 = sign < 0 ? half : bx1;
+          var amp = Math.max(0, s * sign);            /* 이 발이 앞으로 나가는 순간 */
+          var ang = -sign * o.swing * Math.PI / 180 * amp;
+          var sy = 1 - o.lift * amp;                  /* 들린 발은 다리가 짧아진다 */
+          var px = padX + sw / 2 + sign * sw * 0.055, py = hipY;
+          piece([x0, hipY - 2, x1 - x0, fh - (hipY - 2)], function () {
+            A.translate(px, py); A.rotate(ang); A.scale(1, sy); A.translate(-px, -py);
+            A.translate(padX, padT);
+          });
+        })(li ? 1 : -1);
+      }
+      /* ── 몸통: 허리에서 반대로 살짝 비틀고, 다리 상자 자리만 비워 둔다 ── */
+      var toSrc = function () {                            /* 클립은 프레임 좌표로, 비틀기는 그릴 때만 */
+        A.translate(fw / 2, hipY); A.rotate(-o.twist * o.sway * Math.PI / 180 * s); A.translate(-fw / 2, -hipY);
+        A.translate(padX, padT);
+      };
+      piece([0, 0, fw, hipY + sh * 0.05], toSrc);           /* 힙 위 + 이음새 가리기 */
+      piece([0, hipY, bx0, fh - hipY], toSrc);
+      piece([bx1, hipY, fw - bx1, fh - hipY], toSrc);
+      A.restore();
+    }
+    var tex = new THREE.CanvasTexture(cv);
+    tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = false;
+    tex.wrapS = THREE.ClampToEdgeWrapping; tex.wrapT = THREE.ClampToEdgeWrapping;
+    var at = { tex: tex, n: n + 1, walk: n, fw: fw, fh: fh, cell: cell, total: cell * (n + 1), padB: padB, kind: kind, key: key, k: fh / sh };
+    WALK.atlas[key] = at;
+    return at;
+  }
+  /* 아틀라스 → 캐릭터: 텍스처·비율·발 위치 보정 */
+  function walkAttachAtlas(ch, at) {
+    if (!at || !ch) return;
+    ch.atlas = at;
+    ch.aspect = at.fw / at.fh;
+    /* 여백(padT·padB) 때문에 그림이 작아 보이지 않게 키를 되돌린다 */
+    ch.hDraw = ch.h * (at.k || 1);
+    ch.footFix = ch.hDraw * (at.padB / at.fh);
+    var spr = ch.sprite; if (!spr) return;
+    var old = spr.material.map, wasShared = !!spr.userData.sharedMap;
+    spr.material.map = at.tex;
+    spr.material.needsUpdate = true;
+    spr.userData.sharedMap = true;
+    if (old && old !== at.tex && !wasShared) old.dispose();   /* 임시 낱장 텍스처만 정리 */
+  }
+  function walkWantAtlas(ch, src, key, kind) {
+    ch.atlasKey = key;
+    var at = WALK.atlas[key];
+    if (at) { walkAttachAtlas(ch, at); return; }
+    for (var i = 0; i < WALK.bakeQ.length; i++) if (WALK.bakeQ[i].key === key) return;
+    WALK.bakeQ.push({ src: src, key: key, kind: kind });
+  }
+  /* 대기열에서 한 장씩 굽는다 — 한 프레임에 하나만 굽어 화면이 끊기지 않게 */
+  function walkPumpAtlas() {
+    var job = WALK.bakeQ.shift();
+    if (!job) return;
+    var at = null;
+    try { at = walkBakeAtlas(job.src, job.key, job.kind); } catch (e) { at = null; }
+    if (!at) return;
+    for (var i = 0; i < WALK.chars.length; i++) {
+      if (WALK.chars[i].atlasKey === job.key) walkAttachAtlas(WALK.chars[i], at);
+    }
+  }
+  /* 프레임 사이를 오가는 텍스처 좌표 */  function walkAtlasUV(ch, fr) {
+    var at = ch.atlas, spr = ch.sprite;
+    if (!at || !spr) return false;
+    var map = spr.material.map;
+    if (map !== at.tex) return false;
+    map.repeat.set(at.fw / at.total, 1);
+    map.offset.set((fr * at.cell + 1) / at.total, 0);
+    return true;
+  }
+
+  /* ── 발밑 그림자 · 먼지 ──────────────────────────────────────────── */
+  function walkShadowTex() {
+    if (WALK.shadowTex) return WALK.shadowTex;
+    var c = document.createElement('canvas'); c.width = c.height = 128;
+    var g = c.getContext('2d');
+    var gr = g.createRadialGradient(64, 64, 2, 64, 64, 62);
+    gr.addColorStop(0, 'rgba(0,0,0,.62)');
+    gr.addColorStop(0.55, 'rgba(0,0,0,.30)');
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(64, 64, 62, 0, Math.PI * 2); g.fill();
+    var tex = new THREE.CanvasTexture(c);
+    tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false;
+    WALK.shadowTex = tex;
+    return tex;
+  }
+  var WALK_SHADOW_GEO = null;
+  function walkShadow(ch) {
+    if (!WALK_SHADOW_GEO) WALK_SHADOW_GEO = new THREE.PlaneGeometry(1, 1);
+    var m = new THREE.MeshBasicMaterial({
+      map: walkShadowTex(), transparent: true, opacity: 0, depthWrite: false, fog: false
+    });
+    var mesh = new THREE.Mesh(WALK_SHADOW_GEO, m);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.renderOrder = 3;
+    return mesh;
+  }
+  function walkDustTex() {
+    if (WALK.dustTex) return WALK.dustTex;
+    var c = document.createElement('canvas'); c.width = c.height = 64;
+    var g = c.getContext('2d');
+    var gr = g.createRadialGradient(32, 32, 1, 32, 32, 30);
+    gr.addColorStop(0, 'rgba(220,244,255,.95)');
+    gr.addColorStop(0.4, 'rgba(160,224,255,.55)');
+    gr.addColorStop(1, 'rgba(120,200,255,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(32, 32, 30, 0, Math.PI * 2); g.fill();
+    var tex = new THREE.CanvasTexture(c);
+    tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false;
+    WALK.dustTex = tex;
+    return tex;
+  }
+  function walkDustPool() {
+    if (WALK.dustGrp) return WALK.dustGrp;
+    var grp = new THREE.Group(); grp.renderOrder = 5;
+    scene.add(grp);
+    WALK.dustGrp = grp;
+    for (var i = 0; i < 26; i++) {
+      var spr = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: walkDustTex(), transparent: true, opacity: 0, depthWrite: false, fog: false
+      }));
+      spr.visible = false;
+      grp.add(spr);
+      WALK.dust.push({ spr: spr, life: 0, dur: 0.5, vx: 0, vy: 0, vz: 0, s0: 0.1 });
+    }
+    return grp;
+  }
+  /* 발이 땅에 닿는 순간 — 작은 먼지 한 줌 */
+  function walkPuff(x, y, z, h) {
+    var pool = WALK.dust, best = null, oldest = 0;
+    for (var i = 0; i < pool.length; i++) {
+      if (pool[i].life <= 0) { best = pool[i]; break; }
+      if (pool[i].life < pool[oldest].life) oldest = i;
+    }
+    if (!best) { var pick = pool[oldest]; if (pick.life > 0.28) return; best = pick; }
+    var p = best;
+    p.life = p.dur = 0.42 + Math.random() * 0.22;
+    p.spr.position.set(x + (Math.random() - 0.5) * 0.06 * (h / WALK.STU_H), y + 0.01, z + (Math.random() - 0.5) * 0.06);
+    p.vx = (Math.random() - 0.5) * 0.22; p.vz = (Math.random() - 0.5) * 0.22; p.vy = 0.12 + Math.random() * 0.12;
+    p.s0 = h * (0.055 + Math.random() * 0.03);
+    p.spr.visible = true; p.spr.material.opacity = 0.75;
+    p.spr.scale.set(p.s0, p.s0, 1);
+    WALK.steps = (WALK.steps || 0) + 1;
+  }
+  function walkDustTick(dt) {
+    for (var i = 0; i < WALK.dust.length; i++) {
+      var p = WALK.dust[i];
+      if (p.life <= 0) continue;
+      p.life -= dt;
+      if (p.life <= 0) { p.spr.visible = false; continue; }
+      var k = 1 - p.life / p.dur;
+      p.spr.position.x += p.vx * dt;
+      p.spr.position.z += p.vz * dt;
+      p.spr.position.y += p.vy * dt * (1 - k);
+      p.vy *= (1 - dt * 1.6);
+      var sc = p.s0 * (0.7 + k * 1.5);
+      p.spr.scale.set(sc, sc, 1);
+      p.spr.material.opacity = 0.75 * (1 - k) * (1 - k);
+    }
   }
 
   /* 이름표 — 작은 캔버스 스프라이트 (학생은 ⭐ 이름, 위인은 이름·등급, 펫은 이름·레벨) */
@@ -11800,6 +12023,10 @@ const GNS = (function () {
         if (ch.ring.material) ch.ring.material.dispose();
         if (ch.ring.geometry) ch.ring.geometry.dispose();
       }
+      if (ch.shadow) {
+        if (ch.shadow.parent) ch.shadow.parent.remove(ch.shadow);
+        if (ch.shadow.material) ch.shadow.material.dispose();   /* 재질만 — 지오메트리·그림자는 공용 */
+      }
     }
     WALK.chars.length = 0;
     if (WALK.grp && WALK.grp.parent) WALK.grp.parent.remove(WALK.grp);
@@ -11823,6 +12050,7 @@ const GNS = (function () {
   function walkBuild() {
     walkClear();
     WALK.spotted = false;
+    walkDustPool();                      /* 먼지 스프라이트 풀 — 처음 한 번만 만든다 */
     var cid = walkIslandId();
     var pack = walkPack();
     /* 학생을 안 골라도 guest 지갑에 위인이 있으면 그 위인들이 산책한다 */
@@ -11867,7 +12095,9 @@ const GNS = (function () {
         ph: Math.random() * 6.28, fph: Math.random() * 4,
         face: 1, aspect: 1, h: WALK.HERO_H, label: null, sprite: null,
         name: '', sub: '', color: '#7FE6FF', isStudent: false, frameset: null,
-        stuck: 0, lastX: sx, lastZ: sz, bridge: null, bt: 0, bdir: 1, crossCool: 4 + Math.random() * 8
+        stuck: 0, lastX: sx, lastZ: sz, bridge: null, bt: 0, bdir: 1, crossCool: 4 + Math.random() * 8,
+        gait: Math.random(), idleT: 1, atlas: null, atlasKey: '', footFix: 0,
+        shadow: null, stepIdx: 0, fr: 0, atlasWant: null
       };
       walkSetTarget(ch, c);
       var spr = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -11876,6 +12106,9 @@ const GNS = (function () {
       spr.center.set(0.5, 0);
       ch.sprite = spr;
       grp.add(spr);
+      /* 발밑 그림자 — 발이 땅에 닿을 때 크고, 떠 있을 때 작아진다 */
+      ch.shadow = walkShadow(ch);
+      grp.add(ch.shadow);
 
       if (r.kind === 'hero') {
         var hero = r.hero;
@@ -11886,6 +12119,7 @@ const GNS = (function () {
           if (!t || !t.tex) return;
           spr.material.map = t.tex; spr.userData.sharedMap = true; spr.material.needsUpdate = true;
           ch.aspect = t.aspect;
+          if (t.canvas) walkWantAtlas(ch, t.canvas, 'h:' + url, 'hero');
         });
         ch.label = walkLabel(ch.name, ch.sub, ch.color, 0.233);
         ch.label.position.y = ch.h + 0.15;
@@ -11894,10 +12128,12 @@ const GNS = (function () {
         var sp = String(pet.species || 'dragon'), lv = Math.max(1, Math.min(9, +pet.lv || 1));
         ch.name = String(pet.name || '펫'); ch.sub = 'Lv.' + lv; ch.color = '#FFC24B';
         ch.h = WALK.PET_H;
-        walkLoadTex('assets/pets/' + sp + '_lv' + lv + '.png', function (t) {
+        var petUrl = 'assets/pets/' + sp + '_lv' + lv + '.png';
+        walkLoadTex(petUrl, function (t) {
           if (!t || !t.tex) return;
           spr.material.map = t.tex; spr.userData.sharedMap = true; spr.material.needsUpdate = true;
           ch.aspect = t.aspect;
+          if (t.canvas) walkWantAtlas(ch, t.canvas, 'p:' + petUrl, 'pet');
         });
         ch.label = walkLabel(ch.name, ch.sub, ch.color, 0.218);
         ch.label.position.y = ch.h + 0.135;
@@ -11917,6 +12153,12 @@ const GNS = (function () {
           tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false;
           spr.material.map = tex; spr.material.needsUpdate = true;
           ch.aspect = cv.width / cv.height;
+          /* 학생 아바타는 한 명뿐 — 바로 구워 끼운다 (깜박임 없음) */
+          try {
+            var stuKey = 's:' + String(st.id || '') + ':' + JSON.stringify(av || null);
+            var sat = walkBakeAtlas(cv, stuKey, 'student');
+            if (sat) walkAttachAtlas(ch, sat);
+          } catch (eAT) { }
         }
         ch.label = walkLabel(ch.name, '', '#7FE6FF', 0.293, true);
         ch.label.position.y = ch.h + 0.15;
@@ -11937,6 +12179,18 @@ const GNS = (function () {
 
     WALK.built = WALK.chars.length;
     walkChip(WALK.chars.length, WALK.hint);
+    /* 오래 안 쓰는 아틀라스 정리 — 지금 산책하는 캐릭터 것만 남긴다 */
+    var keys = Object.keys(WALK.atlas);
+    if (keys.length > 32) {
+      var used = {};
+      WALK.chars.forEach(function (c) { if (c.atlasKey) used[c.atlasKey] = 1; });
+      keys.forEach(function (k) {
+        if (used[k]) return;
+        var at = WALK.atlas[k];
+        if (at && at.tex) at.tex.dispose();
+        delete WALK.atlas[k];
+      });
+    }
   }
 
   /* 매 프레임 — 자유 보행 · 다리 건너기 · 방향 전환 · 통통 튀기 · 이름표 */
@@ -11951,7 +12205,9 @@ const GNS = (function () {
   }
   var _walkV = new THREE.Vector3();
   function walkTick(dt) {
-    if (!WALK.chars.length) return;
+    if (WALK.bakeQ.length) walkPumpAtlas();
+    if (!WALK.chars.length) { if (WALK.dust.length) walkDustTick(dt); return; }
+    if (WALK.dust.length) walkDustTick(dt);
     camera.updateMatrixWorld();
     _walkRight.setFromMatrixColumn(camera.matrixWorld, 0);
     var rx = _walkRight.x, rz = _walkRight.z;
@@ -11980,6 +12236,7 @@ const GNS = (function () {
       var ch = WALK.chars[i];
       var spr = ch.sprite;
       if (!spr) continue;
+      var stepD = 0;
       var ic = CITY[ch.island];
       var vis = ic && ic.group ? ic.group.visible : true;
       spr.visible = !!vis && (spr.material.opacity > 0.01 || !dim);
@@ -12000,7 +12257,7 @@ const GNS = (function () {
              건너는 데 40초를 넘기지 않게 한다 (짧은 다리는 그대로) */
           var crossV = Math.max(ch.v, len / 40);
           ch.bt += ch.bdir * (crossV * dt / len);
-          speed = ch.v;
+          speed = ch.v; stepD = crossV * dt;
         }
         if (ch.bt >= 1 || ch.bt <= 0) {
           var arrived = ch.bdir > 0 ? bb.b : bb.a;
@@ -12023,7 +12280,7 @@ const GNS = (function () {
           }
         } else {
           var bp = bb.curve.getPoint(ch.bt);
-          spr.position.set(bp.x, bp.y + 0.30, bp.z);
+          spr.position.set(bp.x, bp.y + 0.30 - (ch.footFix || 0), bp.z);
         }
       } else if (ch.pause > 0) {
         ch.pause -= dt;
@@ -12052,7 +12309,7 @@ const GNS = (function () {
           var nx = ch.x + mx * step, nz = ch.z + mz * step;
           var hit = walkHitAt(obs, nx, nz, WALK_PAD);
           if (!hit) {
-            ch.x = nx; ch.z = nz; speed = ch.v;
+            ch.x = nx; ch.z = nz; speed = ch.v; stepD = step;
           } else {
             /* 막혔다 — 건물 표면을 따라 옆으로 비켜 간다 (뚫고 지나가지 않는다) */
             var ox = ch.x - hit.x, oz = ch.z - hit.z, ol = Math.sqrt(ox * ox + oz * oz) || 1;
@@ -12060,7 +12317,7 @@ const GNS = (function () {
             var side = walkHitAt(obs, ch.x + tx1 * step, ch.z + tz1 * step, WALK_PAD) ? -1 : 1;
             var bx = ch.x + tx1 * side * step, bz = ch.z + tz1 * side * step;
             if (!walkHitAt(obs, bx, bz, WALK_PAD)) {
-              ch.x = bx; ch.z = bz; speed = ch.v * 0.65;
+              ch.x = bx; ch.z = bz; speed = ch.v * 0.65; stepD = step * 0.65;
             } else {
               /* 양옆도 막혔다 — 새 목표를 잡고 잠시 쉰다 */
               WALK.blocked = (WALK.blocked || 0) + 1;
@@ -12074,37 +12331,71 @@ const GNS = (function () {
           if (rr > lim) { ch.x *= lim / rr; ch.z *= lim / rr; walkSetTarget(ch, cur); }
         }
       }
-      if (ch.mode === 'roam') spr.position.set(cur.px + ch.x, cur.py + 0.86, cur.pz + ch.z);
+      if (ch.mode === 'roam') spr.position.set(cur.px + ch.x, cur.py + 0.86 - (ch.footFix || 0), cur.pz + ch.z);
 
       ch.dd = ch.mode === 'roam' ? Math.sqrt((ch.tx - ch.x) * (ch.tx - ch.x) + (ch.tz - ch.z) * (ch.tz - ch.z)) : 0;
       var moving = speed > 0 && ch.pause <= 0;
-      var bob = moving ? Math.abs(Math.sin(ch.ph)) * 0.027 * (ch.h / WALK.HERO_H) : 0;
+      /* 걷기 위상은 ‘걸은 거리’로 오른다 — 빠르면 발놀림도 빨라지고, 서면 멈춘다 */
+      if (moving && stepD > 0) { ch.gait += stepD / (ch.h * 1.05); ch.idleT = 0; }
+      else ch.idleT += dt;
+      if (WALK.posePhase != null) { ch.gait = WALK.posePhase; ch.idleT = 0; }
       ch.ph += dt * (moving ? 7.2 : 2.4);
       ch.fph += dt * (moving ? 1 : 0.15);
-      if (spr.position.lengthSq() > 0) spr.position.y += bob;
 
-      /* 화면 오른쪽으로 가면 오른쪽, 왼쪽으로 가면 왼쪽을 보게 */
+      /* 화면 오른쪽으로 가면 오른쪽, 왼쪽으로 가면 왼쪽을 보게 (여유값으로 떨림 방지) */
       var tvx = ch.tx - ch.x, tvz = ch.tz - ch.z;
       if (ch.mode === 'roam' && moving) {
         var dot = tvx * rx + tvz * rz;
-        if (dot < -0.02) ch.face = -1; else if (dot > 0.02) ch.face = 1;
+        if (dot < -0.18 && ch.face > 0) ch.face = -1;
+        else if (dot > 0.18 && ch.face < 0) ch.face = 1;
+      }
+      /* 걷기 프레임 — 멈춰 서면 중립 자세로 숨만 쉰다 */
+      var gfr = ((ch.gait % 1) + 1) % 1;
+      var nf = ch.atlas ? ch.atlas.n : 0;
+      var wf = ch.atlas ? (ch.atlas.walk || (nf - 1)) : 0;
+      if (nf) {
+        var walkFr = 1 + Math.min(wf - 1, Math.floor(gfr * wf));
+        var fr = (moving || WALK.posePhase != null || ch.idleT < 0.22) ? walkFr : 0;
+        ch.fr = fr;
+        walkAtlasUV(ch, fr);
       }
       var asp = ch.aspect || 1;
-      if (!walkFrameOffset(ch)) spr.scale.set(ch.face * ch.h * asp, ch.h, 1);
-      else spr.scale.set(ch.face * ch.h * (ch.aspect || 1), ch.h, 1);
-      spr.material.rotation = moving ? Math.sin(ch.ph) * 0.02 : 0;
+      var hh = ch.hDraw || ch.h;
+      var breath = (!moving && ch.idleT > 0.22) ? (1 + 0.012 * Math.sin(ch.ph * 0.9)) : 1;
+      if (!nf && walkFrameOffset(ch)) spr.scale.set(ch.face * hh * asp, hh, 1);
+      else spr.scale.set(ch.face * hh * asp, hh * breath, 1);
+      /* 걷는 동안만 아주 살짝 앞으로 기운다 */
+      spr.material.rotation = moving ? -ch.face * 0.024 : 0;
 
       var wantOp = dim ? 0.16 : 1;
       spr.material.opacity += (wantOp - spr.material.opacity) * Math.min(1, dt * 4.5);
 
+      /* 발밑 그림자 — 발이 떠오르면 작아지고, 땅에 닿으면 커진다 */
+      if (ch.shadow) {
+        var shm = ch.shadow;
+        var liftK = (ch.fr > 0 && (moving || WALK.posePhase != null)) ? Math.abs(Math.sin(((ch.fr - 0.5) / (wf || WALK_FR)) * Math.PI * 2)) : 0;
+        var baseR = (ch.kind === 'student' ? 0.37 : ch.kind === 'pet' ? 0.33 : 0.31) * (ch.hDraw || ch.h);
+        var shrink = 1 - 0.13 * liftK;
+        shm.position.set(spr.position.x, spr.position.y + 0.012, spr.position.z);
+        shm.scale.set(baseR * shrink, 1, baseR * 0.56 * shrink);
+        var wop = (dim ? 0.10 : 0.34) * (1 - 0.16 * liftK);
+        shm.material.opacity += (wop - shm.material.opacity) * Math.min(1, dt * 6);
+        shm.visible = !!vis && shm.material.opacity > 0.02;
+      }
+      /* 발이 땅에 닿는 순간 — 작은 먼지 한 줌 */
+      if (moving) {
+        var sidx = Math.floor(ch.gait * 2);
+        if (ch.stepIdx !== sidx) { ch.stepIdx = sidx; walkPuff(spr.position.x, spr.position.y, spr.position.z, ch.h); }
+      } else ch.stepIdx = Math.floor(ch.gait * 2);
+
       if (ch.label) {
-        ch.label.position.set(spr.position.x, spr.position.y + ch.h + (ch.isStudent ? 0.15 : 0.135) + bob * 0.5, spr.position.z);
+        ch.label.position.set(spr.position.x, spr.position.y + (ch.hDraw || ch.h) + (ch.isStudent ? 0.15 : 0.135), spr.position.z);
         var wantLb = !dim && (ch.isStudent ? true : (WALK.labels && islandPx > 40));
         ch.label.material.opacity += ((wantLb ? 1 : 0) - ch.label.material.opacity) * Math.min(1, dt * 7);
         ch.label.visible = ch.label.material.opacity > 0.02;
       }
       if (ch.ring) {
-        ch.ring.position.set(spr.position.x, spr.position.y + 0.03 - bob, spr.position.z);
+        ch.ring.position.set(spr.position.x, spr.position.y + 0.03, spr.position.z);
         ch.ring.material.opacity = dim ? 0.12 : (0.30 + 0.14 * Math.sin(ch.ph * 0.8));
         ch.ring.visible = !!vis;
       }
@@ -12222,6 +12513,9 @@ const GNS = (function () {
             z: ch.sprite ? ch.sprite.position.z : 0,
             opacity: ch.sprite ? ch.sprite.material.opacity : 0,
             mapped: !!(ch.sprite && ch.sprite.material.map),
+            atlas: !!ch.atlas, gait: +(ch.gait || 0).toFixed(2), frame: ch.fr || 0,
+            face: ch.face, px: ch.sprite ? Math.round(ch.sprite.scale.x) : 0,
+            shadow: !!(ch.shadow && ch.shadow.visible),
             label: ch.label ? { text: ch.name, visible: ch.label.visible, opacity: ch.label.material.opacity } : null
           };
         })
@@ -12237,6 +12531,19 @@ const GNS = (function () {
                chars: WALK.chars.map(function (c) { return { n: c.name, m: c.mode, isl: c.island }; }) };
     },
     invalidate: function () { walkInvalidate(); },
+    /* 검증용 — 걷기 위상을 고정해 한 자세씩 찍는다 (null 이면 다시 걷는다) */
+    pose: function (phase) {
+      WALK.posePhase = (phase == null ? null : ((phase % 1) + 1) % 1);
+      return WALK.posePhase;
+    },
+    /* 검증용 — 지금 걷기 프레임 상태 요약 */
+    gait: function () {
+      return WALK.chars.map(function (ch) {
+        return { n: ch.name, kind: ch.kind, gait: +(ch.gait || 0).toFixed(2), frame: ch.fr || 0,
+                 atlas: !!ch.atlas, face: ch.face, paused: ch.pause > 0, mode: ch.mode };
+      });
+    },
+    steps: function () { return WALK.steps || 0; },
     /* 걷기 프레임 스프라이트 훅 — 시트를 넣으면 걷는 동안 그 프레임을 재생한다 */
     setFrames: function (kind, url, cols, rows, fps) { return walkSetFrames(kind, url, cols, rows, fps); },
     labels: function (v) {
