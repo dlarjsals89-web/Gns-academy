@@ -1200,13 +1200,18 @@ window.getHero108SVG = function(id, opts){
   return heroSVG(h, opts.mode === 'face' ? 'face' : 'full', opts);
 };
 
-/* ===================== SD 일러스트 PNG — 강화 전 / 각성 후 2단계 =====================
-   108명 전원 × 2단계 (투명 배경 256×256, 삼국지 조합 디펜스풍 2등신)
-     · 강화 전  assets/heroes-base/{id}.png — 수수한 초심자(학자) 모습
-     · 각성 후  assets/heroes/{id}.png      — 화려하게 각성한 모습
-   전환 기준: ★2 이상 또는 Lv.3 이상이면 각성 후, 그 아래(★1·Lv.1~2)는 강화 전.
-   opts.stage('base'|'awakened') · opts.awakened · opts.star · opts.lv 로 직접 지정할 수 있고,
-   아무것도 주지 않으면 지금 학생이 보유한 그 위인의 ★/Lv 를 읽어 자동으로 고른다.
+/* ===================== SD 일러스트 PNG — 강화 1~5단계 =====================
+   108명 전원 × 5단계 (투명 배경 256×256, 삼국지 조합 디펜스풍 2등신)
+     1단계 assets/heroes-base/{id}.png — 수수한 초심자(학자) 복장
+     2단계 assets/heroes-s2/{id}.png   — 여행길 차림 (스카프·가방·긴 옷자락)
+     3단계 assets/heroes-s3/{id}.png   — 가죽 경갑 · 짧은 망토
+     4단계 assets/heroes-s4/{id}.png   — 판금 갑주 · 기사단 장식
+     5단계 assets/heroes/{id}.png      — 각성 (왕관 · 후광 · 신무구)
+   단계 판정: Lv.1~5 → 1~5단계, ★1~5 → 1~5단계 중 높은 쪽.
+   → Lv.5 또는 ★5 에서 5단계 '각성'. (예전 2단계 시절의 '각성 후'가 그대로 5단계)
+   opts.stage(1~5 · 'base'/'plain' · 's2'~'s4' · 'awake'/'awakened') · opts.awakened ·
+   opts.lv·opts.star 로 직접 지정할 수 있고, 아무것도 주지 않으면 지금 학생이 보유한
+   그 위인의 ★/Lv 를 읽어 자동으로 고른다.
    PNG 가 있는 위인은 SVG 대신 PNG 로 그린다(전원 PNG).
    기존 CSS(.slot .art svg · .u-spr svg · .h-art svg …)를 그대로 쓰기 위해
    <svg> 안에 <image> 로 감싼다 — 크기·바닥정렬·필터·좌우반전이 그대로 적용된다. */
@@ -1235,50 +1240,116 @@ const SD_PNG = {
   roentgen:1, guericke:1, anaximander:1, zeno:1, eudoxus:1, hipparchus:1, ptolemy:1,
   biruni:1, zhangheng:1, shenkuo:1, pappus:1
 };
-const SD_BASE = 'assets/heroes/';          /* 각성 후 — 화려한 각성 SD */
-const SD_PLAIN = 'assets/heroes-base/';    /* 강화 전 — 수수한 학자 SD */
-const AWAKEN_STAR = 2, AWAKEN_LV = 3;      /* ★2 이상 또는 Lv.3 이상이면 각성 */
+const SD_STAGE_ROOT = ['',            /* 0 — 없음 */
+  'assets/heroes-base/',  /* 1단계 — 강화 전, 수수한 학자 */
+  'assets/heroes-s2/',    /* 2단계 */
+  'assets/heroes-s3/',    /* 3단계 */
+  'assets/heroes-s4/',    /* 4단계 */
+  'assets/heroes/'        /* 5단계 — 각성 */
+];
+const SD_STAGE_MAX = 5;
+const SD_STAGE_KO = ['', '입문', '견습', '숙련', '정예', '각성'];
+const SD_STAGE_EN = ['', 'ROOKIE', 'TRAVELER', 'VETERAN', 'ELITE', 'AWAKENED'];
+const AWAKEN_STAR = 5, AWAKEN_LV = 5;      /* ★5 또는 Lv.5 = 5단계 각성 */
 window.GNS_SD_PNG = SD_PNG;
 window.GNS_AWAKEN = { star: AWAKEN_STAR, lv: AWAKEN_LV };
+window.GNS_SD_STAGE = {
+  max: SD_STAGE_MAX, roots: SD_STAGE_ROOT.slice(0),
+  ko: SD_STAGE_KO.slice(0), en: SD_STAGE_EN.slice(0),
+  awaken: { star: AWAKEN_STAR, lv: AWAKEN_LV }
+};
 
-/* 이 위인이 지금 '각성 후'인가?
-   · opts.stage / opts.awakened / opts.star·opts.lv 가 있으면 그것을 우선
-   · 없으면 보유 상태(★/Lv)를 읽어 자동 판정 → 미보유·★1은 강화 전 */
-function isAwakened(id, opts){
+function sdClampStage(n){
+  n = Math.round(+n || 1);
+  return n < 1 ? 1 : (n > SD_STAGE_MAX ? SD_STAGE_MAX : n);
+}
+/* opts.stage 값 해석 — 1~5 숫자, '1'~'5', 'base'/'plain', 's2'~'s4', 'awake'/'awakened' */
+function sdStageArg(v){
+  if(v == null || v === '') return 0;
+  if(typeof v === 'number') return sdClampStage(v);
+  const s = String(v).trim().toLowerCase();
+  if(/^[1-5]$/.test(s)) return sdClampStage(s);
+  if(s === 'base' || s === 'plain' || s === 's1' || s === 'rookie' || s === 'start') return 1;
+  if(s === 's2' || s === 'travel' || s === 'traveler') return 2;
+  if(s === 's3' || s === 'veteran') return 3;
+  if(s === 's4' || s === 'elite') return 4;
+  if(s === 'awake' || s === 'awakened' || s === 's5' || s === 'max') return SD_STAGE_MAX;
+  return 0;
+}
+/* 레벨·별 → 단계 — Lv.1~5 · ★1~5 중 높은 쪽 */
+function sdStageOf(lv, star){
+  return Math.max(sdClampStage(lv || 1), sdClampStage(star || 1));
+}
+/* 이 위인이 지금 몇 단계인가? (1~5)
+   · opts.stage / opts.awakened / opts.lv·opts.star 가 있으면 그것을 우선
+   · 없으면 보유 상태(★/Lv)를 읽어 자동 판정 → 미보유는 1단계 */
+function heroStageOf(id, opts){
   opts = opts || {};
-  if(opts.stage === 'base' || opts.stage === 'plain') return false;
-  if(opts.stage === 'awake' || opts.stage === 'awakened') return true;
-  if(opts.awakened != null) return !!opts.awakened;
-  if(opts.star != null || opts.lv != null){
-    return (opts.star | 0) >= AWAKEN_STAR || (opts.lv | 0) >= AWAKEN_LV;
-  }
+  const fixed = sdStageArg(opts.stage);
+  if(fixed) return fixed;
+  if(opts.awakened != null) return opts.awakened ? SD_STAGE_MAX : 1;
+  if(opts.lv != null || opts.star != null) return sdStageOf(opts.lv, opts.star);
   try{
     const o = own(id);
-    if(o) return o.star >= AWAKEN_STAR || o.lv >= AWAKEN_LV;
+    if(o) return sdStageOf(o.lv, o.star);
   }catch(e){}
-  return false;
+  return 1;
 }
+function isAwakened(id, opts){ return heroStageOf(id, opts) >= SD_STAGE_MAX; }
+
 window.isHero108Awakened = isAwakened;
+window.getHero108Stage = heroStageOf;
+window.getHero108StageName = function(n){ return SD_STAGE_KO[sdClampStage(n)]; };
 window.getHero108PNG = function(id, opts){
   if(!SD_PNG[id]) return '';
-  return (isAwakened(id, opts) ? SD_BASE : SD_PLAIN) + id + '.png';
+  return SD_STAGE_ROOT[heroStageOf(id, opts)] + id + '.png';
 };
 window.getHero108Art = function(id, opts){
   opts = opts || {};
   const face = opts.mode === 'face';
-  const awake = isAwakened(id, opts);
+  const stage = heroStageOf(id, opts);
   const src = window.getHero108PNG(id, opts);
   if(src){
     /* face: 머리·어깨만 잘라 보여준다 (캐릭터 초상 원) */
     const vb = face ? '19 2 62 62' : '0 0 100 100';
     const par = face ? 'xMidYMin slice' : 'xMidYMax meet';
-    return '<svg class="gns-sd ' + (awake ? 'awake' : 'plain') + '" data-id="' + id + '"'
-      + ' data-stage="' + (awake ? 'awakened' : 'base') + '" data-src="' + src + '"'
+    const cls = 'gns-sd s' + stage + (stage === SD_STAGE_MAX ? ' awake' : (stage === 1 ? ' plain' : ''));
+    return '<svg class="' + cls + '" data-id="' + id + '"'
+      + ' data-stage="' + stage + '" data-stage-name="' + SD_STAGE_KO[stage] + '" data-src="' + src + '"'
       + ' viewBox="' + vb + '" preserveAspectRatio="' + par + '" aria-hidden="true">'
       + '<image href="' + src + '" x="0" y="0" width="100" height="100" preserveAspectRatio="xMidYMid meet"></image>'
       + '</svg>';
   }
   return window.getHero108SVG ? window.getHero108SVG(id, {mode: face ? 'face' : 'full', aura: opts.aura}) : '';
+};
+
+/* 편의 — 위인 객체({id, lv, star}) 또는 id 로 바로 단계·그림을 얻는다.
+     heroStage('gauss')                  → 지금 보유 단계 1~5
+     heroStage({id:'gauss', lv:4})       → 4
+     heroImage({id:'gauss'}, 3)          → 3단계 일러스트 SVG
+     heroImage('gauss', 1)               → 1단계 일러스트 SVG */
+window.heroStage = function(hero, opts){
+  const obj = (hero && typeof hero === 'object');
+  const id = obj ? (hero.id || hero.heroId || hero.key) : hero;
+  const base = obj ? {lv: hero.lv, star: hero.star} : {};
+  if(opts && typeof opts === 'object') return heroStageOf(id, Object.assign({}, base, opts));
+  if(opts != null) return heroStageOf(id, Object.assign({}, base, {stage: opts}));
+  return heroStageOf(id, base);
+};
+window.heroImage = function(hero, stage, opts){
+  const obj = (hero && typeof hero === 'object');
+  const id = obj ? (hero.id || hero.heroId || hero.key) : hero;
+  const base = obj ? {lv: hero.lv, star: hero.star} : {};
+  const o = Object.assign({}, base, (opts && typeof opts === 'object') ? opts : {});
+  if(stage != null) o.stage = stage;
+  return window.getHero108Art(id, o);
+};
+window.GNS_HERO_STAGE = {
+  max: SD_STAGE_MAX, ko: SD_STAGE_KO.slice(0), en: SD_STAGE_EN.slice(0), roots: SD_STAGE_ROOT.slice(0),
+  awaken: { star: AWAKEN_STAR, lv: AWAKEN_LV },
+  of: heroStageOf, ofLvStar: sdStageOf,
+  path: function(id, stage){ return SD_STAGE_ROOT[sdClampStage(stage)] + id + '.png'; },
+  art: function(id, stage, opts){ return window.heroImage(id, stage, opts); }
 };
 window.GNS_SHARED = api;
 })();

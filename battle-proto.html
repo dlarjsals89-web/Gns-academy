@@ -1473,7 +1473,7 @@ img,svg{max-width:100%}
 <div id="result" class="result" aria-hidden="true"></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="gns-wallet.js?v=4"></script>
-<script src="heroes-108.js?v=8"></script>
+<script src="heroes-108.js?v=9"></script>
 <script>
 /* ============================================================
    GNS · MATH LEGEND ARENA — battle prototype
@@ -1661,7 +1661,17 @@ function heroArt(id, mode, stage){
   if(!window.getHero108SVG) return '';
   return window.getHero108SVG(id, opts);
 }
-function isAwakeStage(lv, star){ return (star | 0) >= 2 || (lv | 0) >= 3; }
+/* 강화 단계(1~5) — heroes-108.js 의 판정(Lv.1~5 · ★1~5 중 높은 쪽)을 그대로 쓴다.
+   5단계가 예전의 '각성 후' 일러스트. */
+function heroStageNum(lv, star){
+  if(window.getHero108Stage) return window.getHero108Stage(null, { lv: lv, star: star });
+  return Math.max(1, Math.min(5, Math.max(lv | 0 || 1, star | 0 || 1)));
+}
+function isAwakeStage(lv, star){ return heroStageNum(lv, star) >= 5; }
+function stageTag(lv, star){
+  const st = heroStageNum(lv, star);
+  return st > 1 ? ' S' + st : '';
+}
 function statOf(raw, lv, star){
   const am = (1 + .06 * (lv - 1)) * (1 + .10 * (star - 1));
   const sm = (1 + .04 * (lv - 1)) * (1 + .16 * (star - 1));
@@ -1915,7 +1925,7 @@ function slotHTML(id, i, mods){
   return `<article class="slot${sel === i ? ' sel' : ''}" data-slot="${i}" data-attr="${h.attr}" data-star="${Math.min(5, h.star || 1)}" role="button" tabindex="0"
       aria-label="${h.name} Lv.${h.lv} 별${h.star} ${a.ko} ${h.role}">
     ${i === 0 ? '<span class="lead">LEADER</span>' : ''}
-    <span class="lvs${isAwakeStage(h.lv, h.star) ? ' aw' : ''}">Lv.${h.lv} ★${h.star}${isAwakeStage(h.lv, h.star) ? ' ✨' : ''}</span>
+    <span class="lvs${isAwakeStage(h.lv, h.star) ? ' aw' : ''}">Lv.${h.lv} ★${h.star}${stageTag(h.lv, h.star)}</span>
     <div class="art">${heroArt(id, 'full', {lv:h.lv, star:h.star})}</div>
     <div class="nm">${h.name}</div>
     <div class="at">${a.icon} ${h.role} · ATK <b>${atk.toLocaleString()}</b></div>
@@ -1936,7 +1946,7 @@ function libCardHTML(h){
   return `<article class="libcard${inDeck ? ' in' : ''}${o ? '' : ' locked'}" data-hero="${h.id}" data-attr="${h.attr}"
       role="button" tabindex="0" aria-label="${h.name} ${a.ko} ${T.key || h.tier} ${o ? 'Lv.' + o.lv + ' 별' + o.star + ' 보유' : '미보유 상점 해금'}">
     ${inDeck ? '<span class="inb">IN</span>' : ''}
-    ${o ? `<span class="lvb${isAwakeStage(o.lv, o.star) ? ' aw' : ''}">Lv.${o.lv}★${o.star}${isAwakeStage(o.lv, o.star) ? ' ✨' : ''}</span>` : `<span class="lkb">🔒 ${Math.round(raw.price).toLocaleString()}</span>`}
+    ${o ? `<span class="lvb${isAwakeStage(o.lv, o.star) ? ' aw' : ''}">Lv.${o.lv}★${o.star}${stageTag(o.lv, o.star)}</span>` : `<span class="lkb">🔒 ${Math.round(raw.price).toLocaleString()}</span>`}
     <div class="art">${heroArt(h.id, 'full', o ? {lv:o.lv, star:o.star} : 'base')}</div>
     <div class="nm">${h.name}</div>
     <div class="mt">${a.icon} ${T.key || h.tier} · ${o ? h.role : '미보유'}</div>
