@@ -3,7 +3,10 @@ package com.gnsacademy.examkiosk;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.content.ActivityNotFoundException;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
@@ -60,6 +63,24 @@ public class MainActivity extends AppCompatActivity {
 
     private ValueCallback<Uri[]> filePathCallback;
     private long lastBackAt = 0L;
+    private boolean started = false;
+
+    /**
+     * 전원 버튼으로 화면이 꺼지는 순간을 바로 안다 — onStop 이 늦게 오는 기기에서도
+     * 네이티브 송출로 바로 넘겨 화면이 꺼지는 순간 송출이 끊기지 않게 한다.
+     */
+    private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            final String a = intent != null ? intent.getAction() : null;
+            if (Intent.ACTION_SCREEN_OFF.equals(a)) {
+                RelayService.setVisible(MainActivity.this, false);
+            } else if (Intent.ACTION_SCREEN_ON.equals(a)) {
+                /* 잠금화면이면 아직 앱이 앞에 있지 않다 — 그때는 onStart 가 이어받는다 */
+                if (started) RelayService.setVisible(MainActivity.this, true);
+            }
+        }
+    };
 
     private final Handler ui = new Handler(Looper.getMainLooper());
 
@@ -82,6 +103,7 @@ public class MainActivity extends AppCompatActivity {
         setupWebView();
         setupStatusBar();
         askPermissions();
+        registerScreenReceiver();
 
         cam.start();
         web.loadUrl(HOME_URL);
@@ -261,13 +283,33 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onStart() {
         super.onStart();
+        started = true;
         RelayService.setVisible(this, true);
     }
 
     @Override
     protected void onStop() {
+        started = false;
         RelayService.setVisible(this, false);
         super.onStop();
+    }
+
+    private void registerScreenReceiver() {
+        try {
+            final IntentFilter f = new IntentFilter();
+            f.addAction(Intent.ACTION_SCREEN_OFF);
+            f.addAction(Intent.ACTION_SCREEN_ON);
+            ContextCompat.registerReceiver(this, screenReceiver, f, ContextCompat.RECEIVER_NOT_EXPORTED);
+        } catch (Throwable t) {
+            Log.w(TAG, "screen receiver", t);
+        }
+    }
+
+    private void unregisterScreenReceiver() {
+        try {
+            unregisterReceiver(screenReceiver);
+        } catch (Throwable ignored) {
+        }
     }
 
     @Override
@@ -294,6 +336,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        unregisterScreenReceiver();
         if (!isChangingConfigurations() && RelayService.isRunning()) RelayService.stop(this);
         RelayService.bindCamera(null);
         if (cam != null) cam.stop();
