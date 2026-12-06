@@ -2879,6 +2879,7 @@ create policy gns_state_rw on public.gns_state
   }
   function camZoomText(v) { return (camZoomClamp(v)).toFixed(1) + "x"; }
   let camZoom = camZoomClamp(camLS(CAM_ZOOM_KEY, "1"));
+  let camPendingShot = 0;   /* 📸 지금 찍기 — 화면 준비를 기다렸다가 찍는 예약 */
 
   const camSheet = $("#camSheet"), camVideo = $("#camVideo"), camMsg = $("#camMsg"), camDevice = $("#camDevice");
   const camStage = $("#camStage"), camGuide = $("#camGuide"), camGuideLbl = $("#camGuideLbl");
@@ -2991,19 +2992,6 @@ create policy gns_state_rw on public.gns_state
   }
   function stopNativeWatch() {
     if (camNativeWatch) { clearInterval(camNativeWatch); camNativeWatch = 0; }
-  }
-  /* 웹캠을 꽂기 전에 열었을 때 — 꽂히면(앱이 isConnected=true 가 되면) 알아서 일체형 모드로 바꾼다 */
-  function startNativeWatch() {
-    if (camNativeWatch || !nativeApi()) return;
-    camNativeWatch = setInterval(() => {
-      const shown = camSheet && camSheet.classList.contains("show");
-      if (!shown || camNative) { stopNativeWatch(); return; }
-      if (nativeReady()) {
-        stopNativeWatch();
-        startNative();
-        toast("USB 웹캠이 연결돼 일체형 모드로 바꿨어요");
-      }
-    }, 1500);
   }
 
   /* ── 일체형 웹캠 모드: 180ms 마다 앱에서 최신 사진을 받아 canvas 에 그린다 ── */
@@ -3185,7 +3173,8 @@ create policy gns_state_rw on public.gns_state
   const AS = {
     T: { mean: 120, p50: 130, std: 6, edge: 2.6, ink: 0.22, sharp: 80, still: 9.0 },
     timer: 0, running: false, prev: null, stable: 0, state: "idle",
-    hitAt: 0, needReset: false, resetSeen: false, metrics: null, frames: 0
+    hitAt: 0, needReset: false, resetSeen: false, metrics: null, frames: 0,
+    paperStreak: 0, missAt: 0, holdAt: 0
   };
   const asCv = document.createElement("canvas");
   let CAM_LAY = null;
@@ -3269,14 +3258,12 @@ create policy gns_state_rw on public.gns_state
     if (camSheet) camSheet.classList.add("show");
     paintZoomUI();
     layoutGuide();
+    /* 일체형 앱(GNS 시험장) 안이면 다른 무엇보다 먼저 — **무조건** USB 웹캠으로 시작한다.
+       (웹캠이 아직 안 꽂혔으면 startNative 가 기다렸다가 꽂히면 바로 잡는다 — 내장 카메라로 빠지지 않게) */
+    if (nativeApi()) { startNative(); return; }
     /* 지난번에 📡 원격 카메라로 찍었으면 그대로 원격으로 이어 간다 (클라우드 설정이 있을 때) */
     if (camLS(CAM_SRC_KEY, "") === "remote" && cloudConfigured()) { startRemote({ seat: rcamSeatNow() }); return; }
     camStatus("카메라를 여는 중…" + (camSlot === 2 ? " (2쪽·뒷면)" : ""));
-    /* 일체형 앱(GNS 시험장) 안이면 크롬·브릿지를 거치지 않고 USB 웹캠을 바로 쓴다 */
-    if (nativeApi()) {
-      if (nativeReady()) { startNative(); return; }
-      startNativeWatch();
-    }
     const perm = await bridgePerm();
     const probe = await probeBridge(400);
     if (probe.json && probe.json.connected === true) { startBridge(); return; }
@@ -3294,6 +3281,7 @@ create policy gns_state_rw on public.gns_state
   }
   function closeCamera() {
     asArm(false);
+    if (camPendingShot) { clearTimeout(camPendingShot); camPendingShot = 0; }
     stopCam();
     stopNativeWatch();
     AS.needReset = false; AS.resetSeen = false; AS.prev = null;
@@ -3486,14 +3474,30 @@ create policy gns_state_rw on public.gns_state
     return { mean: mean, std: std, edge: edge, lvar: lvar, diff: diff, bright: bright / n, dark: dark / n,
              p10: p10, p50: p50, p90: p90, ink: ink / n, w: cw, h: ch, g: g };
   }
-  /* 시험지 판정 — 종이(밝음) + 인쇄(어두운 글씨·대비) + 선명 + 멈춤 */
+  /* 시험지 판정 — 종이(밝음) + 인쇄(어두운 글씨·대비) + 선명 + 멈춤
+     · 일체형 웹캠·브릿지는 JPEG 압축·축소 노이즈가 커서 ‘멈춤’을 조금 넉넉하게 본다 */
+  function asStillMax() { return (camNative || camBridge) ? 12.5 : AS.T.still; }
   function asJudge(m) {
-    if (!m) return { paper: false, sharp: false, still: false };
+    if (!m) return { paper: false, sharp: false, still: false, stillMax: asStillMax() };
     const T = AS.T;
-    const paper = m.mean >= T.mean && m.p50 >= T.p50 && m.std >= T.std && m.edge >= T.edge && m.ink <= T.ink;
+    /* 종이로 보는 기준 — 밝은 종이가 가이드의 절반 가까이 차면(조명이 조금 어두워도) 종이로 본다 */
+    const litOK = (m.p50 >= T.p50) || (m.bright >= 0.45 && m.mean >= 100);
+    const paper = litOK && m.std >= T.std && m.edge >= T.edge && m.ink <= T.ink;
     const sharp = m.lvar >= T.sharp;
-    const still = m.diff != null && m.diff <= T.still;
-    return { paper: paper, sharp: sharp, still: still };
+    const stillMax = asStillMax();
+    const still = m.diff != null && m.diff <= stillMax;
+    return { paper: paper, sharp: sharp, still: still, stillMax: stillMax, lit: litOK };
+  }
+  /* 왜 시험지로 안 보이는지 — 화면에 짧게 이유를 적어 준다 (원장님이 바로 고칠 수 있게) */
+  function asWhy(m) {
+    if (!m) return "🤖 시험지를 가이드 안에 비춰 주세요";
+    const T = AS.T, why = [];
+    if (!((m.p50 >= T.p50) || (m.bright >= 0.45 && m.mean >= 100))) why.push("밝기 부족");
+    if (m.std < T.std) why.push("대비 약함");
+    if (m.edge < T.edge) why.push("윤곽 흐림");
+    if (m.ink > T.ink) why.push("배경이 많음");
+    if (!why.length) return "🤖 시험지를 가이드 안에 비춰 주세요";
+    return "🤖 시험지로 안 보여요 · " + why.join("·") + " — 가이드 안을 종이로 꽉 채워 주세요";
   }
   function paint(state, text) {
     if (camGuide) {
@@ -3512,6 +3516,7 @@ create policy gns_state_rw on public.gns_state
     AS.running = !!on;
     if (AS.timer) { clearTimeout(AS.timer); AS.timer = 0; }
     AS.stable = 0; AS.state = "idle"; AS.hitAt = 0; AS.prev = null;
+    AS.paperStreak = 0; AS.missAt = 0; AS.holdAt = 0;
     if (AS.running) schedule(70);
   }
   function schedule(ms) {
@@ -3538,10 +3543,14 @@ create policy gns_state_rw on public.gns_state
     /* 1쪽을 찍은 뒤에는 시험지가 한 번 가이드 밖으로 벗어난 다음에야 2쪽을 찍는다 (같은 장을 또 찍지 않게) */
     if (AS.needReset && !AS.resetSeen && !j.paper) AS.resetSeen = true;
     if (!j.paper || !j.sharp) {
-      AS.stable = 0; AS.state = "idle"; AS.hitAt = 0;
-      paint("idle", AS.needReset ? "📄 2쪽(뒷면)을 가이드 안에 비춰 주세요" : "🤖 시험지를 가이드 안에 비춰 주세요");
+      AS.stable = 0; AS.state = "idle"; AS.hitAt = 0; AS.paperStreak = 0; AS.holdAt = 0;
+      if (!AS.missAt) AS.missAt = Date.now();
+      const long = Date.now() - AS.missAt > 2500;
+      paint("idle", AS.needReset ? "📄 2쪽(뒷면)을 가이드 안에 비춰 주세요"
+        : (long ? asWhy(m) : "🤖 시험지를 가이드 안에 비춰 주세요"));
       schedule(180); return;
     }
+    AS.missAt = 0;
     if (AS.needReset && !AS.resetSeen) {
       AS.stable = 0; AS.state = "idle"; AS.hitAt = 0;
       paint("paper", "📄 1쪽과 같은 장이에요 · 뒤집어서 다시 비추거나 ‘📸 지금 찍기’");
@@ -3550,10 +3559,18 @@ create policy gns_state_rw on public.gns_state
     const ok = j.still;
     if (ok) AS.stable++; else AS.stable = Math.max(0, AS.stable - 1);
     if (AS.state !== "hit" && AS.stable >= 3 && ok) { AS.state = "hit"; AS.hitAt = Date.now(); }
+    /* 손으로 들고 있으면 계속 조금씩 흔들려 ‘멈춤’이 영영 안 온다 —
+       종이가 또렷하게 3초 넘게 보이면 그대로 찍는다 (찍힌 사진은 채점 화면에서 다시 찍을 수 있다) */
+    AS.paperStreak++;
+    if (!AS.holdAt && (AS.stable >= 1 || AS.paperStreak >= 3)) AS.holdAt = Date.now();
     if (AS.state === "hit") {
       paint("lock", "📄 시험지 인식! 움직이지 마세요… (자동 촬영)");
       if (!ok) { AS.state = "idle"; AS.stable = 0; AS.hitAt = 0; }
       else if (Date.now() - AS.hitAt >= 420) { capture(true); return; }
+    } else if (AS.holdAt && Date.now() - AS.holdAt >= 3000 && AS.paperStreak >= 12) {
+      paint("lock", "📄 종이가 계속 또렷하게 보여서 찍어요…");
+      capture(true);
+      return;
     } else {
       paint("paper", "📄 시험지로 보여요 · 조금만 더 고정해 주세요");
     }
@@ -3564,7 +3581,22 @@ create policy gns_state_rw on public.gns_state
     if (camRemote) { rcamShoot(); return; }   /* 📡 원격 모드에서는 공기계에 촬영을 요청한다 */
     const src = srcIn || camSrc();
     const w = wIn || camSrcW(), h = hIn || camSrcH();
-    if (!src || !w || !h) { camStatus("아직 화면이 준비되지 않았습니다. 잠시 후 다시 눌러 주세요."); return; }
+    if (!src || !w || !h) {
+      /* 일체형 웹캠은 첫 프레임이 조금 늦게 온다 — 화면이 준비되는 대로 곧바로 찍는다 */
+      if ((camNative || camBridge) && !auto && !camPendingShot) {
+        camStatus("카메라 첫 화면을 기다리는 중이에요 · 곧 찍습니다");
+        const started = Date.now();
+        const retry = () => {
+          if (camSrc() && camSrcW()) { camPendingShot = 0; capture(false); return; }
+          if (Date.now() - started > 4000) { camPendingShot = 0; camStatus("화면이 아직 준비되지 않았어요 · 잠시 후 다시 눌러 주세요"); return; }
+          camPendingShot = setTimeout(retry, 200);
+        };
+        camPendingShot = setTimeout(retry, 150);
+        return;
+      }
+      camStatus("아직 화면이 준비되지 않았습니다. 잠시 후 다시 눌러 주세요.");
+      return;
+    }
     /* 🔍 확대 — 원본의 가운데 1/zoom 만 잘라 내고 그 영역을 최대 1700px 로 굽는다 */
     const z = (camZoom > 0 ? camZoom : 1);
     const cw0 = w / z, ch0 = h / z;
