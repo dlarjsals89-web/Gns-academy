@@ -1016,6 +1016,7 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
 .rcam{position:fixed;inset:0;z-index:96000;display:none;flex-direction:column;color:#EAF3FA;
   background:radial-gradient(circle at 50% 18%,#17222D,#07090D 74%)}
 .rcam.show{display:flex}
+.in-kiosk .rcam-top{padding-top:calc(38px + env(safe-area-inset-top,0px))}
 .rcam-top{display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px;
   border-bottom:1px solid rgba(255,255,255,.09);flex-wrap:nowrap}
 .rcam-top > div:first-child{min-width:0;flex:1 1 auto}
@@ -1909,6 +1910,9 @@ create policy gns_state_rw on public.gns_state
     if (!LOCK) { toast("🔐 원장님 잠금 모듈을 읽지 못했습니다 — 화면을 새로고침해 주세요"); return false; }
     return LOCK.require({ sub: reason }, fn);
   }
+
+  /* GNS 시험장 앱(WebView) 안에서는 앱의 작은 상태 바(🎥 · 🔄)가 왼쪽 위를 덮는다 — 송출기 제목이 가리지 않게 */
+  try { if (/GNSExamKiosk/i.test(navigator.userAgent || "")) document.documentElement.classList.add("in-kiosk"); } catch (e) {}
 
   const SET_KEY = "gns-exam-settings-v1";
   const ZONE_KEY = "gns-exam-zone-v2";
