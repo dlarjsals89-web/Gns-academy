@@ -999,7 +999,8 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
 .cam-stage.remote video#camVideo{display:none}
 .cam-stage.remote canvas#camCanvas{display:none}
 .cam-stage.remote img#camRemoteImg{display:block}
-.cam-stage.remote .cam-guide{display:none}
+/* 📡 원격 모드에서도 A4 가이드를 그대로 보여 준다 — 🤖 자동 스캔이 이 안의 종이를 보고 찍는다 */
+.cam-stage.remote .cam-guide{display:block;border-color:rgba(255,255,255,.85)}
 
 /* 확대 슬라이더 (1.0x ~ 3.0x · 0.1 단위) — 원장님 PIN이 풀렸을 때만 조절된다 */
 .zoomctl{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:4px 10px;border-radius:999px;
@@ -2935,11 +2936,25 @@ create policy gns_state_rw on public.gns_state
     } catch (e) { return null; }
   }
 
-  function camSrc() { return (camBridge || camNative) ? ((camBridgeOk || camNativeOk) ? camCanvas : null) : camVideo; }
+  /* 📡 원격 프리뷰(<img>)가 실제로 그려질 수 있는 상태인가 — 첫 장이 오기 전에는 false */
+  function remoteImgReady() {
+    return !!(camRemote && camRemoteImg && camRemoteImg.complete &&
+      camRemoteImg.naturalWidth > 0 && camRemoteImg.naturalHeight > 0);
+  }
+  function camSrc() {
+    if (camRemote) return remoteImgReady() ? camRemoteImg : null;   /* 원격이면 화면에 보이는 프리뷰를 그대로 분석한다 */
+    return (camBridge || camNative) ? ((camBridgeOk || camNativeOk) ? camCanvas : null) : camVideo;
+  }
   /* 크기는 canvas 에 이미 정해 둔 값이 있으면 그것을 쓴다 — 첫 프레임이 오기 전에 가이드(CAM_LAY)를
      잡아 두는데, 그때 0 을 돌려주면 축척이 엉뚱하게 굳어 자동 스캔이 8×8 픽셀만 보게 된다. */
-  function camSrcW() { return (camBridge || camNative) ? (camCanvas ? camCanvas.width : 0) : ((camVideo && camVideo.videoWidth) || 0); }
-  function camSrcH() { return (camBridge || camNative) ? (camCanvas ? camCanvas.height : 0) : ((camVideo && camVideo.videoHeight) || 0); }
+  function camSrcW() {
+    if (camRemote) return remoteImgReady() ? camRemoteImg.naturalWidth : 0;
+    return (camBridge || camNative) ? (camCanvas ? camCanvas.width : 0) : ((camVideo && camVideo.videoWidth) || 0);
+  }
+  function camSrcH() {
+    if (camRemote) return remoteImgReady() ? camRemoteImg.naturalHeight : 0;
+    return (camBridge || camNative) ? (camCanvas ? camCanvas.height : 0) : ((camVideo && camVideo.videoHeight) || 0);
+  }
 
   function useSource(kind) {
     const wasRemote = camRemote;
@@ -2952,6 +2967,8 @@ create policy gns_state_rw on public.gns_state
       camStage.classList.toggle("bridge", camBridge || camNative);
       camStage.classList.toggle("remote", camRemote);
     }
+    /* 📡 원격으로 바뀌면 이전 소스의 안내 상자(USB 실패 등)를 즉시 지운다 */
+    if (camRemote) hideCamOverlay();
     if (camRemoteImg && !camRemote) { camRemoteImg.hidden = true; camRemoteImg.removeAttribute("src"); }
     paintSourceBtns();
     applyMirror();
@@ -3183,14 +3200,24 @@ create policy gns_state_rw on public.gns_state
     T: { mean: 120, p50: 130, std: 6, edge: 2.6, ink: 0.22, sharp: 80, still: 9.0 },
     timer: 0, running: false, prev: null, stable: 0, state: "idle",
     hitAt: 0, needReset: false, resetSeen: false, metrics: null, frames: 0,
-    paperStreak: 0, missAt: 0, holdAt: 0
+    paperStreak: 0, missAt: 0, holdAt: 0, pvTs: 0, pvSeenAt: 0
   };
   const asCv = document.createElement("canvas");
   let CAM_LAY = null;
 
   function camStatus(msg) {
+    /* 📡 원격 카메라 중에는 USB·내장 카메라 쪽의 늦은 안내(예: “USB 웹캠 브릿지를 찾지 못했습니다”)가
+       원격 프리뷰 위에 겹쳐 버리지 않게 — 화면 안내는 끄고 상태 줄만 남긴다 */
+    if (camRemote) { hideCamOverlay(); return; }
     if (camMsg) { camMsg.textContent = msg; camMsg.hidden = !msg; }
     if (camTop) camTop.hidden = !!msg;
+  }
+  /* 스테이지 위에 겹쳐 뜨는 안내 상자를 확실히 닫는다 (원격 프리뷰를 가리지 않게) */
+  function hideCamOverlay() {
+    if (camMsg) { camMsg.hidden = true; camMsg.textContent = ""; }
+    const ce = $("#camEmpty");
+    if (ce) { ce.hidden = true; ce.style.display = "none"; }
+    if (camTop) camTop.hidden = false;
   }
   function stopCam() {
     asArm(false);
@@ -3300,7 +3327,8 @@ create policy gns_state_rw on public.gns_state
   function paintCamHead() {
     if (camTitle) camTitle.textContent = camSlot === 2 ? "📸 2쪽(뒷면) 촬영" : "📸 1쪽 촬영";
     if (camSub) camSub.textContent = camRemote
-      ? "공기계 웹캠 화면 · ‘📸 지금 찍기’를 누르면 그 순간 고화질로 찍어 보냅니다"
+      ? (camAuto ? "공기계 웹캠 화면 · 가이드 안에 시험지를 비추면 알아서 찍어요"
+        : "공기계 웹캠 화면 · ‘📸 지금 찍기’를 누르면 그 순간 고화질로 찍어 보냅니다")
       : (!camAuto
         ? "자동 스캔이 꺼져 있어요. ‘📸 지금 찍기’를 눌러 주세요"
         : (camSlot === 2 ? "1쪽을 찍었어요. 뒷면을 비추면 알아서 찍어요" : "가이드 안에 시험지를 비추면 알아서 찍어요"));
@@ -3309,6 +3337,8 @@ create policy gns_state_rw on public.gns_state
   /* ── 가이드(A4) 상자 — 스테이지에 실제로 그려지는 영상 영역에 맞춘다(object-fit: contain) ── */
   function layoutGuide() {
     if (!camStage || !camGuide) return;
+    /* 📡 원격 — 첫 프리뷰가 도착해 화면비를 알기 전에는 가이드를 건드리지 않는다 */
+    if (camRemote && !remoteImgReady()) return;
     const box = camStage.getBoundingClientRect();
     if (!box || !box.width || !box.height) return;
     const vw = camSrcW() || 4;
@@ -3336,9 +3366,12 @@ create policy gns_state_rw on public.gns_state
     let x = (L.gx - boxW / 2) / (L.s * z) + vw / 2;
     let y = (L.gy - boxH / 2) / (L.s * z) + vh / 2;
     let w = L.gW / (L.s * z), h = L.gH / (L.s * z);
-    /* 화면을 뒤집거나 돌려 보여주면, 가이드가 덮는 원본 영역도 같이 뒤집힌다 (자동 스캔 판정용) */
-    if (camFlipV) y = vh - (y + h);
-    if (camRot180) { x = vw - (x + w); y = vh - (y + h); }
+    /* 화면을 뒤집거나 돌려 보여주면, 가이드가 덮는 원본 영역도 같이 뒤집힌다 (자동 스캔 판정용)
+       📡 원격 프리뷰는 공기계가 이미 바로잡아 보낸 화면이라 태블릿 쪽 반전을 다시 걸지 않는다 */
+    if (!camRemote) {
+      if (camFlipV) y = vh - (y + h);
+      if (camRot180) { x = vw - (x + w); y = vh - (y + h); }
+    }
     x = Math.max(0, Math.min(vw - 1, x)); y = Math.max(0, Math.min(vh - 1, y));
     w = Math.max(8, Math.min(vw - x, w)); h = Math.max(8, Math.min(vh - y, h));
     return { x: x, y: y, w: w, h: h };
@@ -3392,6 +3425,7 @@ create policy gns_state_rw on public.gns_state
     }
     if (asToggleTxt) asToggleTxt.textContent = camAuto ? "ON" : "OFF";
     AS.stable = 0; AS.state = "idle"; AS.hitAt = 0;
+    if (camRemote) asArm(!!camAuto);   /* 📡 원격에서도 토글을 바로 반영한다 */
     paint(camAuto ? "idle" : "off", camAuto ? "🤖 시험지를 가이드 안에 비춰 주세요" : "자동 스캔 OFF · ‘📸 지금 찍기’를 눌러 주세요");
     paintCamHead();
   }
@@ -3484,8 +3518,9 @@ create policy gns_state_rw on public.gns_state
              p10: p10, p50: p50, p90: p90, ink: ink / n, w: cw, h: ch, g: g };
   }
   /* 시험지 판정 — 종이(밝음) + 인쇄(어두운 글씨·대비) + 선명 + 멈춤
-     · 일체형 웹캠·브릿지는 JPEG 압축·축소 노이즈가 커서 ‘멈춤’을 조금 넉넉하게 본다 */
-  function asStillMax() { return (camNative || camBridge) ? 12.5 : AS.T.still; }
+     · 일체형 웹캠·브릿지는 JPEG 압축·축소 노이즈가 커서 ‘멈춤’을 조금 넉넉하게 본다
+     · 📡 원격은 640px 저용량 프리뷰라 노이즈가 더 크다 — 1.2초 간격 프레임이라 멈춤 기준을 넉넉히 둔다 */
+  function asStillMax() { return camRemote ? 14.0 : ((camNative || camBridge) ? 12.5 : AS.T.still); }
   function asJudge(m) {
     if (!m) return { paper: false, sharp: false, still: false, stillMax: asStillMax() };
     const T = AS.T;
@@ -3528,6 +3563,12 @@ create policy gns_state_rw on public.gns_state
     AS.paperStreak = 0; AS.missAt = 0; AS.holdAt = 0;
     if (AS.running) schedule(70);
   }
+  /* 📡 원격 촬영 요청이 실패·시간 초과되면 잠긴 자동 스캔을 다시 연다 */
+  function asUnlock() {
+    AS.state = "idle"; AS.stable = 0; AS.hitAt = 0; AS.prev = null;
+    AS.paperStreak = 0; AS.holdAt = 0;
+    if (AS.running) schedule(200);
+  }
   function schedule(ms) {
     if (!AS.running || AS.timer) return;
     AS.timer = setTimeout(asTick, ms || 180);
@@ -3537,8 +3578,24 @@ create policy gns_state_rw on public.gns_state
     if (!AS.running) return;
     const shown = camSheet && camSheet.classList.contains("show");
     const src = camSrc();
-    const ready = (camBridge || camNative) ? !!src : (!!src && camVideo.readyState >= 2);
+    const ready = camRemote ? !!src : ((camBridge || camNative) ? !!src : (!!src && camVideo.readyState >= 2));
     if (document.hidden || !shown || !ready || !camSrcW()) { schedule(400); return; }
+    /* 원격 촬영을 기다리는 동안(lock)에는 다시 판정하지 않는다 — 중복 촬영 방지 */
+    if (AS.state === "lock") { schedule(200); return; }
+    /* 📡 원격 — 송출기가 새 프리뷰를 올렸을 때만(약 1.2초에 한 장) 판정한다.
+       같은 화면을 여러 번 세면 ‘멈춤’이 늘 참이 되어 엉뚱하게 빨리 찍혀 버린다. */
+    if (camRemote) {
+      if (!RCAMV.pvTs || RCAMV.pvTs === AS.pvTs) {
+        /* 새 프레임이 없어도 12초가 지나면 화면이 멈춘 것을 알려 준다 (송출기 화면 꺼짐·앱 종료)
+           — 시간은 이 기기의 시계로 재서 두 기기의 시각 차이에 흔들리지 않게 한다 */
+        if (camAuto && AS.pvSeenAt && Date.now() - AS.pvSeenAt > 12000)
+          paint("idle", "📡 공기계 화면이 멈춰 있어요 · 송출기 화면을 확인해 주세요");
+        schedule(200); return;
+      }
+      AS.pvTs = RCAMV.pvTs;
+      AS.pvSeenAt = Date.now();
+      layoutGuide();                 /* 화면비·확대가 바뀌었을 수 있다 */
+    }
     const r = guideRectInVideo();
     const m = analyzeFrame(src, r.x, r.y, r.w, r.h);
     AS.metrics = m; AS.frames++;
@@ -3547,7 +3604,6 @@ create policy gns_state_rw on public.gns_state
       paint("off", AS.needReset ? "자동 스캔 OFF · 2쪽(뒷면)을 비추고 ‘📸 지금 찍기’" : "자동 스캔 OFF · ‘📸 지금 찍기’를 눌러 주세요");
       schedule(320); return;
     }
-    if (AS.state === "lock") { schedule(320); return; }
     const j = asJudge(m);
     /* 1쪽을 찍은 뒤에는 시험지가 한 번 가이드 밖으로 벗어난 다음에야 2쪽을 찍는다 (같은 장을 또 찍지 않게) */
     if (AS.needReset && !AS.resetSeen && !j.paper) AS.resetSeen = true;
@@ -3567,16 +3623,20 @@ create policy gns_state_rw on public.gns_state
     }
     const ok = j.still;
     if (ok) AS.stable++; else AS.stable = Math.max(0, AS.stable - 1);
-    if (AS.state !== "hit" && AS.stable >= 3 && ok) { AS.state = "hit"; AS.hitAt = Date.now(); }
+    /* 📡 원격은 프리뷰가 1.2초에 한 장 — 두 장 연속 또렷하게 고정되면 찍는다 */
+    const need = camRemote ? 2 : 3;
+    if (AS.state !== "hit" && AS.stable >= need && ok) { AS.state = "hit"; AS.hitAt = Date.now(); }
     /* 손으로 들고 있으면 계속 조금씩 흔들려 ‘멈춤’이 영영 안 온다 —
-       종이가 또렷하게 3초 넘게 보이면 그대로 찍는다 (찍힌 사진은 채점 화면에서 다시 찍을 수 있다) */
+       종이가 또렷하게 몇 초 넘게 보이면 그대로 찍는다 (찍힌 사진은 채점 화면에서 다시 찍을 수 있다) */
     AS.paperStreak++;
     if (!AS.holdAt && (AS.stable >= 1 || AS.paperStreak >= 3)) AS.holdAt = Date.now();
+    const holdMs = camRemote ? 2200 : 3000;
+    const streakNeed = camRemote ? 3 : 12;
     if (AS.state === "hit") {
       paint("lock", "📄 시험지 인식! 움직이지 마세요… (자동 촬영)");
       if (!ok) { AS.state = "idle"; AS.stable = 0; AS.hitAt = 0; }
-      else if (Date.now() - AS.hitAt >= 420) { capture(true); return; }
-    } else if (AS.holdAt && Date.now() - AS.holdAt >= 3000 && AS.paperStreak >= 12) {
+      else if (camRemote || Date.now() - AS.hitAt >= 420) { capture(true); return; }
+    } else if (AS.holdAt && Date.now() - AS.holdAt >= holdMs && AS.paperStreak >= streakNeed) {
       paint("lock", "📄 종이가 계속 또렷하게 보여서 찍어요…");
       capture(true);
       return;
@@ -3587,7 +3647,14 @@ create policy gns_state_rw on public.gns_state
   }
   function capture(auto, srcIn, wIn, hIn) {
     if (camBusy) return;
-    if (camRemote) { rcamShoot(); return; }   /* 📡 원격 모드에서는 공기계에 촬영을 요청한다 */
+    /* 📡 원격 모드 — 화면에 보이는 프리뷰가 아니라 공기계에 고화질(1600px) 촬영을 요청한다 */
+    if (camRemote) {
+      if (RCAMV.awaiting) return;                /* 이미 요청했으면 기다린다 (중복 촬영 금지) */
+      AS.state = "lock"; AS.hitAt = 0;            /* 응답이 올 때까지 자동 스캔을 잠시 멈춘다 */
+      paint("lock", "📸 공기계에 촬영을 요청하는 중…");
+      rcamShoot(auto);
+      return;
+    }
     const src = srcIn || camSrc();
     const w = wIn || camSrcW(), h = hIn || camSrcH();
     if (!src || !w || !h) {
@@ -3670,7 +3737,8 @@ create policy gns_state_rw on public.gns_state
         if (remote) rcamStatus("🙌 1쪽 저장 완료 · 2쪽(뒷면)을 공기계에 비춰 주세요");
         else paint("idle", "🙌 1쪽 저장 완료 · 2쪽(뒷면)을 비춰 주세요");
         toast("1쪽 저장 완료! 2쪽(뒷면)을 이어서 찍어 보세요");
-        if (!remote) asArm(true);
+        /* 자동 스캔이 켜져 있으면 2쪽도 알아서 찍는다 (원격·일반 모두) */
+        if (camAuto || !remote) asArm(true);
       } else {
         closeCamera();
         toast(slot === 2 ? "2쪽(뒷면) 저장 완료 — AI 채점을 실행하세요" : "사진을 저장했어요 — AI 채점을 실행하세요");
@@ -3782,7 +3850,7 @@ create policy gns_state_rw on public.gns_state
   function rcamSince(at) { return at ? "&updated_at=gt." + encodeURIComponent(at) : ""; }
 
   /* ─────────── 수신기(태블릿) ─────────── */
-  const RCAMV = { timer: 0, busy: false, seat: 1, pvAt: "", shotAt: "", reqId: "", awaiting: false, reqAt: 0, pingTimer: 0, lastPv: "", fails: 0, got: 0, ctl: { v: 1, shoot: null } };
+  const RCAMV = { timer: 0, busy: false, seat: 1, pvAt: "", shotAt: "", reqId: "", awaiting: false, reqAt: 0, pingTimer: 0, lastPv: "", fails: 0, got: 0, pvTs: 0, ctl: { v: 1, shoot: null } };
 
   function rcamStatus(msg) {
     if (camMsg) camMsg.hidden = true;
@@ -3796,8 +3864,10 @@ create policy gns_state_rw on public.gns_state
     camLSset(CAM_SRC_KEY, "remote");
     RCAMV.seat = (opts && opts.seat) ? (Number(opts.seat) || 1) : rcamSeatNow();
     RCAMV.pvAt = ""; RCAMV.shotAt = ""; RCAMV.reqId = ""; RCAMV.awaiting = false; RCAMV.fails = 0;
-    RCAMV.lastPv = ""; RCAMV.ctl = { v: 1, shoot: null };
+    RCAMV.lastPv = ""; RCAMV.pvTs = 0; RCAMV.ctl = { v: 1, shoot: null };
+    AS.pvSeenAt = 0;                 /* 새 세션 — 프리뷰가 멈춤 안내는 첫 프레임이 온 뒤부터 본다 */
     if (camRemoteImg) { camRemoteImg.hidden = true; camRemoteImg.removeAttribute("src"); }
+    hideCamOverlay();                /* USB·내장 카메라의 실패 안내가 프리뷰 위에 남지 않게 */
     paintCamHead();
     paintSourceBtns();
     if (!cloudConfigured()) {
@@ -3809,6 +3879,8 @@ create policy gns_state_rw on public.gns_state
     if (RCAMV.pingTimer) clearInterval(RCAMV.pingTimer);
     RCAMV.pingTimer = setInterval(() => { if (camRemote) rcamPing(); }, 2500);
     rcamLoop(0);
+    /* 🤖 자동 스캔 — 🤖 ON 이면 첫 프리뷰가 도착하는 대로 판정을 시작한다 */
+    asArm(!!camAuto);
   }
   function stopRemote() {
     if (RCAMV.timer) { clearTimeout(RCAMV.timer); RCAMV.timer = 0; }
@@ -3850,8 +3922,14 @@ create policy gns_state_rw on public.gns_state
     if (at === RCAMV.pvAt) return;
     RCAMV.pvAt = at;
     const d = r.row.students || {};
+    /* 새 프리뷰가 올린 시각 — 자동 스캔(asTick)은 이 값이 바뀔 때만 한 장씩 판정한다 */
+    if (d.ts != null) RCAMV.pvTs = Number(d.ts) || 0;
     if (d.preview && camRemoteImg && d.preview !== RCAMV.lastPv) {
       RCAMV.lastPv = d.preview;
+      camRemoteImg.onload = () => {
+        layoutGuide();                                   /* 프리뷰 화면비에 맞춰 A4 가이드를 다시 맞춘다 */
+        if (camAuto && !AS.running) asArm(true);          /* 첫 프레임이 오면 자동 스캔 시작 */
+      };
       camRemoteImg.src = d.preview;
       camRemoteImg.hidden = false;
       RCAMV.got++;
@@ -3868,9 +3946,14 @@ create policy gns_state_rw on public.gns_state
     }
     if (!RCAMV.awaiting) {
       const age = d.ts ? Math.max(0, (Date.now() - Number(d.ts)) / 1000) : null;
-      rcamStatus(age == null ? "📡 공기계 화면을 기다리는 중…"
-        : (age <= 12 ? "📡 공기계 화면 · " + age.toFixed(1) + "초 전 (📸 지금 찍기를 누르면 그 순간 고화질로 찍어 보냅니다)"
-          : "📡 공기계 화면이 멈춰 있어요 (마지막 " + Math.round(age) + "초 전) · 송출기 화면을 확인해 주세요"));
+      /* 🤖 자동 스캔이 돌고 있으면 상태 줄은 가이드 안내(paint)가 맡는다 — 서로 덮어써 깜빡이지 않게 */
+      if (!(camAuto && AS.running)) {
+        const hint = camAuto ? "🤖 자동 스캔이 가이드 안 시험지를 보고 알아서 찍습니다"
+          : "🤖 자동 스캔 OFF — ‘📸 지금 찍기’로 찍어 주세요";
+        rcamStatus(age == null ? "📡 공기계 화면을 기다리는 중…"
+          : (age <= 12 ? "📡 공기계 화면 · " + age.toFixed(1) + "초 전 · " + hint
+            : "📡 공기계 화면이 멈춰 있어요 (마지막 " + Math.round(age) + "초 전) · 송출기 화면을 확인해 주세요"));
+      }
     }
   }
   async function rcamPullShot() {
@@ -3882,19 +3965,27 @@ create policy gns_state_rw on public.gns_state
     if (RCAMV.reqId && String(d.reqId || "") !== String(RCAMV.reqId)) return;   /* 내가 요청한 사진이 아님 */
     RCAMV.awaiting = false;
     rcamStatus("✅ 공기계에서 사진이 도착했어요 · 저장 중…");
-    rcamAcceptShot(String(d.img));
+    if (!rcamAcceptShot(String(d.img))) asUnlock();   /* 저장을 못 했으면 자동 스캔을 다시 연다 */
   }
   function rcamAcceptShot(dataUrl) {
-    if (!dataUrl || camBusy) return;
+    if (!dataUrl || camBusy) return false;
     const k = camStation, slot = camSlot;
     camBusy = true;
     try { if (navigator.vibrate) navigator.vibrate(30); } catch (e) {}
-    finishShot(k, dataUrl, slot, false, true);
+    finishShot(k, dataUrl, slot, true, true);
+    return true;
   }
-  async function rcamShoot() {
+  async function rcamShoot(auto) {
     if (!camRemote) return;
-    if (!cloudConfigured()) { rcamStatus("☁️ 클라우드가 연결되지 않아 원격 촬영을 요청할 수 없어요"); return; }
-    if (RCAMV.awaiting) { toast("이미 촬영을 요청했어요 · 잠시만 기다려 주세요"); return; }
+    if (!cloudConfigured()) {
+      rcamStatus("☁️ 클라우드가 연결되지 않아 원격 촬영을 요청할 수 없어요");
+      asUnlock();
+      return;
+    }
+    if (RCAMV.awaiting) {
+      if (!auto) toast("이미 촬영을 요청했어요 · 잠시만 기다려 주세요");
+      return;
+    }
     const reqId = "r" + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36);
     RCAMV.reqId = reqId;
     RCAMV.awaiting = true;
@@ -3905,6 +3996,7 @@ create policy gns_state_rw on public.gns_state
     } catch (e) {
       RCAMV.awaiting = false;
       rcamStatus("⚠️ 촬영 요청을 보내지 못했어요 · " + rcamErrHint(e));
+      asUnlock();
       return;
     }
     setTimeout(() => {
@@ -3912,6 +4004,7 @@ create policy gns_state_rw on public.gns_state
       if (Date.now() - RCAMV.reqAt < 14000) return;
       RCAMV.awaiting = false;
       rcamStatus("⏱ 공기계가 응답하지 않아요 — 송출기 화면이 켜져 있는지, 같은 클라우드인지 확인해 주세요");
+      asUnlock();
     }, 14200);
     rcamLoop(200);
   }
@@ -4176,7 +4269,7 @@ create policy gns_state_rw on public.gns_state
       try {
         await rcamPollCtl();
         const active = RCAMS.peerAt && (Date.now() - RCAMS.peerAt < 15000);
-        if (active && !RCAMS.sending && Date.now() - RCAMS.previewAt >= 1200) await rcamSendPreview();
+        if (active && !RCAMS.sending && Date.now() - RCAMS.previewAt >= 1000) await rcamSendPreview();
         else if (!active) rcamBadge("ok", "🟢 대기중");
       } catch (e) {
         RCAMS.fail++;
@@ -6886,7 +6979,11 @@ create policy gns_state_rw on public.gns_state
         on: camRemote, seat: RCAMV.seat, awaiting: RCAMV.awaiting, reqId: RCAMV.reqId,
         got: RCAMV.got, fails: RCAMV.fails, pvAt: RCAMV.pvAt, lastPvLen: (RCAMV.lastPv || "").length,
         imgSrc: camRemoteImg ? String(camRemoteImg.src || "").slice(0, 24) : "",
-        status: camStatusEl ? camStatusEl.textContent : ""
+        status: camStatusEl ? camStatusEl.textContent : "",
+        auto: camAuto, running: AS.running, scan: AS.state, stable: AS.stable,
+        pvTs: RCAMV.pvTs, analyzedTs: AS.pvTs, needReset: AS.needReset, resetSeen: AS.resetSeen,
+        slot: camSlot, srcW: camSrcW(), srcH: camSrcH(),
+        guide: CAM_LAY ? { x: Math.round(CAM_LAY.gx), y: Math.round(CAM_LAY.gy), w: Math.round(CAM_LAY.gW), h: Math.round(CAM_LAY.gH) } : null
       }),
       shootText: rcamGrab
     },
