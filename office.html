@@ -660,13 +660,29 @@ if(window.GNS_OFFICE_GATE_OPEN&&window.GNS_OFFICE_GATE_OPEN())boot();
   var standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
   var dismissed=false; try{ dismissed = localStorage.getItem('gns-office-install-x')==='1'; }catch(e){}
   if(standalone || dismissed) return;
-  var deferred=null;
+  var deferred=null, ua=navigator.userAgent||'';
+  var ios=/iphone|ipad|ipod/i.test(ua) || (/Macintosh/.test(ua) && 'ontouchend' in document);
+  var inapp=/KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\/|DaumApps|everytimeApp/i.test(ua);
+  var samsung=/SamsungBrowser/i.test(ua);
   function show(){ box.style.display='flex'; }
-  window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); deferred=e; show(); });
-  var ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
-  if(ios){ tx.innerHTML='아래 <b>공유 ⬆️</b> → <b>홈 화면에 추가</b>를 누르면<br>AI 사무실 앱이 생겨요'; btn.style.display='none'; setTimeout(show,1500); }
-  btn.onclick=function(){ if(!deferred){ tx.innerHTML='브라우저 메뉴(⋮) → <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>'; return; } deferred.prompt(); deferred.userChoice.finally(function(){ box.style.display='none'; deferred=null; }); };
-  document.getElementById('appInstallX').onclick=function(){ box.style.display='none'; try{ localStorage.setItem('gns-office-install-x','1'); }catch(e){} };
+  window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); deferred=e; btn.textContent='설치'; btn.style.display=''; tx.innerHTML='홈 화면에 <b>AI 사무실</b> 앱을 설치하면<br>한 번에 열 수 있어요'; show(); });
+  if(inapp){
+    tx.innerHTML='카카오톡·네이버 앱 안에서는 설치가 안 돼요.<br><b>크롬으로 열기</b>를 눌러 주세요';
+    btn.textContent='크롬으로 열기';
+    btn.onclick=function(){
+      var u=location.href.replace(/^https?:\/\//,'');
+      if(/android/i.test(ua)) location.href='intent://'+u+'#Intent;scheme=https;package=com.android.chrome;end';
+      else tx.innerHTML='오른쪽 아래 <b>⋯ → 다른 브라우저(사파리)로 열기</b>';
+    };
+  } else if(ios){
+    tx.innerHTML='아래 <b>공유 ⬆️</b> → <b>홈 화면에 추가</b>를 누르면<br>AI 사무실 앱이 생겨요'; btn.style.display='none';
+  } else {
+    tx.innerHTML = samsung ? '아래 <b>≡ 메뉴 → 현재 페이지 추가 → 홈 화면</b>을<br>누르면 AI 사무실 앱이 생겨요'
+                           : '오른쪽 위 <b>⋮ 메뉴 → 앱 설치</b>(또는 홈 화면에 추가)를<br>누르면 AI 사무실 앱이 생겨요';
+    btn.style.display='none';
+  }
+  setTimeout(show, 1200);
+  if(!inapp) btn.onclick=function(){ if(!deferred) return; deferred.prompt(); deferred.userChoice.finally(function(){ box.style.display='none'; deferred=null; }); };
   window.addEventListener('appinstalled', function(){ box.style.display='none'; });
 })();
 </script>
