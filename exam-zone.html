@@ -986,6 +986,86 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
 @keyframes coinPop{0%{transform:scale(.55);opacity:0}60%{transform:scale(1.1)}100%{transform:scale(1);opacity:1}}
 @media (prefers-reduced-motion:reduce){.coin-gain{animation:none}}
 
+/* ============================================================
+   📡 원격 카메라 (공기계 송출 → 태블릿) · 🔍 디지털 확대(가운데 크롭)
+   ============================================================ */
+/* 수신 화면 — 공기계 프리뷰는 <img> 로 받는다 (video·canvas 는 숨김) */
+.cam-stage img#camRemoteImg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#20180F;display:none;z-index:1}
+.cam-stage.remote video#camVideo{display:none}
+.cam-stage.remote canvas#camCanvas{display:none}
+.cam-stage.remote img#camRemoteImg{display:block}
+.cam-stage.remote .cam-guide{display:none}
+
+/* 확대 슬라이더 (1.0x ~ 3.0x · 0.1 단위) — 원장님 PIN이 풀렸을 때만 조절된다 */
+.zoomctl{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:4px 10px;border-radius:999px;
+  background:#fff;border:1px solid var(--line-2);color:var(--ink-2)}
+.zoomctl .zc-lbl{font-size:11.5px;font-weight:900;white-space:nowrap}
+.zoomctl .zc-val{font-size:12px;font-weight:900;color:var(--mint-dark);min-width:40px;text-align:center;font-variant-numeric:tabular-nums}
+.zoomctl .zc-step{width:30px;height:30px;border-radius:50%;border:1px solid var(--line-2);background:var(--cream-2);color:var(--ink);
+  font:900 15px/1 inherit;display:grid;place-items:center;padding:0}
+.zoomctl .zc-step:active{transform:scale(.94)}
+.zoomctl input[type=range]{-webkit-appearance:none;appearance:none;width:104px;height:26px;background:transparent;margin:0}
+.zoomctl input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--mint),#E0D2BB)}
+.zoomctl input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:20px;height:20px;margin-top:-7px;
+  border-radius:50%;background:#fff;border:3px solid var(--mint);box-shadow:0 2px 6px rgba(0,0,0,.18)}
+.zoomctl input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:#E0D2BB}
+.zoomctl input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid var(--mint)}
+.zoomctl.locked{background:#FFF4D6;border-color:#E9C86A;color:#7A5A08}
+
+/* 📡 송출기 — 공기계(GNS 시험장 앱) 화면을 통째로 덮는 어두운 카메라 화면 */
+.rcam{position:fixed;inset:0;z-index:96000;display:none;flex-direction:column;color:#EAF3FA;
+  background:radial-gradient(circle at 50% 18%,#17222D,#07090D 74%)}
+.rcam.show{display:flex}
+.rcam-top{display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px;
+  border-bottom:1px solid rgba(255,255,255,.09);flex-wrap:nowrap}
+.rcam-top > div:first-child{min-width:0;flex:1 1 auto}
+.rcam-top b{font-size:14px;font-weight:900;letter-spacing:-.01em}
+.rcam-sub{display:block;font-size:11px;font-weight:700;color:#8FA6BA;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rcam-seats{display:flex;gap:6px;margin-left:auto;flex:0 0 auto}
+.rcam-seat{min-width:38px;min-height:34px;border-radius:11px;border:1px solid rgba(255,255,255,.2);
+  background:rgba(255,255,255,.06);color:#DCE9F3;font:inherit;font-size:13px;font-weight:900;padding:0}
+.rcam-seat.on{background:#2E9E7B;border-color:#3FD694;color:#04120C}
+.rcam-x{min-width:38px;min-height:34px;border-radius:11px;border:1px solid rgba(255,255,255,.2);
+  background:rgba(255,255,255,.06);color:#DCE9F3;font-size:15px;padding:0}
+.rcam-stage{position:relative;flex:1 1 auto;min-height:0;display:grid;place-items:center;background:#05070A;overflow:hidden}
+.rcam-stage canvas#rcamCanvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:block;background:#05070A}
+.rcam-stage video#rcamVideo{display:none}
+.rcam-msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:22px;
+  font-size:13px;font-weight:800;line-height:1.6;color:#CFE0EE;background:rgba(5,7,10,.7)}
+.rcam-msg[hidden]{display:none}
+.rcam-bottom{padding:8px 12px calc(10px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px;
+  border-top:1px solid rgba(255,255,255,.09);background:rgba(8,12,18,.6)}
+.rcam-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px;font-weight:800;color:#9FB5C7}
+.rcam-badge{padding:4px 10px;border-radius:999px;background:rgba(46,158,123,.18);border:1px solid #2E9E7B;color:#7FE7C4}
+.rcam-badge.shot{background:rgba(45,143,208,.2);border-color:#2D8FD0;color:#9AD3FF}
+.rcam-badge.warn{background:rgba(192,86,59,.2);border-color:#C0563B;color:#FFB4A2}
+.rcam-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.rcam-btn{min-height:42px;padding:6px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.18);
+  background:rgba(255,255,255,.07);color:#E7F1F8;font:inherit;font-size:12.5px;font-weight:800;white-space:nowrap}
+.rcam-btn:active{transform:scale(.98)}
+.rcam-btn.pri{background:#C98A4E;border-color:#E0B354;color:#1B1207}
+.rcam-btn.on{background:#2E9E7B;border-color:#3FD694;color:#04120C}
+.rcam-btn.lock{background:#FFF4D6;border-color:#E9C86A;color:#7A5A08}
+.rcam .zoomctl{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.2);color:#E7F1F8;flex:1 1 auto;min-width:0}
+.rcam .zoomctl input[type=range]{flex:1 1 auto;width:auto;min-width:70px}
+.rcam .zoomctl .zc-val{color:#7FE7C4}
+.rcam .zoomctl .zc-step{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.22);color:#E7F1F8}
+.rcam .zoomctl input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(90deg,#3FD694,rgba(255,255,255,.18))}
+.rcam .zoomctl input[type=range]::-webkit-slider-thumb{background:#0B1219;border-color:#3FD694}
+.rcam-setup{margin:0 12px 10px;padding:11px;border-radius:12px;background:rgba(255,255,255,.06);
+  border:1px solid rgba(255,255,255,.16);font-size:11.8px;font-weight:700;line-height:1.55;color:#CFE0EE;display:none}
+.rcam-setup.show{display:block}
+.rcam-setup b{color:#fff}
+.rcam-setup input{width:100%;margin-top:6px;padding:9px 10px;border-radius:9px;border:1px solid rgba(255,255,255,.22);
+  background:rgba(0,0,0,.35);color:#EAF3FA;font:inherit;font-size:12px}
+.rcam-setup details{margin-top:8px}
+.rcam-setup .rcam-btn{margin-top:8px}
+@media (orientation:landscape) and (max-height:540px){
+  .rcam .rcam-sub{display:none}
+  .rcam-actions .rcam-btn{min-height:38px;font-size:12px}
+  .rcam-bottom{gap:6px}
+}
+
 /* == exam-extra:end == */
 </style>
 </head>
@@ -1049,6 +1129,9 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
       <span class="key-badge off" id="pushBadge" hidden title="아직 클라우드로 못 올린 저장이 있습니다">☁️ 미전송 0건</span>
       <button type="button" class="gear-btn" id="settingsBtn" title="원장님 설정 — Gemini API 키 · 학생 · 하늘 도시 연동">
         <span class="gear-dot" id="gearDot"></span>⚙ 원장님 설정
+      </button>
+      <button type="button" class="fs-btn" id="rcamOpen" title="이 기기의 USB 웹캠을 태블릿 시험 존으로 보냅니다 (원장님 PIN)" aria-label="카메라 송출기">
+        <span class="fs-ico" aria-hidden="true">📡</span><span class="fs-txt">카메라 송출</span>
       </button>
       <button type="button" class="fs-btn" id="fsBtn" aria-pressed="false" title="전체화면 — 이 화면을 꽉 채워 봅니다" aria-label="전체화면">
         <span class="fs-ico" aria-hidden="true">⛶</span><span class="fs-txt">전체화면</span>
@@ -1689,6 +1772,7 @@ create policy gns_state_rw on public.gns_state
       <div class="cam-stage" id="camStage">
         <video id="camVideo" playsinline autoplay muted></video>
         <canvas id="camCanvas" aria-hidden="true"></canvas>
+        <img id="camRemoteImg" alt="공기계 웹캠 화면" hidden>
         <div class="cam-guide" id="camGuide" aria-hidden="true"><span class="cg-lbl" id="camGuideLbl">A4 시험지</span></div>
         <div class="cam-msg" id="camMsg" hidden>카메라를 여는 중…</div>
       </div>
@@ -1699,6 +1783,15 @@ create policy gns_state_rw on public.gns_state
         <button class="cam-tog" type="button" id="camFlipVBtn" aria-pressed="false">↕ 상하 반전 <b id="camFlipVTxt">OFF</b></button>
         <button class="cam-tog" type="button" id="camRot180Btn" aria-pressed="false">🔄 180° 회전 <b id="camRot180Txt">OFF</b></button>
         <button class="cam-tog" type="button" id="camFlip">🔄 전/후면 전환</button>
+        <span class="zoomctl" id="camZoomBox" title="가운데를 잘라 크게 찍습니다 (학생은 못 바꿈)">
+          <b class="zc-lbl">🔍 확대</b>
+          <button type="button" class="zc-step" id="camZoomMinus" aria-label="확대 줄이기">－</button>
+          <input type="range" id="camZoomRange" min="1" max="3" step="0.1" value="1" aria-label="확대 배율 1.0x~3.0x">
+          <b class="zc-val" id="camZoomVal">1.0x</b>
+          <button type="button" class="zc-step" id="camZoomPlus" aria-label="확대 늘리기">＋</button>
+        </span>
+        <button class="cam-tog" type="button" id="camZoomLock" hidden>🔒 원장 전용 · <b id="camZoomLockVal">1.0x</b></button>
+        <button class="cam-tog" type="button" id="camSrcRemote" aria-pressed="false">📡 원격 카메라</button>
         <button class="cam-tog" type="button" id="camSrcNative" aria-pressed="false" hidden>📱 일체형 웹캠</button>
         <button class="cam-tog" type="button" id="camSrcUsb" aria-pressed="false" hidden>🔌 USB 웹캠</button>
         <button class="cam-tog" type="button" id="camSrcPhone" aria-pressed="true" hidden>📱 내장 카메라</button>
@@ -1710,6 +1803,62 @@ create policy gns_state_rw on public.gns_state
       </div>
       <input type="file" id="camGallery" accept="image/*" multiple hidden>
       <p class="cam-hint">태블릿에 <b>GNS 시험장</b> 앱(일체형 부스)을 깔고 그 앱에서 열면 USB 웹캠 화면으로 <b>바로</b> 시작합니다(📱 일체형 웹캠). 크롬으로 열 때는 <b>GNS 웹캠 브릿지</b> 앱을 켜 두면 USB 웹캠으로 시작합니다(🔌 USB 웹캠). 앱이 없으면 내장 카메라(📱)로 열립니다. <b>처음 한 번은 크롬이 ‘로컬 네트워크 기기’ 접근을 물으면 [허용]</b>을 눌러 주세요(주소창 자물쇠/ⓘ → 로컬 네트워크에서 바꿀 수 있습니다). PC·노트북에서는 <b>USB Camera</b>처럼 목록에 나타나며, 크롬 주소창 오른쪽 카메라 아이콘에서 권한을 허용해 주세요. · 사진은 글자가 바로 읽히도록 좌우 반전 없이 저장됩니다. 태블릿에 <b>클립 거울</b>을 끼우거나 <b>거꾸로·숙여</b> 거치했다면 <b>↕ 상하 반전</b>·<b>🔄 180° 회전</b>을 켜세요 — 미리보기와 저장 사진이 함께 바로잡힙니다.</p>
+    </div>
+  </div>
+</div>
+
+<!-- 📡 카메라 송출기 — 공기계(GNS 시험장 앱)의 웹캠을 태블릿 시험 존으로 보낸다 -->
+<div class="rcam" id="rcamSheet" role="dialog" aria-modal="true" aria-labelledby="rcamTitle">
+  <div class="rcam-top">
+    <div>
+      <b id="rcamTitle">📡 카메라 송출</b>
+      <span class="rcam-sub" id="rcamSub">이 기기의 USB 웹캠을 태블릿 시험 존으로 보냅니다</span>
+    </div>
+    <div class="rcam-seats" role="group" aria-label="자리 선택">
+      <button type="button" class="rcam-seat" data-rcam-seat="1" aria-pressed="true">1</button>
+      <button type="button" class="rcam-seat" data-rcam-seat="2" aria-pressed="false">2</button>
+      <button type="button" class="rcam-seat" data-rcam-seat="3" aria-pressed="false">3</button>
+    </div>
+    <button type="button" class="rcam-x" id="rcamClose" aria-label="닫기">✕</button>
+  </div>
+  <div class="rcam-stage">
+    <canvas id="rcamCanvas"></canvas>
+    <video id="rcamVideo" playsinline autoplay muted></video>
+    <div class="rcam-msg" id="rcamMsg">카메라를 여는 중…</div>
+  </div>
+  <div class="rcam-setup" id="rcamSetup">
+    <b>☁️ 클라우드 설정이 필요해요</b><br>
+    태블릿 시험 존과 <b>같은 Supabase</b>를 써야 사진이 건너갑니다. 태블릿의 <b>⚙ 원장님 설정 → ⚙ 10초 세팅 코드 → 🔑 세팅 코드 내보내기</b>에서 나온 코드(<b>GNS1-…</b>)를 복사해 붙여넣으세요.
+    <input id="rcamSetupCode" placeholder="GNS1-… 세팅 코드 붙여넣기" autocomplete="off" spellcheck="false">
+    <button type="button" class="rcam-btn" id="rcamSetupApply">📋 코드 적용</button>
+    <details>
+      <summary>또는 URL·anon key 직접 입력</summary>
+      <input id="rcamSetupUrl" placeholder="Supabase URL — https://xxxx.supabase.co" autocomplete="off" spellcheck="false">
+      <input id="rcamSetupKey" placeholder="Supabase anon key" autocomplete="off" spellcheck="false">
+      <button type="button" class="rcam-btn" id="rcamSetupSave">저장</button>
+    </details>
+  </div>
+  <div class="rcam-bottom">
+    <div class="rcam-status">
+      <span class="rcam-badge" id="rcamBadge">🟢 대기중</span>
+      <span id="rcamPeer">태블릿 연결 확인 중…</span>
+      <span id="rcamLast">마지막 전송 —</span>
+    </div>
+    <div class="rcam-actions">
+      <button type="button" class="rcam-btn pri" id="rcamManual">📸 수동 1장 보내기</button>
+      <button type="button" class="rcam-btn" id="rcamFlipV">↕ 상하 반전</button>
+      <button type="button" class="rcam-btn" id="rcamRot180">🔄 180°</button>
+      <button type="button" class="rcam-btn on" id="rcamWake">화면 켜짐 유지</button>
+    </div>
+    <div class="rcam-actions">
+      <span class="zoomctl" id="rcamZoomBox" title="가운데를 잘라 크게 보냅니다 (원장님만 조절)">
+        <b class="zc-lbl">🔍 확대</b>
+        <button type="button" class="zc-step" id="rcamZoomMinus" aria-label="확대 줄이기">－</button>
+        <input type="range" id="rcamZoomRange" min="1" max="3" step="0.1" value="1" aria-label="확대 배율 1.0x~3.0x">
+        <b class="zc-val" id="rcamZoomVal">1.0x</b>
+        <button type="button" class="zc-step" id="rcamZoomPlus" aria-label="확대 늘리기">＋</button>
+      </span>
+      <button type="button" class="rcam-btn lock" id="rcamZoomLock">🔒 원장 설정</button>
     </div>
   </div>
 </div>
@@ -2706,13 +2855,26 @@ create policy gns_state_rw on public.gns_state
   function camLS(key, dflt) { try { const v = localStorage.getItem(key); return v == null ? dflt : v; } catch (e) { return dflt; } }
   function camLSset(key, val) { try { localStorage.setItem(key, val); } catch (e) {} }
 
-  let camStream = null, camStation = 1, camSlot = 1, camList = [], camBusy = false;
+  let camStream = null, camStation = 1, camSlot = 1, camList = [], camBusy = false, camRemote = false;
   let camFacing = camLS(CAM_FACING_KEY, "user") === "environment" ? "environment" : "user";
   let camMirror = camLS(CAM_MIRROR_KEY, "1") !== "0";
   /* 거울(반사경)용 상하 반전 · 태블릿을 거꾸로 거치했을 때의 180° 회전 — 둘 다 기본 OFF, 설정 기억 */
   let camFlipV = camLS(CAM_FLIPV_KEY, "0") === "1";
   let camRot180 = camLS(CAM_ROT180_KEY, "0") === "1";
   let camAuto = camLS(CAM_AUTO_KEY, "1") !== "0";
+
+  /* 🔍 디지털 확대(가운데 크롭) — 1.0x ~ 3.0x · 0.1 단위. 웹캠이 멀어 시험지가 작게 보일 때
+     원본 프레임의 가운데만 잘라 크게 만든다. 값은 기기에 기억되고, 잠겨 있어도 계속 적용된다.
+     조절(슬라이더)은 원장님 PIN이 풀렸을 때만 — 학생이 함부로 바꾸지 못하게. */
+  const CAM_ZOOM_KEY = "gns-exam-cam-zoom";
+  const CAM_ZOOM_MIN = 1, CAM_ZOOM_MAX = 3;
+  function camZoomClamp(v) {
+    const n = Number(v);
+    if (!isFinite(n) || n <= 0) return 1;
+    return Math.round(Math.min(CAM_ZOOM_MAX, Math.max(CAM_ZOOM_MIN, n)) * 10) / 10;
+  }
+  function camZoomText(v) { return (camZoomClamp(v)).toFixed(1) + "x"; }
+  let camZoom = camZoomClamp(camLS(CAM_ZOOM_KEY, "1"));
 
   const camSheet = $("#camSheet"), camVideo = $("#camVideo"), camMsg = $("#camMsg"), camDevice = $("#camDevice");
   const camStage = $("#camStage"), camGuide = $("#camGuide"), camGuideLbl = $("#camGuideLbl");
@@ -2733,6 +2895,9 @@ create policy gns_state_rw on public.gns_state
   let camBridge = false, camBridgeProbe = false, camBridgeOk = false;
   let camBridgeTimer = 0, camBridgeBusy = false;
   const camCanvas = $("#camCanvas"), camSrcUsb = $("#camSrcUsb"), camSrcPhone = $("#camSrcPhone"), camPickRow = $("#camPickRow");
+  const camRemoteImg = $("#camRemoteImg"), camSrcRemote = $("#camSrcRemote");
+  const camZoomBox = $("#camZoomBox"), camZoomLock = $("#camZoomLock"), camZoomLockVal = $("#camZoomLockVal");
+  const camZoomRange = $("#camZoomRange"), camZoomVal = $("#camZoomVal");
   let camBctx = camCanvas ? camCanvas.getContext("2d") : null;
 
   /* ── 일체형 USB 웹캠 (GNS 시험장 앱) ─────────────────────────
@@ -2767,9 +2932,17 @@ create policy gns_state_rw on public.gns_state
   function camSrcH() { return (camBridge || camNative) ? (camCanvas ? camCanvas.height : 0) : ((camVideo && camVideo.videoHeight) || 0); }
 
   function useSource(kind) {
+    const wasRemote = camRemote;
+    /* 원격에서 다른 소스로 바뀔 때는 ‘보고 있음’ 핑을 0으로 내려 송출기 프리뷰를 바로 멈춘다 */
+    if (wasRemote && kind !== "remote") stopRemote();
     camNative = kind === "native";
     camBridge = kind === true || kind === "bridge";
-    if (camStage) camStage.classList.toggle("bridge", camBridge || camNative);
+    camRemote = kind === "remote";
+    if (camStage) {
+      camStage.classList.toggle("bridge", camBridge || camNative);
+      camStage.classList.toggle("remote", camRemote);
+    }
+    if (camRemoteImg && !camRemote) { camRemoteImg.hidden = true; camRemoteImg.removeAttribute("src"); }
     paintSourceBtns();
     applyMirror();
   }
@@ -2786,14 +2959,20 @@ create policy gns_state_rw on public.gns_state
       camSrcUsb.classList.toggle("on", camBridge);
       camSrcUsb.setAttribute("aria-pressed", camBridge ? "true" : "false");
     }
+    if (camSrcRemote) {
+      camSrcRemote.hidden = false;
+      camSrcRemote.classList.toggle("on", camRemote);
+      camSrcRemote.setAttribute("aria-pressed", camRemote ? "true" : "false");
+    }
     if (camSrcPhone) {
       camSrcPhone.hidden = false;
-      camSrcPhone.classList.toggle("on", !camBridge && !camNative);
-      camSrcPhone.setAttribute("aria-pressed", (camBridge || camNative) ? "false" : "true");
+      camSrcPhone.classList.toggle("on", !camBridge && !camNative && !camRemote);
+      camSrcPhone.setAttribute("aria-pressed", (camBridge || camNative || camRemote) ? "false" : "true");
     }
-    if (camFlip) camFlip.hidden = camBridge || camNative;
+    if (camFlip) camFlip.hidden = camBridge || camNative || camRemote;
     if (camMirrorBtn) camMirrorBtn.hidden = camBridge || camNative;
-    if (camPickRow) camPickRow.hidden = camBridge || camNative;
+    if (camPickRow) camPickRow.hidden = camBridge || camNative || camRemote;
+    paintZoomUI();
   }
   function stopBridgeLoop() {
     if (camBridgeTimer) { clearTimeout(camBridgeTimer); camBridgeTimer = 0; }
@@ -3016,6 +3195,7 @@ create policy gns_state_rw on public.gns_state
     stopBridgeLoop();
     stopNativeLoop();
     stopNativeWatch();
+    stopRemote();
     if (camStream) { camStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} }); camStream = null; }
     if (camVideo) { try { camVideo.pause(); } catch (e) {} camVideo.srcObject = null; }
   }
@@ -3083,7 +3263,10 @@ create policy gns_state_rw on public.gns_state
     AS.stable = 0; AS.state = "idle"; AS.hitAt = 0; AS.metrics = null;
     paintCamHead();
     if (camSheet) camSheet.classList.add("show");
+    paintZoomUI();
     layoutGuide();
+    /* 지난번에 📡 원격 카메라로 찍었으면 그대로 원격으로 이어 간다 (클라우드 설정이 있을 때) */
+    if (camLS(CAM_SRC_KEY, "") === "remote" && cloudConfigured()) { startRemote({ seat: rcamSeatNow() }); return; }
     camStatus("카메라를 여는 중…" + (camSlot === 2 ? " (2쪽·뒷면)" : ""));
     /* 일체형 앱(GNS 시험장) 안이면 크롬·브릿지를 거치지 않고 USB 웹캠을 바로 쓴다 */
     if (nativeApi()) {
@@ -3115,9 +3298,11 @@ create policy gns_state_rw on public.gns_state
   }
   function paintCamHead() {
     if (camTitle) camTitle.textContent = camSlot === 2 ? "📸 2쪽(뒷면) 촬영" : "📸 1쪽 촬영";
-    if (camSub) camSub.textContent = !camAuto
-      ? "자동 스캔이 꺼져 있어요. ‘📸 지금 찍기’를 눌러 주세요"
-      : (camSlot === 2 ? "1쪽을 찍었어요. 뒷면을 비추면 알아서 찍어요" : "가이드 안에 시험지를 비추면 알아서 찍어요");
+    if (camSub) camSub.textContent = camRemote
+      ? "공기계 웹캠 화면 · ‘📸 지금 찍기’를 누르면 그 순간 고화질로 찍어 보냅니다"
+      : (!camAuto
+        ? "자동 스캔이 꺼져 있어요. ‘📸 지금 찍기’를 눌러 주세요"
+        : (camSlot === 2 ? "1쪽을 찍었어요. 뒷면을 비추면 알아서 찍어요" : "가이드 안에 시험지를 비추면 알아서 찍어요"));
   }
 
   /* ── 가이드(A4) 상자 — 스테이지에 실제로 그려지는 영상 영역에 맞춘다(object-fit: contain) ── */
@@ -3144,8 +3329,12 @@ create policy gns_state_rw on public.gns_state
     const vw = camSrcW(), vh = camSrcH();
     if (!CAM_LAY || !vw || !vh) return { x: 0, y: 0, w: vw || 1, h: vh || 1 };
     const L = CAM_LAY;
-    let x = (L.gx - L.ox) / L.s, y = (L.gy - L.oy) / L.s;
-    let w = L.gW / L.s, h = L.gH / L.s;
+    /* 🔍 확대 중이면 화면이 가운데를 기준으로 z배 커져 있다 — 가이드가 덮는 원본 영역은 그만큼 작아진다 */
+    const z = camZoom > 0 ? camZoom : 1;
+    const boxW = L.ox * 2 + vw * L.s, boxH = L.oy * 2 + vh * L.s;
+    let x = (L.gx - boxW / 2) / (L.s * z) + vw / 2;
+    let y = (L.gy - boxH / 2) / (L.s * z) + vh / 2;
+    let w = L.gW / (L.s * z), h = L.gH / (L.s * z);
     /* 화면을 뒤집거나 돌려 보여주면, 가이드가 덮는 원본 영역도 같이 뒤집힌다 (자동 스캔 판정용) */
     if (camFlipV) y = vh - (y + h);
     if (camRot180) { x = vw - (x + w); y = vh - (y + h); }
@@ -3179,8 +3368,10 @@ create policy gns_state_rw on public.gns_state
   }
   function applyMirror() {
     const tf = camViewTf();
+    /* 🔍 확대 — 미리보기를 가운데 기준으로 z배 키워 보여 준다(가이드·저장 영역도 같은 배율로 맞춰짐) */
+    const z = (camZoom > 0 ? camZoom : 1);
     /* "" 로 두면 CSS 의 .mirror 규칙(scaleX(-1))이 다시 걸리므로, 변환이 없을 때는 none 으로 덮는다 */
-    const css = (tf.sx === 1 && tf.sy === 1) ? "none" : "scale(" + tf.sx + "," + tf.sy + ")";
+    const css = (tf.sx === 1 && tf.sy === 1 && z === 1) ? "none" : "scale(" + (tf.sx * z) + "," + (tf.sy * z) + ")";
     if (camStage) camStage.classList.toggle("mirror", !!camMirror && !camBridge && !camNative && camFacing === "user");
     if (camVideo) camVideo.style.transform = css;
     if (camCanvas) camCanvas.style.transform = css;
@@ -3366,24 +3557,29 @@ create policy gns_state_rw on public.gns_state
   }
   function capture(auto, srcIn, wIn, hIn) {
     if (camBusy) return;
+    if (camRemote) { rcamShoot(); return; }   /* 📡 원격 모드에서는 공기계에 촬영을 요청한다 */
     const src = srcIn || camSrc();
     const w = wIn || camSrcW(), h = hIn || camSrcH();
     if (!src || !w || !h) { camStatus("아직 화면이 준비되지 않았습니다. 잠시 후 다시 눌러 주세요."); return; }
-    const sc = Math.min(1, 1700 / Math.max(w, h));
+    /* 🔍 확대 — 원본의 가운데 1/zoom 만 잘라 내고 그 영역을 최대 1700px 로 굽는다 */
+    const z = (camZoom > 0 ? camZoom : 1);
+    const cw0 = w / z, ch0 = h / z;
+    const sx0 = (w - cw0) / 2, sy0 = (h - ch0) / 2;
+    const sc = Math.min(1, 1700 / Math.max(cw0, ch0));
     const cv = document.createElement("canvas");
-    cv.width = Math.round(w * sc); cv.height = Math.round(h * sc);
+    cv.width = Math.round(cw0 * sc); cv.height = Math.round(ch0 * sc);
     const cx = cv.getContext("2d");
     if (!cx) { camStatus("화면을 저장할 수 없습니다. 사진 올리기를 이용해 주세요."); return; }
     /* 미리보기가 거울 반전이어도 저장 사진은 글자가 바로 읽히도록 반전 없이 굽는다.
        대신 ↕ 상하 반전 / 🔄 180° 회전은 실제로 뒤집혀 들어온 화면이라 저장본도 함께 바로잡는다. */
     const tf = camSaveTf();
     if (tf.sx === 1 && tf.sy === 1) {
-      cx.drawImage(src, 0, 0, cv.width, cv.height);
+      cx.drawImage(src, sx0, sy0, cw0, ch0, 0, 0, cv.width, cv.height);
     } else {
       cx.save();
       cx.translate(cv.width / 2, cv.height / 2);
       cx.scale(tf.sx, tf.sy);
-      cx.drawImage(src, -cv.width / 2, -cv.height / 2, cv.width, cv.height);
+      cx.drawImage(src, sx0, sy0, cw0, ch0, -cv.width / 2, -cv.height / 2, cv.width, cv.height);
       cx.restore();
     }
     let dataUrl = cv.toDataURL("image/jpeg", 0.92);
@@ -3409,6 +3605,12 @@ create policy gns_state_rw on public.gns_state
     asArm(false);
     paint("lock", "✅ 촬영했어요 · 저장 중…");
     try { if (navigator.vibrate) navigator.vibrate(auto ? 55 : 30); } catch (e) {}
+    finishShot(k, dataUrl, slot, auto, false);
+  }
+
+  /* 촬영한 사진을 저장하고 다음 차례(1쪽 → 2쪽)로 넘긴다 — 로컬 촬영과 📡 원격 촬영이 함께 쓴다 */
+  function finishShot(k, dataUrl, slot, auto, remote) {
+    camBusy = true;
     setPhoto(k, dataUrl, "cam", slot).then(() => {
       camBusy = false;
       const e = entry(k);
@@ -3420,9 +3622,10 @@ create policy gns_state_rw on public.gns_state
         AS.needReset = true;
         AS.resetSeen = false;
         paintCamHead();
-        paint("idle", "🙌 1쪽 저장 완료 · 2쪽(뒷면)을 비춰 주세요");
+        if (remote) rcamStatus("🙌 1쪽 저장 완료 · 2쪽(뒷면)을 공기계에 비춰 주세요");
+        else paint("idle", "🙌 1쪽 저장 완료 · 2쪽(뒷면)을 비춰 주세요");
         toast("1쪽 저장 완료! 2쪽(뒷면)을 이어서 찍어 보세요");
-        asArm(true);
+        if (!remote) asArm(true);
       } else {
         closeCamera();
         toast(slot === 2 ? "2쪽(뒷면) 저장 완료 — AI 채점을 실행하세요" : "사진을 저장했어요 — AI 채점을 실행하세요");
@@ -3438,11 +3641,631 @@ create policy gns_state_rw on public.gns_state
   setAuto(camAuto);
   paintSourceBtns();
 
+  /* =========================================================
+     🔍 디지털 확대 조절 — 학생 손에서는 잠그고, 설정된 배율은 그대로 적용
+     · 슬라이더는 1.0x ~ 3.0x · 0.1 단위 (− / + 미세 버튼 포함)
+     · 원장님 PIN이 풀렸을 때만 열린다. 잠겨 있으면 🔒 원장 전용 칩만 보인다.
+     ========================================================= */
+  function paintZoomUI() {
+    const admin = isAdmin();
+    /* 📡 원격 모드에서도 원장님은 슬라이더를 만질 수 있다 — 그 배율이 공기계로 전달된다 */
+    const showSlider = admin;
+    if (camZoomBox) camZoomBox.hidden = !showSlider;
+    if (camZoomLock) {
+      camZoomLock.hidden = admin;
+      if (camZoomLockVal) camZoomLockVal.textContent = camZoomText(camZoom);
+    }
+    if (camZoomRange && showSlider) {
+      const rv = String(camZoom);
+      if (camZoomRange.value !== rv) camZoomRange.value = rv;
+    }
+    if (camZoomVal) camZoomVal.textContent = camZoomText(camZoom);
+    paintRcamZoomUI();
+  }
+  function setCamZoom(v, opts) {
+    opts = opts || {};
+    if (!isAdmin() && !opts.force) { paintZoomUI(); return camZoom; }
+    const z = camZoomClamp(v);
+    camZoom = z;
+    camLSset(CAM_ZOOM_KEY, String(z));
+    applyMirror();
+    layoutGuide();
+    paintZoomUI();
+    if (RCAMS.open) rcamDraw();   /* 공기계 송출 화면도 바꾼 배율로 바로 다시 그린다 */
+    /* 📡 원격 모드에서 태블릿이 움직이면 공기계 송출기에 배율을 알린다(그 배율로 잘라 보내라고) */
+    if (opts.remote) rcamPushZoom(z);
+    if (!opts.quiet) toast(z <= 1 ? "🔍 확대를 1.0x로 되돌렸어요" : "🔍 " + camZoomText(z) + " 확대 · 가운데를 잘라 크게 찍습니다");
+    return z;
+  }
+  function bindZoomUI() {
+    if (camZoomRange) {
+      camZoomRange.addEventListener("input", () => setCamZoom(camZoomRange.value, { quiet: true, remote: true }));
+      camZoomRange.addEventListener("change", () => setCamZoom(camZoomRange.value, { quiet: true, remote: true }));
+    }
+    const zm = $("#camZoomMinus"), zp = $("#camZoomPlus");
+    if (zm) zm.addEventListener("click", () => setCamZoom(camZoom - 0.1, { remote: true }));
+    if (zp) zp.addEventListener("click", () => setCamZoom(camZoom + 0.1, { remote: true }));
+    if (camZoomLock) camZoomLock.addEventListener("click", () => {
+      needAdmin("확대 배율은 원장님만 바꿀 수 있습니다. (잠겨 있어도 지금 배율 그대로 찍힙니다)", () => paintZoomUI());
+    });
+    document.addEventListener("gns:admin-change", paintZoomUI);
+    document.addEventListener("gns:admin-idle-lock", paintZoomUI);
+  }
+
+  /* =========================================================
+     📡 원격 카메라 중계 — 공기계(GNS 시험장 앱)의 웹캠을 태블릿으로
+     · 같은 Supabase(gns_state)를 쓰고 표 구조는 그대로다 (students jsonb 칸에 JSON을 담는다)
+     · 자리마다 행을 셋으로 나문다 — 한 행에 서로 쓰면 덮어써서 화면이 깜박이고 촬영 요청이 사라진다
+         gns-remote-cam-{자리}      ← 송출기: img(고화질 1600px) · reqId · shotTs · camReady
+         gns-remote-cam-{자리}-pv   ← 송출기: preview(640px 저용량) · ts
+         gns-remote-cam-{자리}-ctl  ← 태블릿: viewerPing · shoot{cmd,reqId,ts} · zoom(1.0~3.0)
+     ========================================================= */
+  const RCAM_TABLE = "gns_state";
+  function rcamRowId(seat, kind) { return "gns-remote-cam-" + (Number(seat) || 1) + (kind || ""); }
+  function rcamSeatNow() { return SEAT_ON ? SEAT_PARAM : (camStation || 1); }
+  function rcamShort(e) { return String((e && e.message) || e || "").replace(/\s+/g, " ").slice(0, 70); }
+
+  async function rcamGetRow(rowId, extra) {
+    const c = cloudCfg();
+    if (!c.url || !c.key) return { noCfg: true, row: null };
+    const url = c.url + "/rest/v1/" + RCAM_TABLE + "?id=eq." + encodeURIComponent(rowId) +
+      "&select=students,updated_at" + (extra || "");
+    const res = await fetchTimeout(url, { method: "GET", headers: cloudHeaders(c.key), cache: "no-store" }, 9000);
+    if (!res.ok) throw new Error(cloudErrText(res.status, await res.text().catch(() => "")));
+    const list = await res.json();
+    return { noCfg: false, row: (Array.isArray(list) && list[0]) || null };
+  }
+  async function rcamPutRow(rowId, payload) {
+    const c = cloudCfg();
+    if (!c.url || !c.key) throw new Error("클라우드 설정 없음(Supabase URL·키)");
+    const res = await fetchTimeout(c.url + "/rest/v1/" + RCAM_TABLE + "?on_conflict=id", {
+      method: "POST",
+      headers: cloudHeaders(c.key, { Prefer: "resolution=merge-duplicates,return=minimal" }),
+      body: JSON.stringify({ id: rowId, students: payload || {}, exams: {}, updated_at: new Date().toISOString() })
+    }, 12000);
+    if (!res.ok) throw new Error(cloudErrText(res.status, await res.text().catch(() => "")));
+    return true;
+  }
+  /* 같은 행을 0.8초마다 통째로 받으면 트래픽이 크다 — 바뀐 때(updated_at)만 받아 온다 */
+  function rcamSince(at) { return at ? "&updated_at=gt." + encodeURIComponent(at) : ""; }
+
+  /* ─────────── 수신기(태블릿) ─────────── */
+  const RCAMV = { timer: 0, busy: false, seat: 1, pvAt: "", shotAt: "", reqId: "", awaiting: false, reqAt: 0, pingTimer: 0, lastPv: "", fails: 0, got: 0, ctl: { v: 1, shoot: null } };
+
+  function rcamStatus(msg) {
+    if (camMsg) camMsg.hidden = true;
+    if (camTop) camTop.hidden = false;
+    if (camStatusEl && camStatusEl.textContent !== msg) camStatusEl.textContent = msg;
+  }
+
+  function startRemote(opts) {
+    stopCam();                       /* 카메라·브릿지·일체형 루프 모두 멈춤 (stopRemote 포함) */
+    useSource("remote");
+    camLSset(CAM_SRC_KEY, "remote");
+    RCAMV.seat = (opts && opts.seat) ? (Number(opts.seat) || 1) : rcamSeatNow();
+    RCAMV.pvAt = ""; RCAMV.shotAt = ""; RCAMV.reqId = ""; RCAMV.awaiting = false; RCAMV.fails = 0;
+    RCAMV.lastPv = ""; RCAMV.ctl = { v: 1, shoot: null };
+    if (camRemoteImg) { camRemoteImg.hidden = true; camRemoteImg.removeAttribute("src"); }
+    paintCamHead();
+    paintSourceBtns();
+    if (!cloudConfigured()) {
+      rcamStatus("📡 원격 카메라를 받으려면 클라우드(Supabase)를 먼저 연결해 주세요 — ⚙ 원장님 설정에서 URL·키를 넣면 됩니다");
+      return;
+    }
+    rcamStatus("📡 공기계 카메라를 기다리는 중… (공기계에서 📡 카메라 송출을 켜 두세요)");
+    rcamPing(true);
+    if (RCAMV.pingTimer) clearInterval(RCAMV.pingTimer);
+    RCAMV.pingTimer = setInterval(() => { if (camRemote) rcamPing(); }, 2500);
+    rcamLoop(0);
+  }
+  function stopRemote() {
+    if (RCAMV.timer) { clearTimeout(RCAMV.timer); RCAMV.timer = 0; }
+    if (RCAMV.pingTimer) { clearInterval(RCAMV.pingTimer); RCAMV.pingTimer = 0; }
+    const wasAwaiting = RCAMV.awaiting;
+    RCAMV.awaiting = false;
+    /* 보고 있다는 핑을 0으로 내려 송출기가 곧바로 프리뷰를 멈추게 한다 */
+    if (camRemote && cloudConfigured()) rcamPutCtl({ viewerPing: 0 }).catch(() => {});
+    if (wasAwaiting) RCAMV.reqId = "";
+  }
+  function rcamLoop(ms) {
+    if (!camRemote || RCAMV.timer) return;
+    RCAMV.timer = setTimeout(rcamTick, ms == null ? 800 : ms);
+  }
+  async function rcamTick() {
+    RCAMV.timer = 0;
+    if (!camRemote) return;
+    if (!camSheet || !camSheet.classList.contains("show")) { stopRemote(); return; }
+    const wait = RCAMV.awaiting ? 500 : 800;
+    if (document.hidden) { rcamLoop(1600); return; }
+    if (RCAMV.busy) { rcamLoop(250); return; }
+    RCAMV.busy = true;
+    try {
+      await rcamPullPreview();
+      if (RCAMV.awaiting) await rcamPullShot();
+      RCAMV.fails = 0;
+    } catch (e) {
+      RCAMV.fails++;
+      if (RCAMV.fails === 2) rcamStatus("⚠️ 공기계와 연결하지 못했습니다 · " + rcamShort(e) + " — 클라우드 설정·와이파이를 확인해 주세요");
+    } finally {
+      RCAMV.busy = false;
+      rcamLoop(wait);
+    }
+  }
+  async function rcamPullPreview() {
+    const r = await rcamGetRow(rcamRowId(RCAMV.seat, "-pv"), rcamSince(RCAMV.pvAt));
+    if (r.noCfg || !r.row) return;
+    const at = String(r.row.updated_at || "");
+    if (at === RCAMV.pvAt) return;
+    RCAMV.pvAt = at;
+    const d = r.row.students || {};
+    if (d.preview && camRemoteImg && d.preview !== RCAMV.lastPv) {
+      RCAMV.lastPv = d.preview;
+      camRemoteImg.src = d.preview;
+      camRemoteImg.hidden = false;
+      RCAMV.got++;
+    }
+    /* 공기계가 쓰는 배율을 슬라이더에 맞춰 둔다 (둘이 다른 값으로 보이지 않게) */
+    if (d.zoom != null && Date.now() - rcamZoomPushAt > 1600) {
+      const z = camZoomClamp(d.zoom);
+      if (Math.abs(z - camZoom) >= 0.05) {
+        camZoom = z;
+        camLSset(CAM_ZOOM_KEY, String(z));
+        applyMirror();
+        paintZoomUI();
+      }
+    }
+    if (!RCAMV.awaiting) {
+      const age = d.ts ? Math.max(0, (Date.now() - Number(d.ts)) / 1000) : null;
+      rcamStatus(age == null ? "📡 공기계 화면을 기다리는 중…"
+        : (age <= 12 ? "📡 공기계 화면 · " + age.toFixed(1) + "초 전 (📸 지금 찍기를 누르면 그 순간 고화질로 찍어 보냅니다)"
+          : "📡 공기계 화면이 멈춰 있어요 (마지막 " + Math.round(age) + "초 전) · 송출기 화면을 확인해 주세요"));
+    }
+  }
+  async function rcamPullShot() {
+    const r = await rcamGetRow(rcamRowId(RCAMV.seat, ""), rcamSince(RCAMV.shotAt));
+    if (r.noCfg || !r.row) return;
+    RCAMV.shotAt = String(r.row.updated_at || "");
+    const d = r.row.students || {};
+    if (!d.img) return;
+    if (RCAMV.reqId && String(d.reqId || "") !== String(RCAMV.reqId)) return;   /* 내가 요청한 사진이 아님 */
+    RCAMV.awaiting = false;
+    rcamStatus("✅ 공기계에서 사진이 도착했어요 · 저장 중…");
+    rcamAcceptShot(String(d.img));
+  }
+  function rcamAcceptShot(dataUrl) {
+    if (!dataUrl || camBusy) return;
+    const k = camStation, slot = camSlot;
+    camBusy = true;
+    try { if (navigator.vibrate) navigator.vibrate(30); } catch (e) {}
+    finishShot(k, dataUrl, slot, false, true);
+  }
+  async function rcamShoot() {
+    if (!camRemote) return;
+    if (!cloudConfigured()) { rcamStatus("☁️ 클라우드가 연결되지 않아 원격 촬영을 요청할 수 없어요"); return; }
+    if (RCAMV.awaiting) { toast("이미 촬영을 요청했어요 · 잠시만 기다려 주세요"); return; }
+    const reqId = "r" + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36);
+    RCAMV.reqId = reqId;
+    RCAMV.awaiting = true;
+    RCAMV.reqAt = Date.now();
+    rcamStatus("📸 공기계에 촬영을 요청했어요 · 잠시만 기다려 주세요…");
+    try {
+      await rcamPutCtl({ shoot: { cmd: "shoot", reqId: reqId, ts: Date.now() } });
+    } catch (e) {
+      RCAMV.awaiting = false;
+      rcamStatus("⚠️ 촬영 요청을 보내지 못했어요 · " + rcamShort(e));
+      return;
+    }
+    setTimeout(() => {
+      if (!RCAMV.awaiting || RCAMV.reqId !== reqId) return;
+      if (Date.now() - RCAMV.reqAt < 14000) return;
+      RCAMV.awaiting = false;
+      rcamStatus("⏱ 공기계가 응답하지 않아요 — 송출기 화면이 켜져 있는지, 같은 클라우드인지 확인해 주세요");
+    }, 14200);
+    rcamLoop(200);
+  }
+  function rcamPutCtl(patch) {
+    Object.assign(RCAMV.ctl, patch || {});
+    return rcamPutRow(rcamRowId(RCAMV.seat, "-ctl"), Object.assign({ v: 1, seat: RCAMV.seat }, RCAMV.ctl));
+  }
+  function rcamPing(now) {
+    if (!camRemote) return;
+    rcamPutCtl({ viewerPing: Date.now() }).catch(() => {});
+  }
+  /* 태블릿 슬라이더 → 공기계 송출기: 이 배율로 가운데를 잘라 보내라고 알린다 */
+  let rcamZoomPushAt = 0;
+  function rcamPushZoom(z) {
+    if (!camRemote || !cloudConfigured()) return;
+    const now = Date.now();
+    if (now - rcamZoomPushAt < 180) return;   /* 슬라이더를 끄는 동안 요청이 쏜사지 않게 */
+    rcamZoomPushAt = now;
+    rcamPutCtl({ zoom: camZoomClamp(z) }).catch(() => {});
+  }
+
+  /* ─────────── 송출기(공기계 · GNS 시험장 앱) ─────────── */
+  const RCAMS = { open: false, seat: 1, mode: "", stream: null, img: null, w: 0, h: 0, pump: 0, loop: 0,
+    reading: false, ctlAt: "", lastReq: "", peerAt: 0, previewAt: 0, sentAt: 0, sending: false,
+    wake: null, wakeOn: true, fail: 0, ok: 0, lastFrame: "", sendingShot: false };
+
+  function rcamMsg(msg) {
+    const el = $("#rcamMsg");
+    if (!el) return;
+    if (msg) { el.textContent = msg; el.hidden = false; }
+    else { el.hidden = true; el.textContent = ""; }
+  }
+  function rcamBadge(kind, text) {
+    const b = $("#rcamBadge");
+    if (!b) return;
+    b.className = "rcam-badge" + (kind === "shot" ? " shot" : kind === "warn" ? " warn" : "");
+    b.textContent = text;
+  }
+  function rcamPaintLast() {
+    const el = $("#rcamLast");
+    if (!el) return;
+    el.textContent = RCAMS.sentAt ? "마지막 전송 " + cloudFmtTime(new Date(RCAMS.sentAt).toISOString()) : "마지막 전송 —";
+  }
+  function rcamPaintPeer() {
+    const el = $("#rcamPeer");
+    if (!el) return;
+    const age = RCAMS.peerAt ? Math.round((Date.now() - RCAMS.peerAt) / 1000) : null;
+    if (age == null || age > 15) el.textContent = "태블릿 연결 없음 — 시험 존에서 📡 원격 카메라를 켜 주세요";
+    else el.textContent = "태블릿 연결됨 · " + (age <= 2 ? "방금" : age + "초 전") + " (" + RCAMS.seat + "번 자리)";
+  }
+  function rcamZoomEff() { return camZoomClamp(camZoom); }
+  function paintRcamZoomUI() {
+    const box = $("#rcamZoomBox"), lock = $("#rcamZoomLock"), rg = $("#rcamZoomRange"), val = $("#rcamZoomVal");
+    if (!box) return;
+    const admin = isAdmin();
+    box.hidden = !admin;
+    if (lock) lock.hidden = admin;
+    if (rg && admin) { const rv = String(camZoom); if (rg.value !== rv) rg.value = rv; }
+    if (val) val.textContent = camZoomText(camZoom);
+  }
+  function paintRcamSetup() {
+    const box = $("#rcamSetup");
+    if (!box) return;
+    const ok = cloudConfigured();
+    box.classList.toggle("show", !ok);
+    const u = $("#rcamSetupUrl"), k = $("#rcamSetupKey");
+    if (ok && u) u.value = cloudCfg().url;
+    if (ok && k) k.value = "";
+  }
+  function rcamSetSeat(seat) {
+    RCAMS.seat = [1, 2, 3].indexOf(Number(seat)) >= 0 ? Number(seat) : 1;
+    $$("[data-rcam-seat]").forEach(b => {
+      const on = Number(b.dataset.rcamSeat) === RCAMS.seat;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    RCAMS.ctlAt = ""; RCAMS.lastReq = ""; RCAMS.peerAt = 0; RCAMS.previewAt = 0;
+    rcamPaintPeer();
+  }
+
+  async function rcamWake(on) {
+    RCAMS.wakeOn = !!on;
+    const btn = $("#rcamWake");
+    if (btn) { btn.classList.toggle("on", RCAMS.wakeOn); btn.textContent = RCAMS.wakeOn ? "화면 켜짐 유지" : "화면 꺼짐 허용"; }
+    if (!RCAMS.wakeOn) {
+      if (RCAMS.wake) { try { await RCAMS.wake.release(); } catch (e) {} RCAMS.wake = null; }
+      return;
+    }
+    if (!("wakeLock" in navigator)) return;
+    try {
+      RCAMS.wake = await navigator.wakeLock.request("screen");
+      RCAMS.wake.addEventListener("release", () => { RCAMS.wake = null; });
+    } catch (e) { RCAMS.wake = null; }
+  }
+
+  function rcamOpenUI(seat) {
+    const sh = $("#rcamSheet");
+    if (!sh) return false;
+    RCAMS.open = true;
+    rcamSetSeat(seat || 1);
+    sh.classList.add("show");
+    document.body.style.overflow = "hidden";
+    paintRcamSetup();
+    paintRcamZoomUI();
+    rcamPaintLast();
+    rcamBadge("ok", "🟢 대기중");
+    rcamStart();
+    return true;
+  }
+  function rcamAskOpen(seat) {
+    needAdmin("공기계 카메라 송출은 원장님만 켤 수 있습니다 — 켜 두면 이 기기의 웹캠 화면이 태블릿 시험 존에 그대로 보입니다.", () => {
+      rcamOpenUI(seat || rcamSeatNow());
+    });
+  }
+  function rcamCloseUI() {
+    RCAMS.open = false;
+    const sh = $("#rcamSheet");
+    if (sh) sh.classList.remove("show");
+    document.body.style.overflow = "";
+    rcamStop();
+  }
+  function rcamStop() {
+    if (RCAMS.pump) { clearTimeout(RCAMS.pump); RCAMS.pump = 0; }
+    if (RCAMS.loop) { clearTimeout(RCAMS.loop); RCAMS.loop = 0; }
+    if (RCAMS.stream) { try { RCAMS.stream.getTracks().forEach(t => t.stop()); } catch (e) {} RCAMS.stream = null; }
+    const v = $("#rcamVideo");
+    if (v) { try { v.pause(); } catch (e) {} v.srcObject = null; }
+    if (RCAMS.wake) { try { RCAMS.wake.release(); } catch (e) {} RCAMS.wake = null; }
+    RCAMS.mode = ""; RCAMS.lastFrame = ""; RCAMS.img = null; RCAMS.w = 0; RCAMS.h = 0;
+  }
+
+  async function rcamStart() {
+    rcamMsg("카메라를 여는 중…");
+    rcamWake(RCAMS.wakeOn);
+    if (nativeApi()) {
+      /* GNS 시험장 앱 안 — 앱이 넘처 주는 USB 웹캠 프레임을 그대로 쓴다 (내장 카메라로 넘어가지 않는다) */
+      RCAMS.mode = "native";
+      rcamFrame();
+    } else if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      try {
+        RCAMS.stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false
+        });
+        const v = $("#rcamVideo");
+        if (v) { v.srcObject = RCAMS.stream; v.muted = true; try { await v.play(); } catch (e) {} }
+        RCAMS.mode = "gum";
+        rcamFrame();
+      } catch (e) {
+        rcamMsg("카메라를 열 수 없어요 — 앱에서 USB 웹캠을 꽂고 ‘허용’을 눌러 주세요 (" + (e && e.name ? e.name : "Error") + ")");
+      }
+    } else {
+      rcamMsg("이 브라우저에서는 카메라를 열 수 없어요 · GNS 시험장 앱으로 열어 주세요");
+    }
+    rcamLoopTick(0);
+  }
+
+  /* 프레임 펌프 — 앱에서는 220ms마다 최신 웹캠 사진, 크롬에서는 video 프레임을 캔버스에 그린다 */
+  function rcamFrame() {
+    if (!RCAMS.open) return;
+    if (RCAMS.pump) { clearTimeout(RCAMS.pump); RCAMS.pump = 0; }
+    if (RCAMS.mode === "native") {
+      let du = null;
+      try { const a = nativeApi(); du = (a && a.getLatestFrameBase64) ? a.getLatestFrameBase64() : null; } catch (e) { du = null; }
+      if (!du) {
+        rcamMsg(nativeReady() ? "영상을 준비하는 중…" : "USB 웹캠을 기다리는 중이에요 · OTG 젠더에 웹캠을 꽂고 ‘허용’을 눌러 주세요");
+        RCAMS.pump = setTimeout(rcamFrame, 500);
+        return;
+      }
+      if (du === RCAMS.lastFrame) { RCAMS.pump = setTimeout(rcamFrame, 220); return; }
+      RCAMS.lastFrame = du;
+      if (!RCAMS.img) { RCAMS.img = new Image(); try { RCAMS.img.decoding = "async"; } catch (e) {} }
+      const im = RCAMS.img;
+      RCAMS.reading = true;
+      im.onload = () => {
+        RCAMS.reading = false;
+        RCAMS.w = im.naturalWidth || im.width || 0;
+        RCAMS.h = im.naturalHeight || im.height || 0;
+        rcamDraw();
+        rcamMsg("");
+      };
+      im.onerror = () => { RCAMS.reading = false; RCAMS.lastFrame = ""; };
+      try { im.src = du; } catch (e) { RCAMS.reading = false; }
+    } else if (RCAMS.mode === "gum") {
+      const v = $("#rcamVideo");
+      if (v && v.videoWidth) {
+        RCAMS.w = v.videoWidth; RCAMS.h = v.videoHeight;
+        rcamDraw();
+        rcamMsg("");
+      }
+    }
+    RCAMS.pump = setTimeout(rcamFrame, 220);
+  }
+  function rcamSrcEl() {
+    if (RCAMS.mode === "native") return RCAMS.img;
+    if (RCAMS.mode === "gum") return $("#rcamVideo");
+    return null;
+  }
+  /* 미리보기 캔버스에 확대(가운데 크롭) + 상하/180° 보정을 반영해 그린다 */
+  function rcamDraw() {
+    const cv = $("#rcamCanvas"), src = rcamSrcEl();
+    const sw = RCAMS.w, sh = RCAMS.h;
+    if (!cv || !src || !sw || !sh) return;
+    const z = rcamZoomEff();
+    const cw = sw / z, ch = sh / z;
+    let dw = cw, dh = ch;
+    const cap = 1100;
+    if (Math.max(dw, dh) > cap) { const r = cap / Math.max(dw, dh); dw = cw * r; dh = ch * r; }
+    dw = Math.max(2, Math.round(dw)); dh = Math.max(2, Math.round(dh));
+    if (cv.width !== dw || cv.height !== dh) { cv.width = dw; cv.height = dh; }
+    /* 화면에 보이는 크기 — 스테이지 안에 꽉 차되 잘리지 않게(레터박스) */
+    try {
+      const box = cv.parentNode ? cv.parentNode.getBoundingClientRect() : null;
+      if (box && box.width > 20 && box.height > 20) {
+        const s2 = Math.min(box.width / dw, box.height / dh);
+        cv.style.width = Math.round(dw * s2) + "px";
+        cv.style.height = Math.round(dh * s2) + "px";
+      }
+    } catch (e) {}
+    const ctx = cv.getContext("2d");
+    if (!ctx) return;
+    const tf = camSaveTf();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, dw, dh);
+    ctx.translate(dw / 2, dh / 2);
+    ctx.scale(tf.sx, tf.sy);
+    try { ctx.drawImage(src, (sw - cw) / 2, (sh - ch) / 2, cw, ch, -dw / 2, -dh / 2, dw, dh); }
+    catch (e) { }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+  /* 보낼 사진 한 장 — 확대 배율대로 가운데를 잘라 최대 maxW · JPEG quality */
+  function rcamGrab(maxW, quality) {
+    const src = rcamSrcEl();
+    const sw = RCAMS.w, sh = RCAMS.h;
+    if (!src || !sw || !sh) return "";
+    const z = rcamZoomEff();
+    const cw = sw / z, ch = sh / z;
+    const sc = Math.min(1, maxW / Math.max(cw, ch));
+    const cv = document.createElement("canvas");
+    cv.width = Math.max(2, Math.round(cw * sc));
+    cv.height = Math.max(2, Math.round(ch * sc));
+    const ctx = cv.getContext("2d");
+    if (!ctx) return "";
+    const tf = camSaveTf();
+    ctx.translate(cv.width / 2, cv.height / 2);
+    ctx.scale(tf.sx, tf.sy);
+    try { ctx.drawImage(src, (sw - cw) / 2, (sh - ch) / 2, cw, ch, -cv.width / 2, -cv.height / 2, cv.width, cv.height); }
+    catch (e) { return ""; }
+    try { return cv.toDataURL("image/jpeg", quality || 0.85); } catch (e) { return ""; }
+  }
+
+  function rcamLoopTick(ms) {
+    if (!RCAMS.open) return;
+    if (RCAMS.loop) return;
+    RCAMS.loop = setTimeout(rcamTickSend, ms == null ? 700 : ms);
+  }
+  async function rcamTickSend() {
+    RCAMS.loop = 0;
+    if (!RCAMS.open) return;
+    if (document.hidden) { rcamLoopTick(1500); return; }
+    rcamPaintPeer();
+    if (cloudConfigured()) {
+      try {
+        await rcamPollCtl();
+        const active = RCAMS.peerAt && (Date.now() - RCAMS.peerAt < 15000);
+        if (active && !RCAMS.sending && Date.now() - RCAMS.previewAt >= 1200) await rcamSendPreview();
+        else if (!active) rcamBadge("ok", "🟢 대기중");
+      } catch (e) {
+        RCAMS.fail++;
+        if (RCAMS.fail <= 2) rcamBadge("warn", "⚠️ 전송 실패 · 다시 시도합니다");
+      }
+    } else {
+      rcamBadge("warn", "☁️ 클라우드 설정 필요");
+    }
+    rcamLoopTick(RCAMS.sending ? 1200 : 700);
+  }
+  async function rcamPollCtl() {
+    const r = await rcamGetRow(rcamRowId(RCAMS.seat, "-ctl"), rcamSince(RCAMS.ctlAt));
+    if (r.noCfg || !r.row) return;
+    RCAMS.ctlAt = String(r.row.updated_at || "");
+    const d = r.row.students || {};
+    if (d.viewerPing != null) RCAMS.peerAt = Number(d.viewerPing) || 0;
+    if (d.zoom != null) {
+      const z = camZoomClamp(d.zoom);
+      if (Math.abs(z - camZoom) >= 0.05) {
+        camZoom = z;                                   /* 태블릿에서 맞춘 배율을 그대로 쓴다 */
+        camLSset(CAM_ZOOM_KEY, String(z));
+        applyMirror();
+        paintRcamZoomUI();
+        rcamDraw();
+      }
+    }
+    const sh = d.shoot;
+    if (sh && sh.cmd === "shoot" && sh.reqId && String(sh.reqId) !== RCAMS.lastReq) {
+      RCAMS.lastReq = String(sh.reqId);
+      await rcamSendShot(RCAMS.lastReq);
+    }
+  }
+  async function rcamSendPreview() {
+    const du = rcamGrab(640, 0.55);
+    if (!du) return;
+    RCAMS.sending = true;
+    RCAMS.previewAt = Date.now();
+    try {
+      await rcamPutRow(rcamRowId(RCAMS.seat, "-pv"), { v: 1, seat: RCAMS.seat, preview: du, ts: Date.now(), camReady: true, zoom: camZoom });
+      RCAMS.ok++;
+      if (!RCAMS.sendingShot) rcamBadge("ok", "🟢 대기중");
+    } catch (e) {
+      rcamBadge("warn", "⚠️ 전송 실패 · " + rcamShort(e));
+    } finally { RCAMS.sending = false; }
+  }
+  async function rcamSendShot(reqId) {
+    if (RCAMS.sendingShot) return;
+    RCAMS.sendingShot = true;
+    rcamBadge("shot", "📸 촬영 전송중");
+    try {
+      const du = rcamGrab(1600, 0.85);
+      if (!du) { rcamBadge("warn", "⚠️ 화면이 없어 촬영하지 못했어요"); return; }
+      await rcamPutRow(rcamRowId(RCAMS.seat, ""), { v: 1, seat: RCAMS.seat, img: du, reqId: String(reqId), shotTs: Date.now(), camReady: true });
+      RCAMS.sentAt = Date.now();
+      rcamPaintLast();
+      rcamBadge("ok", "🟢 대기중");
+      try { if (navigator.vibrate) navigator.vibrate(40); } catch (e) {}
+    } catch (e) {
+      rcamBadge("warn", "⚠️ 촬영 전송 실패 · " + rcamShort(e));
+    } finally { RCAMS.sendingShot = false; }
+  }
+
+  function rcamSetupApplyCode(raw) {
+    const txt = String(raw || "").trim();
+    if (!txt) { toast("세팅 코드를 붙여넣어 주세요"); return; }
+    if (txt.indexOf("GNS1-") !== 0) { toast("세팅 코드가 아니에요 (GNS1- 로 시작해야 합니다)"); return; }
+    let obj = null;
+    try { obj = JSON.parse(b64urlDec(txt.slice(5))); } catch (e) { obj = null; }
+    if (!obj || !obj.u || !obj.k) { toast("세팅 코드를 읽지 못했어요 · 복사가 중간에 잘렸는지 확인해 주세요"); return; }
+    if (!cloudSaveCfg(obj.u, obj.k)) { toast("이 브라우저에 설정을 저장하지 못했어요"); return; }
+    CLOUD.on = true;
+    cloudSetMeta({ baseSig: "", baseAt: 0, lastError: "" });
+    paintRcamSetup();
+    rcamBadge("ok", "🟢 대기중");
+    toast("☁️ 클라우드 설정을 받았어요 · 태블릿과 같은 저장소를 씁니다");
+    rcamLoopTick(0);
+  }
+
+  function bindRcamUI() {
+    const open = $("#rcamOpen");
+    if (open) open.addEventListener("click", () => rcamAskOpen(rcamSeatNow()));
+    const close = $("#rcamClose");
+    if (close) close.addEventListener("click", rcamCloseUI);
+    $$("[data-rcam-seat]").forEach(b => b.addEventListener("click", () => rcamSetSeat(b.dataset.rcamSeat)));
+    const man = $("#rcamManual");
+    if (man) man.addEventListener("click", () => {
+      if (!cloudConfigured()) { rcamMsg("☁️ 먼저 클라우드 설정을 넣어 주세요"); return; }
+      rcamSendShot("m" + Date.now().toString(36));
+      toast("📸 한 장 찍어 보냈어요 · 태블릿 화면을 확인해 주세요");
+    });
+    const fv = $("#rcamFlipV");
+    if (fv) fv.addEventListener("click", () => { setFlipV(!camFlipV); rcamDraw(); fv.classList.toggle("on", camFlipV); fv.textContent = camFlipV ? "↕ 상하 반전 ON" : "↕ 상하 반전"; });
+    const r180 = $("#rcamRot180");
+    if (r180) r180.addEventListener("click", () => { setRot180(!camRot180); rcamDraw(); r180.classList.toggle("on", camRot180); r180.textContent = camRot180 ? "🔄 180° ON" : "🔄 180°"; });
+    const wk = $("#rcamWake");
+    if (wk) wk.addEventListener("click", () => rcamWake(!RCAMS.wakeOn));
+    const rg = $("#rcamZoomRange");
+    if (rg) {
+      rg.addEventListener("input", () => { setCamZoom(rg.value, { quiet: true, force: true }); rcamDraw(); });
+      rg.addEventListener("change", () => { setCamZoom(rg.value, { quiet: true, force: true }); rcamDraw(); });
+    }
+    const zm = $("#rcamZoomMinus"), zp = $("#rcamZoomPlus");
+    if (zm) zm.addEventListener("click", () => { setCamZoom(camZoom - 0.1, { quiet: true, force: true }); rcamDraw(); });
+    if (zp) zp.addEventListener("click", () => { setCamZoom(camZoom + 0.1, { quiet: true, force: true }); rcamDraw(); });
+    const zl = $("#rcamZoomLock");
+    if (zl) zl.addEventListener("click", () => needAdmin("확대 배율은 원장님만 바꿀 수 있습니다.", () => paintRcamZoomUI()));
+    const apply = $("#rcamSetupApply");
+    if (apply) apply.addEventListener("click", () => {
+      const raw = $("#rcamSetupCode") ? $("#rcamSetupCode").value : "";
+      needAdmin("클라우드 설정(Supabase 키)을 넣으려면 원장님 PIN이 필요합니다.", () => rcamSetupApplyCode(raw));
+    });
+    const save = $("#rcamSetupSave");
+    if (save) save.addEventListener("click", () => {
+      const u = $("#rcamSetupUrl") ? $("#rcamSetupUrl").value : "";
+      const k = $("#rcamSetupKey") ? $("#rcamSetupKey").value : "";
+      needAdmin("클라우드 설정(Supabase 키)을 넣으려면 원장님 PIN이 필요합니다.", () => {
+        if (!u || !k) { toast("URL과 anon key를 모두 넣어 주세요"); return; }
+        if (!cloudSaveCfg(u, k)) { toast("설정을 저장하지 못했어요"); return; }
+        CLOUD.on = true;
+        cloudSetMeta({ baseSig: "", baseAt: 0, lastError: "" });
+        paintRcamSetup();
+        toast("☁️ 클라우드 설정을 저장했어요");
+        rcamLoopTick(0);
+      });
+    });
+    /* 앱이 화면을 다시 켜면 WakeLock 이 풀러 있으니 다시 잡는다 */
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && RCAMS.open && RCAMS.wakeOn && !RCAMS.wake) rcamWake(true);
+    });
+  }
+
   if (camDevice) camDevice.addEventListener("change", () => { if (camDevice.value) startCam(camDevice.value); });
   const camRefresh = $("#camRefresh");
   if (camRefresh) camRefresh.addEventListener("click", async () => { const l = await listDevices(); toast(l.length ? l.length + "개 카메라를 찾았습니다" : "카메라를 찾지 못했습니다"); });
   const camShoot = $("#camShoot");
   if (camShoot) camShoot.addEventListener("click", () => capture(false));
+  if (camSrcRemote) camSrcRemote.addEventListener("click", () => {
+    if (camRemote) { toast("이미 원격 카메라를 받고 있어요"); return; }
+    startRemote({ seat: rcamSeatNow() });
+    toast("📡 공기계 카메라로 바꿨어요 · 공기계에서 📡 카메라 송출을 켜 두세요");
+  });
   if (asToggle) asToggle.addEventListener("click", () => setAuto(!camAuto));
   if (camMirrorBtn) camMirrorBtn.addEventListener("click", () => {
     setMirror(!camMirror);
@@ -3483,8 +4306,7 @@ create policy gns_state_rw on public.gns_state
     useSource(false);
     const ok = await startCam();
     if (ok) toast("📱 내장 카메라로 바꿨어요");
-  });
-  if (camGalleryBtn) camGalleryBtn.addEventListener("click", () => { if (camGallery) camGallery.click(); });
+  });  if (camGalleryBtn) camGalleryBtn.addEventListener("click", () => { if (camGallery) camGallery.click(); });
   if (camGallery) camGallery.addEventListener("change", ev => {
     const files = Array.from(ev.target.files || []);
     ev.target.value = "";
@@ -3494,6 +4316,8 @@ create policy gns_state_rw on public.gns_state
     takeFiles(k, slot, files);
   });
   if (camVideo) camVideo.addEventListener("loadedmetadata", layoutGuide);
+  bindZoomUI();
+  bindRcamUI();
   window.addEventListener("resize", () => { if (camSheet && camSheet.classList.contains("show")) layoutGuide(); });
   document.addEventListener("click", ev => {
     const c = ev.target.closest("[data-close]");
@@ -5724,6 +6548,14 @@ create policy gns_state_rw on public.gns_state
     selectStation(SEAT_PARAM);
   }
 
+  /* 📡 ?cam=1|2|3 — 이 기기를 카메라 송출기로 바로 연다 (원장님 PIN 확인) */
+  (function bootRemoteCam() {
+    const camParam = Number(SEAT_QS.get("cam"));
+    if ([1, 2, 3].indexOf(camParam) >= 0) {
+      setTimeout(() => rcamAskOpen(camParam), 500);
+    }
+  })();
+
   /* 버전 표시 — 지금 화면이 어느 빌드인지 */
   (function paintBuild() {
     const el = $("#buildBadge");
@@ -5799,7 +6631,8 @@ create policy gns_state_rw on public.gns_state
       state: () => ({
         open: !!(camSheet && camSheet.classList.contains("show")),
         slot: camSlot, station: camStation, facing: camFacing, auto: camAuto, mirror: camMirror,
-        flipV: camFlipV, rot180: camRot180, view: camViewTf(), save: camSaveTf(),
+        flipV: camFlipV, rot180: camRot180, view: camViewTf(), save: camSaveTf(), zoom: camZoom,
+        remote: camRemote, remoteZoom: camZoom,
         scan: AS.state, stable: AS.stable, frames: AS.frames, needReset: AS.needReset, resetSeen: AS.resetSeen,
         paint: AS.paint, video: !!(camVideo && camVideo.videoWidth),
         bridge: camBridge, bridgeOk: camBridgeOk, bridgeProbe: camBridgeProbe,
@@ -5813,6 +6646,53 @@ create policy gns_state_rw on public.gns_state
       })
     },
     setPhoto: (k, dataUrl, src, slot) => setPhoto(k, dataUrl, src, slot),
+    /* 🔍 확대 · 📡 원격 카메라 — 검증용 훅 (실사용에는 쓰이지 않는다) */
+    zoom: {
+      get: () => camZoom,
+      set: v => setCamZoom(v, { quiet: true }),
+      clamp: camZoomClamp,
+      text: camZoomText,
+      ui: () => ({
+        slider: !!(camZoomBox && !camZoomBox.hidden),
+        locked: !!(camZoomLock && !camZoomLock.hidden),
+        value: camZoomRange ? camZoomRange.value : null,
+        label: camZoomVal ? camZoomVal.textContent : ""
+      })
+    },
+    remote: {
+      start: (seat) => { startRemote({ seat: seat || rcamSeatNow() }); return true; },
+      stop: stopRemote,
+      shoot: rcamShoot,
+      seat: rcamSeatNow,
+      state: () => ({
+        on: camRemote, seat: RCAMV.seat, awaiting: RCAMV.awaiting, reqId: RCAMV.reqId,
+        got: RCAMV.got, fails: RCAMV.fails, pvAt: RCAMV.pvAt, lastPvLen: (RCAMV.lastPv || "").length,
+        imgSrc: camRemoteImg ? String(camRemoteImg.src || "").slice(0, 24) : "",
+        status: camStatusEl ? camStatusEl.textContent : ""
+      }),
+      shootText: rcamGrab
+    },
+    sender: {
+      open: rcamOpenUI,
+      close: rcamCloseUI,
+      state: () => ({
+        open: RCAMS.open, seat: RCAMS.seat, mode: RCAMS.mode, w: RCAMS.w, h: RCAMS.h,
+        peerAgeMs: RCAMS.peerAt ? (Date.now() - RCAMS.peerAt) : null,
+        sentAt: RCAMS.sentAt, ok: RCAMS.ok, fail: RCAMS.fail, lastReq: RCAMS.lastReq,
+        sending: RCAMS.sending, sendingShot: RCAMS.sendingShot
+      }),
+      /* 검증용 — 카메라 없이도 캔버스에 가짜 시험지 그림을 넣어 송출 흐름을 시험한다 */
+      feedCanvas: (dataUrl) => new Promise(res => {
+        const im = new Image();
+        im.onload = () => { RCAMS.img = im; RCAMS.mode = "native"; RCAMS.w = im.naturalWidth || im.width; RCAMS.h = im.naturalHeight || im.height; rcamDraw(); res(true); };
+        im.onerror = () => res(false);
+        im.src = dataUrl;
+      }),
+      sendShot: (id) => rcamSendShot(id || ("t" + Date.now().toString(36))),
+      sendPreview: () => rcamSendPreview(),
+      grab: (maxW, q) => rcamGrab(maxW || 1600, q || 0.85),
+      tick: () => rcamTickSend()
+    },
     sample: k => setPhoto(k, sampleSheet(k), "sample"),
     grade: gradeStation,
     confirm: confirmStation,
