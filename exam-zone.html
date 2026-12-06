@@ -794,6 +794,11 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
 .manual-row input{width:78px;min-height:36px;padding:4px 9px;border-radius:9px;border:1.5px solid #C9D2E2;font:inherit;font-weight:800;text-align:center;background:#fff;color:var(--ink)}
 .tag-warn{display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:2px 8px;border-radius:999px;background:#FFF4D6;border:1px solid #E9C86A;color:#7A5A08;font-size:10.5px;font-weight:900}
 .tag-danger{display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:2px 8px;border-radius:999px;background:#FDECEC;border:1px solid #E7A9A2;color:#A33226;font-size:10.5px;font-weight:900}
+/* 🚨 다른 단원 시험지 차단 — 사진이 현재 선택과 다르면 결과 카드 맨 위에 빨간 경고 */
+.wrong-paper{display:flex;flex-direction:column;gap:3px;margin:0 0 10px;padding:11px 13px;border-radius:12px;background:#FDECEC;border:2px solid #D9534F;color:#8E1B14}
+.wrong-paper[hidden]{display:none}
+.wrong-paper b{font-size:13.5px;font-weight:900;letter-spacing:-.01em}
+.wrong-paper span{font-size:12px;line-height:1.55;font-weight:700;color:#A33226;word-break:keep-all}
 /* ✦ 확정 축하 컷인 — world.html로 강제 이동하지 않고 같은 자리 위에 띄운다 */
 #cutin{position:fixed;inset:0;z-index:95000;display:none;align-items:center;justify-content:center;padding:20px}
 #cutin.show{display:flex}
@@ -4504,6 +4509,9 @@ create policy gns_state_rw on public.gns_state
     const lines = [];
     lines.push("[공식 정답표 · " + k.tag + " " + k.title + " (" + k.code + ") · " + st.short + " 시험지 · " + planPageText(plan) + "]");
     lines.push("이 시험지는 GNS 영어수학학원이 직접 만든 공식 시험지다. 너는 문제를 새로 풀지 않는다. 아래 정답표와 서술형 채점기준만 근거로 학생이 쓴 답을 1:1 대조해 채점한다.");
+    /* 0순위 — 다른 단원·다른 단계 시험지를 억지로 채점해 100점을 주는 사고를 프롬프트에서 먼저 막는다 */
+    lines.push("");
+    lines.push("[0순위 필수 검증 — 다른 시험지 차단]", "· 채점을 시작하기 전에 먼저 사진 왼쪽/오른쪽 위의 단원 코드 칩(예: " + k.code + " · " + k.tag + ")·단원 제목·단계(" + st.short + ")를 읽어라. 읽은 값을 paper_code·paper_title·paper_stage에 적는다.", "· 기대값: code=\"" + k.code + "\", tag=\"" + k.tag + "\", 제목=\"" + k.title + "\", 단계=\"" + st.short + "\" (" + st.name + ").", "· 사진이 다른 단원이거나 다른 단계의 시험지면 절대 억지로 채점하거나 ok=true를 주지 마라. 즉시 paper_mismatch=true, score=0, passed=false, correct_count=0, items=[], summary=\"⚠️ 다른 시험지입니다. 사진은 [읽은 코드/제목]인데 현재 선택은 [기대 코드/제목]입니다.\" 로만 반환한다.", "· 사진의 문제 자체가 아래 정답표 문항과 전혀 다른 내용이어도 paper_mismatch=true, score=0으로 반환한다.", "· 단원 코드·제목이 기대값과 같으면 paper_mismatch=false로 두고 정상 채점한다.", "");
     lines.push("· 사진 " + plan.photos + "장 · " + (plan.photos <= 1 ? "이 사진의 쪽만 채점한다" : (plan.pages.length > 1 ? "두 사진을 함께 보고 두 쪽을 모두 채점해 하나의 점수로 낸다" : "정답표에 있는 쪽만 대조한다")) + ".");
     if (plan.photos > plan.pages.length) {
       lines.push("· 사진은 " + plan.photos + "장인데 정답표에 있는 쪽은 " + plan.pages.map(x => x.slot + "쪽").join("·") + "이다. 정답표가 없는 쪽 문항은 채점하지 말고 ok=false, reason=\"정답표 없음\"으로 둔다.");
@@ -4727,7 +4735,10 @@ create policy gns_state_rw on public.gns_state
       passed: { type: "BOOLEAN", description: "80점 이상 통과 여부" },
       confidence: { type: "NUMBER", description: "인식 신뢰도 0~1" },
       summary: { type: "STRING", description: "두 문장 이내 총평" },
-      paper_code: { type: "STRING", description: "사진 오른쪽 위 단원 코드 칩에 인쇄된 코드 (예: e34-num)" },
+      paper_mismatch: { type: "BOOLEAN", description: "사진의 시험지 단원 코드·단원명·단계가 기대값과 다르면 true. 다르면 점수를 주지 말고 이 값을 true로 한다" },
+      paper_code: { type: "STRING", description: "사진 오른쪽 위 단원 코드 칩에 인쇄된 코드 (예: e34-num 또는 초4-01)" },
+      paper_title: { type: "STRING", description: "사진 위쪽에 인쇄된 단원 제목 (읽은 그대로)" },
+      paper_stage: { type: "STRING", description: "사진에 인쇄된 단계 (개념 / 계산 / 응용 등)" },
       paper_side: { type: "INTEGER", description: "꼬리말의 쪽 표시 (1/2 이면 1, 2/2 이면 2)" },
       correct_count: { type: "INTEGER", description: "맞은 문항 수" },
       total_items: { type: "INTEGER", description: "시험지 총 문항 수" },
@@ -4766,11 +4777,14 @@ create policy gns_state_rw on public.gns_state
       head.push("· 배점: 아래 공식 정답표의 문항 배점을 그대로 쓴다. 100점 환산은 정답표 지시대로 계산한다.");
       return head.join("\n") + "\n\n" + buildKeyPrompt(e, plan);
     }
+    const uk = keyOf(e.unit);
+    if (uk) head.push("· 이 시험지의 단원 코드(오른쪽 위 칩): " + (uk.tag || "") + " / " + (uk.code || ""));
     if (e.photo2) head.push("· 사진 2장: 같은 시험지의 앞·뒤 면이다. 두 사진의 문항을 이어서 채점한다.");
     head.push("· 배점: " + (e.stage === "calc" ? "계산 문항 각 1점, 맞은 개수가 곧 점수" : "문항당 동일 배점, 총 100점"));
     return head.concat([
       "",
       "채점 규칙:",
+      "0) [0순위 검증] 채점 전에 사진 위쪽의 단원 코드·단원 제목·단계를 먼저 읽어 paper_code·paper_title·paper_stage에 적는다. 사진의 시험지가 위 단원·단계와 명백히 다르면 절대 채점하지 말고 paper_mismatch=true, score=0, passed=false, correct_count=0, items=[], summary=\"⚠️ 다른 시험지입니다. 사진은 [읽은 제목]인데 현재 선택은 [기대 단원]입니다.\" 로만 답한다.",
       "1) 사진의 손글씨를 최대한 정확히 읽는다. 숫자·기호·단위·부호를 그대로 옮긴다.",
       "2) 문항 번호와 답을 짝지어 정답과 비교하고 각 문항 ok(정답=true)를 정한다.",
       "3) 서술형은 결론이 맞아도 풀이 단계가 빠지면 부분 점수(points)를 준다.",
@@ -4858,6 +4872,99 @@ create policy gns_state_rw on public.gns_state
     return normalizeResult(parsed, e, "ai", model);
   }
 
+  /* =========================================================
+     ✦ 다른 단원 시험지 차단 (클라이언트 이중 잠금)
+     · 사진에서 읽은 단원 코드·제목·단계가 현재 선택과 다르면, 모델이 100점·통과를
+       돌려줬어도 여기서 0점·불합격으로 덮어쓴다. 모델의 paper_mismatch 플래그도 함께 본다.
+     · 코드 비교는 대소문자·공백·대괄호·하이픈을 지운 뒤 한다(초4-01 = [초4-01] = 초401).
+     ========================================================= */
+  function normPaperId(v) {
+    return String(v == null ? "" : v).toLowerCase()
+      .replace(/[\s\[\]\(\)\{\}<>\u300c\u300d\u300e\u300f·:：,，.。\-_~\/\\|]/g, "");
+  }
+  function paperUnitIndex() {
+    const out = {};
+    const units = (KEYS.doc && KEYS.doc.units) || {};
+    Object.keys(units).forEach(id => {
+      const u = units[id] || {};
+      [u.code, u.tag].forEach(v => { const n = normPaperId(v); if (n) out[n] = id; });
+    });
+    return out;
+  }
+  function paperTitleIndex() {
+    const out = {};
+    const units = (KEYS.doc && KEYS.doc.units) || {};
+    Object.keys(units).forEach(id => {
+      const n = normPaperId((units[id] || {}).title);
+      if (n && n.length >= 3) out[n] = id;
+    });
+    return out;
+  }
+  /* 사진에 인쇄된 단계 글자 → 단계 id (응용/심화/활용 → app, 계산/연산 → calc, 개념/서술/백지 → concept) */
+  const PAPER_STAGE_WORDS = [
+    ["app", ["응용", "심화", "활용"]],
+    ["calc", ["계산", "연산"]],
+    ["concept", ["개념", "서술", "백지"]]
+  ];
+  function paperStageOf(v) {
+    const t = String(v == null ? "" : v);
+    if (!t) return "";
+    for (let i = 0; i < PAPER_STAGE_WORDS.length; i++) {
+      if (PAPER_STAGE_WORDS[i][1].some(w => t.indexOf(w) >= 0)) return PAPER_STAGE_WORDS[i][0];
+    }
+    return "";
+  }
+  function paperReadLabel(p) {
+    const b = [];
+    if (p && p.code) b.push(String(p.code));
+    if (p && p.title && normPaperId(p.title) !== normPaperId(p.code)) b.push(String(p.title));
+    if (p && p.stage) b.push(String(p.stage));
+    return b.length ? b.join(" · ") : "(읽지 못함)";
+  }
+  function paperWantLabel(x) {
+    return [x && (x.tag || x.code), x && x.title, x && x.stageLabel].filter(Boolean).join(" · ");
+  }
+  function paperMismatchOf(raw, plan, e) {
+    const r = raw || {};
+    const off = plan ? plan.key : (e ? keyOf(e.unit) : null);
+    const stage = plan ? plan.stage : ((e && e.stage) || "");
+    const unitName = (e && UNIT[e.unit] && UNIT[e.unit].name) || "";
+    const info = {
+      wrong: false, why: "",
+      paper: {
+        code: String(r.paper_code || "").trim(),
+        title: String(r.paper_title || "").trim(),
+        stage: String(r.paper_stage || "").trim()
+      },
+      expect: {
+        code: off ? String(off.code || "") : "",
+        tag: off ? String(off.tag || "") : "",
+        title: off ? String(off.title || "") : unitName,
+        stage: stage,
+        stageLabel: (STAGE_DEF[stage] || {}).short || ""
+      }
+    };
+    /* 1) 모델이 직접 다른 시험지라고 했다 */
+    const flag = r.paper_mismatch === true || r.paper_mismatch === 1 || String(r.paper_mismatch).toLowerCase() === "true";
+    if (flag) { info.wrong = true; info.why = "model"; return info; }
+    /* 2) 같은 단원이라도 다른 단계의 시험지면 다른 시험지 */
+    const ps = paperStageOf(info.paper.stage);
+    if (plan && ps && stage && ps !== stage) { info.wrong = true; info.why = "stage"; return info; }
+    /* 3) 단원 코드 비교 — 사진이 다른 단원 코드면 모델 점수를 믿지 않는다 */
+    if (off && e) {
+      const npc = normPaperId(info.paper.code);
+      const own = [normPaperId(off.code), normPaperId(off.tag)].filter(Boolean);
+      if (npc && own.some(o => npc === o || (npc.length >= 5 && o.length >= 4 && (npc.indexOf(o) === 0 || o.indexOf(npc) === 0)))) return info;
+      const byId = npc ? paperUnitIndex()[npc] : "";
+      if (byId && byId !== e.unit) { info.wrong = true; info.why = "code"; return info; }
+      if (npc && npc.length >= 4 && /^(e34|e56|m1|m2|m3|초[1-6]|중[1-3])/.test(npc)) { info.wrong = true; info.why = "code"; return info; }
+      const npt = normPaperId(info.paper.title);
+      const byTitle = npt ? paperTitleIndex()[npt] : "";
+      if (byTitle && byTitle !== e.unit) { info.wrong = true; info.why = "title"; return info; }
+    }
+    return info;
+  }
+
   function normalizeResult(raw, e, src, model) {
     const plan = keyPlan(e);
     /* 공식 정답표의 문항 배점표 — 모델이 매긴 max를 믿지 않고 학원 배점으로 고정한다 */
@@ -4901,7 +5008,7 @@ create policy gns_state_rw on public.gns_state
       score = total > 0 ? Math.round((sum / total) * 100) : Math.round(sum);
     }
     score = Math.max(0, Math.min(100, Math.round(score)));
-    return {
+    const out = {
       score: score,
       passed: score >= PASS,
       confidence: raw.confidence != null ? Number(raw.confidence) : null,
@@ -4926,6 +5033,24 @@ create policy gns_state_rw on public.gns_state
       model: model || "",
       at: Date.now()
     };
+    /* ── 다른 단원 시험지면 점수를 통째로 무효화 — 모델이 100점·통과를 줬어도 0점·불합격 ── */
+    const mism = paperMismatchOf(raw, plan, e);
+    out.wrongPaper = !!mism.wrong;
+    out.wrongInfo = mism;
+    if (mism.wrong) {
+      out.score = 0;
+      out.passed = false;
+      out.correct_count = 0;
+      if (plan) out.total_items = planCount(plan);
+      out.items = [];
+      if (out.official) out.official.earned = null;
+      const head = "⚠️ 다른 시험지입니다. 사진은 " + paperReadLabel(mism.paper) + "인데 현재 선택은 " + paperWantLabel(mism.expect) + "입니다.";
+      const modelSum = String(raw.summary || "");
+      out.summary = (mism.why === "model" && /다른|시험지/.test(modelSum))
+        ? modelSum
+        : head + " 단원·단계를 맞춘 뒤 다시 찍어 주세요.";
+    }
+    return out;
   }
 
   /* 키 없이 흐름을 시험하는 샘플 채점 */
@@ -5057,11 +5182,20 @@ create policy gns_state_rw on public.gns_state
       e.timeMs = e.timeMs || null;
       renderStation2();
     }
-    toast(res.src === "ai"
+    toast(res.wrongPaper
+      ? "🚨 다른 단원 시험지로 판정 — 0점 처리하고 확정을 막았습니다. 단원·단계를 확인해 주세요"
+      : res.src === "ai"
       ? "AI 채점 완료 · " + res.score + "점" + (res.score >= passMark(e) ? " · 통과" : " · 재시험") + " · 원장님 확인만 남았어요"
       : "샘플 채점 · " + res.score + "점 · 샘플은 확정할 수 없어요 (AI 키를 넣거나 수동 점수로 기록하세요)");
     const card = $("#res" + k);
-    if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (card) {
+      /* 상단 바가 sticky 라서 카드 맨 위(다른 단원 경고 배너·점수)가 가려지지 않게 그 높이만큼 빼고 내린다 */
+      const bar = document.querySelector(".topbar");
+      const off = (bar ? bar.getBoundingClientRect().height : 0) + 14;
+      const y = card.getBoundingClientRect().top + (window.pageYOffset || document.documentElement.scrollTop || 0) - off;
+      try { window.scrollTo({ top: Math.max(0, y), behavior: "smooth" }); }
+      catch (err) { window.scrollTo(0, Math.max(0, y)); }
+    }
   }
 
   STATIONS.forEach(k => {
@@ -5082,6 +5216,18 @@ create policy gns_state_rw on public.gns_state
     host.parentNode.insertBefore(el, host.nextSibling);
     return el;
   }
+  function ensureWrongBox(k) {
+    let el = $("#wrongBox" + k);
+    if (el) return el;
+    const box = $("#res" + k);
+    if (!box) return null;
+    el = document.createElement("div");
+    el.id = "wrongBox" + k;
+    el.className = "wrong-paper";
+    el.hidden = true;
+    box.insertBefore(el, box.firstChild);
+    return el;
+  }
   function renderResult(k) {
     const e = entry(k);
     const res = e.result;
@@ -5090,6 +5236,17 @@ create policy gns_state_rw on public.gns_state
       const msg = (!res && e.lastError) ? e.lastError : "";
       ep.hidden = !msg;
       ep.textContent = msg ? "⚠ AI 채점 실패 — 다시 시도하거나 원장님 PIN으로 아래 수동 점수를 입력하세요 · " + msg.slice(0, 120) : "";
+    }
+    /* 🚨 다른 단원 시험지 — 결과 카드 맨 위에 빨간 경고 배너 */
+    const wb = ensureWrongBox(k);
+    if (wb) {
+      const wi = (res && res.wrongPaper) ? (res.wrongInfo || {}) : null;
+      wb.hidden = !wi;
+      if (wi) {
+        wb.innerHTML = "<b>🚨 다른 단원 시험지입니다!</b><span>사진은 <b>" + esc(paperReadLabel(wi.paper || {})) +
+          "</b>인데 선택은 <b>" + esc(paperWantLabel(wi.expect || {})) +
+          "</b>. AI 점수를 0점으로 막았습니다 — 단원·단계를 맞추고 다시 찍어 주세요.</span>";
+      }
     }
     const empty = $("#empty" + k), box = $("#res" + k);
     if (!empty || !box) return;
@@ -5109,7 +5266,10 @@ create policy gns_state_rw on public.gns_state
     if (sc) sc.innerHTML = score + "<small>점</small>";
     const pb = $("#pass" + k);
     if (pb) {
-      if (res.official && res.official.partial) {
+      if (res.wrongPaper) {
+        pb.textContent = "🚨 다른 시험지 · 확정 차단";
+        pb.style.background = "#B3261E";
+      } else if (res.official && res.official.partial) {
         pb.textContent = "부분 채점 · 남은 쪽 사진 필요";
         pb.style.background = "var(--clay)";
       } else {
@@ -5136,7 +5296,7 @@ create policy gns_state_rw on public.gns_state
       sum.innerHTML = esc(res.summary || "") +
         (cc != null ? ' <b>(' + cc + " / " + (res.total_items || "?") + "문항)</b>" : "") +
         (warn.length ? '<br>' + warn.join(" ") : "") +
-        benchLineOf(score, e.unit, e.stage) + keyLineOf(res);
+        (res.wrongPaper ? "" : benchLineOf(score, e.unit, e.stage) + keyLineOf(res));
     }
     const itemsEl = $("#items" + k);
     if (itemsEl) {
@@ -5159,10 +5319,13 @@ create policy gns_state_rw on public.gns_state
     if (row) row.hidden = conf;
     const cb = $("#confirm" + k);
     if (cb) {
-      /* 샘플 채점은 확정 금지 — AI 실패·키 없음 상태로 진도에 가짜 점수가 들어가지 않게 */
+      /* 샘플 채점·다른 단원 시험지는 확정 금지 — 가짜·오판 점수가 진도에 들어가지 않게 */
       const fake = (res.src === "sample") || (e.src === "sample");
-      cb.disabled = fake;
-      cb.textContent = fake
+      const wrong = !!res.wrongPaper;
+      cb.disabled = fake || wrong;
+      cb.textContent = wrong
+        ? "🚨 다른 단원 시험지 — 확정할 수 없습니다"
+        : fake
         ? "🔒 샘플 점수는 확정할 수 없습니다"
         : ((res.official && res.official.partial) ? "원장님 최종 확정 (1쪽만 · PIN)" : "원장님 최종 확정 · 하늘 도시 반영");
     }
@@ -5188,13 +5351,15 @@ create policy gns_state_rw on public.gns_state
     }
     const adj = $("#adjust" + k);
     if (adj) {
-      adj.hidden = false;
+      adj.hidden = !!res.wrongPaper;
       const inp = $("#adjInput" + k);
       if (inp && document.activeElement !== inp) inp.value = score;
     }
     const note = $("#note" + k);
     if (note) {
-      note.innerHTML = e.src === "ai"
+      note.innerHTML = res.wrongPaper
+        ? "🚨 사진의 시험지가 선택한 단원·단계와 달라 채점을 중단했습니다 · 0점으로 막았으니 단원을 맞추고 다시 찍어 주세요."
+        : e.src === "ai"
         ? (res.official
           ? "📗 공식 정답표(" + esc(res.official.tag) + " " + esc(res.official.title) + " · " + esc(res.official.stageLabel) + (res.official.pages > 1 ? " " + res.official.side + "쪽/" + res.official.pages + "쪽" : "") + ")와 1:1 대조해 채점했습니다 · 결과가 이상하면 점수를 직접 조정할 수 있습니다."
           : "Gemini Vision이 이 사진을 읽어 채점했습니다 · 결과가 이상하면 점수를 직접 조정할 수 있습니다.")
@@ -5212,6 +5377,7 @@ create policy gns_state_rw on public.gns_state
     let v = Number(inp.value);
     if (!isFinite(v)) { toast("0~100 사이 숫자를 넣어 주세요"); return; }
     if (!e.result) return;
+    if (e.result.wrongPaper) { toast("🚨 다른 단원 시험지라 AI 점수를 고칠 수 없습니다 — 단원을 맞춰 다시 채점하거나 원장님 수동 점수로 기록해 주세요"); return; }
     needAdmin("점수를 직접 고치는 건 원장님만 할 수 있습니다. PIN을 넣어 주세요.", () => commitAdjust(k, Math.max(0, Math.min(100, Math.round(v)))));
   }
   function commitAdjust(k, v) {
@@ -5272,6 +5438,11 @@ create policy gns_state_rw on public.gns_state
       return;
     }
     if (!e.result && !(k === 2 && e.score != null)) { toast("먼저 채점을 실행하거나 원장님 PIN으로 수동 점수를 기록해 주세요"); return; }
+    /* 🚨 다른 단원 시험지 — AI 점수는 확정 자체를 막는다 (원장님이 직접 넣는 수동 점수는 별도) */
+    if (e.result && e.result.wrongPaper) {
+      toast("🚨 다른 단원 시험지입니다 — 단원·단계를 먼저 맞추고 다시 채점해 주세요. AI 점수는 확정할 수 없습니다");
+      return;
+    }
     /* 샘플(가짜) 점수는 절대 확정하지 않는다 */
     if (e.result && (e.result.src === "sample" || e.src === "sample")) {
       toast("🔒 샘플 점수는 확정할 수 없습니다 — AI로 다시 채점하거나 원장님 PIN으로 수동 점수를 기록해 주세요");
@@ -6748,6 +6919,9 @@ create policy gns_state_rw on public.gns_state
     keyOf: unitId => keyOf(unitId),
     keyScope: k => { const p = keyPlan(entry(k)); return p ? { code: p.key.code, pages: p.pages.map(x => x.slot), items: planCount(p), max: planMax(p), parts: p.pages.map(x => x.slot + ":" + (x.page.parts || []).map(y => (y.id || "-") + y.items.length).join("+")) } : null; },
     keyPrompt: k => { const e = entry(k); const p = keyPlan(e); return p ? buildKeyPrompt(e, p) : ""; },
+    /* 검증용 — 모델 응답을 그대로 넣어 다른 단원 시험지 차단이 걸리는지 확인한다 */
+    paperCheck: (raw, k) => paperMismatchOf(raw || {}, keyPlan(entry(k)), entry(k)),
+    normalize: (raw, k) => normalizeResult(raw || {}, entry(k), "ai", "test"),
     bench: (score, unitId, stage) => benchOf(score, unitId, stage),
     benchLine: (score, unitId, stage) => benchLineOf(score, unitId, stage),
     entry: k => { const e = entry(k); return { unit: e.unit, stage: e.stage, photo: !!e.photo, photo2: !!e.photo2, thumb: !!e.thumb, score: e.score, timeMs: e.timeMs, confirmed: e.confirmed, src: e.src, result: e.result }; },

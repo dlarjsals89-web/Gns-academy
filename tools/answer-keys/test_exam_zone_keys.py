@@ -82,6 +82,11 @@ def main():
         "/* =========================================================\n     9.6 1,000명 기준 상위%",
     )
     normalize = slice_function(html, "function normalizeResult(raw, e, src, model) {")
+    paper_block = slice_between(
+        html,
+        "  /* =========================================================\n     ✦ 다른 단원 시험지 차단",
+        "  function normalizeResult(raw, e, src, model) {",
+    )
     bench_block = slice_between(
         html,
         "const BENCHMARK_1000 = {",
@@ -99,7 +104,7 @@ def main():
         "var LS = {};\n"
         "var localStorage = {getItem: k => (k in LS ? LS[k] : null), setItem: (k, v) => { LS[k] = String(v); }, removeItem: k => { delete LS[k]; }};\n"
         "function setRecs(recs) { LS[MAP_EXAM_KEY] = JSON.stringify({version: 1, records: recs}); }\n"
-        "let OUT = [];\n" + keys_block + "\n" + normalize + "\n" + bench_block + "\n"
+        "let OUT = [];\n" + keys_block + "\n" + paper_block + "\n" + normalize + "\n" + bench_block + "\n"
         "function scopeOf(unit, stage, p1, p2) {\n"
         "  const e = {unit: unit, stage: stage, photo: p1 ? 'x' : null, photo2: p2 ? 'x' : null};\n"
         "  const plan = keyPlan(e);\n"
@@ -278,6 +283,82 @@ def main():
         if not half["full"]:
             fail("%s %s 두 쪽을 다 찍었는데 부분 채점으로 표시됨" % (code, sid))
     print("normalizeResult — 만점 100 · 전부 오답 0 · 절반 정답 반올림 확인 완료")
+
+    # ---- 4-b. 다른 단원 시험지 차단 (클라이언트 이중 잠금) ---------------------------
+    ctx.eval(
+        "function normalizeRaw(raw, unit, stage) {\n"
+        "  const e = {unit: unit, stage: stage, photo: 'x', photo2: 'x', at: 1};\n"
+        "  return normalizeResult(raw, e, 'ai', 'test');\n"
+        "}\n"
+        "function allOk(unit, stage) {\n"
+        "  const e = {unit: unit, stage: stage, photo: 'x', photo2: 'x'};\n"
+        "  const plan = keyPlan(e);\n"
+        "  return planItems(plan).map(o => ({no: o.no, page: o.page, part: o.part, ok: true, points: o.pts, max: o.pts, prompt: 'p'}));\n"
+        "}\n"
+    )
+
+    def run_raw(unit, stage, raw):
+        return json.loads(ctx.eval("JSON.stringify(normalizeRaw(%s,%s,%s))"
+                                   % (json.dumps(raw), json.dumps(unit), json.dumps(stage))))
+
+    base_items = json.loads(ctx.eval("JSON.stringify(allOk('e34-num','concept'))"))
+    if len(base_items) < 10:
+        fail("차단 검사 준비 실패 — 초4-01 개념 문항 %d개" % len(base_items))
+
+    # ① 모델이 스스로 다른 시험지라 하고 100점을 준 경우
+    worst = run_raw("e34-num", "concept", {"score": 100, "passed": True, "paper_mismatch": True,
+                                           "paper_code": "중2-05", "paper_title": "이차함수",
+                                           "items": base_items, "correct_count": len(base_items)})
+    if not worst.get("wrongPaper") or worst["score"] != 0 or worst["passed"] or worst["items"]:
+        fail("다른 단원(플래그) 차단 실패: %s" % {k: worst.get(k) for k in ("score", "passed", "wrongPaper", "items")})
+    if "다른 시험지" not in worst.get("summary", ""):
+        fail("다른 단원 요약 문구 없음: %s" % worst.get("summary"))
+
+    # ② 모델이 paper_mismatch=false 라고 거짓말하고 다른 단원 코드를 준 경우 — 코드로 잡아낸다
+    lie = run_raw("e34-num", "app", {"score": 100, "passed": True, "paper_mismatch": False,
+                                      "paper_code": "m2-sys", "paper_title": "연립일차방정식",
+                                      "items": json.loads(ctx.eval("JSON.stringify(allOk('e34-num','app'))"))})
+    if not lie.get("wrongPaper") or lie["score"] != 0 or lie["passed"]:
+        fail("다른 단원(코드 불일치) 차단 실패: %s" % {k: lie.get(k) for k in ("score", "passed", "wrongPaper")})
+    if lie.get("wrongInfo", {}).get("why") != "code":
+        fail("코드 불일치 사유가 code 가 아님: %s" % lie.get("wrongInfo", {}).get("why"))
+
+    # ③ 같은 단원의 다른 단계 시험지
+    other_stage = run_raw("e34-num", "concept", {"score": 100, "paper_mismatch": False,
+                                                  "paper_code": "e34-num", "paper_stage": "계산력",
+                                                  "items": base_items})
+    if not other_stage.get("wrongPaper") or other_stage["score"] != 0:
+        fail("다른 단계 차단 실패: %s" % {k: other_stage.get(k) for k in ("score", "passed", "wrongPaper")})
+
+    # ④ 정상 — 인쇄 코드(e34-num) 일치
+    good = run_raw("e34-num", "concept", {"score": 100, "passed": True, "paper_mismatch": False,
+                                           "paper_code": "e34-num", "paper_stage": "개념",
+                                           "items": base_items, "correct_count": len(base_items)})
+    if good.get("wrongPaper") or good["score"] != 100 or not good["passed"] or len(good["items"]) != len(base_items):
+        fail("정상 시험지가 차단됨(코드): %s" % {k: good.get(k) for k in ("score", "passed", "wrongPaper", "items")})
+
+    # ⑤ 정상 — 태그(초4-01)·대괄호·공백·소문자 표기 흔들림
+    for code in ("[초4-01]", "초4-01", " e34-num ", "E34-NUM", "e34-num-01", "초4-01 네 자리 수"):
+        r = run_raw("e34-num", "concept", {"score": 100, "paper_code": code, "items": base_items})
+        if r.get("wrongPaper"):
+            fail("정상 표기 '%s'가 다른 시험지로 오대됨" % code)
+
+    # ⑥ 코드를 못 읽었어도 단원 코드 모양이 아니면 통과 (정상 채점 흐름을 막지 않는다)
+    nocode = run_raw("e34-num", "concept", {"score": 100, "paper_code": "", "items": base_items})
+    if nocode.get("wrongPaper") or nocode["score"] != 100:
+        fail("코드 미인식 정상 시험지가 차단됨")
+    junk = run_raw("e34-num", "concept", {"score": 100, "paper_code": "NO.04", "items": base_items})
+    if junk.get("wrongPaper"):
+        fail("코드 아닌 값(NO.04)을 다른 시험지로 오대됨")
+
+    # ⑦ 정답표가 없는 단원 — 모델 플래그만으로 0점
+    nokey = run_raw("h1-poly", "concept", {"score": 100, "passed": True, "paper_mismatch": True, "items": []})
+    if not nokey.get("wrongPaper") or nokey["score"] != 0:
+        fail("정답표 없는 단원 플래그 차단 실패")
+    nokey_ok = run_raw("h1-poly", "concept", {"score": 90, "paper_mismatch": False, "items": []})
+    if nokey_ok.get("wrongPaper") or nokey_ok["score"] != 90:
+        fail("정답표 없는 단원 정상 채점이 차단됨")
+    print("다른 단원 시험지 차단 — 플래그·코드·단계·정상 6종 확인 완료")
 
     # ---- 5. 1,000명 기준 상위 % (BENCHMARK_1000 + 같은 단원·단계 실제 기록) -----------
     counts = json.loads(ctx.eval("JSON.stringify(BENCHMARK_1000.counts)"))
