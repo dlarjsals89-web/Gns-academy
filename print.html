@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>GNS 시험지 인쇄 · 원장님 태블릿</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--t:#1a9ea0;--t2:#127e7f;--t3:#15595a;--bg:#f2f9f9;--bd:#cfe3e3}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:"Noto Sans KR","Noto Sans CJK KR",system-ui,sans-serif;color:#1d2b2b;background:var(--bg)}
+/* ---------------- 화면(태블릿) ---------------- */
+#app{max-width:1100px;margin:0 auto;padding:14px 16px 40px}
+.top{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.top img{height:40px;border-radius:6px}
+.top h1{font-size:22px;margin:0;color:var(--t3);flex:1}
+.top a,.top button.lnk{font:inherit;font-size:14px;color:var(--t2);background:#fff;border:1.5px solid var(--bd);border-radius:10px;padding:8px 12px;text-decoration:none;cursor:pointer}
+.card{background:#fff;border:1px solid var(--bd);border-radius:16px;padding:16px;margin-bottom:14px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+input[type=password]{font:inherit;font-size:18px;padding:12px 14px;border:2px solid var(--bd);border-radius:12px;min-width:220px}
+.b{font:inherit;font-weight:800;font-size:18px;border:0;border-radius:12px;padding:12px 20px;background:var(--t);color:#fff;cursor:pointer}
+.b.ghost{background:#fff;color:var(--t2);border:2px solid var(--t)}
+.mut{color:#5d7676;font-size:14px}
+.tabs{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.tabs button{font:inherit;font-size:19px;font-weight:900;padding:12px 22px;border-radius:14px;border:2px solid var(--bd);background:#fff;color:var(--t3);cursor:pointer}
+.tabs button.on{background:var(--t);border-color:var(--t);color:#fff}
+.units{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.unit{font:inherit;text-align:left;background:#fff;border:2px solid var(--bd);border-radius:14px;padding:14px;cursor:pointer;min-height:74px}
+.unit b{display:block;color:var(--t2);font-size:13px}
+.unit span{display:block;font-size:18px;font-weight:800;color:var(--t3);margin-top:2px}
+.unit.on{border-color:var(--t);box-shadow:0 0 0 3px #1a9ea033}
+.stages{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 12px}
+.stages button{font:inherit;font-size:18px;font-weight:900;padding:12px 18px;border-radius:12px;border:2px solid var(--bd);background:#fff;cursor:pointer;color:var(--t3)}
+.stages button.on{background:var(--t3);border-color:var(--t3);color:#fff}
+.vers{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:10px}
+.ver{font:inherit;font-size:24px;font-weight:900;padding:18px 0;border-radius:14px;border:2px solid var(--t);background:#fff;color:var(--t2);cursor:pointer;position:relative}
+.ver small{display:block;font-size:11px;font-weight:700;color:#7a9393;margin-top:2px}
+.ver.used{border-color:#e1c79a;background:#fff9ee;color:#a5742a}
+.ver:active{transform:scale(.97)}
+.ver.busy{opacity:.5}
+.opt{display:flex;gap:16px;flex-wrap:wrap;margin:4px 0 12px;font-size:15px}
+.opt label{display:flex;gap:6px;align-items:center}
+.opt input{width:22px;height:22px}
+#msg{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#15595a;color:#fff;padding:12px 18px;border-radius:12px;font-size:16px;display:none;z-index:50;max-width:90vw}
+#gate{position:fixed;inset:0;background:linear-gradient(160deg,#e9f7f6,#fff);display:none;place-items:center;z-index:40;text-align:center;padding:20px}
+#gate.on{display:grid}
+#sheet{display:none}
+/* ---------------- 인쇄(시험지) — 생성기와 같은 A4 디자인 ---------------- */
+@page{size:A4;margin:0}
+@media print{
+  html,body{background:#fff}
+  #app,#gate,#msg{display:none!important}
+  #sheet{display:block}
+}
+#sheet{font-family:"Noto Sans KR","Noto Sans CJK KR",sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#sheet .page{width:210mm;height:297mm;padding:10mm 12mm 11mm;position:relative;overflow:hidden;page-break-after:always;break-after:page;background:#fff}
+#sheet .page:last-child{page-break-after:auto;break-after:auto}
+#sheet .wave{position:absolute;inset:0;pointer-events:none;z-index:0;width:100%;height:100%}
+#sheet .in{position:relative;z-index:1;height:100%;display:flex;flex-direction:column}
+#sheet .hd{display:flex;align-items:center;gap:4mm;border-bottom:.9mm solid #1a9ea0;padding-bottom:2.4mm}
+#sheet .hd img{height:12.5mm}
+#sheet .hd .tt{flex:1;min-width:0}
+#sheet .hd .tt b{display:block;font-size:17pt;line-height:1.15;color:#15595a;letter-spacing:-.02em}
+#sheet .hd .tt span{font-size:9pt;color:#4c6b6b}
+#sheet .vr{display:flex;align-items:center;gap:2.4mm}
+#sheet .vb{border:.6mm solid #1a9ea0;border-radius:2.4mm;text-align:center;padding:1.2mm 2.6mm;min-width:23mm}
+#sheet .vb small{display:block;font-size:7.5pt;color:#1a9ea0;font-weight:700}
+#sheet .vb b{display:block;font-size:19pt;line-height:1;color:#15595a}
+#sheet .vb i{display:block;font-style:normal;font-size:7pt;color:#4c6b6b;margin-top:.6mm;font-family:monospace}
+#sheet .qr{width:19mm;height:19mm}
+#sheet .info{display:flex;gap:3mm;margin:2.6mm 0 1.6mm;font-size:9.5pt;align-items:center}
+#sheet .info .f{flex:1;display:flex;align-items:center;gap:1.6mm;border:.35mm solid #9fc9c9;border-radius:1.6mm;padding:1.2mm 2.4mm;min-height:9mm}
+#sheet .info .f em{font-style:normal;color:#1a9ea0;font-weight:700;white-space:nowrap}
+#sheet .info .time{flex:0 0 auto;background:#1a9ea0;color:#fff;border-color:#1a9ea0;font-weight:700}
+#sheet .rule{font-size:8.6pt;color:#15595a;background:#e9f6f6;border-radius:1.6mm;padding:1.4mm 2.6mm;margin-bottom:2.4mm}
+#sheet .sec{font-size:10.5pt;font-weight:700;color:#fff;background:#1a9ea0;display:inline-block;padding:.8mm 3mm;border-radius:1.4mm;margin:1mm 0 2mm}
+#sheet .sec span{font-weight:400;opacity:.9;margin-left:1.6mm;font-size:8.8pt}
+#sheet .body{flex:1;min-height:0}
+#sheet .ft{display:flex;justify-content:space-between;align-items:center;border-top:.5mm solid #1a9ea0;padding-top:1.6mm;font-size:7.8pt;color:#4c6b6b}
+#sheet .ft b{color:#1a9ea0}
+#sheet .ft .side{font-family:monospace;font-size:9pt;color:#15595a;font-weight:700}
+#sheet .rd{position:relative;display:inline-block}#sheet .rd::after{content:"";position:absolute;left:50%;top:.04em;width:.2em;height:.2em;border-radius:50%;background:currentColor;transform:translateX(-50%)}
+#sheet .fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;line-height:1.05;margin:0 .4mm;font-size:.92em}
+#sheet .fr span:first-child{border-bottom:.28mm solid currentColor;padding:0 .6mm}
+#sheet .sq span{border-top:.28mm solid currentColor;padding:0 .4mm}
+#sheet sup{font-size:.7em;line-height:0}
+#sheet .bl{display:flex;gap:2mm;align-items:center;min-height:13.6mm;font-size:11pt;line-height:1.55;border-bottom:.25mm dashed #cfe3e3;padding:.8mm 0}
+#sheet .bl .n{flex:0 0 7mm;font-weight:700;color:#1a9ea0;font-size:11.5pt}
+#sheet .bl .q{flex:1}
+#sheet .box{display:inline-block;vertical-align:middle;min-width:30mm;height:11mm;border:.55mm solid #127e7f;border-radius:1.6mm;position:relative;margin:0 1mm;background:#fff}
+#sheet .box::before{content:attr(data-n);position:absolute;left:.8mm;top:.1mm;font-size:6.5pt;color:#1a9ea0;font-weight:700}
+#sheet .box.w{min-width:44mm}
+#sheet .es{margin-bottom:3mm}
+#sheet .es .q{font-size:11pt;line-height:1.6;margin-bottom:1.6mm}
+#sheet .es .q b{color:#1a9ea0;margin-right:1.6mm}
+#sheet .es .q em{font-style:normal;font-size:8.6pt;color:#4c6b6b;margin-left:1.6mm}
+#sheet .lines{border:.55mm solid #127e7f;border-radius:1.6mm;background:repeating-linear-gradient(#fff 0 8.6mm,#d5e8e8 8.6mm 8.85mm)}
+#sheet .ag{display:grid;grid-template-columns:1fr 1fr;column-gap:6mm}
+#sheet .ar{display:flex;align-items:center;gap:1.6mm;height:17.4mm;border-bottom:.25mm dashed #cfe3e3;font-size:11.5pt}
+#sheet .ar .n{flex:0 0 7.5mm;font-weight:700;color:#1a9ea0}
+#sheet .ar .e{flex:1;white-space:nowrap;letter-spacing:.01em}
+#sheet .ar .box{min-width:29mm;height:12mm}
+#sheet .apw{display:flex;flex-direction:column;height:calc(100% - 9mm)}
+#sheet .ap{display:flex;gap:3mm;border-bottom:.3mm solid #cfe3e3;padding:2mm 0;flex:1}
+#sheet .ap .main{flex:1;min-width:0}
+#sheet .ap .q{font-size:10.6pt;line-height:1.62}
+#sheet .ap .q b.no{color:#1a9ea0;margin-right:1.4mm;font-size:12pt}
+#sheet .ap .tag{font-size:7.4pt;color:#fff;background:#6aa9aa;border-radius:1mm;padding:.2mm 1.4mm;margin-right:1.4mm;vertical-align:middle}
+#sheet .ap .tag.mo{background:#c27a2c}
+#sheet .ch{display:flex;flex-wrap:wrap;gap:1mm 6mm;margin:1.4mm 0 0;font-size:10.4pt}
+#sheet .ch span{white-space:nowrap}
+#sheet .ap .ans{flex:0 0 31mm;display:flex;flex-direction:column;align-items:center;gap:1mm}
+#sheet .ap .ans small{font-size:7.6pt;color:#1a9ea0;font-weight:700}
+#sheet .ap .ans .box{min-width:29mm;height:15mm;margin:0}
+#sheet .ap .work{font-size:7.4pt;color:#9bb;margin-top:1.4mm}
+#sheet .fig{margin:1.6mm 0;text-align:center}
+#sheet .fig svg{max-height:38mm}
+</style>
+</head>
+<body>
+<div id="gate" role="dialog" aria-modal="true" aria-labelledby="gT"><div style="max-width:420px">
+ <div style="font-size:54px">🖨️</div>
+ <h2 id="gT" style="color:#15595a">시험지 인쇄 · 원장님 전용</h2>
+ <p class="mut">원장님 PIN을 넣어야 열립니다.</p>
+ <button class="b" id="gBtn" type="button">원장님 PIN으로 열기</button>
+ <p style="margin-top:14px"><a href="world.html" style="color:#127e7f">진도표로 돌아가기</a></p>
+</div></div>
+
+<div id="app">
+ <div class="top"><img src="assets/gns-logo.jpg" alt="GNS 영어수학"><h1>시험지 인쇄</h1>
+  <a href="exam-zone.html">시험장</a><a href="report.html" data-admin-link="1">📊 성적표</a><button class="lnk" id="forget" type="button" hidden>코드 지우기</button></div>
+
+ <div class="card" id="login">
+  <div class="row">
+   <input type="password" id="code" placeholder="원장님 코드 (GNS_STAFF_CODE)" autocomplete="off">
+   <button class="b" id="go" type="button">시험지 목록 열기</button>
+  </div>
+  <div class="opt"><label><input type="checkbox" id="remember" checked> 이 태블릿에서 코드 기억하기</label></div>
+  <p class="mut" id="cfgWarn" style="margin:0"></p>
+ </div>
+
+ <div id="main" hidden>
+  <div class="tabs" id="grades"></div>
+  <div class="card"><div class="units" id="units"></div></div>
+  <div class="card" id="pick" hidden>
+   <div class="row" style="justify-content:space-between"><b id="pickT" style="font-size:20px;color:#15595a"></b></div>
+   <div class="stages" id="stages"></div>
+   <div class="opt">
+    <label><input type="checkbox" id="optStu"> 학생별로 이미 친 회차 표시</label>
+    <select id="stu" hidden style="font:inherit;font-size:16px;padding:6px 10px;border-radius:10px;border:2px solid var(--bd)"></select>
+   </div>
+   <div class="vers" id="vers"></div>
+   <p class="mut" style="margin:12px 0 0">회차를 누르면 바로 인쇄 창이 열려요. 프린터에서 <b>양면 인쇄(긴 쪽 넘김)</b>와 <b>배율 100%(실제 크기)</b>를 골라 주세요.</p>
+  </div>
+ </div>
+</div>
+
+<div id="sheet" aria-hidden="true"></div>
+<div id="msg" role="status"></div>
+
+<script src="gns-wallet.js?v=6"></script>
+<script src="gns-qr.js"></script>
+<script>
+(function () {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const L = window.GNS_LOCK || null;
+  const CODE_KEY = "gns-print-staff-v1";
+  const STAGE = { concept: "① 개념", calc: "② 연산", app: "③ 학교·모의고사" };
+  const STAGE_NO = { concept: "01", calc: "02", app: "03" };
+  let LIST = [], grade = "", unit = "", stage = "concept";
+  let staff = "";
+  try { staff = localStorage.getItem(CODE_KEY) || ""; } catch (e) { }
+
+  function msg(t, ms) { const m = $("msg"); m.textContent = t; m.style.display = "block"; clearTimeout(msg.t); msg.t = setTimeout(() => m.style.display = "none", ms || 2600); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+  /* ---------- 원장님 잠금 ---------- */
+  function gate(on) { $("gate").classList.toggle("on", on); }
+  $("gBtn").onclick = () => { if (!L) { gate(false); return; } L.require({ sub: "시험지 인쇄는 원장님만 할 수 있어요." }, () => gate(false)); };
+  document.addEventListener("gns:admin-change", e => { if (!(e.detail && e.detail.admin)) gate(true); });
+  ["click", "keydown", "pointerdown"].forEach(ev => document.addEventListener(ev, () => { if (L && L.touch) try { L.touch(); } catch (x) { } }, { passive: true }));
+  gate(!!L && !L.isAdmin());
+  document.addEventListener("click", ev => {
+    const a = ev.target.closest && ev.target.closest("a[data-admin-link]");
+    if (!a || !L || L.isAdmin()) return;
+    ev.preventDefault(); L.require({ sub: "성적표는 원장님만 열 수 있어요." }, () => location.href = a.href);
+  }, true);
+
+  /* ---------- 서버 ---------- */
+  function readLS(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
+  function cfg() {
+    const c = readLS("gns-cloud-v1") || {};
+    let u = String(c.url || "").trim().replace(/\/+$/, "").replace(/\/rest\/v1(\/.*)?$/i, "");
+    if (u && !/^https?:\/\//i.test(u)) u = "https://" + u;
+    return { url: u, key: String(c.key || "").trim() };
+  }
+  async function fn(body, ms) {
+    const c = cfg();
+    if (!c.url || !c.key) throw new Error("이 태블릿에 클라우드 연결 정보가 없어요 — 시험장 ⚙ 설정의 10초 세팅 코드로 먼저 연결해 주세요");
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms || 30000);
+    try {
+      const r = await fetch(c.url + "/functions/v1/gns-grade", { method: "POST", headers: { "Content-Type": "application/json", apikey: c.key, Authorization: "Bearer " + c.key }, body: JSON.stringify(Object.assign({ staff_code: staff }, body)), signal: ctl.signal });
+      let j = {}; try { j = await r.json(); } catch (e) { }
+      if (!r.ok) { const er = new Error((j && j.error) || ("HTTP " + r.status)); er.status = r.status; throw er; }
+      return j;
+    } finally { clearTimeout(t); }
+  }
+  if (!cfg().url) $("cfgWarn").textContent = "⚠ 이 태블릿에는 클라우드(Supabase) 연결 정보가 없어요. 시험장(exam-zone.html) ⚙ 원장님 설정 → 10초 세팅 코드로 먼저 연결해 주세요.";
+
+  async function openList() {
+    const v = $("code").value.trim() || staff;
+    if (!v) { msg("원장님 코드를 넣어 주세요"); return; }
+    staff = v;
+    $("go").disabled = true;
+    try {
+      const j = await fn({ action: "sheet-list" });
+      LIST = j.items || [];
+      if (!LIST.length) { msg("서버에 인쇄용 시험지가 아직 없어요 — 보관함 → '회차 시험지 올리기'에서 인쇄용.json을 올려 주세요", 5000); }
+      try { if ($("remember").checked) localStorage.setItem(CODE_KEY, staff); else localStorage.removeItem(CODE_KEY); } catch (e) { }
+      $("login").hidden = true; $("main").hidden = false; $("forget").hidden = !readStaff();
+      drawGrades();
+    } catch (e) {
+      msg("열지 못했어요 · " + e.message, 5000);
+      if (e.status === 401) { try { localStorage.removeItem(CODE_KEY); } catch (x) { } staff = ""; }
+    } finally { $("go").disabled = false; }
+  }
+  function readStaff() { try { return localStorage.getItem(CODE_KEY); } catch (e) { return null; } }
+  $("go").onclick = openList;
+  $("code").addEventListener("keydown", e => { if (e.key === "Enter") openList(); });
+  $("forget").onclick = () => { try { localStorage.removeItem(CODE_KEY); } catch (e) { } staff = ""; location.reload(); };
+
+  /* ---------- 고르기 화면 ---------- */
+  function units() {
+    const m = {};
+    LIST.forEach(x => { if (!m[x.unit]) m[x.unit] = { unit: x.unit, tag: x.tag || x.unit, title: x.title || "", grade: x.grade || "", stages: {} }; m[x.unit].stages[x.stage] = (m[x.unit].stages[x.stage] || 0) + 1; });
+    return Object.values(m).sort((a, b) => String(a.tag).localeCompare(String(b.tag), "ko", { numeric: true }));
+  }
+  function drawGrades() {
+    const gs = [...new Set(units().map(u => u.grade))].sort();
+    if (!grade || gs.indexOf(grade) < 0) grade = gs[0] || "";
+    $("grades").innerHTML = gs.map(g => '<button type="button" data-g="' + esc(g) + '" class="' + (g === grade ? "on" : "") + '">' + esc(g) + "</button>").join("");
+    drawUnits();
+  }
+  $("grades").onclick = e => { const b = e.target.closest("button[data-g]"); if (!b) return; grade = b.dataset.g; unit = ""; drawGrades(); };
+  function drawUnits() {
+    const us = units().filter(u => u.grade === grade);
+    $("units").innerHTML = us.map(u => '<button type="button" class="unit' + (u.unit === unit ? " on" : "") + '" data-u="' + esc(u.unit) + '"><b>' + esc(u.tag) + "</b><span>" + esc(u.title) + "</span></button>").join("") || '<p class="mut">이 학년에 올라온 시험지가 없어요.</p>';
+    drawPick();
+  }
+  $("units").onclick = e => { const b = e.target.closest("button[data-u]"); if (!b) return; unit = b.dataset.u; drawUnits(); $("pick").scrollIntoView({ behavior: "smooth", block: "start" }); };
+  function drawPick() {
+    const u = units().find(x => x.unit === unit);
+    $("pick").hidden = !u;
+    if (!u) return;
+    $("pickT").textContent = u.tag + " " + u.title;
+    const sts = ["concept", "calc", "app"].filter(s => u.stages[s]);
+    if (sts.indexOf(stage) < 0) stage = sts[0];
+    $("stages").innerHTML = sts.map(s => '<button type="button" data-s="' + s + '" class="' + (s === stage ? "on" : "") + '">' + STAGE[s] + "</button>").join("") +
+      (u.stages.calc ? "" : '<span class="mut" style="align-self:center">이 단원은 연산 시험이 없어요</span>');
+    drawVers();
+  }
+  $("stages").onclick = e => { const b = e.target.closest("button[data-s]"); if (!b) return; stage = b.dataset.s; drawPick(); };
+
+  /* 학생별 응시 회차 (시험장이 gns-students-v1 의 exVer 에 기록) */
+  function students() { const d = readLS("gns-students-v1"); return (d && Array.isArray(d.students)) ? d.students.filter(s => s && s.name) : []; }
+  $("optStu").onchange = () => {
+    const on = $("optStu").checked, sel = $("stu");
+    sel.hidden = !on;
+    if (on) sel.innerHTML = '<option value="">학생 고르기</option>' + students().map(s => '<option value="' + esc(s.id) + '">' + esc(s.name) + "</option>").join("");
+    drawVers();
+  };
+  $("stu").onchange = drawVers;
+  function usedMap() {
+    if (!$("optStu").checked || !$("stu").value) return {};
+    const s = students().find(x => String(x.id) === $("stu").value);
+    return (s && s.exVer) || {};
+  }
+  function drawVers() {
+    const vs = LIST.filter(x => x.unit === unit && x.stage === stage).map(x => x.version).sort((a, b) => a - b);
+    const used = usedMap();
+    $("vers").innerHTML = vs.map(v => {
+      const c = unit + "-" + STAGE_NO[stage] + "-v" + String(v).padStart(2, "0");
+      const u = used[c];
+      return '<button type="button" class="ver' + (u ? " used" : "") + '" data-v="' + v + '">' + String(v).padStart(2, "0") + "회" +
+        "<small>" + (u ? "응시함 " + (u.score != null ? u.score + "점" : "") : "인쇄") + "</small></button>";
+    }).join("");
+  }
+  $("vers").onclick = e => { const b = e.target.closest("button[data-v]"); if (!b) return; printOne(b, Number(b.dataset.v)); };
+
+  /* ---------- 인쇄 ---------- */
+  const CACHE = {};
+  async function printOne(btn, v) {
+    const c = unit + "-" + STAGE_NO[stage] + "-v" + String(v).padStart(2, "0");
+    btn.classList.add("busy");
+    try {
+      const sh = CACHE[c] || (CACHE[c] = (await fn({ action: "sheet-get", code: c }, 30000)).sheet);
+      $("sheet").innerHTML = renderExam(sh);
+      $("sheet").querySelectorAll("canvas[data-qr]").forEach(cv => { cv.width = 200; cv.height = 200; try { window.GNS_QR.draw(cv, cv.dataset.qr, { quiet: 2 }); } catch (er) { } });
+      const imgs = [...$("sheet").querySelectorAll("img")].map(im => im.complete ? Promise.resolve() : new Promise(r => { im.onload = im.onerror = r; }));
+      await Promise.all(imgs);
+      try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (er) { }
+      document.title = c;
+      setTimeout(() => { window.print(); document.title = "GNS 시험지 인쇄 · 원장님 태블릿"; }, 60);
+    } catch (er) {
+      msg("인쇄용 시험지를 못 불러왔어요 · " + er.message, 5000);
+      if (er.status === 401) { try { localStorage.removeItem(CODE_KEY); } catch (x) { } }
+    } finally { btn.classList.remove("busy"); }
+  }
+
+  /* ---------- 시험지 그리기 (생성기 render.py 와 같은 모양) ---------- */
+  const CIRC = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳";
+  const WAVE = '<svg class="wave" viewBox="0 0 210 297" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H64C42 10 22 26 0 52Z" fill="#e3f4f4"/><path d="M0 0H34C22 8 10 18 0 30Z" fill="#cfeded"/><path d="M210 297H140C166 284 190 266 210 240Z" fill="#e3f4f4"/><path d="M210 297H178C192 288 202 278 210 264Z" fill="#cfeded"/><circle cx="200" cy="18" r="1.4" fill="#bfe6e6"/><circle cx="194" cy="26" r=".9" fill="#bfe6e6"/></svg>';
+  const RULE = {
+    concept: "답은 <b>번호가 적힌 칸 안에만</b>, 숫자와 기호를 <b>또박또박 크게</b> 쓰세요. 칸 밖에 쓴 답은 채점하지 않아요.",
+    calc: "연산은 <b>시간 안에 정확하게</b>. 답은 오른쪽 칸 안에만 쓰고, 분수는 기약분수로, 음수는 부호를 크게 쓰세요.",
+    app: "객관식은 고른 번호(1~5)를 <b>답 칸에 숫자로</b> 쓰세요. 서답형은 답 칸에 답만, 풀이는 왼쪽 빈 곳에 쓰세요."
+  };
+  function rich(s) {
+    s = esc(s);
+    s = s.replace(/\[\[(.+?)\/(.+?)\]\]/g, '<span class="fr"><span>$1</span><span>$2</span></span>');
+    s = s.replace(/(\d)̇/g, '<span class="rd">$1</span>');
+    s = s.replace(/√\{(.+?)\}/g, '<span class="sq">√<span>$1</span></span>');
+    s = s.replace(/\^\(([^)]+)\)/g, "<sup>$1</sup>");
+    s = s.replace(/\^(-?[0-9a-z]+)/g, "<sup>$1</sup>");
+    s = s.replace(/(^|[^\w>])-(?=[\d\[a-z(<√])/g, "$1−");
+    s = s.split(" - ").join(" − ");
+    s = s.replace(/\n/g, "<br>");
+    return s;
+  }
+  function pts(p) { const n = Number(p); return Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100); }
+  function header(ex, side, sub) {
+    return '<div class="hd"><img src="assets/gns-logo.jpg" alt="GNS 영어수학"><div class="tt"><b>' + esc(ex.tag) + " " + esc(ex.title) + "</b><span>" + esc(STAGE[ex.stage]) + " · " + esc(sub) + "</span></div>" +
+      '<div class="vr"><div class="vb"><small>' + esc(STAGE[ex.stage]) + "</small><b>제 " + String(ex.version).padStart(2, "0") + "회</b><i>" + esc(ex.code) + "</i></div>" +
+      '<canvas class="qr" data-qr="GNS|' + esc(ex.code) + "|" + side + '"></canvas></div></div>';
+  }
+  function info(ex, side) {
+    if (side === 2) return '<div class="info"><div class="f"><em>이름</em></div><div class="f" style="flex:0 0 36mm"><em>2쪽(뒷면)</em></div></div>';
+    const t = ex.minutes ? '<div class="f time">제한 시간 ' + ex.minutes + "분</div>" : "";
+    return '<div class="info"><div class="f"><em>이름</em></div><div class="f"><em>날짜</em></div>' + t + '<div class="f" style="flex:0 0 34mm"><em>점수</em><span style="margin-left:auto;color:#4c6b6b">/ ' + pts(ex.points) + "</span></div></div>";
+  }
+  function footer(ex, side) { return '<div class="ft"><span><b>GNS 영어수학</b> · 진심으로 소통하는 교육 · 답은 번호 칸 안에 크게</span><span class="side">' + esc(ex.code) + " · " + side + "/2</span></div>"; }
+  function page(ex, side, sub, body, rule) {
+    return '<section class="page">' + WAVE + '<div class="in">' + header(ex, side, sub) + info(ex, side) + (rule ? '<div class="rule">' + rule + "</div>" : "") + '<div class="body">' + body + "</div>" + footer(ex, side) + "</div></section>";
+  }
+  function items(p) { return (p && p.parts && p.parts[0] && p.parts[0].items) || []; }
+  function renderConcept(ex) {
+    const p1 = ex.pages[0], p2 = ex.pages[1];
+    const a = items(p1), b = items(p2);
+    const rows = a.map(it => '<div class="bl"><span class="n">' + it.no + '.</span><span class="q">' + rich(it.prompt).replace("( )", '<span class="box' + (it.wide ? " w" : "") + '" data-n="' + it.no + '"></span>') + "</span></div>").join("");
+    const b1 = '<div class="sec">A. 개념 빈칸<span>' + a.length + "문항 × 1점</span></div>" + rows;
+    const es = b.map(it => '<div class="es"><div class="q"><b>B' + it.no + ".</b>" + rich(it.prompt) + "<em>(" + pts(it.points) + '점)</em></div><div class="lines" style="height:' + (it.h || 62) + 'mm"></div></div>').join("");
+    const b2 = '<div class="sec">B. 서술형<span>개념을 자기 말로 설명하기 · 부분점수</span></div>' + es;
+    return page(ex, 1, "빈칸 " + a.length + "문항", b1, RULE.concept) + page(ex, 2, "서술형", b2);
+  }
+  function renderCalc(ex) {
+    return ex.pages.map((p, i) => {
+      const side = i + 1, its = items(p), half = Math.ceil(its.length / 2), cols = [its.slice(0, half), its.slice(half)];
+      let cells = "";
+      for (let r = 0; r < half; r++) cols.forEach(c => { const it = c[r]; cells += it ? '<div class="ar"><span class="n">' + it.no + '.</span><span class="e">' + rich(it.label) + '</span><span class="box" data-n="' + it.no + '"></span></div>' : "<div></div>"; });
+      const rg = its[0].no + "–" + its[its.length - 1].no + "번";
+      return page(ex, side, "연산 " + rg, '<div class="sec">연산 ' + rg + "<span>" + its.length + '문항 × 1점</span></div><div class="ag">' + cells + "</div>", side === 1 ? RULE.calc : null);
+    }).join("");
+  }
+  function renderApp(ex) {
+    return ex.pages.map((p, i) => {
+      const side = i + 1, its = items(p);
+      const blocks = its.map(it => {
+        const mo = /모의/.test(it.src || "") ? "mo" : "";
+        const ch = it.type === "mc" ? '<div class="ch">' + (it.choices || []).map((c, k) => "<span>" + CIRC[k] + " " + rich(c) + "</span>").join("") + "</div>" : "";
+        const fig = it.figure ? '<div class="fig">' + it.figure + "</div>" : "";
+        const lab = it.type === "mc" ? "답 (번호)" : ("답" + (it.unit ? " (" + esc(it.unit) + ")" : ""));
+        return '<div class="ap"><div class="main"><div class="q"><b class="no">' + it.no + '.</b><span class="tag ' + mo + '">' + esc(it.src || "") + "</span>" + rich(it.prompt) +
+          '<span style="color:#4c6b6b;font-size:8.6pt"> [' + pts(it.points) + "점]</span></div>" + fig + ch + '<div class="work">풀이</div></div><div class="ans"><small>' + lab + '</small><span class="box" data-n="' + it.no + '"></span></div></div>';
+      }).join("");
+      const rg = its[0].no + "–" + its[its.length - 1].no + "번";
+      return page(ex, side, rg, '<div class="sec">학교 시험·모의고사 변형 ' + rg + '</div><div class="apw">' + blocks + "</div>", side === 1 ? RULE.app : null);
+    }).join("");
+  }
+  function renderExam(ex) { return ({ concept: renderConcept, calc: renderCalc, app: renderApp }[ex.stage] || renderApp)(ex); }
+  window.__GNS_PRINT__ = { renderExam: renderExam, rich: rich };
+
+  if (staff) { $("code").value = ""; openList(); }
+})();
+</script>
+</body>
+</html>

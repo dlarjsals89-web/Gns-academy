@@ -35,7 +35,7 @@ table{width:100%;border-collapse:collapse}th,td{padding:7px 8px;border-bottom:1p
 @media print{@page{size:A4;margin:0}header,.no-print{display:none!important}body{background:#fff}main{padding:0;max-width:none}.sheet{border:0;width:210mm;min-height:297mm;margin:0}}
 </style></head><body>
 <header class="no-print"><b>GNS 시험지 보관함</b>
-<nav><button data-t="pc" class="on">컴퓨터로 내려받기</button><button data-t="hw">글씨 등록지</button><button data-t="keys">회차 정답표 올리기</button></nav></header>
+<nav><button data-t="pc" class="on">컴퓨터로 내려받기</button><button data-t="hw">글씨 등록지</button><button data-t="keys">회차 시험지 올리기</button></nav></header>
 <main>
 
 <section id="pc" class="tab no-print">
@@ -60,11 +60,11 @@ table{width:100%;border-collapse:collapse}th,td{padding:7px 8px;border-bottom:1p
 
 <section id="keys" class="tab no-print" hidden>
  <div class="card">
-  <h2>회차 시험지(1~20회) 정답표를 서버에 올리기</h2>
-  <p class="mut" style="margin-top:0">시험지 묶음과 함께 받은 <b>정답표.json</b> 파일(단원 폴더마다 하나)을 골라 올려요. 여러 파일을 한꺼번에 골라도 됩니다. 정답표는 공개 사이트에 올라가지 않고, 비밀 서버 표에만 저장돼서 채점할 때만 쓰여요. 다시 올리면 같은 회차는 새 내용으로 바뀝니다.</p>
+  <h2>회차 시험지(1~20회)를 서버에 올리기</h2>
+  <p class="mut" style="margin-top:0">시험지 묶음의 단원 폴더마다 있는 <b>정답표.json</b>(채점용)과 <b>인쇄용.json</b>(태블릿 인쇄용, 정답 없음)을 골라 올려요. 섞어서 여러 개 한꺼번에 골라도 됩니다. 둘 다 공개 사이트에는 올라가지 않고 비밀 서버 표에만 저장돼요. 다시 올리면 같은 회차는 새 내용으로 바뀝니다.</p>
   <div class="row">
    <label>원장님 코드 (GNS_STAFF_CODE)<input type="password" id="kcode" autocomplete="off" style="min-width:220px"></label>
-   <label>정답표.json 파일<input type="file" id="kfiles" accept=".json,application/json" multiple></label>
+   <label>정답표.json · 인쇄용.json 파일<input type="file" id="kfiles" accept=".json,application/json" multiple></label>
    <button class="b" id="kgo">서버에 올리기</button>
   </div>
   <div class="bar"><i id="kprog"></i></div>
@@ -117,23 +117,27 @@ $("kgo").onclick=async()=>{
  const code=$("kcode").value.trim(),files=[...($("kfiles").files||[])];
  if(!code){alert("원장님 코드를 넣어 주세요.");return}
  if(!files.length){alert("정답표.json 파일을 골라 주세요.");return}
- const all=[];
+ const keys=[],sheets=[];
  for(const f of files){
   try{const d=JSON.parse(await f.text());
+   if(d&&d.kind==="gns-print-sheets"){(d.sheets||[]).forEach(k=>{if(k&&typeof k.code==="string"&&Array.isArray(k.pages))sheets.push(k)});klog("🖨️ "+f.name+" · 인쇄용 "+(d.sheets||[]).length+"회분");continue}
    const lists=Array.isArray(d)?[d]:Object.values(d||{});
-   let n=0;lists.forEach(l=>(Array.isArray(l)?l:[]).forEach(k=>{if(k&&typeof k.code==="string"&&Array.isArray(k.pages)){all.push(k);n++}}));
-   klog("📄 "+f.name+" · "+n+"회분");
+   let n=0;lists.forEach(l=>(Array.isArray(l)?l:[]).forEach(k=>{if(k&&typeof k.code==="string"&&Array.isArray(k.pages)){keys.push(k);n++}}));
+   klog("📄 "+f.name+" · 정답표 "+n+"회분");
   }catch(e){klog("⚠ "+f.name+" 읽기 실패 · "+e.message)}
  }
- if(!all.length){klog("올릴 정답표가 없어요.");return}
- $("kgo").disabled=true;let saved=0;
+ const total=keys.length+sheets.length;
+ if(!total){klog("올릴 파일이 없어요.");return}
+ $("kgo").disabled=true;let saved=0,done=0;
  try{
-  for(let i=0;i<all.length;i+=60){
-   const part=all.slice(i,i+60);
-   const j=await fn({action:"keys-upload",staff_code:code,items:part},90000);
-   saved+=j.saved||0;$("kprog").style.width=Math.round((i+part.length)/all.length*100)+"%";
+  for(const [act,list] of [["keys-upload",keys],["sheets-upload",sheets]]){
+   for(let i=0;i<list.length;i+=60){
+    const part=list.slice(i,i+60);
+    const j=await fn({action:act,staff_code:code,items:part},90000);
+    saved+=j.saved||0;done+=part.length;$("kprog").style.width=Math.round(done/total*100)+"%";
+   }
   }
-  klog("✅ 완료 · "+saved+"회분 정답표를 서버에 저장했어요. 이제 시험장에서 '📘 회차'를 고르면 채점됩니다.");
+  klog("✅ 완료 · 정답표 "+keys.length+"회분, 인쇄용 "+sheets.length+"회분 저장. 시험장 '📘 회차' 채점과 인쇄 화면(print.html)에서 바로 쓸 수 있어요.");
  }catch(e){klog("❌ 실패 · "+e.message+(saved?" ("+saved+"회분까지는 저장됨)":""))}
  finally{$("kgo").disabled=false}
 };

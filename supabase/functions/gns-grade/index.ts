@@ -15,6 +15,7 @@
 // · 회차 시험지(1~20회): 정답표는 public.gns_exam_keys 에만 있다. 시험장은 key-plan 으로
 //   정답 없는 문항 구성(번호·배점)만 받고, 채점할 때 이 함수가 정답표를 프롬프트에 붙인다.
 //   정답표 올리기(keys-upload)는 GNS_STAFF_CODE 가 필요하다.
+// · 인쇄용 시험지(정답 없음): public.gns_exam_sheets. sheets-upload / sheet-list / sheet-get 모두 GNS_STAFF_CODE 필요.
 // · GNS 사이트(github.io)에서 온 요청만 받는다. (다른 웹사이트 차단용 · 완전한 인증은 아님)
 // ------------------------------------------------------------------
 const ALLOW = ["https://dlarjsals89-web.github.io"];
@@ -347,6 +348,35 @@ Deno.serve(async (req: Request) => {
     const r = await db("gns_exam_keys?on_conflict=code", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(rows) });
     if (!r.ok) return out({ error: "정답표 저장 실패 " + r.status + " " + (await r.text()).slice(0, 120) }, 500, cors);
     return out({ ok: true, saved: rows.length }, 200, cors);
+  }
+
+  /* ---------- 태블릿 인쇄용 시험지 (GNS_STAFF_CODE 필요) ---------- */
+  if (action === "sheets-upload" || action === "sheet-list" || action === "sheet-get") {
+    const code = Deno.env.get("GNS_STAFF_CODE") ?? "";
+    if (!code) return out({ error: "NO_STAFF_CODE · Supabase 비밀값 GNS_STAFF_CODE 를 먼저 정해 주세요" }, 503, cors);
+    if (String(body.staff_code ?? "") !== code) return out({ error: "원장님 코드가 맞지 않습니다" }, 401, cors);
+    if (action === "sheets-upload") {
+      const HIDE = ["answer", "accept", "why", "model", "keyPoints", "rubric"];
+      const items = (Array.isArray(body.items) ? body.items : []).slice(0, 120).filter((k: Json) => k && typeof k.code === "string" && Array.isArray(k.pages));
+      if (!items.length) return out({ error: "올릴 시험지가 없습니다" }, 400, cors);
+      const rows = items.map((k: Json) => {
+        const clean = JSON.parse(JSON.stringify(k), (key, val) => (HIDE.includes(key) ? undefined : val));
+        return { code: String(k.code).slice(0, 60), unit: String(k.unit ?? "").slice(0, 40), stage: String(k.stage ?? "").slice(0, 20), version: Number(k.version) || 0, grade: String(k.grade ?? "").slice(0, 10), sheet: clean, updated_at: new Date().toISOString() };
+      });
+      const r = await db("gns_exam_sheets?on_conflict=code", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(rows) });
+      if (!r.ok) return out({ error: "시험지 저장 실패 " + r.status + " " + (await r.text()).slice(0, 120) }, 500, cors);
+      return out({ ok: true, saved: rows.length }, 200, cors);
+    }
+    if (action === "sheet-list") {
+      const r = await db("gns_exam_sheets?select=code,unit,stage,version,grade,tag:sheet->>tag,title:sheet->>title&order=code.asc&limit=10000");
+      if (!r.ok) return out({ error: "조회 실패 " + r.status }, 500, cors);
+      return out({ items: await r.json() }, 200, cors);
+    }
+    const c = cleanId(body.code);
+    const r = await db(`gns_exam_sheets?code=eq.${encodeURIComponent(c)}&select=sheet`);
+    const rows = r.ok ? await r.json() : [];
+    if (!Array.isArray(rows) || !rows.length) return out({ error: "없는 시험지 (" + c + ")" }, 404, cors);
+    return out({ sheet: rows[0].sheet }, 200, cors);
   }
 
   /* ---------- 원장님 PC 내려받기 (GNS_STAFF_CODE 필요) ---------- */
