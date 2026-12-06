@@ -17,6 +17,10 @@
 | `isConnected()` | `boolean` — 웹캠이 열려 최신 사진이 준비됨 |
 | `getWidth()` / `getHeight()` | `int` — 현재 프레임 크기 |
 | `getLatestFrameBase64()` | `String` — `data:image/jpeg;base64,…` 최신 JPEG (없으면 `null`) |
+| `startBackgroundRelay(url, key, seat, zoom, flipV, rot180)` | `boolean` — 화면이 꺼져도 송출하는 포그라운드 서비스를 켠다 |
+| `updateRelayOpts(seat, zoom, flipV, rot180)` | 자리·배율·반전만 바꿀 때 (송출은 끊기지 않음) |
+| `stopBackgroundRelay()` | 상시 알림과 절전 방지를 함께 내린다 |
+| `isBackgroundRelayRunning()` | `boolean` — 지금 네이티브 송출이 도는지 |
 
 `exam-zone.html` 은 카메라 창을 열 때 `isConnected()` 가 `true` 면 네이티브 일체형 모드로
 `180ms` 마다 최신 사진을 `<canvas>` 에 그려 기존 자동 스캔(AS)·1쪽→2쪽 연속 촬영·`📸 지금 찍기`·저장을
@@ -36,7 +40,21 @@
   `gns-remote-cam-{자리}` · `-pv` · `-ctl` 세 줄을 더 씁니다.
 - **🔍 확대(1.0x~3.0x)** — 웹캠이 멀어 시험지가 작게 보이면 가운데를 잘라 크게 보냅니다.
   조절은 원장님 PIN이 필요하고, 태블릿 슬라이더로 움직이면 공기계 배율이 따라 바뀝니다.
-- 앱이 이미 `FLAG_KEEP_SCREEN_ON` 을 걸어 두어, 송출 중 화면이 꺼지지 않습니다.
+
+## 🌙 화면을 꺼도 송출은 계속됩니다 (v1.1~)
+
+공기계는 화면을 켜 둘 필요가 없습니다. **송출을 켠 채로 전원 버튼을 눌러 화면을 꺼도** 태블릿에서
+계속 보이고 📸 촬영 요청도 됩니다. (화면만 꺼지는 것이고, USB 웹캠·중계는 포그라운드 서비스가 이어서 맡습니다)
+
+- 송출을 켜면 상시 알림 **“📡 GNS 원격 카메라 송출 중 · N번 자리”** 가 내려갑니다. 이 알림이 보이면 화면을 꺼도 됩니다.
+- 구조 — 앱 화면이 앞에 있을 때는 웹페이지가 송출하고, **화면이 꺼지거나 앱이 뒤로 가면(onStop)**
+  `RelayService` 가 바통을 받아 **네이티브 Java 로 직접** Supabase 에 프리뷰(640px)를 올리고
+  촬영 요청(`shoot`)을 받아 고화질(1600px)을 올립니다. 다시 화면을 켜면 웹페이지가 이어받습니다.
+  (한 행을 두 곳에서 동시에 덮어쓰지 않도록 송출 주인은 한 번에 하나입니다)
+- `WAKE_LOCK`(부분 절전 방지)을 잡고 있어 화면이 꺼져도 CPU·USB 가 잠들지 않습니다.
+- 안드로이드 13+ 에서는 첫 실행 때 **알림 권한**을 물어봅니다 — 허용해야 상시 알림이 보입니다.
+- 송출을 닫으면 알림도 함께 사라지고 절전 방지도 풀립니다.
+- 앱이 화면에 떠 있는 동안에는 기존처럼 `FLAG_KEEP_SCREEN_ON` 으로 화면이 저절로 꺼지는 것을 막습니다.
 
 ## 설치
 
@@ -62,3 +80,7 @@ cd android-exam-kiosk
 
 서명은 저장소의 `keystore/gns-bridge.jks`(별칭 `gnsbridge`)로 합니다 — 같은 키라 새 버전을 덮어쓸 수 있습니다.
 개인용 사이드로드 앱이며 Play 스토어에는 올리지 않습니다.
+
+`.github/workflows/build-exam-kiosk.yml` 이 저장소에 있으면 `android-exam-kiosk/**` 를 고칠 때마다
+GitHub Actions 가 APK 를 빌드해 `exam-kiosk-latest` 릴리스에 올립니다.
+(워크플로 파일 원본은 `android-exam-kiosk/ci/build-exam-kiosk.yml`)

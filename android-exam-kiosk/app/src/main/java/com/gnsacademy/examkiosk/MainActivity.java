@@ -32,11 +32,18 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * GNS 시험장 — 일체형 부스 앱.
  *
  * 전체 화면 WebView 가 exam-zone.html 을 직접 열고, USB 웹캠은 이 앱이 직접 열어
  * window.GnsNativeWebcam 으로 프레임을 넘긴다. (크롬·로컬 HTTP 서버를 거치지 않는다)
+ *
+ * 📡 카메라 송출을 켜 두면 화면이 꺼져도 송출이 이어진다 — 페이지가 켜는 순간
+ * RelayService(포그라운드 서비스)가 함께 뜨고, 이 화면이 뒤로 가거나 꺼지는
+ * 순간(onStop)부터 서비스가 송출을 맡는다. 다시 앞으로 나오면(onStart) 페이지가 맡는다.
  */
 public class MainActivity extends AppCompatActivity {
 
@@ -70,10 +77,11 @@ public class MainActivity extends AppCompatActivity {
         statusBar = findViewById(R.id.statusBar);
 
         cam = new UvcWebcam((text, connected) -> paintStatus(text, connected));
+        RelayService.bindCamera(cam);
 
         setupWebView();
         setupStatusBar();
-        askCameraPermission();
+        askPermissions();
 
         cam.start();
         web.loadUrl(HOME_URL);
@@ -103,7 +111,7 @@ public class MainActivity extends AppCompatActivity {
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
 
         /* 페이지가 부르는 USB 웹캠 다리 */
-        web.addJavascriptInterface(new NativeWebcamJs(cam), "GnsNativeWebcam");
+        web.addJavascriptInterface(new NativeWebcamJs(this, cam), "GnsNativeWebcam");
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -224,16 +232,42 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    private void askCameraPermission() {
+    private void askPermissions() {
+        final List<String> need = new ArrayList<>();
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
-                == PackageManager.PERMISSION_GRANTED) return;
-        ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.CAMERA}, REQ_CAMERA);
+                != PackageManager.PERMISSION_GRANTED) {
+            need.add(Manifest.permission.CAMERA);
+        }
+        /* 안드로이드 13+ — 화면이 꺼져도 송출 중임을 알리는 상시 알림을 띄우려면 필요하다 */
+        if (Build.VERSION.SDK_INT >= 33
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            need.add(Manifest.permission.POST_NOTIFICATIONS);
+        }
+        if (need.isEmpty()) return;
+        ActivityCompat.requestPermissions(this, need.toArray(new String[0]), REQ_CAMERA);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         hideSystemBars();
+    }
+
+    /**
+     * 화면이 다시 앞으로 나오면 페이지(WebView)가 송출을 맡는다.
+     * 화면이 꺼지거나 앱이 뒤로 가면(onStop) 네이티브 서비스가 맡는다 — 화면이 꺼져도 송출이 끊기지 않는다.
+     */
+    @Override
+    protected void onStart() {
+        super.onStart();
+        RelayService.setVisible(this, true);
+    }
+
+    @Override
+    protected void onStop() {
+        RelayService.setVisible(this, false);
+        super.onStop();
     }
 
     @Override
@@ -260,6 +294,8 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        if (!isChangingConfigurations() && RelayService.isRunning()) RelayService.stop(this);
+        RelayService.bindCamera(null);
         if (cam != null) cam.stop();
         if (web != null) {
             web.removeAllViews();
