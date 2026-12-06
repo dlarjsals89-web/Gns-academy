@@ -19,25 +19,15 @@ import android.util.Log;
 
 import androidx.core.content.ContextCompat;
 
-import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.net.URLEncoder;
-import java.text.SimpleDateFormat;
-import java.util.Date;
-import java.util.Locale;
-import java.util.TimeZone;
 
 /**
  * 📡 화면이 꺼져도 송출되는 카메라 중계 (포그라운드 서비스).
  *
  * 화면이 꺼지면 WebView 의 JS 타이머가 멈춰 페이지 송출이 끊긴다.
- * 그래서 페이지가 ‘📡 카메라 송출’을 켜면 이 서비스가 미리 켜져 있다가,
+ * 그래서 페이지가 ‘📡 카메라 송출’을 켜면 이 서비스가 미리 떠 있다가,
  * 앱이 뒤로 가거나 화면이 꺼지는 순간(onStop)부터 **네이티브 Java 로 직접**
  * Supabase(gns_state)에 프리뷰를 올리고 촬영 요청(shoot)을 받아 고화질 사진을 올린다.
  *
@@ -57,14 +47,13 @@ public class RelayService extends Service {
     public static final String ACTION_VISIBLE = "com.gnsacademy.examkiosk.relay.VISIBLE";
     public static final String ACTION_STOP = "com.gnsacademy.examkiosk.relay.STOP";
 
-    private static final String TABLE = "gns_state";
     private static final String CHANNEL = "gns_relay";
     private static final int NOTIF_ID = 7251;
 
     private static final long VIEWER_ACTIVE_MS = 15000L;
     private static final long PREVIEW_MS = 1000L;
-    private static final long SHOT_MAX_W = 1600;
-    private static final long PREVIEW_MAX_W = 640;
+    private static final int SHOT_MAX_W = 1600;
+    private static final int PREVIEW_MAX_W = 640;
 
     /** MainActivity 가 만든 USB 웹캠을 서비스가 같이 본다. */
     private static volatile UvcWebcam camera;
@@ -72,8 +61,7 @@ public class RelayService extends Service {
 
     private volatile boolean alive = false;
     private volatile boolean visible = true;
-    private volatile String baseUrl = "";
-    private volatile String apiKey = "";
+    private volatile RelayClient client;
     private volatile int seat = 1;
     private volatile double zoom = 1.0;
     private volatile boolean flipV = false;
@@ -182,10 +170,9 @@ public class RelayService extends Service {
         }
 
         if (ACTION_START.equals(action) && intent != null) {
-            baseUrl = trimSlash(intent.getStringExtra("url"));
-            apiKey = safe(intent.getStringExtra("key"));
+            client = new RelayClient(intent.getStringExtra("url"), intent.getStringExtra("key"));
             seat = intent.getIntExtra("seat", 1);
-            zoom = clampZoom(intent.getDoubleExtra("zoom", 1.0));
+            zoom = FrameMath.clampZoom(intent.getDoubleExtra("zoom", 1.0));
             flipV = intent.getBooleanExtra("flipV", false);
             rot180 = intent.getBooleanExtra("rot180", false);
             ctlAt = "";
@@ -205,7 +192,7 @@ public class RelayService extends Service {
 
         if (ACTION_OPTS.equals(action) && intent != null) {
             seat = intent.getIntExtra("seat", seat);
-            zoom = clampZoom(intent.getDoubleExtra("zoom", zoom));
+            zoom = FrameMath.clampZoom(intent.getDoubleExtra("zoom", zoom));
             flipV = intent.getBooleanExtra("flipV", flipV);
             rot180 = intent.getBooleanExtra("rot180", rot180);
             return START_NOT_STICKY;
@@ -293,7 +280,7 @@ public class RelayService extends Service {
             try {
                 if (visible) {
                     /* 앱 화면이 켜져 있으면 페이지가 송출을 맡는다 — 여기서는 쉰다 */
-                    for (int i = 0; i < 8 && alive; i++) sleep(120);
+                    for (int i = 0; i < 8 && alive && visible; i++) sleep(120);
                     continue;
                 }
                 tick();
@@ -305,11 +292,13 @@ public class RelayService extends Service {
     }
 
     private void tick() {
+        final RelayClient c = client;
+        if (c == null || !c.configured()) return;
+
         final long now = System.currentTimeMillis();
-        if (baseUrl.isEmpty() || apiKey.isEmpty()) return;
 
         try {
-            pollCtl();
+            pollCtl(c);
         } catch (Throwable t) {
             noteFail("명령 확인 실패", t);
         }
@@ -319,7 +308,7 @@ public class RelayService extends Service {
         final String shot = takePendingShot();
         if (shot != null) {
             try {
-                sendShot(shot);
+                sendShot(c, shot);
             } catch (Throwable t) {
                 noteFail("촬영 전송 실패", t);
             }
@@ -327,7 +316,7 @@ public class RelayService extends Service {
 
         if (viewer && !sending && System.currentTimeMillis() - lastPreviewAt >= PREVIEW_MS) {
             try {
-                sendPreview();
+                sendPreview(c);
             } catch (Throwable t) {
                 noteFail("미리보기 전송 실패", t);
             }
@@ -357,8 +346,8 @@ public class RelayService extends Service {
 
     /* ───────────────────── 태블릿 명령(ctl) 받기 ───────────────────── */
 
-    private void pollCtl() throws Exception {
-        final JSONObject row = getRow(rowId("-ctl"), ctlAt);
+    private void pollCtl(RelayClient c) throws Exception {
+        final JSONObject row = c.getRow(RelayClient.rowId(seat, "-ctl"), ctlAt);
         if (row == null) return;
         ctlAt = row.optString("updated_at", "");
         final JSONObject d = row.optJSONObject("students");
@@ -368,13 +357,13 @@ public class RelayService extends Service {
 
         if (d.has("zoom")) {
             final double z = d.optDouble("zoom", zoom);
-            if (z >= 1.0 && z <= 3.0) zoom = clampZoom(z);
+            if (z >= 1.0 && z <= 3.0) zoom = FrameMath.clampZoom(z);
         }
 
         final JSONObject sh = d.optJSONObject("shoot");
         if (sh != null && "shoot".equals(sh.optString("cmd"))) {
-            final String rid = safe(sh.optString("reqId", ""));
-            if (!rid.isEmpty() && !rid.equals(lastReq)) {
+            final String rid = sh.optString("reqId", "");
+            if (rid != null && !rid.isEmpty() && !rid.equals(lastReq)) {
                 lastReq = rid;
                 synchronized (this) {
                     pendingShot = rid;
@@ -385,10 +374,10 @@ public class RelayService extends Service {
 
     /* ───────────────────── Supabase 올리기 ───────────────────── */
 
-    private void sendPreview() {
+    private void sendPreview(RelayClient c) {
         sending = true;
         try {
-            final byte[] jpeg = grabJpeg(640, 55);
+            final byte[] jpeg = grabJpeg(PREVIEW_MAX_W, 55);
             if (jpeg == null) {
                 noteFail("웹캠 화면이 아직 없습니다", null);
                 return;
@@ -400,7 +389,7 @@ public class RelayService extends Service {
             d.put("ts", System.currentTimeMillis());
             d.put("camReady", true);
             d.put("zoom", zoom);
-            putRow(rowId("-pv"), d);
+            c.putRow(RelayClient.rowId(seat, "-pv"), d);
             lastPreviewAt = System.currentTimeMillis();
             if (lastError != null) {
                 lastError = null;
@@ -413,10 +402,10 @@ public class RelayService extends Service {
         }
     }
 
-    private void sendShot(String reqId) {
+    private void sendShot(RelayClient c, String reqId) {
         sending = true;
         try {
-            final byte[] jpeg = grabJpeg(1600, 85);
+            final byte[] jpeg = grabJpeg(SHOT_MAX_W, 85);
             if (jpeg == null) {
                 noteFail("웹캠 화면이 아직 없습니다", null);
                 return;
@@ -428,10 +417,8 @@ public class RelayService extends Service {
             d.put("reqId", reqId);
             d.put("shotTs", System.currentTimeMillis());
             d.put("camReady", true);
-            putRow(rowId(""), d);
-            if (lastError != null) {
-                lastError = null;
-            }
+            c.putRow(RelayClient.rowId(seat, ""), d);
+            if (lastError != null) lastError = null;
             paintNotification(true);
         } catch (Throwable t) {
             noteFail("촬영 전송 실패", t);
@@ -440,134 +427,13 @@ public class RelayService extends Service {
         }
     }
 
-    private String rowId(String kind) {
-        return "gns-remote-cam-" + seat + (kind == null ? "" : kind);
-    }
-
     private static String dataUrl(byte[] jpeg) {
         return "data:image/jpeg;base64," + Base64.encodeToString(jpeg, Base64.NO_WRAP);
     }
 
-    private JSONObject getRow(String id, String since) throws Exception {
-        final StringBuilder u = new StringBuilder(baseUrl)
-                .append("/rest/v1/").append(TABLE)
-                .append("?id=eq.").append(enc(id))
-                .append("&select=students,updated_at");
-        if (since != null && !since.isEmpty()) u.append("&updated_at=gt.").append(enc(since));
-
-        final HttpURLConnection c = open(u.toString(), "GET");
-        try {
-            final int code = c.getResponseCode();
-            final String text = readAll(code >= 400 ? c.getErrorStream() : c.getInputStream());
-            if (code < 200 || code >= 300) throw new Exception("HTTP " + code + " " + shorten(text));
-            final JSONArray arr = new JSONArray(text);
-            if (arr.length() == 0) return null;
-            return arr.getJSONObject(0);
-        } finally {
-            c.disconnect();
-        }
-    }
-
-    private void putRow(String id, JSONObject students) throws Exception {
-        final JSONObject body = new JSONObject();
-        body.put("id", id);
-        body.put("students", students);
-        body.put("exams", new JSONObject());
-        body.put("updated_at", isoNow());
-
-        final HttpURLConnection c = open(baseUrl + "/rest/v1/" + TABLE + "?on_conflict=id", "POST");
-        try {
-            c.setRequestProperty("Prefer", "resolution=merge-duplicates,return=minimal");
-            final byte[] bytes = body.toString().getBytes("UTF-8");
-            c.setFixedLengthStreamingMode(bytes.length);
-            final OutputStream out = c.getOutputStream();
-            try {
-                out.write(bytes);
-                out.flush();
-            } finally {
-                try {
-                    out.close();
-                } catch (Throwable ignored) {
-                }
-            }
-            final int code = c.getResponseCode();
-            if (code < 200 || code >= 300) {
-                throw new Exception("HTTP " + code + " " + shorten(readAll(c.getErrorStream())));
-            }
-        } finally {
-            c.disconnect();
-        }
-    }
-
-    private HttpURLConnection open(String url, String method) throws Exception {
-        final HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        c.setRequestMethod(method);
-        c.setConnectTimeout(9000);
-        c.setReadTimeout(12000);
-        c.setUseCaches(false);
-        c.setRequestProperty("apikey", apiKey);
-        c.setRequestProperty("Authorization", "Bearer " + apiKey);
-        c.setRequestProperty("Content-Type", "application/json");
-        c.setRequestProperty("Accept", "application/json");
-        if ("POST".equals(method)) c.setDoOutput(true);
-        return c;
-    }
-
-    private static String readAll(InputStream in) {
-        if (in == null) return "";
-        try {
-            final ByteArrayOutputStream out = new ByteArrayOutputStream();
-            final byte[] buf = new byte[4096];
-            int n;
-            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-            return new String(out.toByteArray(), "UTF-8");
-        } catch (Throwable t) {
-            return "";
-        } finally {
-            try {
-                in.close();
-            } catch (Throwable ignored) {
-            }
-        }
-    }
-
-    private static String isoNow() {
-        final SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US);
-        f.setTimeZone(TimeZone.getTimeZone("UTC"));
-        return f.format(new Date());
-    }
-
-    private static String enc(String s) {
-        try {
-            return URLEncoder.encode(s == null ? "" : s, "UTF-8");
-        } catch (Throwable t) {
-            return "";
-        }
-    }
-
-    private static String shorten(String s) {
-        final String t = (s == null ? "" : s).replaceAll("\\s+", " ").trim();
-        return t.length() > 70 ? t.substring(0, 70) : t;
-    }
-
-    private static String trimSlash(String s) {
-        String v = s == null ? "" : s.trim();
-        while (v.endsWith("/")) v = v.substring(0, v.length() - 1);
-        return v;
-    }
-
-    private static String safe(String s) {
-        return s == null ? "" : s;
-    }
-
-    private static double clampZoom(double z) {
-        if (Double.isNaN(z)) return 1.0;
-        if (z < 1.0) return 1.0;
-        if (z > 3.0) return 3.0;
-        return Math.round(z * 10.0) / 10.0;
-    }
 
     /* ───────────────────── 프레임 → 확대·반전 JPEG ───────────────────── */
+
 
     private byte[] grabJpeg(int maxW, int quality) {
         final UvcWebcam cam = camera;
@@ -603,19 +469,14 @@ public class RelayService extends Service {
             final int sw = src.getWidth(), sh = src.getHeight();
             if (sw < 8 || sh < 8) return null;
 
-            final double z = clampZoom(zoom);
-            int cw = (int) Math.round(sw / z);
-            int ch = (int) Math.round(sh / z);
-            if (cw < 8) cw = 8;
-            if (ch < 8) ch = 8;
-            if (cw > sw) cw = sw;
-            if (ch > sh) ch = sh;
-            final int cx = (sw - cw) / 2;
-            final int cy = (sh - ch) / 2;
+            /* 페이지(rcamGrab)와 같은 규칙 — 확대는 가운데를 1/z 로 잘라 낸다 */
+            final int[] box = FrameMath.cropBox(sw, sh, zoom);
+            final int cx = box[0], cy = box[1], cw = box[2], ch = box[3];
 
             /* 페이지(camSaveTf)와 같은 규칙 — rot180 은 180° 회전, flipV 는 상하 반전, 둘 다면 좌우 반전 */
-            final boolean flipX = rot180;
-            final boolean flipY = flipV != rot180;
+            final boolean[] fl = FrameMath.flip(flipV, rot180);
+            final boolean flipX = fl[0];
+            final boolean flipY = fl[1];
 
             if (!flipX && !flipY) {
                 frame = Bitmap.createBitmap(src, cx, cy, cw, ch);
@@ -626,9 +487,8 @@ public class RelayService extends Service {
             }
             frameIsSrc = (frame == src);
 
-            final float sc = Math.min(1f, maxW / (float) Math.max(cw, ch));
-            final int tw = Math.max(2, Math.round(cw * sc));
-            final int th = Math.max(2, Math.round(ch * sc));
+            final int[] sz = FrameMath.outSize(cw, ch, maxW);
+            final int tw = sz[0], th = sz[1];
             if (tw != frame.getWidth() || th != frame.getHeight()) {
                 final Bitmap scaled = Bitmap.createScaledBitmap(frame, tw, th, true);
                 if (scaled != frame) {
@@ -707,7 +567,7 @@ public class RelayService extends Service {
     }
 
     private void noteFail(String what, Throwable t) {
-        final String detail = t == null ? "" : shorten(String.valueOf(t.getMessage()));
+        final String detail = t == null ? "" : RelayClient.shorten(String.valueOf(t.getMessage()));
         lastError = detail.isEmpty() ? what : what + "(" + detail + ")";
         Log.w(TAG, "relay: " + lastError, t);
         paintNotification(false);
