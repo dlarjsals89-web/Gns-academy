@@ -12,6 +12,9 @@
 //   쌓는다. 채점할 때 그 학생의 최근 확정 시험지 2장을 글씨 견본으로 함께 보여 준다.
 //   보관함 내려받기(archive-list/get/mark)는 비밀값 GNS_STAFF_CODE 를 아는 사람만 할 수 있다.
 //   PC로 옮긴 시험지는 학생마다 최근 KEEP_REF 장만 남기고 사진을 비운다(무료 용량 보호).
+// · 회차 시험지(1~20회): 정답표는 public.gns_exam_keys 에만 있다. 시험장은 key-plan 으로
+//   정답 없는 문항 구성(번호·배점)만 받고, 채점할 때 이 함수가 정답표를 프롬프트에 붙인다.
+//   정답표 올리기(keys-upload)는 GNS_STAFF_CODE 가 필요하다.
 // · GNS 사이트(github.io)에서 온 요청만 받는다. (다른 웹사이트 차단용 · 완전한 인증은 아님)
 // ------------------------------------------------------------------
 const ALLOW = ["https://dlarjsals89-web.github.io"];
@@ -160,6 +163,53 @@ function parseJson(text: string): Json | null {
   return null;
 }
 
+function pts(v: unknown) { const n = Number(v); return Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100); }
+function keyLine(part: Json, it: Json): string {
+  const no = String(part.id ?? "") + String(it.no ?? "");
+  const acc = Array.isArray(it.accept) && it.accept.length ? ` (허용: ${(it.accept as unknown[]).join(", ")})` : "";
+  const t = String(it.type ?? part.kind ?? "");
+  if (t === "essay") {
+    const rub = Array.isArray(it.rubric) ? (it.rubric as Json[]).map((r, i) => `(${i + 1}) ${r.text} ${pts(r.points)}점`).join(" ") : "";
+    return `${no}) 서술형: ${it.prompt}\n   모범답안: ${it.model ?? ""}\n   핵심 요소: ${Array.isArray(it.keyPoints) ? (it.keyPoints as unknown[]).join(" / ") : ""}\n   채점기준: ${rub} (요소별 부분점수, 합계 ${pts(it.points)}점)`;
+  }
+  if (t === "arith") return `${no}) ${it.label} = ${it.answer}${acc}  [${pts(it.points)}점]`;
+  if (t === "mc") {
+    const ch = Array.isArray(it.choices) ? (it.choices as unknown[]) : [];
+    return `${no}) [객관식] ${String(it.prompt ?? "").slice(0, 120)}\n   → 정답 번호: ${it.answer} (${ch[Number(it.answer) - 1] ?? ""})  학생은 답 칸에 번호(1~5)를 쓴다  [${pts(it.points)}점]`;
+  }
+  return `${no}) ${it.prompt}\n   → 정답: ${it.answer}${it.unit ? " " + it.unit : ""}${acc}  [${pts(it.points)}점]`;
+}
+function keyBlock(key: Json, sides: number[]): string {
+  const pages = Array.isArray(key.pages) ? key.pages as Json[] : [];
+  const out: string[] = [`[공식 정답표 · ${key.code} · ${pages.length}쪽 중 ${sides.join("·")}쪽 대조]`];
+  sides.forEach((sd) => {
+    const p = pages[sd - 1];
+    if (!p) return;
+    out.push(`===== ${p.label ?? sd + "쪽"} =====`);
+    for (const part of (p.parts as Json[]) ?? []) {
+      out.push(`[${part.id ? "PART " + part.id + " " : ""}${part.name ?? ""}]`);
+      for (const it of (part.items as Json[]) ?? []) out.push(keyLine(part, it));
+    }
+  });
+  return out.join("\n");
+}
+function skeleton(key: Json): Json {
+  const pages = (Array.isArray(key.pages) ? key.pages as Json[] : []).map((p) => ({
+    label: p.label,
+    parts: ((p.parts as Json[]) ?? []).map((part) => ({
+      id: part.id ?? "", name: part.name ?? "", kind: part.kind ?? "",
+      items: ((part.items as Json[]) ?? []).map((it) => ({ no: it.no, type: it.type, points: it.points, topic: it.topic ?? "" })),
+    })),
+  }));
+  return { code: key.code, unit: key.unit, stage: key.stage, version: key.version, label: key.label, points: key.points, minutes: key.minutes ?? null, pages };
+}
+async function loadKey(code: string): Promise<Json | null> {
+  const r = await db(`gns_exam_keys?code=eq.${encodeURIComponent(code)}&select=key`);
+  if (!r.ok) return null;
+  const rows = await r.json();
+  return Array.isArray(rows) && rows.length ? rows[0].key as Json : null;
+}
+
 const READ_SCHEMA = {
   type: "OBJECT",
   properties: {
@@ -267,11 +317,36 @@ Deno.serve(async (req: Request) => {
         student_id: sid, student_name: String(body.student_name ?? "").slice(0, 40), unit: String(body.unit ?? "").slice(0, 40),
         unit_label: String(body.unit_label ?? "").slice(0, 80), stage: String(body.stage ?? "").slice(0, 20),
         score: Number.isFinite(Number(body.score)) ? Math.round(Number(body.score)) : null, answers, photo1: p1, photo2: p2 || null,
+        exam_code: body.exam_code ? String(body.exam_code).slice(0, 60) : null,
       }),
     });
     if (!r.ok) return out({ error: "보관 실패 " + r.status }, 500, cors);
     const rows = await r.json().catch(() => []);
     return out({ ok: true, id: Array.isArray(rows) && rows[0] ? rows[0].id : null }, 200, cors);
+  }
+
+  /* ---------- 회차 정답표: 문항 구성(정답 없음) ---------- */
+  if (action === "key-plan") {
+    const code = cleanId(body.code);
+    const key = code ? await loadKey(code) : null;
+    if (!key) return out({ error: "NO_KEY · 이 회차의 정답표가 아직 서버에 없습니다 (" + code + ")" }, 404, cors);
+    return out({ plan: skeleton(key) }, 200, cors);
+  }
+  if (action === "key-list") {
+    const unit = cleanId(body.unit), stage = cleanId(body.stage);
+    const r = await db(`gns_exam_keys?unit=eq.${encodeURIComponent(unit)}&stage=eq.${encodeURIComponent(stage)}&select=code,version&order=version.asc`);
+    return out({ items: r.ok ? await r.json() : [] }, 200, cors);
+  }
+  if (action === "keys-upload") {
+    const code = Deno.env.get("GNS_STAFF_CODE") ?? "";
+    if (!code) return out({ error: "NO_STAFF_CODE · Supabase 비밀값 GNS_STAFF_CODE 를 먼저 정해 주세요" }, 503, cors);
+    if (String(body.staff_code ?? "") !== code) return out({ error: "원장님 코드가 맞지 않습니다" }, 401, cors);
+    const items = (Array.isArray(body.items) ? body.items : []).slice(0, 120).filter((k: Json) => k && typeof k.code === "string" && Array.isArray(k.pages));
+    if (!items.length) return out({ error: "올릴 정답표가 없습니다" }, 400, cors);
+    const rows = items.map((k: Json) => ({ code: String(k.code).slice(0, 60), unit: String(k.unit ?? "").slice(0, 40), stage: String(k.stage ?? "").slice(0, 20), version: Number(k.version) || 0, key: k, updated_at: new Date().toISOString() }));
+    const r = await db("gns_exam_keys?on_conflict=code", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(rows) });
+    if (!r.ok) return out({ error: "정답표 저장 실패 " + r.status + " " + (await r.text()).slice(0, 120) }, 500, cors);
+    return out({ ok: true, saved: rows.length }, 200, cors);
   }
 
   /* ---------- 원장님 PC 내려받기 (GNS_STAFF_CODE 필요) ---------- */
@@ -317,8 +392,15 @@ Deno.serve(async (req: Request) => {
   /* ---------- 채점 ---------- */
   const gkey = Deno.env.get("GEMINI_API_KEY");
   if (!gkey) return out({ error: "NO_SECRET · Supabase 비밀값 GEMINI_API_KEY 가 아직 없습니다" }, 503, cors);
-  const prompt = body.prompt;
+  let prompt = body.prompt;
   const images = body.images;
+  let vkey: Json | null = null;
+  if (typeof body.exam_code === "string" && body.exam_code) {
+    vkey = await loadKey(cleanId(body.exam_code));
+    if (!vkey) return out({ error: "NO_KEY · 이 회차의 정답표가 아직 서버에 없습니다 (" + body.exam_code + ")" }, 404, cors);
+    const sides = (Array.isArray(body.sides) ? body.sides : [1, 2]).map(Number).filter((n: number) => n === 1 || n === 2);
+    if (typeof prompt === "string") prompt = prompt.replace("{{KEY}}", keyBlock(vkey, sides.length ? sides : [1, 2]));
+  }
   if (typeof prompt !== "string" || prompt.length > 200_000) return out({ error: "prompt 가 필요합니다" }, 400, cors);
   if (!Array.isArray(images) || images.length < 1 || images.length > 2) return out({ error: "사진은 1~2장이어야 합니다" }, 400, cors);
   const imgs = images.map((x) => String(x));
@@ -367,7 +449,7 @@ Deno.serve(async (req: Request) => {
     const [primary, second] = await Promise.all([primaryP, secondP]);
     if (!primary) return out({ error: "AI 응답을 읽지 못했습니다" }, 502, cors);
     return out({
-      primary, model,
+      primary, model, plan: vkey ? skeleton(vkey) : undefined,
       second: second && Array.isArray((second as Json).items) ? second : null,
       second_model: second ? secondModel : "",
       hw_used: !!hw?.sheet, hw_notes: hw ? hw.notes.length : 0, refs_used: refs.length,
