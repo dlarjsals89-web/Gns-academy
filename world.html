@@ -376,7 +376,8 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
 .mapwrap{position:relative;flex:1 1 auto;min-height:0;margin:0;overflow:hidden}
 /* 진도 보드 — 확대·축소 없이 1:1 픽셀. 위아래로만 스크롤하는 창(가로 넘침 없음) */
 .board{
-  position:absolute;inset:0;overflow-y:scroll;overflow-x:hidden;overflow-anchor:none;overscroll-behavior:contain;
+  position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;overflow-anchor:none;overscroll-behavior:contain;
+  scrollbar-gutter:stable;
   -webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:rgba(90,230,245,.34) rgba(255,255,255,.03);
   background:radial-gradient(80% 70% at 50% 42%,rgba(14,46,68,.5),transparent 72%)
 }
@@ -1303,7 +1304,9 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
 @media (max-width:1100px){
   body{overflow:auto}
   #app{height:auto;min-height:100%;overflow:visible}
-  #topbar{position:sticky;top:0}
+  #topbar{position:sticky;top:0;flex-wrap:wrap;row-gap:6px}
+  /* 태블릿 폭 — 단계 탭이 찌그러지지 않게 자기 줄을 쓴다 */
+  .stagebar{order:5;flex:1 0 100%}
   .brand-tx span{display:none}
   #layout{grid-template-columns:248px minmax(0,1fr);grid-template-rows:auto auto;align-items:start;gap:10px;padding:10px}
   .panel{overflow:visible}
@@ -2681,7 +2684,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
         mx = Math.max(mx, lw); mn = Math.min(mn, lw);
       }
       var s = (mx - mn) * 0.3;
-      cuts.forEach(function (c) { if (' ·()'.indexOf(chars[c - 1]) >= 0) s -= 7; });
+      cuts.forEach(function (c) { if (' ·()'.indexOf(chars[c - 1]) >= 0) s -= 14; });
       var lastLen = lines[lines.length - 1][1] - lines[lines.length - 1][0];
       if (lastLen < 2) s += 14;
       return { s: s, lines: lines };
@@ -3877,10 +3880,11 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
       var w = b.x - a.x, h = b.y - a.y;
       if (w < 2 || h < 2) return;
 
-      /* 학년 밴드 */
+      /* 학년 밴드 — 칸이 가장자리에 붙지 않게 좌우로 조금 넓게 */
+      var bx = a.x - 8, bw = w + 16;
       g.save();
-      roundRectPath(g, a.x, a.y, w, h, Math.min(16, h * .2));
-      var lg = g.createLinearGradient(a.x, 0, a.x + w, 0);
+      roundRectPath(g, bx, a.y, bw, h, Math.min(16, h * .2));
+      var lg = g.createLinearGradient(bx, 0, bx + bw, 0);
       lg.addColorStop(0, hexA(col, .11));
       lg.addColorStop(.55, hexA(col, .045));
       lg.addColorStop(1, hexA(col, .015));
@@ -3888,7 +3892,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
       g.strokeStyle = hexA(col, .26);
       g.lineWidth = 1; g.stroke();
       g.fillStyle = hexA(col, .8);
-      g.fillRect(a.x, a.y + 10, 3.5, h - 20);
+      g.fillRect(bx, a.y + 10, 3.5, h - 20);
       g.restore();
 
       /* 왼쪽 라벨 — 🌱 초4 (11단원) · 오른쪽 완공 3/11 */
@@ -5105,7 +5109,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     },
     nodes: function () {
       return MAP.nodes.map(function (n) {
-        return { kind: n.kind, id: n.unit ? n.unit.id : (n.kind + ':' + (n.rank != null ? n.rank : n.label)), label: n.label, state: n.state, sub: n.sub, x: +n.x.toFixed(1), y: +n.y.toFixed(1) };
+        return { kind: n.kind, id: n.unit ? n.unit.id : (n.kind + ':' + (n.rank != null ? n.rank : n.label)), label: n.label, state: n.state, sub: n.sub, x: +n.x.toFixed(1), y: +n.y.toFixed(1), fs: n.fs || null, lines: n.lines || null };
       });
     },
     openUnit: function (id) {

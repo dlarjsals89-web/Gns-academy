@@ -127,6 +127,43 @@ with sync_playwright() as p:
                 ok('PC: 단원 클릭 → 상세 열림', r and opened, {'id': node, 'open': opened})
                 pg.evaluate("() => window.GNS_WORLD.closePanel()")
 
+        # 휠 스크롤 — 실제로 위아래로 내려가는지 (상세 시트가 닫힌 뒤)
+        pg.wait_for_timeout(900)
+        pg.evaluate("() => { const w = document.getElementById('mapWrap'); w.scrollIntoView({ block: 'center' }); }")
+        pg.wait_for_timeout(400)
+        wr = pg.evaluate("() => { const r = document.getElementById('mapWrap').getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width }; }")
+        pg.mouse.move(wr['x'] + wr['w'] / 2, wr['y'] + 80)
+        pg.mouse.wheel(0, 420)
+        pg.wait_for_timeout(500)
+        st1 = pg.evaluate("() => document.getElementById('board').scrollTop")
+        ok('%s: 휠로 아래로 스크롤' % name, st1 > 100, {'scrollTop': st1})
+        pg.evaluate("() => { const b = document.getElementById('board'); b.scrollTop = 0; }")
+        pg.wait_for_timeout(400)
+
+        # STAGE 2·3·4 — 가로 넘침 0 · 세로 스크롤 유지 · 콘솔 에러 0
+        for sg in (2, 3, 4):
+            pg.evaluate("n => window.GNS_WORLD.setStage(n)", sg)
+            pg.wait_for_timeout(900)
+            sm = pg.evaluate("""() => { const b = document.getElementById('board'), c = document.getElementById('world');
+              return {sw: b.scrollWidth, w: b.clientWidth, sh: b.scrollHeight, h: b.clientHeight, cw: c.clientWidth}; }""")
+            ok('%s: STAGE %d 가로 넘침 0' % (name, sg), sm['sw'] <= sm['w'] + 1, sm)
+            if sg < 4:
+                ok('%s: STAGE %d 세로 스크롤' % (name, sg), sm['sh'] > sm['h'] + 40, sm)
+            pg.screenshot(path=os.path.join(OUT, 'world-scroll-%s-%s-stage%d.png' % (TAG, name, sg)))
+        pg.evaluate("() => window.GNS_WORLD.setStage(1)")
+        pg.wait_for_timeout(900)
+
+        # 단원 상세(바텀시트) 열기·닫기
+        node = pg.evaluate("""() => { const n = (window.GNS_WORLD.nodes() || []).find(x => x.kind === 'unit'); return n ? n.id : null; }""")
+        if node:
+            pg.evaluate("id => window.GNS_WORLD.openUnit(id)", node)
+            pg.wait_for_timeout(800)
+            opened = pg.evaluate("() => document.getElementById('unitSheet').classList.contains('open')")
+            ok('%s: 단원 상세 열림' % name, opened, node)
+            pg.screenshot(path=os.path.join(OUT, 'world-scroll-%s-%s-unit.png' % (TAG, name)))
+            pg.evaluate("() => window.GNS_WORLD.closePanel()")
+            pg.wait_for_timeout(400)
+
         ok('%s: 콘솔 오류 0' % name, not errs, errs[:4])
         c.close()
     b.close()
