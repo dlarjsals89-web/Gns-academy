@@ -11488,7 +11488,7 @@ const GNS = (function () {
     RATIO: 1.55,
     chars: [], sig: '', labels: true, lastCheck: 0, tex: {}, heroMap: null,
     grp: null, city: null, built: 0, frames: {}, spotted: false, lastBuild: 0,
-    atlas: {}, bakeQ: [], posePhase: null,        /* 걷기 아틀라스 캐시 · 굽기 대기열 · 검증용 고정 자세 */
+    atlas: {}, bakeQ: [], posePhase: null, hold: false,   /* 걷기 아틀라스 캐시 · 굽기 대기열 · 검증용 고정 자세 */
     shadowTex: null, dustTex: null, dustGrp: null, dust: [], dustAt: 0, steps: 0
   };
 
@@ -12268,6 +12268,7 @@ const GNS = (function () {
       var cur = CITY[ch.island];
       if (!cur) { spr.visible = false; continue; }
       var obs = walkObstacles(ch.island);
+      if (WALK.hold) ch.pause = Math.max(ch.pause, 0.05);   /* 검증용 — 제자리에 세워 두기 */
 
       if (ch.mode === 'bridge' && ch.bridge) {
         /* ── 넓적한 3D 다리 위 — 데크 중심선을 따라 걸어 옆 섬으로 건넌다 ── */
@@ -12559,6 +12560,8 @@ const GNS = (function () {
       WALK.posePhase = (phase == null ? null : ((phase % 1) + 1) % 1);
       return WALK.posePhase;
     },
+    /* 검증용 — 산책을 잠시 멈춰 한 자세를 오래 찍는다 (null/false 면 다시 걷는다) */
+    hold: function (on) { WALK.hold = (on !== false && on != null); return WALK.hold; },
     /* 검증용 — 지금 걷기 프레임 상태 요약 */
     gait: function () {
       return WALK.chars.map(function (ch) {
