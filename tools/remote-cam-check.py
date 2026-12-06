@@ -249,8 +249,14 @@ with sync_playwright() as p:
     tp.wait_for_timeout(500)
     rs = tp.evaluate("() => window.__GNS_EXAM__.remote.state()")
     ok('수신: 📡 원격 카메라 모드', rs['on'] is True, rs)
-    st2 = sp.evaluate("() => window.__GNS_EXAM__.sender.state()")
-    ok('수신: 송출기가 태블릿 핑을 받음(15초 안)', st2['peerAgeMs'] is not None and st2['peerAgeMs'] < 15000, st2['peerAgeMs'])
+    st2 = {}
+    t_peer = time.time()
+    while time.time() - t_peer < 6:
+        sp.wait_for_timeout(400)
+        st2 = sp.evaluate("() => window.__GNS_EXAM__.sender.state()")
+        if st2.get('peerAgeMs') is not None and st2['peerAgeMs'] < 15000:
+            break
+    ok('수신: 송출기가 태블릿 핑을 받음(15초 안)', st2.get('peerAgeMs') is not None and st2['peerAgeMs'] < 15000, st2.get('peerAgeMs'))
 
     # 프리뷰 도착
     got_prev = False
