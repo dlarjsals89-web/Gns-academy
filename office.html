@@ -2,7 +2,14 @@
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<meta name="theme-color" content="#15595a">
+<meta name="theme-color" content="#127e7f">
+<link rel="manifest" href="manifest-office.webmanifest">
+<link rel="apple-touch-icon" href="icon-office-192.png">
+<link rel="icon" href="icon-office-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="AI 사무실">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>GNS AI 사무실 · 원장님 전용</title>
 <link rel="icon" href="icon-192.png">
 <style>
@@ -637,6 +644,30 @@ function boot(){
 }
 window.GNS_OFFICE_BOOT=boot;
 if(window.GNS_OFFICE_GATE_OPEN&&window.GNS_OFFICE_GATE_OPEN())boot();
+})();
+</script>
+<div id="appInstall" style="position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9999;display:none;
+  background:#15595a;color:#fff;border-radius:16px;padding:10px 12px;box-shadow:0 8px 24px rgba(0,0,0,.35);font-size:14px;align-items:center;gap:10px;max-width:92vw">
+  <img src="icon-office-192.png" alt="" width="36" height="36" style="border-radius:9px">
+  <span id="appInstallTx" style="line-height:1.35">홈 화면에 <b>AI 사무실</b> 앱을 설치하면<br>한 번에 열 수 있어요</span>
+  <button type="button" id="appInstallBtn" style="font:inherit;font-weight:800;border:0;border-radius:10px;padding:8px 12px;background:#FFC94A;color:#15595a">설치</button>
+  <button type="button" id="appInstallX" aria-label="닫기" style="font:inherit;border:0;background:none;color:#cfe;font-size:18px">✕</button>
+</div>
+<script>
+(function(){
+  try{ if('serviceWorker' in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(function(){}); }catch(e){}
+  var box=document.getElementById('appInstall'), btn=document.getElementById('appInstallBtn'), tx=document.getElementById('appInstallTx');
+  var standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
+  var dismissed=false; try{ dismissed = localStorage.getItem('gns-office-install-x')==='1'; }catch(e){}
+  if(standalone || dismissed) return;
+  var deferred=null;
+  function show(){ box.style.display='flex'; }
+  window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); deferred=e; show(); });
+  var ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  if(ios){ tx.innerHTML='아래 <b>공유 ⬆️</b> → <b>홈 화면에 추가</b>를 누르면<br>AI 사무실 앱이 생겨요'; btn.style.display='none'; setTimeout(show,1500); }
+  btn.onclick=function(){ if(!deferred){ tx.innerHTML='브라우저 메뉴(⋮) → <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>'; return; } deferred.prompt(); deferred.userChoice.finally(function(){ box.style.display='none'; deferred=null; }); };
+  document.getElementById('appInstallX').onclick=function(){ box.style.display='none'; try{ localStorage.setItem('gns-office-install-x','1'); }catch(e){} };
+  window.addEventListener('appinstalled', function(){ box.style.display='none'; });
 })();
 </script>
 </body></html>
