@@ -2911,7 +2911,7 @@ create policy gns_state_rw on public.gns_state
        isConnected() → boolean · getWidth()/getHeight() → int · getLatestFrameBase64() → data URL */
   const camSrcNativeBtn = $("#camSrcNative");
   let camNative = false, camNativeTimer = 0, camNativeBusy = false, camNativeOk = false;
-  let camNativeImg = null, camNativeLast = "", camNativeWatch = 0;
+  let camNativeImg = null, camNativeLast = "", camNativeWatch = 0, camNativeWaitFrom = 0;
 
   function nativeApi() {
     try { return (typeof window !== "undefined" && window.GnsNativeWebcam) ? window.GnsNativeWebcam : null; }
@@ -3031,12 +3031,16 @@ create policy gns_state_rw on public.gns_state
     } catch (e) { dataUrl = null; }
     if (!dataUrl) {
       if (camNativeOk) { camNativeOk = false; paintSourceBtns(); }
-      camStatus(nativeReady()
-        ? "카메라 영상을 준비하는 중…"
-        : "USB 웹캠을 기다리는 중이에요 · OTG 젠더에 웹캠을 꽂고 ‘허용’을 눌러 주세요");
+      if (!camNativeWaitFrom) camNativeWaitFrom = Date.now();
+      const waited = Date.now() - camNativeWaitFrom;
+      camStatus(!nativeReady()
+        ? (waited > 6000 ? "USB 웹캠이 아직 연결되지 않았어요 — 앱 왼쪽 위 ‘🎥 다시’를 누르거나 OTG를 다시 꽂아 주세요"
+          : "USB 웹캠을 기다리는 중이에요 · OTG 젠더에 웹캠을 꽂고 ‘허용’을 눌러 주세요")
+        : (waited > 6000 ? "카메라 영상이 늦어요 — 앱 왼쪽 위 ‘🎥 다시’를 눌러 주세요" : "카메라 영상을 준비하는 중…"));
       nativeSchedule(500);
       return;
     }
+    camNativeWaitFrom = 0;
     /* 같은 사진이면 다시 그리지 않는다 (발열·메모리 줄이기) */
     if (dataUrl === camNativeLast) { nativeSchedule(180); return; }
     camNativeLast = dataUrl;
