@@ -15,6 +15,7 @@
 alter table public.gns_state enable row level security;
 
 -- 2) 예전의 넓은 정책들 지우기
+drop policy if exists gns_public_rw on public.gns_state;   -- 실제 DB 에 있던 '누구나 전부' 정책
 drop policy if exists gns_state_rw on public.gns_state;
 drop policy if exists gns_state_all on public.gns_state;
 drop policy if exists gns_state_read on public.gns_state;
@@ -36,7 +37,7 @@ create policy gns_state_insert on public.gns_state
 -- 5) 고치기 — 정해진 세 줄만, id는 바꾸지 못하게 (with check 로 id 고정)
 create policy gns_state_update on public.gns_state
   for update to anon
-  using (id in ('gns-main', 'gns-games', 'gns-shop', 'gns-main') or id like 'gns-remote-cam-%')
+  using (id in ('gns-main', 'gns-games', 'gns-shop') or id like 'gns-remote-cam-%')
   with check (id in ('gns-main', 'gns-games', 'gns-shop') or id like 'gns-remote-cam-%');
 
 -- 5-1) 📡 원격 카메라(공기계 → 태블릿) 행 — 자리 1/2/3 마다 세 줄을 더 쓴다

@@ -145,6 +145,8 @@
         var v = raw[id];
         if (!isObj(v)) return;
         o[id] = { lv: clamp(num(v.lv, 1), 1, MAX_LV), star: clamp(num(v.star, 1), 1, MAX_STAR) };
+        /* 🏙 3D 대도시에서 이 캐릭터가 사는 층(학년 섬 id) — 산 순간의 학년, 3D 에서 옮기면 바뀐다 */
+        if (typeof v.floor === 'string' && /^[a-z][a-z0-9]{0,5}$/.test(v.floor)) o[id].floor = v.floor;
       });
     }
     STARTER.forEach(function (id) { if (!o[id]) o[id] = { lv: 1, star: 1 }; });
@@ -258,9 +260,24 @@
     lsSet(LEGACY, JSON.stringify(out));
     return out;
   }
+  /* 🏙 구매 층 도장 — 새로 생긴 캐릭터에는 그 학생의 지금 학년 층을 적고,
+     레벨업·승급처럼 {lv,star}만 다시 쓰는 경로에서도 예전 층을 잃지 않게 이어 준다 */
+  function stampFloors(sid, prev, rec) {
+    if (!rec || !isObj(rec.owned)) return;
+    var po = (prev && isObj(prev.owned)) ? prev.owned : null;
+    var st = findStudent(sid), g = st && typeof st.grade === 'string' ? st.grade : '';
+    Object.keys(rec.owned).forEach(function (id) {
+      var o = rec.owned[id];
+      if (!o || o.floor) return;
+      var p = po ? po[id] : null;
+      if (p && typeof p.floor === 'string' && p.floor) { o.floor = p.floor; return; }
+      if (!p && po && g && STARTER.indexOf(id) < 0) o.floor = g;   /* 이번에 새로 산 캐릭터 */
+    });
+  }
   function write(s, why) {
     var b = ensure(), aid = activeId();
     var rec = norm(Object.assign({}, s));
+    stampFloors(aid, b.byStudent[aid], rec);
     rec.updated = Date.now();
     coinLogDiff(aid, b.byStudent[aid], rec, why);
     b.byStudent[aid] = rec;
@@ -273,6 +290,7 @@
   function writeOf(id, s, why) {
     var b = ensure(), sid = String(id);
     var rec = norm(Object.assign({}, s));
+    stampFloors(sid, b.byStudent[sid], rec);
     rec.updated = Date.now();
     coinLogDiff(sid, b.byStudent[sid], rec, why);
     b.byStudent[sid] = rec;

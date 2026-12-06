@@ -1751,7 +1751,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
   <button class="be-x" id="backExamX" type="button" aria-label="닫기">✕</button>
 </div>
 
-<script src="gns-wallet.js?v=5"></script>
+<script src="gns-wallet.js?v=6"></script>
 <script>
 /* ===== QA — 런타임 오류 수집 (window.__world.errors()) · 화면에는 아무 영향 없음 ===== */
 (function () {
@@ -1882,11 +1882,11 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
 
   var STAGE_INFO = {
     1: { no: 1, tag: 'STAGE 1', name: '기초', tier: '초등', icon: '🌱', tiers: ['e4', 'e5', 'e6'],
-         sub: '수와 연산, 도형의 첫 단추', coin: 10, finish: 15 },
+         sub: '수와 연산, 도형의 첫 단추', coin: 500, finish: 600 },
     2: { no: 2, tag: 'STAGE 2', name: '도약', tier: '중등', icon: '🛰️', tiers: ['m1', 'm2', 'm3'],
-         sub: '식과 함수, 도형의 성질을 잇다', coin: 40, finish: 60 },
+         sub: '식과 함수, 도형의 성질을 잇다', coin: 500, finish: 650 },
     3: { no: 3, tag: 'STAGE 3', name: '심화', tier: '고등', icon: '🌌', tiers: ['ch1', 'ch2', 'alg', 'cal', 'prob', 'adv'],
-         sub: '수능 범위 37단원의 실전 구간', coin: 150, finish: 220 },
+         sub: '수능 범위 37단원의 실전 구간', coin: 520, finish: 700 },
     4: { no: 4, tag: 'FINAL', name: '수능', tier: '완주', icon: '🏛️', tiers: [],
          sub: '101단원의 정점 — 명예의 전당', coin: 0, finish: 0 }
   };
@@ -2047,6 +2047,8 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     var pc = (typeof prev.coins === 'number' && isFinite(prev.coins)) ? prev.coins : 0;
     if (!st) return Math.max(0, Math.round(pc));
     var mine = towerCoinsOf(st), tb = prev.towerBase;
+    /* 코인표가 바뀐 뒤 처음 — 지갑 잔액은 그대로 두고 기준(towerBase)만 새 표로 다시 잡는다 */
+    if ((+prev.coinTable || 1) !== COIN_TABLE_VER) return Math.max(0, Math.round(pc));
     if (tb && String(tb.studentId) === String(st.id) && typeof tb.coins === 'number') {
       return Math.max(0, Math.round(pc + (mine - tb.coins)));
     }
@@ -2072,6 +2074,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
       student: st ? { id: st.id, name: st.name || '', grade: st.grade || '' } : null,
       coins: mergeWallet(st),
       towerBase: { studentId: st ? st.id : null, coins: towerCoinsOf(st) },
+      coinTable: COIN_TABLE_VER,
       earned: earnedOf(st), spent: w ? w.spent.reduce(function (a, x) { return a + (+x.price || 0); }, 0) : 0,
       progress: { full: t.full, total: t.tot, pct: t.tot ? Math.round(t.full / t.tot * 100) : 0, overall: t.overall, byGrade: byGrade },
       rank: { name: rk.n, short: rk.s, ico: rk.ico, level: t.rank + 1, pct: t.overall },
@@ -2252,12 +2255,17 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     return n;
   }
   function baseMultOf(st) { return 1 + builtCountOf(st) * 0.008; }
+  /* 🪙 코인 경제 (2026-12-06 · tools/coin-sim/sim.py 시뮬레이션)
+       1코인 = 2.5원(문화상품권 5,000원 = 2,000코인) · 성실한 학생 한 달 ≈ 4,000코인 ≈ 밥 한 끼 10,000원
+       배율은 누적 진도 전체에 소급되므로 1.2배를 넘지 않게 묶는다 (상한이 없으면 1년 뒤 1.8배까지 불어난다) */
+  var COIN_MULT_MAX = 1.2;
+  var COIN_TABLE_VER = 2;         /* 코인표가 바뀌면 올린다 — 지난 진도를 새 표로 다시 쳐서 한꺼번에 주지 않게 */
   function coinMultOf(st) {
     var m = baseMultOf(st);
     m += synergySumOf(st);
     if (buffActiveOf(st)) m += 0.2;
     m += petBuffPct() / 100;      /* 활성 펫(펫 아지트) 코인 버프 */
-    return m;
+    return Math.min(COIN_MULT_MAX, m);
   }
   function earnedOf(st) { return Math.round(earnedBaseOf(st) * coinMultOf(st)); }
   function balanceOf(st) {
