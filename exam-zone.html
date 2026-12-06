@@ -3197,7 +3197,15 @@ create policy gns_state_rw on public.gns_state
 
   /* 자동 스캔 임계값 — 240×339 축소 프레임 기준으로 잡았다 (아래 analyzeFrame) */
   const AS = {
-    T: { mean: 120, p50: 130, std: 6, edge: 2.6, ink: 0.22, sharp: 80, still: 9.0 },
+    T: { mean: 120, p50: 130, std: 6, edge: 2.6, ink: 0.22, sharp: 80, still: 9.0, sat: 255 },
+    /* 📡 원격(공기계) 프리뷰 전용 기준 — 640px · JPEG q0.55 로 한 번 더 굽고 1.2초에 한 장만 온다.
+       · 실내 조명 아래 종이는 p50 100~125 정도로 어둡다 (오늘 실기 사진 110~125)
+       · JPEG 재압축으로 라플라시안(sharp)이 크게 떨어진다 — 실사진을 실기처럼 흐리게(카메라 초점·거리)
+         만든 프레임에서 9~35, 로컬 1080p 는 200~2000. 그래서 sharp 는 ‘민무늬 차단’ 정도(5)만 본다.
+         (저장되는 사진은 공기계가 1600px 로 다시 찍은 것이라 프리뷰가 흔들려도 사진은 선명하다)
+       · 손·책상 모서리가 가이드에 조금 걸쳐도 종이로 봐야 한다 (ink 0.42)
+       · 다만 나무 책상(p50 110·채도 58)까지 종이로 보면 안 되므로 채도(sat)로 막는다 */
+    RT: { mean: 100, p50: 95, bright: 0.35, std: 5.0, edge: 1.3, ink: 0.42, sharp: 5, still: 18.0, sat: 45 },
     timer: 0, running: false, prev: null, stable: 0, state: "idle",
     hitAt: 0, needReset: false, resetSeen: false, metrics: null, frames: 0,
     paperStreak: 0, missAt: 0, holdAt: 0, pvTs: 0, pvSeenAt: 0
@@ -3460,12 +3468,16 @@ create policy gns_state_rw on public.gns_state
     const n = cw * ch;
     const g = new Uint8Array(n);
     const hist = new Uint32Array(64);
+    const sath = new Uint32Array(32);   /* 채도(색의 진하기) 분포 — 나무 책상을 종이로 착각하지 않게 */
     let sum = 0, bright = 0, dark = 0;
     for (let i = 0, p = 0; i < n; i++, p += 4) {
       const v = (d[p] * 299 + d[p + 1] * 587 + d[p + 2] * 114) / 1000;
       g[i] = v; sum += v; hist[v >> 2]++;
       if (v > 150) bright++;
       if (v < 100) dark++;
+      const mx = d[p] > d[p + 1] ? (d[p] > d[p + 2] ? d[p] : d[p + 2]) : (d[p + 1] > d[p + 2] ? d[p + 1] : d[p + 2]);
+      const mn = d[p] < d[p + 1] ? (d[p] < d[p + 2] ? d[p] : d[p + 2]) : (d[p + 1] < d[p + 2] ? d[p + 1] : d[p + 2]);
+      sath[(mx - mn) >> 3]++;
     }
     const mean = sum / n;
     /* 밝기 분포 — 종이(밝은 다수) + 인쇄(어두운 소수)를 조명에 상관없이 본다 */
@@ -3476,6 +3488,10 @@ create policy gns_state_rw on public.gns_state
       return 254;
     }
     const p10 = pct(0.1), p50 = pct(0.5), p90 = pct(0.9);
+    /* 가운데 값 채도 — 종이는 흰색이라 낮고(조명이 따뜻해도 40 안팎), 나무 책상은 50을 넘는다 */
+    let satP50 = 252;
+    { const target = n * 0.5; let acc = 0;
+      for (let b = 0; b < 32; b++) { acc += sath[b]; if (acc >= target) { satP50 = b * 8 + 4; break; } } }
     let ink = 0, inkCut = p50 - 40;
     for (let i = 0; i < n; i++) if (g[i] < inkCut) ink++; 
     let sq = 0;
@@ -3515,18 +3531,23 @@ create policy gns_state_rw on public.gns_state
     }
     AS.prev = g;
     return { mean: mean, std: std, edge: edge, lvar: lvar, diff: diff, bright: bright / n, dark: dark / n,
-             p10: p10, p50: p50, p90: p90, ink: ink / n, w: cw, h: ch, g: g };
+             p10: p10, p50: p50, p90: p90, ink: ink / n, sat: satP50, w: cw, h: ch, g: g };
   }
   /* 시험지 판정 — 종이(밝음) + 인쇄(어두운 글씨·대비) + 선명 + 멈춤
      · 일체형 웹캠·브릿지는 JPEG 압축·축소 노이즈가 커서 ‘멈춤’을 조금 넉넉하게 본다
      · 📡 원격은 640px 저용량 프리뷰라 노이즈가 더 크다 — 1.2초 간격 프레임이라 멈춤 기준을 넉넉히 둔다 */
-  function asStillMax() { return camRemote ? 14.0 : ((camNative || camBridge) ? 12.5 : AS.T.still); }
+  function asT() { return camRemote ? AS.RT : AS.T; }
+  function asStillMax() { return camRemote ? AS.RT.still : ((camNative || camBridge) ? 12.5 : AS.T.still); }
+  function asLitOK(m, T) { return camRemote ? (m.p50 >= T.p50 || (m.bright >= T.bright && m.mean >= T.mean))
+                                           : (m.p50 >= T.p50 || (m.bright >= 0.45 && m.mean >= 100)); }
   function asJudge(m) {
     if (!m) return { paper: false, sharp: false, still: false, stillMax: asStillMax() };
-    const T = AS.T;
+    const T = asT();
     /* 종이로 보는 기준 — 밝은 종이가 가이드의 절반 가까이 차면(조명이 조금 어두워도) 종이로 본다 */
-    const litOK = (m.p50 >= T.p50) || (m.bright >= 0.45 && m.mean >= 100);
-    const paper = litOK && m.std >= T.std && m.edge >= T.edge && m.ink <= T.ink;
+    const litOK = asLitOK(m, T);
+    let paper = litOK && m.std >= T.std && m.edge >= T.edge && m.ink <= T.ink;
+    /* 📡 원격 — 색이 진한(채도 높은) 화면은 나무 책상·가구다. 종이는 흰색이라 채도가 낮다 */
+    if (camRemote && m.sat != null && m.sat > T.sat) paper = false;
     const sharp = m.lvar >= T.sharp;
     const stillMax = asStillMax();
     const still = m.diff != null && m.diff <= stillMax;
@@ -3535,13 +3556,18 @@ create policy gns_state_rw on public.gns_state
   /* 왜 시험지로 안 보이는지 — 화면에 짧게 이유를 적어 준다 (원장님이 바로 고칠 수 있게) */
   function asWhy(m) {
     if (!m) return "🤖 시험지를 가이드 안에 비춰 주세요";
-    const T = AS.T, why = [];
-    if (!((m.p50 >= T.p50) || (m.bright >= 0.45 && m.mean >= 100))) why.push("밝기 부족");
+    const T = asT(), why = [];
+    if (!asLitOK(m, T)) why.push("밝기 부족");
     if (m.std < T.std) why.push("대비 약함");
     if (m.edge < T.edge) why.push("윤곽 흐림");
     if (m.ink > T.ink) why.push("배경이 많음");
+    if (camRemote && m.sat != null && m.sat > T.sat) why.push("색이 진함(책상?)");
     if (!why.length) return "🤖 시험지를 가이드 안에 비춰 주세요";
     return "🤖 시험지로 안 보여요 · " + why.join("·") + " — 가이드 안을 종이로 꽉 채워 주세요";
+  }
+  /* 종이로는 보이는데 인쇄가 흐릿할 때의 이유 — sharp 탈락도 화면에 드러나게 한다 */
+  function asWhySharp(m) {
+    return "🤖 종이는 보여요 · 초점 흐림 — 폰을 조금 더 가까이·흔들리지 않게 비춰 주세요";
   }
   function paint(state, text) {
     if (camGuide) {
@@ -3611,8 +3637,9 @@ create policy gns_state_rw on public.gns_state
       AS.stable = 0; AS.state = "idle"; AS.hitAt = 0; AS.paperStreak = 0; AS.holdAt = 0;
       if (!AS.missAt) AS.missAt = Date.now();
       const long = Date.now() - AS.missAt > 2500;
+      /* 종이는 보이는데 선명도(sharp)만 떨어졌으면 그 이유를 따로 적는다 — 예전엔 화면이 그냥 멈춘 것처럼 보였다 */
       paint("idle", AS.needReset ? "📄 2쪽(뒷면)을 가이드 안에 비춰 주세요"
-        : (long ? asWhy(m) : "🤖 시험지를 가이드 안에 비춰 주세요"));
+        : (long ? (j.paper ? asWhySharp(m) : asWhy(m)) : "🤖 시험지를 가이드 안에 비춰 주세요"));
       schedule(180); return;
     }
     AS.missAt = 0;
@@ -3850,7 +3877,7 @@ create policy gns_state_rw on public.gns_state
   function rcamSince(at) { return at ? "&updated_at=gt." + encodeURIComponent(at) : ""; }
 
   /* ─────────── 수신기(태블릿) ─────────── */
-  const RCAMV = { timer: 0, busy: false, seat: 1, pvAt: "", shotAt: "", reqId: "", awaiting: false, reqAt: 0, pingTimer: 0, lastPv: "", fails: 0, got: 0, pvTs: 0, ctl: { v: 1, shoot: null } };
+  const RCAMV = { timer: 0, busy: false, seat: 1, pvAt: "", shotAt: "", reqId: "", awaiting: false, reqAt: 0, pingTimer: 0, lastPv: "", fails: 0, got: 0, pvTs: 0, pvWait: 0, ctl: { v: 1, shoot: null } };
 
   function rcamStatus(msg) {
     if (camMsg) camMsg.hidden = true;
@@ -3884,6 +3911,7 @@ create policy gns_state_rw on public.gns_state
   }
   function stopRemote() {
     if (RCAMV.timer) { clearTimeout(RCAMV.timer); RCAMV.timer = 0; }
+    if (RCAMV.pvWait) { clearTimeout(RCAMV.pvWait); RCAMV.pvWait = 0; }
     if (RCAMV.pingTimer) { clearInterval(RCAMV.pingTimer); RCAMV.pingTimer = 0; }
     const wasAwaiting = RCAMV.awaiting;
     RCAMV.awaiting = false;
@@ -3922,17 +3950,39 @@ create policy gns_state_rw on public.gns_state
     if (at === RCAMV.pvAt) return;
     RCAMV.pvAt = at;
     const d = r.row.students || {};
-    /* 새 프리뷰가 올린 시각 — 자동 스캔(asTick)은 이 값이 바뀔 때만 한 장씩 판정한다 */
-    if (d.ts != null) RCAMV.pvTs = Number(d.ts) || 0;
-    if (d.preview && camRemoteImg && d.preview !== RCAMV.lastPv) {
-      RCAMV.lastPv = d.preview;
-      camRemoteImg.onload = () => {
-        layoutGuide();                                   /* 프리뷰 화면비에 맞춰 A4 가이드를 다시 맞춘다 */
-        if (camAuto && !AS.running) asArm(true);          /* 첫 프레임이 오면 자동 스캔 시작 */
+    if (d.preview && camRemoteImg) {
+      /* 새 프리뷰가 올린 시각(d.ts) — 자동 스캔(asTick)은 이 값이 바뀔 때만 한 장씩 판정한다.
+         ⚠️ 이 값을 src 대입 직후에 확정하면, <img> 가 아직 디코딩되지 않았는데 asTick 이 먼저 돌아
+         그 시각을 먹어 버리고 정작 새 이미지가 로드된 뒤에는 판정을 건너뛴다(한 장씩 밀림).
+         → onload(→ 실제로 그릴 수 있게 된 순간) 안에서만 확정한다. */
+      const pvTs = (d.ts != null) ? (Number(d.ts) || 0) : 0;
+      const pvReady = () => {
+        if (pvTs) RCAMV.pvTs = pvTs;
+        layoutGuide();                                    /* 프리뷰 화면비에 맞춰 A4 가이드를 다시 맞춘다 */
+        if (camAuto) {
+          if (!AS.running) asArm(true);                    /* 첫 프레임이 오면 자동 스캔 시작 */
+          else schedule(0);                                /* 새 장이 디코딩됐으니 곧바로 한 장 판정 */
+        }
       };
-      camRemoteImg.src = d.preview;
-      camRemoteImg.hidden = false;
-      RCAMV.got++;
+      if (d.preview !== RCAMV.lastPv) {
+        RCAMV.lastPv = d.preview;
+        camRemoteImg.onload = pvReady;
+        camRemoteImg.onerror = () => { RCAMV.lastPv = ""; };  /* 깨진 장은 다음 장을 기다린다 */
+        camRemoteImg.src = d.preview;
+        camRemoteImg.hidden = false;
+        /* onload 가 오지 않는 예외(같은 URL 재사용 등)에서도 0.5초 뒤엔 판정이 따라오게 —
+           단, 그때도 그림이 실제로 준비된 것을 확인한 뒤에만 확정한다 */
+        if (RCAMV.pvWait) { clearTimeout(RCAMV.pvWait); RCAMV.pvWait = 0; }
+        RCAMV.pvWait = setTimeout(() => {
+          RCAMV.pvWait = 0;
+          if (camRemoteImg.complete && camRemoteImg.naturalWidth > 0) pvReady();
+        }, 500);
+        RCAMV.got++;
+      } else if (camRemoteImg.complete && camRemoteImg.naturalWidth > 0) {
+        /* 같은 화면이 다시 올라온 경우(정지된 장면·같은 바이트) — 화면에 이미 있는 그 장이므로 바로 판정한다.
+           이걸 건너뛰면 조용한 시험지가 계속 와도 다시 판정하지 못해 촬영을 놓친다. */
+        pvReady();
+      }
     }
     /* 공기계가 쓰는 배율을 슬라이더에 맞춰 둔다 (둘이 다른 값으로 보이지 않게) */
     if (d.zoom != null && Date.now() - rcamZoomPushAt > 1600) {
@@ -6981,6 +7031,7 @@ create policy gns_state_rw on public.gns_state
       analyze: (src, r) => analyzeFrame(src, r ? r.x : 0, r ? r.y : 0, r ? r.w : (src && src.width) || 0, r ? r.h : (src && src.height) || 0),
       judge: asJudge,
       thresholds: AS.T,
+      remoteThresholds: AS.RT,
       guideRect: guideRectInVideo,
       state: () => ({
         open: !!(camSheet && camSheet.classList.contains("show")),
@@ -7026,6 +7077,14 @@ create policy gns_state_rw on public.gns_state
         auto: camAuto, running: AS.running, scan: AS.state, stable: AS.stable,
         pvTs: RCAMV.pvTs, analyzedTs: AS.pvTs, needReset: AS.needReset, resetSeen: AS.resetSeen,
         slot: camSlot, srcW: camSrcW(), srcH: camSrcH(),
+        metrics: AS.metrics ? {
+          mean: Math.round(AS.metrics.mean * 10) / 10, std: Math.round(AS.metrics.std * 10) / 10,
+          edge: Math.round(AS.metrics.edge * 10) / 10, lvar: Math.round(AS.metrics.lvar),
+          ink: Math.round(AS.metrics.ink * 1000) / 1000, sat: AS.metrics.sat,
+          p50: AS.metrics.p50, bright: Math.round(AS.metrics.bright * 1000) / 1000,
+          diff: AS.metrics.diff == null ? null : Math.round(AS.metrics.diff * 10) / 10
+        } : null,
+        judge: AS.metrics ? asJudge(AS.metrics) : null,
         guide: CAM_LAY ? { x: Math.round(CAM_LAY.gx), y: Math.round(CAM_LAY.gy), w: Math.round(CAM_LAY.gW), h: Math.round(CAM_LAY.gH) } : null
       }),
       shootText: rcamGrab
