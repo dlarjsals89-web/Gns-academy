@@ -3744,6 +3744,13 @@ create policy gns_state_rw on public.gns_state
   function rcamRowId(seat, kind) { return "gns-remote-cam-" + (Number(seat) || 1) + (kind || ""); }
   function rcamSeatNow() { return SEAT_ON ? SEAT_PARAM : (camStation || 1); }
   function rcamShort(e) { return String((e && e.message) || e || "").replace(/\s+/g, " ").slice(0, 70); }
+  /* 401·403 이면 표 정책(RLS)에서 원격 카메라 행이 막힌 것 — 고칠 곳을 알려 준다 */
+  function rcamErrHint(e) {
+    const t = rcamShort(e);
+    return /\b(401|403)\b/.test(t)
+      ? t + " · Supabase 정책(RLS)에서 gns-remote-cam-% 행이 막혔는지 확인해 주세요 (저장소의 supabase-rls-hardening.sql)"
+      : t;
+  }
 
   async function rcamGetRow(rowId, extra) {
     const c = cloudCfg();
@@ -3825,7 +3832,7 @@ create policy gns_state_rw on public.gns_state
       RCAMV.fails = 0;
     } catch (e) {
       RCAMV.fails++;
-      if (RCAMV.fails === 2) rcamStatus("⚠️ 공기계와 연결하지 못했습니다 · " + rcamShort(e) + " — 클라우드 설정·와이파이를 확인해 주세요");
+      if (RCAMV.fails === 2) rcamStatus("⚠️ 공기계와 연결하지 못했습니다 · " + rcamErrHint(e));
     } finally {
       RCAMV.busy = false;
       rcamLoop(wait);
@@ -3892,7 +3899,7 @@ create policy gns_state_rw on public.gns_state
       await rcamPutCtl({ shoot: { cmd: "shoot", reqId: reqId, ts: Date.now() } });
     } catch (e) {
       RCAMV.awaiting = false;
-      rcamStatus("⚠️ 촬영 요청을 보내지 못했어요 · " + rcamShort(e));
+      rcamStatus("⚠️ 촬영 요청을 보내지 못했어요 · " + rcamErrHint(e));
       return;
     }
     setTimeout(() => {
@@ -4207,7 +4214,7 @@ create policy gns_state_rw on public.gns_state
       RCAMS.ok++;
       if (!RCAMS.sendingShot) rcamBadge("ok", "🟢 대기중");
     } catch (e) {
-      rcamBadge("warn", "⚠️ 전송 실패 · " + rcamShort(e));
+      rcamBadge("warn", "⚠️ 전송 실패 · " + rcamErrHint(e));
     } finally { RCAMS.sending = false; }
   }
   async function rcamSendShot(reqId) {
@@ -4223,7 +4230,7 @@ create policy gns_state_rw on public.gns_state
       rcamBadge("ok", "🟢 대기중");
       try { if (navigator.vibrate) navigator.vibrate(40); } catch (e) {}
     } catch (e) {
-      rcamBadge("warn", "⚠️ 촬영 전송 실패 · " + rcamShort(e));
+      rcamBadge("warn", "⚠️ 촬영 전송 실패 · " + rcamErrHint(e));
     } finally { RCAMS.sendingShot = false; }
   }
 
