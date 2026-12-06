@@ -34,7 +34,7 @@ seen = False
 for i in range(40):
     try:
         txt = get(BASE + 'exam-zone.html?cb=' + str(int(time.time())) + str(i))
-        if 'gns-remote-cam-' in txt and 'rcamSheet' in txt:
+        if 'gns-remote-cam-' in txt and 'rcamSheet' in txt and 'remoteThresholds' in txt:
             seen = True
             print('deploy seen after', i, 'tries')
             break
@@ -47,6 +47,10 @@ if seen:
     ok('라이브: 송출기 화면·행 이름 포함', 'gns-remote-cam-' in txt and 'rcamSheet' in txt, '')
     ok('라이브: 확대 슬라이더(1.0~3.0x)', 'rcamZoomRange' in txt and 'min="1" max="3" step="0.1"' in txt, '')
     ok('라이브: 📡 원격 카메라 버튼', 'camSrcRemote' in txt, '')
+    ok('라이브: 원격 전용 판정 기준(AS.RT)·채도 항목 포함',
+       'remoteThresholds' in txt and 'sat: 45' in txt and '색이 진함' in txt and 'asWhySharp' in txt, '')
+    ok('라이브: 프리뷰 시각을 onload 안에서 확정(디코딩 후 판정)',
+       'camRemoteImg.onload = pvReady' in txt and 'if (pvTs) RCAMV.pvTs = pvTs;' in txt, '')
 
 FAKE = """
 (() => {
