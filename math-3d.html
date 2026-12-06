@@ -11654,9 +11654,9 @@ const GNS = (function () {
   var WALK_FR = 6;
   function walkAtlasOpt(kind) {
     /* maxW: 아틀라스 한 프레임의 최대 가로 픽셀 — 화면 크기에 맞춰 GPU 메모리를 아낀다 */
-    if (kind === 'pet') return { n: WALK_FR, hip: 0.80, swing: 6, lift: 0.05, bob: 0.035, sway: 2.0, legW: 0.52, twist: 0.30, maxW: 112 };
-    if (kind === 'student') return { n: WALK_FR, hip: 0.665, swing: 9, lift: 0.15, bob: 0.022, sway: 1.3, legW: 0.34, twist: 0.50, maxW: 320 };
-    return { n: WALK_FR, hip: 0.66, swing: 9, lift: 0.15, bob: 0.025, sway: 1.3, legW: 0.32, twist: 0.45, maxW: 112 };
+    if (kind === 'pet') return { n: WALK_FR, hip: 0.78, swing: 0, lift: 0.10, dx: 0.012, bob: 0.035, sway: 1.8, legW: 1.0, twist: 0.30, maxW: 112 };
+    if (kind === 'student') return { n: WALK_FR, hip: 0.665, swing: 4, lift: 0.18, dx: 0.015, bob: 0.022, sway: 1.4, legW: 1.0, twist: 0.50, maxW: 320 };
+    return { n: WALK_FR, hip: 0.66, swing: 3, lift: 0.16, dx: 0.015, bob: 0.025, sway: 1.3, legW: 1.0, twist: 0.45, maxW: 112 };
   }
   function walkBakeAtlas(src, key, kind) {
     var o = walkAtlasOpt(kind), n = o.n, GAP = 1;
@@ -11702,11 +11702,13 @@ const GNS = (function () {
         (function (sign) {
           var half = (bx0 + bx1) / 2;
           var x0 = sign < 0 ? bx0 : half, x1 = sign < 0 ? half : bx1;
-          var amp = Math.max(0, s * sign);            /* 이 발이 앞으로 나가는 순간 */
+          var amp = Math.max(0, s * sign);            /* 이 발이 땅에서 떠오르는 순간 */
           var ang = -sign * o.swing * Math.PI / 180 * amp;
-          var sy = 1 - o.lift * amp;                  /* 들린 발은 다리가 짧아진다 */
+          var sy = 1 - o.lift * amp;                  /* 들린 다리는 짧아져 발이 뜬다 */
+          var dx = -sign * (o.dx || 0) * sw * amp;    /* 살짝 바깥으로 내디디며 */
           var px = padX + sw / 2 + sign * sw * 0.055, py = hipY;
           piece([x0, hipY - 2, x1 - x0, fh - (hipY - 2)], function () {
+            A.translate(dx, 0);
             A.translate(px, py); A.rotate(ang); A.scale(1, sy); A.translate(-px, -py);
             A.translate(padX, padT);
           });
@@ -12357,7 +12359,7 @@ const GNS = (function () {
       ch.dd = ch.mode === 'roam' ? Math.sqrt((ch.tx - ch.x) * (ch.tx - ch.x) + (ch.tz - ch.z) * (ch.tz - ch.z)) : 0;
       var moving = speed > 0 && ch.pause <= 0;
       /* 걷기 위상은 ‘걸은 거리’로 오른다 — 빠르면 발놀림도 빨라지고, 서면 멈춘다 */
-      if (moving && stepD > 0) { ch.gait += stepD / (ch.h * 1.05); ch.idleT = 0; }
+      if (moving && stepD > 0) { ch.gait += stepD / (ch.h * 0.95); ch.idleT = 0; }
       else ch.idleT += dt;
       if (WALK.posePhase != null) { ch.gait = WALK.posePhase; ch.idleT = 0; }
       ch.ph += dt * (moving ? 7.2 : 2.4);
