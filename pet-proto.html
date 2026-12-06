@@ -118,7 +118,7 @@ img,svg{max-width:100%}
 }
 #roomTag b{display:block;font-size:8.5px;letter-spacing:.16em;color:#FFE7AE}
 
-/* ---- pet rail — 16종 파트너 독 ---- */
+/* ---- pet rail — 22종 파트너 독 ---- */
 #petRail{
   position:absolute;left:0;right:0;bottom:0;z-index:33;display:flex;align-items:center;gap:5px;
   padding:10px 11px calc(7px + env(safe-area-inset-bottom));
@@ -481,7 +481,7 @@ img,svg{max-width:100%}
 .dcard.locked .dstate{background:linear-gradient(180deg,#4A3B56,#2E2438);border-color:#1C1424;color:#FFE0A2}
 .dcard.locked .dart{opacity:.75}
 
-/* ---- 진화 도감 (16종 × 9단계) ---- */
+/* ---- 진화 도감 (22종 × 9단계) ---- */
 .dog-sub{display:flex;align-items:baseline;gap:6px;margin:10px 3px 6px}
 .dog-sub b{font-size:10px;font-weight:900;color:#FFD98A;letter-spacing:-.02em}
 .dog-sub span{font-size:7.5px;font-weight:800;color:#9E8A74}
@@ -1085,7 +1085,14 @@ const PET_KIND = {
   monkey:       {name:'원숭이', icon:'🐵', bCrit:1.9, bAtk:1.5, dSpd:2.7, dDmg:2.1},
   rooster:      {name:'닭',     icon:'🐔', bCrit:1.8, bAtk:1.4, dSpd:2.6, dDmg:2.0},
   dog:          {name:'개',     icon:'🐶', bCrit:1.7, bAtk:1.7, dSpd:2.5, dDmg:2.2},
-  pig:          {name:'돼지',   icon:'🐷', bCrit:1.2, bAtk:1.8, dSpd:2.2, dDmg:2.0}
+  pig:          {name:'돼지',   icon:'🐷', bCrit:1.2, bAtk:1.8, dSpd:2.2, dDmg:2.0},
+  /* 큐티 펫 6 — 사신수·12간지와 같은 밸런스 대역 */
+  strawberry_bunny: {name:'딸기토끼',   icon:'🍓', bCrit:1.9, bAtk:1.4, dSpd:2.6, dDmg:2.0},
+  macaron_cat:      {name:'마카롱냥',   icon:'🐱', bCrit:1.8, bAtk:1.5, dSpd:2.7, dDmg:2.0},
+  starlight_unicorn:{name:'별빛유니콘', icon:'🦄', bCrit:2.0, bAtk:1.7, dSpd:2.6, dDmg:2.3},
+  sakura_fox:       {name:'벚꽃여우',   icon:'🦊', bCrit:2.1, bAtk:1.6, dSpd:2.5, dDmg:2.2},
+  mermaid_seahorse: {name:'인어해마',   icon:'🧜‍♀️', bCrit:1.7, bAtk:1.5, dSpd:2.7, dDmg:2.1},
+  cotton_alpaca:    {name:'솜사탕알파카',icon:'🦙', bCrit:1.4, bAtk:1.6, dSpd:2.3, dDmg:2.0}
 };
 function gnsDefault(){
   return {v:1, coins:0, pet:{species:'dragon', lv:1, name:'청룡', icon:'🐉'}, wins:0, defenseWave:0, updated:0};
@@ -1164,7 +1171,7 @@ const OL = '#3B2B35';
 /* ============================================================
    1. DATA — 펫 · 진화 · 가구 · 코디 · 테마 · 친구
    ============================================================ */
-/* ── 16종 — 사신수 4 + 12간지 12 ── */
+/* ── 22종 — 사신수 4 + 12간지 12 + 큐티 펫 6 ── */
 const PETS = {
   /* 사신수 */
   dragon:   {id:'dragon',   name:'청룡',  icon:'🐉', en:'AZURE DRAGON',   grp:'sa', z:'',       tagline:'동방의 하늘을 가르는 수호수', accent:'#3FD3EF'},
@@ -1183,14 +1190,23 @@ const PETS = {
   monkey:        {id:'monkey',        name:'원숭이', icon:'🐵', en:'MONKEY',  grp:'zz', z:'신(申)', tagline:'재주 많은 꾀돌이', accent:'#D9A55E'},
   rooster:       {id:'rooster',       name:'닭',     icon:'🐔', en:'ROOSTER', grp:'zz', z:'유(酉)', tagline:'새벽을 여는 울음', accent:'#E88C6A'},
   dog:           {id:'dog',           name:'개',     icon:'🐶', en:'DOG',     grp:'zz', z:'술(戌)', tagline:'충직한 수문장',   accent:'#C89A6B'},
-  pig:           {id:'pig',           name:'돼지',   icon:'🐷', en:'PIG',     grp:'zz', z:'해(亥)', tagline:'복을 부르는 코',  accent:'#F0B6C0'}
+  pig:           {id:'pig',           name:'돼지',   icon:'🐷', en:'PIG',     grp:'zz', z:'해(亥)', tagline:'복을 부르는 코',  accent:'#F0B6C0'},
+  /* 큐티 펫 6 — 여학생 취향 파스텔 마법소녀 라인 */
+  strawberry_bunny: {id:'strawberry_bunny', name:'딸기토끼',  icon:'🍓', en:'STRAWBERRY BUNNY',  grp:'ct', z:'', tagline:'딸기 생크림처럼 달콤한 친구', accent:'#FF9EC4'},
+  macaron_cat:      {id:'macaron_cat',      name:'마카롱냥',  icon:'🐱', en:'MACARON KITTY',     grp:'ct', z:'', tagline:'파스텔 마카롱을 닮은 냥이',   accent:'#7FE3C4'},
+  starlight_unicorn:{id:'starlight_unicorn',name:'별빛유니콘',icon:'🦄', en:'STARLIGHT UNICORN', grp:'ct', z:'', tagline:'은하수를 달리는 망아지',     accent:'#B9A6FF'},
+  sakura_fox:       {id:'sakura_fox',       name:'벚꽃여우',  icon:'🦊', en:'SAKURA FOX',        grp:'ct', z:'', tagline:'꽃잎을 흩날리는 아홉꼬리',   accent:'#FFB3C7'},
+  mermaid_seahorse: {id:'mermaid_seahorse', name:'인어해마',  icon:'🧜‍♀️', en:'MERMAID SEAHORSE', grp:'ct', z:'', tagline:'산호빛 바다를 헤엄치는 요정', accent:'#6FE3E1'},
+  cotton_alpaca:    {id:'cotton_alpaca',    name:'솜사탕알파카',icon:'🦙', en:'COTTON ALPACA',    grp:'ct', z:'', tagline:'폭신한 솜사탕 구름 친구',     accent:'#FFC9E0'}
 };
 const PET_GROUPS = [
-  {id:'sa', name:'사신수 · 四神獸', en:'FOUR GUARDIANS', note:'청룡 · 백호 · 주작 · 현무'},
-  {id:'zz', name:'12간지 · 十二支', en:'TWELVE ZODIAC',  note:'자축인묘 진사오미 신유술해'}
+  {id:'sa', name:'사신수 · 四神獸', en:'FOUR GUARDIANS', note:'청룡 · 백호 · 주작 · 현무', short:'四神', tag:'사신수'},
+  {id:'zz', name:'12간지 · 十二支', en:'TWELVE ZODIAC',  note:'자축인묘 진사오미 신유술해', short:'十二支', tag:'12간지'},
+  {id:'ct', name:'큐티 펫 · Cute Pets', en:'SWEET CUTE', note:'딸기토끼 · 마카롱냥 · 유니콘 · 벚꽃여우 · 인어해마 · 솜사탕알파카', short:'큐티', tag:'큐티'}
 ];
 const PET_ORDER = Object.keys(PETS);
 const petsOf = grp => PET_ORDER.filter(id => PETS[id].grp === grp);
+const grpTag = grp => (PET_GROUPS.find(g => g.id === grp) || {}).tag || '';
 
 /* ── 9단계 진화 ── */
 const STAGES = [
@@ -1248,7 +1264,7 @@ const SAVE_KEY = 'gns-pet-proto-v1';
 const NEED_XP = STAGES.map(s => s.need);
 /* 예전 3종(여우·드래곤·부엉이) → 사신수로 이사 */
 const LEGACY_PET = {fox:'tiger', owl:'phoenix', dragon:'dragon'};
-/* 16종 모두 칸을 가진 펫 상태 */
+/* 22종 모두 칸을 가진 펫 상태 */
 function freshPets(){
   const o = {};
   PET_ORDER.forEach(id => { o[id] = {xp:0, love:40, acc:[]}; });
@@ -1360,10 +1376,10 @@ const lvOf = () => stageOf(pet().xp).lv;
 const totalStickers = () => FRIENDS.reduce((a,f) => a + (S.sent[f.id]||[]).length, 0) + S.inbox.length;
 
 /* ============================================================
-   3. PET ART — 사신수 4 · 12간지 12 = 16종, 9단계 진화 SD 일러스트
+   3. PET ART — 사신수 4 · 12간지 12 · 큐티 펫 6 = 22종, 9단계 진화 SD 일러스트
       (삼국지 조합 디펜스풍 2등신 PNG · assets/pets/{id}_lv{1..9}.png)
    ============================================================ */
-const PET_ART_VER = '4';
+const PET_ART_VER = '5';
 const BAD_ART = Object.create(null);
 const artURL = (sp, lv) => `assets/pets/${sp}_lv${lv}.png`;
 /* 그림이 아직 없으면(다른 작업이 채우는 중) 이모지로 물러난다 */
@@ -2004,7 +2020,7 @@ function renderCap(){
     <div class="cap-heart">💗 <b>${pet().love}</b></div>`;
 }
 
-/* 16종 파트너 독 — 사신수 4 + 12간지를 한 줄로 */
+/* 22종 파트너 독 — 사신수 4 + 12간지 12 + 큐티 펫 6을 한 줄로 */
 let railActive = null;
 function renderRail(){
   const rail = $('#petRail');
@@ -2016,7 +2032,7 @@ function renderRail(){
         <span class="rt">${st.lv}</span>
       </button>`;
     }).join('');
-    return `<span class="rail-grp" aria-hidden="true">${g.id==='sa'?'四神':'十二支'}</span>${items}`;
+    return `<span class="rail-grp" aria-hidden="true">${g.short || g.id}</span>${items}`;
   }).join('');
   rail.innerHTML = byGrp;
   if(railActive !== S.active){
@@ -2235,11 +2251,11 @@ function dogamHTML(){
       return `<button type="button" class="dog-card ${on?'on':''} ${sel===id?'sel':''}" data-dog="${id}" aria-pressed="${on}">
         <span class="dog-face">${petArt(id, st.lv, [], 'face')}</span>
         <b>${P.name}</b><small>Lv.${st.lv} ${st.short}</small>
-        <em>${P.grp==='sa' ? '사신수' : P.z}</em>
+        <em>${P.grp==='sa' ? '사신수' : (P.z || grpTag(P.grp))}</em>
       </button>`;
     }).join('')}</div>`).join('');
-  return `<p class="sheet-note">사신수 4종 · 12간지 12종 — 모두 <b>9단계</b>까지 진화해요. 카드를 누르면 단계 도감이 펼쳐집니다.<br>
-      부화 <b>${hatched}/16</b> · 태초 <b>${maxed}/16</b></p>
+  return `<p class="sheet-note">사신수 4종 · 12간지 12종 · 큐티 펫 6종 — 모두 <b>9단계</b>까지 진화해요. 카드를 누르면 단계 도감이 펼쳐집니다.<br>
+      부화 <b>${hatched}/${PET_ORDER.length}</b> · 태초 <b>${maxed}/${PET_ORDER.length}</b></p>
     ${groups}
     ${sel ? dogDetailHTML(sel) : ''}`;
 }
@@ -2247,7 +2263,7 @@ function renderSheet(){
   const isMenu = decoTab === 'menu';
   $('#sheetTabs').style.display = isMenu ? 'none' : 'flex';
   $$('#sheetTabs .sheet-tab').forEach(b => b.classList.toggle('on', b.dataset.tab === decoTab));
-  const titles = {items:['🪑','가구 배치','ROOM DECOR'], dog:['📖','진화 도감','PET CODEX · 16종 × 9단계'], acc:['🎀','펫 코디','PET STYLE'], theme:['🏛️','방 테마','ROOM THEME'], menu:['⚙️','메뉴','PET ATELIER']};
+  const titles = {items:['🪑','가구 배치','ROOM DECOR'], dog:['📖','진화 도감','PET CODEX · '+PET_ORDER.length+'종 × 9단계'], acc:['🎀','펫 코디','PET STYLE'], theme:['🏛️','방 테마','ROOM THEME'], menu:['⚙️','메뉴','PET ATELIER']};
   const t = titles[decoTab] || titles.items;
   $('#sheetIcon').textContent = t[0];
   $('#sheetTitle').textContent = t[1];
@@ -2299,7 +2315,7 @@ function renderSheet(){
         <div style="height:7px;border-radius:99px;background:rgba(0,0,0,.35);overflow:hidden;margin:2px 2px 7px;border:1px solid rgba(255,225,170,.2)"><i style="display:block;height:100%;width:${(p.pct*100).toFixed(1)}%;background:linear-gradient(90deg,#FFE3A0,#F0A02E);box-shadow:0 0 8px rgba(255,200,90,.7)"></i></div>
         <button type="button" class="menu-item" data-act="cookie"><i>🍪</i><span>과자 5개 충전<small>먹이면 경험치 +34, 호감도 +5</small></span><em>🪙 60</em></button>
         <button type="button" class="menu-item" data-act="deco"><i>🎀</i><span>코디 · 가구 꾸미기<small>배치 ${ITEMS.filter(i=>S.on[i.id]&&S.own[i.id]).length}/6 · 코디 ${pet().acc.length}/4</small></span><em>열기</em></button>
-        <button type="button" class="menu-item" data-act="dog"><i>📖</i><span>진화 도감<small>사신수 4 · 12간지 12 = 16종 × 9단계</small></span><em>열기</em></button>
+        <button type="button" class="menu-item" data-act="dog"><i>📖</i><span>진화 도감<small>사신수 4 · 12간지 12 · 큐티 펫 6 = 22종 × 9단계</small></span><em>열기</em></button>
         <button type="button" class="menu-item" data-act="friends"><i>💌</i><span>친구 방 방명록<small>친구 ${FRIENDS.length}명 · 내가 남긴 스티커 ${Object.values(S.sent).reduce((a,b)=>a+b.length,0)}개</small></span><em>열기</em></button>
         <button type="button" class="menu-item" data-act="reset"><i>↺</i><span>시범판 초기화<small>코인·펫·방 상태를 처음으로</small></span><em>초기화</em></button>
       </div>

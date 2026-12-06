@@ -159,13 +159,17 @@
     });
     s.owned = normOwned(s.owned);
     var p = isObj(s.pet) ? s.pet : {};
-    /* 펫 종 — 사신수 4종 + 12간지 12종 (예전 여우/드래곤/부엉이는 새 종으로 옮긴다) */
+    /* 펫 종 — 사신수 4종 + 12간지 12종 + 큐티 펫 6종 (예전 여우/드래곤/부엉이는 새 종으로 옮긴다) */
     var LEGACY_PET = { fox: 'tiger', owl: 'phoenix', dragon: 'dragon' };
-    var sp = (typeof p.species === 'string' && /^[a-z][a-z_]{1,15}$/.test(p.species)) ? p.species : 'dragon';
+    var sp = (typeof p.species === 'string' && /^[a-z][a-z_]{1,31}$/.test(p.species)) ? p.species : 'dragon';
     var moved = !!LEGACY_PET[sp];
     if (moved) sp = LEGACY_PET[sp];
-    var DEF_SP = { tiger: '백호', phoenix: '주작', tortoise: '현무', dragon: '청룡' };
-    var DEF_IC = { tiger: '🐯', phoenix: '🐦‍🔥', tortoise: '🐢', dragon: '🐉' };
+    var DEF_SP = { tiger: '백호', phoenix: '주작', tortoise: '현무', dragon: '청룡',
+      strawberry_bunny: '딸기토끼', macaron_cat: '마카롱냥', starlight_unicorn: '별빛유니콘',
+      sakura_fox: '벚꽃여우', mermaid_seahorse: '인어해마', cotton_alpaca: '솜사탕알파카' };
+    var DEF_IC = { tiger: '🐯', phoenix: '🐦‍🔥', tortoise: '🐢', dragon: '🐉',
+      strawberry_bunny: '🍓', macaron_cat: '🐱', starlight_unicorn: '🦄',
+      sakura_fox: '🦊', mermaid_seahorse: '🧜‍♀️', cotton_alpaca: '🦙' };
     s.pet = {
       species: sp,
       lv: clamp(num(p.lv, 1), 1, 9),
