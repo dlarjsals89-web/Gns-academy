@@ -1,0 +1,378 @@
+// GNS 시험장 채점 서버 함수 (gns-grade)
+// ------------------------------------------------------------------
+// · Gemini API 키는 Supabase 비밀값 GEMINI_API_KEY 에만 둔다. 태블릿·코드에는 두지 않는다.
+// · AI 두 개 교차 판독: 주 채점(문항별 O/X·점수)과 별도로, 다른 모델이 "학생이 쓴 답만"
+//   받아 적는다. 두 판독이 다른 문항은 시험장 화면에서 원장님 확인으로 넘어간다.
+//   - OPENAI_API_KEY 와 OPENAI_MODEL 비밀값이 있으면 두 번째 판독은 OpenAI 모델이 맡는다
+//     (회사가 다른 AI라 같은 실수를 덜 겹친다).
+//   - 없으면 두 번째 판독은 다른 Gemini 모델이 맡는다.
+// · 학생별 글씨 견본: public.gns_handwriting (공개 키로 접근 불가) 에 저장된 견본 사진과
+//   지난 판독 교정 기록을 채점할 때 함께 보여 준다. 견본 사진은 이 함수 밖으로 내보내지 않는다.
+// · 시험지 누적 보관: 원장님이 확정한 시험지(사진+확인된 답)를 public.gns_exam_archive 에
+//   쌓는다. 채점할 때 그 학생의 최근 확정 시험지 2장을 글씨 견본으로 함께 보여 준다.
+//   보관함 내려받기(archive-list/get/mark)는 비밀값 GNS_STAFF_CODE 를 아는 사람만 할 수 있다.
+//   PC로 옮긴 시험지는 학생마다 최근 KEEP_REF 장만 남기고 사진을 비운다(무료 용량 보호).
+// · GNS 사이트(github.io)에서 온 요청만 받는다. (다른 웹사이트 차단용 · 완전한 인증은 아님)
+// ------------------------------------------------------------------
+const ALLOW = ["https://dlarjsals89-web.github.io"];
+const GEMINI_MODELS = ["gemini-3.5-flash", "gemini-3.5-flash-lite"];
+const SB_URL = Deno.env.get("SUPABASE_URL") ?? "";
+const SB_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+
+type Json = Record<string, unknown>;
+const KEEP_REF = 3;
+type Ref = { photo: string; answers: Json[]; unit: string; at: string };
+
+function out(obj: unknown, status: number, cors: Record<string, string>) {
+  return new Response(JSON.stringify(obj), { status, headers: { ...cors, "content-type": "application/json" } });
+}
+
+function cleanId(v: unknown): string {
+  return String(v ?? "").trim().slice(0, 80);
+}
+
+async function db(path: string, init: RequestInit = {}) {
+  return await fetch(`${SB_URL}/rest/v1/${path}`, {
+    ...init,
+    headers: {
+      apikey: SB_KEY,
+      Authorization: `Bearer ${SB_KEY}`,
+      "content-type": "application/json",
+      ...(init.headers ?? {}),
+    },
+  });
+}
+
+async function loadHw(studentId: string): Promise<{ sheet: string; notes: Json[] } | null> {
+  if (!studentId || !SB_URL || !SB_KEY) return null;
+  const r = await db(`gns_handwriting?student_id=eq.${encodeURIComponent(studentId)}&select=sheet,notes`);
+  if (!r.ok) return null;
+  const rows = await r.json();
+  if (!Array.isArray(rows) || !rows.length) return null;
+  return { sheet: String(rows[0].sheet ?? ""), notes: Array.isArray(rows[0].notes) ? rows[0].notes : [] };
+}
+
+async function loadRefs(studentId: string, unit: string): Promise<Ref[]> {
+  if (!studentId || !SB_URL || !SB_KEY) return [];
+  const r = await db(`gns_exam_archive?student_id=eq.${encodeURIComponent(studentId)}&photo1=not.is.null&select=photo1,answers,unit_label,confirmed_at&order=confirmed_at.desc&limit=2`);
+  if (!r.ok) return [];
+  const rows = await r.json();
+  return (Array.isArray(rows) ? rows : []).map((x: Json) => ({
+    photo: String(x.photo1 ?? ""), answers: Array.isArray(x.answers) ? x.answers as Json[] : [],
+    unit: String(x.unit_label ?? unit ?? ""), at: String(x.confirmed_at ?? ""),
+  })).filter((x) => x.photo);
+}
+
+function refText(refs: Ref[]): string {
+  if (!refs.length) return "";
+  const lines = ["[이 학생이 예전에 쓴 시험지 — 원장님이 확정한 답 포함]",
+    "다음 사진(들)은 이 학생이 예전에 직접 푼 시험지다. 각 사진 아래 목록은 그 시험지에서 학생이 쓴 것으로 확인된 답이다.",
+    "채점할 시험지에서 애매한 글자는 이 학생이 예전에 같은 숫자·기호를 어떻게 썼는지와 비교해 판독하라. 예전 시험지는 채점 대상이 아니다."];
+  return lines.join("\n");
+}
+function refAnswers(ref: Ref): string {
+  const list = ref.answers.slice(0, 60).map((a) => `${String(a.label ?? a.no ?? "")}: ${String(a.student_answer ?? "")}`).filter((t) => !/:\s*$/.test(t));
+  return `(${ref.unit} · 확정된 학생 답) ` + (list.length ? list.join(" / ") : "목록 없음");
+}
+
+function imgPart(dataUrl: string) {
+  const m = /^data:([^;,]+)[;,]/.exec(dataUrl);
+  return { inlineData: { mimeType: m ? m[1] : "image/jpeg", data: dataUrl.replace(/^data:[^,]+,/, "").replace(/\s/g, "") } };
+}
+
+function hwText(hw: { sheet: string; notes: Json[] } | null): string {
+  if (!hw) return "";
+  const lines: string[] = [];
+  if (hw.sheet) {
+    lines.push(
+      "[이 학생의 글씨 견본]",
+      "바로 다음 사진은 이 학생이 칸마다 인쇄된 기호(0~9, 연산 기호, 문자 등)를 보고 직접 따라 쓴 글씨 견본이다.",
+      "채점할 시험지에서 애매한 글자는 이 견본의 같은 기호 모양과 비교해 판독하라. 견본 사진은 채점 대상이 아니다.",
+    );
+  }
+  const notes = hw.notes.slice(-15).filter((n) => n && (n as Json).truth);
+  if (notes.length) {
+    lines.push("[이 학생의 지난 판독 교정 기록 — 원장님이 확인한 결과]");
+    for (const n of notes) {
+      const a = String((n as Json).a ?? ""), b = String((n as Json).b ?? ""), t = String((n as Json).truth ?? "");
+      lines.push(`- AI가 "${a}" / "${b}"(으)로 엇갈렸고, 실제로 학생이 쓴 것은 "${t}"`);
+    }
+  }
+  return lines.join("\n");
+}
+
+async function callGemini(key: string, model: string, parts: unknown[], schema: unknown, timeoutMs: number) {
+  const generationConfig: Json = { temperature: 0.05, topP: 0.9, maxOutputTokens: 16384, responseMimeType: "application/json" };
+  if (schema && typeof schema === "object") generationConfig.responseSchema = schema;
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), timeoutMs);
+  try {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig }),
+        signal: ctl.signal,
+      });
+      if ((r.status === 429 || r.status === 503) && attempt < 2) {
+        await new Promise((res) => setTimeout(res, 1500 * Math.pow(2, attempt)));
+        continue;
+      }
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(`Gemini ${r.status} ${(j as Json)?.error ? JSON.stringify((j as Json).error).slice(0, 160) : ""}`);
+      const cand = (j as Json).candidates as Json[] | undefined;
+      const ps = ((cand?.[0]?.content as Json)?.parts as Json[]) ?? [];
+      const text = ps.map((p) => String(p.text ?? "")).join("").trim();
+      return parseJson(text);
+    }
+    throw new Error("Gemini 재시도 실패");
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+async function callOpenAI(key: string, model: string, prompt: string, images: string[], timeoutMs: number) {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), timeoutMs);
+  try {
+    const content: unknown[] = [{ type: "text", text: prompt }];
+    for (const im of images) content.push({ type: "image_url", image_url: { url: im } });
+    const r = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: { "content-type": "application/json", Authorization: `Bearer ${key}` },
+      body: JSON.stringify({ model, messages: [{ role: "user", content }], response_format: { type: "json_object" } }),
+      signal: ctl.signal,
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(`OpenAI ${r.status}`);
+    const text = String(((j as Json).choices as Json[])?.[0]?.message ? (((j as Json).choices as Json[])[0].message as Json).content ?? "" : "");
+    return parseJson(text);
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+function parseJson(text: string): Json | null {
+  if (!text) return null;
+  try { return JSON.parse(text); } catch { /* 아래에서 다시 */ }
+  const m = text.match(/\{[\s\S]*\}/);
+  if (m) { try { return JSON.parse(m[0]); } catch { /* 실패 */ } }
+  return null;
+}
+
+const READ_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    items: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          no: { type: "INTEGER" },
+          page: { type: "INTEGER" },
+          part: { type: "STRING" },
+          student_answer: { type: "STRING" },
+          confidence: { type: "NUMBER", description: "이 문항 판독 확신도 0~1" },
+        },
+        required: ["no", "student_answer"],
+      },
+    },
+  },
+  required: ["items"],
+};
+
+Deno.serve(async (req: Request) => {
+  const origin = req.headers.get("origin") ?? "";
+  const cors: Record<string, string> = {
+    "Access-Control-Allow-Origin": ALLOW.includes(origin) ? origin : ALLOW[0],
+    "Access-Control-Allow-Headers": "content-type, apikey, authorization, x-client-info",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    Vary: "Origin",
+  };
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return out({ error: "POST only" }, 405, cors);
+  if (!ALLOW.includes(origin)) return out({ error: "허용되지 않은 사이트에서 온 요청입니다" }, 403, cors);
+
+  const raw = await req.text();
+  if (raw.length > 14_000_000) return out({ error: "요청이 너무 큽니다" }, 413, cors);
+  let body: Json;
+  try { body = JSON.parse(raw); } catch { return out({ error: "잘못된 요청 형식" }, 400, cors); }
+  const action = String(body.action ?? "grade");
+
+  /* ---------- 글씨 견본 저장 (덮어쓰기만 · 읽어 가는 길은 없다) ---------- */
+  if (action === "hw-save") {
+    const sid = cleanId(body.student_id);
+    const sheet = String(body.image ?? "");
+    if (!sid) return out({ error: "학생이 필요합니다" }, 400, cors);
+    if (!/^data:image\/(jpeg|png|webp);base64,/.test(sheet) || sheet.length > 1_500_000) return out({ error: "견본 사진 형식·크기를 확인해 주세요 (1.5MB 이하 JPEG)" }, 400, cors);
+    const r = await db("gns_handwriting?on_conflict=student_id", {
+      method: "POST",
+      headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify({ student_id: sid, student_name: String(body.student_name ?? "").slice(0, 40), sheet, updated_at: new Date().toISOString() }),
+    });
+    if (!r.ok) return out({ error: "저장 실패 " + r.status }, 500, cors);
+    return out({ ok: true }, 200, cors);
+  }
+
+  /* ---------- 판독 교정 기록 추가 ---------- */
+  if (action === "hw-note") {
+    const sid = cleanId(body.student_id);
+    const notes = Array.isArray(body.notes) ? body.notes.slice(0, 10) : [];
+    if (!sid || !notes.length) return out({ error: "학생·기록이 필요합니다" }, 400, cors);
+    const clean = notes.map((n: Json) => ({
+      a: String(n.a ?? "").slice(0, 40), b: String(n.b ?? "").slice(0, 40), truth: String(n.truth ?? "").slice(0, 40),
+      unit: String(n.unit ?? "").slice(0, 40), at: new Date().toISOString(),
+    })).filter((n) => n.truth);
+    if (!clean.length) return out({ ok: true, added: 0 }, 200, cors);
+    const cur = await loadHw(sid);
+    const merged = [...(cur?.notes ?? []), ...clean].slice(-40);
+    const r = await db("gns_handwriting?on_conflict=student_id", {
+      method: "POST",
+      headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify({ student_id: sid, notes: merged, updated_at: new Date().toISOString() }),
+    });
+    if (!r.ok) return out({ error: "기록 실패 " + r.status }, 500, cors);
+    return out({ ok: true, added: clean.length }, 200, cors);
+  }
+
+  /* ---------- 견본 등록 현황 (사진은 내보내지 않음) ---------- */
+  if (action === "hw-status") {
+    const ids = (Array.isArray(body.student_ids) ? body.student_ids : []).map(cleanId).filter(Boolean).slice(0, 80);
+    if (!ids.length) return out({ items: [] }, 200, cors);
+    const list = ids.map((i) => `"${i.replace(/"/g, "")}"`).join(",");
+    const r = await db(`gns_handwriting?student_id=in.(${encodeURIComponent(list)})&select=student_id,updated_at,notes,sheet`);
+    if (!r.ok) return out({ error: "조회 실패 " + r.status }, 500, cors);
+    const rows = await r.json();
+    return out({
+      items: (rows as Json[]).map((x) => ({
+        student_id: x.student_id, updated_at: x.updated_at,
+        has_sheet: !!x.sheet, notes: Array.isArray(x.notes) ? x.notes.length : 0,
+      })),
+    }, 200, cors);
+  }
+
+  /* ---------- 확정된 시험지 보관 (시험장에서 확정할 때 자동 호출) ---------- */
+  if (action === "archive-add") {
+    const sid = cleanId(body.student_id);
+    const p1 = String(body.photo1 ?? ""), p2 = String(body.photo2 ?? "");
+    const okImg = (v: string) => !v || (/^data:image\/(jpeg|png|webp);base64,/.test(v) && v.length < 3_000_000);
+    if (!sid || !p1 || !okImg(p1) || !okImg(p2)) return out({ error: "학생·사진을 확인해 주세요" }, 400, cors);
+    const answers = (Array.isArray(body.answers) ? body.answers : []).slice(0, 80).map((a: Json) => ({
+      label: String(a.label ?? a.no ?? "").slice(0, 12), no: Number(a.no) || 0, student_answer: String(a.student_answer ?? "").slice(0, 60),
+      correct_answer: String(a.correct_answer ?? "").slice(0, 60), ok: !!a.ok,
+    }));
+    const r = await db("gns_exam_archive", {
+      method: "POST", headers: { Prefer: "return=representation" },
+      body: JSON.stringify({
+        student_id: sid, student_name: String(body.student_name ?? "").slice(0, 40), unit: String(body.unit ?? "").slice(0, 40),
+        unit_label: String(body.unit_label ?? "").slice(0, 80), stage: String(body.stage ?? "").slice(0, 20),
+        score: Number.isFinite(Number(body.score)) ? Math.round(Number(body.score)) : null, answers, photo1: p1, photo2: p2 || null,
+      }),
+    });
+    if (!r.ok) return out({ error: "보관 실패 " + r.status }, 500, cors);
+    const rows = await r.json().catch(() => []);
+    return out({ ok: true, id: Array.isArray(rows) && rows[0] ? rows[0].id : null }, 200, cors);
+  }
+
+  /* ---------- 원장님 PC 내려받기 (GNS_STAFF_CODE 필요) ---------- */
+  if (action === "archive-list" || action === "archive-get" || action === "archive-mark") {
+    const code = Deno.env.get("GNS_STAFF_CODE") ?? "";
+    if (!code) return out({ error: "NO_STAFF_CODE · Supabase 비밀값 GNS_STAFF_CODE 를 먼저 정해 주세요" }, 503, cors);
+    if (String(body.staff_code ?? "") !== code) return out({ error: "원장님 코드가 맞지 않습니다" }, 401, cors);
+    if (action === "archive-list") {
+      const all = body.all === true;
+      const r = await db(`gns_exam_archive?select=id,student_id,student_name,unit,unit_label,stage,score,confirmed_at,exported_at${all ? "" : "&exported_at=is.null&photo1=not.is.null"}&order=confirmed_at.asc&limit=500`);
+      if (!r.ok) return out({ error: "조회 실패 " + r.status }, 500, cors);
+      return out({ items: await r.json() }, 200, cors);
+    }
+    if (action === "archive-get") {
+      const id = Number(body.id);
+      if (!Number.isFinite(id)) return out({ error: "id 필요" }, 400, cors);
+      const r = await db(`gns_exam_archive?id=eq.${id}&select=*`);
+      const rows = r.ok ? await r.json() : [];
+      if (!Array.isArray(rows) || !rows.length) return out({ error: "없는 시험지" }, 404, cors);
+      return out({ item: rows[0] }, 200, cors);
+    }
+    // archive-mark: PC로 옮겼다고 표시하고, 학생마다 최근 KEEP_REF 장을 뺀 나머지 사진은 비운다
+    const ids = (Array.isArray(body.ids) ? body.ids : []).map(Number).filter(Number.isFinite).slice(0, 500);
+    if (!ids.length) return out({ ok: true, marked: 0 }, 200, cors);
+    const now = new Date().toISOString();
+    const r = await db(`gns_exam_archive?id=in.(${ids.join(",")})`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ exported_at: now }) });
+    if (!r.ok) return out({ error: "표시 실패 " + r.status }, 500, cors);
+    const marked = await r.json();
+    const sids = [...new Set((marked as Json[]).map((x) => String(x.student_id)))];
+    let pruned = 0;
+    for (const s of sids) {
+      const k = await db(`gns_exam_archive?student_id=eq.${encodeURIComponent(s)}&photo1=not.is.null&select=id&order=confirmed_at.desc&offset=${KEEP_REF}&limit=1000`);
+      const old = k.ok ? (await k.json() as Json[]).map((x) => Number(x.id)) : [];
+      if (!old.length) continue;
+      const del = await db(`gns_exam_archive?id=in.(${old.join(",")})&exported_at=not.is.null`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ photo1: null, photo2: null }) });
+      if (del.ok) pruned += (await del.json() as Json[]).length;
+    }
+    return out({ ok: true, marked: (marked as Json[]).length, pruned }, 200, cors);
+  }
+
+  if (action !== "grade") return out({ error: "알 수 없는 요청" }, 400, cors);
+
+  /* ---------- 채점 ---------- */
+  const gkey = Deno.env.get("GEMINI_API_KEY");
+  if (!gkey) return out({ error: "NO_SECRET · Supabase 비밀값 GEMINI_API_KEY 가 아직 없습니다" }, 503, cors);
+  const prompt = body.prompt;
+  const images = body.images;
+  if (typeof prompt !== "string" || prompt.length > 200_000) return out({ error: "prompt 가 필요합니다" }, 400, cors);
+  if (!Array.isArray(images) || images.length < 1 || images.length > 2) return out({ error: "사진은 1~2장이어야 합니다" }, 400, cors);
+  const imgs = images.map((x) => String(x));
+  const model = typeof body.model === "string" && GEMINI_MODELS.includes(body.model) ? body.model : "gemini-3.5-flash";
+  const sid = cleanId(body.student_id);
+  const hw = body.use_handwriting === false ? null : await loadHw(sid).catch(() => null);
+  const hwInfo = hwText(hw);
+  const refs = body.use_handwriting === false ? [] : await loadRefs(sid, String(body.unit_label ?? "")).catch(() => []);
+
+  const build = (text: string) => {
+    const parts: unknown[] = [{ text }];
+    if (hw?.sheet) { parts.push({ text: hwInfo }); parts.push(imgPart(hw.sheet)); }
+    else if (hwInfo) parts.push({ text: hwInfo });
+    if (refs.length) {
+      parts.push({ text: refText(refs) });
+      for (const rf of refs) { parts.push(imgPart(rf.photo)); parts.push({ text: refAnswers(rf) }); }
+    }
+    parts.push({ text: "[채점할 시험지 사진]" });
+    for (const im of imgs) parts.push(imgPart(im));
+    return parts;
+  };
+
+  const primaryP = callGemini(gkey, model, build(prompt), body.schema, 85_000);
+
+  let secondP: Promise<Json | null> = Promise.resolve(null);
+  let secondModel = "";
+  const readPrompt = typeof body.second_prompt === "string" ? body.second_prompt : "";
+  if (body.dual !== false && readPrompt) {
+    const okey = Deno.env.get("OPENAI_API_KEY");
+    const omodel = Deno.env.get("OPENAI_MODEL");
+    if (okey && omodel) {
+      secondModel = omodel;
+      const refImgs = [...(hw?.sheet ? [hw.sheet] : []), ...refs.map((r) => r.photo)];
+      const allImgs = [...refImgs, ...imgs];
+      const refNote = refImgs.length ? `\n\n${hwInfo}\n${refText(refs)}\n${refs.map(refAnswers).join("\n")}\n(앞의 ${refImgs.length}장은 이 학생의 글씨 견본이고, 마지막 ${imgs.length}장이 이번에 판독할 시험지다.)` : (hwInfo ? "\n\n" + hwInfo : "");
+      const text = readPrompt + refNote +
+        '\n\nJSON 객체 하나로만 답한다: {"items":[{"no":1,"page":1,"part":"A","student_answer":"...","confidence":0.9}]}';
+      secondP = callOpenAI(okey, omodel, text, allImgs, 85_000).catch(() => null);
+    } else {
+      secondModel = model === "gemini-3.5-flash" ? "gemini-3.5-flash-lite" : "gemini-3.5-flash";
+      secondP = callGemini(gkey, secondModel, build(readPrompt), READ_SCHEMA, 85_000).catch(() => null);
+    }
+  }
+
+  try {
+    const [primary, second] = await Promise.all([primaryP, secondP]);
+    if (!primary) return out({ error: "AI 응답을 읽지 못했습니다" }, 502, cors);
+    return out({
+      primary, model,
+      second: second && Array.isArray((second as Json).items) ? second : null,
+      second_model: second ? secondModel : "",
+      hw_used: !!hw?.sheet, hw_notes: hw ? hw.notes.length : 0, refs_used: refs.length,
+    }, 200, cors);
+  } catch (err) {
+    return out({ error: String((err as Error)?.message ?? err).slice(0, 200) }, 502, cors);
+  }
+});

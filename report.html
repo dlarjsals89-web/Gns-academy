@@ -29,11 +29,19 @@ th{background:#f3f5fa;font-weight:600}.ok{color:var(--ok);font-weight:700}.no{co
 .sheet td,.sheet th{font-size:13px;border-bottom:1px solid #ccc}.sheet th{background:#eef1f7}
 .cm{border:1px solid #bbb;min-height:70px;padding:8px;white-space:pre-wrap;font-size:13px;line-height:1.6}
 .sign{display:flex;justify-content:space-between;margin-top:18px;font-size:13px}
+.alert{background:#FFF4D6;border:1px solid #E9C86A;color:#7A5A08;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:14px}
+.alert b{color:#5c4306}
+.an{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:6px}
+.an div{border:1px solid #bbb;padding:6px 8px;font-size:13px}.an span{display:block;color:#666;font-size:11px}.an b{font-size:15px}
+.up{color:var(--ok);font-weight:700}.down{color:var(--no);font-weight:700}
+.msg{width:100%;min-height:120px;font-size:14px;line-height:1.5}
+.sms-row{border-bottom:1px solid var(--bd);padding:10px 0;display:grid;gap:6px}
 @media print{@page{size:A4;margin:0}header,.no-print{display:none!important}body{background:#fff}main{padding:0;max-width:none}.sheet{border:0;width:210mm;min-height:297mm;margin:0}}
 </style></head><body>
 <header class="no-print"><b>GNS 성적 관리</b><span class="mut" style="color:#9fc2d4;font-size:12px;margin-right:auto">시험장 실제 기록 연동</span>
-<nav><button data-t="rec" class="on">성적 입력</button><button data-t="stu">학생</button><button data-t="rep">성적표 출력</button><button data-t="data">가져오기·백업</button></nav></header>
+<nav><button data-t="rec" class="on">성적 입력</button><button data-t="stu">학생</button><button data-t="rep">성적표 출력</button><button data-t="sms">알림·문자</button><button data-t="data">가져오기·백업</button></nav></header>
 <main>
+<div class="alert no-print" id="idleBanner" hidden></div>
 <section id="rec" class="tab no-print">
  <div class="card"><h2>시험 결과 추가</h2><div class="row">
   <label>학생<select id="rS"></select></label><label>날짜<input type="date" id="rD"></label>
@@ -47,15 +55,24 @@ th{background:#f3f5fa;font-weight:600}.ok{color:var(--ok);font-weight:700}.no{co
 <section id="stu" class="tab no-print" hidden>
  <div class="card"><h2>학생 등록</h2><div class="row"><label>이름<input id="sN"></label><label>학년<input id="sG" placeholder="예: 중2" style="width:90px"></label>
  <label>학부모 연락처<input id="sH" placeholder="선택"></label><button class="b" id="sAdd">등록</button></div></div>
- <div class="card"><h2>학생 목록</h2><div class="scroll"><table><thead><tr><th>이름<th>학년<th>연락처<th>시험 수<th></tr></thead><tbody id="sT"></tbody></table></div></div>
+ <div class="card"><h2>학생 목록</h2><p class="mut" style="margin-top:0;font-size:13px">학부모 연락처는 성적 문자를 보낼 때 쓰며, 이 브라우저에만 저장됩니다.</p><div class="scroll"><table><thead><tr><th>이름<th>학년<th>코인<th>학부모 연락처<th>시험 수<th>마지막 시험<th></tr></thead><tbody id="sT"></tbody></table></div></div>
 </section>
 <section id="rep" class="tab" hidden>
  <div class="card no-print"><h2>성적표 만들기</h2><div class="row">
   <label>학생<select id="pS"></select></label><label>시작일<input type="date" id="pA"></label><label>종료일<input type="date" id="pB"></label>
   <label>학원명<input id="pAc" value="GNS 영어수학"></label><label>담당 선생님<input id="pT" placeholder="원장님 이름"></label></div>
   <label style="margin-top:8px">선생님 코멘트<textarea id="pC" rows="3" placeholder="이번 기간의 학습 태도, 칭찬, 보완할 점을 적어 주세요."></textarea></label>
-  <div class="row" style="margin-top:8px"><button class="b" id="pGo">성적표 만들기</button><button class="b g" id="pPr">🖨️ 인쇄 / PDF 저장</button></div></div>
+  <div class="row" style="margin-top:8px"><button class="b" id="pGo">성적표 만들기</button><button class="b g" id="pAuto">✍️ 코멘트 자동 작성</button><button class="b g" id="pPr">🖨️ 인쇄 / PDF 저장</button><button class="b g" id="pSms">💬 이 학생 문자 보내기</button></div>
+  <p class="mut" style="font-size:13px;margin:6px 0 0">자동 작성은 점수 흐름·단계별 성적·약점·재시험 단원을 분석해 초안을 씁니다. 보내기 전에 꼭 한 번 읽고 고쳐 주세요.</p></div>
  <div class="sheet" id="sheet"><p class="mut" style="text-align:center">학생과 기간을 고르고 “성적표 만들기”를 눌러 주세요.</p></div>
+</section>
+<section id="sms" class="tab no-print" hidden>
+ <div class="card"><h2>오래 시험을 안 본 학생</h2><p class="mut" style="margin-top:0">마지막 시험이 <b>6개월(180일)</b> 이상 지난 학생을 모아 보여 줍니다. 오랜만에 시험을 보는 학생은 글씨가 바뀌었을 수 있으니, 첫 시험은 AI 판독을 꼼꼼히 확인하거나 <a href="archive.html">글씨 등록지</a>를 새로 받아 주세요.</p>
+  <div class="scroll"><table><thead><tr><th>학생<th>마지막 시험<th>지난 날<th>연락처<th></tr></thead><tbody id="idleT"></tbody></table></div></div>
+ <div class="card"><h2>학부모 성적 문자 만들기</h2>
+  <div class="row"><label>시작일<input type="date" id="mA"></label><label>종료일<input type="date" id="mB"></label><label>학원명<input id="mAc" value="GNS 영어수학"></label><label>학원 연락처<input id="mTel" value="053-986-9393"></label><button class="b" id="mGo">문자 초안 만들기</button></div>
+  <p class="mut" style="font-size:13px">기간 안에 시험을 본 학생마다 초안을 만듭니다. "문자 앱 열기"는 휴대폰·태블릿에서 누르면 문자 앱에 내용이 채워진 채 열려요. 컴퓨터에서는 "복사"해서 카카오톡이나 문자 서비스에 붙여 넣으세요.</p>
+  <div id="mList"></div></div>
 </section>
 <section id="data" class="tab no-print" hidden>
  <div class="card"><h2>시험 결과 붙여넣기</h2><p class="mut">엑셀·구글시트에서 복사하거나 CSV로 붙여넣으세요. 첫 줄은 <b>이름,날짜,단원,점수,통과</b> 순서입니다. 통과는 O/X 또는 통과/미통과로 적어요. 없는 학생은 자동 등록돼요.</p>
@@ -161,7 +178,11 @@ function render(){
    b.onclick=()=>{if(s.live){alert("시험장 명부의 학생입니다 — 시험장·3D 맵의 학생 관리에서 지울 수 있어요.");return}
      if(confirm(s.name+" 학생과 모든 성적을 삭제할까요?")){DB.students=DB.students.filter(x=>x.id!==s.id);DB.records=DB.records.filter(x=>x.sid!==s.id);save();render()}};
    const coin=s.live?("🪙 "+coinsOf(s.id)):"";
-   st.append(tr([s.name+(s.live?" 🔗":""),s.grade||"",coin,recs.length,b]))
+   const ph=el("input");ph.value=phoneOf(s.id);ph.placeholder="010-0000-0000";ph.style.width="150px";ph.inputMode="tel";
+   ph.onchange=()=>{setPhone(s.id,ph.value)};
+   const last=lastExam(s.id);
+   const lastTxt=last?last.date+(daysSince(last)>=IDLE_DAYS?" ⚠":""):"없음";
+   st.append(tr([s.name+(s.live?" 🔗":""),s.grade||"",coin,ph,recs.length,lastTxt,b]))
  });
  if(!allStudents().length)st.append(tr(["시험장에 등록된 학생이 없습니다 — 시험장(3D 맵·시험장)에서 학생을 등록해 주세요."]));
 }
@@ -210,6 +231,10 @@ function report(){
   stB.append(tr([stageName(k),list.length+"회",a+"점",mx+"점",last.score+"점",fmtDur(tt)]))});
  stT.append(stB);
  sh.append(el("h3","단계별 성적"),stT);
+ const an=analyze(rs);
+ const ab=el("div",null,"an");
+ [["통과율",an.rate+"% ("+an.pc+"/"+an.n+")"],["점수 흐름",an.trend?(an.trend.d>0?"▲ ":an.trend.d<0?"▼ ":"")+an.trend.a+" → "+an.trend.b:"기록 부족"],["새로 통과한 단원",an.units+"개"],["연속 통과",an.streak+"회"]].forEach(([k,v])=>{const d=el("div");d.append(el("span",k));const b=el("b",v);if(k==="점수 흐름"&&an.trend)b.className=an.trend.d>=5?"up":an.trend.d<=-5?"down":"";d.append(b);ab.append(d)});
+ sh.append(el("h3","자동 분석"),ab,el("div",trendText(an.trend)+"."+(an.retest.length?" 다시 볼 시험: "+an.retest.slice(0,4).join(", ")+".":" 미통과로 남은 시험이 없습니다."),"cm"));
  sh.append(el("h3","시험별 점수"));const g=el("div");g.innerHTML=bars(rs);sh.append(g);
  sh.append(el("h3","상세 기록"));const t=el("table"),hd=el("thead");hd.innerHTML="<tr><th>날짜<th>단원·시험<th>점수<th>결과<th>소요<th>약점</tr>";t.append(hd);
  const tb=el("tbody");
@@ -222,6 +247,89 @@ function report(){
  sh.append(el("h3","총 소요시간"),el("div","시험 "+rs.length+"회 · 합계 "+fmtDur(totalMs)+" · 1회 평균 "+fmtDur(rs.length?totalMs/rs.length:0),"cm"));
  sh.append(el("h3","선생님 코멘트"),el("div",$("pC").value||" ","cm"));
  const sg=el("div",null,"sign");sg.append(el("span","담당: "+($("pT").value||"__________")),el("span","학부모 확인: __________ (서명)"));sh.append(sg)}
+/* ============ 연락처 · 장기 미응시 ============ */
+const IDLE_DAYS=180;
+if(!DB.phones||typeof DB.phones!=="object")DB.phones={};
+function phoneOf(id){const s=findStudent(id);return DB.phones[id]||(s&&s.phone)||""}
+function setPhone(id,v){DB.phones[id]=String(v||"").replace(/[^0-9\-+ ]/g,"").trim();save()}
+function recDate(r){return r.at?new Date(r.at):(r.date?new Date(r.date+"T12:00:00"):null)}
+function lastExam(id){const rs=allRecords().filter(r=>r.sid===id&&recDate(r));if(!rs.length)return null;rs.sort((a,b)=>recDate(b)-recDate(a));return rs[0]}
+function daysSince(r){const d=recDate(r);return d?Math.floor((Date.now()-d.getTime())/86400000):0}
+function idleStudents(){return allStudents().map(s=>({s,last:lastExam(s.id)})).filter(x=>x.last&&daysSince(x.last)>=IDLE_DAYS).sort((a,b)=>daysSince(b.last)-daysSince(a.last))}
+function renderIdle(){const list=idleStudents();const bn=$("idleBanner");
+ bn.hidden=!list.length;
+ if(list.length){bn.replaceChildren();const b=el("b","⚠ 6개월 넘게 시험을 안 본 학생 "+list.length+"명");bn.append(b,el("span"," · "+list.slice(0,5).map(x=>x.s.name+" "+daysSince(x.last)+"일").join(", ")+(list.length>5?" 외":"")+" "));
+  const go=el("button","확인하기","b g");go.style.cssText="padding:3px 10px;margin-left:6px";go.onclick=()=>document.querySelector('nav button[data-t="sms"]').click();bn.append(go)}
+ const tb=$("idleT");tb.replaceChildren();
+ list.forEach(x=>{const sms=el("button","안부 문자","b g");sms.onclick=()=>openSms(x.s,"[GNS 영어수학] "+x.s.name+" 학생 학부모님, 안녕하세요. 마지막 시험 이후 "+Math.round(daysSince(x.last)/30)+"개월이 지났습니다. 학습 진도를 다시 함께 점검해 드리고 싶습니다. 편하실 때 연락 주세요. "+($("mTel").value||""));
+  tb.append(tr([x.s.name,x.last.date,daysSince(x.last)+"일",phoneOf(x.s.id)||"(없음)",sms]))});
+ if(!list.length)tb.append(tr(["6개월 넘게 시험을 안 본 학생이 없어요."]))}
+
+/* ============ 자동 분석 ============ */
+function avgOf(a){return a.length?Math.round(a.reduce((x,r)=>x+r.score,0)/a.length*10)/10:0}
+function analyze(rs){
+ const n=rs.length,avg=avgOf(rs),pc=rs.filter(r=>r.pass).length;
+ let trend=null;
+ if(n>=4){const h=Math.floor(n/2),a=avgOf(rs.slice(0,h)),b=avgOf(rs.slice(n-h));trend={a,b,d:Math.round((b-a)*10)/10}}
+ const st={};rs.forEach(r=>{if(!r.stage)return;(st[r.stage]=st[r.stage]||[]).push(r)});
+ const stages=Object.keys(st).map(k=>({k,avg:avgOf(st[k]),n:st[k].length})).sort((x,y)=>y.avg-x.avg);
+ /* 재시험 필요 — 떨어진 뒤 같은 단원·단계를 아직 통과 못 함 */
+ const keyOf=r=>r.unit+"|"+(r.stage||"");const passed={};rs.forEach(r=>{if(r.pass)passed[keyOf(r)]=1});
+ const retest=[...new Set(rs.filter(r=>!r.pass&&!passed[keyOf(r)]).map(r=>unitName(r.unit)+(r.stage?" "+stageName(r.stage):"")))];
+ let streak=0;for(let i=n-1;i>=0&&rs[i].pass;i--)streak++;
+ const weak={};rs.forEach(r=>(r.weak||[]).forEach(w=>{weak[w]=(weak[w]||0)+1}));
+ const weakTop=Object.keys(weak).sort((a,b)=>weak[b]-weak[a]).slice(0,3);
+ const units=[...new Set(rs.filter(r=>r.pass).map(r=>r.unit))].length;
+ return{n,avg,pc,rate:n?Math.round(pc/n*100):0,trend,stages,retest,streak,weakTop,units,max:n?Math.max(...rs.map(r=>r.score)):0}}
+function trendText(t){if(!t)return "시험 횟수가 적어 흐름은 다음 기간에 판단합니다";if(t.d>=5)return "평균이 "+t.a+"점 → "+t.b+"점으로 "+t.d+"점 올랐습니다";if(t.d<=-5)return "평균이 "+t.a+"점 → "+t.b+"점으로 "+Math.abs(t.d)+"점 내려갔습니다";return "평균 "+t.b+"점 안팎으로 꾸준히 유지하고 있습니다"}
+function autoComment(s,an){
+ if(!an.n)return s.name+" 학생은 이 기간에 시험 기록이 없습니다. 다음 시험 일정을 함께 잡아 보겠습니다.";
+ const L=[];
+ L.push("이번 기간 "+an.n+"회 시험을 보아 "+an.pc+"회 통과했고(통과율 "+an.rate+"%), 평균 "+an.avg+"점입니다. "+trendText(an.trend)+".");
+ if(an.units)L.push("새로 통과한 단원은 "+an.units+"개입니다.");
+ if(an.stages.length>1){const best=an.stages[0],worst=an.stages[an.stages.length-1];if(best.avg-worst.avg>=8)L.push(stageName(best.k)+"("+best.avg+"점)이 가장 강하고, "+stageName(worst.k)+"("+worst.avg+"점)를 더 다지면 좋겠습니다.");}
+ if(an.streak>=3)L.push("최근 "+an.streak+"회 연속 통과로 흐름이 좋습니다.");
+ if(an.weakTop.length)L.push("자주 보인 약점은 "+an.weakTop.join(", ")+"입니다.");
+ if(an.retest.length)L.push("다시 볼 시험: "+an.retest.slice(0,3).join(", ")+(an.retest.length>3?" 외 "+(an.retest.length-3)+"개":"")+".");
+ L.push(an.trend&&an.trend.d<=-5?"최근 점수가 내려간 부분은 수업 시간에 개념부터 다시 짚어 보겠습니다.":"지금처럼 꾸준히 하면 다음 단계도 충분히 해낼 수 있습니다.");
+ return L.join("\n")}
+function smsText(s,rs,an,A,B,acad,tel){
+ const per=(A&&A[0]!=="0"?A.slice(5).replace("-","/"):"")+(B&&B[0]!=="9"?"~"+B.slice(5).replace("-","/"):"");
+ const L=["["+(acad||"GNS 영어수학")+"] "+s.name+" 학생 "+(per?per+" ":"")+"학습 결과 안내"];
+ if(!an.n){L.push("이 기간에는 시험 기록이 없습니다.")}
+ else{L.push("· 시험 "+an.n+"회 / 통과 "+an.pc+"회 / 평균 "+an.avg+"점 (최고 "+an.max+"점)");
+  L.push("· "+trendText(an.trend));
+  if(an.weakTop.length)L.push("· 보완할 점: "+an.weakTop.join(", "));
+  if(an.retest.length)L.push("· 다시 볼 시험: "+an.retest.slice(0,2).join(", "))}
+ const c=($("pC")&&$("pS").value===s.id?$("pC").value.trim():"");if(c&&!/^이번 기간/.test(c))L.push("· 선생님 말씀: "+c.split("\n")[0].slice(0,80));
+ if(tel)L.push("문의 "+tel);
+ return L.join("\n")}
+function smsHref(phone,body){const num=String(phone||"").replace(/[^0-9+]/g,"");return "sms:"+num+"?&body="+encodeURIComponent(body)}
+function openSms(s,body){const ph=phoneOf(s.id);
+ const box=el("div",null,"card");box.style.cssText="position:fixed;inset:auto 12px 12px 12px;max-width:620px;margin:0 auto;z-index:50;box-shadow:0 10px 40px rgba(0,0,0,.25)";
+ const ta=el("textarea",null,"msg");ta.value=body;
+ const phIn=el("input");phIn.value=ph;phIn.placeholder="학부모 연락처";phIn.inputMode="tel";
+ const go=el("a","📱 문자 앱 열기","b");go.style.cssText="display:inline-block;text-decoration:none;padding:8px 14px;border-radius:8px;background:var(--navy);color:#fff";
+ const upd=()=>{go.href=smsHref(phIn.value,ta.value)};upd();ta.oninput=upd;phIn.oninput=()=>{upd()};phIn.onchange=()=>setPhone(s.id,phIn.value);
+ const cp=el("button","복사","b g");cp.onclick=()=>{ta.select();let okc=false;try{okc=document.execCommand("copy")}catch(e){}if(navigator.clipboard)navigator.clipboard.writeText(ta.value).then(()=>{cp.textContent="복사됨"},()=>{});else if(okc)cp.textContent="복사됨"};
+ const x=el("button","닫기","b g");x.onclick=()=>box.remove();
+ const row=el("div",null,"row");row.style.marginTop="8px";row.append(phIn,go,cp,x);
+ box.append(el("h2",s.name+" 학부모 문자"),ta,row,el("p","보내기 전에 내용을 꼭 확인해 주세요. 문자는 원장님 휴대폰에서 직접 보내집니다.","mut"));
+ document.querySelectorAll(".card[data-sms]").forEach(c=>c.remove());box.dataset.sms="1";document.body.append(box)}
+function periodRecs(sid,A,B){return allRecords().filter(r=>r.sid===sid&&String(r.date)>=A&&String(r.date)<=B).sort((a,b)=>String(a.date).localeCompare(String(b.date)))}
+
+$("pAuto").onclick=()=>{const s=findStudent($("pS").value);if(!s)return;const A=$("pA").value||"0000-00-00",B=$("pB").value||"9999-99-99";$("pC").value=autoComment(s,analyze(periodRecs(s.id,A,B)));report()};
+$("pSms").onclick=()=>{const s=findStudent($("pS").value);if(!s)return;const A=$("pA").value||"0000-00-00",B=$("pB").value||"9999-99-99";const rs=periodRecs(s.id,A,B);openSms(s,smsText(s,rs,analyze(rs),A,B,$("pAc").value,$("mTel").value))};
+$("mGo").onclick=()=>{const A=$("mA").value||"0000-00-00",B=$("mB").value||"9999-99-99",box=$("mList");box.replaceChildren();let n=0;
+ allStudents().forEach(s=>{const rs=periodRecs(s.id,A,B);if(!rs.length)return;n++;const body=smsText(s,rs,analyze(rs),A,B,$("mAc").value,$("mTel").value);
+  const row=el("div",null,"sms-row");const ta=el("textarea",null,"msg");ta.value=body;const ph=phoneOf(s.id);
+  const go=el("a",ph?"📱 문자 앱 열기 ("+ph+")":"📱 문자 앱 열기 (번호 없음)","b");go.style.cssText="display:inline-block;text-decoration:none;padding:8px 14px;border-radius:8px;background:var(--navy);color:#fff";go.href=smsHref(ph,body);ta.oninput=()=>{go.href=smsHref(phoneOf(s.id),ta.value)};
+  const cp=el("button","복사","b g");cp.onclick=()=>{ta.select();try{document.execCommand("copy")}catch(e){}if(navigator.clipboard)navigator.clipboard.writeText(ta.value).catch(()=>{});cp.textContent="복사됨"};
+  const r2=el("div",null,"row");r2.append(go,cp);row.append(el("b",s.name+(s.grade?" ("+s.grade+")":"")),ta,r2);box.append(row)});
+ if(!n)box.append(el("p","이 기간에 시험을 본 학생이 없어요.","mut"))};
+(()=>{const d=new Date(),p=x=>String(x).padStart(2,"0");$("mB").value=d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());const a=new Date(d.getFullYear(),d.getMonth(),1);$("mA").value=a.getFullYear()+"-"+p(a.getMonth()+1)+"-01"})();
+
 $("pGo").onclick=report;$("pPr").onclick=()=>{report();window.print()};
+const _render=render;render=function(){_render();renderIdle()};
 reloadLive();
 </script></body></html>

@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GNS 시험지 보관함 · 글씨 등록지</title>
+<style>
+:root{--bg:#eef1f6;--card:#fff;--tx:#14213d;--mut:#6a7388;--bd:#d6dbe6;--navy:#14284b;--ok:#1b8a5a;--no:#c4453a;--gold:#b8892b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font-family:"Noto Sans KR",system-ui,sans-serif;font-size:15px}
+header{background:var(--navy);color:#fff;padding:12px 16px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+header b{font-size:17px;margin-right:auto}
+nav button{background:transparent;color:#cdd6ea;border:0;padding:10px 14px;border-radius:8px;font-size:15px;cursor:pointer}
+nav button.on{background:#fff;color:var(--navy);font-weight:700}
+main{max-width:980px;margin:0 auto;padding:14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:16px;margin-bottom:14px}
+h2{font-size:17px;margin:0 0 10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+label{display:grid;gap:3px;font-size:13px;color:var(--mut)}
+input,select{padding:9px;border:1px solid var(--bd);border-radius:8px;font:inherit;color:var(--tx);background:#fff;min-height:42px}
+button.b{min-height:42px;padding:9px 16px;border-radius:8px;border:1px solid var(--navy);background:var(--navy);color:#fff;font:inherit;cursor:pointer}
+button.g{background:#fff;color:var(--navy)}button[disabled]{opacity:.45;cursor:default}
+.mut{color:var(--mut)}.ok{color:var(--ok);font-weight:700}.no{color:var(--no);font-weight:700}
+table{width:100%;border-collapse:collapse}th,td{padding:7px 8px;border-bottom:1px solid var(--bd);text-align:left;font-size:14px}th{background:#f3f5fa}
+.scroll{overflow-x:auto}
+.bar{height:10px;border-radius:9px;background:#e3e7ef;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:var(--navy);width:0}
+.log{font-size:13px;max-height:180px;overflow:auto;background:#f7f8fb;border-radius:8px;padding:8px;white-space:pre-wrap}
+.warn{background:#FFF4D6;border:1px solid #E9C86A;color:#7A5A08;border-radius:8px;padding:10px 12px;font-size:14px}
+/* 글씨 등록지 (A4 인쇄) */
+.sheet{background:#fff;width:210mm;max-width:100%;margin:0 auto;padding:14mm;border:1px solid var(--bd)}
+.sheet h1{font-size:22px;margin:0 0 4px;color:var(--navy)}
+.sheet .who{display:flex;gap:18px;font-size:14px;margin:6px 0 10px}
+.sheet .who span{border-bottom:1px solid #333;min-width:110px;display:inline-block}
+.grid{display:grid;grid-template-columns:repeat(8,1fr);border-top:1.5px solid #222;border-left:1.5px solid #222}
+.cell{border-right:1.5px solid #222;border-bottom:1.5px solid #222;height:23mm;position:relative}
+.cell b{position:absolute;left:3px;top:2px;font-size:12px;color:#555;font-family:serif}
+.sheet .tip{font-size:12px;color:#444;margin-top:8px;line-height:1.6}
+@media print{@page{size:A4;margin:0}header,.no-print{display:none!important}body{background:#fff}main{padding:0;max-width:none}.sheet{border:0;width:210mm;min-height:297mm;margin:0}}
+</style></head><body>
+<header class="no-print"><b>GNS 시험지 보관함</b>
+<nav><button data-t="pc" class="on">컴퓨터로 내려받기</button><button data-t="hw">글씨 등록지</button></nav></header>
+<main>
+
+<section id="pc" class="tab no-print">
+ <div class="card">
+  <h2>확정한 시험지를 원장님 컴퓨터 폴더로</h2>
+  <p class="mut" style="margin-top:0">시험장에서 원장님이 확정한 시험지는 사진과 확인된 답이 클라우드 보관함에 자동으로 쌓여요. 이 화면에서 컴퓨터의 폴더를 한 번 고르면, 아직 내려받지 않은 시험지가 <b>학생 이름 / 단원 / 날짜</b> 순서로 저장됩니다. 내려받은 시험지는 클라우드에서 정리되고, 학생마다 최근 3장만 AI 글씨 견본으로 남아요.</p>
+  <div class="row">
+   <label>원장님 코드 (Supabase 비밀값 GNS_STAFF_CODE)<input type="password" id="code" autocomplete="off" style="min-width:220px"></label>
+   <button class="b" id="list">보관함 확인</button>
+  </div>
+  <p class="mut" style="font-size:13px">코드는 이 화면을 닫으면 지워져요. 컴퓨터의 크롬이나 엣지에서 열어 주세요 (폴더 저장 기능은 이 두 브라우저에서 됩니다).</p>
+  <div id="cfgWarn" class="warn" hidden></div>
+ </div>
+ <div class="card" id="listCard" hidden>
+  <h2>아직 컴퓨터에 없는 시험지 <span class="mut" id="cnt"></span></h2>
+  <div class="scroll"><table><thead><tr><th>확정일<th>학생<th>단원<th>단계<th>점수</tr></thead><tbody id="rows"></tbody></table></div>
+  <div class="row" style="margin-top:12px"><button class="b" id="save" disabled>폴더 고르고 내려받기</button><span class="mut" id="dirName"></span></div>
+  <div class="bar"><i id="prog"></i></div>
+  <div class="log" id="log" hidden></div>
+ </div>
+</section>
+
+<section id="hw" class="tab" hidden>
+ <div class="card no-print">
+  <h2>글씨 등록지 (새 학생·판독이 자주 엇갈리는 학생용)</h2>
+  <p class="mut" style="margin-top:0">기존 학생은 따로 받지 않아도 돼요. 확정한 시험지가 자동으로 글씨 견본이 됩니다. 새로 온 학생이나, 시험장에서 판독이 자주 엇갈리는 학생만 아래 등록지를 한 장 쓰게 하세요.</p>
+  <div class="row"><button class="b g" id="print">등록지 인쇄</button></div>
+  <h2 style="margin-top:16px">작성한 등록지 사진 올리기</h2>
+  <div class="row">
+   <label>학생<select id="stu"></select></label>
+   <label>등록지 사진<input type="file" id="file" accept="image/*"></label>
+   <button class="b" id="up" disabled>등록</button>
+  </div>
+  <p class="mut" id="upMsg" style="font-size:13px"></p>
+  <img id="prev" alt="" style="max-width:260px;display:none;border:1px solid var(--bd);border-radius:8px;margin-top:6px">
+ </div>
+ <div class="sheet" id="sheet">
+  <h1>GNS 글씨 등록지</h1>
+  <div class="who">이름 <span></span> 학년 <span></span> 날짜 <span></span></div>
+  <p style="font-size:13px;margin:0 0 8px">칸 왼쪽 위의 글자를 보고, 칸 가운데에 <b>평소 시험 볼 때처럼</b> 크게 한 번씩 써 주세요.</p>
+  <div class="grid" id="grid"></div>
+  <p class="tip">· 평소 글씨 그대로 쓰는 것이 가장 중요해요. 일부러 예쁘게 쓰지 않아도 됩니다.<br>· 다 쓰면 원장님께 드리세요. 사진은 채점 정확도를 높이는 데에만 쓰고, 학원 밖으로 공개하지 않습니다.</p>
+ </div>
+</section>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i);
+const SYMS=["0","1","2","3","4","5","6","7","8","9","0","1","2","3","4","5","6","7","8","9","+","−","×","÷","=","<",">","(",")","x","y","a","b","√","π","°","%","²","³","분수 ½","분수 ¾","소수 0.5","−3","x²","2a","ㄱ","ㄴ","ㄷ","①","②","③","④","⑤","cm","m²","답"];
+$("grid").innerHTML=SYMS.map(s=>'<div class="cell"><b>'+s.replace(/[&<>]/g,"")+"</b></div>").join("");
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));document.querySelectorAll(".tab").forEach(s=>s.hidden=s.id!==b.dataset.t)});
+
+function readLS(k){try{return JSON.parse(localStorage.getItem(k)||"null")}catch(e){return null}}
+function cfg(){const c=readLS("gns-cloud-v1")||{};let u=String(c.url||"").trim().replace(/\/+$/,"").replace(/\/rest\/v1(\/.*)?$/i,"");if(u&&!/^https?:\/\//i.test(u))u="https://"+u;return{url:u,key:String(c.key||"").trim()}}
+async function fn(body,ms){const c=cfg();if(!c.url||!c.key)throw new Error("NO_CLOUD");
+ const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),ms||60000);
+ try{const r=await fetch(c.url+"/functions/v1/gns-grade",{method:"POST",headers:{"Content-Type":"application/json",apikey:c.key,Authorization:"Bearer "+c.key},body:JSON.stringify(body),signal:ctl.signal});
+  let j={};try{j=await r.json()}catch(e){}
+  if(!r.ok)throw new Error((j&&j.error)||("HTTP "+r.status));return j}finally{clearTimeout(t)}}
+if(!cfg().url){const w=$("cfgWarn");w.hidden=false;w.textContent="이 브라우저에는 클라우드(Supabase) 연결 정보가 없어요. 시험장(exam-zone.html)의 ⚙ 원장님 설정 → 10초 세팅 코드로 먼저 연결해 주세요.";}
+
+/* ---------- 컴퓨터로 내려받기 ---------- */
+let LIST=[];
+const safe=s=>String(s||"").replace(/[\\/:*?"<>|]/g,"_").replace(/\s+/g," ").trim().slice(0,60)||"이름없음";
+const STAGE={concept:"1단계 개념",calc:"2단계 계산",app:"3단계 응용"};
+function stamp(iso){const d=new Date(iso);const p=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+"_"+p(d.getHours())+p(d.getMinutes())}
+function log(t){const l=$("log");l.hidden=false;l.textContent+=t+"\n";l.scrollTop=l.scrollHeight}
+$("list").onclick=async()=>{const code=$("code").value.trim();if(!code){alert("원장님 코드를 넣어 주세요.");return}
+ $("list").disabled=true;try{const j=await fn({action:"archive-list",staff_code:code},30000);LIST=j.items||[];
+  $("listCard").hidden=false;$("cnt").textContent="("+LIST.length+"장)";
+  const tb=$("rows");tb.replaceChildren();
+  LIST.forEach(x=>{const r=document.createElement("tr");[stamp(x.confirmed_at).replace("_"," "),x.student_name||x.student_id,x.unit_label||x.unit,STAGE[x.stage]||x.stage||"",x.score!=null?x.score+"점":""].forEach(v=>{const d=document.createElement("td");d.textContent=v;r.append(d)});tb.append(r)});
+  if(!LIST.length){const r=document.createElement("tr");const d=document.createElement("td");d.colSpan=5;d.textContent="새로 내려받을 시험지가 없어요.";r.append(d);tb.append(r)}
+  $("save").disabled=!LIST.length}
+ catch(e){alert(String(e.message||e).startsWith("NO_CLOUD")?"클라우드 연결 정보가 없어요.":"확인 실패: "+(e.message||e))}
+ finally{$("list").disabled=false}};
+function dataToBlob(d){const m=/^data:([^;]+);base64,(.*)$/.exec(d||"");if(!m)return null;const bin=atob(m[2]);const a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return new Blob([a],{type:m[1]})}
+async function sub(dir,name){return dir.getDirectoryHandle(name,{create:true})}
+async function put(dir,name,blob){const f=await dir.getFileHandle(name,{create:true});const w=await f.createWritable();await w.write(blob);await w.close()}
+function dlFile(name,blob){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+$("save").onclick=async()=>{const code=$("code").value.trim();let root=null;
+ if(window.showDirectoryPicker){try{root=await window.showDirectoryPicker({mode:"readwrite"})}catch(e){return}$("dirName").textContent="저장 폴더: "+root.name}
+ else if(!confirm("이 브라우저는 폴더 저장을 지원하지 않아요. 파일을 하나씩 '다운로드' 폴더로 받을까요?"))return;
+ $("save").disabled=true;const done=[];let i=0;
+ for(const x of LIST){i++;
+  try{const j=await fn({action:"archive-get",staff_code:code,id:x.id},60000);const it=j.item;
+   const base=stamp(it.confirmed_at)+"_"+(it.score!=null?it.score+"점":"점수없음");
+   const ans="학생: "+(it.student_name||"")+"\n단원: "+(it.unit_label||it.unit||"")+"\n단계: "+(STAGE[it.stage]||it.stage||"")+"\n점수: "+(it.score!=null?it.score:"")+"\n확정: "+new Date(it.confirmed_at).toLocaleString("ko-KR")+"\n\n문항 | 학생 답 | 정답 | 결과\n"+
+    (it.answers||[]).map(a=>[a.label||a.no,a.student_answer||"",a.correct_answer||"",a.ok?"O":"X"].join(" | ")).join("\n");
+   const files=[[base+"_1쪽.jpg",dataToBlob(it.photo1)],[base+"_2쪽.jpg",dataToBlob(it.photo2)],[base+"_답.txt",new Blob(["﻿"+ans],{type:"text/plain"})]].filter(f=>f[1]);
+   if(root){const d1=await sub(root,"GNS 시험지");const d2=await sub(d1,safe(it.student_name||it.student_id));const d3=await sub(d2,safe((it.unit_label||it.unit||"단원")+" "+(STAGE[it.stage]||"")));for(const f of files)await put(d3,f[0],f[1])}
+   else for(const f of files)dlFile(safe(it.student_name)+"_"+safe(it.unit_label)+"_"+f[0],f[1]);
+   done.push(x.id);log("저장 "+(it.student_name||"")+" · "+(it.unit_label||"")+" · "+base)}
+  catch(e){log("실패 #"+x.id+" · "+(e.message||e))}
+  $("prog").style.width=(i/LIST.length*100).toFixed(0)+"%"}
+ if(done.length){try{const m=await fn({action:"archive-mark",staff_code:code,ids:done},60000);log("완료 · "+done.length+"장을 컴퓨터로 옮김 · 클라우드 정리 "+(m.pruned||0)+"장 (학생마다 최근 3장은 글씨 견본으로 남김)")}
+  catch(e){log("내려받기는 끝났지만 클라우드 표시에 실패했어요 · "+(e.message||e)+" · 다음에 다시 받으면 같은 시험지가 또 받아질 수 있어요")}}
+ LIST=LIST.filter(x=>!done.includes(x.id));$("cnt").textContent="("+LIST.length+"장 남음)";$("save").disabled=!LIST.length};
+
+/* ---------- 글씨 등록지 ---------- */
+$("print").onclick=()=>window.print();
+const sdoc=readLS("gns-students-v1")||{};
+const studs=(sdoc.students||[]).filter(s=>s&&s.id&&!s.demo);
+$("stu").innerHTML=studs.length?studs.map(s=>'<option value="'+String(s.id).replace(/"/g,"")+'">'+String(s.name||"이름 없음").replace(/[&<>]/g,"")+"</option>").join(""):'<option value="">이 기기에 등록된 학생이 없어요</option>';
+let sheetData="";
+function shrink(src,max,q){return new Promise(res=>{const im=new Image();im.onload=()=>{const sc=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement("canvas");c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);c.getContext("2d").drawImage(im,0,0,c.width,c.height);res(c.toDataURL("image/jpeg",q))};im.onerror=()=>res("");im.src=src})}
+$("file").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=async()=>{sheetData=await shrink(r.result,1600,.82);const p=$("prev");p.src=sheetData;p.style.display=sheetData?"block":"none";$("up").disabled=!sheetData||!$("stu").value};r.readAsDataURL(f)};
+$("up").onclick=async()=>{const sid=$("stu").value,s=studs.find(x=>String(x.id)===sid);if(!sid||!sheetData)return;
+ $("up").disabled=true;$("upMsg").textContent="올리는 중…";
+ try{await fn({action:"hw-save",student_id:sid,student_name:s?s.name:"",image:sheetData},60000);$("upMsg").textContent="✓ "+(s?s.name:"")+" 학생의 글씨 등록지를 저장했어요. 다음 채점부터 함께 참고합니다."}
+ catch(e){$("upMsg").textContent="저장 실패: "+(e.message||e);$("up").disabled=false}};
+}
+</script></body></html>

@@ -1600,7 +1600,7 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
     <div class="mcard-body">
       <div class="set-block">
         <h4>🤖 Gemini AI 사진 채점 <span class="set-state" id="keyState"></span></h4>
-        <p>Google AI Studio에서 발급한 <b>Gemini API 키</b>를 넣으면 시험지 사진을 실제로 읽어 문항별 O/X·점수·오답 원인을 채점합니다. 키는 <b>이 브라우저(localStorage)</b>에만 저장되고 서버로 보내지 않습니다.</p>
+        <p>시험지 사진을 실제로 읽어 문항별 O/X·점수·오답 원인을 채점합니다. <b>권장:</b> 아래 "서버로 채점"을 켜고 Gemini 키는 Supabase 비밀값(GEMINI_API_KEY)에만 넣으세요. 여기에 키를 넣으면 이 브라우저(localStorage)에 저장되어, 서버가 준비되지 않았을 때만 예비로 씁니다.</p>
         <div class="set-row">
           <input type="password" id="apiKeyInput" placeholder="Gemini API 키 (AIza… 또는 AQ.…)" autocomplete="off" spellcheck="false">
           <button class="btn btn-ghost" type="button" id="keySave">저장</button>
@@ -1609,10 +1609,20 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
         </div>
         <div class="set-row">
           <select id="modelSelect" aria-label="Gemini 모델">
-            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (기본 · 가장 빠름)</option>
-            <option value="gemini-3.5-flash">gemini-3.5-flash (정확 · 느림)</option>
+            <option value="gemini-3.5-flash">gemini-3.5-flash (기본 · 정확)</option>
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (빠름 · 덜 정확)</option>
           </select>
         </div>
+        <div class="set-check">
+          <input type="checkbox" id="setServer">
+          <span><b>서버로 채점</b> — Supabase의 채점 함수(gns-grade)가 대신 AI를 부릅니다. Gemini 키는 Supabase 비밀값에만 두고, 이 기기에는 두지 않아도 됩니다. 학생별 글씨 견본(최근 확정 시험지)도 서버에서만 함께 봅니다.</span>
+        </div>
+        <div class="set-check">
+          <input type="checkbox" id="setDual">
+          <span><b>AI 두 개로 교차 판독</b> — 두 번째 AI가 학생 답만 따로 받아 적습니다. 두 판독이 다른 문항은 노란색으로 표시되고, 원장님이 O/X를 누르면 그 기록이 학생 글씨 교정에 쌓입니다.</span>
+        </div>
+        <p class="set-note" id="serverNote"></p>
+        <p class="set-note">📁 <a href="archive.html" target="_blank" rel="noopener">시험지 보관함 · 글씨 등록지</a> — 확정한 시험지는 자동으로 쌓이고, 원장님 컴퓨터 폴더로 내려받을 수 있습니다.</p>
         <p class="set-note">예전 모델(<b>gemini-2.5-flash</b>)은 새 API 키에서 404가 나와 <b>gemini-3.5-flash-lite</b>로 바꿨습니다. 저장된 설정도 자동으로 새 모델로 넘어갑니다.</p>
         <p class="set-note" id="keyNote">키가 없어도 <b>샘플 채점</b>과 <b>직접 점수 입력</b>으로 전체 흐름을 시험할 수 있습니다. · 발급: aistudio.google.com/apikey</p>
       </div>
@@ -1655,8 +1665,8 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
 
       <div class="set-block">
         <h4>🔐 원장 PIN <span class="set-state" id="pinState"></span></h4>
-        <p>학생 화면(기본)에서 할 수 있는 일은 <b>시험지 촬영 · AI 채점 실행</b>까지입니다. <b>⚙ 원장님 설정 · 정답표 관리 · 학생 관리 · 점수 직접 수정 · 최종 확정(진도·코인 반영) · 코인 조정</b>은 모두 원장님 PIN으로 막힙니다. 처음 PIN은 <b>9393</b>입니다.</p>
-        <p class="pin-warn" id="pinWarn" style="margin:0 0 8px;padding:8px 10px;border-radius:10px;background:#FFF4D6;border:1px solid #E9C86A;color:#7A5A08;font-size:11.5px;font-weight:800">🔐 보안을 위해 PIN을 바꿔 주세요 (지금은 기본 PIN 9393)</p>
+        <p>학생 화면(기본)에서 할 수 있는 일은 <b>시험지 촬영 · AI 채점 실행</b>까지입니다. <b>⚙ 원장님 설정 · 정답표 관리 · 학생 관리 · 점수 직접 수정 · 최종 확정(진도·코인 반영) · 코인 조정</b>은 모두 원장님 PIN으로 막힙니다. 처음 PIN은 설치할 때 안내받은 기본값이니, 아래에서 꼭 바꿔 주세요.</p>
+        <p class="pin-warn" id="pinWarn" style="margin:0 0 8px;padding:8px 10px;border-radius:10px;background:#FFF4D6;border:1px solid #E9C86A;color:#7A5A08;font-size:11.5px;font-weight:800">🔐 보안을 위해 PIN을 바꿔 주세요 (지금은 처음 설치할 때의 기본 PIN입니다)</p>
         <div class="set-row">
           <input type="password" id="pinOld" inputmode="numeric" maxlength="4" placeholder="지금 PIN" autocomplete="off">
           <input type="password" id="pinNew" inputmode="numeric" maxlength="4" placeholder="새 PIN 4자리" autocomplete="off">
@@ -1989,16 +1999,22 @@ create policy gns_state_rw on public.gns_state
   /* =========================================================
      1. 설정 (Gemini 키 · 모델 · 연동)
      ========================================================= */
-  const DEFAULT_MODEL = "gemini-3.5-flash-lite";
-  const MODEL_OPTIONS = ["gemini-3.5-flash-lite", "gemini-3.5-flash"];
-  let settings = { apiKey: "", model: DEFAULT_MODEL, sync: true };
+  const DEFAULT_MODEL = "gemini-3.5-flash";
+  const MODEL_OPTIONS = ["gemini-3.5-flash", "gemini-3.5-flash-lite"];
+  /* server: Supabase 서버 함수(gns-grade)로 채점 — Gemini 키를 태블릿에 두지 않는다
+     dual: AI 두 개 교차 판독 — 두 판독이 다른 문항은 원장님 확인으로 넘긴다 */
+  let settings = { apiKey: "", model: DEFAULT_MODEL, sync: true, server: true, dual: true, v2: true };
   try {
     const raw = JSON.parse(localStorage.getItem(SET_KEY) || "null");
     if (raw && typeof raw === "object") {
       settings.apiKey = String(raw.apiKey || "");
       /* 예전에 저장된 gemini-2.5-flash·2.0-flash는 신규 키에서 404 → 새 기본 모델로 자동 승계 */
       settings.model = MODEL_OPTIONS.indexOf(raw.model) >= 0 ? raw.model : DEFAULT_MODEL;
+      /* v2: 채점 정확도를 위해 예전 기본값(flash-lite)은 한 번 flash 로 올린다 */
+      if (!raw.v2 && settings.model === "gemini-3.5-flash-lite") settings.model = DEFAULT_MODEL;
       settings.sync = raw.sync !== false;
+      settings.server = raw.server !== false;
+      settings.dual = raw.dual !== false;
     }
   } catch (e) {}
   function saveSettings() {
@@ -2008,17 +2024,28 @@ create policy gns_state_rw on public.gns_state
   function paintKeyState() {
     const el = $("#keyState"), dot = $("#gearDot"), note = $("#keyNote");
     if (el) {
-      if (settings.apiKey) {
-        el.textContent = "연결됨 · " + settings.model;
+      if (serverReady()) {
+        el.textContent = "서버 채점 · " + settings.model + (settings.dual ? " · 교차 판독" : "");
+        el.className = "set-state ok";
+      } else if (settings.apiKey) {
+        el.textContent = "연결됨 · " + settings.model + (settings.dual ? " · 교차 판독" : "");
         el.className = "set-state ok";
       } else {
         el.textContent = "키 없음 · 샘플/수동 채점";
         el.className = "set-state no";
       }
     }
-    if (dot) dot.className = "gear-dot" + (settings.apiKey ? " ok" : "");
+    if (dot) dot.className = "gear-dot" + (aiReady() ? " ok" : "");
+    const sv = $("#setServer"), du = $("#setDual"), sn = $("#serverNote");
+    if (sv) sv.checked = !!settings.server;
+    if (du) du.checked = !!settings.dual;
+    if (sn) sn.innerHTML = settings.server
+      ? (cloudConfigured()
+        ? "서버 채점 켜짐 · Supabase에 <b>GEMINI_API_KEY</b> 비밀값이 있어야 합니다. 없으면 " + (settings.apiKey ? "이 기기의 키로 예비 채점합니다." : "채점이 실패하니 비밀값을 먼저 넣어 주세요.")
+        : "서버 채점을 쓰려면 아래 <b>클라우드(Supabase) 연결</b>을 먼저 설정해 주세요. 그전까지는 이 기기의 키로 채점합니다.")
+      : "서버 채점 꺼짐 · 이 기기에 저장된 Gemini 키로 직접 채점합니다 (글씨 견본·보관함은 쓰지 않음).";
     if (note) {
-      note.innerHTML = settings.apiKey
+      note.innerHTML = aiReady()
         ? "키가 저장되었습니다 — 사진을 올리고 <b>AI 채점 실행</b>을 누르면 실제 손글씨를 읽습니다."
         : "키가 없어도 <b>샘플 채점</b>과 <b>직접 점수 입력</b>으로 전체 흐름을 시험할 수 있습니다. · 발급: aistudio.google.com/apikey";
     }
@@ -2602,9 +2629,9 @@ create policy gns_state_rw on public.gns_state
     if (/^data:image\/svg/i.test(String(dataUrl))) {
       dataUrl = await shrink(dataUrl, 1400, 0.88);
     }
-    /* 화면·채점용은 1400px, 보관용은 1024px/0.78 */
-    const live = await shrink(dataUrl, 1400, 0.86);
-    const saved = await shrink(live, 1024, 0.78);
+    /* 화면·채점용은 2000px(작은 손글씨·지수·분수가 뭉개지지 않게), 보관용은 1600px/0.8 */
+    const live = await shrink(dataUrl, 2000, 0.86);
+    const saved = await shrink(live, 1600, 0.8);
     if (two) { e.photo2 = live; e.hasPhoto2 = true; } else { e.photo = live; e.hasPhoto = true; }
     e.result = null;
     e.confirmed = false;
@@ -2676,7 +2703,7 @@ create policy gns_state_rw on public.gns_state
     if (hint) {
       if (any) {
         const two = !!(e.photo && e.photo2) ? "1·2쪽 두 장을 함께 채점합니다" : (e.photo2 ? "2쪽 한 장만 채점합니다" : "1쪽 한 장만 채점합니다");
-        hint.textContent = "‘" + (k === 2 ? "AI로 사진 채점" : "AI 채점 실행") + "’을 누르면 " + two + "." + (settings.apiKey ? "" : " (키가 없으면 샘플 채점으로 동작합니다)");
+        hint.textContent = "‘" + (k === 2 ? "AI로 사진 채점" : "AI 채점 실행") + "’을 누르면 " + two + "." + (aiReady() ? "" : " (AI 연결이 없으면 샘플 채점으로 동작합니다)");
         if (pages > 1 && !e.photo2) hint.textContent += " 2쪽(뒷면)은 아직 비어 있어요.";
       } else {
         hint.textContent = k === 2 ? "사진을 올리거나 맞은 개수를 직접 넣어 주세요." : "사진을 먼저 올리면 채점 버튼이 열려요.";
@@ -5005,7 +5032,159 @@ create policy gns_state_rw on public.gns_state
     return {};
   }
 
+  /* ===== 채점 경로: 서버(gns-grade) 우선, 안 되면 이 기기의 키로 직접 ===== */
+  function serverReady() { return !!settings.server && cloudConfigured(); }
+  function aiReady() { return serverReady() || !!settings.apiKey; }
+  function fnUrl() { return cloudCfg().url + "/functions/v1/gns-grade"; }
+  async function fnCall(body, ms) {
+    const c = cloudCfg();
+    const r = await fetchTimeout(fnUrl(), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: c.key, Authorization: "Bearer " + c.key },
+      body: JSON.stringify(body)
+    }, ms || 30000);
+    let j = {};
+    try { j = await r.json(); } catch (err) {}
+    if (!r.ok) {
+      const er = new Error("서버 HTTP " + r.status + (j && j.error ? " · " + String(j.error).slice(0, 140) : ""));
+      er.status = r.status;
+      throw er;
+    }
+    return j;
+  }
   async function geminiGrade(e) {
+    if (serverReady()) {
+      try { return await serverGrade(e); }
+      catch (err) {
+        /* 서버에 Gemini 비밀값이 아직 없거나 서버가 멈췄을 때만, 이 기기 키가 있으면 직접 채점으로 넘어간다 */
+        if (!settings.apiKey || !(err.status === 503 || err.status === 404 || /Failed to fetch|NetworkError/i.test(String(err.message)))) throw err;
+        toast("서버 채점을 못 써서 이 기기의 키로 채점합니다 · " + String(err.message).slice(0, 60));
+      }
+    }
+    return await directGrade(e);
+  }
+  async function serverGrade(e) {
+    const model = settings.model || DEFAULT_MODEL;
+    const j = await fnCall({
+      action: "grade", prompt: buildPrompt(e), images: [e.photo, e.photo2].filter(Boolean), model: model,
+      schema: GEMINI_SCHEMA, dual: !!settings.dual, second_prompt: settings.dual ? buildReadPrompt(e) : "",
+      student_id: currentId || "", student_name: studentName(), unit_label: unitLabel(e.unit)
+    }, 120000);
+    if (!j || !j.primary) throw new Error("서버 응답을 해석하지 못했습니다");
+    const res = normalizeResult(j.primary, e, "ai", j.model || model);
+    if (j.second && Array.isArray(j.second.items)) applySecond(res, j.second.items, j.second_model);
+    else if (settings.dual) res.dual = { model: "", diff: 0, compared: 0, failed: true };
+    res.via = "server";
+    res.refs = (j.refs_used || 0) + (j.hw_used ? 1 : 0);
+    res.hwNotes = j.hw_notes || 0;
+    return res;
+  }
+  /* 두 번째 AI용 — 채점하지 말고 학생이 쓴 답만 받아 적게 한다 */
+  function buildReadPrompt(e) {
+    const plan = keyPlan(e);
+    const list = planItems(plan);
+    const lines = [
+      "너는 시험지 판독 조교다. 문제를 풀거나 채점하지 마라. 정답을 추측하지 마라.",
+      "학생이 손으로 쓴 '최종 답'만 사진에 보이는 그대로 받아 적어 JSON으로 답한다.",
+      "· 숫자·부호(−)·분수(3/4 처럼)·지수(x^2 처럼)·단위를 그대로 옮긴다. 객관식은 학생이 고른 번호만 적는다.",
+      "· 풀이 과정은 글자를 판독하는 데만 참고한다. 풀이가 맞아 보여도 학생이 쓴 최종 답이 다르면 쓴 그대로 적는다.",
+      "· 비어 있으면 빈 문자열, 읽을 수 없으면 \"?\" 로 적고 confidence 를 낮게 준다.",
+      "· confidence 는 그 문항 판독을 얼마나 확신하는지 0~1 로 준다."
+    ];
+    if (list.length) {
+      lines.push("· 받아 적을 문항 (page=쪽, part=구역, no=번호): " + list.map(o => o.page + "쪽 " + (o.part || "") + o.no).join(", "));
+    } else {
+      lines.push("· 시험지의 모든 문항을 번호 순서대로 받아 적는다.");
+    }
+    return lines.join("\n");
+  }
+  function normAns(v) {
+    let s = String(v == null ? "" : v).trim().toLowerCase();
+    s = s.replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+    s = s.replace(/[①②③④⑤]/g, c => String("①②③④⑤".indexOf(c) + 1));
+    s = s.replace(/^(답|정답|ans)\s*[:：]?/, "");
+    s = s.replace(/[−–—‐]/g, "-").replace(/[×✕]/g, "x").replace(/÷/g, "/").replace(/·/g, ".");
+    s = s.replace(/\s+/g, "").replace(/[.。]$/, "");
+    return s;
+  }
+  function applySecond(res, items2, model2) {
+    if (!res || !Array.isArray(res.items)) return;
+    const pick = it => {
+      const exact = items2.find(b => Number(b.no) === Number(it.no) && (b.page == null || it.page == null || Number(b.page) === Number(it.page)) && String(b.part || "").toUpperCase() === String(it.part || "").toUpperCase());
+      return exact || items2.find(b => Number(b.no) === Number(it.no) && (b.page == null || it.page == null || Number(b.page) === Number(it.page))) || null;
+    };
+    let diff = 0, compared = 0;
+    res.items.forEach(it => {
+      const b = pick(it);
+      if (!b) return;
+      compared++;
+      it.alt = String(b.student_answer == null ? "" : b.student_answer);
+      const low = b.confidence != null && isFinite(Number(b.confidence)) && Number(b.confidence) < 0.5;
+      if (normAns(it.alt) !== normAns(it.student_answer) || low) { it.review = true; diff++; }
+    });
+    res.dual = { model: model2 || "", diff: diff, compared: compared };
+  }
+  /* 원장님이 엇갈린 문항을 O/X 로 정한다 — 점수를 다시 계산하고, 글씨 교정 기록을 서버에 남긴다 */
+  function resolveReview(k, idx, ok) {
+    const e = entry(k);
+    const res = e.result;
+    if (!res || !res.items || !res.items[idx] || e.confirmed) return;
+    const it = res.items[idx];
+    it.ok = !!ok;
+    it.points = ok ? (it.max != null ? it.max : it.points) : 0;
+    it.review = false;
+    it.reviewed = ok ? "o" : "x";
+    const earned = res.items.reduce((a, b) => a + (Number(b.points) || 0), 0);
+    const total = (res.official && res.official.max) ? res.official.max : res.items.reduce((a, b) => a + (Number(b.max) || 0), 0);
+    if (total > 0) res.score = Math.max(0, Math.min(100, Math.round(earned / total * 100)));
+    res.correct_count = res.items.filter(x => x.ok).length;
+    res.passed = res.score >= passMark(e);
+    e.score = res.score;
+    persistZone();
+    renderResult(k);
+    renderGauge();
+    /* 무엇이 진짜 글씨였는지 알 수 있을 때만 교정 기록을 남긴다 */
+    const ca = normAns(it.correct_answer), a = normAns(it.student_answer), b = normAns(it.alt);
+    let truth = "";
+    if (ok && it.correct_answer) truth = it.correct_answer;
+    else if (!ok && ca && a === ca && it.alt) truth = it.alt;
+    else if (!ok && ca && b === ca && it.student_answer) truth = it.student_answer;
+    if (truth && serverReady() && currentId) {
+      fnCall({ action: "hw-note", student_id: currentId, notes: [{ a: it.student_answer || "", b: it.alt || "", truth: truth, unit: unitLabel(e.unit) }] }, 15000).catch(() => {});
+    }
+  }
+  document.addEventListener("click", ev => {
+    const b = ev.target.closest && ev.target.closest("[data-rv]");
+    if (!b) return;
+    const parts = String(b.dataset.rv).split("|");
+    const k = Number(parts[0]), idx = Number(parts[1]), ok = parts[2] === "1";
+    needAdmin("판독이 엇갈린 문항을 정하려면 원장님 PIN이 필요합니다.", () => resolveReview(k, idx, ok));
+  });
+  /* 확정한 시험지를 클라우드 보관함에 쌓는다 — 다음 채점 때 이 학생의 글씨 견본이 되고, 원장님 PC로 내려받을 수 있다 */
+  async function archiveConfirmed(k, e, score) {
+    try {
+      if (!serverReady() || !currentId || e.src !== "ai") return;
+      const key = storeKey(k);
+      let p1 = e.photo || "", p2 = e.photo2 || "";
+      if (!p1) { const r1 = await photoLoad(key, 1); p1 = r1 && r1.data ? r1.data : ""; }
+      if (!p2 && e.hasPhoto2) { const r2 = await photoLoad(key, 2); p2 = r2 && r2.data ? r2.data : ""; }
+      if (!p1 && p2) { p1 = p2; p2 = ""; }
+      if (!p1) return;
+      p1 = await shrink(p1, 1600, 0.8);
+      if (p2) p2 = await shrink(p2, 1600, 0.8);
+      const items = (e.result && e.result.items) || [];
+      await fnCall({
+        action: "archive-add", student_id: currentId, student_name: studentName(), unit: e.unit, unit_label: unitLabel(e.unit),
+        stage: e.stage, score: score, photo1: p1, photo2: p2,
+        answers: items.map(it => ({ label: it.label || it.no, no: it.no, student_answer: it.student_answer, correct_answer: it.correct_answer, ok: it.ok }))
+      }, 60000);
+      e.archived = Date.now();
+      persistZone();
+    } catch (err) {
+      toast("시험지 보관함 저장 실패 · " + String(err.message || err).slice(0, 60) + " (점수 확정은 정상 처리됨)");
+    }
+  }
+  async function directGrade(e) {
     const key = settings.apiKey;
     if (!key) throw new Error("NO_KEY");
     const model = settings.model || DEFAULT_MODEL;
@@ -5055,7 +5234,25 @@ create policy gns_state_rw on public.gns_state
       if (m) { try { parsed = JSON.parse(m[0]); } catch (e2) {} }
     }
     if (!parsed) throw new Error("JSON 해석 실패");
-    return normalizeResult(parsed, e, "ai", model);
+    const out = normalizeResult(parsed, e, "ai", model);
+    if (settings.dual) {
+      try {
+        const m2 = model === "gemini-3.5-flash" ? "gemini-3.5-flash-lite" : "gemini-3.5-flash";
+        const r2 = await fetchTimeout("https://generativelanguage.googleapis.com/v1beta/models/" + m2 + ":generateContent?key=" + encodeURIComponent(key), {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ role: "user", parts: [{ text: buildReadPrompt(e) }].concat([e.photo, e.photo2].filter(Boolean).map(p => ({ inlineData: { mimeType: mimeOf(p), data: b64Of(p) } }))) }],
+            generationConfig: { temperature: 0.05, maxOutputTokens: 8192, responseMimeType: "application/json" }
+          })
+        }, 60000);
+        const d2 = await r2.json();
+        const t2 = ((((d2.candidates || [])[0] || {}).content || {}).parts || []).map(p => p.text || "").join("");
+        const j2 = JSON.parse((t2.match(/\{[\s\S]*\}/) || ["{}"])[0]);
+        if (Array.isArray(j2.items)) applySecond(out, j2.items, m2);
+      } catch (err) { out.dual = { model: "", diff: 0, compared: 0, failed: true }; }
+    }
+    out.via = "device";
+    return out;
   }
 
   /* =========================================================
@@ -5325,10 +5522,10 @@ create policy gns_state_rw on public.gns_state
     const btn = $("#gradeBtn" + k);
     const label = btn ? btn.textContent : "";
     if (btn) { btn.disabled = true; btn.textContent = "채점 중…"; btn.style.opacity = ".75"; }
-    const stop = animateAnalyze(k, settings.apiKey ? 4200 : 1600);
+    const stop = animateAnalyze(k, aiReady() ? 4200 : 1600);
     let res = null, err = null;
     try {
-      if (settings.apiKey) {
+      if (aiReady()) {
         res = await geminiGrade(e);
       } else {
         await new Promise(r => setTimeout(r, 1200));
@@ -5479,6 +5676,14 @@ create policy gns_state_rw on public.gns_state
       if (manualOnly(k)) {
         warn.push('<span class="tag-warn">📗 정답표 준비 중 — 원장님 수동 채점 전용</span>');
       }
+      const nRev = (res.items || []).filter(x => x.review).length;
+      if (res.dual && !res.dual.failed && nRev) {
+        warn.push('<span class="tag-warn">🔎 AI 두 개의 판독이 ' + nRev + '문항에서 달라요 — 노란 문항만 O/X를 눌러 주세요 (원장님 PIN)</span>');
+      } else if (res.dual && res.dual.failed) {
+        warn.push('<span class="tag-warn">🔎 두 번째 AI 판독이 실패해 교차 확인을 못 했어요 — 결과를 한 번 더 살펴 주세요</span>');
+      } else if (res.dual && res.dual.compared) {
+        warn.push('<span class="tag-ok" style="display:inline-block;padding:2px 8px;border-radius:8px;background:#E6F4EA;color:#1E6B3A;font-weight:800">✓ AI 두 개 판독 일치 (' + res.dual.compared + '문항)</span>');
+      }
       sum.innerHTML = esc(res.summary || "") +
         (cc != null ? ' <b>(' + cc + " / " + (res.total_items || "?") + "문항)</b>" : "") +
         (warn.length ? '<br>' + warn.join(" ") : "") +
@@ -5489,8 +5694,12 @@ create policy gns_state_rw on public.gns_state
       itemsEl.innerHTML = (res.items || []).map(it => {
         const cls = it.ok ? "ok" : (it.points > 0 ? "half" : "no");
         const mark = it.ok ? "✓" : (it.points > 0 ? "△" : "✕");
-        return '<div class="bd-item"><span class="mark ' + cls + '">' + mark + "</span>" +
+        const rv = it.review && !e.confirmed;
+        const idx = res.items.indexOf(it);
+        return '<div class="bd-item"' + (rv ? ' style="background:#FFF4D6;border-radius:10px;outline:2px solid #E9C86A"' : "") + '><span class="mark ' + cls + '">' + mark + "</span>" +
           '<span class="txt"><b>' + esc(it.label || it.no) + ". " + esc(it.prompt) + "</b>" +
+          (it.alt != null && (rv || it.reviewed) ? '<span class="ans" style="color:#7A5A08">AI① ' + esc(it.student_answer || "(빈칸)") + " · AI② " + esc(it.alt || "(빈칸)") + (it.reviewed ? " · 원장님 " + (it.reviewed === "o" ? "정답" : "오답") + " 처리" : "") + "</span>" : "") +
+          (rv ? '<span style="display:flex;gap:6px;margin:6px 0 2px"><button type="button" class="btn btn-ghost" style="min-height:36px;padding:4px 14px" data-rv="' + k + "|" + idx + '|1">O 정답</button><button type="button" class="btn btn-ghost" style="min-height:36px;padding:4px 14px" data-rv="' + k + "|" + idx + '|0">X 오답</button></span>' : "") +
           "<em>" + (it.points != null ? it.points : 0) + " / " + (it.max != null ? it.max : "-") + "점 · " + esc(it.reason) + "</em>" +
           (it.correct_answer ? '<span class="ans">정답 ' + esc(it.correct_answer) + (it.student_answer ? " · 내 답 " + esc(it.student_answer) : "") + "</span>" : "") +
           "</span></div>";
@@ -5548,7 +5757,8 @@ create policy gns_state_rw on public.gns_state
         : e.src === "ai"
         ? (res.official
           ? "📗 공식 정답표(" + esc(res.official.tag) + " " + esc(res.official.title) + " · " + esc(res.official.stageLabel) + (res.official.pages > 1 ? " " + res.official.side + "쪽/" + res.official.pages + "쪽" : "") + ")와 1:1 대조해 채점했습니다 · 결과가 이상하면 점수를 직접 조정할 수 있습니다."
-          : "Gemini Vision이 이 사진을 읽어 채점했습니다 · 결과가 이상하면 점수를 직접 조정할 수 있습니다.")
+          : "Gemini Vision이 이 사진을 읽어 채점했습니다 · 결과가 이상하면 점수를 직접 조정할 수 있습니다.") +
+          (res.via === "server" ? " · 서버 채점" + (res.refs ? " · 이 학생 글씨 견본 " + res.refs + "장 참고" : " · 글씨 견본 없음(확정할수록 쌓여요)") : "")
         : (e.src === "sample"
           ? "샘플 채점입니다 · 원장님 설정에서 Gemini API 키를 넣으면 실제 사진을 읽습니다."
           : "원장님이 직접 넣은 점수입니다.");
@@ -5772,6 +5982,7 @@ create policy gns_state_rw on public.gns_state
     const wasPassed = !!cqOf(currentStudent(), e.unit)[e.stage];
     const link = applyToMap(k, e, score);
     e.confirmed = true;
+    archiveConfirmed(k, e, score);
     e.score = score;
     e.at = Date.now();
     if (k === 2) e.saved = true;
@@ -6218,6 +6429,22 @@ create policy gns_state_rw on public.gns_state
     settings.model = modelSel.value;
     saveSettings();
   });
+  const serverT = $("#setServer");
+  if (serverT) serverT.addEventListener("change", () => {
+    needAdmin("채점 방식을 바꾸려면 원장님 PIN이 필요합니다.", () => {
+      settings.server = !!serverT.checked; saveSettings();
+      toast(settings.server ? "서버 채점을 켰습니다" : "서버 채점을 껐습니다 · 이 기기 키로 채점합니다");
+    });
+    serverT.checked = !!settings.server;
+  });
+  const dualT = $("#setDual");
+  if (dualT) dualT.addEventListener("change", () => {
+    needAdmin("교차 판독 설정을 바꾸려면 원장님 PIN이 필요합니다.", () => {
+      settings.dual = !!dualT.checked; saveSettings();
+      toast(settings.dual ? "AI 두 개 교차 판독을 켰습니다" : "교차 판독을 껐습니다 (AI 하나로 채점)");
+    });
+    dualT.checked = !!settings.dual;
+  });
   const syncT = $("#syncToggle");
   if (syncT) syncT.addEventListener("change", () => {
     settings.sync = !!syncT.checked;
@@ -6438,7 +6665,7 @@ create policy gns_state_rw on public.gns_state
     const warn = $("#pinWarn");
     if (warn) {
       const custom = !!(c.custom || (c.hash && c.hash !== (LOCK && LOCK.pinHash ? LOCK.pinHash("9393") : "")));
-      const msg = LOCK ? (custom ? "" : "🔐 보안을 위해 PIN을 바꿔 주세요 (지금은 기본 PIN 9393)") : "🔐 잠금 모듈을 읽지 못했습니다 — 새로고침해 주세요";
+      const msg = LOCK ? (custom ? "" : "🔐 보안을 위해 PIN을 바꿔 주세요 (지금은 처음 설치할 때의 기본 PIN입니다)") : "🔐 잠금 모듈을 읽지 못했습니다 — 새로고침해 주세요";
       warn.textContent = msg;
       warn.hidden = !msg;
     }
