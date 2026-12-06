@@ -11573,11 +11573,15 @@ const GNS = (function () {
     } catch (e) { return src; }
   }
 
-  /* SD 일러스트 → 투명 여백을 잘라 낸 텍스처 (같은 그림은 한 번만) */
+  /* SD 일러스트 → 투명 여백을 잘라 낸 텍스처 (같은 그림은 한 번만)
+     · 받는 중에 다시 세워도(rebuild) 그림이 사라지지 않게 'loading' 으로 표시하고,
+       도착하면 지금 서 있는 캐릭터 전부에 붙여 준다 */
   function walkLoadTex(url, cb) {
-    if (!url) { cb(null); return; }
-    if (Object.prototype.hasOwnProperty.call(WALK.tex, url)) { cb(WALK.tex[url]); return; }
-    WALK.tex[url] = null;
+    if (!url) { if (cb) cb(null); return; }
+    var hit = WALK.tex[url];
+    if (hit && hit !== 'loading') { if (cb) cb(hit); return; }
+    if (hit === 'loading') return;                 /* 이미 받는 중 — onload 가 전체에 붙인다 */
+    WALK.tex[url] = 'loading';
     var img = new Image();
     img.onload = function () {
       var cw = img.naturalWidth || img.width, chh = img.naturalHeight || img.height;
@@ -11604,10 +11608,37 @@ const GNS = (function () {
       tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter;
       tex.generateMipmaps = false;
       WALK.tex[url] = { tex: tex, aspect: dw / dh, canvas: out };
-      cb(WALK.tex[url]);
+      walkApplyTexAll(url, WALK.tex[url]);
+      if (cb) cb(WALK.tex[url]);
     };
-    img.onerror = function () { WALK.tex[url] = { tex: null, aspect: 1 }; cb(null); };
+    img.onerror = function () { WALK.tex[url] = { tex: null, aspect: 1 }; if (cb) cb(null); };
     img.src = url;
+  }
+  /* 지금 서 있는 캐릭터 중 이 그림을 쓰는 모두에게 텍스처(와 걷기 아틀라스)를 붙인다 */
+  function walkApplyTexAll(url, t) {
+    if (!t || !t.tex) return;
+    for (var i = 0; i < WALK.chars.length; i++) {
+      var ch = WALK.chars[i];
+      if (ch.texUrl !== url) continue;
+      walkApplyTex(ch, t);
+    }
+  }
+  function walkApplyTex(ch, t) {
+    if (!ch || !t || !t.tex) return;
+    var spr = ch.sprite;
+    if (spr) {
+      spr.material.map = t.tex; spr.userData.sharedMap = true; spr.material.needsUpdate = true;
+    }
+    ch.aspect = t.aspect;
+    if (t.canvas) walkWantAtlas(ch, t.canvas, (ch.texKind === 'pet' ? 'p:' : 'h:') + ch.texUrl, ch.texKind);
+  }
+  /* 캐릭터 ↔ 그림 연결 — 아직 안 받았으면 받아 두기만 한다 */
+  function walkBindTex(ch, url, kind) {
+    ch.texUrl = url || ''; ch.texKind = kind;
+    if (!url) return;
+    var t = WALK.tex[url];
+    if (t && t !== 'loading') { walkApplyTex(ch, t); return; }
+    walkLoadTex(url, null);
   }
 
   /* ══════════════════════════════════════════════════════════════════════
@@ -12115,12 +12146,7 @@ const GNS = (function () {
         ch.name = hero.name; ch.sub = hero.tier; ch.color = walkTierColor(hero.tier);
         ch.h = WALK.HERO_H;
         var url = window.getHero108PNG ? window.getHero108PNG(hero.id, { star: hero.star, lv: hero.lv }) : '';
-        walkLoadTex(url, function (t) {
-          if (!t || !t.tex) return;
-          spr.material.map = t.tex; spr.userData.sharedMap = true; spr.material.needsUpdate = true;
-          ch.aspect = t.aspect;
-          if (t.canvas) walkWantAtlas(ch, t.canvas, 'h:' + url, 'hero');
-        });
+        walkBindTex(ch, url, 'hero');
         ch.label = walkLabel(ch.name, ch.sub, ch.color, 0.233);
         ch.label.position.y = ch.h + 0.15;
       } else if (r.kind === 'pet') {
@@ -12129,12 +12155,7 @@ const GNS = (function () {
         ch.name = String(pet.name || '펫'); ch.sub = 'Lv.' + lv; ch.color = '#FFC24B';
         ch.h = WALK.PET_H;
         var petUrl = 'assets/pets/' + sp + '_lv' + lv + '.png';
-        walkLoadTex(petUrl, function (t) {
-          if (!t || !t.tex) return;
-          spr.material.map = t.tex; spr.userData.sharedMap = true; spr.material.needsUpdate = true;
-          ch.aspect = t.aspect;
-          if (t.canvas) walkWantAtlas(ch, t.canvas, 'p:' + petUrl, 'pet');
-        });
+        walkBindTex(ch, petUrl, 'pet');
         ch.label = walkLabel(ch.name, ch.sub, ch.color, 0.218);
         ch.label.position.y = ch.h + 0.135;
       } else {
