@@ -929,6 +929,8 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
 .key-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 4px;padding:8px 10px;border:1px dashed #CFE3CF;border-radius:11px;background:#F4FAF2;font-size:11.5px;line-height:1.55;color:#2F6B3A;font-weight:700}
 .key-bar.off{border-color:#EAD3A4;background:#FFFBF0;color:#8A5A10}
 .key-bar b{font-weight:900}
+.key-bar .kb-ver{display:inline-flex;align-items:center;gap:4px;font-weight:900;color:#127e7f}
+.key-bar .kb-ver select{font:inherit;font-weight:800;border:1.5px solid #1a9ea0;border-radius:8px;padding:2px 6px;background:#fff;color:#15595a}
 .key-bar .kb-tag{font-size:10.5px;font-weight:800;border:1px solid #CFE3CF;background:#fff;border-radius:999px;padding:1px 7px;color:#2F6B3A}
 .key-bar .kb-tag.two{color:#8A5A10;border-color:#EAD3A4;background:#FBF0DA}
 .key-side{display:inline-flex;gap:4px;margin-left:auto}
@@ -2081,7 +2083,7 @@ create policy gns_state_rw on public.gns_state
     const list = (mapStore.students || []).filter(s => s && typeof s.name === "string" && s.name.trim());
     return list.map(s => ({
       id: String(s.id), name: s.name, grade: s.grade || "m2", demo: false,
-      conquest: s.conquest || {}, statuses: s.statuses || {}
+      conquest: s.conquest || {}, statuses: s.statuses || {}, exVer: s.exVer || {}
     }));
   }
   let students = [];
@@ -2218,7 +2220,7 @@ create policy gns_state_rw on public.gns_state
      ========================================================= */
   let zone = {};
   function blankEntry(k) {
-    return { unit: currentUnitId, stage: defaultStage(k), side: null, photo: null, thumb: null, photo2: null, thumb2: null, store: null, store2: null, result: null, confirmed: false, score: null, timeMs: null, src: null, at: 0, hasPhoto: false, hasPhoto2: false, archived: null };
+    return { unit: currentUnitId, stage: defaultStage(k), side: null, photo: null, thumb: null, photo2: null, thumb2: null, store: null, store2: null, result: null, confirmed: false, score: null, timeMs: null, src: null, at: 0, hasPhoto: false, hasPhoto2: false, archived: null, ver: null };
   }
 
   /* =========================================================
@@ -2439,8 +2441,9 @@ create policy gns_state_rw on public.gns_state
       timeMs: (typeof e.timeMs === "number" && e.timeMs > 0) ? Math.round(e.timeMs) : null,
       wrong: wrongOf(e),
       weak_points: (e.result && Array.isArray(e.result.weak_points)) ? e.result.weak_points.slice(0, 6) : [],
-      src: e.src || ""
+      src: e.src || "", code: examCode(e) || undefined
     }]).slice(-80);
+    if (e.ver) { st.exVer = st.exVer || {}; st.exVer[examCode(e)] = { score: Math.round(score), at: Date.now(), pass: pass }; }
     store.app = store.app || "GNS 수학 교육과정 3D 보드게임 여정 맵 · 학생 진도 백업";
     store.version = store.version || 4;
     store.exportedAt = new Date().toISOString();
@@ -2464,6 +2467,7 @@ create policy gns_state_rw on public.gns_state
     /* 메모리 사본도 갱신 */
     stu.conquest = st.conquest;
     stu.statuses = st.statuses;
+    stu.exVer = st.exVer || {};
     mapStore = store;
     return { ok: true, level: lvl, total: ids.length, pass: pass, unitId: unitId, stageId: stageId, mark: mark };
   }
@@ -4655,9 +4659,69 @@ create policy gns_state_rw on public.gns_state
     return out;
   }
   function stageSheet(e) {
+    const vs = verSheet(e);
+    if (vs) return vs;
     const sh = keySheets(keyOf(e.unit));
     return (sh && sh[e.stage]) || null;
   }
+
+  /* =========================================================
+     📘 회차 시험지 (1~20회) — 정답표는 서버(gns_exam_keys)에만 있다.
+     · 화면은 key-plan 으로 정답 없는 문항 구성(번호·배점)만 받는다.
+     · 채점 요청에 exam_code 를 보내면 서버가 정답표를 프롬프트의 {{KEY}} 자리에 넣는다.
+     · 학생별로 이미 친 회차를 기록해(학생.exVer) 회차 고르기에서 막는다.
+     ========================================================= */
+  const VKEYS = {};            /* code → {sheet} | {loading} | {error} */
+  const VSTAGE_NO = { concept: "01", calc: "02", app: "03" };
+  function examCode(e) {
+    if (!e || !e.ver || !VSTAGE_NO[e.stage]) return "";
+    return e.unit + "-" + VSTAGE_NO[e.stage] + "-v" + String(e.ver).padStart(2, "0");
+  }
+  function verSheet(e) {
+    const c = examCode(e);
+    const v = c && VKEYS[c];
+    return (v && v.sheet) || null;
+  }
+  function usedVers(unit, stage) {
+    const st = currentStudent && currentStudent();
+    const m = (st && st.exVer) || {};
+    const pre = unit + "-" + VSTAGE_NO[stage] + "-v";
+    const out = {};
+    Object.keys(m).forEach(c => { if (c.indexOf(pre) === 0) out[Number(c.slice(pre.length))] = m[c]; });
+    return out;
+  }
+  async function loadVerKey(code, k) {
+    if (!code || (VKEYS[code] && (VKEYS[code].sheet || VKEYS[code].loading))) return;
+    if (!serverReady()) { VKEYS[code] = { error: "서버 채점이 꺼져 있습니다 (설정 → 서버 채점)" }; renderKeyBar(k); return; }
+    VKEYS[code] = { loading: true };
+    renderKeyBar(k);
+    try {
+      const j = await fnCall({ action: "key-plan", code: code }, 20000);
+      const pl = j && j.plan;
+      if (!pl || !Array.isArray(pl.pages)) throw new Error("문항 구성을 받지 못했습니다");
+      VKEYS[code] = { sheet: { versioned: code, label: pl.label, points: pl.points, minutes: pl.minutes, notes: [], pages: pl.pages.map((p, i) => normPage(p, i + 1)) } };
+    } catch (err) {
+      VKEYS[code] = { error: String(err.message || err).slice(0, 120) };
+    }
+    [1, 2, 3].forEach(x => { try { renderKeyBar(x); } catch (er) { } });
+    try { renderPhoto(k); } catch (er) { }
+  }
+  function setVer(k, v) {
+    const e = entry(k);
+    if (e.confirmed || e.result) { toast("이미 채점한 시험입니다 — 새 시험으로 비운 뒤 회차를 바꿔 주세요"); renderKeyBar(k); return; }
+    const n = Number(v) || 0;
+    if (n) {
+      const used = usedVers(e.unit, e.stage)[n];
+      if (used && !isAdmin()) { toast("이 학생은 " + n + "회를 이미 쳤습니다 — 다른 회차를 고르세요 (원장 모드에서는 다시 칠 수 있음)"); renderKeyBar(k); return; }
+    }
+    e.ver = n || null;
+    persistZone();
+    if (e.ver) loadVerKey(examCode(e), k); else renderKeyBar(k);
+  }
+  document.addEventListener("change", ev => {
+    const t = ev.target;
+    if (t && t.matches && t.matches("select[data-ver]")) setVer(Number(t.getAttribute("data-ver")), t.value);
+  });
   function fmtPts(v) {
     const n = Number(v);
     if (!isFinite(n)) return "0";
@@ -4715,6 +4779,7 @@ create policy gns_state_rw on public.gns_state
   /* Gemini 프롬프트에 넣을 공식 정답표 블록 — 사진에 찍힌 쪽(1장 또는 2장)만 담는다 */
   function buildKeyPrompt(e, plan) {
     if (!plan) return "";
+    if (plan.sheet && plan.sheet.versioned) return buildVerPrompt(e, plan);
     const k = plan.key;
     const st = STAGE_DEF[plan.stage] || STAGE_DEF.concept;
     const total = planMax(plan);
@@ -4764,6 +4829,38 @@ create policy gns_state_rw on public.gns_state
     lines.push("9) score = round(획득 배점 합계 ÷ " + fmtPts(total) + " × 100) 으로 계산한다. points는 획득 배점, max는 정답표의 그 문항 배점을 쓴다.");
     lines.push("10) 읽을 수 없거나 비어 있는 답은 ok=false, points=0, reason=\"판독 불가\"로 쓴다.");
     return lines.join("\n");
+  }
+
+  function buildVerPrompt(e, plan) {
+    const c = plan.sheet.versioned;
+    const u = UNIT[e.unit] || {};
+    const total = planMax(plan);
+    const L = [];
+    L.push("[GNS 회차 시험지 · " + c + " · " + (plan.sheet.label || "") + " · " + planPageText(plan) + "]");
+    L.push("이 시험지는 GNS 영어수학이 만든 공식 회차 시험지다. 너는 문제를 새로 풀지 않는다. 아래 공식 정답표와 서술형 채점기준만 근거로 학생이 쓴 답을 1:1 대조해 채점한다.");
+    L.push("");
+    L.push("[0순위 필수 검증 — 다른 시험지·다른 회차 차단]");
+    L.push("· 먼저 사진 오른쪽 위의 '제 NN회' 상자 아래 코드(예: " + c + ")와 맨 아래 꼬리말(\"" + c + " · 1/2\")을 읽어 paper_code·paper_side에 적는다.");
+    L.push("· 기대 코드는 \"" + c + "\" 이다. 단원·단계·회차 중 하나라도 다르면(예: v07 대신 v08) 억지로 채점하지 말고 paper_mismatch=true, score=0, passed=false, correct_count=0, items=[], summary=\"⚠️ 다른 시험지입니다. 사진은 [읽은 코드]인데 선택은 " + c + "입니다.\" 로만 반환한다.");
+    L.push("· 코드가 같으면 paper_mismatch=false 로 두고 정상 채점한다.");
+    L.push("");
+    L.push("· 사진 " + plan.photos + "장 · 문항: " + plan.pages.map(x => x.slot + "쪽 " + (x.page.parts || []).map(p => p.name + " " + p.items.length + "문항").join(" + ")).join(" / ") + " = 모두 " + planCount(plan) + "문항 · 배점 합계 " + fmtPts(total) + "점");
+    L.push("");
+    L.push("{{KEY}}");
+    L.push("");
+    L.push("[답 칸 읽는 법 — 이 시험지 전용]");
+    L.push("· 학생 답은 번호가 작게 인쇄된 청록색 테두리 답 칸 안에만 쓴다. 칸 안 글씨만 답으로 읽고, 칸 밖 '풀이' 영역의 글씨는 서술형 채점 근거로만 쓴다.");
+    L.push("· 객관식(학교 시험·모의고사 변형)은 학생이 '답 (번호)' 칸에 쓴 숫자 1~5를 정답 번호와 비교한다. ①처럼 동그라미를 친 경우도 그 번호로 읽는다. 보기 내용을 적었으면 그 보기 번호로 바꿔 판단한다.");
+    L.push("· 학생은 아이라서 글씨가 서툴다. 1과 7, 4와 9, 6과 0, −(빼기)와 =, x와 ×를 특히 조심하고, 애매하면 글씨 견본과 비교한 뒤 confidence를 낮게 준다.");
+    L.push("");
+    L.push("[채점 절차]");
+    L.push("1) 각 사진은 그 쪽의 정답표와만 대조한다. 두 쪽의 문항 번호를 섞지 않는다.");
+    L.push("2) 값이 같으면 정답(7/6 = 1 1/6, 0.5 = 1/2, −3 = -3, 10x/3 = (10/3)x). 허용 답안도 정답이다. 단위 누락은 reason에만 적고 오답으로 하지 않는다.");
+    L.push("3) 빈칸·계산·객관식·단답은 만점 아니면 0점. 서술형만 채점기준 요소별 점수를 points에 적는다.");
+    L.push("4) items에는 채점한 쪽의 문항을 번호 순서대로 빠짐없이 담는다. page에 1 또는 2, part에 구역 문자, no에 인쇄된 번호를 적고 correct_answer에는 정답표의 정답을 적는다.");
+    L.push("5) correct_count = 만점 문항 수, total_items = " + planCount(plan) + ", score = round(획득 배점 ÷ " + fmtPts(total) + " × 100).");
+    L.push("6) 읽을 수 없거나 빈 답은 ok=false, points=0, reason=\"판독 불가\".");
+    return L.join("\n");
   }
 
   function renderKeyBadge() {
@@ -4897,9 +4994,37 @@ create policy gns_state_rw on public.gns_state
       return;
     }
     const key = keyOf(e.unit);
+    const verSel = (() => {
+      if (!VSTAGE_NO[e.stage] || !/^m[123]-/.test(e.unit)) return "";
+      const used = usedVers(e.unit, e.stage);
+      let o = '<option value="">회차 없음(예전 시험지)</option>';
+      for (let i = 1; i <= 20; i++) {
+        const u = used[i];
+        o += '<option value="' + i + '"' + (Number(e.ver) === i ? " selected" : "") + ">" + String(i).padStart(2, "0") + "회" + (u ? " · 응시함 " + (u.score != null ? u.score + "점" : "") : "") + "</option>";
+      }
+      return '<label class="kb-ver">📘 회차 <select data-ver="' + k + '"' + (e.result ? " disabled" : "") + ">" + o + "</select></label>";
+    })();
+    if (e.ver) {
+      const c = examCode(e), v = VKEYS[c];
+      if (!v) loadVerKey(c, k);
+      const sh = v && v.sheet;
+      box.hidden = false;
+      if (!sh) {
+        box.className = "key-bar off";
+        box.innerHTML = verSel + " <b>📘 " + esc(c) + "</b> " + (v && v.error ? "정답표를 못 불러왔습니다 — " + esc(v.error) : "정답표(문항 구성) 불러오는 중…");
+        return;
+      }
+      const plan = keyPlan(e);
+      const pageTxt = sh.pages.map((p, i) => (i + 1) + "쪽 " + p.parts.map(x => x.items.length).reduce((a, b) => a + b, 0) + "문항").join(" · ");
+      const slotTag = sh.pages.map((p, i) => '<span class="kb-tag' + (e["photo" + (i ? "2" : "")] ? "" : " two") + '">' + (i + 1) + "쪽 " + (e["photo" + (i ? "2" : "")] ? "✓" : "—") + "</span>").join(" ");
+      box.className = "key-bar";
+      box.innerHTML = verSel + " <b>📘 " + esc(c) + "</b> 서버 정답표로 채점 · " + pageTxt + " · " + fmtPts(sh.points || (plan ? planMax(plan) : 0)) + "점 만점" +
+        (sh.minutes ? " · 제한 " + sh.minutes + "분" : "") + '<span class="key-side">' + slotTag + "</span>";
+      return;
+    }
     if (!key) {
       box.className = "key-bar off";
-      box.innerHTML = "<b>📗 공식 정답표</b> 이 단원은 아직 정답표가 없습니다 — AI가 문제를 직접 풀어 채점합니다 <span style=\"font-weight:700;opacity:.8\">(초4~중3 64단원만 연동)</span>";
+      box.innerHTML = verSel + "<b>📗 공식 정답표</b> 이 단원은 아직 정답표가 없습니다 — AI가 문제를 직접 풀어 채점합니다 <span style=\"font-weight:700;opacity:.8\">(초4~중3 64단원만 연동)</span>";
       return;
     }
     const sh = stageSheet(e);
@@ -4916,7 +5041,7 @@ create policy gns_state_rw on public.gns_state
     const body = "<b>📗 공식 정답표 연동</b> " + esc(key.tag) + " " + esc(key.title) + " · " + esc(st.short) + " — " + pageTxt +
       (plan ? " → <b>" + planPageText(plan) + "</b> " + fmtPts(planMax(plan)) + "점 만점을 그대로 대조합니다" : " → 1쪽 사진을 올리면 채점합니다");
     box.className = "key-bar";
-    box.innerHTML = body + '<span class="key-side">' + slotTag + "</span>";
+    box.innerHTML = verSel + " " + body + '<span class="key-side">' + slotTag + "</span>";
   }
 
   async function loadAnswerKeys() {
@@ -5053,6 +5178,11 @@ create policy gns_state_rw on public.gns_state
     return j;
   }
   async function geminiGrade(e) {
+    if (e.ver) {
+      if (!serverReady()) throw new Error("회차 시험지는 서버 채점에서만 됩니다 — 설정에서 '서버 채점'을 켜 주세요");
+      if (!verSheet(e)) throw new Error("회차 정답표(" + examCode(e) + ")를 아직 불러오지 못했습니다");
+      return await serverGrade(e);
+    }
     if (serverReady()) {
       try { return await serverGrade(e); }
       catch (err) {
@@ -5068,7 +5198,9 @@ create policy gns_state_rw on public.gns_state
     const j = await fnCall({
       action: "grade", prompt: buildPrompt(e), images: [e.photo, e.photo2].filter(Boolean), model: model,
       schema: GEMINI_SCHEMA, dual: !!settings.dual, second_prompt: settings.dual ? buildReadPrompt(e) : "",
-      student_id: currentId || "", student_name: studentName(), unit_label: unitLabel(e.unit)
+      student_id: currentId || "", student_name: studentName(), unit_label: unitLabel(e.unit),
+      exam_code: verSheet(e) ? examCode(e) : undefined,
+      sides: verSheet(e) ? (keyPlan(e) || { pages: [] }).pages.map(x => x.slot) : undefined
     }, 120000);
     if (!j || !j.primary) throw new Error("서버 응답을 해석하지 못했습니다");
     const res = normalizeResult(j.primary, e, "ai", j.model || model);
@@ -5175,7 +5307,7 @@ create policy gns_state_rw on public.gns_state
       const items = (e.result && e.result.items) || [];
       await fnCall({
         action: "archive-add", student_id: currentId, student_name: studentName(), unit: e.unit, unit_label: unitLabel(e.unit),
-        stage: e.stage, score: score, photo1: p1, photo2: p2,
+        stage: e.stage, score: score, photo1: p1, photo2: p2, exam_code: examCode(e) || undefined,
         answers: items.map(it => ({ label: it.label || it.no, no: it.no, student_answer: it.student_answer, correct_answer: it.correct_answer, ok: it.ok }))
       }, 60000);
       e.archived = Date.now();
@@ -7345,6 +7477,8 @@ create policy gns_state_rw on public.gns_state
     keys: () => ({ ready: KEYS.ready, error: KEYS.error, url: KEYS_URL, unitCount: KEYS.doc && KEYS.doc.meta ? KEYS.doc.meta.unitCount : 0, codes: KEYS.doc ? Object.keys(KEYS.doc.units) : [] }),
     keyOf: unitId => keyOf(unitId),
     keyScope: k => { const p = keyPlan(entry(k)); return p ? { code: p.key.code, pages: p.pages.map(x => x.slot), items: planCount(p), max: planMax(p), parts: p.pages.map(x => x.slot + ":" + (x.page.parts || []).map(y => (y.id || "-") + y.items.length).join("+")) } : null; },
+    examCode: k => examCode(entry(k)),
+    setVer: (k, v) => setVer(k, v),
     keyPrompt: k => { const e = entry(k); const p = keyPlan(e); return p ? buildKeyPrompt(e, p) : ""; },
     /* 검증용 — 모델 응답을 그대로 넣어 다른 단원 시험지 차단이 걸리는지 확인한다 */
     paperCheck: (raw, k) => paperMismatchOf(raw || {}, keyPlan(entry(k)), entry(k)),
