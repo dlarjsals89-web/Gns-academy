@@ -709,6 +709,32 @@ footer .reset{
 @media (prefers-reduced-motion:reduce){
   *{animation-duration:.001ms !important;transition-duration:.001ms !important}
 }
+/* 🖨️ 복합기 스캔 폴더 연결 — 상단 바 소형 버튼 + 감시 상태 배지 */
+.scan-btn.on{background:var(--mint-soft);border-color:var(--mint);color:var(--mint-dark)}
+.scan-live{
+  display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:34px;padding:4px 9px;
+  border-radius:999px;background:#EEF8F1;border:1px solid var(--mint);color:var(--mint-dark);
+  font-size:11.5px;font-weight:800;letter-spacing:-.01em;
+}
+.scan-live[hidden]{display:none!important}
+.scan-live b{font-size:11.5px;font-weight:900}
+.scan-live label{display:inline-flex;align-items:center;gap:4px;font-weight:800;white-space:nowrap}
+.scan-live select{font:inherit;font-size:11px;font-weight:800;border-radius:8px;border:1px solid #BFDCCB;background:#fff;color:#1E5B3C;padding:2px 4px}
+.scan-live input[type=checkbox]{accent-color:#1E9A63;width:13px;height:13px}
+.scan-live .scan-who{font-size:11px;font-weight:900;color:#1E7A50}
+.scan-stop{font:inherit;font-size:11px;font-weight:900;border:1px solid #E2B7AE;background:#fff;color:#9A3B2C;border-radius:8px;padding:2px 8px;cursor:pointer}
+.scan-stop:hover{background:#FDECEC}
+@media (max-width:900px){
+  .scan-live #scanLiveName{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+/* 시험지 카드에 파일을 끌어다 놓을 때 */
+.drop-hot{position:relative;outline:3px dashed #1E9A63;outline-offset:-6px;background:#F3FBF6;border-radius:14px}
+.drop-hot::after{
+  content:"여기에 놓으면 시험지 1쪽·2쪽으로 들어가요";position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:30;
+  background:#1E9A63;color:#fff;font:800 12px/1.4 system-ui,-apple-system,"Noto Sans KR",sans-serif;
+  padding:6px 12px;border-radius:999px;pointer-events:none;box-shadow:0 8px 18px rgba(0,0,0,.18);white-space:nowrap
+}
+.pdf-hint{margin:-2px 0 12px}
 /* == exam-extra:start == */
 /* ============================================================
    v2 — 사진 등록 · 웹캠 촬영 · AI 채점 · 하늘 도시 연동
@@ -1136,6 +1162,24 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
       <span class="key-badge off" id="seatBadge" hidden style="background:#FFF4D6;border-color:#E9C86A;color:#7A5A08">📌 자리 고정</span>
       <span class="key-badge off" id="buildBadge" title="지금 실행 중인 화면 버전">세팅 v—</span>
       <span class="key-badge off" id="pushBadge" hidden title="아직 클라우드로 못 올린 저장이 있습니다">☁️ 미전송 0건</span>
+      <button type="button" class="fs-btn scan-btn" id="scanBtn" title="복합기에서 PC 공유 폴더로 스캔한 시험지(PDF·JPG)를 자동으로 받아 채점합니다 (PC 크롬·엣지)">
+        <span class="fs-ico" aria-hidden="true">🖨️</span><span class="fs-txt">스캔 폴더 연결</span>
+      </button>
+      <span class="scan-live" id="scanLive" hidden>
+        <b id="scanLiveName">🖨️ 스캔 감시중</b>
+        <label>대상
+          <select id="scanTarget" aria-label="스캔을 넣을 부스">
+            <option value="0">자동</option>
+            <option value="1">부스 1</option>
+            <option value="2">부스 2</option>
+            <option value="3">부스 3</option>
+          </select>
+        </label>
+        <span class="scan-who" id="scanWho">→ 1번</span>
+        <label><input type="checkbox" id="scanAuto" checked> 자동 채점</label>
+        <button class="scan-stop" type="button" id="scanChange" hidden title="다른 스캔 폴더를 고릅니다">폴더 변경</button>
+        <button class="scan-stop" type="button" id="scanStop">중지</button>
+      </span>
       <button type="button" class="gear-btn" id="settingsBtn" title="원장님 설정 — Gemini API 키 · 학생 · 하늘 도시 연동">
         <span class="gear-dot" id="gearDot"></span>⚙ 원장님 설정
       </button>
@@ -1212,9 +1256,9 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
           <button class="btn btn-wood big" type="button" id="fileLbl1" data-cam="1" data-slot="1">📷 1쪽 촬영</button>
           <button class="btn btn-wood big" type="button" id="fileLbl1b" data-cam="1" data-slot="2">📷 2쪽(뒷면) 촬영</button>
           <label class="btn btn-ghost big" for="fileInput1pair">🖼️ 갤러리 · 앞뒤 2장 한꺼번에</label>
-          <input type="file" id="fileInput1pair" accept="image/*" multiple hidden>
-          <input type="file" id="fileInput1" accept="image/*" hidden>
-          <input type="file" id="fileInput1b" accept="image/*" hidden>
+          <input type="file" id="fileInput1pair" accept="image/*,.pdf,application/pdf" multiple hidden>
+          <input type="file" id="fileInput1" accept="image/*,.pdf,application/pdf" hidden>
+          <input type="file" id="fileInput1b" accept="image/*,.pdf,application/pdf" hidden>
           <button class="btn btn-ghost big" type="button" id="sampleBtn1" hidden>🖼 샘플 시험지</button>
         </div>
         <div class="stage-pick" id="stagePick1" role="group" aria-label="시험 단계 선택"></div>
@@ -1344,9 +1388,9 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
           <button class="btn btn-wood big" type="button" id="fileLbl2" data-cam="2" data-slot="1">📷 1쪽 촬영</button>
           <button class="btn btn-wood big" type="button" id="fileLbl2b" data-cam="2" data-slot="2">📷 2쪽(뒷면) 촬영</button>
           <label class="btn btn-ghost big" for="fileInput2pair">🖼️ 갤러리 · 앞뒤 2장 한꺼번에</label>
-          <input type="file" id="fileInput2pair" accept="image/*" multiple hidden>
-          <input type="file" id="fileInput2" accept="image/*" hidden>
-          <input type="file" id="fileInput2b" accept="image/*" hidden>
+          <input type="file" id="fileInput2pair" accept="image/*,.pdf,application/pdf" multiple hidden>
+          <input type="file" id="fileInput2" accept="image/*,.pdf,application/pdf" hidden>
+          <input type="file" id="fileInput2b" accept="image/*,.pdf,application/pdf" hidden>
           <button class="btn btn-ghost big" type="button" id="sampleBtn2" hidden>🖼 샘플 시험지</button>
         </div>
         <div class="stage-pick" id="stagePick2" role="group" aria-label="시험 단계 선택"></div>
@@ -1452,9 +1496,9 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
           <button class="btn btn-wood big" type="button" id="fileLbl3" data-cam="3" data-slot="1">📷 1쪽 촬영</button>
           <button class="btn btn-wood big" type="button" id="fileLbl3b" data-cam="3" data-slot="2">📷 2쪽(뒷면) 촬영</button>
           <label class="btn btn-ghost big" for="fileInput3pair">🖼️ 갤러리 · 앞뒤 2장 한꺼번에</label>
-          <input type="file" id="fileInput3pair" accept="image/*" multiple hidden>
-          <input type="file" id="fileInput3" accept="image/*" hidden>
-          <input type="file" id="fileInput3b" accept="image/*" hidden>
+          <input type="file" id="fileInput3pair" accept="image/*,.pdf,application/pdf" multiple hidden>
+          <input type="file" id="fileInput3" accept="image/*,.pdf,application/pdf" hidden>
+          <input type="file" id="fileInput3b" accept="image/*,.pdf,application/pdf" hidden>
           <button class="btn btn-ghost big" id="sampleBtn3" type="button" hidden>🖼 샘플 시험지</button>
         </div>
         <div class="stage-pick" id="stagePick3" role="group" aria-label="시험 단계 선택"></div>
@@ -1822,7 +1866,7 @@ create policy gns_state_rw on public.gns_state
         <button class="btn btn-ghost" type="button" id="camPipBtn" hidden title="시험장 창을 내려도 항상 위에 떠 있는 작은 촬영 창을 엽니다 (PC 크롬·엣지)">🗗 작게 띄우기</button>
         <button class="btn btn-ghost" type="button" data-close="cam">취소</button>
       </div>
-      <input type="file" id="camGallery" accept="image/*" multiple hidden>
+      <input type="file" id="camGallery" accept="image/*,.pdf,application/pdf" multiple hidden>
       <p class="cam-hint">태블릿에 <b>GNS 시험장</b> 앱(일체형 부스)을 깔고 그 앱에서 열면 USB 웹캠 화면으로 <b>바로</b> 시작합니다(📱 일체형 웹캠). 크롬으로 열 때는 <b>GNS 웹캠 브릿지</b> 앱을 켜 두면 USB 웹캠으로 시작합니다(🔌 USB 웹캠). 앱이 없으면 내장 카메라(📱)로 열립니다. <b>처음 한 번은 크롬이 ‘로컬 네트워크 기기’ 접근을 물으면 [허용]</b>을 눌러 주세요(주소창 자물쇠/ⓘ → 로컬 네트워크에서 바꿀 수 있습니다). PC·노트북에서는 <b>USB Camera</b>처럼 목록에 나타나며, 크롬 주소창 오른쪽 카메라 아이콘에서 권한을 허용해 주세요. · 사진은 글자가 바로 읽히도록 좌우 반전 없이 저장됩니다. 태블릿에 <b>클립 거울</b>을 끼우거나 <b>거꾸로·숙여</b> 거치했다면 <b>↕ 상하 반전</b>·<b>🔄 180° 회전</b>을 켜세요 — 미리보기와 저장 사진이 함께 바로잡힙니다.</p>
     </div>
   </div>
@@ -2500,6 +2544,7 @@ create policy gns_state_rw on public.gns_state
 
   function selectStation(n) {
     activeStation = n;
+    try { scanTouch(n); } catch (e) {}   /* 스캔 폴더 자동 감시의 기본 대상 = 지금 보고 있는 부스 */
     tabs.forEach(t => {
       const on = Number(t.dataset.station) === n;
       t.setAttribute("aria-selected", on ? "true" : "false");
@@ -2629,6 +2674,7 @@ create policy gns_state_rw on public.gns_state
   }
 
   async function setPhoto(k, dataUrl, src, slot) {
+    try { scanTouch(k); } catch (e) {}
     const e = entry(k);
     const key = storeKey(k);
     const two = slot === 2;
@@ -2808,7 +2854,10 @@ create policy gns_state_rw on public.gns_state
   }
   /* 고른 사진을 1쪽 → 2쪽 순서로 넣는다(두 장을 한꺼번에 골라도 둘 다 살아 있게) */
   async function takeFiles(k, slot, files) {
-    const all = Array.from(files || []);
+    const incoming = Array.from(files || []);
+    /* PDF 가 섞여 있으면 pdf.js 로 페이지 그림을 만들어 1쪽·2쪽에 나눠 넣는다 */
+    if (incoming.some(isPdfFile)) return takePdfFiles(k, slot, incoming);
+    const all = incoming;
     const heic = all.filter(isHeicFile);
     if (heic.length) {
       toast("아이폰 사진(.heic)은 읽지 못해요 — 사진 앱에서 JPG로 변환하거나 ‘📷 촬영’으로 다시 찍어 주세요");
@@ -2855,6 +2904,440 @@ create policy gns_state_rw on public.gns_state
     const sb = $("#sampleBtn" + k);
     if (sb) sb.addEventListener("click", () => loadSampleSheet(k));
   });
+
+  /* =========================================================
+     8-b. 🖨️ 복합기 스캔 — PDF 바로 올리기 · 스캔 폴더 자동 감시
+     · 복합기(Canon imageRUNNER ADVANCE DX C3926 등)가 PC 공유 폴더(C:\GNS_스캔 등)로
+       스캔한 PDF·JPG 를 크롬이 2초마다 살펴보고, 새 파일이 생기면 1쪽·2쪽에 넣고
+       (자동 채점이 켜져 있으면) AI 채점까지 바로 시작한다.
+     · PDF 는 pdf.js 로 브라우저 안에서 페이지 그림(JPEG)으로 바꾼다 — 서버가 필요 없다.
+     · 폴더 핸들은 IndexedDB 에 저장해, 새로고침 뒤에도 ‘재연결’ 한 번으로 권한만 다시 받는다.
+     ========================================================= */
+  const PDFJS_VER = "3.11.174";
+  const PDFJS_SRC = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/" + PDFJS_VER + "/pdf.min.js";
+  const PDFJS_WORKER = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/" + PDFJS_VER + "/pdf.worker.min.js";
+  let pdfJsLoading = null;
+
+  /* pdf.js 는 PDF 를 처음 올릴 때 한 번만 불러온다 */
+  function loadPdfJs() {
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    if (pdfJsLoading) return pdfJsLoading;
+    pdfJsLoading = new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = PDFJS_SRC;
+      s.async = true;
+      s.onload = () => {
+        const lib = window.pdfjsLib;
+        if (!lib) { pdfJsLoading = null; reject(new Error("PDF 읽기 도구를 불러오지 못했어요")); return; }
+        try { lib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER; } catch (e) {}
+        resolve(lib);
+      };
+      s.onerror = () => { pdfJsLoading = null; try { s.remove(); } catch (e) {} reject(new Error("PDF 읽기 도구를 내려받지 못했어요")); };
+      document.head.appendChild(s);
+    });
+    return pdfJsLoading;
+  }
+  function isPdfFile(f) {
+    if (!f) return false;
+    return /^application\/pdf$/i.test(f.type || "") || /\.pdf$/i.test(f.name || "");
+  }
+  /* PDF → 페이지별 JPEG DataURL (긴 변 1500px · 품질 0.88, 앞 2쪽까지) */
+  async function pdfPageJpegs(file, maxPages) {
+    const lib = await loadPdfJs();
+    const data = await file.arrayBuffer();
+    const doc = await lib.getDocument({ data: data, isEvalSupported: false }).promise;
+    try {
+      const n = Math.max(1, Math.min(doc.numPages || 1, maxPages || 2));
+      const out = [];
+      for (let i = 1; i <= n; i++) {
+        const page = await doc.getPage(i);
+        const base = page.getViewport({ scale: 1 });
+        const long = Math.max(base.width, base.height) || 1;
+        const scale = Math.min(3, Math.max(0.5, 1500 / long));
+        const vp = page.getViewport({ scale: scale });
+        const cv = document.createElement("canvas");
+        cv.width = Math.max(1, Math.round(vp.width));
+        cv.height = Math.max(1, Math.round(vp.height));
+        const ctx = cv.getContext("2d");
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 0, cv.width, cv.height);
+        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+        out.push(cv.toDataURL("image/jpeg", 0.88));
+        try { page.cleanup(); } catch (e) {}
+      }
+      return out;
+    } finally { try { doc.destroy(); } catch (e) {} }
+  }
+
+  /* 파일 묶음 → 1쪽·2쪽 슬롯 (PDF 는 페이지 그림으로 풀어서)
+     opts.slot: 어느 쪽부터 채울지(1|2) · opts.pdfToast: ‘바꾸는 중’ 안내 */
+  async function ingestFiles(k, files, opts) {
+    const o = opts || {};
+    const all = Array.from(files || []);
+    const heic = all.filter(isHeicFile);
+    if (heic.length && !o.quiet) toast("아이폰 사진(.heic)은 읽지 못해요 — 사진 앱에서 JPG로 변환하거나 ‘📷 촬영’으로 다시 찍어 주세요");
+    const jobs = [];
+    let pdfCount = 0;
+    all.forEach(f => {
+      if (isPdfFile(f)) { jobs.push({ file: f, pdf: true }); pdfCount++; }
+      else if (isImageFile(f) && !isHeicFile(f)) jobs.push({ file: f, pdf: false });
+    });
+    if (!jobs.length) return { pages: [], slots: [], error: heic.length ? "HEIC" : "NO_IMAGE" };
+    if (o.pdfToast && pdfCount) toast("PDF를 페이지 그림으로 바꾸는 중…");
+    const pages = [];
+    let failed = "";
+    for (const j of jobs) {
+      if (pages.length >= 2) break;
+      try {
+        if (j.pdf) {
+          const imgs = await pdfPageJpegs(j.file, 2 - pages.length);
+          imgs.forEach(u => { if (u && pages.length < 2) pages.push(u); });
+        } else {
+          const url = await readFileDataUrl(j.file);
+          if (url) pages.push(url); else failed = failed || "READ";
+        }
+      } catch (err) {
+        failed = failed || (j.pdf ? "PDF" : "IMAGE");
+      }
+    }
+    if (!pages.length) return { pages: [], slots: [], error: failed || "NO_IMAGE" };
+    const targets = o.slot === 2 ? [2, 1] : [1, 2];
+    const slots = [];
+    for (let i = 0; i < pages.length && i < targets.length; i++) {
+      try { await setPhoto(k, pages[i], o.src || "file", targets[i]); slots.push(targets[i]); }
+      catch (err) { failed = failed || "SET"; }
+    }
+    return { pages: pages, slots: slots, error: failed };
+  }
+  /* 파일 고르기 창에서 PDF 를 골랐을 때 (사진과 같은 자리로 들어간다) */
+  async function takePdfFiles(k, slot, files) {
+    const r = await ingestFiles(k, files, { slot: slot === 2 ? 2 : 1, pdfToast: true });
+    if (!r.pages.length) {
+      toast(r.error === "PDF"
+        ? "PDF를 읽지 못했어요 — 인터넷 연결을 확인하거나 사진으로 올려 주세요"
+        : (r.error === "HEIC" ? "아이폰 사진(.heic)은 읽지 못해요 — JPG로 변환해 주세요" : "이미지·PDF 파일만 올릴 수 있어요."));
+      return;
+    }
+    const e = entry(k);
+    const both = !!(e.photo && e.photo2);
+    const where = r.pages.length > 1 ? "1·2쪽 슬롯에" : ((r.slots[0] === 2 ? "2쪽(뒷면)" : "1쪽") + " 슬롯에");
+    toast((r.pages.length > 1 ? "PDF " + r.pages.length + "쪽을 " : "PDF 1쪽을 ") + where + " 넣었어요." +
+      (both ? " 두 장이 준비됐습니다." : " AI 채점을 실행해 보세요."));
+    if (!e.photo2 && e.photo) focusSecondSlot(k);
+  }
+
+  /* ── 복합기 스캔 폴더 감시 ─────────────────────────────── */
+  const SCAN = {
+    watching: false,
+    handle: null,
+    folder: "",
+    timer: 0,
+    busy: false,
+    fails: 0,
+    seen: new Set(),          /* 이미 처리한 파일 키(name|lastModified|size) */
+    pending: new Map(),       /* 쓰는 중일 수 있어 한 번 더 확인할 파일 */
+    lastK: 1,                 /* 가장 최근에 사진을 넣은 부스 */
+    target: 0,                /* 0 = 자동(최근 부스) · 1|2|3 = 고정 */
+    auto: true,               /* 스캔 후 자동 채점 */
+    grades: 0,
+    lastGradeAt: 0
+  };
+  function scanTouch(k) { SCAN.lastK = Number(k) || SCAN.lastK; }
+  function scanLSget(key, dflt) { try { const v = localStorage.getItem(key); return v == null ? dflt : v; } catch (e) { return dflt; } }
+  function scanLSset(key, val) { try { localStorage.setItem(key, val); } catch (e) {} }
+  SCAN.auto = scanLSget("gns-scan-auto", "1") !== "0";
+  function scanTargetK() {
+    const t = Number(SCAN.target || 0);
+    if (t >= 1 && t <= 3) return t;
+    return SCAN.lastK || activeStation || 1;
+  }
+  function scanNeedPages(k) {
+    try { const sh = stageSheet(entry(k)); return sh && sh.pages && sh.pages.length === 1 ? 1 : 2; } catch (e) { return 2; }
+  }
+  async function runAI(k) { return gradeStation(k); }
+
+  /* 폴더 핸들 보관 — IndexedDB(gns-scan-folder) */
+  let scanDB = null;
+  function scanOpen() {
+    if (scanDB) return Promise.resolve(scanDB);
+    return new Promise(resolve => {
+      try {
+        if (typeof indexedDB === "undefined") { resolve(null); return; }
+        const req = indexedDB.open("gns-scan-folder", 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains("handles")) db.createObjectStore("handles");
+        };
+        req.onsuccess = () => { scanDB = req.result; resolve(scanDB); };
+        req.onerror = () => resolve(null);
+      } catch (e) { resolve(null); }
+    });
+  }
+  function scanRun(mode, fn) {
+    return scanOpen().then(db => {
+      if (!db) return null;
+      return new Promise(resolve => {
+        try {
+          const tx = db.transaction("handles", mode);
+          const req = fn(tx.objectStore("handles"));
+          tx.oncomplete = () => resolve(req && "result" in req ? req.result : true);
+          tx.onerror = () => resolve(null);
+          tx.onabort = () => resolve(null);
+        } catch (e) { resolve(null); }
+      });
+    });
+  }
+  function scanHandleSave(h) { return scanRun("readwrite", os => os.put(h, "dir")); }
+  function scanHandleLoad() {
+    return scanRun("readonly", os => os.get("dir"))
+      .then(r => (r && r.kind === "directory" ? r : null), () => null);
+  }
+
+  function scanRender() {
+    const live = $("#scanLive"), btn = $("#scanBtn");
+    if (btn) {
+      btn.classList.toggle("on", !!SCAN.watching);
+      const t = btn.querySelector(".fs-txt");
+      if (t) t.textContent = SCAN.watching ? "스캔 감시중" : (SCAN.handle ? "스캔 폴더 재연결" : "스캔 폴더 연결");
+      btn.title = SCAN.watching
+        ? "스캔 폴더를 감시하고 있어요 · " + (SCAN.folder || "") + " (누르면 상태 확인)"
+        : (SCAN.handle ? "지난번 스캔 폴더(" + (SCAN.folder || "") + ")에 다시 연결합니다 — 권한만 한 번 더 확인해요" : "복합기에서 PC 공유 폴더로 스캔한 시험지(PDF·JPG)를 자동으로 받아 채점합니다 (PC 크롬·엣지)");
+    }
+    if (!live) return;
+    live.hidden = !SCAN.watching;
+    const nm = $("#scanLiveName");
+    if (nm) nm.textContent = "🖨️ 스캔 감시중: " + (SCAN.folder || "스캔 폴더");
+    const chg = $("#scanChange");
+    if (chg) chg.hidden = !SCAN.watching;
+    const who = $("#scanWho");
+    if (who) who.textContent = "→ " + scanTargetK() + "번 부스";
+    const sel = $("#scanTarget");
+    if (sel && String(sel.value) !== String(SCAN.target || 0)) sel.value = String(SCAN.target || 0);
+    const a = $("#scanAuto");
+    if (a) a.checked = !!SCAN.auto;
+  }
+
+  function scanSchedule(ms) {
+    if (SCAN.timer) { try { camClear(SCAN.timer); } catch (e) {} }
+    SCAN.timer = camTimer(scanTick, ms == null ? 2000 : ms);
+  }
+  async function scanTick() {
+    SCAN.timer = 0;
+    if (!SCAN.watching || !SCAN.handle) return;
+    try { await scanPoll(); } catch (e) {}
+    if (SCAN.watching) scanSchedule(2000);
+  }
+  /* 연결 시점의 파일은 건너뛴다 (기존 시험지가 갑자기 채점되지 않게) */
+  async function scanPrime() {
+    SCAN.seen = new Set();
+    SCAN.pending = new Map();
+    if (!SCAN.handle) return 0;
+    let n = 0;
+    try {
+      for await (const pair of SCAN.handle.entries()) {
+        const name = pair[0], ent = pair[1];
+        if (!ent || (ent.kind && ent.kind !== "file")) continue;
+        if (!/\.(jpe?g|png|pdf)$/i.test(name)) continue;
+        let f = null;
+        try { f = await ent.getFile(); } catch (e) { f = null; }
+        SCAN.seen.add(name + "|" + ((f && f.lastModified) || 0) + "|" + ((f && f.size) || 0));
+        n++;
+      }
+    } catch (e) {}
+    return n;
+  }
+  /* 2초마다: 새 파일만, 쓰는 중이면 한 번 더 기다렸다가 → scanTake */
+  async function scanPoll() {
+    if (SCAN.busy || !SCAN.handle || !SCAN.watching) return { new: 0 };
+    SCAN.busy = true;
+    try {
+      const found = [];
+      for await (const pair of SCAN.handle.entries()) {
+        const name = pair[0], ent = pair[1];
+        if (!ent || (ent.kind && ent.kind !== "file")) continue;
+        if (!/\.(jpe?g|png|pdf)$/i.test(name) || /^[.~]/.test(name)) continue;
+        let file = null;
+        try { file = await ent.getFile(); } catch (e) { continue; }
+        if (!file || !file.size) continue;                     /* 복합기가 아직 쓰는 중 */
+        const key = name + "|" + (file.lastModified || 0) + "|" + file.size;
+        if (SCAN.seen.has(key)) { SCAN.pending.delete(name); continue; }
+        const prev = SCAN.pending.get(name);
+        if (!prev || prev.size !== file.size || prev.key !== key) {
+          SCAN.pending.set(name, { size: file.size, key: key, at: Date.now() });
+          continue;                                            /* 다음 차례에 크기가 그대로면 처리 */
+        }
+        SCAN.seen.add(key);
+        SCAN.pending.delete(name);
+        found.push(file);
+      }
+      const now = Date.now();
+      SCAN.pending.forEach((v, n) => { if (now - v.at > 30000) SCAN.pending.delete(n); });
+      SCAN.fails = 0;
+      if (found.length) await scanTake(found);
+      return { new: found.length };
+    } catch (err) {
+      SCAN.fails++;
+      if (SCAN.fails >= 3) {
+        scanStop(true);
+        toast("🖨️ 스캔 폴더를 읽지 못했어요 — 폴더가 사라졌거나 접근이 끊겼어요. ‘스캔 폴더 재연결’을 눌러 주세요");
+      }
+      return { new: 0, error: String(err && err.message || err) };
+    } finally { SCAN.busy = false; }
+  }
+  async function scanTake(files) {
+    const k = scanTargetK();
+    const e0 = entry(k);
+    if (e0.confirmed) {
+      toast("🖨️ " + k + "번 부스는 이미 확정된 시험이에요 — 새 학생을 고르거나 사진을 지우면 스캔을 받아요");
+      return;
+    }
+    const need = scanNeedPages(k);
+    const has1 = !!(e0.photo || e0.hasPhoto), has2 = !!(e0.photo2 || e0.hasPhoto2);
+    if (need === 2 && has1 && has2) {
+      toast("🖨️ " + k + "번 부스에 이미 1·2쪽이 다 있어요 — 새 시험지로 받으려면 ‘사진 지우기’를 누른 뒤 스캔해 주세요");
+      return;
+    }
+    /* 앞면이 있고 뒷면만 비어 있으면 이번 스캔은 뒷면으로 */
+    const startSlot = (need === 2 && has1 && !has2) ? 2 : 1;
+    const r = await ingestFiles(k, files, { slot: startSlot, quiet: false });
+    if (!r.pages.length) {
+      toast(r.error === "PDF" ? "🖨️ 스캔 PDF를 읽지 못했어요 — 다시 스캔해 주세요" : "올릴 수 있는 스캔 파일이 아니에요 (JPG·PNG·PDF)");
+      return;
+    }
+    const e = entry(k);
+    const b = !!(e.photo2 || e.hasPhoto2);
+    const where = r.pages.length > 1 ? "1·2쪽" : (r.slots[0] === 2 ? "2쪽(뒷면)" : "1쪽");
+    const msg = "🖨️ " + k + "번 부스 " + where + " 스캔 넣었어요";
+    if (need === 2 && !b) {
+      toast(msg + " — 2쪽(뒷면) 스캔을 기다리는 중...");
+      return;
+    }
+    if (SCAN.auto) {
+      SCAN.grades++;
+      SCAN.lastGradeAt = Date.now();
+      toast(msg + " — AI 채점을 시작합니다");
+      try { await runAI(k); } catch (err) {}
+    } else {
+      toast(msg + " — ‘AI 채점 실행’을 눌러 주세요");
+    }
+  }
+  function scanStop(quiet) {
+    SCAN.watching = false;
+    if (SCAN.timer) { try { camClear(SCAN.timer); } catch (e) {} SCAN.timer = 0; }
+    scanRender();
+    if (!quiet) toast("🖨️ 스캔 감시를 멈췄어요 · 다시 켜려면 ‘스캔 폴더 재연결’");
+  }
+  /* 폴더 연결 — 처음 고르기(showDirectoryPicker) · 재연결(저장된 핸들 권한 확인) */
+  async function scanPick(force) {
+    if (SCAN.watching && !force) { toast("🖨️ 이미 스캔 폴더를 감시하고 있어요 · " + (SCAN.folder || "")); return false; }
+    const picker = window.showDirectoryPicker;
+    if (typeof picker !== "function") {
+      toast("PC 크롬/엣지에서만 스캔 폴더 자동 감시가 가능해요. 파일 선택(PDF/사진)은 여기서도 바로 됩니다.");
+      return false;
+    }
+    if (SCAN.handle && !force) return scanConnect(SCAN.handle);   /* 저장된 폴더가 있으면 권한만 다시 확인 */
+    let h = null;
+    try {
+      h = await window.showDirectoryPicker({ id: "gns-scan-inbox", mode: "read", startIn: "documents" });
+    } catch (err) {
+      if (err && (err.name === "AbortError" || /abort/i.test(String(err)))) return false;
+      toast("폴더를 열지 못했어요 · " + String(err && err.message || err).slice(0, 70));
+      return false;
+    }
+    return scanConnect(h);
+  }
+  async function scanConnect(h) {
+    if (!h) return false;
+    let perm = "granted";
+    try {
+      if (typeof h.queryPermission === "function") perm = await h.queryPermission({ mode: "read" });
+      if (perm !== "granted" && typeof h.requestPermission === "function") perm = await h.requestPermission({ mode: "read" });
+    } catch (e) { perm = "granted"; }
+    if (perm !== "granted") { toast("스캔 폴더 접근 권한이 필요해요 — ‘스캔 폴더 연결’을 다시 눌러 주세요"); return false; }
+    SCAN.handle = h;
+    SCAN.folder = h.name || "스캔 폴더";
+    SCAN.fails = 0;
+    SCAN.watching = true;
+    scanHandleSave(h).catch(() => {});
+    const skip = await scanPrime();
+    scanRender();
+    scanSchedule(400);
+    toast("🖨️ 스캔 감시 시작 · " + SCAN.folder + " · 새 스캔은 " + scanTargetK() + "번 부스로 넣어요" +
+      (skip ? " (기존 " + skip + "개는 건너뜀)" : ""));
+    return true;
+  }
+
+  /* 시험지 카드에 끌어다 놓기 — 2쪽 영역에 놓으면 2쪽부터 */
+  function hasDroppedFiles(ev) {
+    const d = ev && ev.dataTransfer;
+    if (!d) return false;
+    try { return Array.from(d.types || []).indexOf("Files") >= 0; } catch (e) { return false; }
+  }
+  (function bindDropZones() {
+    const hint = "📄 PDF 시험지도 바로 올라가요 — 2쪽짜리는 1·2쪽으로 자동으로 나뉘고, 시험지 카드에 끌어다 놓아도 됩니다.";
+    STATIONS.forEach(k => {
+      const host = $("#panel" + k);
+      const act = host && host.querySelector(".s1-actions");
+      if (act && !host.querySelector(".pdf-hint")) {
+        const p = document.createElement("p");
+        p.className = "hint pdf-hint";
+        p.textContent = hint;
+        act.insertAdjacentElement("afterend", p);
+      }
+      if (!host) return;
+      let depth = 0;
+      const lit = v => host.classList.toggle("drop-hot", !!v);
+      host.addEventListener("dragenter", ev => { if (!hasDroppedFiles(ev)) return; ev.preventDefault(); depth++; lit(true); });
+      host.addEventListener("dragover", ev => {
+        if (!hasDroppedFiles(ev)) return;
+        ev.preventDefault();
+        try { ev.dataTransfer.dropEffect = "copy"; } catch (e) {}
+      });
+      host.addEventListener("dragleave", ev => { if (!hasDroppedFiles(ev)) return; depth = Math.max(0, depth - 1); if (!depth) lit(false); });
+      host.addEventListener("drop", ev => {
+        if (!hasDroppedFiles(ev)) return;
+        ev.preventDefault();
+        depth = 0; lit(false);
+        const files = Array.from((ev.dataTransfer && ev.dataTransfer.files) || []);
+        if (!files.length) return;
+        const on2 = ev.target && ev.target.closest ? ev.target.closest("#p2slot" + k) : null;
+        takeFiles(k, on2 ? 2 : 1, files);
+      });
+    });
+  })();
+
+  /* 상단 버튼·배지 연결 */
+  (function bindScanUI() {
+    const btn = $("#scanBtn"), live = $("#scanLive"), stop = $("#scanStop"), change = $("#scanChange");
+    const sel = $("#scanTarget"), autoEl = $("#scanAuto");
+    if (btn) btn.addEventListener("click", () => {
+      if (SCAN.watching) { toast("🖨️ 스캔 감시 중 · " + (SCAN.folder || "") + " · 대상 " + scanTargetK() + "번 부스"); return; }
+      scanPick();
+    });
+    if (stop) stop.addEventListener("click", () => scanStop(false));
+    if (change) change.addEventListener("click", () => { scanStop(true); scanPick(true); });
+    if (sel) {
+      sel.value = String(SCAN.target || 0);
+      sel.addEventListener("change", () => {
+        SCAN.target = Number(sel.value) || 0;
+        scanRender();
+        toast("🖨️ 스캔을 넣을 부스 · " + scanTargetK() + "번" + (SCAN.target ? "" : " (자동: 최근에 사진을 넣은 부스)"));
+      });
+    }
+    if (autoEl) {
+      autoEl.checked = !!SCAN.auto;
+      autoEl.addEventListener("change", () => {
+        SCAN.auto = !!autoEl.checked;
+        scanLSset("gns-scan-auto", SCAN.auto ? "1" : "0");
+        toast(SCAN.auto ? "🖨️ 스캔 후 자동 채점 ON" : "🖨️ 스캔 후 자동 채점 OFF — ‘AI 채점 실행’을 직접 눌러 주세요");
+      });
+    }
+    if (live) live.hidden = true;
+    scanHandleLoad().then(h => {
+      if (h) { SCAN.handle = h; SCAN.folder = h.name || "스캔 폴더"; }
+      scanRender();
+    }).catch(() => scanRender());
+  })();
   document.addEventListener("click", ev => {
     const cam = ev.target.closest("[data-cam]");
     if (cam) { openCamera(Number(cam.dataset.cam), Number(cam.dataset.slot) === 2 ? 2 : 1); return; }
@@ -4592,6 +5075,7 @@ create policy gns_state_rw on public.gns_state
     }
     function restoreLoops() {
       CAMPIP.ids.clear();
+      try { if (SCAN && SCAN.watching) { SCAN.timer = 0; scanSchedule(250); } } catch (e) {}
       if (AS.timer) { AS.timer = 0; schedule(150); }
       if (camNativeTimer) { camNativeTimer = 0; nativeSchedule(150); }
       if (camBridgeTimer) { camBridgeTimer = 0; bridgeSchedule(150); }
@@ -7603,6 +8087,30 @@ create policy gns_state_rw on public.gns_state
       })
     },
     setPhoto: (k, dataUrl, src, slot) => setPhoto(k, dataUrl, src, slot),
+    /* 🖨️ 복합기 스캔·PDF — 검증용 훅 (실사용에는 쓰이지 않는다) */
+    scan: {
+      connect: h => scanConnect(h),
+      pick: () => scanPick(),
+      stop: () => scanStop(false),
+      poll: () => scanPoll(),
+      prime: () => scanPrime(),
+      take: (files) => scanTake(Array.from(files || [])),
+      setTarget: v => { SCAN.target = Number(v) || 0; scanRender(); },
+      setAuto: v => { SCAN.auto = !!v; scanRender(); },
+      state: () => ({
+        watching: SCAN.watching, folder: SCAN.folder, target: scanTargetK(), fixed: SCAN.target,
+        auto: SCAN.auto, seen: SCAN.seen.size, pending: SCAN.pending.size,
+        grades: SCAN.grades, lastGradeAt: SCAN.lastGradeAt, need: scanNeedPages(scanTargetK()),
+        badge: (($("#scanLive") || {}).hidden === false),
+        folderShown: (($("#scanLiveName") || {}).textContent || ""),
+        who: (($("#scanWho") || {}).textContent || ""),
+        btn: (($("#scanBtn") || {}).textContent || "").trim(),
+        supports: typeof window.showDirectoryPicker === "function"
+      })
+    },
+    ingest: (k, files, slot) => ingestFiles(k, Array.from(files || []), { slot: slot || 1 }),
+    pdfPages: (file, n) => pdfPageJpegs(file, n || 2),
+    runAI: k => runAI(k),
     /* 🔍 확대 · 📡 원격 카메라 — 검증용 훅 (실사용에는 쓰이지 않는다) */
     zoom: {
       get: () => camZoom,
