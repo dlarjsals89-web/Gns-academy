@@ -304,6 +304,8 @@ with sync_playwright() as p:
     toast = page.inner_text('#toast')
     st = scan_state(page)
     ok('② 1·2쪽이 차 있으면 덮어쓰지 않고 안내', before == after and st['grades'] == 1, (before, after, toast[:80]))
+    ok('② 덮어쓰지 않음 안내가 고정 알림으로도 남음',
+       st['alert']['shown'] and '다 있어요' in st['alert']['text'], st['alert'])
 
     # 비우고 새 2쪽 PDF → 1·2쪽 + 자동 채점 2회
     if page.is_visible('[data-clear="1"]'):
@@ -516,7 +518,11 @@ with sync_playwright() as p:
     ok('④ 보류 안내 토스트', '자동 저장 보류' in str(lastC.get('text')), lastC.get('text'))
 
     # ── ④-F 3쪽 이상 PDF → 경고 ──
+    # (스캔 폴더 감시가 같은 배너를 덮어쓰지 않게 여기서는 감시를 멈추고 PDF 경로만 본다)
+    pC.evaluate("() => window.__GNS_EXAM__.scan.stop()")
+    pC.wait_for_timeout(250)
     pC.set_input_files('#fileInput1', files=[{"name": "scan-3p.pdf", "mimeType": "application/pdf", "buffer": PDF3}])
+    pC.wait_for_function("() => (document.getElementById('sbTitle').textContent || '').indexOf('3쪽짜리') >= 0", timeout=60000)
     pC.wait_for_function("() => { const e = window.__GNS_EXAM__.entry(1); return !!(e.photo && e.photo2); }", timeout=60000)
     pC.wait_for_timeout(400)
     stC = scan_state(pC)
@@ -581,6 +587,133 @@ with sync_playwright() as p:
     ok('④ 최신 스캔을 가져와 1쪽에 넣음', entry(pG, 1)['photo'] is True, entry(pG, 1))
     ok('④ 다시 연결 화면 콘솔 에러 0', not eG, eG[:3])
     cG.close()
+
+    # ══════════════ ⑤ 🧭 단원 자동 인식 · 오류 알림 화면 고정 ══════════════
+    PAPER_M1 = {"unit_code": "중1-01", "unit_title": "소인수분해", "stage": "계산",
+                "student_name": "스캔테스트", "confidence": 0.93}
+    GRADE_M1 = {
+        "score": 88, "passed": True, "confidence": 0.91,
+        "summary": "계산 46문항 중 41문항 정답.",
+        "correct_count": 41, "total_items": 46,
+        "paper_code": "m1-prime", "paper_title": "소인수분해", "paper_stage": "계산", "paper_mismatch": False,
+        "items": [{"no": 1, "ok": True, "points": 1, "max": 1, "student_answer": "2", "correct_answer": "2"}],
+        "weak_points": ["거듭제곱 표기"],
+    }
+
+    # ── ⑤-A 자동 인식 ON — [초4-01 · 개념] 을 고른 채 [중1-01 · 계산] 시험지가 들어옴 ──
+    #         사진을 유지한 채 단원·단계가 자동 전환되고, 전환된 단원 정답표로 채점·자동 저장까지
+    cU, pU, eU = open_page(API_SETTINGS)
+    mock_grade(pU, GRADE_M1)
+    connect(pU)
+    stU0 = scan_state(pU)
+    ok('⑤ 🧭 단원 자동 인식이 기본 ON', stU0['autoUnit'] is True and pU.is_checked('#scanAutoUnit') and pU.is_checked('#autoUnit2'), stU0['autoUnit'])
+    pU.evaluate("() => window.__GNS_EXAM__.station(2)")
+    pU.wait_for_timeout(250)
+    pU.locator('#stagePick2 .stage-chip', has_text='개념').click()
+    pU.click('#scanAutoSave')
+    pU.select_option('#scanTarget', '2')
+    pU.wait_for_timeout(300)
+    ok('⑤ 정상 안내(자동 저장 ON)는 오류 알림을 띄우지 않음', scan_state(pU)['alert']['shown'] is False,
+       scan_state(pU)['alert'])
+    before = entry(pU, 2)
+    ok('⑤ 시작 상태는 2번 자리 [초4-01 · 개념]',
+       before['unit'] == 'e34-num' and before['stage'] == 'concept', {k: before[k] for k in ('unit', 'stage')})
+    pU.evaluate("(v) => { window.__GNS_TEST = window.__GNS_TEST || {}; window.__GNS_TEST.paperId = v; }", PAPER_M1)
+    add_file(pU, 'unit-001.jpg', JPG1_B64)
+    pU.wait_for_function("() => !!window.__GNS_EXAM__.entry(2).photo", timeout=20000)
+    add_file(pU, 'unit-002.jpg', JPG2_B64, delta=60)
+    pU.wait_for_function("() => window.__GNS_EXAM__.entry(2).confirmed === true", timeout=60000)
+    eU2 = entry(pU, 2)
+    stU = scan_state(pU)
+    sw = stU['lastSwitch'] or {}
+    ok('⑤ 사진을 유지한 채 단원·단계 자동 전환 (초4-01 개념 → 중1-01 계산력)',
+       eU2['unit'] == 'm1-prime' and eU2['stage'] == 'calc'
+       and sw.get('from') == {'unit': 'e34-num', 'stage': 'concept'}
+       and sw.get('to') == {'unit': 'm1-prime', 'stage': 'calc'},
+       {'entry': {k: eU2[k] for k in ('unit', 'stage')}, 'switch': sw})
+    ok('⑤ 전환 알림 문구',
+       '🧭 시험지 인식' in str(sw.get('text')) and '중1-01' in str(sw.get('text'))
+       and '소인수분해' in str(sw.get('text')) and '계산력' in str(sw.get('text')), sw.get('text'))
+    ok('⑤ 사진 1·2쪽이 지워지지 않고 유지됨', bool(eU2['photo']) and bool(eU2['photo2']),
+       {'photo': bool(eU2['photo']), 'photo2': bool(eU2['photo2'])})
+    ok('⑤ 화면에도 사진이 그대로 보임',
+       pU.evaluate("() => String(document.getElementById('photoImg2').src).indexOf('data:image/jpeg') === 0")
+       and pU.evaluate("() => String(document.getElementById('photoImg2b').src).indexOf('data:image/jpeg') === 0"))
+    ok('⑤ 단원 표시·공식 정답표 배지·스캔 수신 배지가 전환된 단원으로 갱신',
+       pU.inner_text('#unitTag') == '소인수분해' and '중1-01' in pU.inner_text('#keyBar2')
+       and '계산력' in pU.inner_text('#keyBar2') and '계산력' in stU['who'],
+       (pU.inner_text('#unitTag'), pU.inner_text('#keyBar2')[-90:], stU['who']))
+    ok('⑤ 전환된 단원 정답표로 채점 (88점)',
+       eU2['score'] == 88 and ((eU2.get('result') or {}).get('official') or {}).get('code') == 'm1-prime',
+       {'score': eU2['score'], 'official': (eU2.get('result') or {}).get('official')})
+    ok('⑤ 2번 자리 타이머가 없어도 자동 저장 완료 (자동 전환 스캔)',
+       eU2['confirmed'] is True and stU['autoSaved'] == 1 and (stU['lastAutoSave'] or {}).get('ok') is True,
+       stU['lastAutoSave'])
+    ms2 = pU.evaluate("() => window.__GNS_EXAM__.mapState()")
+    ok('⑤ 전환된 단원·단계(중1-01 계산력)에 진도 반영',
+       bool(((ms2.get('conquest') or {}).get('m1-prime') or {}).get('calc')), ms2.get('conquest'))
+    ok('⑤ 전환된 단원·단계로 응시 기록',
+       any(x.get('unit') == 'm1-prime' and x.get('stage') == 'calc' for x in (ms2.get('exams') or [])),
+       (ms2.get('exams') or [])[-1:])
+    pU.wait_for_timeout(1750)
+    pU.evaluate("""() => {
+      const b = document.getElementById('scanBanner'); if (b) b.hidden = true;
+      const c = document.getElementById('cutin'); if (c) { c.classList.remove('show'); c.style.display = 'none'; }
+      const t = document.getElementById('toast'); if (t) t.classList.remove('show');
+      /* 상단 바(스캔 배지·단원)는 sticky라 스크롤해도 남는다 — 시험지 사진·정답표 배지까지 한 컷에 */
+      window.scrollTo(0, 0);
+    }""")
+    pU.wait_for_timeout(400)
+    pU.screenshot(path=os.path.join(OUT, 'exam-scan-autounit-pc.png'), full_page=True)
+    print('SHOT', os.path.join(OUT, 'exam-scan-autounit-pc.png'))
+    ok('⑤ 자동 인식 화면 콘솔 에러 0', not eU, eU[:3])
+    cU.close()
+
+    # ── ⑤-B 자동 인식 OFF — 다른 단원 시험지는 기존처럼 0점 차단 ──
+    cV, pV, eV = open_page(API_SETTINGS)
+    mock_grade(pV, GRADE_M1)
+    connect(pV)
+    pV.evaluate("() => window.__GNS_EXAM__.scan.setAutoUnit(false)")
+    pV.wait_for_timeout(300)
+    ok('⑤ 자동 인식을 끄면 배지·카드 체크가 함께 꺼짐',
+       (not pV.is_checked('#scanAutoUnit')) and (not pV.is_checked('#autoUnit1')) and scan_state(pV)['autoUnit'] is False)
+    pV.click('#scanAutoSave')
+    pV.wait_for_timeout(250)
+    pV.evaluate("(v) => { window.__GNS_TEST = window.__GNS_TEST || {}; window.__GNS_TEST.paperId = v; }", PAPER_M1)
+    add_file(pV, 'off-001.jpg', JPG1_B64)
+    pV.wait_for_function("() => !!window.__GNS_EXAM__.entry(1).photo", timeout=20000)
+    add_file(pV, 'off-002.jpg', JPG2_B64, delta=60)
+    pV.wait_for_function("() => !!(window.__GNS_EXAM__.scan.state().lastAutoSave)", timeout=60000)
+    stV = scan_state(pV)
+    eV1 = entry(pV, 1)
+    ok('⑤ OFF — 단원은 그대로 [초4-01 · 개념]',
+       eV1['unit'] == 'e34-num' and eV1['stage'] == 'concept', {k: eV1[k] for k in ('unit', 'stage')})
+    ok('⑤ OFF — 다른 단원 시험지는 0점 차단',
+       bool((eV1.get('result') or {}).get('wrongPaper')) and eV1['score'] == 0,
+       (eV1.get('result') or {}).get('summary'))
+    ok('⑤ OFF — 자동 저장 보류',
+       eV1['confirmed'] is False and (stV['lastAutoSave'] or {}).get('ok') is False, stV['lastAutoSave'])
+    ok('⑤ OFF — 1차 판별 호출도 하지 않음',
+       stV['autoUnitSwitched'] == 0 and stV['lastSwitch'] is None and stV['autoUnitCalls'] == 0,
+       {k: stV[k] for k in ('autoUnitCalls', 'autoUnitSwitched')})
+
+    # ── ⑤-C 오류·보류 알림은 5초가 지나도 남고 ✕ 로 닫힌다 ──
+    alertV = stV['alert']
+    ok('⑤ 오류·보류 고정 알림 배너가 떠 있음',
+       alertV['shown'] and pV.is_visible('#scanAlertBanner')
+       and ('보류' in alertV['text'] or '다른 단원' in alertV['text']), alertV)
+    pV.wait_for_timeout(5200)
+    stV2 = scan_state(pV)
+    ok('⑤ 5초가 지나도 알림이 사라지지 않음',
+       stV2['alert']['shown'] and pV.is_visible('#scanAlertBanner')
+       and pV.inner_text('#sabTitle') == alertV['text'], stV2['alert'])
+    shot(pV, 'exam-scan-alert-pc.png')
+    pV.click('#sabClose')
+    pV.wait_for_timeout(300)
+    stV3 = scan_state(pV)
+    ok('⑤ ✕ 로 알림을 닫음', (not stV3['alert']['shown']) and pV.is_hidden('#scanAlertBanner'), stV3['alert'])
+    ok('⑤ 자동 인식 OFF 화면 콘솔 에러 0', not eV, eV[:3])
+    cV.close()
 
     # ══════════════ ③ 모바일 — 안내 문구 ══════════════
     mctx = browser.new_context(viewport={"width": 390, "height": 844}, locale='ko-KR',

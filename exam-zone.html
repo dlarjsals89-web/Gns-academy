@@ -751,6 +751,30 @@ footer .reset{
 .scan-live .scan-save input[type=checkbox]{accent-color:#D9A32C}
 .scan-stop{font:inherit;font-size:11px;font-weight:900;border:1px solid #E2B7AE;background:#fff;color:#9A3B2C;border-radius:8px;padding:2px 8px;cursor:pointer}
 .scan-stop:hover{background:#FDECEC}
+/* 🧭 단원 자동 인식 — 시험지 위쪽 인쇄 글씨(단원 코드·단원명·단계)를 먼저 읽어 자동 전환 */
+.scan-live .scan-unit{padding:1px 6px;border-radius:999px;border:1px dashed #93B9DC;color:#1F4E79}
+.scan-live .scan-unit.on{background:#EAF3FC;border-style:solid;border-color:#A8C8E8}
+.scan-live .scan-unit input[type=checkbox]{accent-color:#2F6FB5}
+.autounit-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 0;font-size:11.5px;font-weight:800;color:#1F4E79}
+.autounit-row label{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;border:1px dashed #A8C8E8;background:#F6FAFF;cursor:pointer;white-space:nowrap}
+.autounit-row label.on{background:#EAF3FC;border-style:solid;border-color:#93B9DC}
+.autounit-row input[type=checkbox]{accent-color:#2F6FB5;width:14px;height:14px}
+.autounit-row .au-note{font-weight:700;color:#6B7A88}
+/* ⚠️ 오류·보류 고정 알림 — 토스트와 달리 닫기(✕) 전까지 화면에 남는다 */
+#scanAlertBanner{position:fixed;left:0;right:0;top:72px;z-index:84000;display:flex;justify-content:center;padding:0 14px;pointer-events:none}
+#scanAlertBanner[hidden]{display:none!important}
+#scanAlertBanner .sab-card{pointer-events:auto;position:relative;display:flex;align-items:flex-start;gap:10px;width:min(760px,100%);box-sizing:border-box;
+  padding:11px 42px 11px 14px;border-radius:14px;background:linear-gradient(165deg,#FFF8F6,#FCE9E5);
+  border:2px solid #C9483A;box-shadow:0 16px 40px rgba(120,30,20,.24);color:#5A1B13}
+#scanAlertBanner .sab-ico{flex:0 0 auto;font-size:20px;line-height:1.25}
+#scanAlertBanner .sab-body{flex:1 1 auto;min-width:0}
+#scanAlertBanner b{display:block;font-size:13.5px;font-weight:900;line-height:1.4;letter-spacing:-.01em;word-break:keep-all}
+#scanAlertBanner .sab-sub{display:block;margin-top:3px;font-size:11px;font-weight:700;color:#8A3A2E;line-height:1.45;word-break:keep-all}
+#scanAlertBanner .sab-x{position:absolute;top:4px;right:6px;border:0;background:transparent;color:#A06055;font-size:15px;line-height:1;cursor:pointer;padding:7px;border-radius:8px}
+#scanAlertBanner .sab-x:hover{background:#F5D9D3;color:#7A2A1E}
+@media (max-width:760px){
+  #scanAlertBanner{top:8px}
+}
 @media (max-width:900px){
   .scan-live #scanLiveName{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
@@ -1205,6 +1229,7 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
         <span class="scan-who" id="scanWho">📥 스캔 수신: 1번 자리</span>
         <label><input type="checkbox" id="scanAuto" checked> 자동 채점</label>
         <label class="scan-save" id="scanSaveWrap" title="스캔 채점이 끝나면 원장님 확인 버튼 없이 진도·코인까지 바로 저장합니다 (원장님 PIN 필요 · 샘플·다른 단원 시험지는 보류)"><input type="checkbox" id="scanAutoSave"> 자동 저장</label>
+        <label class="scan-unit" id="scanUnitWrap" title="시험지 위쪽에 인쇄된 단원 코드·단원명·단계를 AI가 먼저 읽어, 지금 고른 단원 대신 그 단원·단계로 맞춘 뒤 채점합니다"><input type="checkbox" id="scanAutoUnit" checked> 🧭 단원 자동 인식</label>
         <button class="scan-stop" type="button" id="scanChange" hidden title="다른 스캔 폴더를 고릅니다">폴더 변경</button>
         <button class="scan-stop" type="button" id="scanStop">중지</button>
       </span>
@@ -1335,6 +1360,10 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
           <button class="btn btn-primary big" id="gradeBtn1" type="button" disabled>✨ AI 채점 실행</button>
         </div>
         <p class="hint" id="gradeHint1" style="margin-top:8px">사진을 먼저 올리면 채점 버튼이 열려요.</p>
+        <div class="autounit-row" id="autoUnitRow1">
+          <label id="autoUnitWrap1" title="시험지 위쪽에 인쇄된 단원 코드·단원명·단계를 AI가 먼저 읽어, 지금 고른 단원 대신 그 단원·단계로 맞춘 뒤 채점합니다"><input type="checkbox" id="autoUnit1" checked> 🧭 단원 자동 인식</label>
+          <span class="au-note">시험지에 인쇄된 단원·단계를 먼저 읽어 자동으로 맞춰요</span>
+        </div>
         <div class="manual-row" id="manualRow1">
           <span class="mr-t">🔐 원장님 수동 채점</span>
           <input type="number" id="manualScore1" min="0" max="100" step="1" inputmode="numeric" placeholder="점수" aria-label="1번 자리 수동 점수">
@@ -1476,6 +1505,10 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
           <button class="btn btn-sky big" id="saveSpeed" type="button">최종 확정 · 하늘 도시 반영</button>
         </div>
         <p class="hint" id="gradeHint2" style="margin-top:8px">사진을 올리거나 맞은 개수를 직접 넣어 주세요.</p>
+        <div class="autounit-row" id="autoUnitRow2">
+          <label id="autoUnitWrap2" title="시험지 위쪽에 인쇄된 단원 코드·단원명·단계를 AI가 먼저 읽어, 지금 고른 단원 대신 그 단원·단계로 맞춘 뒤 채점합니다"><input type="checkbox" id="autoUnit2" checked> 🧭 단원 자동 인식</label>
+          <span class="au-note">계산력 시험지면 타이머 없이도 스캔 인식으로 바로 채점해요</span>
+        </div>
         <div class="manual-row" id="manualRow2">
           <span class="mr-t">🔐 원장님 수동 채점</span>
           <input type="number" id="manualScore2" min="0" max="100" step="1" inputmode="numeric" placeholder="점수" aria-label="2번 자리 수동 점수">
@@ -1575,6 +1608,10 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
           <button class="btn btn-gold big" id="gradeBtn3" type="button" disabled>✨ AI 채점 실행</button>
         </div>
         <p class="hint" id="gradeHint3" style="margin-top:8px">사진을 먼저 올리면 채점 버튼이 열려요.</p>
+        <div class="autounit-row" id="autoUnitRow3">
+          <label id="autoUnitWrap3" title="시험지 위쪽에 인쇄된 단원 코드·단원명·단계를 AI가 먼저 읽어, 지금 고른 단원 대신 그 단원·단계로 맞춘 뒤 채점합니다"><input type="checkbox" id="autoUnit3" checked> 🧭 단원 자동 인식</label>
+          <span class="au-note">시험지에 인쇄된 단원·단계를 먼저 읽어 자동으로 맞춰요</span>
+        </div>
         <div class="manual-row" id="manualRow3">
           <span class="mr-t">🔐 원장님 수동 채점</span>
           <input type="number" id="manualScore3" min="0" max="100" step="1" inputmode="numeric" placeholder="점수" aria-label="3번 자리 수동 점수">
@@ -1645,6 +1682,18 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
 </footer>
 
 <div id="toast" role="status" aria-live="polite"></div>
+
+<!-- ⚠️ 오류·보류 고정 알림 — 방금 무엇이 잘못됐는지 놓치지 않게, 닫기(✕) 전까지 화면에 남는다 -->
+<div id="scanAlertBanner" hidden role="alert" aria-live="assertive">
+  <div class="sab-card">
+    <span class="sab-ico" id="sabIco" aria-hidden="true">⚠️</span>
+    <div class="sab-body">
+      <b id="sabTitle"></b>
+      <span class="sab-sub" id="sabSub"></span>
+    </div>
+    <button type="button" class="sab-x" id="sabClose" aria-label="알림 닫기">✕</button>
+  </div>
+</div>
 
 <!-- 📥 스캔 수신 확인/알림 배너 — 어느 자리·누구에게 들어가는지 크게 보여 준다 -->
 <div id="scanBanner" class="sb" hidden aria-live="assertive">
@@ -2041,6 +2090,8 @@ create policy gns_state_rw on public.gns_state
 
   let toastTimer = null;
   function toast(msg) {
+    /* ⚠️ 오류·보류는 토스트로만 보여 주면 몇 초 만에 사라져 원인을 놓친다 — 고정 알림 배너에도 남긴다 */
+    try { scanAlertAuto(msg); } catch (e) {}
     const t = $("#toast");
     if (!t) return;
     t.textContent = msg;
@@ -2048,6 +2099,71 @@ create policy gns_state_rw on public.gns_state
     try { if (window.__gnsPipToast) window.__gnsPipToast(msg); } catch (e) {}
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+  }
+
+  /* =========================================================
+     ⚠️ 오류·보류 고정 알림 (#scanAlertBanner)
+     · 스캔·채점이 실패하거나 보류되면 방금 무엇이 잘못됐는지 화면에 계속 남긴다.
+     · 원장님이 ✕ 를 누르거나, 다음 정상 스캔·채점이 성공할 때만 사라진다.
+     ========================================================= */
+  const SCAN_ALERT = { open: false, text: "", at: 0 };
+  /* 경고·오류·보류로 봐야 하는 말들 */
+  const SCAN_ALERT_WORDS = /(⚠️|⚠|🚨|❌|오류|실패|보류|읽지 못했|다 있어요|차단|막았|부족|넣지 않았|권한이 필요|끊겼|판독 불가)/;
+  /* 다음 정상 동작 — 이 말이 나오면 묵은 경고를 내린다 */
+  const SCAN_OK_WORDS = /(스캔 넣었어요|채점 완료|자동 저장 완료|감시 시작|감시를 멈췄)/;
+  /* 알림으로 띄울 필요 없는 안내 문구 — ‘보류’ 같은 말이 섞여 있어도 정상 안내다 */
+  const SCAN_ALERT_SKIP = /(자동 저장 ON|클라우드|☁️|보관함)/;
+  function scanAlertEl() { return $("#scanAlertBanner"); }
+  function scanAlertHide() {
+    const el = scanAlertEl();
+    if (el) el.hidden = true;
+    SCAN_ALERT.open = false;
+  }
+  function scanAlertShow(msg) {
+    const el = scanAlertEl();
+    const txt = String(msg == null ? "" : msg).trim();
+    if (!el || !txt) return;
+    const head = $("#sabTitle"), sub = $("#sabSub"), ico = $("#sabIco");
+    if (ico) ico.textContent = /🚨|다른 단원/.test(txt) ? "🚨" : "⚠️";
+    if (head) head.textContent = txt;
+    if (sub) {
+      const d = new Date();
+      const hm = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+      sub.textContent = "✕ 를 누를 때까지 이 알림은 사라지지 않습니다 · " + hm + " 발생";
+    }
+    /* 스캔 배지 바로 아래(없으면 상단 바 아래)에 붙인다 — 스크롤해도 상단 바는 화면 위에 남는다 */
+    try {
+      if (window.innerWidth > 760) {
+        let top = 0;
+        const live = $("#scanLive");
+        if (live && !live.hidden) {
+          const r = live.getBoundingClientRect();
+          if (r.height > 4 && r.bottom > 0 && r.bottom < 600) top = r.bottom + 8;
+        }
+        if (!top) {
+          const bar = document.querySelector(".topbar");
+          const r = bar ? bar.getBoundingClientRect() : null;
+          top = (r && r.height > 4 && r.bottom > 0) ? Math.min(r.bottom, 600) + 8 : 8;
+        }
+        el.style.top = Math.round(top) + "px";
+      } else {
+        el.style.top = "";
+      }
+    } catch (e) {}
+    el.hidden = false;
+    SCAN_ALERT.open = true;
+    SCAN_ALERT.text = txt;
+    SCAN_ALERT.at = Date.now();
+  }
+  function scanAlertAuto(msg) {
+    const txt = String(msg == null ? "" : msg);
+    if (!txt) return;
+    if (!SCAN_ALERT_SKIP.test(txt) && SCAN_ALERT_WORDS.test(txt)) { scanAlertShow(txt); return; }
+    if (SCAN_OK_WORDS.test(txt)) scanAlertHide();
+  }
+  function scanAlertBind() {
+    const x = $("#sabClose");
+    if (x && !x.dataset.bound) { x.dataset.bound = "1"; x.addEventListener("click", () => scanAlertHide()); }
   }
   const pad2 = n => String(n).padStart(2, "0");
   function fmtTimer(ms) {
@@ -2432,6 +2548,8 @@ create policy gns_state_rw on public.gns_state
       delete c.store;
       delete c.store2;
       delete c._autoSavePending;   /* 자동 저장 표식은 화면 안에서만 쓰는 임시값 */
+      delete c._autoUnitSwitched;  /* 단원 자동 전환 표식도 화면 안에서만 */
+      delete c._paperPick;         /* 1차 판별 캐시도 화면 안에서만 */
       out[key] = c;
     });
     return out;
@@ -3112,6 +3230,263 @@ create policy gns_state_rw on public.gns_state
     return { k: kk, student: studentName(), stage: st, text: kk + "번 자리 · " + studentName() + (st ? " (" + st + ")" : "") };
   }
 
+  /* ═══════════════════════════════════════════════════════════════
+     🧭 단원 자동 인식 — 시험지 위쪽에 인쇄된 단원 코드·단원명·단계를
+        본 채점 전에 가볍게 먼저 읽어, 지금 고른 단원·단계가 달라도
+        그 시험지에 맞춰 자동으로 전환한 뒤 채점·자동 저장까지 잇는다.
+     · 사진(1·2쪽)은 그대로 들고 간다 — 단원이 바뀌어도 사진이 사라지지 않는다.
+     · 매칭되는 단원을 못 찾거나 AI 응답이 없으면 지금 선택 그대로 채점한다
+       (그때는 기존처럼 ‘다른 단원 시험지’ 0점 차단이 막는다).
+     ═══════════════════════════════════════════════════════════════ */
+  const AUTO_UNIT_KEY = "gns-scan-auto-unit";
+  const SCAN_UNIT = {
+    on: scanLSget(AUTO_UNIT_KEY, "1") !== "0",   /* 기본 ON */
+    busy: false,
+    calls: 0,
+    switched: 0,
+    lastSwitch: null,
+    lastPick: null
+  };
+  /* 검증용 훅 — window.__GNS_TEST.paperId 로 1차 단원 판별 응답을 가짜로 넣을 수 있다 */
+  if (!window.__GNS_TEST) window.__GNS_TEST = {};
+  function autoUnitEnabled() { return !!SCAN_UNIT.on; }
+  function setAutoUnit(on, quiet) {
+    const v = !!on;
+    const changed = v !== SCAN_UNIT.on;
+    SCAN_UNIT.on = v;
+    scanLSset(AUTO_UNIT_KEY, v ? "1" : "0");
+    try { scanRender(); } catch (e) {}
+    if (!changed || quiet) return;
+    toast(v
+      ? "🧭 단원 자동 인식 ON — 스캔한 시험지에 인쇄된 단원·단계를 먼저 읽어 자동으로 맞춥니다"
+      : "🧭 단원 자동 인식 OFF — 지금 고른 단원·단계로만 채점합니다 (다른 시험지는 0점 차단)");
+  }
+  function stageWord(id) { return { concept: "개념", calc: "계산력", app: "응용·심화" }[id] || (STAGE_DEF[id] || {}).short || ""; }
+  function autoUnitLabel(e) {
+    const k = keyOf(e.unit) || {};
+    const u = UNIT[e.unit] || {};
+    const code = k.tag || k.code || u.id || "";
+    return [code, u.name || "", stageWord(e.stage)].filter(Boolean).join(" · ");
+  }
+  function defaultStageForUnit(unitId, k) {
+    const ids = unitStageIds(UNIT[unitId]);
+    const want = STATION_STAGE[k];
+    return ids.indexOf(want) >= 0 ? want : ids[0];
+  }
+
+  /* 1차 판별 응답 스키마 — 단원 코드·명·단계만 가볍게 받는다 */
+  const PAPER_ID_SCHEMA = {
+    type: "OBJECT",
+    properties: {
+      unit_code: { type: "STRING", description: "시험지 위쪽에 인쇄된 단원 코드 (예: 초4-01, 중1-03, e34-num). 읽지 못했으면 빈 문자열" },
+      unit_title: { type: "STRING", description: "인쇄된 단원명 (예: 네 자리 수). 읽지 못했으면 빈 문자열" },
+      stage: { type: "STRING", description: "concept | calc | app 중 하나 — 인쇄된 단계 표시(개념·서술형/계산력/응용·심화)를 보고 고른다" },
+      student_name: { type: "STRING", description: "시험지에 적힌 학생 이름 (없으면 빈 문자열)" },
+      confidence: { type: "NUMBER", description: "인쇄된 글자를 맞게 읽었다고 보는 확신 0~1" }
+    },
+    required: ["unit_code", "stage"]
+  };
+  function buildPaperIdPrompt() {
+    const list = UNITS.map(u => {
+      const k = keyOf(u.id) || {};
+      const code = k.tag || k.code || "";
+      return "- " + u.id + " = " + (code ? code + " · " : "") + u.name + " (" + (u.tierLabel || u.tier) + ")";
+    });
+    return [
+      "너는 GNS 영어수학학원의 시험지 분류기다. 시험지 사진(1쪽) 맨 위에 인쇄된 단원 코드·단원명·단계 표시만 읽어 JSON으로 답한다.",
+      "문제를 풀지 말고 채점하지도 마라. 학생이 쓴 손글씨는 보지 않는다. 인쇄된 글자만 읽는다.",
+      "· 단원 코드는 오른쪽 위 코드 칩이나 맨 아래 꼬리말에 인쇄되어 있다 (예: 초4-01, 중1-03, e34-num).",
+      "· 단계 표시: '개념·서술형'/'개념' → concept, '계산력'/'연산' → calc, '응용·심화'/'활용' → app.",
+      "· 아래 후보 목록에서 가장 비슷한 단원 하나를 고른다. 확실하지 않으면 confidence를 낮게 준다.",
+      "· 읽지 못했으면 unit_code와 unit_title을 빈 문자열로 둔다.",
+      "",
+      "[후보 단원 목록]",
+      list.join("\n")
+    ].join("\n");
+  }
+  function normPaperKey(v) {
+    return String(v == null ? "" : v).toLowerCase()
+      .replace(/[\s\[\]\(\)\{\}<>\u300c\u300d\u300e\u300f·:：,，.。\-_~\/\\|]/g, "");
+  }
+  /* 읽어 온 코드·단원명 → UNITS 의 단원 id. 애매하거나 없으면 "" (그릇된 전환을 하지 않는다) */
+  function matchPaperUnit(raw) {
+    const r = raw || {};
+    const code = normPaperKey(r.unit_code || r.unitCode);
+    const title = normPaperKey(r.unit_title || r.unitTitle);
+    if (!code && !title) return "";
+    const all = UNITS.map(u => u.id);
+    const codeHits = all.filter(id => {
+      if (!code) return false;
+      const k = keyOf(id) || {};
+      return normPaperKey(k.code) === code || normPaperKey(k.tag) === code || normPaperKey(id) === code;
+    });
+    const titleHits = all.filter(id => {
+      if (!title) return false;
+      const k = keyOf(id) || {};
+      const names = [normPaperKey(k.title), normPaperKey((UNIT[id] || {}).name)].filter(Boolean);
+      return names.some(n => n === title || (n.length >= 3 && title.length >= 3 && (title.indexOf(n) >= 0 || n.indexOf(title) >= 0)));
+    });
+    const only = arr => (arr.length === 1 ? arr[0] : "");
+    if (only(codeHits)) return only(codeHits);
+    if (codeHits.length > 1) return only(codeHits.filter(id => titleHits.indexOf(id) >= 0));
+    return only(titleHits);
+  }
+  function matchPaperStage(raw, unitId) {
+    const ids = unitStageIds(UNIT[unitId]);
+    const w = String((raw && raw.stage) || "").trim().toLowerCase();
+    const st = (w === "concept" || w === "calc" || w === "app") ? w : paperStageOf(String((raw && raw.stage) || ""));
+    return ids.indexOf(st) >= 0 ? st : "";
+  }
+  /* 1차 판별 응답 정리 — 채점 응답(paper_code)과 섞이지 않게 unit_code/unit_title 이 있어야만 인정한다 */
+  function normalizePaperPick(raw) {
+    const r = raw || {};
+    if (!r.unit_code && !r.unitCode && !r.unit_title && !r.unitTitle) return null;
+    const unit = matchPaperUnit(r);
+    if (!unit) return null;
+    return {
+      unit: unit,
+      stage: matchPaperStage(r, unit),
+      code: String(r.unit_code || r.unitCode || "").trim(),
+      title: String(r.unit_title || r.unitTitle || "").trim(),
+      student: String(r.student_name || r.studentName || "").trim(),
+      confidence: (r.confidence != null && isFinite(Number(r.confidence))) ? Number(r.confidence) : null
+    };
+  }
+  async function directPaperId(prompt, img, model) {
+    const key = settings.apiKey;
+    if (!key) return null;
+    const body = {
+      contents: [{ role: "user", parts: [{ text: prompt }, { inlineData: { mimeType: mimeOf(img), data: b64Of(img) } }] }],
+      generationConfig: Object.assign({
+        temperature: 0, maxOutputTokens: 900,
+        responseMimeType: "application/json", responseSchema: PAPER_ID_SCHEMA
+      }, thinkingConfigFor(model))
+    };
+    const r = await fetchTimeout("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(key), {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+    }, 30000);
+    if (!r || !r.ok) return null;
+    let d = null;
+    try { d = await r.json(); } catch (e) { return null; }
+    const t = ((((d || {}).candidates || [])[0] || {}).content || {}).parts || [];
+    const txt = t.map(x => x.text || "").join("").trim();
+    if (!txt) return null;
+    try { return JSON.parse(txt); } catch (e) {
+      const m = txt.match(/\{[\s\S]*\}/);
+      if (m) { try { return JSON.parse(m[0]); } catch (e2) {} }
+    }
+    return null;
+  }
+  /* 1단계: 시험지 헤더만 읽는다 (1쪽 사진 1장 · 가벼운 호출) */
+  async function paperIdentify(e) {
+    const img = (e && (e.photo || e.photo2)) || "";
+    if (!img) return null;
+    if (e.src === "sample") return null;                 /* 샘플 시험지는 진짜 시험지가 아니다 */
+    const stub = window.__GNS_TEST ? window.__GNS_TEST.paperId : null;
+    if (stub != null) {                                   /* 검증용 가짜 응답 */
+      SCAN_UNIT.calls++;
+      let v = null;
+      try { v = (typeof stub === "function") ? await stub(e) : stub; } catch (err) { v = null; }
+      return normalizePaperPick(v);
+    }
+    if (!aiReady()) return null;
+    const model = settings.model || DEFAULT_MODEL;
+    const prompt = buildPaperIdPrompt();
+    SCAN_UNIT.calls++;
+    let raw = null;
+    if (serverReady()) {
+      try {
+        /* gns-grade 의 grade 경로를 그대로 쓴다 — 프롬프트·스키마·사진만 넘기면 된다 */
+        const j = await fnCall({ action: "grade", prompt: prompt, images: [img], model: model, schema: PAPER_ID_SCHEMA, dual: false, use_handwriting: false }, 45000);
+        raw = (j && j.primary) || null;
+      } catch (err) { raw = null; }
+    }
+    if (!raw && settings.apiKey) {
+      try { raw = await directPaperId(prompt, img, model); } catch (err) { raw = null; }
+    }
+    return raw ? normalizePaperPick(raw) : null;
+  }
+
+  /* 자동 전환 — 자리 키가 (학생|단원|자리)라서 단원이 바뀌면 사진도 새 키로 옮겨 준다 */
+  async function autoUnitMove(k, unitId, stageId, pick) {
+    const fromKey = storeKey(k);
+    const from = entry(k);
+    const snap = {
+      photo: from.photo || null, photo2: from.photo2 || null,
+      thumb: from.thumb || null, thumb2: from.thumb2 || null,
+      hasPhoto: !!(from.photo || from.hasPhoto), hasPhoto2: !!(from.photo2 || from.hasPhoto2),
+      shotAt: from.shotAt || 0, src: from.src || null,
+      pending: from._autoSavePending
+    };
+    /* 메모리에 없고 IndexedDB 에만 있는 사진은 먼저 꺼내 온다 */
+    if (!snap.photo && snap.hasPhoto) { try { const r = await photoLoad(fromKey, 1); if (r && r.data) snap.photo = r.data; } catch (e) {} }
+    if (!snap.photo2 && snap.hasPhoto2) { try { const r = await photoLoad(fromKey, 2); if (r && r.data) snap.photo2 = r.data; } catch (e) {} }
+    if (unitId && unitId !== currentUnitId && UNIT[unitId]) setUnit(unitId);   /* 상단 단원·정답표 배지 갱신 */
+    const toKey = storeKey(k);
+    const to = entry(k);
+    const ids = unitStageIds(UNIT[currentUnitId]);
+    to.unit = currentUnitId;
+    to.stage = (stageId && ids.indexOf(stageId) >= 0) ? stageId : defaultStage(k);
+    to.photo = snap.photo; to.photo2 = snap.photo2;
+    to.thumb = snap.thumb; to.thumb2 = snap.thumb2;
+    to.hasPhoto = snap.hasPhoto; to.hasPhoto2 = snap.hasPhoto2;
+    to.shotAt = snap.shotAt;
+    to.src = snap.src;
+    to.timeMs = null;                 /* 단계가 바뀌면 이전 타이머 기록은 무효 */
+    to.ver = null; to.side = null;    /* 회차 시험지 코드도 단원·단계에 묶인다 */
+    to.result = null; to.confirmed = false; to.score = null; to.at = 0; to.lastError = "";
+    if (toKey !== fromKey) {
+      if (snap.photo) await photoSave(toKey, 1, snap.photo);
+      if (snap.photo2) await photoSave(toKey, 2, snap.photo2);
+      try { photoDel(fromKey, 1); photoDel(fromKey, 2); } catch (e) {}
+      delete zone[fromKey];
+    }
+    to._autoSavePending = snap.pending;
+    to._autoUnitSwitched = true;
+    to._paperPick = Object.assign({}, pick || {}, { shotAt: snap.shotAt });
+    persistZone();
+    renderAll();
+    try { scanRender(); } catch (e) {}   /* 배지의 ‘스캔 수신’ 자리·단계도 바로 갱신 */
+    return to;
+  }
+  /* 판별 → 필요하면 전환 → 결과(픽) 반환. 실패해도 조용히 지나간다 (지금 선택대로 채점) */
+  async function autoUnitRecognize(k) {
+    const first = entry(k);
+    if (!autoUnitEnabled() || SCAN_UNIT.busy) return null;
+    if (!(first.photo || first.photo2)) return null;
+    if (first.src === "sample") return null;
+    if (first._paperPick && first._paperPick.shotAt === first.shotAt) return first._paperPick;   /* 같은 사진은 한 번만 묻는다 */
+    SCAN_UNIT.busy = true;
+    let pick = null;
+    try { pick = await paperIdentify(first); } catch (err) { pick = null; }
+    finally { SCAN_UNIT.busy = false; }
+    if (!pick || !UNIT[pick.unit]) {
+      SCAN_UNIT.lastPick = { at: Date.now(), k: k, unit: "", why: "매칭 실패" };
+      return null;
+    }
+    const cur = entry(k);
+    const from = { unit: cur.unit, stage: cur.stage };
+    const nextStage = pick.stage || (pick.unit === from.unit ? from.stage : defaultStageForUnit(pick.unit, k));
+    const same = (pick.unit === from.unit) && (nextStage === from.stage);
+    SCAN_UNIT.lastPick = {
+      at: Date.now(), k: k, unit: pick.unit, unitNow: from.unit, stage: nextStage, stageNow: from.stage,
+      code: pick.code, title: pick.title, student: pick.student, confidence: pick.confidence, switched: !same
+    };
+    if (same) {
+      cur._paperPick = Object.assign({}, pick, { shotAt: cur.shotAt });
+      return pick;
+    }
+    const to = await autoUnitMove(k, pick.unit, nextStage, Object.assign({}, pick, { shotAt: cur.shotAt }));
+    SCAN_UNIT.switched++;
+    SCAN_UNIT.lastSwitch = {
+      at: Date.now(), k: k, from: from, to: { unit: to.unit, stage: to.stage },
+      code: pick.code, title: pick.title, student: pick.student, confidence: pick.confidence,
+      text: "🧭 시험지 인식: [" + autoUnitLabel(to) + "]으로 자동 전환했어요"
+    };
+    toast(SCAN_UNIT.lastSwitch.text);
+    return pick;
+  }
+
   /* ── 📥 큰 알림·확인 배너 — 어느 자리·누구에게 스캔이 들어가는지 화면 위에 크게 띄운다 ──
      · 알림(ms)은 몇 초 뒤 스스로 닫히고, 물음(buttons)은 버튼을 눌러야 닫힌다. */
   let scanBannerTimer = 0, scanBannerResolve = null;
@@ -3214,7 +3589,9 @@ create policy gns_state_rw on public.gns_state
     if (src !== "ai") return { ok: false, why: "AI 채점 결과가 아님" };
     if (e.confirmed) return { ok: false, why: "이미 확정됨" };
     if (stationBlocked(k)) return { ok: false, why: "이 단원은 2단계 자리 없음" };
-    if (k === 2 && !e.timeMs) return { ok: false, why: "2번 자리 타이머 미실행" };
+    /* 2번 자리 타이머 가드 — 단, 🧭 단원 자동 인식으로 계산력 시험지가 된 스캔은
+       타이머를 돌릴 학생이 없으므로 막지 않는다 (스캔 접수 시각 기준 채점) */
+    if (k === 2 && !e.timeMs && !e._autoUnitSwitched) return { ok: false, why: "2번 자리 타이머 미실행" };
     if (res.official && res.official.partial) return { ok: false, why: "1쪽만 채점(부분)" };
     const score = Number(res.score);
     if (!isFinite(score)) return { ok: false, why: "점수 없음" };
@@ -3226,6 +3603,7 @@ create policy gns_state_rw on public.gns_state
     if (!v.ok) {
       SCAN.autoSaveHeld++;
       SCAN.lastAutoSave = { at: Date.now(), ok: false, k: k, why: v.why, confirmed: !!e.confirmed,
+        autoUnit: !!e._autoUnitSwitched,
         text: "⚠️ 자동 저장 보류 — 확인이 필요합니다 (" + v.why + ")" };
       toast(SCAN.lastAutoSave.text);
       return false;
@@ -3236,7 +3614,8 @@ create policy gns_state_rw on public.gns_state
     commitConfirm(k, e, v.score);
     const done = !!e.confirmed;
     if (done) SCAN.autoSaved++;
-    SCAN.lastAutoSave = { at: Date.now(), ok: done, k: k, score: v.score, student: stu, unit: un, confirmed: done, text: text };
+    SCAN.lastAutoSave = { at: Date.now(), ok: done, k: k, score: v.score, student: stu, unit: un, confirmed: done,
+      autoUnit: !!e._autoUnitSwitched, text: text };
     toast(text);
     /* 확정 직후의 잠금·사진 보관 안내가 이 소식을 덮어쓰지 않게 한 번 더 보여 준다 */
     if (done) setTimeout(() => { if (entry(k).confirmed) toast(text); }, 1500);
@@ -3329,6 +3708,17 @@ create policy gns_state_rw on public.gns_state
     if (a) a.checked = !!SCAN.auto;
     const sv = $("#scanAutoSave");
     if (sv) sv.checked = !!SCAN.autoSave;
+    /* 🧭 단원 자동 인식 — 배지와 자리 카드의 체크를 같이 맞춘다 */
+    const au = $("#scanAutoUnit");
+    if (au) au.checked = !!SCAN_UNIT.on;
+    const auw = $("#scanUnitWrap");
+    if (auw) auw.classList.toggle("on", !!SCAN_UNIT.on);
+    STATIONS.forEach(k => {
+      const b = $("#autoUnit" + k);
+      if (b) b.checked = !!SCAN_UNIT.on;
+      const w = $("#autoUnitWrap" + k);
+      if (w) w.classList.toggle("on", !!SCAN_UNIT.on);
+    });
     const sw = $("#scanSaveWrap");
     if (sw) sw.classList.toggle("on", !!SCAN.autoSave);
     if (sw) sw.title = SCAN.autoSave
@@ -3620,6 +4010,19 @@ create policy gns_state_rw on public.gns_state
       saveEl.checked = !!SCAN.autoSave;
       saveEl.addEventListener("change", () => scanSetAutoSave(!!saveEl.checked));
     }
+    /* 🧭 단원 자동 인식 토글 — 배지와 자리 카드 어느 쪽을 눌러도 같은 설정이 바뀐다 */
+    const auEl = $("#scanAutoUnit");
+    if (auEl) {
+      auEl.checked = !!SCAN_UNIT.on;
+      auEl.addEventListener("change", () => setAutoUnit(!!auEl.checked));
+    }
+    STATIONS.forEach(k => {
+      const b = $("#autoUnit" + k);
+      if (!b) return;
+      b.checked = !!SCAN_UNIT.on;
+      b.addEventListener("change", () => setAutoUnit(!!b.checked));
+    });
+    scanAlertBind();
     if (live) live.hidden = true;
     const sbx = $("#sbX");
     if (sbx) sbx.addEventListener("click", () => scanBannerClose(null));
@@ -6603,6 +7006,23 @@ create policy gns_state_rw on public.gns_state
     return /^(ch1|ch2|alg|cal|prob|adv)$/.test(String(u.tier || ""));
   }
   async function gradeStation(k) {
+    /* 🧭 단원 자동 인식 — 본 채점 전에 시험지 위쪽 인쇄 글씨를 먼저 읽어
+       단원·단계를 그 시험지에 맞추고, 사진은 그대로 들고 간다.
+       (못 읽거나 매칭되는 단원이 없으면 지금 선택 그대로 채점한다) */
+    if (!grading && autoUnitEnabled()) {
+      const pre = entry(k);
+      const cached = !!(pre._paperPick && pre._paperPick.shotAt === pre.shotAt);
+      if ((pre.photo || pre.photo2) && pre.src !== "sample" && !cached) {
+        const btn0 = $("#gradeBtn" + k), label0 = btn0 ? btn0.textContent : "";
+        if (btn0) { btn0.disabled = true; btn0.textContent = "⏳ 시험지 확인 중..."; }
+        try { await autoUnitRecognize(k); } catch (err) {}
+        finally {
+          /* 전환되면 버튼 DOM 은 그대로다 — 본 채점을 위해 원래대로 돌려놓는다 */
+          const btn1 = $("#gradeBtn" + k);
+          if (btn1) { btn1.textContent = label0; btn1.disabled = !(entry(k).photo || entry(k).photo2); }
+        }
+      }
+    }
     const e = entry(k);
     if (stationBlocked(k)) {
       toast("이 단원은 계산력 없는 2단계 단원입니다 — 1번(개념)·3번(응용) 자리를 사용하세요");
@@ -8394,10 +8814,16 @@ create policy gns_state_rw on public.gns_state
       setAuto: v => { SCAN.auto = !!v; scanRender(); },
       setAutoSave: v => scanSetAutoSave(!!v),
       autoSaveRun: k => autoSaveRun(k),
+      setAutoUnit: v => setAutoUnit(!!v),
+      autoUnitRecognize: k => autoUnitRecognize(Number(k) || 1),
       state: () => ({
         watching: SCAN.watching, folder: SCAN.folder, target: scanTargetK(), fixed: SCAN.target,
         auto: SCAN.auto, autoSave: SCAN.autoSave, autoSaved: SCAN.autoSaved, autoSaveHeld: SCAN.autoSaveHeld,
         lastAutoSave: SCAN.lastAutoSave,
+        autoUnit: !!SCAN_UNIT.on, autoUnitCalls: SCAN_UNIT.calls, autoUnitSwitched: SCAN_UNIT.switched,
+        lastSwitch: SCAN_UNIT.lastSwitch, lastPick: SCAN_UNIT.lastPick,
+        alert: { open: !!SCAN_ALERT.open, text: SCAN_ALERT.text, at: SCAN_ALERT.at,
+          shown: (($("#scanAlertBanner") || {}).hidden === false) },
         seen: SCAN.seen.size, pending: SCAN.pending.size,
         grades: SCAN.grades, lastGradeAt: SCAN.lastGradeAt, need: scanNeedPages(scanTargetK()),
         badge: (($("#scanLive") || {}).hidden === false),
