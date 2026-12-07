@@ -465,6 +465,11 @@ with sync_playwright() as p:
     }""")
     pA.wait_for_timeout(400)
     shot(pA, 'exam-scan-autosave-pc.png')
+    pA.click('#scanAuto')
+    pA.wait_for_timeout(350)
+    stA2 = scan_state(pA)
+    ok('④ 자동 채점을 끄면 자동 저장도 함께 꺼짐',
+       stA2['auto'] is False and stA2['autoSave'] is False and stA2['saveChecked'] is False, stA2)
     ok('④ 자동 저장 화면 콘솔 에러 0', not eA, eA[:3])
     cA.close()
 
