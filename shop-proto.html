@@ -574,6 +574,12 @@ button{font-family:inherit; color:inherit; cursor:pointer}
 .needtx b{color:#FFE9AE; font-family:ui-monospace,monospace}
 .hint.warn{color:#FFB4C6}
 .hint.warn b{color:#FFD9E2}
+/* 구매·강화 전 — 배틀·디펜스에서 어떻게 쓰이는지 */
+.usage{margin:8px 0 2px;padding:7px 9px;border-radius:12px;background:rgba(120,90,180,.14);border:1px solid rgba(190,160,255,.22);font-size:9.5px;line-height:1.45;color:#C9BCE0;font-weight:700}
+.usage p{margin:2px 0}
+.usage b{color:#FFE3A0}
+.usage .u-h{font-weight:900;color:#EADCFF;font-size:10px;margin-bottom:3px}
+.usage .u-warn{color:#FFC4A8}
 .bar-lv i{transition:width .45s cubic-bezier(.2,.8,.3,1)}
 
 /* ---- 상세창: 구매 · 레벨업 · 승급 성공 연출 ---- */
@@ -659,6 +665,8 @@ button{font-family:inherit; color:inherit; cursor:pointer}
   .panel .lvtx{font-size:13.5px}
   .panel .mx{font-size:10.5px}
   .hint{font-size:11.5px}
+  .usage{font-size:11px}
+  .usage .u-h{font-size:11.5px}
   .mart .stagetag{font-size:10.5px}
   .mart .tagline{font-size:10.5px}
   .note{font-size:11.5px}
@@ -816,6 +824,43 @@ function playLog(e, extra){
     if(a.length > PLAY_LOG_MAX) a = a.slice(a.length - PLAY_LOG_MAX);
     localStorage.setItem(PLAY_LOG_KEY, JSON.stringify(a));
   }catch(err){}
+}
+/* 구매·강화 전 안내 — battle-proto.html / defense-proto.html / gns-campaign.js 의 현재 규칙을 그대로 옮겨 계산
+   · 배틀: 화면을 열 때 보유 위인을 '등급 → 기본 공격력' 순으로 5명 골라 기본 덱을 짠다(starterDeck). 덱은 배틀 화면에서 바꿀 수 있다.
+   · 디펜스: 보유 위인 전체에서 무작위로 소환된다(randHero → ownedPool).
+   · 도감 공명: 시작 6명 외 위인 1명당 +0.9%, 모든 보유 위인의 ★1단계당 +0.4% (배틀·디펜스 공통) */
+const tierRank = h => ((TIER && TIER[h.tier]) || {rank:0}).rank || 0;
+function autoDeck(ownedIds){
+  return H.filter(h => ownedIds[h.id])
+    .sort((a, b) => (tierRank(b) - tierRank(a)) || (b.atk - a.atk))
+    .slice(0, 5).map(h => h.id);
+}
+const hName = id => { const x = S.hero(id); return x ? x.name : id; };
+function usageHTML(h, o){
+  const owned = Object.assign({}, S.state().owned);
+  const n = Object.keys(owned).length;
+  const cur = autoDeck(owned);
+  const lines = [];
+  if(!o){
+    const next = autoDeck(Object.assign({}, owned, {[h.id]: {lv:1, star:1}}));
+    const out = cur.filter(id => next.indexOf(id) < 0);
+    if(next.indexOf(h.id) >= 0){
+      lines.push(`⚔️ <b>배틀</b> — 배틀을 열 때 자동으로 짜이는 <b>기본 덱</b>(등급·공격력 순 5명)에 들어가요${out.length ? `: <b>${out.map(hName).join('·')}</b> 대신` : ''}.`);
+      lines.push(`<span class="u-warn">⚠️ 기본 덱이 바뀌면 리더 진형·속성 시너지도 달라져 <b>오히려 약해질 수 있어요</b>. 사고 나면 배틀 화면에서 덱을 확인하고, 원래 위인으로 바꿔 둘 수도 있어요.</span>`);
+    } else {
+      lines.push(`⚔️ <b>배틀</b> — 기본 덱(등급·공격력 순 5명)에는 들어가지 않아요. 쓰려면 배틀 화면에서 직접 덱에 넣어야 해요.`);
+    }
+    lines.push(`🏛️ <b>디펜스</b> — 보유 위인 중에서 무작위로 소환돼요. 소환 후보가 <b>${n}명 → ${n + 1}명</b>이 되어, 이미 키운 위인이 나올 확률은 조금 줄어요.`);
+    if(S.STARTER.indexOf(h.id) < 0) lines.push(`📖 <b>도감 공명</b> — 팀 전체 <b>+0.9%</b> (배틀·디펜스 공통).`);
+  } else {
+    const inDeck = cur.indexOf(h.id) >= 0;
+    lines.push(inDeck
+      ? `⚔️ <b>배틀</b> — 지금 <b>기본 덱</b>에 있어요. 레벨업·★승급이 바로 전투력에 반영돼요.`
+      : `⚔️ <b>배틀</b> — 기본 덱 밖이에요. 배틀 화면에서 덱에 넣어야 레벨업·★승급 효과가 보여요.`);
+    lines.push(`🏛️ <b>디펜스</b> — 이 위인이 소환되었을 때만 강화 효과가 나요 (보유 ${n}명 중 무작위 소환).`);
+    if(o.star < S.MAX_STAR) lines.push(`📖 <b>★승급</b>은 이 위인 외에 <b>도감 공명 +0.4%</b>(팀 전체)도 올려 줘요.`);
+  }
+  return `<div class="usage" id="mUsage"><div class="u-h">🧭 ${o ? '강화하면 어디에 쓰이나요?' : '사면 어디에 쓰이나요?'}</div>${lines.map(l => `<p>${l}</p>`).join('')}</div>`;
 }
 /* 원장 모드 — world.html 의 '원장님 테스트'와 같은 판별 (gns-wallet.js 의 GNS_LOCK.isAdmin).
    테스트용 코인 지급은 이 판별이 참일 때만 보이고 동작한다. */
@@ -1110,6 +1155,7 @@ function openModal(id){
           <p>${h.passive.desc}</p>
         </div>` : ''}</div>
         ${ownPanel}
+        ${usageHTML(h, o)}
         ${acts}
         ${isDirector() ? '<button class="btn ghost wide" data-act="bonus" style="margin-top:6px">📝 시험 보너스 +1,000 코인 <small>원장 모드 · 테스트용</small></button>' : ''}
         <div class="hint" id="mHint"></div>

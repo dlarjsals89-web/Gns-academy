@@ -151,6 +151,13 @@ img,svg{max-width:100%}
 .rail-btn .rail-art .pet-art{width:100%;height:100%}
 .rail-btn .rail-art .pet-art.noimg .pet-fb{font-size:19px}
 .rail-btn .rail-art .pet-art.noimg .pet-fb{opacity:.92}
+/* 잠긴 펫(12간지·큐티) — 코인으로 해금 */
+.rail-btn.locked .rail-art{filter:grayscale(.85) brightness(.82)}
+.rail-btn .rail-lock{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);z-index:2;white-space:nowrap;
+  font-family:var(--mono);font-size:6.5px;font-weight:900;line-height:1;color:#3A2609;padding:2px 4px;border-radius:99px;
+  background:linear-gradient(180deg,#FFF0B8,#E7B84F);border:1px solid #8A5F16;box-shadow:0 1px 3px rgba(0,0,0,.3);pointer-events:none}
+.rail-btn.arm{box-shadow:0 0 0 2px #FFE08A,0 0 14px rgba(255,210,110,.85)}
+.rail-btn.arm .rail-lock{background:linear-gradient(180deg,#C8FFD9,#5FD38A);border-color:#1F7A44;color:#0E3A20}
 .rail-btn .rt{
   position:absolute;right:-3px;bottom:-3px;min-width:15px;height:15px;padding:0 3px;border-radius:99px;
   background:linear-gradient(180deg,#4A3B56,#2A2034);color:#FFE0A2;font-family:var(--mono);font-size:7px;font-weight:900;
@@ -200,6 +207,8 @@ img,svg{max-width:100%}
 .pet-acc .a-ribbon{left:72%;top:43%;font-size:calc(var(--pw,120px)*.12);animation-delay:-.6s}
 .pet-acc .a-glasses{left:50%;margin-left:-.5em;top:22%;font-size:calc(var(--pw,120px)*.12);opacity:.95;animation-delay:-1.2s}
 .pet-acc .a-cape{left:3%;top:46%;font-size:calc(var(--pw,120px)*.13);animation-delay:-1.8s}
+.care-btn .pet-left{color:#B5406E}
+.care-btn .pet-left.done{color:#8A6A3A}
 @keyframes accFloat{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-4px) rotate(4deg)}}
 .pet-wrap.moving .pet-spr{animation:petWalk .46s ease-in-out infinite}
 .pet-wrap.flip .pet-spr{transform:scaleX(-1)}
@@ -486,6 +495,10 @@ img,svg{max-width:100%}
 .dcard.on .dstate{background:linear-gradient(180deg,#FFE9A8,#E7B84F);border-color:#8A5F16;color:#3A2609}
 .dcard.locked .dstate{background:linear-gradient(180deg,#4A3B56,#2E2438);border-color:#1C1424;color:#FFE0A2}
 .dcard.locked .dart{opacity:.75}
+.dcard .dth{position:absolute;right:6px;top:6px;font-size:6.5px;font-weight:900;color:#6B4A15;background:rgba(255,246,214,.92);border:1px solid rgba(150,110,55,.3);border-radius:99px;padding:1px 4px;white-space:nowrap}
+.dcard .dth.here{background:linear-gradient(180deg,#FFE9A8,#E7B84F);color:#3A2609}
+.sheet-sub{margin:10px 2px 5px;font-size:10px;font-weight:900;color:#FFE9B8;letter-spacing:-.02em}
+.sheet-sub small{font-weight:800;font-size:8.5px;color:rgba(255,233,184,.7);margin-left:4px}
 
 /* ---- 진화 도감 (22종 × 9단계) ---- */
 .dog-sub{display:flex;align-items:baseline;gap:6px;margin:10px 3px 6px}
@@ -507,6 +520,10 @@ img,svg{max-width:100%}
 .dog-card small{font-family:var(--mono);font-size:6.5px;font-weight:800;color:#8A6A45}
 .dog-card em{position:absolute;left:3px;top:3px;font-style:normal;font-size:6px;font-weight:900;color:#6B4A15;
   background:rgba(255,246,214,.92);border-radius:99px;padding:1px 4px;border:1px solid rgba(150,110,55,.3)}
+.dog-card.locked .dog-face{filter:grayscale(.85) brightness(.85)}
+.dog-card .dog-lock{font-family:var(--mono);font-size:6.5px;font-weight:900;color:#3A2609;background:linear-gradient(180deg,#FFF0B8,#E7B84F);border:1px solid #8A5F16;border-radius:99px;padding:1px 5px}
+.dog-act.buy{background:linear-gradient(180deg,#FFF0B8,#E7B84F);color:#3A2609;border-color:#8A5F16}
+.dog-act.buy.arm{background:linear-gradient(180deg,#C8FFD9,#5FD38A);color:#0E3A20;border-color:#1F7A44}
 .dog-card.on{border-color:#C08A2A;box-shadow:0 0 0 2px rgba(243,201,105,.7),inset 0 1px 0 #fff}
 .dog-card.sel{border-color:#8A5F16;box-shadow:0 0 0 2px rgba(255,235,170,1),0 0 14px rgba(255,205,100,.6)}
 .dog-detail{margin-top:12px;border-radius:14px;padding:9px 9px 10px;
@@ -1206,7 +1223,7 @@ button,[role="button"]{touch-action:manipulation}
           <span class="ci">🍖</span><span class="ct"><b>과자 주기</b><small id="feedSub">🍪 5 · +34 XP</small></span>
         </button>
         <button type="button" class="care-btn love" id="btnPet">
-          <span class="ci">💕</span><span class="ct"><b>쓰다듬기</b><small>호감도 +3</small></span>
+          <span class="ci">💕</span><span class="ct"><b>쓰다듬기</b><small id="petSub">호감도 +3</small></span>
         </button>
         <button type="button" class="care-btn deco" id="btnDeco">
           <span class="ci">🎀</span><span class="ct"><b>코디·가구</b><small id="decoSub">가구 2 · 코디 1</small></span>
@@ -1359,6 +1376,13 @@ function petBuff(shared){
     aspd: lv * pc(kind.dSpd), dmg: lv * pc(kind.dDmg)};
 }
 const pctTx = v => (Math.round(v * 1000) / 10).toFixed(1).replace(/\.0$/, '') + '%';
+const pctpTx = v => pctTx(v) + 'p';   /* 확률·배율에 '더하는' 값 — %포인트 */
+/* 펫 버프 안내 — battle/defense 가 실제로 쓰는 값 그대로 (battle: 치명 확률·공격 배율에 더함, defense: 공속·피해 곱) */
+function buffNoteHTML(){
+  const b = petBuff(), k = b.kind, max = v => pctTx(4 * v / 100);
+  return `파트너 펫 효과 (지금 <b>${k.icon} ${k.name} Lv.${b.lvRaw}</b>) — 배틀 <b>치명 확률 +${pctpTx(b.crit)} · 공격 +${pctpTx(b.atk)}</b>, 디펜스 <b>공속 +${pctTx(b.aspd)} · 피해 +${pctTx(b.dmg)}</b>.
+    Lv.9에서 최대(치명 +${max(k.bCrit)}p · 공격 +${max(k.bAtk)}p · 공속 +${max(k.dSpd)} · 피해 +${max(k.dDmg)})이고, 승패를 바꿀 만큼 크지는 않은 <b>작은 보너스</b>예요. 다음 판부터 적용돼요.`;
+}
 const numTx = n => Math.round(n).toLocaleString('ko-KR');
 function paintNav(){
   try{
@@ -1367,7 +1391,7 @@ function paintNav(){
     const pi = document.getElementById('navPetIc'); if(pi) pi.textContent = b.kind.icon;
     const pl = document.getElementById('navPetLv'); if(pl) pl.textContent = 'Lv.' + b.lvRaw;
     const pp = document.getElementById('navPet');
-    if(pp) pp.title = b.kind.name + ' Lv.' + b.lvRaw + ' — 배틀 치명 +' + pctTx(b.crit) + ' · 공격 +' + pctTx(b.atk)
+    if(pp) pp.title = b.kind.name + ' Lv.' + b.lvRaw + ' — 배틀 치명 확률 +' + pctpTx(b.crit) + ' · 공격 +' + pctpTx(b.atk)
       + ' / 디펜스 공속 +' + pctTx(b.aspd) + ' · 데미지 +' + pctTx(b.dmg);
   }catch(e){}
 }
@@ -1417,6 +1441,9 @@ const PET_GROUPS = [
   {id:'ct', name:'큐티 펫 · Cute Pets', en:'SWEET CUTE', note:'딸기토끼 · 마카롱냥 · 유니콘 · 벚꽃여우 · 인어해마 · 솜사탕알파카', short:'큐티', tag:'큐티'}
 ];
 const PET_ORDER = Object.keys(PETS);
+/* 펫 해금 — 사신수 4종은 무료, 12간지 300 · 큐티 350코인 (시뮬레이션 보고서 P-2: 중앙값 학생 약 2개월치 지출처) */
+const PET_PRICE = {sa:0, zz:300, ct:350};
+const petPrice = id => (PETS[id] ? (PET_PRICE[PETS[id].grp] || 0) : 0);
 const petsOf = grp => PET_ORDER.filter(id => PETS[id].grp === grp);
 const grpTag = grp => (PET_GROUPS.find(g => g.id === grp) || {}).tag || '';
 
@@ -1435,11 +1462,19 @@ const STAGES = [
 const stageOf = xp => STAGES[Math.min(STAGES.length-1, STAGES.filter(s => xp >= s.need).length - 1)];
 const nextStage = xp => STAGES.find(s => xp < s.need) || null;
 
+/* slot — 같은 자리(머리·얼굴·목·등)에는 하나만 단다. th — 테마 컬렉션(어느 테마에서나 착용 가능) */
 const COSTUMES = [
-  {id:'ribbon', name:'리본',    icon:'🎀', price:0,   desc:'목에 살랑이는 리본'},
-  {id:'glasses',name:'동그란 안경', icon:'👓', price:100, desc:'공부할 때 쓰는 안경'},
-  {id:'crown',  name:'황금 왕관', icon:'👑', price:150, desc:'아지트 주인님의 왕관'},
-  {id:'cape',   name:'별빛 망토', icon:'🧣', price:220, desc:'바람에 휘날리는 망토'}
+  {id:'ribbon', name:'리본',    icon:'🎀', price:0,   slot:'neck', desc:'목에 살랑이는 리본'},
+  {id:'glasses',name:'동그란 안경', icon:'👓', price:100, slot:'face', desc:'공부할 때 쓰는 안경'},
+  {id:'crown',  name:'황금 왕관', icon:'👑', price:150, slot:'head', desc:'아지트 주인님의 왕관'},
+  {id:'cape',   name:'별빛 망토', icon:'🧣', price:220, slot:'back', desc:'바람에 휘날리는 망토'},
+  /* 테마 컬렉션 — 신전 정원 · 마법 서재 · 별빛 테라스 */
+  {id:'lotus',  name:'연꽃 화관',   icon:'🪷', price:90,  slot:'head', th:'temple',  desc:'연못에서 막 딴 화관'},
+  {id:'bell',   name:'방울 목걸이', icon:'🔔', price:70,  slot:'neck', th:'temple',  desc:'걸을 때마다 딸랑'},
+  {id:'gradcap',name:'학사모',     icon:'🎓', price:110, slot:'head', th:'library', desc:'단원 통과 기념 학사모'},
+  {id:'quill',  name:'깃펜 브로치', icon:'🪶', price:70,  slot:'neck', th:'library', desc:'서재지기의 깃펜'},
+  {id:'starpin',name:'별 머리핀',   icon:'⭐', price:80,  slot:'head', th:'terrace', desc:'반짝이는 별 하나'},
+  {id:'wings',  name:'나비 날개',   icon:'🦋', price:100, slot:'back', th:'terrace', desc:'달빛에 비치는 날개'}
 ];
 const ITEMS = [
   {id:'shelf',  name:'마법 책장',    icon:'📚', price:0,   x:13, y:62, w:.25, aspect:1.55, desc:'지혜가 잠든 책장'},
@@ -1447,7 +1482,14 @@ const ITEMS = [
   {id:'tower',  name:'미니 3D 타워', icon:'🗼', price:120, x:68, y:84, w:.20, aspect:1.55, desc:'반짝이는 육각 타워'},
   {id:'dessert',name:'디저트 테이블', icon:'🍰', price:180, x:81, y:73, w:.25, aspect:1.15, desc:'케이크와 마카롱'},
   {id:'cat',    name:'고양이 캣타워', icon:'🐈', price:160, x:26, y:70, w:.19, aspect:1.95, desc:'쿨쿨 자는 고양이'},
-  {id:'plant',  name:'몬스테라 화분', icon:'🪴', price:0,   x:93, y:92, w:.17, aspect:1.35, desc:'초록을 더하는 화분'}
+  {id:'plant',  name:'몬스테라 화분', icon:'🪴', price:0,   x:93, y:92, w:.17, aspect:1.35, desc:'초록을 더하는 화분'},
+  /* 테마 컬렉션 — 그 테마의 방에서만 보인다 (산 것은 다른 테마로 바꿔도 보관) */
+  {id:'lantern',  name:'돌 석등',     icon:'🏮', price:110, th:'temple',  x:58, y:66, w:.13, aspect:1.85, desc:'정원을 밝히는 석등'},
+  {id:'pond',     name:'연꽃 연못',   icon:'🪷', price:130, th:'temple',  x:17, y:90, w:.30, aspect:.50,  desc:'잉어가 사는 작은 연못'},
+  {id:'candle',   name:'마법 촛대',   icon:'🕯️', price:90,  th:'library', x:57, y:66, w:.13, aspect:1.85, desc:'꺼지지 않는 세 갈래 촛불'},
+  {id:'hourglass',name:'모래시계',    icon:'⏳', price:120, th:'library', x:14, y:90, w:.13, aspect:1.45, desc:'공부 시간을 재는 모래시계'},
+  {id:'telescope',name:'천체 망원경', icon:'🔭', price:140, th:'terrace', x:57, y:68, w:.22, aspect:1.15, desc:'별자리를 찾는 망원경'},
+  {id:'moonlamp', name:'달 조명',     icon:'🌙', price:100, th:'terrace', x:14, y:90, w:.15, aspect:1.50, desc:'은은한 초승달 스탠드'}
 ];
 const THEMES = {
   temple:  {id:'temple',  name:'신전 정원',   icon:'🏛️', kicker:'TEMPLE GARDEN'},
@@ -1462,7 +1504,7 @@ const FRIENDS = [
 ];
 const STICKERS = ['❤️','🌸','✨','🍀','⭐','🎁'];
 const LINES = {
-  idle:['오늘도 같이 공부하자! 🍀','쓰다듬어 줘~ 💕','과자 냄새 나!! 🍪','이 방… 점점 좋아지는데? ✨','틀린 문제는 다시 보면 돼! 📘','나랑 배틀도 나가 볼래? ⚔️','디펜스에서도 내가 도와줄게! 🏹'],
+  idle:['오늘도 같이 공부하자! 🍀','쓰다듬어 줘~ 💕','과자 냄새 나!! 🍪','이 방… 점점 좋아지는데? ✨','틀린 문제는 다시 보면 돼! 📘','배틀에선 치명 확률을 살짝 올려 줄게! ⚔️','디펜스에선 공속을 살짝 올려 줄게! 🏹'],
   feed:['냠냠! 힘이 솟아! 🍖','이 과자 최고야… 🍪','한 입만 더! 😋','냠냠 — 경험치 +34!'],
   pet:['기분 좋아~ 💕','히히, 간지러워! 🥰','조금만 더 쓰다듬어 줘…','호감도가 올라갔어! 💗'],
   egg:['톡… 톡… (알이 흔들린다)','안에서 무언가 꿈틀!','곧 만날 수 있을 것 같아… ✨'],
@@ -1541,9 +1583,13 @@ function defaultState(){
     theme:'temple',
     coins:1240, cookies:5,
     pets,
-    own:{shelf:true, globe:true, tower:false, dessert:false, cat:false, plant:true},
-    on:{shelf:true, globe:true, tower:false, dessert:false, cat:false, plant:true},
-    closet:{ribbon:true, glasses:true, crown:false, cape:false},
+    own:{shelf:true, globe:true, tower:false, dessert:false, cat:false, plant:true,
+         lantern:false, pond:false, candle:false, hourglass:false, telescope:false, moonlamp:false},
+    on:{shelf:true, globe:true, tower:false, dessert:false, cat:false, plant:true,
+        lantern:false, pond:false, candle:false, hourglass:false, telescope:false, moonlamp:false},
+    closet:{ribbon:true, glasses:true, crown:false, cape:false,
+            lotus:false, bell:false, gradcap:false, quill:false, starpin:false, wings:false},
+    petOwn:{}, /* 해금한 펫 — 사신수는 항상 보유로 친다 */
     sent:{},   /* friendId: [stickers I left] */
     inbox:['💖','🌼'],  /* stickers friends left on my board */
     decoSeen:false
@@ -1569,6 +1615,15 @@ function load(){
     S.closet = Object.assign(defaultState().closet, d.closet || {});
     S.sent = d.sent || {};
     if(LEGACY_PET[S.active]) S.active = LEGACY_PET[S.active];
+    /* 펫 해금 — 필드가 없는 예전 저장은 이미 키우던 펫(경험치·호감도·코디·파트너)을 그대로 보유로 인정 */
+    if(d.petOwn && typeof d.petOwn === 'object') S.petOwn = Object.assign({}, d.petOwn);
+    else {
+      S.petOwn = {};
+      PET_ORDER.forEach(id => {
+        const q = S.pets[id] || {};
+        if((q.xp || 0) > 0 || (q.acc && q.acc.length) || (typeof q.love === 'number' && q.love !== 40)) S.petOwn[id] = true;
+      });
+    }
     if(!PETS[S.active]) S.active = 'dragon';
     if(!THEMES[S.theme]) S.theme = 'temple';
   } else {
@@ -1578,6 +1633,7 @@ function load(){
     Object.keys(S.closet).forEach(k => { S.closet[k] = false; });
     S.sent = {}; S.inbox = [];
     S.active = 'dragon';
+    S.petOwn = {};
   }
   /* 코인은 학생 지갑이 유일한 기준 — 판·디펜스·상점과 같은 잔고 */
   const sh = gnsRead();
@@ -1590,7 +1646,10 @@ function load(){
     S.pets[S.active] = S.pets[S.active] || { xp: 0, love: 40, acc: [] };
     S.pets[S.active].xp = Math.max(S.pets[S.active].xp || 0, NEED_XP[lv - 1]);
   }
+  if(!S.petOwn || typeof S.petOwn !== 'object') S.petOwn = {};
+  if(PETS[S.active]) S.petOwn[S.active] = true;      /* 지금 파트너는 언제나 보유 */
 }
+const petOwned = id => !!PETS[id] && (PETS[id].grp === 'sa' || !!(S.petOwn && S.petOwn[id]));
 function save(){
   roomWrite(S);
   pushShared();
@@ -1641,7 +1700,9 @@ function __petArtFail(img){
   }catch(e){}
 }
 window.__petArtFail = __petArtFail;
-const ACC_MAP = {crown:['👑','a-crown'], ribbon:['🎀','a-ribbon'], glasses:['👓','a-glasses'], cape:['🧣','a-cape']};
+const ACC_MAP = {crown:['👑','a-crown'], ribbon:['🎀','a-ribbon'], glasses:['👓','a-glasses'], cape:['🧣','a-cape'],
+  lotus:['🪷','a-crown'], gradcap:['🎓','a-crown'], starpin:['⭐','a-crown'],
+  bell:['🔔','a-ribbon'], quill:['🪶','a-ribbon'], wings:['🦋','a-cape']};
 function petAccHTML(acc){
   const on = (acc || []).filter(a => ACC_MAP[a]);
   if(!on.length) return '';
@@ -1799,6 +1860,94 @@ function furnSVG(id){
       <path d="M50 74 L22 70 M50 66 L30 66"/>
     </g>
     <circle cx="26" cy="18" r="2.6" fill="#FF9FB4"/><circle cx="80" cy="16" r="2.2" fill="#FFD36A"/>
+  </svg>`;
+  /* ── 테마 컬렉션 가구 (같은 외곽선·그라데이션 방식) ── */
+  if(id === 'lantern') return `<svg viewBox="0 0 80 148" aria-hidden="true">
+    <defs><linearGradient id="n3st" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#E9E4DA"/><stop offset=".55" stop-color="#B9B1A3"/><stop offset="1" stop-color="#7E766B"/></linearGradient>
+    <radialGradient id="n3gl" cx="50%" cy="50%" r="60%"><stop offset="0" stop-color="#FFF8D6"/><stop offset=".6" stop-color="#FFC95E"/><stop offset="1" stop-color="#E88A2A"/></radialGradient></defs>
+    <ellipse cx="40" cy="143" rx="26" ry="5" fill="rgba(60,30,40,.25)"/>
+    <g stroke="${OL2}" stroke-width="1.6" stroke-linejoin="round">
+      <path d="M16 140 L20 128 L60 128 L64 140 Z" fill="url(#n3st)"/>
+      <rect x="32" y="84" width="16" height="44" rx="2" fill="url(#n3st)"/>
+      <path d="M20 84 L24 76 L56 76 L60 84 Z" fill="url(#n3st)"/>
+      <rect x="24" y="48" width="32" height="28" rx="2" fill="#6E665C"/>
+      <rect x="29" y="53" width="22" height="18" rx="2" fill="url(#n3gl)"/>
+      <path d="M10 48 Q40 30 70 48 Q40 42 10 48 Z" fill="url(#n3st)"/>
+      <path d="M33 34 Q40 22 47 34 Z" fill="url(#n3st)"/>
+      <circle cx="40" cy="22" r="4" fill="url(#n3st)"/>
+    </g>
+    <circle cx="40" cy="62" r="16" fill="#FFD36A" opacity=".18"/>
+    <path d="M36 66 q4 -9 8 0" fill="#FFF6D2" opacity=".9"/>
+    <g fill="#8FBF7A" opacity=".75"><circle cx="22" cy="134" r="3"/><circle cx="58" cy="135" r="2.4"/></g>
+  </svg>`;
+  if(id === 'pond') return `<svg viewBox="0 0 140 70" aria-hidden="true">
+    <defs><radialGradient id="n3wt" cx="45%" cy="40%" r="70%"><stop offset="0" stop-color="#BFF3FF"/><stop offset=".6" stop-color="#5FC3DF"/><stop offset="1" stop-color="#2D7FA6"/></radialGradient></defs>
+    <ellipse cx="70" cy="44" rx="66" ry="22" fill="#9C9384" stroke="${OL2}" stroke-width="1.8"/>
+    <g fill="#C9C1B2" stroke="${OL2}" stroke-width="1"><ellipse cx="14" cy="40" rx="9" ry="6"/><ellipse cx="34" cy="26" rx="10" ry="6"/><ellipse cx="70" cy="22" rx="11" ry="5.5"/><ellipse cx="106" cy="26" rx="10" ry="6"/><ellipse cx="126" cy="40" rx="9" ry="6"/><ellipse cx="104" cy="60" rx="11" ry="6"/><ellipse cx="38" cy="60" rx="11" ry="6"/></g>
+    <ellipse cx="70" cy="43" rx="54" ry="15" fill="url(#n3wt)" stroke="${OL2}" stroke-width="1.4"/>
+    <g fill="#5FBF7A" stroke="${OL2}" stroke-width=".9"><path d="M40 44 a9 5 0 1 0 1 -1 l-6 1 Z"/><path d="M96 40 a8 4.5 0 1 0 1 -1 l-5 1 Z"/></g>
+    <g stroke="${OL2}" stroke-width=".9"><path d="M64 42 q6 -16 12 0 Z" fill="#FFB3C7"/><path d="M58 43 q6 -10 10 -1 Z" fill="#FFD1DC"/><path d="M72 42 q6 -9 10 1 Z" fill="#FFD1DC"/></g>
+    <path d="M84 50 q6 -4 10 0 q-4 4 -10 0 Z M94 50 l4 -3 v6 Z" fill="#FF8A4C" stroke="${OL2}" stroke-width=".8"/>
+    <g fill="none" stroke="#EAFDFF" stroke-width="1" opacity=".6"><ellipse cx="50" cy="48" rx="7" ry="2"/><ellipse cx="88" cy="38" rx="5" ry="1.4"/></g>
+  </svg>`;
+  if(id === 'candle') return `<svg viewBox="0 0 80 148" aria-hidden="true">
+    <defs><linearGradient id="n3gd" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="#FFF6CC"/><stop offset=".5" stop-color="#F3C969"/><stop offset="1" stop-color="#B8862B"/></linearGradient>
+    <radialGradient id="n3fl" cx="50%" cy="60%" r="60%"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".45" stop-color="#FFE27A"/><stop offset="1" stop-color="#FF8A3C"/></radialGradient></defs>
+    <ellipse cx="40" cy="143" rx="22" ry="4.6" fill="rgba(60,30,40,.25)"/>
+    <g stroke="${OL2}" stroke-width="1.5" stroke-linejoin="round">
+      <ellipse cx="40" cy="138" rx="18" ry="5" fill="url(#n3gd)"/>
+      <rect x="37" y="70" width="6" height="66" rx="2.5" fill="url(#n3gd)"/>
+      <path d="M14 78 Q14 92 40 92 Q66 92 66 78" fill="none" stroke="url(#n3gd)" stroke-width="5"/>
+      <path d="M14 78 Q14 92 40 92 Q66 92 66 78" fill="none"/>
+      <ellipse cx="14" cy="74" rx="7" ry="3" fill="url(#n3gd)"/><ellipse cx="66" cy="74" rx="7" ry="3" fill="url(#n3gd)"/><ellipse cx="40" cy="66" rx="7" ry="3" fill="url(#n3gd)"/>
+      <rect x="10" y="50" width="8" height="24" rx="2" fill="#FFF6EA"/><rect x="62" y="50" width="8" height="24" rx="2" fill="#FFF6EA"/><rect x="36" y="38" width="8" height="28" rx="2" fill="#FFF6EA"/>
+    </g>
+    <g><path d="M14 48 q-5 -8 0 -16 q5 8 0 16 Z" fill="url(#n3fl)"/><path d="M66 48 q-5 -8 0 -16 q5 8 0 16 Z" fill="url(#n3fl)"/><path d="M40 36 q-6 -9 0 -18 q6 9 0 18 Z" fill="url(#n3fl)"/></g>
+    <g fill="#B9A6FF" opacity=".85"><circle cx="26" cy="28" r="1.8"/><circle cx="56" cy="22" r="1.5"/><circle cx="50" cy="40" r="1.2"/></g>
+  </svg>`;
+  if(id === 'hourglass') return `<svg viewBox="0 0 80 116" aria-hidden="true">
+    <defs><linearGradient id="n3wd" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#E0B27A"/><stop offset="1" stop-color="#8A5A33"/></linearGradient></defs>
+    <ellipse cx="40" cy="111" rx="26" ry="4.6" fill="rgba(60,30,40,.25)"/>
+    <g stroke="${OL2}" stroke-width="1.6" stroke-linejoin="round">
+      <rect x="12" y="98" width="56" height="9" rx="3" fill="url(#n3wd)"/>
+      <rect x="12" y="8" width="56" height="9" rx="3" fill="url(#n3wd)"/>
+      <rect x="15" y="17" width="5" height="81" fill="url(#n3wd)"/><rect x="60" y="17" width="5" height="81" fill="url(#n3wd)"/>
+      <path d="M24 18 H56 Q56 44 42 57 Q56 70 56 97 H24 Q24 70 38 57 Q24 44 24 18 Z" fill="rgba(220,245,255,.55)"/>
+    </g>
+    <path d="M28 26 H52 Q50 44 40 52 Q30 44 28 26 Z" fill="#F3C969" opacity=".9"/>
+    <path d="M40 57 V86" stroke="#F3C969" stroke-width="1.4"/>
+    <path d="M27 96 Q40 76 53 96 Z" fill="#F3C969" stroke="#B8862B" stroke-width=".8"/>
+    <path d="M30 22 q2 12 6 20" fill="none" stroke="#fff" stroke-width="1.6" opacity=".7"/>
+  </svg>`;
+  if(id === 'telescope') return `<svg viewBox="0 0 120 138" aria-hidden="true">
+    <defs><linearGradient id="n3tb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B9C6FF"/><stop offset=".5" stop-color="#6F7FD8"/><stop offset="1" stop-color="#3A4598"/></linearGradient>
+    <linearGradient id="n3tg" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="#FFF6CC"/><stop offset="1" stop-color="#D8A63E"/></linearGradient></defs>
+    <ellipse cx="58" cy="133" rx="34" ry="5" fill="rgba(30,30,60,.3)"/>
+    <g stroke="${OL2}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M58 74 L30 130 M58 74 L86 130 M58 74 L58 132" fill="none" stroke="#6B4A2A" stroke-width="4"/>
+      <path d="M58 74 L30 130 M58 74 L86 130 M58 74 L58 132" fill="none" stroke="${OL2}" stroke-width="1" opacity=".6"/>
+      <circle cx="58" cy="72" r="6" fill="url(#n3tg)"/>
+      <g transform="rotate(-32 58 66)">
+        <rect x="22" y="56" width="74" height="18" rx="5" fill="url(#n3tb)"/>
+        <rect x="92" y="53" width="12" height="24" rx="3" fill="url(#n3tg)"/>
+        <rect x="12" y="60" width="12" height="10" rx="2" fill="url(#n3tg)"/>
+        <rect x="46" y="54" width="5" height="22" fill="url(#n3tg)"/>
+      </g>
+    </g>
+    <g fill="#FFF3B0"><path d="M104 14 l2 5 l5 1 l-4 3 l1 5 l-4 -3 l-4 3 l1 -5 l-4 -3 l5 -1 Z"/><circle cx="88" cy="8" r="1.8"/><circle cx="114" cy="34" r="1.4"/></g>
+  </svg>`;
+  if(id === 'moonlamp') return `<svg viewBox="0 0 90 136" aria-hidden="true">
+    <defs><radialGradient id="n3mn" cx="40%" cy="40%" r="70%"><stop offset="0" stop-color="#FFFBE6"/><stop offset=".6" stop-color="#FFE08A"/><stop offset="1" stop-color="#E7B84F"/></radialGradient>
+    <linearGradient id="n3bs" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="#E7E2FF"/><stop offset="1" stop-color="#8F86C8"/></linearGradient></defs>
+    <ellipse cx="45" cy="131" rx="26" ry="5" fill="rgba(30,30,60,.3)"/>
+    <circle cx="44" cy="50" r="40" fill="#FFE08A" opacity=".16"/>
+    <g stroke="${OL2}" stroke-width="1.6" stroke-linejoin="round">
+      <ellipse cx="45" cy="126" rx="22" ry="6" fill="url(#n3bs)"/>
+      <rect x="42" y="84" width="6" height="42" rx="2.5" fill="url(#n3bs)"/>
+      <path d="M58 14 A36 36 0 1 0 58 86 A28 28 0 1 1 58 14 Z" fill="url(#n3mn)"/>
+    </g>
+    <g fill="#FFFBE6"><circle cx="66" cy="34" r="2"/><circle cx="72" cy="56" r="1.5"/><path d="M70 18 l1.4 3 l3 .4 l-2.2 2 l.6 3 l-2.8 -1.6 l-2.8 1.6 l.6 -3 l-2.2 -2 l3 -.4 Z"/></g>
+    <path d="M26 40 q2 -12 12 -18" fill="none" stroke="#fff" stroke-width="2" opacity=".6"/>
   </svg>`;
   return '';
 }
@@ -2144,8 +2293,9 @@ function renderFurniture(){
   const host = $('#furniture');
   const W = $('#room').clientWidth || 390;
   const H = $('#room').clientHeight || 600;
-  const maxH = {shelf:.36, globe:.17, tower:.27, dessert:.19, cat:.32, plant:.23};
-  host.innerHTML = ITEMS.map(it => {
+  const maxH = {shelf:.36, globe:.17, tower:.27, dessert:.19, cat:.32, plant:.23,
+                lantern:.22, pond:.09, candle:.21, hourglass:.15, telescope:.22, moonlamp:.18};
+  host.innerHTML = ITEMS.filter(it => !it.th || it.th === S.theme).map(it => {
     const owned = !!S.own[it.id], on = !!S.on[it.id] && owned;
     const h = Math.min(W*it.w*it.aspect, H*(maxH[it.id] || .25));
     const w = Math.round(clamp(h/it.aspect, 40, 240));
@@ -2242,6 +2392,12 @@ function renderHUD(){
   $('#feedSub').textContent = S.cookies > 0 ? `🍪 ${S.cookies} · +34 XP` : '🍪 0 · 🪙60 충전';
   $('#btnCookie').classList.toggle('empty', S.cookies <= 0);
   renderXpLine();
+  const pl = $('#petSub');
+  if(pl){
+    const left = Math.max(0, PET_XP_DAILY - petCountToday());
+    pl.className = 'pet-left' + (left ? '' : ' done');
+    pl.textContent = left ? `+${PET_XP} XP · 오늘 ${left}번` : 'XP는 내일 · 💗+3';
+  }
   $('#decoSub').textContent = `가구 ${ITEMS.filter(i=>S.on[i.id]&&S.own[i.id]).length} · 코디 ${pet().acc.length}`;
   $('#friendBadge').textContent = FRIENDS.length;
   /* 과자 한 번이면 진화하는 순간에는 ✨진화 버튼이 반짝인다 */
@@ -2294,7 +2450,11 @@ function renderRail(){
   const rail = $('#petRail');
   const byGrp = PET_GROUPS.map(g => {
     const items = petsOf(g.id).map(id => {
-      const P = PETS[id], st = stageOf(S.pets[id].xp), on = id === S.active;
+      const P = PETS[id], st = stageOf(S.pets[id].xp), on = id === S.active, own = petOwned(id), arm = petArm === id;
+      if(!own) return `<button type="button" class="rail-btn locked ${arm?'arm':''}" data-pet="${id}" aria-label="${P.name} — ${petPrice(id)}코인으로 해금${arm?' (한 번 더 누르면 확정)':''}">
+        <span class="rail-art">${petArt(id, st.lv, [], 'face')}</span>
+        <span class="rail-lock">${arm ? '✓확정' : '🔒' + petPrice(id)}</span>
+      </button>`;
       return `<button type="button" class="rail-btn ${on?'on':''}" data-pet="${id}" aria-label="${P.name} Lv.${st.lv} 선택" aria-pressed="${on}">
         <span class="rail-art">${petArt(id, st.lv, [], 'face')}</span>
         <span class="rt">${st.lv}</span>
@@ -2314,10 +2474,10 @@ function renderPassive(){
   const b = petBuff();
   $('#passiveBadge').innerHTML = `
     <span class="pass-ic">${b.kind.icon}</span>
-    <span class="pass-chip">⚔️ 치명 <b>+${pctTx(b.crit)}</b></span>
-    <span class="pass-chip">공격 <b>+${pctTx(b.atk)}</b></span>
-    <span class="pass-chip">🏹 공속 <b>+${pctTx(b.aspd)}</b></span>
-    <span class="pass-chip">💥 딜 <b>+${pctTx(b.dmg)}</b></span>
+    <span class="pass-chip" title="배틀 — 치명타 확률에 더해지는 값">⚔️ 치명 <b>+${pctpTx(b.crit)}</b></span>
+    <span class="pass-chip" title="배틀 — 공격력 배율에 더해지는 값 (진형·시너지 보너스와 합산)">공격 <b>+${pctpTx(b.atk)}</b></span>
+    <span class="pass-chip" title="디펜스 — 공격 속도">🏹 공속 <b>+${pctTx(b.aspd)}</b></span>
+    <span class="pass-chip" title="디펜스 — 위인 피해량">💥 피해 <b>+${pctTx(b.dmg)}</b></span>
     <span class="pass-note">배틀·디펜스 적용 중</span>`;
 }
 
@@ -2492,13 +2652,16 @@ function doPet(){
     say('오늘은 충분히 쓰다듬었어요 💕 내일 또 만나요!', 2400);
     if(petCapNoted !== today){
       petCapNoted = today;
-      toast(`💗 오늘은 충분히 쓰다듬었어요 — 쓰다듬기 경험치는 하루 ${PET_XP_DAILY}번까지예요`);
+      toast(`💗 오늘은 충분히 쓰다듬었어요 — 경험치는 내일 다시 받을 수 있어요 (호감도는 계속 올라요)`);
       playLog('pet', {cap:1});          /* 상한에 닿은 뒤의 연타는 기록하지 않는다 (하루 1줄만) */
     }
     save(); renderHUD();
     return;
   }
   S.petDay = {d:today, n:done + 1};
+  const left = PET_XP_DAILY - (done + 1);
+  if(left === 0) setTimeout(() => toast(`💗 오늘 쓰다듬기 경험치를 다 받았어요 — 내일 다시 +${PET_XP} XP를 받을 수 있어요`), 500);
+  else if(left <= 3) setTimeout(() => toast(`💕 쓰다듬기 경험치, 오늘 ${left}번 남았어요`), 500);
   fxGain(pet().love > loveBefore ? '💗 +' + (pet().love - loveBefore) : '+' + PET_XP + ' XP', pet().love > loveBefore ? 'love' : '');
   say(pick(LINES.pet), 2100);
   playLog('pet');
@@ -2515,8 +2678,33 @@ function buyCookies(){
   fxCoin(-COOKIE_COST);
   if($('#sheet').classList.contains('on') && decoTab === 'menu') renderSheet();
 }
+/* 잠긴 펫 해금 — 한 번 누르면 가격 안내, 4초 안에 한 번 더 누르면 확정 */
+let petArm = null, petArmT = 0;
+function disarmPet(){ if(!petArm) return; petArm = null; clearTimeout(petArmT); renderRail(); if($('#sheet').classList.contains('on') && decoTab === 'dog') renderSheet(); }
+function unlockPet(id){
+  if(petOwned(id)) return true;
+  const P = PETS[id], price = petPrice(id);
+  const el = document.querySelector(`.rail-btn[data-pet="${id}"]`);
+  if(S.coins < price){ disarmPet(); noCoin(price, P.name + ' 해금에', el); return false; }
+  if(petArm !== id){
+    petArm = id; clearTimeout(petArmT);
+    petArmT = setTimeout(disarmPet, 4000);
+    toast(`🔓 ${P.icon} ${P.name} 해금 ${fmt(price)}코인 — 한 번 더 누르면 확정돼요 (남는 코인 ${fmt(S.coins - price)})`);
+    renderRail();
+    if($('#sheet').classList.contains('on') && decoTab === 'dog') renderSheet();
+    return false;
+  }
+  petArm = null; clearTimeout(petArmT);
+  S.coins -= price; S.petOwn[id] = true;
+  playLog('buy', {k:'pet', pay:price});
+  save();
+  fxCoin(-price); fxSparks(10); buzz(15);
+  setTimeout(() => toast(`🎉 ${P.icon} ${P.name} 해금! 이제 파트너로 키울 수 있어요`), 60);
+  return true;
+}
 function switchPet(id){
   if(!PETS[id] || id === S.active || Evolving) return;
+  if(!petOwned(id) && !unlockPet(id)) return;
   S.active = id;
   R.x = 50; R.y = 76; R.tx = 50; R.ty = 76; R.pause = .6;
   save();
@@ -2529,7 +2717,7 @@ function switchPet(id){
 function setTheme(id){
   if(!THEMES[id]) return;
   S.theme = id; save();
-  renderRoom(); renderHUD();
+  renderRoom(); renderFurniture(); renderHUD();
   if(decoTab === 'theme') renderSheet();
   toast(`${THEMES[id].icon} ${THEMES[id].name} 테마로 바꿨어요`);
 }
@@ -2540,7 +2728,8 @@ function itemAction(id){
     if(S.coins < it.price){ noCoin(it.price, it.name, document.querySelector(`.dcard[data-item="${id}"]`)); return; }
     S.coins -= it.price; S.own[id] = true; S.on[id] = true; paid = it.price;
     playLog('buy', {k:'item', pay:it.price});
-    toast(it.price ? `${it.icon} ${it.name} 해금! 방에 배치했어요` : `${it.icon} ${it.name}을(를) 받았어요! 방에 배치했어요`);
+    toast((it.price ? `${it.icon} ${it.name} 해금! 방에 배치했어요` : `${it.icon} ${it.name}을(를) 받았어요! 방에 배치했어요`)
+      + (it.th && it.th !== S.theme ? ` — ${THEMES[it.th].icon} ${THEMES[it.th].name} 테마에서 보여요` : ''));
     fxSparks(10); buzz(15);
   }else{
     S.on[id] = !S.on[id];
@@ -2563,7 +2752,15 @@ function accAction(id){
     fxSparks(10); buzz(15);
   }
   const acc = pet().acc, i = acc.indexOf(id);
-  if(i >= 0) acc.splice(i,1); else acc.push(id);
+  if(i >= 0) acc.splice(i,1);
+  else {
+    /* 같은 자리(머리·얼굴·목·등)의 코디는 하나만 — 원래 것은 보관함으로 */
+    for(let k = acc.length - 1; k >= 0; k--){
+      const o = COSTUMES.find(x => x.id === acc[k]);
+      if(o && o.slot === c.slot) acc.splice(k, 1);
+    }
+    acc.push(id);
+  }
   save(); renderAll();
   if($('#sheet').classList.contains('on')) renderSheet();
   flashCls(document.querySelector(`.dcard[data-acc="${id}"]`), 'just', 950);
@@ -2611,7 +2808,9 @@ function dogDetailHTML(id){
     <div class="dd-note">${P.tagline} · XP ${fmt(xp)}${nx ? ' / 다음 <b>'+nx.name+'</b> '+fmt(nx.need) : ' · 최종 단계 달성'}</div>
     <div class="dog-ladder">${steps}</div>
     <div class="dog-actions">
-      <button type="button" class="dog-act ${S.active===id?'on':''}" data-partner="${id}">${S.active===id?'✔ 파트너로 활동 중':'이 펫을 파트너로'}</button>
+      ${petOwned(id)
+        ? `<button type="button" class="dog-act ${S.active===id?'on':''}" data-partner="${id}">${S.active===id?'✔ 파트너로 활동 중':'이 펫을 파트너로'}</button>`
+        : `<button type="button" class="dog-act buy ${petArm===id?'arm':''}" data-partner="${id}">${petArm===id ? '✅ 한 번 더 누르면 '+fmt(petPrice(id))+'코인 해금' : '🔒 🪙 '+fmt(petPrice(id))+' 해금하고 파트너로'}</button>`}
       <button type="button" class="dog-act ghost" data-dog-close="1">접기</button>
     </div>
   </div>`;
@@ -2627,15 +2826,16 @@ function dogamHTML(){
   const groups = PET_GROUPS.map(g => `
     <div class="dog-sub"><b>${g.name}</b><span>${g.note}</span></div>
     <div class="dog-grid">${petsOf(g.id).map(id => {
-      const P = PETS[id], st = stageOf(S.pets[id].xp), on = id === S.active;
-      return `<button type="button" class="dog-card ${on?'on':''} ${sel===id?'sel':''}" data-dog="${id}" aria-pressed="${on}">
+      const P = PETS[id], st = stageOf(S.pets[id].xp), on = id === S.active, own = petOwned(id);
+      return `<button type="button" class="dog-card ${on?'on':''} ${sel===id?'sel':''} ${own?'':'locked'}" data-dog="${id}" aria-pressed="${on}">
         <span class="dog-face">${petArt(id, st.lv, [], 'face')}</span>
-        <b>${P.name}</b><small>Lv.${st.lv} ${st.short}</small>
+        <b>${P.name}</b>${own ? `<small>Lv.${st.lv} ${st.short}</small>` : `<span class="dog-lock">🔒 ${fmt(petPrice(id))}</span>`}
         <em>${P.grp==='sa' ? '사신수' : (P.z || grpTag(P.grp))}</em>
       </button>`;
     }).join('')}</div>`).join('');
-  return `<p class="sheet-note">사신수 4종 · 12간지 12종 · 큐티 펫 6종 — 모두 <b>9단계</b>까지 진화해요. 카드를 누르면 단계 도감이 펼쳐집니다.<br>
-      부화 <b>${hatched}/${PET_ORDER.length}</b> · 태초 <b>${maxed}/${PET_ORDER.length}</b></p>
+  const owned = PET_ORDER.filter(petOwned).length;
+  return `<p class="sheet-note">사신수 4종은 무료, <b>12간지 ${PET_PRICE.zz}코인</b> · <b>큐티 펫 ${PET_PRICE.ct}코인</b>으로 해금해요. 모두 <b>9단계</b>까지 진화하고, 카드를 누르면 단계 도감이 펼쳐집니다.<br>
+      해금 <b>${owned}/${PET_ORDER.length}</b> · 부화 <b>${hatched}/${PET_ORDER.length}</b> · 태초 <b>${maxed}/${PET_ORDER.length}</b> · 내 코인 <b>🪙 ${fmt(S.coins)}</b></p>
     ${groups}
     ${sel ? dogDetailHTML(sel) : ''}`;
 }
@@ -2650,18 +2850,23 @@ function renderSheet(){
   $('#sheetKicker').textContent = t[2];
   const body = $('#sheetBody');
   if(decoTab === 'items'){
-    body.innerHTML = `<p class="sheet-note">가구를 <b>켜고 끄면 방에 바로 배치</b>돼요. 자물쇠가 걸린 가구는 코인으로 해금! · 내 코인 <b>🪙 ${fmt(S.coins)}</b></p>
-      <div class="grid-cards">${ITEMS.map(it => {
+    const card = it => {
         const owned = !!S.own[it.id], on = owned && !!S.on[it.id];
         const free = !owned && !it.price, short = !owned && it.price > S.coins;
         return `<button type="button" class="dcard ${on?'on':''} ${owned?'':'locked'} ${free?'free':''} ${short?'short':''}" data-item="${it.id}" aria-pressed="${on}">
           <span class="${owned?'chest':'lockp'}">${owned?'보유':(free?'무료':'🪙 '+it.price)}</span>
+          ${it.th ? `<span class="dth ${it.th === S.theme ? 'here' : ''}">${THEMES[it.th].icon}</span>` : ''}
           <div class="dart">${furnSVG(it.id)}</div>
           <div class="dnm">${it.icon} ${it.name}</div>
           <div class="dd">${it.desc}</div>
           <div class="dstate">${owned ? (on?'✔ 배치 중 · 끄기':'배치하기') : (free ? '🎁 무료로 받기' : (short ? '🪙 '+fmt(it.price - S.coins)+' 모자라요' : '🪙 '+it.price+' 해금'))}</div>
         </button>`;
-      }).join('')}</div>`;
+    };
+    body.innerHTML = `<p class="sheet-note">가구를 <b>켜고 끄면 방에 바로 배치</b>돼요. 자물쇠가 걸린 가구는 코인으로 해금! 테마 가구는 <b>그 테마의 방</b>에서만 보여요. · 내 코인 <b>🪙 ${fmt(S.coins)}</b></p>
+      <div class="sheet-sub">🏠 기본 가구 <small>어느 테마에서나</small></div>
+      <div class="grid-cards">${ITEMS.filter(it => !it.th).map(card).join('')}</div>
+      ${THEME_ORDER.map(th => `<div class="sheet-sub">${THEMES[th].icon} ${THEMES[th].name} 가구 <small>${S.theme === th ? '지금 방' : '이 테마에서만 보여요'}</small></div>
+      <div class="grid-cards">${ITEMS.filter(it => it.th === th).map(card).join('')}</div>`).join('')}`;
   } else if(decoTab === 'acc'){
     const lv = lvOf();
     body.innerHTML = `<p class="sheet-note"><b>${PETS[S.active].icon} ${PETS[S.active].name}</b>에게 코디를 달아 주세요. 한 번 해금하면 보관함에 남고, 펫 머리 위·옆에 장식으로 떠다녀요.${lv === 1 ? '<br>🥚 지금은 <b>알</b>이라 코디가 보이지 않아요 — 과자를 줘서 깨어나면 바로 보여요.' : ''}</p>
@@ -2671,6 +2876,7 @@ function renderSheet(){
         const free = !owned && !c.price, short = !owned && c.price > S.coins;
         return `<button type="button" class="dcard ${eq?'on':''} ${owned?'':'locked'} ${free?'free':''} ${short?'short':''}" data-acc="${c.id}" aria-pressed="${eq}">
           <span class="${owned?'chest':'lockp'}">${owned?(eq?'착용':'보관'):(free?'무료':'🪙 '+c.price)}</span>
+          <span class="dth">${({head:'머리',face:'얼굴',neck:'목',back:'등'})[c.slot] || ''}${c.th ? ' '+THEMES[c.th].icon : ''}</span>
           <div class="dart">${art}</div>
           <div class="dnm">${c.icon} ${c.name}</div>
           <div class="dd">${c.desc}</div>
@@ -2691,15 +2897,15 @@ function renderSheet(){
   } else {
     const st = stageOf(pet().xp), p = progressOf(pet().xp), nx = p.nx;
     body.innerHTML = `
-      <div class="sheet-note">파트너 펫과 아지트는 <b>배틀·디펜스와 패시브로 연결</b>돼 있어요. 펫을 키울수록 두 게임에서 강해집니다.</div>
+      <div class="sheet-note">${buffNoteHTML()}</div>
       <div class="menu-list">
         <div class="menu-item" style="cursor:default"><i>${PETS[S.active].icon}</i><span>${PETS[S.active].name} · Lv.${st.lv} ${st.name}<small>${nx?`다음 ${nx.name}까지 XP ${fmt(nx.need-pet().xp)}`:'최고 단계 · 각성 완료'} · 호감도 ${pet().love}/100</small></span><em>${st.en}</em></div>
         <div style="height:7px;border-radius:99px;background:rgba(0,0,0,.35);overflow:hidden;margin:2px 2px 7px;border:1px solid rgba(255,225,170,.2)"><i style="display:block;height:100%;width:${(p.pct*100).toFixed(1)}%;background:linear-gradient(90deg,#FFE3A0,#F0A02E);box-shadow:0 0 8px rgba(255,200,90,.7)"></i></div>
         <button type="button" class="menu-item" data-act="cookie"><i>🍪</i><span>과자 5개 충전<small>먹이면 경험치 +34, 호감도 +5</small></span><em>🪙 60</em></button>
-        <button type="button" class="menu-item" data-act="deco"><i>🎀</i><span>코디 · 가구 꾸미기<small>배치 ${ITEMS.filter(i=>S.on[i.id]&&S.own[i.id]).length}/6 · 코디 ${pet().acc.length}/4</small></span><em>열기</em></button>
-        <button type="button" class="menu-item" data-act="dog"><i>📖</i><span>진화 도감<small>사신수 4 · 12간지 12 · 큐티 펫 6 = 22종 × 9단계</small></span><em>열기</em></button>
+        <button type="button" class="menu-item" data-act="deco"><i>🎀</i><span>코디 · 가구 꾸미기<small>가구 보유 ${ITEMS.filter(i=>S.own[i.id]).length}/${ITEMS.length} · 코디 보유 ${COSTUMES.filter(c=>S.closet[c.id]).length}/${COSTUMES.length}</small></span><em>열기</em></button>
+        <button type="button" class="menu-item" data-act="dog"><i>📖</i><span>진화 도감<small>해금 ${PET_ORDER.filter(petOwned).length}/${PET_ORDER.length} · 12간지 🪙${PET_PRICE.zz} · 큐티 🪙${PET_PRICE.ct}</small></span><em>열기</em></button>
         <button type="button" class="menu-item" data-act="friends"><i>💌</i><span>친구 방 방명록<small>친구 ${FRIENDS.length}명 · 내가 남긴 스티커 ${Object.values(S.sent).reduce((a,b)=>a+b.length,0)}개</small></span><em>열기</em></button>
-        <button type="button" class="menu-item" data-act="reset"><i>↺</i><span>${isDirector() ? '시범판 초기화<small>원장 모드 — 코인·펫·방 상태를 시범 기본값으로</small>' : '펫·방 초기화<small>펫·방 상태를 처음으로 · 코인은 그대로</small>'}</span><em>초기화</em></button>
+        <button type="button" class="menu-item" data-act="reset"><i>↺</i><span>${isDirector() ? '시범판 초기화<small>원장 모드 — 코인·펫·방 상태를 시범 기본값으로</small>' : '펫·방 초기화<small>펫 성장·배치를 처음으로 · 코인과 산 것은 그대로</small>'}</span><em>초기화</em></button>
       </div>
       <div class="menu-links">
         <a href="battle-proto.html">⚔️ 배틀</a><a href="defense-proto.html">🏹 디펜스</a><a href="world.html">🌍 월드</a><a href="index.html">🏠 학원</a>
@@ -2850,7 +3056,7 @@ function evolveTo(st){
   const lv = st.lv;
   const sk = ({2:'알을 깨고 처음 세상에!',3:'한 뼘 더 자랐어요',4:'발톱과 위엄이 돋았어요',5:'갑주를 두르고 전장으로',6:'정예 수호수의 위엄',7:'황금 오라 해방',8:'하늘의 신수로 거듭남',9:'태초의 사신수 — 별자리를 품다'})[lv] || '새로운 힘';
   const bf = petBuff();
-  const ef = `배틀 치명 +${pctTx(bf.crit)} · 디펜스 공속 +${pctTx(bf.aspd)} — 두 게임에 즉시 적용`;
+  const ef = `배틀 치명 확률 +${pctpTx(bf.crit)} · 공격 +${pctpTx(bf.atk)} / 디펜스 공속 +${pctTx(bf.aspd)} · 피해 +${pctTx(bf.dmg)} — 다음 판부터 적용`;
   let sparks = '';
   for(let i=0;i<24;i++){
     const a = Math.random()*Math.PI*2, d = 90+Math.random()*260;
@@ -2984,10 +3190,19 @@ function init(){
         /* 코인까지 시범 기본값으로 되돌리는 것은 원장 모드에서만 — 학생 지갑 코인은 건드리지 않는다 */
         const dir = isDirector();
         if(window.confirm(dir ? '시범판 상태를 처음으로 되돌릴까요? (원장 모드 — 코인·펫·방 배치 초기화)'
-                              : '펫과 방을 처음 상태로 되돌릴까요? (코인은 그대로예요)')){
-          const keepCoins = S.coins, keepDay = S.petDay;
+                              : '펫과 방을 처음 상태로 되돌릴까요? (코인과 산 가구·코디·펫은 그대로예요)')){
+          const keep = S;
           S = defaultState();
-          if(!dir){ S.coins = keepCoins; if(keepDay) S.petDay = keepDay; }
+          if(!dir){
+            /* 학생 초기화 — 펫 성장·배치만 처음으로. 코인과 코인으로 산 것(가구·코디·펫 해금)은 그대로 */
+            S.coins = keep.coins; S.cookies = keep.cookies;
+            if(keep.petDay) S.petDay = keep.petDay;
+            S.own = Object.assign({}, keep.own); S.closet = Object.assign({}, keep.closet);
+            S.petOwn = Object.assign({}, keep.petOwn || {});
+            S.on = {}; Object.keys(S.own).forEach(k => { S.on[k] = false; });
+            Object.keys(S.pets).forEach(k => { S.pets[k] = {xp:0, love:40, acc:[]}; });
+            S.sent = keep.sent || {}; S.inbox = keep.inbox || [];
+          }
           save();
           closeSheet(); renderRoom(); renderFurniture(); renderAll();
           toast(dir ? '시범판을 처음 상태로 되돌렸어요' : '펫과 방을 처음 상태로 되돌렸어요 — 코인은 그대로예요');
