@@ -1356,6 +1356,173 @@ img,svg{max-width:100%}
 @keyframes bossTxt{0%{transform:scale(2.2);opacity:0}18%{transform:scale(1);opacity:1}80%{transform:scale(1.04)}100%{transform:scale(1.1);opacity:0}}
 .arena-flash{position:absolute;inset:0;z-index:55;pointer-events:none;animation:aFlash .5s ease-out forwards}
 @keyframes aFlash{from{opacity:.85}to{opacity:0}}
+
+/* =====================================================================
+   2026-12 품질 개선 — 레이아웃 버그 · 터치 영역 · 타격감 · 안내
+   ===================================================================== */
+/* 긴 전투 로그가 그리드 칸을 밀어 화면 전체가 옆으로 넓어지던 문제 */
+#scBattle{grid-template-columns:minmax(0,1fr)}
+#scBattle > *{min-width:0}
+
+/* 터치 영역 — 보이는 크기는 그대로 두고 눌리는 범위만 넓힌다 */
+.cap-skill::after{content:"";position:absolute;inset:-8px}
+button.hud-pill{position:relative}
+button.hud-pill::after{content:"";position:absolute;inset:-8px -2px}
+#btnWheel{position:relative}
+#btnWheel::after{content:"";position:absolute;inset:-6px}
+@media (max-width:899px) and (min-height:721px){
+  .act{height:40px;padding:0 10px;font-size:10.5px}
+  .sysbar{height:40px;font-size:10.5px}
+  .hud-pill{height:32px}
+  .modetabs .mt{height:38px}
+  .libfilter{gap:6px}
+  .libfilter .lf{height:34px;padding:0 12px;font-size:11px}
+  .stagebar .sb-nav{width:32px;height:40px}
+  .slot .mv{gap:4px}
+  .slot .mv button{width:28px;height:28px;font-size:15px;border-radius:8px}
+  .menu-pop{width:200px}
+  .menu-pop button{height:42px;font-size:12.5px}
+}
+@media (max-width:520px){
+  .bagpill{display:none}
+  /* 출전 바 — 요약은 두 줄로 줄이고 버튼은 가로로 꽉 차게 */
+  .startbar{flex-direction:column;align-items:stretch;gap:6px;padding:8px 10px 10px}
+  .start-info{font-size:10px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .startbtn{justify-content:center;padding:11px 14px}
+}
+@media (max-width:430px){
+  /* 캡슐 둥근 모서리에 체력·공격력 숫자가 잘리던 문제 — 좁은 폰에서는 체력만 맨 위 가운데에 */
+  .cap-stats{right:auto;left:50%;top:2%;transform:translateX(-50%);text-align:center}
+  .cap-stats .hp{font-size:9px}
+  .cap-stats .atk{display:none}
+  .cap-drive span{display:none}      /* 게이지 수치는 R 버튼 배지에 이미 나온다 */
+  .cap-portrait{top:53%}
+}
+
+/* HUD 배속 버튼 */
+#btnSpd b{min-width:1.6em;text-align:center}
+
+/* 차례 깃발 — 누구 차례인지 한눈에 */
+.turn-flag{
+  top:44px;padding:3px 12px;border-radius:99px;font-size:10px;letter-spacing:.12em;color:#FFE9B8;text-shadow:none;
+  background:rgba(36,26,46,.82);border:1px solid rgba(245,215,150,.5);box-shadow:0 3px 8px rgba(40,20,30,.3);white-space:nowrap;
+}
+.turn-flag.on{opacity:1}
+.turn-flag.foe{color:#FFD0D8;border-color:rgba(255,130,150,.65);background:rgba(70,18,34,.86)}
+@media (min-width:900px){.turn-flag{top:58px;font-size:12px;padding:4px 16px}}
+
+/* 수동 조작 안내 — 전장 위쪽에 지금 할 일을 띄운다 */
+.manual-hint{bottom:auto;top:74px;max-width:calc(100% - 16px);overflow:hidden;text-overflow:ellipsis;font-size:10px;padding:5px 12px;z-index:28}
+.manual-hint.on{opacity:1}
+@media (min-width:900px){.manual-hint{top:92px;font-size:12px;padding:6px 16px}}
+.boss-bar.on ~ .turn-flag{top:78px}
+#stageWrap.bossfight .manual-hint{top:106px}
+@media (min-width:900px){.boss-bar.on ~ .turn-flag{top:84px} #stageWrap.bossfight .manual-hint{top:118px}}
+
+/* 지금 행동할 아군 · 기본 공격이 향하는 적 */
+.unit.myturn{z-index:19 !important}
+.unit.myturn::after{
+  content:"▼";position:absolute;left:50%;bottom:calc(100% + 13px);z-index:9;margin-left:-.5em;width:1em;text-align:center;
+  font-size:19px;line-height:1;color:#FFD873;text-shadow:0 0 2px #3A2609,0 2px 0 #7A5210,0 0 10px rgba(255,210,110,.95);
+  animation:turnArrow .8s ease-in-out infinite;pointer-events:none;
+}
+.unit.myturn .u-shadow{box-shadow:0 0 0 2px rgba(255,216,115,.95),0 0 14px #FFD873;border-radius:50%}
+.unit.target::after{
+  content:"🎯";position:absolute;left:50%;bottom:calc(100% + 12px);z-index:9;margin-left:-.6em;width:1.2em;text-align:center;
+  font-size:14px;line-height:1;animation:turnArrow .8s ease-in-out infinite;pointer-events:none;
+}
+@keyframes turnArrow{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+
+/* 타격감 — 맞는 순간 번쩍 + 체력바 튕김 + 뒤따라 줄어드는 흰 잔상 */
+.u-hpbar em{position:absolute;left:1px;top:1px;bottom:1px;width:0;max-width:calc(100% - 2px);border-radius:99px;background:#FFF6DC;opacity:.9;transition:width .55s .22s ease-out}
+.u-hpbar i{z-index:1}
+.u-hpbar span{z-index:2}
+.unit.hurt .u-spr svg,.unit.hurt .u-spr img{animation:hitFlash .28s ease-out}
+.unit.hurt .u-hpbar{animation:hpJolt .3s ease-out}
+.unit.foe.hurt .u-spr{animation-name:shakeF}
+@keyframes shakeF{0%,100%{transform:scaleX(-1) translateX(0) rotate(0)}20%{transform:scaleX(-1) translateX(-5px) rotate(-3deg)}40%{transform:scaleX(-1) translateX(5px) rotate(3deg)}60%{transform:scaleX(-1) translateX(-3px) rotate(-2deg)}80%{transform:scaleX(-1) translateX(2px) rotate(1deg)}}
+@keyframes hitFlash{0%{filter:brightness(2.6) saturate(.3)}100%{filter:brightness(1) saturate(1)}}
+@keyframes hpJolt{0%{transform:translateX(-50%) scale(1.16);box-shadow:0 0 0 2px #fff,0 0 12px #fff}100%{transform:translateX(-50%) scale(1)}}
+
+/* 쓰러짐 — 넘어지며 물러나고, 머리 위 표시는 치운다 */
+.unit.dead{z-index:1 !important}
+.unit.dead .u-move{animation:koDrop .55s ease-in forwards}
+.unit.foe.dead .u-move{animation-name:koDropF}
+.unit.dead .u-hpbar,.unit.dead .u-tag,.unit.dead .u-starpip,.unit.dead .u-st,.unit.dead .u-fx,.unit.dead .shieldfx{opacity:0;transition:opacity .3s}
+.unit.dead .u-name{opacity:.5}
+@keyframes koDrop{0%{transform:translate(0,0) rotate(0)}30%{transform:translate(-4px,-9px) rotate(-7deg)}100%{transform:translate(-8px,5px) rotate(-16deg)}}
+@keyframes koDropF{0%{transform:translate(0,0) rotate(0)}30%{transform:translate(4px,-9px) rotate(7deg)}100%{transform:translate(8px,5px) rotate(16deg)}}
+
+/* 새 파도 등장 */
+.unit.foe.spawn .u-move{animation:foeIn .42s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes foeIn{0%{opacity:0;transform:translate(46px,-10px) scale(.86)}100%{opacity:1;transform:none}}
+
+/* 승패 순간 */
+#field.won .unit.mine:not(.dead) .u-spr{animation:cheer .46s ease-in-out infinite}
+@keyframes cheer{0%,100%{transform:translateY(0)}50%{transform:translateY(-11px)}}
+#arena.lost .corridor,#arena.lost #field{filter:saturate(.35) brightness(.72);transition:filter .7s}
+.battle-banner.win b{color:#FFF3C4;text-shadow:0 0 22px rgba(255,210,90,1),0 3px 0 #8A5F16,0 8px 22px rgba(80,50,10,.55)}
+.battle-banner.lose b{color:#FFD9E0;text-shadow:0 0 18px rgba(255,60,100,.8),0 3px 0 #5A1024,0 8px 22px rgba(40,0,10,.6)}
+
+/* 일시정지 표시 */
+#stageWrap.paused::after{
+  content:"⏸ 일시정지 — SLEEP을 다시 누르면 이어집니다";position:absolute;inset:0;z-index:50;display:grid;place-items:center;
+  padding:0 20px;text-align:center;background:rgba(20,12,28,.55);color:#FFE9B8;font-size:13px;font-weight:900;letter-spacing:.02em;
+  pointer-events:none;
+}
+
+/* 결과 카드 — 차례로 떠오르는 연출 */
+.result-card > *{animation:rsRise .42s cubic-bezier(.2,.9,.2,1) both}
+.result-card > .rs-tag{animation-delay:.05s}
+.result-card > h3{animation:rsTitle .6s cubic-bezier(.2,1.5,.4,1) .1s both}
+.result-card > .rs-sub{animation-delay:.22s}
+.result-card > .rs-end,.result-card > .rs-first{animation-delay:.3s}
+.result-card > .rs-stats{animation-delay:.36s}
+.result-card > .rs-syn{animation-delay:.44s}
+.result-card > .rs-share{animation-delay:.52s}
+.result-card > .rs-btns{animation-delay:.62s}
+.result-card > .rs-cost{animation-delay:.68s}
+@keyframes rsRise{0%{opacity:0;transform:translateY(10px)}100%{opacity:1;transform:none}}
+@keyframes rsTitle{0%{opacity:0;transform:scale(1.7)}100%{opacity:1;transform:none}}
+.result-card:not(.lose)::after{
+  content:"";position:absolute;left:50%;top:44px;width:520px;height:520px;margin:-260px 0 0 -260px;pointer-events:none;z-index:0;
+  background:repeating-conic-gradient(from 0deg,rgba(255,214,110,.26) 0 9deg,transparent 9deg 22deg);
+  -webkit-mask:radial-gradient(circle,#000 0,transparent 62%);mask:radial-gradient(circle,#000 0,transparent 62%);
+  animation:rsRays 16s linear infinite;
+}
+.result-card > *{position:relative;z-index:1}
+@keyframes rsRays{to{transform:rotate(360deg)}}
+.rs-cost{margin-top:8px;font-size:9.5px;font-weight:800;color:#8A6A45;line-height:1.4}
+.rs-cost b{color:#6B4A15}
+.rs-btns button{min-height:44px;height:auto;padding:4px 8px;line-height:1.2}
+
+/* 처음 하는 학생용 전투 안내 */
+.guide{position:fixed;inset:0;z-index:125;display:none;place-items:center;padding:14px;background:rgba(20,12,28,.72)}
+.guide.on{display:grid}
+.gd{
+  width:min(440px,100%);max-height:calc(100dvh - 28px);overflow:auto;border-radius:20px;padding:18px 18px 14px;
+  background:radial-gradient(120% 80% at 50% 0%,#FFF8E6,#F5E7CD 60%,#EAD6B8);border:2px solid #C79A3E;
+  box-shadow:0 24px 60px rgba(0,0,0,.5),inset 0 1px 0 #fff;animation:cardIn .3s cubic-bezier(.2,.9,.2,1) both;color:#3A2A1A;
+}
+.gd small{font-family:var(--mono);font-size:9px;font-weight:900;letter-spacing:.22em;color:#9A6B2E}
+.gd h3{margin:3px 0 10px;font-size:19px;font-weight:900;letter-spacing:-.02em;color:#3A2410}
+.gd ol{margin:0;padding:0;list-style:none;display:grid;gap:7px}
+.gd li{display:grid;grid-template-columns:30px 1fr;gap:9px;align-items:center;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.6);border:1px solid rgba(180,140,70,.3);font-size:12px;line-height:1.5;font-weight:700;color:#5A4326}
+.gd li > i{font-style:normal;font-size:20px;text-align:center;line-height:1}
+.gd li b{color:#3A2609;font-weight:900}
+.gd li em{font-style:normal;display:inline-block;min-width:1.5em;padding:0 5px;border-radius:99px;text-align:center;font-family:var(--mono);font-weight:900;font-size:11px;color:#3A2609;background:linear-gradient(180deg,#FFE9A8,#E7B84F);border:1px solid #8A5F16}
+.gd-btns{display:flex;gap:8px;margin-top:12px}
+.gd-btns button{flex:1;min-height:46px;border-radius:12px;font-size:14px;font-weight:900;color:#3A2609;background:linear-gradient(180deg,#FFE9A8,#F0C158 55%,#C8932C);border:1px solid #8A5F16;box-shadow:0 3px 0 #8A5F16,inset 0 1px 0 #FFF6CF}
+.gd-btns button:active{transform:translateY(2px);box-shadow:0 1px 0 #8A5F16,inset 0 1px 0 #FFF6CF}
+
+/* 움직임 줄이기 — 연출을 끄더라도 숫자·안내 글자는 보여야 한다
+   (애니메이션이 0초로 끝나며 투명해져 피해 숫자가 아예 안 보이던 문제) */
+@media (prefers-reduced-motion:reduce){
+  .dmg,.u-call,.cap .skillpop,.boss-cut,.boss-cut b,.battle-banner.on{animation:none !important;opacity:1 !important}
+  .unit.myturn::after,.unit.target::after,.result-card:not(.lose)::after{animation:none !important}
+  #field.won .unit.mine:not(.dead) .u-spr{animation:none !important}
+  .unit.dead .u-move{animation:none !important;opacity:.6}
+}
 </style>
 </head>
 <body>
@@ -1494,10 +1661,11 @@ img,svg{max-width:100%}
         </button>
         <span class="hud-sp"></span>
         <span class="hud-pill petpill" id="hudPet" title="활성 펫 버프">🦊 +0%</span>
-        <span class="hud-pill">ROUND <b id="roundNo">1</b>/3</span>
+        <span class="hud-pill">WAVE <b id="roundNo">1</b>/3</span>
         <span class="hud-pill">TURN <b id="turnNo">1</b></span>
-        <span class="hud-pill">🎒 <b id="bagNo">0</b></span>
-        <button type="button" class="hud-pill" id="btnSleep">SLEEP</button>
+        <span class="hud-pill bagpill">🎒 <b id="bagNo">0</b></span>
+        <button type="button" class="hud-pill" id="btnSpd" aria-label="배속 바꾸기" title="배속 — 누를 때마다 1× → 2× → 3×">⏩ <b id="spdHud">1×</b></button>
+        <button type="button" class="hud-pill" id="btnSleep" aria-pressed="false" aria-label="일시정지" title="일시정지 / 이어하기">SLEEP</button>
         <button type="button" class="hud-pill" id="btnMenu">MENU</button>
       </div>
 
@@ -1515,6 +1683,7 @@ img,svg{max-width:100%}
         <button type="button" data-menu="deck"><i>🃏</i> 덱 편성</button>
         <button type="button" data-menu="restart"><i>↻</i> 다시 시작</button>
         <button type="button" data-menu="speed"><i>⏩</i> 배속 <b id="spdTx">1×</b></button>
+        <button type="button" data-menu="help"><i>❓</i> 전투 방법</button>
         <div class="sep"></div>
         <button type="button" data-menu="close"><i>✕</i> 닫기</button>
       </div>
@@ -1548,6 +1717,19 @@ img,svg{max-width:100%}
 
 <div id="cutin" class="cutin" aria-hidden="true"></div>
 <div id="result" class="result" aria-hidden="true"></div>
+<div id="guide" class="guide" role="dialog" aria-modal="true" aria-labelledby="gdTitle" aria-hidden="true">
+  <article class="gd">
+    <small>HOW TO PLAY</small>
+    <h3 id="gdTitle">신전 결투, 이렇게 싸워요</h3>
+    <ol>
+      <li><i>⚙</i><span><b>AUTO</b>가 켜져 있으면 위인들이 알아서 싸워요. AUTO를 끄면 내 차례마다 직접 고릅니다.</span></li>
+      <li><i>👆</i><span>아래 캡슐에서 <em>L</em> 스킬(쓰면 몇 턴 쉬어요) · <em>R</em> 필살기(⚡DRIVE 100%일 때) · <b>얼굴 탭</b>은 기본 공격.</span></li>
+      <li><i>🔥</i><span><b>상성</b> 불 ▶ 풀 ▶ 물 ▶ 불, 빛 ↔ 어둠. 유리하면 피해 ×1.3, 불리하면 ×0.8 — 왼쪽 위 삼각형 버튼에서 다시 볼 수 있어요.</span></li>
+      <li><i>🛡</i><span><b>DEF</b>는 받는 피해를 줄이고 반격을 노려요. 적 <b>WAVE</b>를 모두 쓰러뜨리면 승리!</span></li>
+    </ol>
+    <div class="gd-btns"><button type="button" id="gdGo">알겠어요, 시작!</button></div>
+  </article>
+</div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="gns-wallet.js?v=7"></script>
 <script src="heroes-108.js?v=9"></script>
@@ -2378,6 +2560,14 @@ $('#btnRandomFoe').addEventListener('click', () => {
 function setSpeed(n){
   speed = n;
   const tx = $('#spdTx'); if(tx) tx.textContent = n + '×';
+  const hx = $('#spdHud'); if(hx) hx.textContent = n + '×';
+}
+/* 움직임 줄이기 설정 · 짧은 진동 피드백 */
+const RMQ = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+const reduceMotion = () => !!(RMQ && RMQ.matches);
+function buzz(p){
+  if(reduceMotion()) return;
+  try{ if(navigator.vibrate) navigator.vibrate(p); }catch(e){}
 }
 function showScreen(name){
   $('#scSetup').classList.toggle('on', name === 'setup');
@@ -2698,7 +2888,7 @@ function unitHTML(u){
     <div class="u-aura"><i></i><i></i><i></i><b></b><b></b><b></b></div>
     <div class="u-move"><div class="u-spr">${heroArt(h.id, 'full', {lv:h.lv, star:h.star})}</div></div>
     <div class="u-st" aria-hidden="true"></div><div class="u-fx" aria-hidden="true"></div>
-    <div class="u-hpbar"><i></i><span></span></div>
+    <div class="u-hpbar"><em></em><i></i><span></span></div>
     <div class="u-tag">${u.idx === 0 ? 'LEAD' : u.idx + 1}</div>
     <div class="u-name">${h.name}</div>
     <div class="u-starpip s${star}">${'★'.repeat(star)}</div>
@@ -2752,7 +2942,7 @@ function renderBattle(){
   });
   updateAll();
   const rn = $('#roundNo');
-  if(rn){ rn.textContent = B.wave; if(rn.parentElement) rn.parentElement.innerHTML = 'ROUND <b id="roundNo">' + B.wave + '</b>/' + B.maxWave; }
+  if(rn){ rn.textContent = B.wave; if(rn.parentElement) rn.parentElement.innerHTML = 'WAVE <b id="roundNo">' + B.wave + '</b>/' + B.maxWave; }
   $('#turnNo').textContent = Math.max(1, B.turn);
   $('#bagNo').textContent = '0';
   $('#waveTag').innerHTML = `<b>${B.foeLabel}</b>WAVE ${B.wave} / ${B.maxWave}`;
@@ -2778,7 +2968,9 @@ function spawnFoeWave(n){
   }else{
     const g = B.stageG || 1, ch = chapterAt(gEra(g));
     const wf = [.86, .97, 1.08][Math.min(2, n - 1)];
-    const P = stagePower(g) * CAMP_K(g) * wf;
+    /* 첫 세 스테이지는 연습 구간 — 기본 덱으로 처음 하는 학생이 입장료만 잃고 끝나지 않게 살짝 낮춘다 */
+    const ease = g <= 3 ? [.84, .9, .95][g - 1] : 1;
+    const P = stagePower(g) * CAMP_K(g) * wf * ease;
     const boss = isBossStage(g) && n === B.maxWave;
     const ids = pickFoeIds(boss ? 3 : 5, ch.band);
     cards = ids.map((id, i) => {
@@ -2800,6 +2992,7 @@ function spawnFoeWave(n){
   const bossU = cards.find(c => c.boss);
   const bb = $('#bossBar');
   if(bb){ bb.classList.toggle('on', !!bossU); if(bossU) $('#bossName').textContent = '👑 BOSS · ' + bossU.h.name; }
+  const swb = $('#stageWrap'); if(swb) swb.classList.toggle('bossfight', !!bossU);
   if(bossU) setTimeout(() => bossCut('BOSS', bossU.h.name + ' 등장'), 60);
   updateAll();
   $('#waveTag').innerHTML = `<b>${B.foeLabel}</b>WAVE ${B.wave} / ${B.maxWave}`;
@@ -2810,6 +3003,7 @@ function updateUnit(u){
   const bar = u.el.querySelector('.u-hpbar');
   if(bar){
     bar.querySelector('i').style.width = (p * 100).toFixed(1) + '%';
+    const gh = bar.querySelector('em'); if(gh) gh.style.width = (p * 100).toFixed(1) + '%';
     bar.querySelector('span').textContent = Math.max(0, Math.ceil(u.hp)).toLocaleString();
   }
   const stage = u.el;
@@ -2954,6 +3148,7 @@ function bossCut(title, sub){
   setTimeout(() => d.remove(), 1300 / (speed || 1));
 }
 function arenaFlash(col){
+  if(reduceMotion()) return;
   const arena = document.getElementById('arena'); if(!arena) return;
   const d = document.createElement('div');
   d.className = 'arena-flash';
@@ -2992,6 +3187,20 @@ function updateCaps(){
     cap.classList.toggle('waiting', B.manual && u.alive && !active);
     cap.querySelector('.cap-name').textContent = u.h.name;
   });
+  /* 전장 표시 — 지금 행동할 아군(▼)과 기본 공격이 향하는 적(🎯) */
+  const curU = (B.manual && !B.over) ? currentAlly() : null;
+  B.my.cards.forEach(u => { if(u.el) u.el.classList.toggle('myturn', !!curU && curU === u && B.swapPick === null); });
+  const tgtU = curU ? frontFoe('mine') : null;
+  B.foe.cards.forEach(u => { if(u.el) u.el.classList.toggle('target', !!tgtU && tgtU === u); });
+  const mh = $('#manualHint');
+  if(mh){
+    if(curU){
+      mh.innerHTML = B.swapPick !== null
+        ? '🔁 <b>' + curU.h.name + '</b>와 자리를 바꿀 아군 캡슐을 탭하세요'
+        : '▶ <b>' + curU.h.name + '</b> 차례 — L 스킬 · R 필살기 · 얼굴 탭 = 공격';
+    }
+    mh.classList.toggle('on', !!curU);
+  }
 }
 
 function updateAll(){
@@ -3009,6 +3218,7 @@ function setLog(html){
   if(logHist.length > 6) logHist.pop();
 }
 let toastT = null;
+let menuArm = null, menuArmT = null;
 function toast(msg){
   const el = $('#toast');
   el.textContent = msg;
@@ -3016,10 +3226,13 @@ function toast(msg){
   clearTimeout(toastT);
   toastT = setTimeout(() => el.classList.remove('on'), 1800);
 }
-function banner(title, sub){
+function banner(title, sub, kind){
   const el = $('#banner');
   el.innerHTML = `<b>${title}</b><span>${sub || ''}</span>`;
-  el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+  el.classList.remove('on', 'win', 'lose'); void el.offsetWidth; el.classList.add('on');
+  if(kind) el.classList.add(kind);
+  clearTimeout(banner._t);
+  banner._t = setTimeout(() => el.classList.remove('on'), 1550);
 }
 /* ============================================================
    VFX — 5속성 × ★1~★5 캔버스 이펙트 엔진
@@ -3048,7 +3261,7 @@ const VFX = (function(){
   const GOLD = '#FFE9A8', WHITE = '#FFFFFF';
   const MAX_PARTS = 420, MAX_SHOTS = 20, TAU = 6.2831853;
   const parts = [], rings = [], glyphs = [], shots = [], arcs = [], beams = [], glows = [];
-  let W = 0, H = 0, dpr = 1, on = false, raf = 0, last = 0;
+  let W = 0, H = 0, dpr = 1, on = false, raf = 0, last = 0, slowEma = .016;
   const pal = k => PAL[k] || PAL.fire;
   const spd = () => Math.max(1, speed || 1);
   const rnd = (a, b) => a + Math.random() * (b - a);
@@ -3156,7 +3369,7 @@ const VFX = (function(){
 
   /* ---------------- 타격 파열 ---------------- */
   function burst(attr, x, y, o){
-    o = o || {};
+    o = calm(o);
     if(!fit()) return;
     const lv = Math.max(1, Math.min(5, o.level || 1));
     const k = (o.power || 1) * (.78 + lv * .12);
@@ -3189,7 +3402,7 @@ const VFX = (function(){
 
   /* ---------------- 투사체 ---------------- */
   function strike(fromEl, toEl, attr, o){
-    o = o || {};
+    o = calm(o);
     if(!fit()) return;
     if(shots.length >= MAX_SHOTS) shots.shift();
     const a = fxPt(fromEl, .45), b = fxPt(toEl, .5);
@@ -3240,7 +3453,7 @@ const VFX = (function(){
   /* ---------------- 전체 광역 마법진 ---------------- */
   function aoe(els, attr, lv){
     if(!els || !els.length) return;
-    lv = Math.max(1, Math.min(5, lv || 1));
+    lv = Math.max(1, Math.min(calmLv(), lv || 1));
     const ps = els.map(e => fxPt(e, .5));
     let cx = 0, cy = 0, r = 40;
     ps.forEach(p => { cx += p.x; cy += p.y; });
@@ -3259,7 +3472,7 @@ const VFX = (function(){
 
   /* ---------------- 필살 피니시 ---------------- */
   function finish(el, attr, lv){
-    lv = Math.max(1, Math.min(5, lv || 1));
+    lv = Math.max(1, Math.min(calmLv(), lv || 1));
     if(!fit()) return;
     const p = fxPt(el, .5), P = pal(attr);
     glow({col:'rgba(255,246,220,.12)', life:.22});
@@ -3530,10 +3743,23 @@ const VFX = (function(){
     g.restore();
     g.globalAlpha = 1;
   }
+  /* 움직임 줄이기 설정이거나 기기가 버거워하면(프레임이 계속 느리면) 이펙트 단계를 낮춘다 */
+  function calmLv(){ return reduceMotion() ? 1 : (slowEma > .042 ? 2 : 5); }
+  function calm(o){
+    o = o || {};
+    const cap = calmLv();
+    if(cap >= 5) return o;
+    const c = Object.assign({}, o, {level: Math.min(cap, o.level || 1)});
+    if(cap === 1){ c.crit = false; c.power = Math.min(.8, o.power || 1); }
+    return c;
+  }
   function tick(ts){
-    const dt = Math.min(.05, ((ts - last) / 1000) || .016);
+    /* 느린 기기에서도 이펙트가 화면에 눌어붙지 않게 — 지난 시간만큼 나눠서 따라잡는다 */
+    let el = Math.min(.3, ((ts - last) / 1000) || .016);
+    slowEma = slowEma * .9 + el * .1;
     last = ts;
-    step(dt); draw();
+    while(el > 0){ step(Math.min(.05, el)); el -= .05; }
+    draw();
     if(busy()) raf = requestAnimationFrame(tick);
     else { on = false; g.clearRect(0, 0, W, H); }
   }
@@ -3546,9 +3772,10 @@ const VFX = (function(){
   };
 })();
 
-function setTurnFlag(t){
+function setTurnFlag(t, foe){
   const el = $('#turnFlag');
   el.textContent = t; el.classList.add('on');
+  el.classList.toggle('foe', !!foe);
   clearTimeout(setTurnFlag._t);
   setTurnFlag._t = setTimeout(() => el.classList.remove('on'), 1400);
 }
@@ -3591,6 +3818,7 @@ function hitFX(src, tgt, hit, ult){
 
 /* 화면 흔들림 — 필살 타격 순간 전투 화면 전체 */
 function quake(ms){
+  if(reduceMotion()) return;
   const el = $('#stageWrap'); if(!el) return;
   el.style.setProperty('--bsp', String(speed || 1));
   el.classList.remove('quake'); void el.offsetWidth; el.classList.add('quake');
@@ -3699,7 +3927,17 @@ function impact(src, tgt, hit, note, ult, noCounter, style){
   const sub = [hit.crit ? 'CRITICAL' : '', hit.tag ? (hit.tag + ' ' + amTx).trim() : '',
     (note && note !== hit.tag && note !== '반격') ? note : ''].filter(Boolean).join(' · ');
   popup(tgt, '−' + hit.d.toLocaleString(), cls, sub);
-  if(hit.crit && tgt.alive) callout(tgt, 'MISS?');
+  if(hit.crit && tgt.alive) callout(tgt, '급소!');
+  /* 피격 반응 — 맞은 쪽이 번쩍이며 움찔한다 */
+  if(tgt.el){
+    const te = tgt.el;
+    te.classList.remove('hurt'); void te.offsetWidth; te.classList.add('hurt');
+    clearTimeout(tgt._hurtT);
+    tgt._hurtT = setTimeout(() => te.classList.remove('hurt'), 420);
+  }
+  if(wasAlive && !tgt.alive && tgt.side === 'mine') buzz(45);
+  else if(ult) buzz(30);
+  else if(hit.crit) buzz(14);
   /* 패시브 · 처치 시 게이지 회복 */
   if(wasAlive && !tgt.alive && src.pv === 'kill'){
     src.gauge = Math.min(100, src.gauge + 25);
@@ -4079,7 +4317,7 @@ async function attackTurn(u, kind){
   const target = frontFoe(u.side);
   if(!target) return;
   const a = ATTR[u.h.attr], ta = ATTR[target.h.attr];
-  const adv = a.beats === target.h.attr, dis = ta.beats === u.h.attr;
+  const adv = a.beats === target.h.attr, dis = ta.beats === u.h.attr || elemMul(u.h.attr, target.h.attr) < 1;
 
   if(kind === 'def'){
     u.guardTurns = 1;
@@ -4210,7 +4448,6 @@ function manualTurn(){
     updateCaps();
     const u = currentAlly();
     if(!u){ endManual(); return; }
-    toast(u.h.name + ' 차례');
   });
 }
 function endManual(){
@@ -4233,7 +4470,6 @@ function advanceManual(){
   B.actIdx = next ? next.idx : B.my.cards.length;
   updateCaps();
   if(!next) endManual();
-  else toast(next.h.name + ' 차례');
 }
 
 async function manualAction(kind, heroIdx){
@@ -4256,6 +4492,7 @@ async function manualAction(kind, heroIdx){
 async function enemyTurn(){
   if(!B || B.over) return;
   setLog('적군 반격 — <s style="color:#C08AB8">' + (B.foeLabel || '무한의 군단') + '</s>');
+  setTurnFlag('적의 차례', true);
   await sleep(240);
   for(const u of B.foe.cards){
     if(!B || B.over) return;
@@ -4356,8 +4593,10 @@ async function waveClear(){
       const got = heal(u, Math.round(u.st.maxHp * .22));
       if(got > 0) popup(u, '+' + got, 'heal', '회복');
       u.gauge = Math.min(100, u.gauge + 20);
+      if(u.lcd > 0) u.lcd--;            /* 파도를 넘긴 턴도 쿨타임은 흐른다 */
     }
   });
+  updateCaps();
   await sleep(900);
   if(!B || B.over) return false;
   $('#roundNo').textContent = B.wave;
@@ -4400,7 +4639,7 @@ async function runLoop(myId){
     if(B.over) return;
     B.turn++;
     $('#turnNo').textContent = B.turn;
-    setTurnFlag('TURN ' + B.turn);
+    setTurnFlag('TURN ' + B.turn + ' · 내 차례');
 
     if(auto) await autoTurn();
     else await manualTurn();
@@ -4446,6 +4685,11 @@ function buildBattle(){
     foe: {cards: []},
     stats: {dmg: {mine: 0, foe: 0}, skills: {mine: 0, foe: 0}, maxChain: 0, waves: 0, counter: 0}
   };
+  fieldEl.classList.remove('won');
+  if(arenaEl) arenaEl.classList.remove('lost');
+  const sw0 = $('#stageWrap'); if(sw0) sw0.classList.remove('paused');
+  const sl0 = $('#btnSleep'); if(sl0){ sl0.classList.remove('on'); sl0.setAttribute('aria-pressed', 'false'); }
+  menuArm = null;
   spawnFoeWave(1);
   renderBattle();
   return B;
@@ -4459,7 +4703,21 @@ function finish(result){
   B.manual = false;
   $('#manualHint').classList.remove('on');
   updateCaps();
-  setTimeout(() => showResult(result), 420 / speed);
+  /* 승패의 순간 — 결과 카드가 뜨기 전에 전장에서 먼저 보여 준다 */
+  const won = result === 'win';
+  banner(won ? 'VICTORY' : 'DEFEAT', won ? '신전을 지켜냈습니다' : '다음엔 더 강해져서 돌아오자', won ? 'win' : 'lose');
+  setTurnFlag(won ? '승리!' : '패배…', !won);
+  if(won){
+    fieldEl.classList.add('won');
+    buzz([30, 40, 60]);
+    try{
+      B.my.cards.forEach((c, i) => { if(c.alive && c.el) setTimeout(() => { if(B && B.over && c.el){ const p = fxPt(c.el, .4); VFX.burst('light', p.x, p.y, {level:2, power:.8}); } }, i * 90); });
+    }catch(e){}
+  } else if(arenaEl){
+    arenaEl.classList.add('lost');
+  }
+  const seq = B.seq;
+  setTimeout(() => { if(B && B.seq === seq && B.over) showResult(result); }, (reduceMotion() ? 420 : 1050) / speed);
 }
 
 function showResult(result){
@@ -4526,9 +4784,23 @@ function showResult(result){
       <button type="button" id="rsAgain" class="primary">${againLabel}</button>
       <button type="button" id="rsDeck">덱 편성</button>
     </div>
+    <div class="rs-cost">다시 출전하면 입장 <b>🪙${entryCost(B.mode)}</b>${B.mode !== 'pvp' ? ' · <b>🔋1</b>' : ''} 사용 — 보유 <b>🪙${numTx(wallet.coins || 0)}</b>${B.mode !== 'pvp' ? ' · <b>🔋' + energyNow() + '</b>' : ''}</div>
   </div>`;
   el.classList.add('on');
   el.setAttribute('aria-hidden', 'false');
+  /* 숫자가 차오르는 연출 (움직임 줄이기 설정이면 바로 표시) */
+  (function(){
+    const b = el.querySelector('.rs-stats b'); if(!b || reduceMotion()) return;
+    const to = Math.round(B.stats.dmg.mine); if(!(to > 0)) return;
+    const t0 = (window.performance || Date).now(), dur = 800;
+    (function stepN(){
+      if(!b.isConnected) return;
+      const k = Math.min(1, ((window.performance || Date).now() - t0 - 360) / dur);
+      b.textContent = Math.round(to * (k <= 0 ? 0 : 1 - Math.pow(1 - k, 3))).toLocaleString();
+      if(k < 1) requestAnimationFrame(stepN);
+    })();
+  })();
+  try{ $('#rsAgain').focus({preventScroll:true}); }catch(e){}
   $('#rsAgain').addEventListener('click', () => {
     if(!payEntry(B.mode)) return;
     el.classList.remove('on');
@@ -4545,8 +4817,33 @@ function showResult(result){
 /* ---------------- UI wiring ---------------- */
 $('#btnStart').addEventListener('click', () => {
   if(!payEntry(mode)) return;
-  setSpeed(1);
   startBattle(mode);
+  if(!guideSeen()) openGuide();       /* 처음 한 번 — 첫 턴 전에 조작법을 보여 준다 */
+});
+/* ---------------- 전투 방법 안내 ---------------- */
+const GUIDE_KEY = 'gns-battle-guide-v1';
+function guideSeen(){ try{ return localStorage.getItem(GUIDE_KEY) === '1'; }catch(e){ return true; } }
+let guideWasSleeping = false;
+function openGuide(){
+  const g = $('#guide'); if(!g) return;
+  guideWasSleeping = !!(B && B.sleeping);
+  if(B && !B.over) B.sleeping = true;                 /* 읽는 동안 전투는 멈춘다 */
+  g.classList.add('on'); g.setAttribute('aria-hidden', 'false');
+  const b = $('#gdGo');
+  if(b){ b.textContent = (B && B.turn > 0) ? '알겠어요, 계속!' : '알겠어요, 시작!'; try{ b.focus({preventScroll:true}); }catch(e){} }
+}
+function closeGuide(){
+  const g = $('#guide'); if(!g || !g.classList.contains('on')) return;
+  g.classList.remove('on'); g.setAttribute('aria-hidden', 'true');
+  try{ localStorage.setItem(GUIDE_KEY, '1'); }catch(e){}
+  if(B && !guideWasSleeping) B.sleeping = false;
+}
+$('#gdGo').addEventListener('click', closeGuide);
+$('#guide').addEventListener('click', e => { if(e.target === e.currentTarget) closeGuide(); });
+document.addEventListener('keydown', e => { if(e.key === 'Escape') closeGuide(); });
+$('#btnSpd').addEventListener('click', () => {
+  setSpeed(speed >= 3 ? 1 : speed + 1);
+  toast('⏩ 배속 ' + speed + '×');
 });
 $('#btnAuto').addEventListener('click', () => {
   const want = !auto;
@@ -4576,13 +4873,28 @@ $('#btnSleep').addEventListener('click', () => {
   if(!B) return;
   B.sleeping = !B.sleeping;
   $('#btnSleep').classList.toggle('on', B.sleeping);
+  $('#btnSleep').setAttribute('aria-pressed', B.sleeping ? 'true' : 'false');
+  $('#stageWrap').classList.toggle('paused', B.sleeping && !B.over);
   toast(B.sleeping ? 'SLEEP — 전투를 잠시 멈춥니다' : '전투 재개');
 });
 $('#btnMenu').addEventListener('click', e => { e.stopPropagation(); $('#wheelTip').classList.remove('on'); $('#menuPop').classList.toggle('on'); });
 $('#menuPop').addEventListener('click', e => {
   const b = e.target.closest('[data-menu]'); if(!b) return;
   const k = b.dataset.menu;
-  if(k === 'deck'){
+  /* 전투 중 나가기·다시 시작은 한 번 더 눌러야 실행 (실수로 입장료를 날리지 않게) */
+  if((k === 'deck' || k === 'restart') && B && !B.over && B.turn > 0 && menuArm !== k){
+    menuArm = k;
+    clearTimeout(menuArmT);
+    menuArmT = setTimeout(() => { menuArm = null; }, 3500);
+    toast(k === 'deck' ? '전투를 그만둘까요? 입장료는 돌아오지 않아요 — 한 번 더 누르면 나갑니다'
+                       : '처음부터 다시 싸울까요? — 한 번 더 누르면 다시 시작합니다');
+    return;
+  }
+  menuArm = null;
+  if(k === 'help'){
+    $('#menuPop').classList.remove('on');
+    openGuide();
+  } else if(k === 'deck'){
     $('#menuPop').classList.remove('on');
     if(B) B.aborted = true;
     B = null; showScreen('setup'); renderSetup();
@@ -4639,6 +4951,8 @@ function boot(){
   }
   renderSetup();
   buildCorridor();
+  const mh0 = $('#manualHint'), sw1 = $('#stageWrap');
+  if(mh0 && sw1) sw1.appendChild(mh0);      /* 수동 안내는 전장 위쪽에 띄운다 */
   showScreen('setup');
   if(wantMode){
     const sb = $('#btnStart');
@@ -4688,7 +5002,7 @@ window.__arena = {
     if(!B) return null;
     return {
       mode:B.mode, wave:B.wave, maxWave:B.maxWave, turn:B.turn, over:B.over, result:B.result, manual:B.manual,
-      chapter:B.chapter, diff:B.diff, stats:B.stats, foeLabel:B.foeLabel,
+      chapter:B.chapter, diff:B.diff, stats:B.stats, foeLabel:B.foeLabel, sleeping:!!B.sleeping,
       my:B.my.cards.map(c => ({id:c.h.id, lv:c.h.lv, star:c.h.star, hp:Math.round(c.hp), max:c.st.maxHp, alive:c.alive, gauge:Math.round(c.gauge), lcd:c.lcd, skills:c.skills})),
       foe:B.foe.cards.map(c => ({id:c.h.id, lv:c.h.lv, star:c.h.star, hp:Math.round(c.hp), max:c.st.maxHp, alive:c.alive}))
     };
