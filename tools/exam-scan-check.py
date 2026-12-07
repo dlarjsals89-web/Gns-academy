@@ -715,6 +715,61 @@ with sync_playwright() as p:
     ok('⑤ 자동 인식 OFF 화면 콘솔 에러 0', not eV, eV[:3])
     cV.close()
 
+    # ── ⑤-D 같은 단원·다른 단계 — 단계만 자동 전환 (사진은 그 자리 그대로) ──
+    GRADE_E34_CALC = {
+        "score": 76, "passed": False, "confidence": 0.9, "summary": "계산력 76문항 정답.",
+        "correct_count": 76, "total_items": 100,
+        "paper_code": "e34-num", "paper_title": "네 자리 수", "paper_stage": "계산", "paper_mismatch": False,
+        "items": [], "weak_points": ["받아올림"],
+    }
+    cW, pW, eW = open_page(API_SETTINGS)
+    mock_grade(pW, GRADE_E34_CALC)
+    connect(pW)
+    ok('⑤ 시작 상태 [초4-01 · 개념]', entry(pW, 1)['stage'] == 'concept' and entry(pW, 1)['unit'] == 'e34-num')
+    pW.evaluate("(v) => { window.__GNS_TEST = { paperId: v }; }",
+                {"unit_code": "초4-01", "unit_title": "네 자리 수", "stage": "계산력", "confidence": 0.95})
+    add_file(pW, 'stg-001.jpg', JPG1_B64)
+    pW.wait_for_function("() => !!window.__GNS_EXAM__.entry(1).photo", timeout=20000)
+    add_file(pW, 'stg-002.jpg', JPG2_B64, delta=60)
+    pW.wait_for_function("() => !!window.__GNS_EXAM__.entry(1).result", timeout=60000)
+    pW.wait_for_timeout(300)
+    eW1 = entry(pW, 1)
+    swW = scan_state(pW)['lastSwitch'] or {}
+    ok('⑤ 같은 단원·다른 단계는 단계만 자동 전환',
+       eW1['unit'] == 'e34-num' and eW1['stage'] == 'calc'
+       and swW.get('from') == {'unit': 'e34-num', 'stage': 'concept'}
+       and swW.get('to') == {'unit': 'e34-num', 'stage': 'calc'},
+       {'entry': {k: eW1[k] for k in ('unit', 'stage')}, 'switch': swW})
+    ok('⑤ 단계 전환 뒤에도 사진 1·2쪽 유지·전환된 단계로 채점',
+       bool(eW1['photo']) and bool(eW1['photo2']) and eW1['score'] == 76
+       and not (eW1.get('result') or {}).get('wrongPaper'),
+       {'photo': bool(eW1['photo']), 'photo2': bool(eW1['photo2']), 'score': eW1['score']})
+    ok('⑤ 화면 단계 칩도 전환된 단계로 표시',
+       '계산력' in pW.evaluate("() => { const b = document.querySelector('#stagePick1 .stage-chip.on'); return b ? b.textContent : ''; }"))
+    ok('⑤ 같은 단원 전환 화면 콘솔 에러 0', not eW, eW[:3])
+    cW.close()
+
+    # ── ⑤-E 1차 판별이 매칭 실패 → 지금 선택대로 채점 (기존 0점 차단이 막음) ──
+    cX, pX, eX = open_page(API_SETTINGS)
+    mock_grade(pX, GRADE_M1)
+    connect(pX)
+    pX.evaluate("(v) => { window.__GNS_TEST = { paperId: v }; }",
+                {"unit_code": "zz-99", "unit_title": "듣도 보도 못한 단원", "stage": "개념", "confidence": 0.2})
+    add_file(pX, 'nomat-001.jpg', JPG1_B64)
+    pX.wait_for_function("() => !!window.__GNS_EXAM__.entry(1).photo", timeout=20000)
+    add_file(pX, 'nomat-002.jpg', JPG2_B64, delta=60)
+    pX.wait_for_function("() => !!window.__GNS_EXAM__.entry(1).result", timeout=60000)
+    pX.wait_for_timeout(300)
+    stX = scan_state(pX)
+    eX1 = entry(pX, 1)
+    ok('⑤ 매칭되는 단원이 없으면 전환하지 않음',
+       stX['lastSwitch'] is None and stX['autoUnitCalls'] == 1
+       and (stX['lastPick'] or {}).get('why') == '매칭 실패' and eX1['unit'] == 'e34-num', stX['lastPick'])
+    ok('⑤ 매칭 실패 → 지금 선택대로 채점하고 0점 차단',
+       bool((eX1.get('result') or {}).get('wrongPaper')) and eX1['confirmed'] is False, eX1['score'])
+    ok('⑤ 매칭 실패 화면 콘솔 에러 0', not eX, eX[:3])
+    cX.close()
+
     # ══════════════ ③ 모바일 — 안내 문구 ══════════════
     mctx = browser.new_context(viewport={"width": 390, "height": 844}, locale='ko-KR',
                                is_mobile=True, has_touch=True, device_scale_factor=2,
