@@ -545,7 +545,7 @@
   }
 
   /* =========================================================== 원장 PIN 잠금
-     · 4자리 PIN(처음 값 9393)은 해시(FNV-1a)로만 남긴다 — 기기에 번호를 그대로 쓰지 않는다.
+     · 4자리 PIN은 해시(FNV-1a)로만 남긴다. 처음 값(9393)으로는 원장 모드가 열리지 않고 새 PIN을 정해야 열린다.
        자리 수가 짧으니 부스에서 남의 설정·코인을 못 건드리게 하는 잠금이지, 계정 보안은 아니다.
      · 원장 인증은 기본이 탭을 닫으면 풀리는 sessionStorage. '12시간 유지'를 켜면 localStorage.
      · 학생 전환(설정에서 켤 때) · 점수 수정 · 강제 확정 · world 잠금 해제 · 코인 조정 · 학생 명부는
@@ -556,7 +556,21 @@
   var ADMIN_KEEP = 'gns-admin-keep';
   var ADMIN_KEEP_MS = 12 * 60 * 60 * 1000;
   var DEFAULT_PIN = '9393';
-  var pinFail = { n: 0, until: 0 };
+  /* 틀린 횟수·잠금 시각은 localStorage 에 남긴다 — 새로고침으로 횟수를 지울 수 없게.
+     5번 틀릴 때마다 30초 → 2분 → 10분 → 30분으로 잠금이 길어진다. */
+  var ADMIN_FAIL = 'gns-admin-fail';
+  var pinFail = (function () {
+    var f = parse(lsGet(ADMIN_FAIL)) || {};
+    return { n: num(f.n, 0), until: num(f.until, 0), lv: num(f.lv, 0) };
+  })();
+  function pinFailSave() { lsSet(ADMIN_FAIL, JSON.stringify(pinFail)); }
+  var PIN_LOCK_STEPS = [30000, 120000, 600000, 1800000];
+  /* 너무 쉬운 PIN(기본값·같은 숫자·연속 숫자)은 새 PIN으로 받지 않는다 */
+  function weakPin(p) {
+    p = String(p || '');
+    if (p === DEFAULT_PIN || /^(\d)\1{3}$/.test(p)) return true;
+    return '0123456789 9876543210'.indexOf(p) >= 0;
+  }
 
   function ssGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
   function ssSet(k, v) { try { sessionStorage.setItem(k, v); return true; } catch (e) { return false; } }
@@ -605,7 +619,6 @@
   function lockAdmin() {
     ssDel(ADMIN_SESS);
     lsSet(ADMIN_KEEP, '0');
-    pinFail.n = 0; pinFail.until = 0;
     clearTimeout(idleTimer); idleTimer = 0;
     adminEvent(false);
   }
@@ -634,6 +647,7 @@
   function setPin(current, next) {
     if (!checkPin(current)) return { ok: false, reason: 'current' };
     if (!/^\d{4}$/.test(String(next == null ? '' : next))) return { ok: false, reason: 'format' };
+    if (weakPin(next)) return { ok: false, reason: 'weak' };
     adminSave({ hash: pinHash(String(next)), custom: true, at: Date.now() });
     return { ok: true };
   }
@@ -704,7 +718,6 @@
     return new Promise(function (resolve) {
       if (isAdmin()) { resolve(true); return; }
       if (typeof document === 'undefined' || !document.body) { resolve(false); return; }
-      if (pinFail.until > Date.now()) { resolve(false); return; }
       adminCss();
       var wrap = document.createElement('div');
       wrap.className = 'gp-wrap';
@@ -736,18 +749,54 @@
         void card.offsetWidth;
         card.classList.add('gp-shake');
       }
+      /* mode: 'pin' 평소 입력 → (기본 PIN이면) 'new1' 새 PIN → 'new2' 한 번 더 */
+      var mode = 'pin', firstNew = '';
+      function lockLeft() { return Math.max(0, pinFail.until - Date.now()); }
+      function lockMsg() {
+        var s = Math.ceil(lockLeft() / 1000);
+        return '여러 번 틀려 잠겼습니다 · ' + (s >= 60 ? Math.ceil(s / 60) + '분' : s + '초') + ' 뒤에 다시 시도해 주세요';
+      }
+      if (lockLeft()) { err.textContent = lockMsg(); input.disabled = true; setTimeout(function () { if (!done) { input.disabled = false; err.textContent = ''; input.focus(); } }, lockLeft() + 50); }
+      function askNew(text) {
+        mode = 'new1'; firstNew = '';
+        wrap.querySelector('#gpTitle').textContent = '🔐 새 원장님 PIN 정하기';
+        sub.textContent = '지금 PIN은 처음 설치할 때의 기본값이라 누구나 알 수 있어요. 원장님만 아는 새 4자리를 정해 주세요. (같은 숫자·1234 같은 연속 숫자는 안 돼요)';
+        err.textContent = text || '';
+        input.value = ''; input.focus();
+      }
       function submit() {
         var v = String(input.value || '').replace(/\D/g, '');
         if (v.length !== 4) { err.textContent = '숫자 4자리를 넣어 주세요'; shake(); input.focus(); return; }
-        if (checkPin(v)) { pinFail.n = 0; pinFail.until = 0; grantAdmin(!!keep.checked); close(true); return; }
+        if (mode === 'new1') {
+          if (weakPin(v)) { input.value = ''; err.textContent = '너무 쉬운 번호예요 · 다른 4자리를 넣어 주세요'; shake(); return; }
+          firstNew = v; mode = 'new2'; input.value = ''; err.textContent = '';
+          sub.textContent = '확인을 위해 새 PIN을 한 번 더 넣어 주세요.';
+          input.focus(); return;
+        }
+        if (mode === 'new2') {
+          if (v !== firstNew) { askNew('두 번 넣은 번호가 달라요 · 처음부터 다시 정해 주세요'); shake(); return; }
+          adminSave({ hash: pinHash(v), custom: true, at: Date.now() });
+          grantAdmin(!!keep.checked); close(true); return;
+        }
+        if (lockLeft()) { input.value = ''; err.textContent = lockMsg(); shake(); return; }
+        if (checkPin(v)) {
+          pinFail.n = 0; pinFail.until = 0; pinFail.lv = 0; pinFailSave();
+          /* 기본 PIN(9393)으로는 원장 모드를 열지 않고, 새 PIN을 정해야만 열린다 */
+          if (!adminCfg().custom) { askNew(); return; }
+          grantAdmin(!!keep.checked); close(true); return;
+        }
         pinFail.n++;
         input.value = '';
         if (pinFail.n >= 5) {
-          pinFail.n = 0; pinFail.until = Date.now() + 30000;
-          err.textContent = '5번 틀렸습니다 · 30초 뒤에 다시 시도해 주세요';
-          close(false);
+          pinFail.n = 0;
+          pinFail.until = Date.now() + PIN_LOCK_STEPS[Math.min(pinFail.lv, PIN_LOCK_STEPS.length - 1)];
+          pinFail.lv++;
+          pinFailSave();
+          err.textContent = lockMsg();
+          shake();
           return;
         }
+        pinFailSave();
         err.textContent = 'PIN이 맞지 않습니다 (' + pinFail.n + '/5)';
         shake();
         input.focus();
