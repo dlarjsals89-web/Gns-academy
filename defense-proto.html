@@ -583,6 +583,28 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
 .exitbtn.on{border-color:#7CF7B8;background:rgba(124,247,184,.12);color:#C9FFE5}
 .modeinfo{font-size:10.5px;line-height:1.5;color:#9EB2CC;margin:6px 0 8px;padding:7px 9px;border-radius:9px;background:rgba(255,255,255,.04)}
 .modeinfo b{color:#FFE9A8}
+/* 디펜스 덱 — 소환은 이 6명 중에서만 */
+.deckbox{margin:8px 0 2px;padding:7px 8px 8px;border-radius:11px;background:rgba(20,30,54,.92);border:1px solid rgba(246,206,114,.35)}
+.deckbox .dk-head{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.deckbox .dk-head b{font-size:11px;font-weight:900;color:#FFE9A8}
+.deckbox .dk-head span{font-size:9px;color:#9FB2CC;flex:1 1 auto}
+.deckbox .dk-reset{font-size:9.5px;font-weight:900;color:#F6CE72;background:rgba(246,206,114,.14);border:1px solid rgba(246,206,114,.35);border-radius:8px;padding:4px 7px;min-height:28px}
+.dk-row{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-top:6px}
+.dk-slot{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;padding:3px 2px 4px;border-radius:9px;min-height:62px;
+  background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);color:#DCE8F8;cursor:pointer;min-width:0}
+.dk-slot .sp{width:36px;height:36px;border-radius:50%;overflow:hidden;background:rgba(255,255,255,.08)}
+.dk-slot .sp svg{width:100%;height:100%;display:block}
+.dk-slot .nm{font-size:8.5px;font-weight:900;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dk-slot .mt{position:absolute;right:2px;top:1px;font-size:8px}
+.dk-slot.on{border-color:#FFC24B;box-shadow:0 0 0 2px rgba(255,194,75,.45) inset;background:rgba(255,194,75,.14)}
+.dk-slot:disabled{cursor:default}
+.dk-pick{display:none;margin-top:6px}
+.dk-pick.on{display:block}
+.dk-pick>span{display:block;font-size:9px;color:#9FB2CC;margin-bottom:4px}
+.dk-list{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;max-height:156px;overflow:auto}
+.dk-list .dk-slot{min-height:58px}
+/* 연구력 강화 — 판 안에서만 */
+.sm.up{background:linear-gradient(180deg,rgba(24,70,52,.95),rgba(10,40,30,.95));border-color:rgba(120,220,150,.4);color:#C9F5DA}
 /* 문명 챕터 · 난이도 */
 .chap-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:11px 0 6px}
 .chap-head b{font-size:11px;font-weight:900;color:#FFE9A8}
@@ -863,7 +885,7 @@ body.pre #app *{animation-play-state:paused!important}
 
     <aside class="side">
       <div class="sp">
-        <div class="sp-title">🧬 소환 풀 · 보유 위인</div>
+        <div class="sp-title">🧬 디펜스 덱 · 소환은 이 중에서</div>
         <div id="poolList" class="poollist"></div>
       </div>
       <div class="sp">
@@ -890,6 +912,7 @@ body.pre #app *{animation-play-state:paused!important}
       <button class="sm" id="btnLucky">🎰 행운 도박 <span class="cc">💎1</span></button>
       <button class="sm" id="btnBonus" hidden>📝 시험 +100🔬</button>
       <button class="sm myth" id="btnMyth">⚡ 신화 조합</button>
+      <button class="sm up" id="btnUp">📈 공격 +10% <span class="cc">🔬200</span></button>
     </div>
   </section>
 </div>
@@ -897,7 +920,7 @@ body.pre #app *{animation-play-state:paused!important}
 <div id="modebox" role="dialog" aria-modal="true" aria-labelledby="modeTitle">
   <div class="mcard modecard">
     <div class="mhead"><b id="modeTitle">🏛️ 신전 방어 — 모드 선택</b></div>
-    <div class="mnote">혼자 스테이지를 밀거나, <b>AI 파트너</b>와 둘이 출구를 막습니다. (협동 상대는 실제 친구가 아니라 컴퓨터입니다.) 소환 풀은 <b>상점에서 해금한 위인</b>만 들어갑니다.</div>
+    <div class="mnote">혼자 스테이지를 밀거나, <b>AI 파트너</b>와 둘이 출구를 막습니다. (협동 상대는 실제 친구가 아니라 컴퓨터입니다.) 소환은 아래 <b>디펜스 덱 6명</b> 중에서만 나옵니다.</div>
     <div class="mode-grid">
       <button type="button" class="modebtn" data-mode="solo">🧍 솔로 디펜스<small>혼자서 스테이지를 밀기</small></button>
       <button type="button" class="modebtn on" data-mode="coop">🤝 AI 파트너 협동<small>AI 파트너(컴퓨터)와 2인 협동</small></button>
@@ -917,6 +940,12 @@ body.pre #app *{animation-play-state:paused!important}
       <b>출구 방식</b>
       <button type="button" class="exitbtn on" data-exit="shared">🚪 공동 출구<small>하나의 문을 함께</small></button>
       <button type="button" class="exitbtn" data-exit="split">🚪🚪 각자 출구<small>내 문 · AI 파트너 문 따로</small></button>
+    </div>
+    <div class="deckbox" id="deckBox">
+      <div class="dk-head"><b>🧬 디펜스 덱</b><span id="dkSub">소환은 이 6명 중에서만 나와요 · 칸을 눌러 바꾸기</span>
+        <button type="button" class="dk-reset" id="btnDeckAuto">강한 순 자동</button></div>
+      <div class="dk-row" id="dkRow"></div>
+      <div class="dk-pick" id="dkPick"><span id="dkPickTx">바꿔 넣을 위인을 고르세요</span><div class="dk-list" id="dkList"></div></div>
     </div>
     <div class="modeinfo" id="modeInfo"></div>
     <div class="roomrow">
@@ -975,11 +1004,11 @@ body.pre #app *{animation-play-state:paused!important}
     <div class="helpgoal">🎯 몬스터는 <b>아래 정문</b>에서 나와 광장을 <b>한 바퀴</b> 돌아요. 다시 정문에 닿기 전에 잡으세요!<br>
       <b>50마리</b>가 지나가면 실패, <b>목표 웨이브</b>까지 버티면 클리어예요.</div>
     <div class="helplist">
-      <div class="helprow"><div class="hi">🎲</div><div><b>1. 소환</b><span><em>🔬 연구력 15</em>로 위인을 불러요. 몬스터를 잡으면 연구력이 다시 모여요.</span></div></div>
+      <div class="helprow"><div class="hi">🎲</div><div><b>1. 소환</b><span><em>🔬 연구력 15</em>로 <em>디펜스 덱 6명</em> 중 한 명을 불러요. 몬스터를 잡으면 연구력이 다시 모여요. 남는 연구력은 <em>📈 공격 +10%</em>(🔬200, 판마다 3번까지)에 써요.</span></div></div>
       <div class="helprow"><div class="hi">🔀</div><div><b>2. 합성</b><span><em>같은 위인 · 같은 등급</em> 2명을 끌어다 겹치면 한 등급 위로! (일반 → 희귀 → 영웅 → 전설) 등급 표시가 <em>금색 ▲</em>로 반짝이면 겹칠 짝이 있다는 뜻이에요.</span></div></div>
       <div class="helprow"><div class="hi">📍</div><div><b>3. 자리</b><span>위인을 누르면 <em>사거리 원</em>이 보여요. 길에 닿는 <em>바깥 칸</em>이 좋아요. <em>💤 길 밖</em> 표시가 뜨면 바깥으로 옮겨 주세요.</span></div></div>
       <div class="helprow"><div class="hi">🔥</div><div><b>4. 상성</b><span>몬스터 머리 위 속성을 보세요. <em>불 ▶ 풀 ▶ 물 ▶ 불</em>, <em>빛 ↔ 어둠</em> — 약점을 때리면 1.3배!</span></div></div>
-      <div class="helprow"><div class="hi">⚡</div><div><b>5. 인연 · 신화</b><span>같은 속성을 2·3·5명 모으면 공격력 +5·12·25%. <em>조합표</em>의 재료 3명이 모이면 신화 강림!</span></div></div>
+      <div class="helprow"><div class="hi">⚡</div><div><b>5. 인연 · 신화</b><span>같은 속성을 2·3·5명 모으면 공격력 +5·12·25%. <em>조합표</em>의 재료 3명이 모두 <em>영웅 이상</em>이면 신화 강림!</span></div></div>
     </div>
     <button type="button" class="again" id="btnHelpOk">알겠어요! ⚔️</button>
   </div>
@@ -2013,6 +2042,8 @@ const ENTRY_COST = {solo:150, coop:150};
 const RP_START = 150;        /* 판 시작 연구력 */
 const SUMMON_COST = 15;      /* 소환 1회 비용 */
 const RP_BONUS = 100;        /* 시험 보너스 1회 */
+/* 남는 연구력의 쓸 곳 — 판 안에서만: 🔬200 마다 내 위인 전체 공격 +10%, 판마다 3번까지 (판이 끝나면 사라짐) */
+const UP = {cost:200, max:3, pct:.10};
 const COOP = {on:true, exit:'shared', partnerName:'민수'};
 /* ── 플레이 기록 (시장 조사 (라)) — 게임 4종이 같은 키에 한 줄씩 덧붙인다.
    날짜까지만 남기고 이름·학년·기기·시각은 넣지 않는다. 이 기기 안에만 저장(외부 전송 없음).
@@ -2110,7 +2141,50 @@ let DEFSTATE = defLoad();
    · 5스테이지마다 마지막 웨이브에 시대의 군주(보스). 진행도는 학생 지갑(state.camp.defense)에 저장.
    ===================================================================== */
 const CAMP = window.GNS_CAMPAIGN || null;
-const D_ERA = 25, D_TOTAL = 150, KD = 0.80;
+const D_ERA = 25, D_TOTAL = 150;
+/* 몬스터 체력 계수 — 3차 밸런스(가상 플레이어 시뮬레이션)로 정한 스테이지 함수. 예전 값은 모든 스테이지 0.80 */
+/* 몬스터 체력 계수는 두 부분:
+   ① KD_BASE — 시대 마지막(목표 웨이브가 가장 긴) 스테이지 기준 계수. 사이는 직선으로 잇는다.
+   ② 같은 시대 안에서 목표 웨이브가 짧은 앞쪽 스테이지는 그만큼 쉬우므로, 모자란 웨이브 1개마다 ×KD_WAVE.
+   시뮬레이터로 잰 값 (덱 6명 · 내보내기 · 영웅 이상 신화 · 📈 공격 강화를 모두 넣은 상태, 손 속도 4종 평균):
+   · 1~7스테이지 입문 — 천천히 오른다.
+   · 8~20스테이지 — 강화 0코인 스타터가 8:약 80% → 12:약 60% → 15~20:약 50%로 완만하게 내려가도록 (절벽 없이).
+   · 25스테이지부터 — 스타터만 강화한 학생(권장 코인) 약 55%, 위인을 산 학생 거의 100%, 둘의 평균 60~80%. */
+const KD_BASE = [[8, 6.24], [10, 6.06], [12, 5.19], [15, 5.62], [20, 4.62], [24, 5.0], [25, 6.1],
+  [26, 5.7], [33, 5.6], [40, 5.37], [50, 4.22], [62, 3.65], [75, 2.70], [100, 1.99], [112, 1.88], [125, 1.35], [137, 1.27], [150, .82]];
+const KD_WAVE = 1.17;
+const KD_INTRO = 8;                               /* 이 스테이지부터 본 곡선 */
+function lerpPts(P, d){
+  if(d <= P[0][0]) return P[0][1];
+  for(let i = 1; i < P.length; i++){
+    const a = P[i - 1], b = P[i];
+    if(d <= b[0]) return a[1] + (b[1] - a[1]) * (d - a[0]) / (b[0] - a[0]);
+  }
+  return P[P.length - 1][1];
+}
+function kdModel(d){ return lerpPts(KD_BASE, d) * Math.pow(KD_WAVE, (11 + dEra(d)) - dTarget(d)); }
+function dKD(d){
+  if(d >= KD_INTRO) return kdModel(d);
+  return lerpPts([[1, .80], [3, 2.0], [5, 6.0], [KD_INTRO, kdModel(KD_INTRO)]], d);   /* 입문 — 1스테이지는 예전과 같은 0.80 */
+}
+/* 디펜스 덱 — 소환은 이 6명 중에서만. 위인을 많이 살수록 겹치지 않아 합성이 막히던 문제를 막는다 */
+const DECK_N = 6;
+function heroPow(id){
+  const raw = RAW[id]; if(!raw) return 0;
+  let m = 1; try{ m = (G && G.stats) ? (G.stats(id).atkMul || 1) : 1; }catch(e){}
+  return (0.70 + raw.atk / 420) * m;
+}
+function deckAuto(){ return ownedPool().map(h => h.id).sort((a,b) => heroPow(b) - heroPow(a) || (a < b ? -1 : 1)).slice(0, DECK_N); }
+/* 실제로 쓰는 덱 — 보유 6명 이하면 보유 전체, 고른 덱은 아직 보유한 위인만 남기고 빈자리는 강한 순으로 채운다 */
+function deckIds(){
+  const own = ownedPool().map(h => h.id);
+  if(own.length <= DECK_N) return own.slice().sort((a,b) => heroPow(b) - heroPow(a));
+  const has = {}; own.forEach(id => { has[id] = 1; });
+  const out = [];
+  (Array.isArray(DCAMP.deck) ? DCAMP.deck : []).forEach(id => { if(has[id] && out.indexOf(id) < 0 && out.length < DECK_N) out.push(id); });
+  deckAuto().concat(own).forEach(id => { if(out.length < DECK_N && out.indexOf(id) < 0) out.push(id); });
+  return out;
+}
 const dEra = d => Math.min(6, Math.max(1, Math.ceil(d / D_ERA)));
 const dLocal = d => ((d - 1) % D_ERA) + 1;
 const dBoss = d => d % 5 === 0;
@@ -2123,7 +2197,13 @@ function dRead(){
   if(!c){ try{ c = JSON.parse(localStorage.getItem('gns-def-camp-v1') || 'null'); }catch(e){} }
   c = c || {};
   const prog = Math.max(0, Math.min(D_TOTAL, parseInt(c.prog, 10) || 0));
-  return {prog, pick:Math.max(1, Math.min(Math.min(D_TOTAL, prog + 1), parseInt(c.pick, 10) || prog + 1))};
+  const out = {prog, pick:Math.max(1, Math.min(Math.min(D_TOTAL, prog + 1), parseInt(c.pick, 10) || prog + 1))};
+  /* 디펜스 덱 — 같은 저장(camp.defense)에 deck:[id…] 필드만 덧붙인다. 없거나 잘못되면 자동(강한 순) */
+  if(Array.isArray(c.deck)){
+    const seen = {};
+    out.deck = c.deck.filter(id => typeof id === 'string' && RAW[id] && !seen[id] && (seen[id] = 1)).slice(0, DECK_N);
+  }
+  return out;
 }
 let DCAMP = dRead();
 function dSave(){
@@ -2131,21 +2211,31 @@ function dSave(){
   try{
     if(W && W.state && W.write){
       const st = W.state();
-      st.camp = Object.assign({}, st.camp || {}, {defense:{prog:DCAMP.prog, pick:DCAMP.pick}});
+      const dd = {prog:DCAMP.prog, pick:DCAMP.pick};
+      if(Array.isArray(DCAMP.deck)) dd.deck = DCAMP.deck.slice(0, DECK_N);
+      st.camp = Object.assign({}, st.camp || {}, {defense:dd});
       W.write(st, '디펜스 캠페인 진행');
     } else localStorage.setItem('gns-def-camp-v1', JSON.stringify(DCAMP));
   }catch(e){}
 }
 function dColl(){ try{ return CAMP ? CAMP.collOfState(G.state()) : 1; }catch(e){ return 1; } }
-/* 내 화력 지수 — 보유 위인 상위 5명의 성장 배율 평균 × 도감 공명 (시작 = 100) */
+/* 내 화력 지수 — 디펜스 덱 상위 5명의 성장 배율 평균 × 도감 공명 (시작 = 100) */
 function dMyPow(){
   if(!CAMP || !G) return 100;
   const st = G.state(); const own = st.owned || {};
-  const arr = Object.keys(own).map(id => CAMP.unitPow(id, own[id].lv || 1, own[id].star || 1)).sort((a,b) => b - a).slice(0, 5);
+  const arr = deckIds().filter(id => own[id]).map(id => CAMP.unitPow(id, own[id].lv || 1, own[id].star || 1)).sort((a,b) => b - a).slice(0, 5);
   const base = ['gauss','pythagoras','newton','euclid','pascal'].map(id => CAMP.unitPow(id, 1, 1)).reduce((a,b) => a + b, 0);
   return Math.round(Math.pow(arr.reduce((a,b) => a + b, 0) / base * dColl(), .8) * 100);
 }
-function dRecPow(d){ return Math.round(dPower(d) * 100); }
+/* 권장 화력 — 실제 난이도(dKD 반영)에 맞춘 값. 마지막 웨이브 몬스터 체력 지수 H 에 대해
+   '이 화력이면 약 절반을 깬다'가 100·e^1.30·(H/…)^1.18 (시뮬레이터 측정값에 맞춘 식, 오차 약 ±10%).
+   권장은 그보다 10% 높게 — 내 화력이 권장 이상이면 대체로 깬다. 무한 모드처럼 목표가 없으면 예전 식 */
+const REC_A = 1.18, REC_B = 1.30, REC_MARGIN = 1.10;
+function dHalfPow(d){
+  const H = dPower(d) * dKD(d) * Math.pow(1.28, dTarget(d) - 9);
+  return Math.exp(REC_B + REC_A * Math.log(H));
+}
+function dRecPow(d){ return Math.max(100, Math.round(dHalfPow(d) * REC_MARGIN)); }
 function dEnergy(){ return CAMP ? CAMP.energy() : 99; }
 const dchAt = id => DCH.find(c => c.id === id) || DCH[0];
 function dchClears(id){ const c = DEFSTATE.cleared[id]; return c && typeof c === 'object' ? Object.keys(c).filter(k => c[k]) : []; }
@@ -2735,7 +2825,10 @@ function canMerge(a,b){
 }
 function firstEmpty(){ for(let i=0;i<N;i++) if(!S.board[i]) return i; return -1; }
 function freeCount(){ return S.board.filter(x=>!x).length; }
-const RECIPE_READY = () => MYTHS.find(m=>m.mat.every(id=>S.board.some(h=>h&&h.id===id&&!h.myth))) || null;
+/* 신화 재료는 영웅(epic) 이상만 — 일반 3명으로 신화가 나오던 지름길을 막는다 */
+const MYTH_MIN_TIER = 2;
+const isMat = (h, id) => !!(h && h.id === id && !h.myth && TIER[h.tier].i >= MYTH_MIN_TIER);
+const RECIPE_READY = () => MYTHS.find(m=>m.mat.every(id=>S.board.some(h=>isMat(h, id)))) || null;
 
 /* ---------- 등급 연출 DOM — 발밑 오라 · 링 · 후광 · 불꽃 · 빛기둥 ---------- */
 const RANKMARK = {
@@ -2826,9 +2919,9 @@ function rollTier(table){
   return {tier:last[0], p:last[1]};
 }
 function randHero(){
-  const pool = ownedPool();
+  const pool = deckIds();
   if(!pool.length) return HEROES[(Math.random()*HEROES.length)|0].id;
-  return pool[(Math.random()*pool.length)|0].id;   /* 해금한 위인만 소환된다 */
+  return pool[(Math.random()*pool.length)|0];      /* 디펜스 덱 6명(보유 6명 이하면 보유 전체)에서만 소환된다 */
 }
 const pct = p => (Math.round(p*10000)/100)+'%';
 const josa = (name, a, b) => { const c=name.charCodeAt(name.length-1); return ((c-0xAC00)%28) ? a : b; };
@@ -2946,8 +3039,9 @@ function tryMyth(m){
   if(!m) return;
   const slots=[];
   for(const id of m.mat){
-    const k=S.board.findIndex(h=>h&&h.id===id&&!h.myth);
-    if(k<0) return;
+    let k=-1;                                       /* 영웅 이상 중 가장 낮은 등급을 재료로 쓴다 */
+    S.board.forEach((h,i)=>{ if(isMat(h, id) && (k<0 || TIER[h.tier].i < TIER[S.board[k].tier].i)) k=i; });
+    if(k<0){ toast('⚡ 신화 재료 3명이 모두 <b>영웅 이상</b>이어야 해요'); return; }
     slots.push(k);
   }
   slots.sort((a,b)=>a-b);
@@ -2979,6 +3073,16 @@ function bonus(){
   S.bonusUsed=true; S.rp+=RP_BONUS;
   toast('📝 <b>시범 지급 +' + RP_BONUS + ' 🔬 연구력</b> — 원장 모드 전용 (실제 시험과 무관)');
   slog('📝 시험 연구력 보너스 +' + RP_BONUS + '🔬');
+  updateHUD();
+}
+function buyUp(){
+  if(!S.running || S.paused) return;
+  const n = S.upN || 0;
+  if(n >= UP.max){ flashBtn('#btnUp'); toast('📈 이번 판 공격 강화는 ' + UP.max + '번 모두 썼어요'); return; }
+  if(S.rp < UP.cost){ flashBtn('#btnUp'); toast('🔬 연구력 ' + UP.cost + '이 필요해요 — 몬스터를 잡아 모아요'); return; }
+  S.rp -= UP.cost; S.upN = n + 1;
+  toast(`📈 <b>전체 공격 +${Math.round(UP.pct*100*S.upN)}%</b> (${S.upN}/${UP.max}) — 이번 판에서만`);
+  slog(`📈 연구력 ${UP.cost}🔬 → 전체 공격 +${Math.round(UP.pct*100)}% (누적 +${Math.round(UP.pct*100*S.upN)}%)`);
   updateHUD();
 }
 function setSpeed(){
@@ -3090,7 +3194,7 @@ function pickKind(){
 }
 function spawnMonster(kind){
   const b=MTYPE[kind], ch=dchAt(S.chapter), df=DDIF.normal;
-  const stP = S.stageD ? dPower(S.stageD) * KD : ch.power * Math.max(1, dPower(Math.max(1, DCAMP.prog)) * .9);
+  const stP = S.stageD ? dPower(S.stageD) * dKD(S.stageD) : ch.power * Math.max(1, dPower(Math.max(1, DCAMP.prog)) * .9);
   const scale=Math.pow(1.28,S.wave-1)*stP;
   let hp=Math.round(b.hp*scale*df.hp);
   const isBoss = !!(S.stageD && dBoss(S.stageD) && S.target && S.wave >= S.target && kind === 'dragon' && !S.monsters.some(x => x.boss && !x.dead) && !S.bossSpawned);
@@ -3298,7 +3402,7 @@ function heroTick(h,i,dt){
   if(!t){ h.cd=.1; return; }
   h.cd=h.maxCd*(0.9+Math.random()*0.2);
   const a=ATTR[BY[h.id].attr];
-  fire(p.x, p.y-ch*.1, t, BY[h.id].shot, a.color, h.atk*famMult(BY[h.id].attr), h);
+  fire(p.x, p.y-ch*.1, t, BY[h.id].shot, a.color, h.atk*famMult(BY[h.id].attr)*(1 + UP.pct*(S.upN||0)), h);
   const el=heroEls[h.uid];
   if(el){ el.classList.remove('atk'); void el.offsetWidth; el.classList.add('atk'); }
   S.parts.push({x:p.x,y:p.y-ch*.08,r:cw*.3,color:a.color,t:0,life:.28,kind:'ring'});
@@ -3540,6 +3644,11 @@ function updateButtons(){
   syncBonusBtn();
   $('#btnBonus').classList.toggle('dim', S.bonusUsed);
   $('#btnBonus').textContent = S.bonusUsed ? '📝 완료' : '📝 시험 +' + RP_BONUS + '🔬';
+  const bu=$('#btnUp'), un=S.upN||0;
+  if(bu){
+    bu.classList.toggle('dim', un >= UP.max || S.rp < UP.cost);
+    bu.innerHTML = un >= UP.max ? `📈 공격 +${Math.round(UP.pct*100*un)}% 최대` : `📈 공격 +${Math.round(UP.pct*100)}% <span class="cc">🔬${UP.cost} · ${un}/${UP.max}</span>`;
+  }
   const bmy=$('#btnMyth'), ready=RECIPE_READY();
   bmy.classList.toggle('ready', !!ready);
   bmy.textContent = ready ? '⚡ 신화 강림!' : '⚡ 신화 조합';
@@ -3547,23 +3656,23 @@ function updateButtons(){
 }
 function matHTML(id, has, big){
   const h=BY[id];
-  return `<div class="mat${has?' has':''}${big?' big':''}" title="${h.name}">${getHeroSpriteSVG(id,'common')}</div>`;
+  return `<div class="mat${has?' has':''}${big?' big':''}" title="${h.name} (영웅 이상)">${getHeroSpriteSVG(id, has ? 'epic' : 'common')}</div>`;
 }
 function recipeHTML(m, big){
-  const has=m.mat.map(id=>S.board.some(h=>h&&h.id===id&&!h.myth));
+  const has=m.mat.map(id=>S.board.some(h=>isMat(h, id)));
   const ready=has.every(Boolean);
   return `<div class="recipe${ready?' ready':''}${big?' big':''}">
     <div class="rec-top"><span>⚡</span><span>${m.name}</span>
-      <span style="margin-left:auto;font-size:8.5px;color:${ready?'#FFE9A8':'#7C8CA8'}">${ready?'강림 가능!':has.filter(Boolean).length+'/3'}</span></div>
+      <span style="margin-left:auto;font-size:8.5px;color:${ready?'#FFE9A8':'#7C8CA8'}">${ready?'강림 가능!':has.filter(Boolean).length+'/3 · 영웅 이상'}</span></div>
     <div class="rec-mats">${m.mat.map((id,i)=>matHTML(id,has[i],big)).join('<span class="mattx">+</span>')}</div>
     ${big?`<button class="rbtn" data-myth="${m.key}" ${ready?'':'disabled'}>${ready?'⚡ 강림!':'재료 부족'}</button>`:''}
   </div>`;
 }
 function renderPool(){
   const el=$('#poolList'); if(!el) return;
-  const own = ownedPool();
-  const chips = own.slice(0, 12).map(h=>`<span class="poolh" title="${h.name}">${getHeroSpriteSVG(h.id)}</span>`).join('');
-  setHTML(el, `<div class="poolcount">해금 <b>${own.length}</b> / 108 · 소환은 이 중에서</div>${chips}`
+  const own = ownedPool(), dk = deckIds();
+  const chips = dk.map(id=>`<span class="poolh" title="${BY[id] ? BY[id].name : id}">${getHeroSpriteSVG(id)}</span>`).join('');
+  setHTML(el, `<div class="poolcount">덱 <b>${dk.length}</b>명 · 보유 ${own.length} / 108</div>${chips}`
     + `<a class="poollink" href="shop-proto.html">🛒 상점에서 더 해금</a>`);
 }
 function renderSide(){
@@ -3713,6 +3822,7 @@ $('#badges').addEventListener('click', e=>{
 $('#btnSummon').addEventListener('click', summon);
 $('#btnLucky').addEventListener('click', lucky);
 $('#btnBonus').addEventListener('click', bonus);
+$('#btnUp').addEventListener('click', buyUp);
 document.addEventListener('gns:admin-change', syncBonusBtn);      /* 원장 모드 켜짐/꺼짐에 바로 맞춘다 */
 document.addEventListener('gns:admin-idle-lock', syncBonusBtn);
 $('#btnSpeed').addEventListener('click', setSpeed);
@@ -3857,7 +3967,7 @@ function renderDStage(){
   if(inf){ t.textContent='♾️ 무한 챌린지'; $('#dsSub').textContent='목표 없이 최대한 오래 버티기 · 최고 웨이브 기록'; $('#dsPow').style.width='0%'; return; }
   t.textContent = `${ch.icon} ${ch.name} ${dLocal(d)}${dBoss(d) ? ' · 👑 군주전' : ''}${d <= DCAMP.prog ? ' ✓' : ''} (${d}/${D_TOTAL}) · 목표 ${dTarget(d)}웨이브`;
   const mp = dMyPow(), rp = dRecPow(d);
-  $('#dsSub').textContent = `내 화력 ${mp.toLocaleString()} · 권장 ${rp.toLocaleString()}${mp >= rp ? ' — 도전해 볼 만해요!' : (mp >= rp * .85 ? ' — 아슬아슬' : ' — 공부해서 위인을 키워요')}`;
+  $('#dsSub').textContent = `내 화력 ${mp.toLocaleString()} · 권장 ${rp.toLocaleString()}${mp >= rp ? ' — 도전해 볼 만해요!' : (mp >= rp * .80 ? ' — 아슬아슬' : ' — 공부해서 위인을 키워요')}`;
   $('#dsPow').style.width = Math.max(4, Math.min(100, mp / rp * 100)).toFixed(1) + '%';
 }
 function paintModeUI(){
@@ -3878,11 +3988,45 @@ function paintModeUI(){
   if(sb) sb.classList.toggle('dim', bal < cost || !!(CAMP && dEnergy() < 1));
   if(sb) sb.innerHTML = (COOP.on ? 'AI 파트너와 협동 시작' : '솔로 디펜스 시작') + ` <em style="font-style:normal;font-size:11px;opacity:.85">🪙${ENTRY_COST[COOP.on ? 'coop' : 'solo']} · 🔋1</em> ⚔️`;
 }
+let deckSel = -1;                  /* 바꾸려고 누른 덱 칸 */
+/* 덱 칸은 작으니 얼굴(머리·어깨)만 크게 — 그림이 없으면 기존 스프라이트 */
+function deckFace(id){
+  try{ if(window.getHero108Art){ const f = window.getHero108Art(id, {mode:'face', stage:1}); if(f) return f; } }catch(e){}
+  return getHeroSpriteSVG(id);
+}
+function renderDeckBox(){
+  const row = $('#dkRow'); if(!row) return;
+  const own = ownedPool().map(h => h.id);
+  const dk = deckIds(), locked = own.length <= DECK_N;
+  const matIds = {}; MYTHS.forEach(m => m.mat.forEach(id => { matIds[id] = 1; }));
+  if(deckSel >= dk.length) deckSel = -1;
+  const chip = (id, i, cls) => `<button type="button" class="dk-slot${cls||''}" data-${i == null ? 'pick' : 'slot'}="${i == null ? id : i}" ${locked ? 'disabled' : ''}
+      aria-label="${BY[id] ? BY[id].name : id}${matIds[id] ? ' · 신화 재료' : ''}">
+      <span class="sp">${deckFace(id)}</span><span class="nm">${BY[id] ? BY[id].name : id}</span>${matIds[id] ? '<span class="mt" title="신화 재료">⚡</span>' : ''}</button>`;
+  row.innerHTML = dk.map((id, i) => chip(id, i, deckSel === i ? ' on' : '')).join('');
+  $('#dkSub').textContent = locked
+    ? `보유 ${own.length}명 — 모두 소환돼요 (7명 이상 보유하면 6명을 골라요)`
+    : `보유 ${own.length}명 중 6명만 소환돼요 · 칸을 눌러 바꾸기 · ⚡ 신화 재료`;
+  $('#btnDeckAuto').hidden = locked;
+  const pk = $('#dkPick');
+  if(deckSel < 0 || locked){ pk.classList.remove('on'); $('#dkList').innerHTML = ''; return; }
+  pk.classList.add('on');
+  $('#dkPickTx').textContent = `${BY[dk[deckSel]].name} 대신 넣을 위인을 고르세요 (강한 순)`;
+  $('#dkList').innerHTML = own.filter(id => dk.indexOf(id) < 0).sort((a,b) => heroPow(b) - heroPow(a)).map(id => chip(id, null)).join('');
+}
+function setDeck(arr){
+  DCAMP.deck = arr ? arr.slice(0, DECK_N) : undefined;
+  if(!arr) delete DCAMP.deck;
+  dSave();
+  placeStarters();
+  renderDeckBox(); renderDStage(); renderSide();
+}
 function showModeBox(){
   S.paused = true; S.running = true;
   document.body.classList.add('pre');
   renderDch();
   paintModeUI();
+  deckSel = -1; renderDeckBox();
   $('#modebox').classList.add('on');
 }
 function beginDefense(){
@@ -3912,6 +4056,8 @@ function beginDefense(){
   }
   if(CAMP) CAMP.spendEnergy(1, '디펜스 입장');
   S.rp = RP_START;                 /* 입장료는 공부 코인에서만 — 연구력은 판마다 새로 시작 */
+  S.upN = 0;                       /* 📈 공격 강화도 판마다 새로 */
+  placeStarters();
   S.chapter = DEFSTATE.chapter; S.diff = 'normal';
   S.stageD = S.chapter === 7 ? 0 : DCAMP.pick;
   S.target = S.chapter === 7 ? 0 : dTarget(S.stageD);
@@ -3938,16 +4084,24 @@ function beginDefense(){
   if(!helpSeen()) openModal('#help');       /* 처음 하는 학생에게는 규칙을 먼저 보여 주고, 닫을 때까지 멈춰 둔다 */
 }
 
+/* 시작 위인 2명 — 디펜스 덱의 강한 순 1·2번. 길에 닿는 바깥 칸에 세운다 (안쪽 칸은 사거리가 닿지 않는다).
+   판을 시작하기 전(위인 2명만 있는 처음 상태)일 때만 다시 세운다 — 덱을 바꾼 뒤 시작해도 맞게 */
+function placeStarters(){
+  const cur = S.board.filter(Boolean);
+  if(cur.length > 2 || cur.some(h => h.tier !== 'common')) return;
+  const dk = deckIds().slice().sort((a,b) => heroPow(b) - heroPow(a));
+  S.board = new Array(N).fill(null);
+  S.board[5]=makeHero(dk[0] || 'gauss','common');
+  S.board[9]=makeHero(dk[1] || dk[0] || 'newton','common');
+  S.sel = []; S.rangeIdx = null;
+  renderBoard();
+}
 function boot(){
   S.chapter = DEFSTATE.chapter; S.diff = DEFSTATE.diff;
   layout();
   buildPartner();
   syncPartnerUI();
-  const pool = ownedPool().slice().sort((a,b)=>b.atk-a.atk);
-  /* 시작 위인은 길에 닿는 바깥 칸에 세운다 (안쪽 칸은 사거리가 닿지 않는다) */
-  S.board[5]=makeHero(pool[0] ? pool[0].id : 'gauss','common');
-  S.board[9]=makeHero(pool[1] ? pool[1].id : 'newton','common');
-  renderBoard();
+  placeStarters();
   renderSide(); renderDps(); updateHUD();
   /* 런처(world.html)에서 ?mode=solo|coop 로 들어오면 그 모드를 바로 골라 둔다 */
   const wantMode = readModeFromUrl();
@@ -3984,6 +4138,23 @@ $('#dStageBar').addEventListener('click', e => {
   dSave(); renderDch(); paintModeUI();
 });
 $('#btnModeStart').addEventListener('click', beginDefense);
+$('#dkRow').addEventListener('click', e => {
+  const b = e.target.closest('[data-slot]'); if(!b || b.disabled) return;
+  const i = +b.dataset.slot;
+  deckSel = deckSel === i ? -1 : i;
+  renderDeckBox();
+});
+$('#dkList').addEventListener('click', e => {
+  const b = e.target.closest('[data-pick]'); if(!b || deckSel < 0) return;
+  const dk = deckIds(), id = b.dataset.pick, old = dk[deckSel];
+  dk[deckSel] = id; deckSel = -1;
+  setDeck(dk);
+  toast(`🧬 덱 변경 — ${BY[old] ? BY[old].name : old} → <b>${BY[id] ? BY[id].name : id}</b>`);
+});
+$('#btnDeckAuto').addEventListener('click', () => {
+  deckSel = -1; setDeck(null);
+  toast('🧬 덱을 강한 순 6명으로 맞췄어요');
+});
 $('#btnRoomLoad').addEventListener('click', () => {
   const r = parseRoom($('#roomIn').value);
   if(!r){ toast('COOP1- 로 시작하는 방 코드를 확인해 주세요'); return; }
@@ -4024,6 +4195,8 @@ window.__def = {
   chapter:()=>({chapter:DEFSTATE.chapter, diff:DEFSTATE.diff, target:S.target, cleared:JSON.parse(JSON.stringify(DEFSTATE.cleared)), open:DCH.map(c=>dchOpen(c.id))}),
   setChapter:(id,diff)=>{ if(id && dchAt(id).id===id) DEFSTATE.chapter=id; if(diff && DDIF[diff]) DEFSTATE.diff=diff; defSave(); renderDch(); paintModeUI(); return {chapter:DEFSTATE.chapter,diff:DEFSTATE.diff}; },
   begin:()=>beginDefense(),
+  deck:()=>deckIds(), setDeck:(a)=>setDeck(a), buyUp:()=>buyUp(), up:()=>({n:S.upN||0, cost:UP.cost, max:UP.max}),
+  recipeReady:()=>{ const m=RECIPE_READY(); return m ? m.key : null; }, mythByKey:(k)=>tryMyth(MYTHS.find(m=>m.key===k)), kd:(d)=>dKD(d),
   monsters:()=>S.monsters.map(m=>({kind:m.kind, hp:Math.round(m.hp), max:m.max, el:m.el, d:Math.round(m.d)})),
   elementMult:(a,b)=>elemMul(a,b),
   myths:MYTHS.map(m=>({key:m.key,mat:m.mat,name:m.name})),
