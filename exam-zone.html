@@ -721,7 +721,34 @@ footer .reset{
 .scan-live label{display:inline-flex;align-items:center;gap:4px;font-weight:800;white-space:nowrap}
 .scan-live select{font:inherit;font-size:11px;font-weight:800;border-radius:8px;border:1px solid #BFDCCB;background:#fff;color:#1E5B3C;padding:2px 4px}
 .scan-live input[type=checkbox]{accent-color:#1E9A63;width:13px;height:13px}
-.scan-live .scan-who{font-size:11px;font-weight:900;color:#1E7A50}
+.scan-live .scan-who{font-size:11.5px;font-weight:900;color:#0F5E3D;background:#DDF2E5;border-radius:999px;padding:1px 8px;white-space:nowrap}
+/* 📥 스캔 수신 확인·알림 배너 — 자리·학생 이름을 크게 */
+.sb{position:fixed;left:0;right:0;top:10px;z-index:85000;display:flex;justify-content:center;padding:0 14px;pointer-events:none}
+.sb[hidden]{display:none!important}
+.sb-card{pointer-events:auto;position:relative;display:flex;align-items:center;gap:12px;width:min(760px,100%);box-sizing:border-box;
+  padding:14px 16px;border-radius:16px;background:linear-gradient(165deg,#FFFFFF,#F3FBF6);
+  border:2px solid #1E9A63;box-shadow:0 18px 48px rgba(16,60,40,.28),inset 0 1px 0 rgba(255,255,255,.9);color:#123}
+.sb-card.warn{background:linear-gradient(165deg,#FFFDF4,#FFF6DC);border-color:#D9A32C;box-shadow:0 18px 48px rgba(90,62,8,.26)}
+.sb-card.ask{border-color:#2F6FB5;background:linear-gradient(165deg,#FFFFFF,#EEF5FD)}
+.sb-ico{flex:0 0 auto;font-size:26px;line-height:1}
+.sb-body{flex:1 1 auto;min-width:0}
+.sb-title{display:block;font-size:16.5px;font-weight:900;letter-spacing:-.02em;line-height:1.3;word-break:keep-all}
+.sb-sub{margin:4px 0 0;font-size:12px;font-weight:700;color:#4A5A6A;line-height:1.5;word-break:keep-all}
+.sb-sub:empty{display:none}
+.sb-btns{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}
+.sb-btns:empty{display:none}
+.sb-btn{font:inherit;font-size:12.5px;font-weight:900;padding:8px 13px;border-radius:10px;cursor:pointer;border:1px solid #C9D4DE;background:#fff;color:#22303C}
+.sb-btn:hover{background:#F2F6FA}
+.sb-btn.pri{border:0;background:linear-gradient(180deg,#2BB378,#178A57);color:#fff}
+.sb-btn.pri:hover{filter:brightness(1.06)}
+.sb-btn.warn{border-color:#E2C07A;background:#FFF6DC;color:#7A5A08}
+.sb-x{position:absolute;top:4px;right:6px;border:0;background:transparent;color:#8A97A4;font-size:14px;line-height:1;cursor:pointer;padding:6px;border-radius:8px}
+.sb.shake .sb-card{animation:sbShake .4s}
+@keyframes sbShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+/* ☑ 자동 저장 — 켜면 원장님 PIN을 한 번 받고, 스캔 채점이 끝나면 확인 없이 바로 확정한다 */
+.scan-live .scan-save{padding:1px 6px;border-radius:999px;border:1px dashed #D9B267;color:#7A5A08}
+.scan-live .scan-save.on{background:#FFF4D6;border-style:solid;border-color:#E9C86A}
+.scan-live .scan-save input[type=checkbox]{accent-color:#D9A32C}
 .scan-stop{font:inherit;font-size:11px;font-weight:900;border:1px solid #E2B7AE;background:#fff;color:#9A3B2C;border-radius:8px;padding:2px 8px;cursor:pointer}
 .scan-stop:hover{background:#FDECEC}
 @media (max-width:900px){
@@ -1175,8 +1202,9 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
             <option value="3">부스 3</option>
           </select>
         </label>
-        <span class="scan-who" id="scanWho">→ 1번</span>
+        <span class="scan-who" id="scanWho">📥 스캔 수신: 1번 자리</span>
         <label><input type="checkbox" id="scanAuto" checked> 자동 채점</label>
+        <label class="scan-save" id="scanSaveWrap" title="스캔 채점이 끝나면 원장님 확인 버튼 없이 진도·코인까지 바로 저장합니다 (원장님 PIN 필요 · 샘플·다른 단원 시험지는 보류)"><input type="checkbox" id="scanAutoSave"> 자동 저장</label>
         <button class="scan-stop" type="button" id="scanChange" hidden title="다른 스캔 폴더를 고릅니다">폴더 변경</button>
         <button class="scan-stop" type="button" id="scanStop">중지</button>
       </span>
@@ -1617,6 +1645,19 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
 </footer>
 
 <div id="toast" role="status" aria-live="polite"></div>
+
+<!-- 📥 스캔 수신 확인/알림 배너 — 어느 자리·누구에게 들어가는지 크게 보여 준다 -->
+<div id="scanBanner" class="sb" hidden aria-live="assertive">
+  <div class="sb-card" role="dialog" aria-modal="true" aria-labelledby="sbTitle">
+    <div class="sb-ico" id="sbIco" aria-hidden="true">📥</div>
+    <div class="sb-body">
+      <b class="sb-title" id="sbTitle"></b>
+      <p class="sb-sub" id="sbSub"></p>
+      <div class="sb-btns" id="sbBtns"></div>
+    </div>
+    <button type="button" class="sb-x" id="sbX" aria-label="닫기" hidden>✕</button>
+  </div>
+</div>
 
 <!-- ✦ 통과 확정 축하 컷인 — world.html 로 강제 이동하지 않고 이 화면 위에 띄운다 -->
 <div id="cutin" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="cutinTitle">
@@ -2390,6 +2431,7 @@ create policy gns_state_rw on public.gns_state
       delete c.photo2;
       delete c.store;
       delete c.store2;
+      delete c._autoSavePending;   /* 자동 저장 표식은 화면 안에서만 쓰는 임시값 */
       out[key] = c;
     });
     return out;
@@ -2682,9 +2724,10 @@ create policy gns_state_rw on public.gns_state
     if (/^data:image\/svg/i.test(String(dataUrl))) {
       dataUrl = await shrink(dataUrl, 1400, 0.88);
     }
-    /* 화면·채점용은 2000px(작은 손글씨·지수·분수가 뭉개지지 않게), 보관용은 1600px/0.8 */
-    const live = await shrink(dataUrl, 2000, 0.86);
-    const saved = await shrink(live, 1600, 0.8);
+    /* 화면·AI 채점용은 2200px(300dpi 스캔의 작은 손글씨·지수·분수가 뭉개지지 않게),
+       보관용도 같은 2200px 로 둔다 — 예전처럼 1600px 로 다시 줄이지 않는다 (IndexedDB 한도는 충분) */
+    const live = await shrink(dataUrl, 2200, 0.9);
+    const saved = await shrink(live, 2200, 0.82);
     if (two) { e.photo2 = live; e.hasPhoto2 = true; } else { e.photo = live; e.hasPhoto = true; }
     e.result = null;
     e.confirmed = false;
@@ -2941,19 +2984,22 @@ create policy gns_state_rw on public.gns_state
     if (!f) return false;
     return /^application\/pdf$/i.test(f.type || "") || /\.pdf$/i.test(f.name || "");
   }
-  /* PDF → 페이지별 JPEG DataURL (긴 변 1500px · 품질 0.88, 앞 2쪽까지) */
+  /* PDF → 페이지별 JPEG DataURL (긴 변 2200px · 품질 0.88, 앞 2쪽까지)
+     · 300dpi 스캔의 작은 손글씨·지수·분수가 AI 채점에서 뭉개지지 않게 2200px 로 굽는다
+     · 2쪽을 넘는 PDF 는 조용히 자르지 않고 경고를 띄운다 */
   async function pdfPageJpegs(file, maxPages) {
     const lib = await loadPdfJs();
     const data = await file.arrayBuffer();
     const doc = await lib.getDocument({ data: data, isEvalSupported: false }).promise;
     try {
       const n = Math.max(1, Math.min(doc.numPages || 1, maxPages || 2));
+      if ((doc.numPages || 1) > 2) scanWarnPdfPages(file && file.name, doc.numPages);
       const out = [];
       for (let i = 1; i <= n; i++) {
         const page = await doc.getPage(i);
         const base = page.getViewport({ scale: 1 });
         const long = Math.max(base.width, base.height) || 1;
-        const scale = Math.min(3, Math.max(0.5, 1500 / long));
+        const scale = Math.min(4, Math.max(0.5, 2200 / long));
         const vp = page.getViewport({ scale: scale });
         const cv = document.createElement("canvas");
         cv.width = Math.max(1, Math.round(vp.width));
@@ -3039,6 +3085,10 @@ create policy gns_state_rw on public.gns_state
     lastK: 1,                 /* 가장 최근에 사진을 넣은 부스 */
     target: 0,                /* 0 = 자동(최근 부스) · 1|2|3 = 고정 */
     auto: true,               /* 스캔 후 자동 채점 */
+    autoSave: false,          /* 스캔 채점 뒤 확인 없이 바로 확정 — 켤 때 원장님 PIN, 새로고침하면 꺼진다 */
+    autoSaved: 0,             /* 자동 확정 성공 건수 */
+    autoSaveHeld: 0,          /* 자동 확정 보류 건수 (샘플·다른 단원·실패 등) */
+    lastAutoSave: null,       /* 마지막 자동 저장 결과 — 화면·검증용 */
     grades: 0,
     lastGradeAt: 0
   };
@@ -3055,6 +3105,143 @@ create policy gns_state_rw on public.gns_state
     try { const sh = stageSheet(entry(k)); return sh && sh.pages && sh.pages.length === 1 ? 1 : 2; } catch (e) { return 2; }
   }
   async function runAI(k) { return gradeStation(k); }
+  function scanTargetLabel(k) {
+    const kk = (k >= 1 && k <= 3) ? Number(k) : scanTargetK();
+    let st = "";
+    try { st = (STAGE_DEF[entry(kk).stage] || {}).short || ""; } catch (e) { st = ""; }
+    return { k: kk, student: studentName(), stage: st, text: kk + "번 자리 · " + studentName() + (st ? " (" + st + ")" : "") };
+  }
+
+  /* ── 📥 큰 알림·확인 배너 — 어느 자리·누구에게 스캔이 들어가는지 화면 위에 크게 띄운다 ──
+     · 알림(ms)은 몇 초 뒤 스스로 닫히고, 물음(buttons)은 버튼을 눌러야 닫힌다. */
+  let scanBannerTimer = 0, scanBannerResolve = null;
+  function scanBannerClose(v) {
+    if (scanBannerTimer) { clearTimeout(scanBannerTimer); scanBannerTimer = 0; }
+    const box = $("#scanBanner");
+    if (box) box.hidden = true;
+    const r = scanBannerResolve; scanBannerResolve = null;
+    if (r) { try { r(v == null ? null : v); } catch (e) {} }
+  }
+  function scanBannerShow(opt) {
+    const o = opt || {};
+    const box = $("#scanBanner");
+    if (!box) return Promise.resolve(null);
+    if (scanBannerResolve) { const prev = scanBannerResolve; scanBannerResolve = null; try { prev(null); } catch (e) {} }
+    if (scanBannerTimer) { clearTimeout(scanBannerTimer); scanBannerTimer = 0; }
+    const card = box.querySelector(".sb-card");
+    if (card) card.className = "sb-card" + (o.kind ? " " + o.kind : "");
+    const ico = $("#sbIco"), title = $("#sbTitle"), sub = $("#sbSub"), btns = $("#sbBtns"), x = $("#sbX");
+    if (ico) ico.textContent = o.icon || "📥";
+    if (title) title.textContent = o.title || "";
+    if (sub) sub.textContent = o.sub || "";
+    if (btns) btns.innerHTML = "";
+    const list = Array.isArray(o.buttons) ? o.buttons : [];
+    list.forEach(b => {
+      if (!btns) return;
+      const el = document.createElement("button");
+      el.type = "button";
+      el.className = "sb-btn" + (b.cls ? " " + b.cls : "");
+      el.textContent = b.label;
+      el.addEventListener("click", () => scanBannerClose(b.value));
+      btns.appendChild(el);
+    });
+    if (x) x.hidden = !o.closable;
+    box.hidden = false;
+    return new Promise(resolve => {
+      scanBannerResolve = resolve;
+      if (o.ms) scanBannerTimer = setTimeout(() => scanBannerClose(null), o.ms);
+    });
+  }
+  function scanNotice(icon, title, sub, kind, ms) {
+    scanBannerShow({ icon: icon, title: title, sub: sub, kind: kind, ms: ms || 6000 });
+  }
+  /* 자동 채점·자동 저장이 꺼져 있을 때 — 바로 넣지 않고 자리·학생을 확인받는다 */
+  function scanAskTarget(k0) {
+    let k = (k0 >= 1 && k0 <= 3) ? Number(k0) : scanTargetK();
+    return new Promise(resolve => {
+      const draw = () => {
+        const L = scanTargetLabel(k);
+        scanBannerShow({
+          kind: "ask", icon: "📥",
+          title: "📥 " + k + "번 자리 · " + L.student + " 학생에게 이 스캔을 넣을까요?",
+          sub: (L.stage ? L.stage + " 자리입니다 · " : "") + "자동 채점·자동 저장이 꺼져 있어 바로 넣지 않았습니다. 자리를 바꾸면 그 자리로 들어가요.",
+          buttons: [
+            { label: "이 자리에 넣기", cls: "pri", value: "take" },
+            { label: "자리 바꾸기", value: "next" },
+            { label: "취소", value: "cancel" }
+          ]
+        }).then(v => {
+          if (v === "take") { SCAN.target = k; scanRender(); resolve(k); return; }
+          if (v === "next") {
+            k = k >= 3 ? 1 : k + 1;
+            SCAN.target = k;
+            scanRender();
+            toast("📥 스캔을 " + k + "번 자리로 바꿀게요 — 마음에 들면 ‘이 자리에 넣기’를 누르세요");
+            draw();
+            return;
+          }
+          resolve(0);
+        });
+      };
+      draw();
+    });
+  }
+  /* 2쪽을 넘는 PDF — 잘라서 넣었음을 조용히 넘기지 않고 알린다 */
+  function scanWarnPdfPages(name, n) {
+    const who = scanTargetK();
+    const msg = "⚠️ 이 PDF는 " + n + "쪽짜리입니다. 앞 1·2쪽만 시험지에 들어갔어요!";
+    toast(msg);
+    scanNotice("⚠️", msg, (name ? name + " · " : "") + "3쪽부터는 들어가지 않았습니다. 필요한 쪽만 따로 스캔해 주세요" +
+      " (지금 대상 " + who + "번 자리 · " + studentName() + ")", "warn", 7000);
+  }
+
+  /* ── ☑ 자동 저장 — 스캔 폴더 감시로 들어온 채점 건을 원장님 확인 없이 바로 확정 ──
+     · 켜는 순간 원장님 PIN을 한 번 받으므로, 확정 때 PIN 창을 다시 띄우지 않는다.
+     · 안전 가드: 샘플 점수 · 다른 단원 시험지 · 채점 실패 · 1쪽만(부분) 채점 · 2번 자리 타이머 없음 은
+       절대 자동 확정하지 않고 ‘보류’로 남긴다. 보류 건은 원장님이 직접 확인해 확정한다.
+     · 자동 저장은 손으로 올린 사진이 아니라 스캔 감시가 넣은 시험지(entry._autoSavePending)에만 동작한다.
+     · 켜 둔 상태는 저장하지 않는다 — 화면을 새로 고치면 꺼져서 학생이 몰래 켜 둔 채로 쓸 수 없다. */
+  function scanSaveVerdict(k) {
+    const e = entry(k);
+    const res = e.result;
+    if (e._autoSavePending === false || e._autoSavePending == null) return { ok: false, why: "스캔 감시 채점이 아님" };
+    if (!res) return { ok: false, why: e.lastError ? "AI 채점 실패" : "채점 결과 없음" };
+    if (e.lastError) return { ok: false, why: "AI 채점 실패" };
+    const src = res.src || e.src || "";
+    if (src === "sample" || e.src === "sample") return { ok: false, why: "샘플 채점" };
+    if (res.wrongPaper) return { ok: false, why: "다른 단원 시험지" };
+    if (res.ok === false) return { ok: false, why: "채점 오류" };
+    if (src !== "ai") return { ok: false, why: "AI 채점 결과가 아님" };
+    if (e.confirmed) return { ok: false, why: "이미 확정됨" };
+    if (stationBlocked(k)) return { ok: false, why: "이 단원은 2단계 자리 없음" };
+    if (k === 2 && !e.timeMs) return { ok: false, why: "2번 자리 타이머 미실행" };
+    if (res.official && res.official.partial) return { ok: false, why: "1쪽만 채점(부분)" };
+    const score = Number(res.score);
+    if (!isFinite(score)) return { ok: false, why: "점수 없음" };
+    return { ok: true, score: Math.max(0, Math.min(100, Math.round(score))) };
+  }
+  function autoSaveRun(k) {
+    const v = scanSaveVerdict(k);
+    const e = entry(k);
+    if (!v.ok) {
+      SCAN.autoSaveHeld++;
+      SCAN.lastAutoSave = { at: Date.now(), ok: false, k: k, why: v.why, confirmed: !!e.confirmed,
+        text: "⚠️ 자동 저장 보류 — 확인이 필요합니다 (" + v.why + ")" };
+      toast(SCAN.lastAutoSave.text);
+      return false;
+    }
+    const stu = studentName();
+    const un = (UNIT[e.unit] || {}).name || "";
+    const text = "🖨️ [" + stu + " · " + un + "] " + v.score + "점 자동 저장 완료!";
+    commitConfirm(k, e, v.score);
+    const done = !!e.confirmed;
+    if (done) SCAN.autoSaved++;
+    SCAN.lastAutoSave = { at: Date.now(), ok: done, k: k, score: v.score, student: stu, unit: un, confirmed: done, text: text };
+    toast(text);
+    /* 확정 직후의 잠금·사진 보관 안내가 이 소식을 덮어쓰지 않게 한 번 더 보여 준다 */
+    if (done) setTimeout(() => { if (entry(k).confirmed) toast(text); }, 1500);
+    return done;
+  }
 
   /* 폴더 핸들 보관 — IndexedDB(gns-scan-folder) */
   let scanDB = null;
@@ -3092,6 +3279,31 @@ create policy gns_state_rw on public.gns_state
     return scanRun("readonly", os => os.get("dir"))
       .then(r => (r && r.kind === "directory" ? r : null), () => null);
   }
+  /* 마지막으로 확인한 파일 키 목록 — 시험장이 닫혀 있던 동안 들어온 스캔을 놓치지 않게 보관한다 */
+  function scanSeenSave() {
+    const arr = Array.from(SCAN.seen).slice(-600);
+    return scanRun("readwrite", os => os.put(arr, "seen"));
+  }
+  function scanSeenLoad() {
+    return scanRun("readonly", os => os.get("seen"));
+  }
+  /* 폴더 안의 스캔 후보 파일 — 키(name|마지막수정|크기)와 수정 시각 */
+  async function scanListFiles() {
+    const out = [];
+    if (!SCAN.handle) return out;
+    try {
+      for await (const pair of SCAN.handle.entries()) {
+        const name = pair[0], ent = pair[1];
+        if (!ent || (ent.kind && ent.kind !== "file")) continue;
+        if (!/\.(jpe?g|png|pdf)$/i.test(name) || /^[.~]/.test(name)) continue;
+        let f = null;
+        try { f = await ent.getFile(); } catch (e) { continue; }
+        if (!f) continue;
+        out.push({ file: f, name: name, at: f.lastModified || 0, key: name + "|" + (f.lastModified || 0) + "|" + (f.size || 0) });
+      }
+    } catch (e) {}
+    return out;
+  }
 
   function scanRender() {
     const live = $("#scanLive"), btn = $("#scanBtn");
@@ -3110,11 +3322,38 @@ create policy gns_state_rw on public.gns_state
     const chg = $("#scanChange");
     if (chg) chg.hidden = !SCAN.watching;
     const who = $("#scanWho");
-    if (who) who.textContent = "→ " + scanTargetK() + "번 부스";
+    if (who) who.textContent = "📥 스캔 수신: " + scanTargetLabel().text;
     const sel = $("#scanTarget");
     if (sel && String(sel.value) !== String(SCAN.target || 0)) sel.value = String(SCAN.target || 0);
     const a = $("#scanAuto");
     if (a) a.checked = !!SCAN.auto;
+    const sv = $("#scanAutoSave");
+    if (sv) sv.checked = !!SCAN.autoSave;
+    const sw = $("#scanSaveWrap");
+    if (sw) sw.classList.toggle("on", !!SCAN.autoSave);
+    if (sw) sw.title = SCAN.autoSave
+      ? "자동 저장 ON — 스캔 채점이 끝나면 원장님 확인 없이 진도·코인까지 바로 저장합니다 (샘플·다른 단원·실패는 보류) · 누르면 끔"
+      : "스캔 채점이 끝나면 원장님 확인 버튼 없이 진도·코인까지 바로 저장합니다 (원장님 PIN 필요 · 샘플·다른 단원 시험지는 보류)";
+  }
+  /* ☑ 자동 저장 켜기/끄기 — 켜는 순간에만 원장님 PIN을 받는다 */
+  function scanSetAutoSave(on) {
+    if (!on) {
+      SCAN.autoSave = false;
+      scanRender();
+      toast("🖨️ 자동 저장 OFF — 채점 뒤 원장님이 ‘최종 확정’을 눌러 주세요");
+      return;
+    }
+    const enable = () => {
+      SCAN.autoSave = true;
+      SCAN.auto = true;                       /* 자동 저장은 자동 채점 위에서만 움직인다 */
+      scanLSset("gns-scan-auto", "1");
+      scanRender();
+      toast("🖨️ 자동 저장 ON — 스캔 채점이 끝나면 바로 확정합니다 · 샘플·다른 단원 시험지는 보류하고 확인을 기다립니다");
+    };
+    if (isAdmin()) { enable(); return; }
+    /* PIN 창을 띄운 뒤 통과하면 켜진다. 취소하면 scanRender 가 체크를 되돌린다. */
+    needAdmin("스캔한 시험지를 원장님 확인 버튼 없이 바로 확정(진도·코인 저장)하려면 PIN이 필요합니다.", enable);
+    scanRender();
   }
 
   function scanSchedule(ms) {
@@ -3127,24 +3366,19 @@ create policy gns_state_rw on public.gns_state
     try { await scanPoll(); } catch (e) {}
     if (SCAN.watching) scanSchedule(2000);
   }
-  /* 연결 시점의 파일은 건너뛴다 (기존 시험지가 갑자기 채점되지 않게) */
-  async function scanPrime() {
-    SCAN.seen = new Set();
+  /* 연결 시점의 파일은 건너뛴다 (기존 시험지가 갑자기 채점되지 않게).
+     저장해 둔 seenFiles 가 있으면 그 뒤에 생긴 파일을 fresh 로 돌려준다 → 닫혀 있던 동안 온 스캔을 알린다 */
+  async function scanPrime(saved) {
     SCAN.pending = new Map();
-    if (!SCAN.handle) return 0;
-    let n = 0;
-    try {
-      for await (const pair of SCAN.handle.entries()) {
-        const name = pair[0], ent = pair[1];
-        if (!ent || (ent.kind && ent.kind !== "file")) continue;
-        if (!/\.(jpe?g|png|pdf)$/i.test(name)) continue;
-        let f = null;
-        try { f = await ent.getFile(); } catch (e) { f = null; }
-        SCAN.seen.add(name + "|" + ((f && f.lastModified) || 0) + "|" + ((f && f.size) || 0));
-        n++;
-      }
-    } catch (e) {}
-    return n;
+    const list = await scanListFiles();
+    const have = Array.isArray(saved) ? new Set(saved) : (saved instanceof Set ? saved : null);
+    const fresh = [];
+    SCAN.seen = new Set();
+    list.forEach(o => {
+      SCAN.seen.add(o.key);
+      if (have && have.size && !have.has(o.key)) fresh.push(o);
+    });
+    return { count: list.length, fresh: fresh, hadSaved: !!(have && have.size) };
   }
   /* 2초마다: 새 파일만, 쓰는 중이면 한 번 더 기다렸다가 → scanTake */
   async function scanPoll() {
@@ -3173,7 +3407,7 @@ create policy gns_state_rw on public.gns_state
       const now = Date.now();
       SCAN.pending.forEach((v, n) => { if (now - v.at > 30000) SCAN.pending.delete(n); });
       SCAN.fails = 0;
-      if (found.length) await scanTake(found);
+      if (found.length) { await scanTake(found); scanSeenSave(); }
       return { new: found.length };
     } catch (err) {
       SCAN.fails++;
@@ -3185,41 +3419,60 @@ create policy gns_state_rw on public.gns_state
     } finally { SCAN.busy = false; }
   }
   async function scanTake(files) {
-    const k = scanTargetK();
+    let k = scanTargetK();
+    const autoRun = !!(SCAN.auto || SCAN.autoSave);
+    /* 자동 채점·자동 저장이 꺼져 있으면 바로 넣지 않고 자리·학생을 확인받는다 */
+    if (!autoRun) {
+      const pick = await scanAskTarget(k);
+      if (!pick) { toast("🖨️ 이번 스캔은 넣지 않았어요 — 다시 넣으려면 새로 스캔해 주세요"); return { skipped: true }; }
+      k = pick;
+    }
     const e0 = entry(k);
     if (e0.confirmed) {
       toast("🖨️ " + k + "번 부스는 이미 확정된 시험이에요 — 새 학생을 고르거나 사진을 지우면 스캔을 받아요");
-      return;
+      return { skipped: true, why: "confirmed" };
     }
     const need = scanNeedPages(k);
     const has1 = !!(e0.photo || e0.hasPhoto), has2 = !!(e0.photo2 || e0.hasPhoto2);
     if (need === 2 && has1 && has2) {
       toast("🖨️ " + k + "번 부스에 이미 1·2쪽이 다 있어요 — 새 시험지로 받으려면 ‘사진 지우기’를 누른 뒤 스캔해 주세요");
-      return;
+      return { skipped: true, why: "full" };
     }
     /* 앞면이 있고 뒷면만 비어 있으면 이번 스캔은 뒷면으로 */
     const startSlot = (need === 2 && has1 && !has2) ? 2 : 1;
     const r = await ingestFiles(k, files, { slot: startSlot, quiet: false });
     if (!r.pages.length) {
       toast(r.error === "PDF" ? "🖨️ 스캔 PDF를 읽지 못했어요 — 다시 스캔해 주세요" : "올릴 수 있는 스캔 파일이 아니에요 (JPG·PNG·PDF)");
-      return;
+      return { skipped: true, why: "nofile" };
     }
     const e = entry(k);
+    const L = scanTargetLabel(k);
     const b = !!(e.photo2 || e.hasPhoto2);
     const where = r.pages.length > 1 ? "1·2쪽" : (r.slots[0] === 2 ? "2쪽(뒷면)" : "1쪽");
     const msg = "🖨️ " + k + "번 부스 " + where + " 스캔 넣었어요";
     if (need === 2 && !b) {
       toast(msg + " — 2쪽(뒷면) 스캔을 기다리는 중...");
-      return;
+      if (autoRun) scanNotice("📥", "📥 스캔 → " + L.text, where + " 받았습니다 · 2쪽(뒷면) 스캔을 기다리는 중", "", 5200);
+      return { k: k, waiting: true };
     }
     if (SCAN.auto) {
       SCAN.grades++;
       SCAN.lastGradeAt = Date.now();
-      toast(msg + " — AI 채점을 시작합니다");
+      const e1 = entry(k);
+      const wantSave = !!SCAN.autoSave;
+      /* 스캔 감시로 들어온 채점 건에만 자동 저장이 붙게 표시한다 */
+      e1._autoSavePending = wantSave;
+      toast(msg + " — AI 채점을 시작합니다" + (wantSave ? " (끝나면 자동 저장)" : ""));
+      scanNotice("📥", "📥 스캔 → " + L.text, where + " 스캔 · AI 채점 중" + (wantSave ? " · 끝나면 자동 저장" : " · 끝나면 원장님 확인"), "", 5200);
       try { await runAI(k); } catch (err) {}
+      if (wantSave) {
+        try { autoSaveRun(k); } catch (err) { toast("⚠️ 자동 저장 보류 — 확인이 필요합니다 (" + String(err && err.message || err).slice(0, 60) + ")"); }
+      }
+      e1._autoSavePending = false;
     } else {
       toast(msg + " — ‘AI 채점 실행’을 눌러 주세요");
     }
+    return { k: k, taken: true };
   }
   function scanStop(quiet) {
     SCAN.watching = false;
@@ -3259,11 +3512,35 @@ create policy gns_state_rw on public.gns_state
     SCAN.fails = 0;
     SCAN.watching = true;
     scanHandleSave(h).catch(() => {});
-    const skip = await scanPrime();
+    /* 마지막으로 확인한 파일 목록 — 닫혀 있던 동안 새로 들어온 스캔을 가려낸다 */
+    let saved = null;
+    try { saved = await scanSeenLoad(); } catch (e) { saved = null; }
+    const pr = await scanPrime(saved);
     scanRender();
-    scanSchedule(400);
-    toast("🖨️ 스캔 감시 시작 · " + SCAN.folder + " · 새 스캔은 " + scanTargetK() + "번 부스로 넣어요" +
-      (skip ? " (기존 " + skip + "개는 건너뜀)" : ""));
+    scanSeenSave();
+    if (pr.hadSaved && pr.fresh.length) {
+      const n = pr.fresh.length;
+      const newest = pr.fresh.slice().sort((a, b) => (b.at || 0) - (a.at || 0))[0];
+      const ans = await scanBannerShow({
+        kind: "ask", icon: "📂",
+        title: "📂 시험장이 닫혀 있던 동안 새 스캔 파일 " + n + "개가 들어왔어요. 가져올까요?",
+        sub: "가장 최근 파일: " + (newest ? newest.name : "") + " · 지금 대상 " + scanTargetLabel().text,
+        buttons: [
+          { label: "최신 파일 가져오기", cls: "pri", value: "latest" },
+          { label: "모두 건너뛰기", value: "skip" }
+        ]
+      });
+      if (ans === "latest" && newest) {
+        toast("📂 닫혀 있던 동안 들어온 최신 스캔을 가져옵니다 · " + newest.name);
+        try { await scanTake([newest.file]); } catch (e) {}
+      } else {
+        toast("📂 닫혀 있던 동안 들어온 스캔 " + n + "개를 건너뛰었어요");
+      }
+    } else {
+      toast("🖨️ 스캔 감시 시작 · " + SCAN.folder + " · 새 스캔은 " + scanTargetLabel().text + "에게" +
+        (pr.count ? " (기존 " + pr.count + "개는 건너뜀)" : ""));
+    }
+    if (SCAN.watching) scanSchedule(400);
     return true;
   }
 
@@ -3330,9 +3607,25 @@ create policy gns_state_rw on public.gns_state
         SCAN.auto = !!autoEl.checked;
         scanLSset("gns-scan-auto", SCAN.auto ? "1" : "0");
         toast(SCAN.auto ? "🖨️ 스캔 후 자동 채점 ON" : "🖨️ 스캔 후 자동 채점 OFF — ‘AI 채점 실행’을 직접 눌러 주세요");
+        /* 자동 채점을 끄면 자동 저장도 함께 꺼진다 (확정의 바탕이 채점이므로) */
+        if (!SCAN.auto && SCAN.autoSave) {
+          SCAN.autoSave = false;
+          scanRender();
+          toast("🖨️ 자동 채점을 꺼서 자동 저장도 함께 껐어요");
+        }
       });
     }
+    const saveEl = $("#scanAutoSave");
+    if (saveEl) {
+      saveEl.checked = !!SCAN.autoSave;
+      saveEl.addEventListener("change", () => scanSetAutoSave(!!saveEl.checked));
+    }
     if (live) live.hidden = true;
+    const sbx = $("#sbX");
+    if (sbx) sbx.addEventListener("click", () => scanBannerClose(null));
+    document.addEventListener("keydown", ev => {
+      if (ev.key === "Escape" && scanBannerResolve) { ev.stopPropagation(); scanBannerClose(null); }
+    }, true);
     scanHandleLoad().then(h => {
       if (h) { SCAN.handle = h; SCAN.folder = h.name || "스캔 폴더"; }
       scanRender();
@@ -6329,7 +6622,7 @@ create policy gns_state_rw on public.gns_state
     grading = true;
     const btn = $("#gradeBtn" + k);
     const label = btn ? btn.textContent : "";
-    if (btn) { btn.disabled = true; btn.textContent = "채점 중…"; btn.style.opacity = ".75"; }
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ 채점 중..."; btn.style.opacity = ".75"; btn.setAttribute("aria-busy", "true"); }
     const stop = animateAnalyze(k, aiReady() ? 4200 : 1600);
     let res = null, err = null;
     try {
@@ -6344,7 +6637,7 @@ create policy gns_state_rw on public.gns_state
     }
     stop();
     grading = false;
-    if (btn) { btn.disabled = false; btn.textContent = label; btn.style.opacity = ""; }
+    if (btn) { btn.disabled = false; btn.textContent = label; btn.style.opacity = ""; btn.removeAttribute("aria-busy"); }
     if (err) {
       /* 실패는 실패로 남긴다 — 예전처럼 샘플 점수를 대신 넣어 확정되는 일이 없게 */
       const msg = String(err && err.message || err);
@@ -8099,13 +8392,22 @@ create policy gns_state_rw on public.gns_state
       take: (files) => scanTake(Array.from(files || [])),
       setTarget: v => { SCAN.target = Number(v) || 0; scanRender(); },
       setAuto: v => { SCAN.auto = !!v; scanRender(); },
+      setAutoSave: v => scanSetAutoSave(!!v),
+      autoSaveRun: k => autoSaveRun(k),
       state: () => ({
         watching: SCAN.watching, folder: SCAN.folder, target: scanTargetK(), fixed: SCAN.target,
-        auto: SCAN.auto, seen: SCAN.seen.size, pending: SCAN.pending.size,
+        auto: SCAN.auto, autoSave: SCAN.autoSave, autoSaved: SCAN.autoSaved, autoSaveHeld: SCAN.autoSaveHeld,
+        lastAutoSave: SCAN.lastAutoSave,
+        seen: SCAN.seen.size, pending: SCAN.pending.size,
         grades: SCAN.grades, lastGradeAt: SCAN.lastGradeAt, need: scanNeedPages(scanTargetK()),
         badge: (($("#scanLive") || {}).hidden === false),
         folderShown: (($("#scanLiveName") || {}).textContent || ""),
         who: (($("#scanWho") || {}).textContent || ""),
+        targetText: scanTargetLabel().text,
+        banner: { open: !!(($("#scanBanner") || {}).hidden === false), title: (($("#sbTitle") || {}).textContent || ""),
+          buttons: Array.from((($("#sbBtns") || {}).children) || []).map(x => x.textContent) },
+        saveChecked: !!($("#scanAutoSave") || {}).checked,
+        saveWrapOn: !!(($("#scanSaveWrap") || {}).classList && $("#scanSaveWrap").classList.contains("on")),
         btn: (($("#scanBtn") || {}).textContent || "").trim(),
         supports: typeof window.showDirectoryPicker === "function"
       })

@@ -2,13 +2,21 @@
 """🖨️ exam-zone.html — PDF 바로 올리기 · 복합기 스캔 폴더 자동 감시 검증
 
 ① PDF 업로드: 2쪽짜리 PDF 를 #fileInput1 로 올리면 pdf.js 가 페이지를 JPEG 로 바꿔
-   1쪽·2쪽 슬롯에 넣는지 (긴 변 1400~1600px, data:image/jpeg) 확인
+   1쪽·2쪽 슬롯에 넣는지 (긴 변 2200px, data:image/jpeg) 확인
 ② 스캔 폴더 자동 감시: showDirectoryPicker 를 가짜 폴더로 바꿔
    - 연결 시점 파일은 건너뛰고, 새 이미지 1장 → 1쪽 + "2쪽 기다리는 중"
    - 다음 이미지 → 2쪽 + 자동 채점(runAI) 1회
    - 이미 1·2쪽이 차 있으면 새 스캔은 덮어쓰지 않고 안내만
    - 새 2쪽짜리 PDF → 1·2쪽 + 자동 채점
    - 같은 파일이 다시 보여도 중복 처리하지 않음
+④ 자동 저장(원스톱) · 안전 가드 · 스캔 자리 확인
+   - 원장 모드에서 ☑ 자동 저장 → 자동 채점도 함께 ON, 배지에 수신 자리·학생 이름
+   - 모킹한 정상 Gemini 응답 → PIN 재입력 없이 자동 확정(진도·코인 기록)
+   - 샘플 채점·다른 단원 시험지 → 자동 확정 차단 + "보류" 안내
+   - 자동 채점·자동 저장 OFF → 큰 확인 배너(이 자리에 넣기/자리 바꾸기/취소)
+   - AI 채점 중에는 채점 버튼이 잠김(⏳ 채점 중...)
+   - 3쪽 이상 PDF → "앞 1·2쪽만 들어갔어요" 경고
+   - 시험장이 닫혀 있던 동안 들어온 스캔 → 배너로 선택(최신 파일 가져오기/모두 건너뛰기)
 ③ PC(1440×900) / 모바일(390×844) 스크린샷 + 모바일에서 안내 문구
 
 실행: LD_LIBRARY_PATH=/workspace/.libs GNS_SHOT_DIR=/workspace/downloads python3 tools/exam-scan-check.py
@@ -21,6 +29,7 @@ import json
 import os
 import socketserver
 import threading
+import time
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -59,19 +68,23 @@ def make_page(n, title):
 
 def build_fixtures():
     p1, p2 = make_page(1, '1단계 개념·서술형 (1쪽)'), make_page(2, '1단계 개념·서술형 (2쪽)')
+    p3 = make_page(3, '1단계 개념·서술형 (3쪽)')
     buf = io.BytesIO()
     p1.save(buf, 'PDF', resolution=150.0, save_all=True, append_images=[p2])
     pdf2 = buf.getvalue()
     buf1 = io.BytesIO()
     p1.save(buf1, 'PDF', resolution=150.0)
     pdf1 = buf1.getvalue()
+    buf3 = io.BytesIO()
+    p1.save(buf3, 'PDF', resolution=150.0, save_all=True, append_images=[p2, p3])
+    pdf3 = buf3.getvalue()
     j1, j2 = io.BytesIO(), io.BytesIO()
     p1.save(j1, 'JPEG', quality=88)
     p2.save(j2, 'JPEG', quality=88)
-    return pdf2, pdf1, j1.getvalue(), j2.getvalue()
+    return pdf2, pdf1, j1.getvalue(), j2.getvalue(), pdf3
 
 
-PDF2, PDF1, JPG1, JPG2 = build_fixtures()
+PDF2, PDF1, JPG1, JPG2, PDF3 = build_fixtures()
 
 
 class Q(http.server.SimpleHTTPRequestHandler):
@@ -203,7 +216,18 @@ with sync_playwright() as p:
     ok('① 2쪽 PDF → 1쪽·2쪽 모두 채움', dims['p2'] and dims['a'][0] > 0 and dims['b'][0] > 0, dims)
     ok('① 페이지가 JPEG 로 변환됨', dims['sa'].startswith('data:image/jpeg') and dims['sb'].startswith('data:image/jpeg'), [dims['sa'], dims['sb']])
     long1 = max(dims['a'])
-    ok('① 렌더 해상도 긴 변 1400~1600px', 1400 <= long1 <= 1600, dims['a'])
+    ok('① 렌더 해상도 긴 변 2150~2250px(300dpi 스캔)', 2150 <= long1 <= 2250, dims['a'])
+    stored = page.evaluate("""async () => {
+      const db = await new Promise(res => { const q = indexedDB.open('gns-exam-photos'); q.onsuccess = () => res(q.result); q.onerror = () => res(null); });
+      if (!db) return null;
+      const rec = await new Promise(res => { try { const tx = db.transaction('photos','readonly'); const rq = tx.objectStore('photos').getAll(); rq.onsuccess = () => res(rq.result || []); rq.onerror = () => res([]); } catch (e) { res([]); } });
+      const one = rec.find(x => x && x.data && x.slot === 1);
+      if (!one) return null;
+      const d = await new Promise(res => { const i = new Image(); i.onload = () => res([i.naturalWidth, i.naturalHeight]); i.onerror = () => res([0,0]); i.src = one.data; });
+      return { n: rec.length, dims: d, src: String(one.data).slice(0, 22) };
+    }""")
+    ok('① 보관 사진도 2200px 그대로 (1600px 재축소 없음)',
+       stored and max(stored['dims']) >= 2100 and stored['src'].startswith('data:image/jpeg'), stored)
 
     # 1쪽짜리 PDF 는 1쪽 슬롯에만
     page.click('[data-clear="1"]')
@@ -248,7 +272,7 @@ with sync_playwright() as p:
     page.wait_for_timeout(1500)
     st = scan_state(page)
     ok('② 폴더 연결·감시 시작', st['watching'] and st['folder'] == 'GNS_스캔', st)
-    ok('② 상태 배지에 폴더명·대상 부스', '🖨️ 스캔 감시중: GNS_스캔' in st['folderShown'] and '1번 부스' in st['who'], st)
+    ok('② 상태 배지에 폴더명·수신 자리·학생 이름', '🖨️ 스캔 감시중: GNS_스캔' in st['folderShown'] and '1번 자리' in st['who'] and '스캔테스트' in st['who'], (st['folderShown'], st['who']))
     ok('② 연결 전 파일은 건너뜀(seen 1, 채점 0)', st['seen'] >= 1 and entry(page, 1)['photo'] is False and st['grades'] == 0, st)
 
     # 새 이미지 1장 → 1쪽만 + 2쪽 기다림
@@ -304,7 +328,7 @@ with sync_playwright() as p:
     page.select_option('#scanTarget', '2')
     page.wait_for_timeout(200)
     st3 = scan_state(page)
-    ok('② 대상 부스를 2번으로 고정', st3['target'] == 2 and '2번 부스' in st3['who'], st3)
+    ok('② 대상 부스를 2번으로 고정', st3['target'] == 2 and '2번 자리' in st3['who'], st3)
     page.select_option('#scanTarget', '0')
 
     # 중지
@@ -336,6 +360,222 @@ with sync_playwright() as p:
     print('SHOT', os.path.join(OUT, 'exam-scan-slots.png'))
     ok('① 콘솔 에러 0', not errs, errs[:3])
     ctx.close()
+
+    # ══════════════ ④ 자동 저장(원스톱) · 안전 가드 · 스캔 자리 확인 ══════════════
+    GRADE_OK = {
+        "score": 92, "passed": True, "confidence": 0.93,
+        "summary": "빈칸 10문항·논술 3문항을 정답표와 대조해 채점했습니다.",
+        "correct_count": 12, "total_items": 13,
+        "paper_code": "e34-num", "paper_title": "네 자리 수", "paper_stage": "개념", "paper_mismatch": False,
+        "items": [
+            {"no": 1, "ok": True, "points": 1, "max": 1, "student_answer": "2", "correct_answer": "2"},
+            {"no": 2, "ok": True, "points": 1, "max": 1, "student_answer": "80", "correct_answer": "80"},
+            {"no": 3, "ok": False, "points": 0, "max": 1, "student_answer": "100", "correct_answer": "1000"},
+        ],
+        "weak_points": ["자릿값 10개 = 윗자리 1개"],
+    }
+    GRADE_MISMATCH = {
+        "score": 100, "passed": True, "paper_mismatch": True,
+        "paper_code": "e34-mul", "paper_title": "곱셈과 나눗셈", "paper_stage": "개념",
+        "items": [], "summary": "⚠️ 다른 시험지입니다.",
+    }
+    API_SETTINGS = {"apiKey": "TEST-KEY", "model": "gemini-3.5-flash", "sync": True, "server": False, "dual": False, "v2": True}
+    DEMO_SETTINGS = {"apiKey": "", "model": "", "sync": False, "server": False, "dual": False, "v2": True}
+    DELAY_FETCH = """(() => {
+      const of = window.fetch;
+      window.fetch = async (...a) => {
+        if (String(a[0] || '').indexOf('generativelanguage.googleapis.com') >= 0) await new Promise(r => setTimeout(r, 1800));
+        return of.apply(window, a);
+      };
+    })();"""
+
+    def mock_grade(pg, payload):
+        body = json.dumps({"candidates": [{"content": {"parts": [{"text": json.dumps(payload, ensure_ascii=False)}]}}]},
+                          ensure_ascii=False)
+
+        def handler(route):
+            try:
+                route.fulfill(status=200, content_type="application/json", body=body)
+            except Exception:
+                pass
+
+        pg.route("https://generativelanguage.googleapis.com/**", handler)
+        return body
+
+    def open_page(settings, admin=True, init=None):
+        c = browser.new_context(viewport={"width": 1440, "height": 900}, locale='ko-KR')
+        pg = c.new_page()
+        perrs = []
+        pg.on('pageerror', lambda e: perrs.append(str(e)))
+        seed(pg, settings)
+        if admin:
+            pg.add_init_script("try { sessionStorage.setItem('gns-admin-session', String(Date.now())); } catch (e) {}")
+        pg.add_init_script(FAKE_DIR)
+        if init:
+            pg.add_init_script(init)
+        pg.goto(BASE + '/exam-zone.html', wait_until='networkidle')
+        pg.wait_for_timeout(700)
+        return c, pg, perrs
+
+    def connect(pg):
+        pg.click('#scanBtn')
+        pg.wait_for_function("() => window.__GNS_EXAM__.scan.state().watching", timeout=20000)
+        pg.wait_for_timeout(500)
+
+    def add_file(pg, name, b64, delta=0, mime='image/jpeg'):
+        pg.evaluate("([n, b, d, m]) => window.__FAKE.add(n, b, m, Date.now() + d)", [name, b64, delta, mime])
+
+    # ── ④-A 정상 AI 채점 → PIN 재입력 없이 자동 확정 ──
+    cA, pA, eA = open_page(API_SETTINGS)
+    mock_grade(pA, GRADE_OK)
+    connect(pA)
+    pA.click('#scanAutoSave')
+    pA.wait_for_timeout(300)
+    stA = scan_state(pA)
+    ok('④ 자동 저장 ON — 원장 인증 중이면 PIN 창 없이 바로 켜짐',
+       stA['autoSave'] and stA['saveChecked'] and stA['saveWrapOn'] and pA.query_selector('.gp-card') is None, stA)
+    ok('④ 자동 저장을 켜면 자동 채점도 함께 ON', stA['auto'] is True, stA)
+    ok('④ 배지에 수신 자리·학생 이름 크게 표시',
+       '스캔 수신' in stA['who'] and '1번 자리' in stA['who'] and '스캔테스트' in stA['who'], stA['who'])
+    add_file(pA, 'auto-001.jpg', JPG1_B64)
+    pA.wait_for_function("() => !!window.__GNS_EXAM__.entry(1).photo", timeout=20000)
+    add_file(pA, 'auto-002.jpg', JPG2_B64, delta=60)
+    pA.wait_for_function("() => window.__GNS_EXAM__.entry(1).confirmed === true", timeout=60000)
+    e1 = entry(pA, 1)
+    stA = scan_state(pA)
+    lastA = stA['lastAutoSave'] or {}
+    ok('④ 정상 AI 채점 → 확인 버튼 없이 자동 확정',
+       e1['confirmed'] is True and e1['src'] == 'ai' and e1['score'] == 92 and stA['autoSaved'] == 1,
+       {'entry': {k: e1[k] for k in ('score', 'src', 'confirmed')}, 'last': lastA})
+    ok('④ 자동 저장 완료 토스트 문구',
+       '🖨️ [' in lastA.get('text', '') and '스캔테스트' in lastA.get('text', '') and
+       '네 자리 수' in lastA.get('text', '') and '92점 자동 저장 완료' in lastA.get('text', ''), lastA.get('text'))
+    ok('④ 확정 때 PIN 창을 다시 띄우지 않음', pA.query_selector('.gp-card') is None)
+    ms = pA.evaluate("() => window.__GNS_EXAM__.mapState()")
+    ok('④ 진도(하늘 도시)에 통과 반영',
+       bool(((ms.get('conquest') or {}).get('e34-num') or {}).get('concept')), ms.get('conquest'))
+    ok('④ 확정 응시 기록 저장',
+       any(x.get('score') == 92 and x.get('unit') == 'e34-num' for x in (ms.get('exams') or [])), (ms.get('exams') or [])[-1:])
+    # 스크린샷 — 배지의 ☑ 자동 저장 상태를 보이게 (축하 컷인은 잠시 가린다)
+    pA.wait_for_timeout(1400)
+    pA.evaluate("""() => {
+      const b = document.getElementById('scanBanner'); if (b) b.hidden = true;
+      const c = document.getElementById('cutin'); if (c) { c.classList.remove('show'); c.style.display = 'none'; }
+      window.scrollTo(0, 0);
+    }""")
+    pA.wait_for_timeout(400)
+    shot(pA, 'exam-scan-autosave-pc.png')
+    ok('④ 자동 저장 화면 콘솔 에러 0', not eA, eA[:3])
+    cA.close()
+
+    # ── ④-B 자동 채점·자동 저장 OFF → 큰 확인 배너(자리·학생) → 넣기/자리 바꾸기/취소 ──
+    cB, pB, eB = open_page(DEMO_SETTINGS)
+    pB.evaluate("() => window.__GNS_EXAM__.scan.setAuto(false)")
+    connect(pB)
+    add_file(pB, 'ask-001.jpg', JPG1_B64)
+    pB.wait_for_function("() => window.__GNS_EXAM__.scan.state().banner.open", timeout=20000)
+    stB = scan_state(pB)
+    ok('④ 자동 꺼짐 → 바로 넣지 않고 확인 배너',
+       stB['banner']['open'] and '1번 자리' in stB['banner']['title'] and '스캔테스트' in stB['banner']['title'], stB['banner'])
+    ok('④ 확인 배너 버튼 3개', stB['banner']['buttons'] == ['이 자리에 넣기', '자리 바꾸기', '취소'], stB['banner']['buttons'])
+    ok('④ 확인 전에는 사진이 들어가지 않음', entry(pB, 1)['photo'] is False, entry(pB, 1))
+    pB.locator('#sbBtns button', has_text='자리 바꾸기').click()
+    pB.wait_for_timeout(400)
+    stB = scan_state(pB)
+    ok('④ 자리 바꾸기 → 2번 자리로 바뀜', '2번 자리' in stB['banner']['title'] and stB['target'] == 2, stB['banner'])
+    pB.locator('#sbBtns button', has_text='이 자리에 넣기').click()
+    pB.wait_for_function("() => !!window.__GNS_EXAM__.entry(2).photo", timeout=20000)
+    ok('④ 확인한 2번 자리로 사진이 들어감', entry(pB, 2)['photo'] is True and entry(pB, 1)['photo'] is False)
+    add_file(pB, 'ask-002.jpg', JPG1_B64, delta=200)
+    pB.wait_for_function("() => window.__GNS_EXAM__.scan.state().banner.open", timeout=20000)
+    pB.locator('#sbBtns button', has_text='취소').click()
+    pB.wait_for_timeout(1000)
+    stB = scan_state(pB)
+    ok('④ 취소 → 스캔을 넣지 않고 닫음', (not stB['banner']['open']) and entry(pB, 2)['photo'] is True, stB['banner'])
+    ok('④ 자동 꺼짐 화면 콘솔 에러 0', not eB, eB[:3])
+    cB.close()
+
+    # ── ④-C 샘플 채점은 자동 확정 금지 ──
+    cC, pC, eC = open_page(DEMO_SETTINGS)
+    connect(pC)
+    pC.click('#scanAutoSave')
+    pC.wait_for_timeout(250)
+    ok('④ 자동 저장 ON(키 없음 = 샘플 채점 상황)', scan_state(pC)['autoSave'] is True)
+    add_file(pC, 'smp-001.jpg', JPG1_B64)
+    pC.wait_for_function("() => !!window.__GNS_EXAM__.entry(1).photo", timeout=20000)
+    add_file(pC, 'smp-002.jpg', JPG2_B64, delta=60)
+    pC.wait_for_function("() => !!(window.__GNS_EXAM__.scan.state().lastAutoSave)", timeout=45000)
+    lastC = scan_state(pC)['lastAutoSave'] or {}
+    ok('④ 샘플 채점은 자동 확정 차단',
+       entry(pC, 1)['confirmed'] is False and lastC.get('ok') is False and '샘플' in str(lastC.get('why')), lastC)
+    ok('④ 보류 안내 토스트', '자동 저장 보류' in str(lastC.get('text')), lastC.get('text'))
+
+    # ── ④-F 3쪽 이상 PDF → 경고 ──
+    pC.set_input_files('#fileInput1', files=[{"name": "scan-3p.pdf", "mimeType": "application/pdf", "buffer": PDF3}])
+    pC.wait_for_function("() => { const e = window.__GNS_EXAM__.entry(1); return !!(e.photo && e.photo2); }", timeout=60000)
+    pC.wait_for_timeout(400)
+    stC = scan_state(pC)
+    ok('④ 3쪽 PDF → "앞 1·2쪽만" 경고 배너',
+       ('이 PDF는 3쪽짜리입니다' in stC['banner']['title']) and ('앞 1·2쪽만' in stC['banner']['title']), stC['banner'])
+    ok('④ 3쪽 PDF 화면 콘솔 에러 0', not eC, eC[:3])
+    cC.close()
+
+    # ── ④-D 다른 단원 시험지 → 자동 확정 금지 ──
+    cD, pD, eD = open_page(API_SETTINGS)
+    mock_grade(pD, GRADE_MISMATCH)
+    connect(pD)
+    pD.click('#scanAutoSave')
+    pD.wait_for_timeout(250)
+    add_file(pD, 'mis-001.jpg', JPG1_B64)
+    pD.wait_for_function("() => !!window.__GNS_EXAM__.entry(1).photo", timeout=20000)
+    add_file(pD, 'mis-002.jpg', JPG2_B64, delta=60)
+    pD.wait_for_function("() => !!(window.__GNS_EXAM__.scan.state().lastAutoSave)", timeout=60000)
+    lastD = scan_state(pD)['lastAutoSave'] or {}
+    e1d = entry(pD, 1)
+    ok('④ 다른 단원 시험지 → 0점 처리', bool((e1d.get('result') or {}).get('wrongPaper')), (e1d.get('result') or {}).get('summary'))
+    ok('④ 다른 단원 시험지 → 자동 확정 차단',
+       e1d['confirmed'] is False and lastD.get('ok') is False and '다른 단원' in str(lastD.get('why')), lastD)
+    ok('④ 다른 단원 화면 콘솔 에러 0', not eD, eD[:3])
+    cD.close()
+
+    # ── ④-E AI 채점 중에는 채점 버튼 잠금 ──
+    cE, pE, eE = open_page(API_SETTINGS, init=DELAY_FETCH)
+    mock_grade(pE, GRADE_OK)
+    connect(pE)
+    add_file(pE, 'lock-001.jpg', JPG1_B64)
+    pE.wait_for_function("() => !!window.__GNS_EXAM__.entry(1).photo", timeout=20000)
+    add_file(pE, 'lock-002.jpg', JPG2_B64, delta=60)
+    pE.wait_for_function("() => { const b = document.getElementById('gradeBtn1'); return !!b && b.disabled && b.textContent.indexOf('채점 중') >= 0; }", timeout=20000)
+    tlock = pE.inner_text('#gradeBtn1')
+    ok('④ AI 채점 중 버튼 잠금 · ⏳ 채점 중...', ('⏳ 채점 중' in tlock), tlock)
+    pE.wait_for_function("() => !!window.__GNS_EXAM__.entry(1).result", timeout=60000)
+    pE.wait_for_timeout(400)
+    ok('④ 채점이 끝나면 버튼 다시 열림',
+       pE.evaluate("() => { const b = document.getElementById('gradeBtn1'); return !b.disabled && b.textContent.indexOf('채점 중') < 0; }"),
+       pE.inner_text('#gradeBtn1'))
+    ok('④ 채점 잠금 화면 콘솔 에러 0', not eE, eE[:3])
+    cE.close()
+
+    # ── ④-G 시험장이 닫혀 있던 동안 들어온 스캔 → 배너에서 선택 ──
+    cG, pG, eG = open_page(DEMO_SETTINGS)
+    pG.evaluate("(b) => window.__FAKE.add('old-001.jpg', b, 'image/jpeg', 1700000000000)", JPG1_B64)
+    connect(pG)
+    ok('④ 첫 연결은 폴더에 있던 파일을 건너뜀', entry(pG, 1)['photo'] is False, entry(pG, 1))
+    pG.click('#scanStop')
+    pG.wait_for_timeout(300)
+    add_file(pG, 'new-001.jpg', JPG2_B64)
+    pG.click('#scanBtn')
+    pG.wait_for_function("() => window.__GNS_EXAM__.scan.state().banner.open", timeout=20000)
+    stG = scan_state(pG)
+    ok('④ 닫혀 있던 동안 새 스캔 1개 알림',
+       ('닫혀 있던 동안 새 스캔 파일 1개' in stG['banner']['title']) and ('가져올까요' in stG['banner']['title']), stG['banner'])
+    ok('④ 가져오기/모두 건너뛰기 선택 버튼',
+       stG['banner']['buttons'] == ['최신 파일 가져오기', '모두 건너뛰기'], stG['banner']['buttons'])
+    pG.locator('#sbBtns button', has_text='최신 파일 가져오기').click()
+    pG.wait_for_function("() => !!window.__GNS_EXAM__.entry(1).photo", timeout=25000)
+    ok('④ 최신 스캔을 가져와 1쪽에 넣음', entry(pG, 1)['photo'] is True, entry(pG, 1))
+    ok('④ 다시 연결 화면 콘솔 에러 0', not eG, eG[:3])
+    cG.close()
 
     # ══════════════ ③ 모바일 — 안내 문구 ══════════════
     mctx = browser.new_context(viewport={"width": 390, "height": 844}, locale='ko-KR',
