@@ -3252,7 +3252,7 @@ create policy gns_state_rw on public.gns_state
     try {
       if (typeof h.queryPermission === "function") perm = await h.queryPermission({ mode: "read" });
       if (perm !== "granted" && typeof h.requestPermission === "function") perm = await h.requestPermission({ mode: "read" });
-    } catch (e) { perm = "granted"; }
+    } catch (e) { if (perm !== "granted") perm = "denied"; }
     if (perm !== "granted") { toast("스캔 폴더 접근 권한이 필요해요 — ‘스캔 폴더 연결’을 다시 눌러 주세요"); return false; }
     SCAN.handle = h;
     SCAN.folder = h.name || "스캔 폴더";
@@ -5197,6 +5197,8 @@ create policy gns_state_rw on public.gns_state
       if (AS.timer) { camClear(AS.timer); AS.timer = 0; schedule(120); }
       if (camNativeTimer) { camClear(camNativeTimer); camNativeTimer = 0; nativeSchedule(120); }
       if (camBridgeTimer) { camClear(camBridgeTimer); camBridgeTimer = 0; bridgeSchedule(120); }
+      /* 🖨️ 스캔 폴더 감시도 미니 창 타이머로 옮겨, 시험장 창을 내려도 계속 받는다 */
+      try { if (SCAN && SCAN.watching) { if (SCAN.timer) camClear(SCAN.timer); SCAN.timer = 0; scanSchedule(250); } } catch (e) {}
       w.addEventListener("pagehide", bringBack, { once: true });
       if (btn) btn.textContent = "🗗 작은 창 앞으로";
       toast("작은 조작창을 열었어요 · 왼쪽 위로 끌어 두면 크롬이 위치를 기억해요");
