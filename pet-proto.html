@@ -873,6 +873,211 @@ img,svg{max-width:100%}
 }
 
 /* =====================================================================
+   품질 개선 — 겹침·터치 영역 · 펫 반응 손맛 · 가독성 · 안내 · 코인 부족 처리
+   ===================================================================== */
+button,[role="button"]{touch-action:manipulation}
+
+/* STATUS 배지가 펫 독(22종 줄)을 가리지 않게 독을 배지 높이만큼 올린다 */
+#petRail{padding-bottom:20px}
+
+/* 손가락 크기에 맞춘 터치 영역 — 보이는 크기는 그대로 두고 눌리는 범위만 넓힌다 */
+.hud-btn,.theme-tab,.sheet-close,.fr-close{position:relative}
+.hud-btn::after,.theme-tab::after,.sheet-close::after,.fr-close::after{content:"";position:absolute;inset:-7px -3px}
+.hud-btn.evo{width:auto;padding:0 9px;display:inline-flex;align-items:center;gap:2px;white-space:nowrap}
+
+/* ---- 펫 방향: 멈춰 있어도 걷던 방향을 그대로 본다 (반응 애니메이션과 겹쳐도 뒤집힘 유지) ---- */
+.pet-wrap.flip .pet-spr{transform:none}
+.pet-wrap.flip .pet-spr > .pet-art{transform:scaleX(-1)}
+.pet-wrap.flip.moving .pet-spr{animation:petWalk .46s ease-in-out infinite}
+
+/* ---- 펫 반응: 먹이면 폴짝, 쓰다듬으면 부비부비, 알은 흔들 ---- */
+#petWrap.hop .pet-spr{animation:petHop .52s cubic-bezier(.3,.7,.4,1.4)}
+#petWrap.pet-reaction .pet-spr{animation:petNuzzle .7s ease-in-out}
+#petWrap[data-lv="1"].hop .pet-spr,#petWrap[data-lv="1"].pet-reaction .pet-spr{animation:eggTap .55s ease-in-out}
+@keyframes petNuzzle{0%,100%{transform:translateY(0) rotate(0) scale(1)}20%{transform:translateY(2px) rotate(-7deg) scale(1.05,.95)}45%{transform:translateY(-5px) rotate(6deg) scale(.97,1.04)}70%{transform:translateY(0) rotate(-4deg) scale(1.03,.98)}}
+@keyframes eggTap{0%,100%{transform:rotate(0) scale(1)}18%{transform:rotate(-10deg) scale(1.05)}40%{transform:rotate(9deg) scale(1.06,.96)}62%{transform:rotate(-6deg)}82%{transform:rotate(3deg)}}
+.pet-wrap.hop .pet-shadow{width:48%;opacity:.7}
+
+/* 말풍선 — 긴 안내도 두 줄로 담고, 화면 가장자리에서 잘리지 않게 밀어 준다 */
+.pet-bubble{white-space:normal;width:max-content;max-width:min(220px,60vw);left:calc(50% + var(--bx,0px))}
+.pet-bubble::after{left:calc(50% - var(--bx,0px))}
+
+/* 얻은 수치가 펫 위로 떠오른다 (+34 XP · 💗 +5) */
+.fx-gain{
+  position:absolute;transform:translate(-50%,-50%);white-space:nowrap;pointer-events:none;
+  font-family:var(--mono);font-size:12.5px;font-weight:900;letter-spacing:-.01em;color:#FFF3C8;
+  padding:2px 9px;border-radius:99px;background:rgba(36,24,48,.78);border:1px solid rgba(255,225,170,.55);
+  box-shadow:0 4px 10px rgba(30,12,30,.35);animation:gainRise 1.15s ease-out forwards;
+}
+.fx-gain.love{color:#FFC2D6;border-color:rgba(255,160,190,.6)}
+.fx-gain.coin{color:#FFD9A0}
+@keyframes gainRise{0%{opacity:0;transform:translate(-50%,-20%) scale(.7)}16%{opacity:1;transform:translate(-50%,-60%) scale(1.08)}28%{transform:translate(-50%,-70%) scale(1)}100%{opacity:0;transform:translate(-50%,-250%) scale(1)}}
+.fx-cookie{position:absolute;font-size:22px;line-height:1;pointer-events:none;animation:cookieDrop .5s cubic-bezier(.45,0,.75,1) forwards;filter:drop-shadow(0 3px 4px rgba(60,26,50,.35))}
+@keyframes cookieDrop{0%{opacity:0;transform:translate(-50%,-330%) rotate(-50deg) scale(1.25)}18%{opacity:1}82%{opacity:1;transform:translate(-50%,-50%) rotate(18deg) scale(1)}100%{opacity:0;transform:translate(-50%,-40%) scale(.3)}}
+
+/* HUD 수치가 바뀌면 통통, 코인이 모자라면 흔들 */
+.hud-pill.bump,.hud-btn.bump{animation:pillBump .42s ease-out}
+.hud-pill.no,.hud-btn.no{animation:hudShake .42s ease-in-out;border-color:#FF8FA8;box-shadow:0 0 0 2px rgba(255,110,140,.5),0 2px 7px rgba(40,20,30,.38)}
+@keyframes pillBump{0%{transform:scale(1)}35%{transform:scale(1.14)}100%{transform:scale(1)}}
+@keyframes hudShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-5px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
+.hud-btn.cookie.empty b{background:linear-gradient(180deg,#9A8AA8,#5E5068)}
+
+/* 처음 온 학생 — 무엇을 누를지 알려 주는 반짝임 */
+.care-btn.hint{animation:careHint 1.4s ease-in-out infinite}
+@keyframes careHint{0%,100%{box-shadow:0 2px 0 #B87745,0 4px 10px rgba(0,0,0,.3),inset 0 1px 0 #FFF9F0,0 0 0 0 rgba(255,215,120,.0)}50%{box-shadow:0 2px 0 #B87745,0 4px 10px rgba(0,0,0,.3),inset 0 1px 0 #FFF9F0,0 0 0 4px rgba(255,215,120,.85)}}
+.care-btn.no{animation:hudShake .42s ease-in-out}
+
+/* 다음 진화까지 — 케어 덱 맨 위 한 줄 */
+.xpline{
+  display:flex;align-items:center;gap:7px;min-width:0;width:100%;height:22px;padding:0 8px;border-radius:10px;text-align:left;
+  background:linear-gradient(180deg,rgba(62,48,74,.55),rgba(30,22,40,.55));border:1px solid rgba(255,225,170,.18);
+  font-size:10px;font-weight:900;color:#E9DCC6;letter-spacing:-.02em;white-space:nowrap;
+}
+.xpline .xl-t{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.xpline .xl-t b{color:#FFD98A}
+.xpline .xl-bar{flex:1 1 40px;min-width:30px;height:7px;border-radius:99px;background:rgba(0,0,0,.42);overflow:hidden;border:1px solid rgba(255,225,170,.2)}
+.xpline .xl-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#FFE3A0,#F0A02E);box-shadow:0 0 8px rgba(255,200,90,.7);transition:width .45s cubic-bezier(.2,.8,.3,1)}
+.xpline .xl-n{flex:0 0 auto;font-family:var(--mono);font-size:9.5px;color:#FFD37A}
+.xpline.soon .xl-n{color:#9DF0C4}
+.xpline.soon{border-color:rgba(255,215,120,.6)}
+
+/* 가구·코디: 방금 바뀐 카드 표시 · 코인 부족 흔들 · 방 안 가구 등장 */
+.dcard.just{animation:cardJust .9s ease-out}
+.dcard.no{animation:hudShake .42s ease-in-out}
+@keyframes cardJust{0%{transform:scale(1.05);box-shadow:0 0 0 0 rgba(255,215,120,.95)}100%{transform:scale(1);box-shadow:0 0 0 12px rgba(255,215,120,0)}}
+.dcard.free .dstate{background:linear-gradient(180deg,#DFFFEF,#8FE0B8);border-color:#2E8A5E;color:#0E3A26}
+.dcard.free .lockp{background:linear-gradient(180deg,#DFFFEF,#8FE0B8);border-color:#2E8A5E;color:#0E3A26}
+.dcard.short .dstate{color:#FFB9C8}
+.furn.pop{animation:furnPop .6s cubic-bezier(.3,1.5,.5,1)}
+@keyframes furnPop{0%{transform:translate(-50%,-100%) scale(.5);opacity:0}60%{transform:translate(-50%,-100%) scale(1.1);opacity:1}100%{transform:translate(-50%,-100%) scale(1)}}
+
+/* 토스트 — 긴 안내가 잘리지 않게 두 줄까지 */
+#toast{white-space:normal;border-radius:16px;line-height:1.4;width:max-content}
+
+/* ---- 휴대폰·태블릿 세로: 읽을 수 있는 글자 크기 ---- */
+@media (max-width:819px){
+  .hud-pill{height:31px;font-size:10px;padding:0 8px}
+  .hud-pill b{font-size:11.5px}
+  .hud-pill .ic{font-size:12px}
+  .hud-btn{width:32px;height:31px;font-size:13px}
+  .hud-btn.menu{font-size:9.5px;padding:0 9px}
+  .hud-btn.evo{font-size:10px;font-weight:900}
+  .hud-btn.cookie b{font-size:9px;min-width:16px;height:16px}
+  #themeTabs{top:calc(44px + env(safe-area-inset-top))}
+  .theme-tab{height:29px;font-size:10.5px;padding:0 9px 0 7px}
+  .theme-tab i{font-size:12px}
+  #roomTag{top:calc(80px + env(safe-area-inset-top))}
+  .rail-btn{width:44px;height:44px}
+  .rail-btn .rt{font-size:8.5px;min-width:17px;height:17px}
+  .rail-grp{font-size:7.5px}
+  .pet-bubble{font-size:12.5px;padding:7px 12px 8px}
+  .status-badge{font-size:10.5px}
+  .pass-chip{height:21px;font-size:9.5px;padding:0 6px}
+  .pass-chip b{font-size:10px}
+  .pass-note{font-size:8.5px}
+  .care-btn{gap:7px;padding:0 8px}
+  .care-btn .ci{width:30px;height:30px;font-size:16px}
+  .care-btn .ct b{font-size:12.5px}
+  .care-btn .ct small{font-size:9.5px}
+  .care-btn .badge-n{min-width:16px;height:16px;font-size:9px}
+  .cap-pct{font-size:8px;line-height:12px}
+  .cap-lv{font-size:9px}
+  .sheet-head h2{font-size:16.5px}
+  .sheet-head h2 small{font-size:8.5px}
+  .sheet-close,.fr-close{width:36px;height:36px;font-size:15px}
+  .sheet-tab{height:34px;padding:0 13px;font-size:12px}
+  .sheet-note{font-size:11.5px}
+  .dcard .dart{height:52px}
+  .dcard .dart .pet-art,.dcard .dart .pet-art.full,.dcard .dart .pet-art .pet-img{height:52px}
+  .dcard .dnm{font-size:13px}
+  .dcard .dd{font-size:10.5px}
+  .dcard .dstate{height:32px;font-size:11.5px;border-radius:10px}
+  .dcard .chest,.dcard .lockp{font-size:9.5px;padding:1px 6px}
+  .dog-sub b{font-size:12.5px}
+  .dog-sub span{font-size:9.5px}
+  .dog-card b{font-size:11.5px}
+  .dog-card small{font-size:9px}
+  .dog-card em{font-size:8px}
+  .dog-detail .dd-head{font-size:14px;flex-wrap:wrap}
+  .dog-detail .dd-head span{font-size:8.5px}
+  .dog-detail .dd-head em{font-size:11px}
+  .dog-detail .dd-note{font-size:11px}
+  .dog-step{padding-bottom:14px}
+  .dog-step .ds-lv{font-size:7.5px;line-height:11px}
+  .dog-step .ds-nm{font-size:8px}
+  .dog-act{height:38px;font-size:12.5px;border-radius:11px}
+  .tcard .tprev{height:60px}
+  .tcard .tnm{font-size:11px;padding:6px 7px 7px}
+  .menu-item{font-size:13.5px;padding:10px 11px}
+  .menu-item i{width:32px;height:32px;font-size:16px}
+  .menu-item small{font-size:10.5px}
+  .menu-item em{font-size:10.5px}
+  .menu-links a{font-size:12px;padding:11px 6px}
+  #toast{font-size:12.5px;padding:9px 15px}
+  .fr-head h2{font-size:16.5px}
+  .fr-head h2 small{font-size:8.5px}
+  .fr-info b{font-size:14px}
+  .fr-info b em{font-size:9.5px}
+  .fr-info .fr-line{font-size:11px}
+  .fr-info .fr-stk span{font-size:13px}
+  .fr-go{height:34px;font-size:11.5px;padding:0 11px}
+  .fr-stage .fr-name{font-size:11.5px}
+  .fr-msg{font-size:12.5px}
+  .fr-guest h3{font-size:13.5px}
+  .fr-guest h3 small{font-size:9.5px}
+  .gshelf .empty{font-size:11.5px}
+  .stk-btn{width:46px;height:44px;font-size:21px}
+  .fr-picker{gap:7px;margin-top:9px}
+  .fr-tip{font-size:11px}
+  .ci-tx .tag{font-size:10px}
+  .ci-tx .lv{font-size:10.5px}
+  .ci-tx .sk{font-size:14.5px}
+  .ci-tx .ef{font-size:11.5px;padding:0 16px}
+}
+@media (max-width:819px) and (min-height:700px){
+  .care-main{height:clamp(104px,13.6vh,122px)}
+  .cap-name{font-size:11px}
+  .cap-stage{font-size:8.5px}
+  .cap-heart{font-size:8.5px;line-height:13px}
+  .cap-heart b{font-size:9px}
+}
+@media (max-width:400px){
+  .hud-pill{padding:0 6px;height:30px}
+  .hud-pill b{font-size:10.5px}
+  .hud-btn{width:30px;height:30px}
+  .care-btn{gap:5px;padding:0 6px}
+  .care-btn .ci{width:26px;height:26px;font-size:14px}
+  .care-btn .ct b{font-size:11.5px}
+  .care-btn .ct small{font-size:9px}
+  .theme-tab{padding:0 7px 0 5px;font-size:10px}
+}
+@media (max-height:680px){
+  .xpline{height:19px}
+  /* 낮은 화면: 캡슐이 잘리지 않게 호감도(위 HUD와 중복)는 접는다 */
+  .cap-heart{display:none}
+}
+@media (min-width:820px){
+  #petRail{padding-bottom:24px}
+  .xpline{max-width:1040px;margin:0 auto;height:26px;font-size:11.5px;padding:0 12px}
+  .xpline .xl-n{font-size:11px}
+  .cap-portrait{margin-top:8px}
+  .hud-btn.evo{padding:0 12px;font-size:11px;font-weight:900}
+  .pet-bubble{max-width:260px}
+}
+@media (prefers-reduced-motion:reduce){
+  .fx-heart,.fx-spark,.fx-cookie{display:none !important}
+  .fx-gain{animation:gainFade 1.2s linear forwards}
+  .care-btn.hint{animation:none;outline:2px solid #FFD778;outline-offset:1px}
+  .hud-pill.bump,.hud-btn.bump,.hud-pill.no,.hud-btn.no,.care-btn.no,.dcard.just,.dcard.no,.furn.pop{animation:none}
+  .xpline .xl-bar i,.cap-ring .fg{transition:none}
+}
+@keyframes gainFade{0%,70%{opacity:1}100%{opacity:0}}
+/* 낮은 데스크톱 화면: 캡슐 위쪽 진행률(%)이 잘리지 않게 초상 크기를 줄인다 */
+@media (min-width:820px) and (max-height:900px){
+  .cap-portrait{width:50px;height:50px;margin-top:9px}
+}
+
+/* =====================================================================
    GNS 공통 전환 바 + 공유 연동 (gns_shared_v1)
    battle / defense / pet 세 게임이 같은 펫과 같은 코인 지갑을 쓴다.
    ===================================================================== */
@@ -970,12 +1175,12 @@ img,svg{max-width:100%}
     <div class="fx-layer" id="fxLayer" aria-hidden="true"></div>
 
     <header id="hud">
-      <span class="hud-pill lv">PET <b id="hudLv">LV 2</b></span>
-      <span class="hud-pill"><span class="ic">💗</span><b id="hudLove">64</b></span>
-      <span class="hud-pill"><span class="ic">🪙</span><b id="hudCoin">1,240</b></span>
-      <button type="button" class="hud-btn cookie" id="btnCookie" aria-label="과자 충전"><span id="hudCookieIc">🍪</span><b id="hudCookie">5</b></button>
+      <span class="hud-pill lv" title="파트너 펫 레벨"><small>PET</small> <b id="hudLv">LV 2</b></span>
+      <span class="hud-pill" id="pillLove" title="호감도 (최대 100)"><span class="ic" aria-hidden="true">💗</span><b id="hudLove">64</b></span>
+      <span class="hud-pill" id="pillCoin" title="내 코인"><span class="ic" aria-hidden="true">🪙</span><b id="hudCoin">1,240</b></span>
+      <button type="button" class="hud-btn cookie" id="btnCookie" aria-label="과자 5개 충전 (60코인)" title="과자 5개 충전 — 60코인"><span id="hudCookieIc">🍪</span><b id="hudCookie">5</b></button>
       <span class="hud-sp"></span>
-      <button type="button" class="hud-btn evo" id="btnEvo" aria-label="진화 정보">✨<span style="font-size:8px;font-weight:900;margin-left:2px">진화</span></button>
+      <button type="button" class="hud-btn evo" id="btnEvo" aria-label="진화 도감 열기">✨<span>진화</span></button>
       <button type="button" class="hud-btn menu" id="btnMenu" aria-label="메뉴">MENU</button>
     </header>
 
@@ -992,6 +1197,7 @@ img,svg{max-width:100%}
 
   <div class="statusrow"><span class="status-badge">STATUS</span></div>
   <section id="care" aria-label="펫 케어">
+    <button type="button" class="xpline" id="xpLine" aria-label="다음 진화까지 남은 경험치 — 진화 도감 열기"></button>
     <div class="passive" id="passiveBadge"></div>
     <div class="care-main">
       <div class="cap-pet" id="capPet"></div>
@@ -1286,6 +1492,42 @@ function roomWrite(v){
   const W = GW();
   if(W && W.roomWrite){ try{ return W.roomWrite(SAVE_KEY, v); }catch(e){} }
   try{ localStorage.setItem(SAVE_KEY, JSON.stringify(v)); return true; }catch(e){ return false; }
+}
+/* ── 플레이 기록 (시장 조사 (라)) — 게임 4종이 같은 키에 한 줄씩 덧붙인다.
+   날짜까지만 남기고 이름·학년·기기·시각은 넣지 않는다. 이 기기 안에만 저장(외부 전송 없음).
+   최근 90일 또는 2,000줄 중 먼저 차는 쪽에서 오래된 것부터 지운다. */
+const PLAY_LOG_KEY = 'gns-play-log-v1', PLAY_LOG_DAYS = 90, PLAY_LOG_MAX = 2000;
+function dayKey(dt){
+  const d = dt || new Date(), z = n => (n < 10 ? '0' : '') + n;
+  return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate());
+}
+function playLog(e, extra){
+  try{
+    let a = [];
+    try{ a = JSON.parse(localStorage.getItem(PLAY_LOG_KEY) || '[]'); }catch(err){ a = []; }
+    if(!Array.isArray(a)) a = [];
+    let sid = '';
+    try{ const W = GW(); if(W && W.activeId) sid = String(W.activeId() || ''); }catch(err){}
+    const row = Object.assign({t:dayKey(), g:'pet', e:e, sid:sid, c:(typeof S.coins === 'number' ? S.coins : 0)}, extra || {});
+    a.push(row);
+    const cut = new Date(); cut.setDate(cut.getDate() - PLAY_LOG_DAYS);
+    const cutKey = dayKey(cut);
+    a = a.filter(r => r && typeof r === 'object' && !(typeof r.t === 'string' && r.t < cutKey));
+    if(a.length > PLAY_LOG_MAX) a = a.slice(a.length - PLAY_LOG_MAX);
+    localStorage.setItem(PLAY_LOG_KEY, JSON.stringify(a));
+  }catch(err){}
+}
+/* 원장 모드 — world.html 의 '원장님 테스트'와 같은 판별 (gns-wallet.js 의 GNS_LOCK.isAdmin) */
+function isDirector(){
+  try{ const L = window.GNS_LOCK; return !!(L && L.isAdmin && L.isAdmin()); }catch(e){ return false; }
+}
+/* 쓰다듬기 XP 하루 상한 — 펫 저장 객체의 petDay:{d:'2026-12-08', n:3}. 필드가 없거나 날짜가 다르면 0회 */
+const PET_XP_DAILY = 10;
+function petCountToday(){
+  const p = S.petDay;
+  if(!p || typeof p !== 'object' || p.d !== dayKey()) return 0;
+  const n = parseInt(p.n, 10);
+  return isFinite(n) && n > 0 ? n : 0;
 }
 function defaultState(){
   const pets = freshPets();
@@ -1958,6 +2200,7 @@ function roamTick(now){
     }
     wrap.style.left = R.x.toFixed(2)+'%';
     wrap.style.top = R.y.toFixed(2)+'%';
+    if(bubbleW) fitBubble();
   }
   requestAnimationFrame(roamTick);
 }
@@ -1979,6 +2222,8 @@ function petCenter(){
    7. UI RENDER
    ============================================================ */
 let decoTab = 'items', curFriend = null, visitLeft = 3;
+const FEED_XP = 34, PET_XP = 7, COOKIE_PACK = 5, COOKIE_COST = 60;
+const REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 const fmt = n => Number(n).toLocaleString('ko-KR');
 const pick = a => a[Math.floor(Math.random()*a.length)];
 
@@ -1994,16 +2239,33 @@ function renderHUD(){
   $('#hudLove').textContent = pet().love;
   $('#hudCoin').textContent = fmt(S.coins);
   $('#hudCookie').textContent = S.cookies;
-  $('#feedSub').textContent = `🍪 ${S.cookies} · +34 XP`;
+  $('#feedSub').textContent = S.cookies > 0 ? `🍪 ${S.cookies} · +34 XP` : '🍪 0 · 🪙60 충전';
+  $('#btnCookie').classList.toggle('empty', S.cookies <= 0);
+  renderXpLine();
   $('#decoSub').textContent = `가구 ${ITEMS.filter(i=>S.on[i.id]&&S.own[i.id]).length} · 코디 ${pet().acc.length}`;
   $('#friendBadge').textContent = FRIENDS.length;
+  /* 과자 한 번이면 진화하는 순간에는 ✨진화 버튼이 반짝인다 */
   const nx = nextStage(pet().xp);
-  $('#btnEvo').classList.toggle('ready', !!nx && pet().xp >= nx.need);
+  $('#btnEvo').classList.toggle('ready', !!nx && nx.need - pet().xp <= FEED_XP);
   $$('#themeTabs .theme-tab').forEach(b => {
     const on = b.dataset.theme === S.theme;
     b.classList.toggle('on', on);
     b.setAttribute('aria-selected', on ? 'true' : 'false');
   });
+}
+
+/* 케어 덱 맨 위 — 다음 진화까지 남은 경험치 */
+function renderXpLine(){
+  const el = $('#xpLine'); if(!el) return;
+  const p = progressOf(pet().xp);
+  if(!p.nx){
+    el.classList.remove('soon');
+    el.innerHTML = `<span class="xl-t">✨ 최종 단계 <b>${p.st.name}</b> 달성!</span><span class="xl-bar"><i style="width:100%"></i></span><b class="xl-n">MAX</b>`;
+    return;
+  }
+  const left = p.nx.need - pet().xp, feeds = Math.ceil(left / FEED_XP);
+  el.classList.toggle('soon', feeds <= 1);
+  el.innerHTML = `<span class="xl-t">✨ 다음 진화 <b>${p.nx.name}</b>까지</span><span class="xl-bar"><i style="width:${(p.pct*100).toFixed(1)}%"></i></span><b class="xl-n">${feeds <= 1 ? '과자 1번이면 진화!' : 'XP ' + fmt(left) + ' · 과자 ' + feeds + '번'}</b>`;
 }
 
 function renderCap(){
@@ -2066,18 +2328,73 @@ function renderAll(){
 /* ============================================================
    8. EFFECTS
    ============================================================ */
-let bubbleT = null, toastT = null;
+let bubbleT = null, toastT = null, bubbleW = 0;
 function say(text, ms){
   const b = $('#petBubble');
   b.textContent = text; b.classList.add('on');
+  bubbleW = b.offsetWidth || 0;
+  fitBubble();
   clearTimeout(bubbleT);
-  bubbleT = setTimeout(() => b.classList.remove('on'), ms || 2500);
+  bubbleT = setTimeout(() => { b.classList.remove('on'); bubbleW = 0; }, ms || 2500);
+}
+/* 말풍선이 방 가장자리에서 잘리지 않게 좌우로 밀어 준다 (펫이 걸어도 따라 맞춘다) */
+function fitBubble(){
+  if(!bubbleW) return;
+  const W = $('#room').clientWidth || 390;
+  const cx = W * R.x / 100, half = bubbleW / 2 + 8;
+  const shift = half * 2 >= W ? 0 : clamp(cx, half, W - half) - cx;
+  $('#petBubble').style.setProperty('--bx', shift.toFixed(1) + 'px');
+}
+function buzz(ms){ try{ if(navigator.vibrate) navigator.vibrate(ms); }catch(e){} }
+function flashCls(el, cls, ms){
+  if(!el) return;
+  el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
+  clearTimeout(el['_t_' + cls]);
+  el['_t_' + cls] = setTimeout(() => el.classList.remove(cls), ms || 500);
+}
+/* 얻은 수치를 펫 위(또는 지정한 자리)에 띄운다 */
+function fxGain(text, kind, at, delay){
+  const c = at || petCenter();
+  const el = document.createElement('span');
+  el.className = 'fx-gain' + (kind ? ' ' + kind : '');
+  el.textContent = text;
+  el.style.left = clamp(c.x, 44, ($('#room').clientWidth || 390) - 44) + 'px';
+  el.style.top = Math.max(40, c.y) + 'px';
+  if(delay) el.style.animationDelay = delay + 'ms';
+  $('#fxLayer').appendChild(el);
+  setTimeout(() => el.remove(), 1400 + (delay || 0));
+}
+function fxCookie(){
+  if(REDUCED) return;
+  const c = petCenter();
+  const el = document.createElement('span');
+  el.className = 'fx-cookie';
+  el.textContent = '🍪';
+  el.style.left = c.x + 'px';
+  el.style.top = c.y + 'px';
+  $('#fxLayer').appendChild(el);
+  setTimeout(() => el.remove(), 600);
+}
+/* HUD 코인 알약 아래에 −60 같은 변화를 띄운다 */
+function fxCoin(delta){
+  const pill = $('#pillCoin'); if(!pill) return;
+  flashCls(pill, 'bump', 450);
+  const r = pill.getBoundingClientRect(), room = $('#room').getBoundingClientRect();
+  fxGain((delta > 0 ? '+' : '−') + fmt(Math.abs(delta)) + ' 🪙', 'coin', {x: r.left + r.width/2 - room.left, y: r.bottom - room.top + 26});
+}
+/* 코인이 모자랄 때 — 얼마가 모자란지 알려 주고 코인 알약을 흔든다 */
+function noCoin(price, what, el){
+  const need = Math.max(1, price - S.coins);
+  toast(`🪙 코인이 ${fmt(need)} 모자라요 — ${what} ${fmt(price)}코인 (진도표에서 단원을 통과하면 코인이 생겨요)`);
+  flashCls($('#pillCoin'), 'no', 600);
+  if(el) flashCls(el, 'no', 450);
+  buzz(30);
 }
 function toast(text){
   const el = $('#toast');
   el.textContent = text; el.classList.add('on');
   clearTimeout(toastT);
-  toastT = setTimeout(() => el.classList.remove('on'), 2100);
+  toastT = setTimeout(() => el.classList.remove('on'), text.length > 26 ? 3000 : 2100);
 }
 function bump(cls){
   const w = $('#petWrap');
@@ -2123,35 +2440,80 @@ async function addXp(n){
   const after = stageOf(pet().xp);
   renderAll(); save();
   if(after.lv > before){
+    playLog('evolve', {pet:S.active, lv:after.lv});
     await evolveTo(after);
   }
 }
+let coached = false;
+function endCoach(){
+  if(!coached) return;
+  coached = false;
+  $('#btnFeed').classList.remove('hint');
+}
 async function doFeed(){
   if(Evolving) return;
+  let refilled = false;
   if(S.cookies <= 0){
-    if(S.coins < 60){ toast('🪙 코인이 부족해요 — 과자 5개에 60코인 (배틀·디펜스에서 모아요)'); return; }
-    S.coins -= 60; S.cookies += 5;
-    toast('🍪 과자 5개를 60코인으로 충전했어요');
+    if(S.coins < COOKIE_COST){ noCoin(COOKIE_COST, '과자 5개에', $('#btnFeed')); return; }
+    S.coins -= COOKIE_COST; S.cookies += COOKIE_PACK; refilled = true;
+    playLog('buy', {k:'cookie', pay:COOKIE_COST});
+    toast('🍪 과자가 떨어져서 60코인으로 5개를 충전했어요');
   }
+  endCoach();
   S.cookies--;
+  const loveBefore = pet().love;
   pet().love = clamp(pet().love + 5, 0, 100);
+  fxCookie();
   bump('hop'); fxHearts(3);
+  const gc = petCenter(), gx = gc.x + petWidth() * .5 * (gc.x > ($('#room').clientWidth || 390) * .6 ? -1 : 1);
+  fxGain('+' + FEED_XP + ' XP', '', {x: gx, y: gc.y});
+  if(pet().love > loveBefore) fxGain('💗 +' + (pet().love - loveBefore), 'love', {x: gx, y: gc.y + 26}, 140);
+  flashCls($('#btnCookie'), 'bump', 450);
+  if(refilled) fxCoin(-COOKIE_COST);
+  buzz(12);
   say(pick(LINES.feed), 2100);
-  await addXp(34);
+  playLog('feed');
+  await addXp(FEED_XP);
+  if(S.cookies === 0 && !Evolving) setTimeout(() => toast('🍪 과자를 다 먹었어요 — 다음에 주면 60코인으로 5개가 충전돼요'), 400);
 }
+let petCapNoted = '';
 function doPet(){
   if(Evolving) return;
+  endCoach();
+  const loveBefore = pet().love;
   pet().love = clamp(pet().love + 3, 0, 100);
-  bump('hop'); fxHearts(2);
+  bump('pet-reaction'); fxHearts(2);
+  if(pet().love > loveBefore) flashCls($('#pillLove'), 'bump', 450);
+  buzz(8);
+  /* 쓰다듬기 XP 는 하루 PET_XP_DAILY 회까지 — 이후는 하트 연출과 안내만 */
+  const today = dayKey(), done = petCountToday();
+  if(done >= PET_XP_DAILY){
+    if(pet().love > loveBefore) fxGain('💗 +' + (pet().love - loveBefore), 'love');
+    say('오늘은 충분히 쓰다듬었어요 💕 내일 또 만나요!', 2400);
+    if(petCapNoted !== today){
+      petCapNoted = today;
+      toast(`💗 오늘은 충분히 쓰다듬었어요 — 쓰다듬기 경험치는 하루 ${PET_XP_DAILY}번까지예요`);
+      playLog('pet', {cap:1});          /* 상한에 닿은 뒤의 연타는 기록하지 않는다 (하루 1줄만) */
+    }
+    save(); renderHUD();
+    return;
+  }
+  S.petDay = {d:today, n:done + 1};
+  fxGain(pet().love > loveBefore ? '💗 +' + (pet().love - loveBefore) : '+' + PET_XP + ' XP', pet().love > loveBefore ? 'love' : '');
   say(pick(LINES.pet), 2100);
-  addXp(7);
-  if(pet().love >= 100) setTimeout(() => say('호감도 MAX! 너무 좋아해요 💖', 2600), 600);
+  playLog('pet');
+  addXp(PET_XP);
+  if(pet().love >= 100 && loveBefore < 100) setTimeout(() => say('호감도 MAX! 너무 좋아해요 💖', 2600), 600);
 }
 function buyCookies(){
-  if(S.coins < 60){ toast('🪙 코인이 부족해요 — 과자 5개에 60코인 (배틀·디펜스에서 모아요)'); return; }
-  S.coins -= 60; S.cookies += 5;
+  if(S.coins < COOKIE_COST){ noCoin(COOKIE_COST, '과자 5개에', $('#btnCookie')); return; }
+  S.coins -= COOKIE_COST; S.cookies += COOKIE_PACK;
+  playLog('buy', {k:'cookie', pay:COOKIE_COST});
   toast('🍪 과자 5개 충전 (−60🪙)');
   save(); renderHUD();
+  flashCls($('#btnCookie'), 'bump', 450);
+  fxCoin(-COOKIE_COST);
+  if($('#sheet').classList.contains('on') && decoTab === 'menu') renderSheet();
 }
 function switchPet(id){
   if(!PETS[id] || id === S.active || Evolving) return;
@@ -2173,38 +2535,50 @@ function setTheme(id){
 }
 function itemAction(id){
   const it = ITEMS.find(i => i.id === id); if(!it) return;
+  let paid = 0;
   if(!S.own[id]){
-    if(S.coins < it.price){ toast(`🪙 코인이 부족해요 — ${it.name} ${it.price}코인`); return; }
-    S.coins -= it.price; S.own[id] = true; S.on[id] = true;
-    toast(`${it.icon} ${it.name} 해금! 방에 배치했어요`);
-    fxSparks(10);
+    if(S.coins < it.price){ noCoin(it.price, it.name, document.querySelector(`.dcard[data-item="${id}"]`)); return; }
+    S.coins -= it.price; S.own[id] = true; S.on[id] = true; paid = it.price;
+    playLog('buy', {k:'item', pay:it.price});
+    toast(it.price ? `${it.icon} ${it.name} 해금! 방에 배치했어요` : `${it.icon} ${it.name}을(를) 받았어요! 방에 배치했어요`);
+    fxSparks(10); buzz(15);
   }else{
     S.on[id] = !S.on[id];
     toast(S.on[id] ? `${it.icon} ${it.name} 배치 완료` : `${it.name} 숨김`);
   }
   save(); renderFurniture(); renderHUD();
   if($('#sheet').classList.contains('on')) renderSheet();
+  if(S.on[id]) flashCls(document.querySelector(`#furniture .furn[data-item="${id}"]`), 'pop', 650);
+  flashCls(document.querySelector(`.dcard[data-item="${id}"]`), 'just', 950);
+  if(paid) fxCoin(-paid);
 }
 function accAction(id){
   const c = COSTUMES.find(i => i.id === id); if(!c) return;
+  let paid = 0;
   if(!S.closet[id]){
-    if(S.coins < c.price){ toast(`🪙 코인이 부족해요 — ${c.name} ${c.price}코인`); return; }
-    S.coins -= c.price; S.closet[id] = true;
-    toast(`${c.icon} ${c.name} 해금! 바로 착용했어요`);
-    fxSparks(10);
+    if(S.coins < c.price){ noCoin(c.price, c.name, document.querySelector(`.dcard[data-acc="${id}"]`)); return; }
+    S.coins -= c.price; S.closet[id] = true; paid = c.price;
+    playLog('buy', {k:'acc', pay:c.price});
+    toast(c.price ? `${c.icon} ${c.name} 해금! 바로 착용했어요` : `${c.icon} ${c.name}을(를) 받았어요! 바로 착용했어요`);
+    fxSparks(10); buzz(15);
   }
   const acc = pet().acc, i = acc.indexOf(id);
   if(i >= 0) acc.splice(i,1); else acc.push(id);
   save(); renderAll();
   if($('#sheet').classList.contains('on')) renderSheet();
-  say(i>=0 ? '이건 잠깐 쉬어 둘게~' : `${PET_ORDER.includes(S.active)?PETS[S.active].icon:''} ${c.name} 착용! 어때?`, 2100);
+  flashCls(document.querySelector(`.dcard[data-acc="${id}"]`), 'just', 950);
+  if(paid) fxCoin(-paid);
+  say(i>=0 ? '이건 잠깐 쉬어 둘게~' : (lvOf() === 1 ? `${c.name}은(는) 알에서 깨어나면 보여 줄게! 🥚` : `${PET_ORDER.includes(S.active)?PETS[S.active].icon:''} ${c.name} 착용! 어때?`), 2400);
 }
 
 /* ============================================================
    10. SHEET
    ============================================================ */
 function openSheet(tab){
+  const prevTab = decoTab, wasOn = $('#sheet').classList.contains('on');
   decoTab = tab || 'items';
+  /* 다른 탭을 열면 맨 위부터 보여 준다 (이전 탭의 스크롤 위치가 남지 않게) */
+  if(!wasOn || prevTab !== decoTab) $('#sheetBody').scrollTop = 0;
   $('#sheet').classList.add('on');
   $('#sheet').setAttribute('aria-hidden','false');
   $('#scrim').classList.add('on');
@@ -2276,29 +2650,31 @@ function renderSheet(){
   $('#sheetKicker').textContent = t[2];
   const body = $('#sheetBody');
   if(decoTab === 'items'){
-    body.innerHTML = `<p class="sheet-note">가구를 <b>켜고 끄면 방에 바로 배치</b>돼요. 자물쇠가 걸린 가구는 코인으로 해금!</p>
+    body.innerHTML = `<p class="sheet-note">가구를 <b>켜고 끄면 방에 바로 배치</b>돼요. 자물쇠가 걸린 가구는 코인으로 해금! · 내 코인 <b>🪙 ${fmt(S.coins)}</b></p>
       <div class="grid-cards">${ITEMS.map(it => {
         const owned = !!S.own[it.id], on = owned && !!S.on[it.id];
-        return `<button type="button" class="dcard ${on?'on':''} ${owned?'':'locked'}" data-item="${it.id}" aria-pressed="${on}">
-          <span class="${owned?'chest':'lockp'}">${owned?'보유':'🪙 '+it.price}</span>
+        const free = !owned && !it.price, short = !owned && it.price > S.coins;
+        return `<button type="button" class="dcard ${on?'on':''} ${owned?'':'locked'} ${free?'free':''} ${short?'short':''}" data-item="${it.id}" aria-pressed="${on}">
+          <span class="${owned?'chest':'lockp'}">${owned?'보유':(free?'무료':'🪙 '+it.price)}</span>
           <div class="dart">${furnSVG(it.id)}</div>
           <div class="dnm">${it.icon} ${it.name}</div>
           <div class="dd">${it.desc}</div>
-          <div class="dstate">${owned ? (on?'✔ 배치 중 · 끄기':'배치하기') : '🪙 '+it.price+' 해금'}</div>
+          <div class="dstate">${owned ? (on?'✔ 배치 중 · 끄기':'배치하기') : (free ? '🎁 무료로 받기' : (short ? '🪙 '+fmt(it.price - S.coins)+' 모자라요' : '🪙 '+it.price+' 해금'))}</div>
         </button>`;
       }).join('')}</div>`;
   } else if(decoTab === 'acc'){
     const lv = lvOf();
-    body.innerHTML = `<p class="sheet-note"><b>${PETS[S.active].icon} ${PETS[S.active].name}</b>에게 코디를 달아 주세요. 한 번 해금하면 보관함에 남고, 펫 머리 위·옆에 장식으로 떠다녀요.</p>
+    body.innerHTML = `<p class="sheet-note"><b>${PETS[S.active].icon} ${PETS[S.active].name}</b>에게 코디를 달아 주세요. 한 번 해금하면 보관함에 남고, 펫 머리 위·옆에 장식으로 떠다녀요.${lv === 1 ? '<br>🥚 지금은 <b>알</b>이라 코디가 보이지 않아요 — 과자를 줘서 깨어나면 바로 보여요.' : ''}</p>
       <div class="grid-cards">${COSTUMES.map(c => {
         const owned = !!S.closet[c.id], eq = pet().acc.indexOf(c.id) >= 0;
         const art = petSVG(S.active, lv, [c.id], 'full');
-        return `<button type="button" class="dcard ${eq?'on':''} ${owned?'':'locked'}" data-acc="${c.id}" aria-pressed="${eq}">
-          <span class="${owned?'chest':'lockp'}">${owned?(eq?'착용':'보관'):'🪙 '+c.price}</span>
+        const free = !owned && !c.price, short = !owned && c.price > S.coins;
+        return `<button type="button" class="dcard ${eq?'on':''} ${owned?'':'locked'} ${free?'free':''} ${short?'short':''}" data-acc="${c.id}" aria-pressed="${eq}">
+          <span class="${owned?'chest':'lockp'}">${owned?(eq?'착용':'보관'):(free?'무료':'🪙 '+c.price)}</span>
           <div class="dart">${art}</div>
           <div class="dnm">${c.icon} ${c.name}</div>
           <div class="dd">${c.desc}</div>
-          <div class="dstate">${eq?'✔ 착용 중 · 벗기':owned?'착용하기':'🪙 '+c.price+' 해금'}</div>
+          <div class="dstate">${eq?'✔ 착용 중 · 벗기':owned?'착용하기':(free ? '🎁 무료로 받기' : (short ? '🪙 '+fmt(c.price - S.coins)+' 모자라요' : '🪙 '+c.price+' 해금'))}</div>
         </button>`;
       }).join('')}</div>`;
   } else if(decoTab === 'dog'){
@@ -2323,7 +2699,7 @@ function renderSheet(){
         <button type="button" class="menu-item" data-act="deco"><i>🎀</i><span>코디 · 가구 꾸미기<small>배치 ${ITEMS.filter(i=>S.on[i.id]&&S.own[i.id]).length}/6 · 코디 ${pet().acc.length}/4</small></span><em>열기</em></button>
         <button type="button" class="menu-item" data-act="dog"><i>📖</i><span>진화 도감<small>사신수 4 · 12간지 12 · 큐티 펫 6 = 22종 × 9단계</small></span><em>열기</em></button>
         <button type="button" class="menu-item" data-act="friends"><i>💌</i><span>친구 방 방명록<small>친구 ${FRIENDS.length}명 · 내가 남긴 스티커 ${Object.values(S.sent).reduce((a,b)=>a+b.length,0)}개</small></span><em>열기</em></button>
-        <button type="button" class="menu-item" data-act="reset"><i>↺</i><span>시범판 초기화<small>코인·펫·방 상태를 처음으로</small></span><em>초기화</em></button>
+        <button type="button" class="menu-item" data-act="reset"><i>↺</i><span>${isDirector() ? '시범판 초기화<small>원장 모드 — 코인·펫·방 상태를 시범 기본값으로</small>' : '펫·방 초기화<small>펫·방 상태를 처음으로 · 코인은 그대로</small>'}</span><em>초기화</em></button>
       </div>
       <div class="menu-links">
         <a href="battle-proto.html">⚔️ 배틀</a><a href="defense-proto.html">🏹 디펜스</a><a href="world.html">🌍 월드</a><a href="index.html">🏠 학원</a>
@@ -2531,6 +2907,7 @@ function onResize(){
 }
 function init(){
   load();
+  playLog('open');
   pushShared();   /* 활성 펫·코인 지갑을 공유 저장소에 올리고 전환 바를 갱신 */
   renderRoom();
   renderFurniture();
@@ -2546,6 +2923,13 @@ function init(){
   $('#btnMenu').addEventListener('click', () => openSheet('menu'));
   $('#btnEvo').addEventListener('click', () => { dogSel = S.active; openSheet('dog'); });
   $('#btnCookie').addEventListener('click', buyCookies);
+  $('#xpLine').addEventListener('click', () => { dogSel = S.active; openSheet('dog'); });
+  /* Esc — 열려 있는 창부터 닫는다 */
+  document.addEventListener('keydown', e => {
+    if(e.key !== 'Escape') return;
+    if($('#friends').classList.contains('on')){ if(curFriend) showFriendList(); else closeFriends(); }
+    else if($('#sheet').classList.contains('on')) closeSheet();
+  });
   $('#petHit').addEventListener('click', doPet);
   $('#petHit').addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); doPet(); } });
 
@@ -2562,8 +2946,7 @@ function init(){
   $('#scrim').addEventListener('click', closeSheet);
   $('#sheetTabs').addEventListener('click', e => {
     const b = e.target.closest('[data-tab]'); if(!b) return;
-    decoTab = b.dataset.tab;
-    openSheet(decoTab);
+    openSheet(b.dataset.tab);
   });
   $('#sheetBody').addEventListener('click', e => {
     const dog = e.target.closest('[data-dog]');
@@ -2598,10 +2981,16 @@ function init(){
       if(a === 'dog'){ dogSel = S.active; openSheet('dog'); }
       if(a === 'friends') openFriends();
       if(a === 'reset'){
-        if(window.confirm('시범판 상태를 처음으로 되돌릴까요? (코인·펫·방 배치 초기화)')){
-          S = defaultState(); save();
+        /* 코인까지 시범 기본값으로 되돌리는 것은 원장 모드에서만 — 학생 지갑 코인은 건드리지 않는다 */
+        const dir = isDirector();
+        if(window.confirm(dir ? '시범판 상태를 처음으로 되돌릴까요? (원장 모드 — 코인·펫·방 배치 초기화)'
+                              : '펫과 방을 처음 상태로 되돌릴까요? (코인은 그대로예요)')){
+          const keepCoins = S.coins, keepDay = S.petDay;
+          S = defaultState();
+          if(!dir){ S.coins = keepCoins; if(keepDay) S.petDay = keepDay; }
+          save();
           closeSheet(); renderRoom(); renderFurniture(); renderAll();
-          toast('시범판을 처음 상태로 되돌렸어요');
+          toast(dir ? '시범판을 처음 상태로 되돌렸어요' : '펫과 방을 처음 상태로 되돌렸어요 — 코인은 그대로예요');
         }
       }
     }
@@ -2628,8 +3017,12 @@ function init(){
 
   /* 첫 인사 + 잊지 않게 산책 */
   const st = stageOf(pet().xp);
+  /* 아직 한 번도 돌봐 주지 않은 알 — 무엇을 하면 되는지 먼저 알려 준다 */
+  const firstVisit = pet().xp === 0;
+  if(firstVisit){ coached = true; $('#btnFeed').classList.add('hint'); }
   setTimeout(() => {
-    say(st.lv === 1 ? pick(LINES.egg) : `${PETS[S.active].icon} ${PETS[S.active].name}가 기다리고 있었어요!`, 2800);
+    if(firstVisit) say('🍖 과자를 주거나 쓰다듬으면 알이 깨어나요!', 5200);
+    else say(st.lv === 1 ? pick(LINES.egg) : `${PETS[S.active].icon} ${PETS[S.active].name}가 기다리고 있었어요!`, 2800);
   }, 700);
   setInterval(() => {
     if(Evolving || document.hidden) return;
