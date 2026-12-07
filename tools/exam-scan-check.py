@@ -17,6 +17,9 @@
    - AI 채점 중에는 채점 버튼이 잠김(⏳ 채점 중...)
    - 3쪽 이상 PDF → "앞 1·2쪽만 들어갔어요" 경고
    - 시험장이 닫혀 있던 동안 들어온 스캔 → 배너로 선택(최신 파일 가져오기/모두 건너뛰기)
+⑤ 🧭 단원 자동 인식 — 시험지 위쪽 단원 코드로 단원·단계 자동 전환 · 매칭 실패 시 유지
+⑥ 👤 시험지 이름 → 학생 자동 전환 — 명단에서 정확히 1명일 때만(사진·자동 저장 상태 보존),
+   동명이인·미등록은 전환 없이 자동 저장 보류 + 고정 경고 배너
 ③ PC(1440×900) / 모바일(390×844) 스크린샷 + 모바일에서 안내 문구
 
 실행: LD_LIBRARY_PATH=/workspace/.libs GNS_SHOT_DIR=/workspace/downloads python3 tools/exam-scan-check.py
@@ -116,7 +119,20 @@ STUDENTS = {"app": "GNS", "version": 4, "students": [
      "statuses": {}, "conquest": {}, "exams": [], "pin": None, "demo": False}], "selected": "stu-scan-1"}
 
 
-def seed(page, settings):
+STUDENTS_MULTI = {"app": "GNS", "version": 4, "students": [
+    {"id": "stu-scan-1", "name": "스캔테스트", "grade": "e4", "memo": "", "createdAt": 1,
+     "statuses": {}, "conquest": {}, "exams": [], "pin": None, "demo": False},
+    {"id": "stu-kim", "name": "김민수", "grade": "m1", "memo": "", "createdAt": 2,
+     "statuses": {}, "conquest": {}, "exams": [], "pin": None, "demo": False},
+    {"id": "stu-lee", "name": "이서연", "grade": "m1", "memo": "", "createdAt": 3,
+     "statuses": {}, "conquest": {}, "exams": [], "pin": None, "demo": False},
+    {"id": "stu-park-a", "name": "박지훈", "grade": "m2", "memo": "", "createdAt": 4,
+     "statuses": {}, "conquest": {}, "exams": [], "pin": None, "demo": False},
+    {"id": "stu-park-b", "name": "박지훈", "grade": "m3", "memo": "", "createdAt": 5,
+     "statuses": {}, "conquest": {}, "exams": [], "pin": None, "demo": False}], "selected": "stu-scan-1"}
+
+
+def seed(page, settings, students=None):
     page.add_init_script("""(() => {
       const d = %s;
       localStorage.clear();
@@ -126,7 +142,7 @@ def seed(page, settings):
       localStorage.setItem('gns-exam-last-student-v1', JSON.stringify({last: 'stu-scan-1'}));
       localStorage.setItem('gns-active-student-v1', 'stu-scan-1');
       localStorage.setItem('gns-scan-auto', '1');
-    })();""" % json.dumps({"students": STUDENTS, "settings": settings}, ensure_ascii=False))
+    })();""" % json.dumps({"students": students or STUDENTS, "settings": settings}, ensure_ascii=False))
 
 
 FAKE_DIR = r"""(() => {
@@ -404,12 +420,12 @@ with sync_playwright() as p:
         pg.route("https://generativelanguage.googleapis.com/**", handler)
         return body
 
-    def open_page(settings, admin=True, init=None):
+    def open_page(settings, admin=True, init=None, students=None):
         c = browser.new_context(viewport={"width": 1440, "height": 900}, locale='ko-KR')
         pg = c.new_page()
         perrs = []
         pg.on('pageerror', lambda e: perrs.append(str(e)))
-        seed(pg, settings)
+        seed(pg, settings, students)
         if admin:
             pg.add_init_script("try { sessionStorage.setItem('gns-admin-session', String(Date.now())); } catch (e) {}")
         pg.add_init_script(FAKE_DIR)
@@ -769,6 +785,230 @@ with sync_playwright() as p:
        bool((eX1.get('result') or {}).get('wrongPaper')) and eX1['confirmed'] is False, eX1['score'])
     ok('⑤ 매칭 실패 화면 콘솔 에러 0', not eX, eX[:3])
     cX.close()
+
+    # ══════════════ ⑥ 👤 시험지 이름 → 학생 자동 전환 (안전 최우선) ══════════════
+    #   A) 이름이 명단의 한 학생과 정확히 일치 → 사진 유지한 채 학생 전환 + 그 학생 성적표·진도에 저장
+    #   B) 명단에 없는 이름 → 전환 없이 자동 저장 보류 + 고정 알림 배너
+    #   C) 동명이인 2명 → 전환 없이 자동 저장 보류
+    #   D) 🧭 단원 자동 인식 OFF → 학생 전환도 하지 않음
+    #   E) 단원은 그대로, 학생만 다른 경우 → 학생만 전환
+    #   F) 공백·앞뒤 점이 섞인 이름도 같은 학생으로 매칭
+    PAPER_KIM = {"unit_code": "중1-01", "unit_title": "소인수분해", "stage": "계산",
+                 "student_name": "김민수", "confidence": 0.95}
+    PAPER_NONE = {"unit_code": "중1-01", "unit_title": "소인수분해", "stage": "계산",
+                  "student_name": "없는학생", "confidence": 0.9}
+    PAPER_DUP = {"unit_code": "중1-01", "unit_title": "소인수분해", "stage": "계산",
+                 "student_name": "박지훈", "confidence": 0.9}
+    PAPER_LEE = {"unit_code": "초4-01", "unit_title": "네 자리 수", "stage": "개념",
+                 "student_name": "이서연", "confidence": 0.95}
+    PAPER_KIM_MESSY = {"unit_code": "초4-01", "unit_title": "네 자리 수", "stage": "개념",
+                       "student_name": "  김 민수. ", "confidence": 0.9}
+
+    def scan_photos(pg):
+        return pg.evaluate("""async () => {
+          const db = await new Promise(res => { const q = indexedDB.open('gns-exam-photos'); q.onsuccess = () => res(q.result); q.onerror = () => res(null); });
+          if (!db) return null;
+          const rec = await new Promise(res => { try { const tx = db.transaction('photos','readonly'); const rq = tx.objectStore('photos').getAll(); rq.onsuccess = () => res(rq.result || []); rq.onerror = () => res([]); } catch (e) { res([]); } });
+          return rec.filter(x => x && x.data).map(x => (x.key || '') + '|' + x.slot);
+        }""")
+
+    def cur(pg):
+        return pg.evaluate("() => window.__GNS_EXAM__.current()")
+
+    # ── ⑥-A 김민수 시험지 → 스캔테스트에서 김민수로 자동 전환 ──
+    cZ, pZ, eZ = open_page(API_SETTINGS, students=STUDENTS_MULTI)
+    mock_grade(pZ, GRADE_M1)
+    connect(pZ)
+    pZ.click('#scanAutoSave')
+    pZ.wait_for_timeout(300)
+    ok('⑥-A 시작 상태 — 스캔테스트 · 초4-01 개념',
+       cur(pZ) == 'stu-scan-1' and entry(pZ, 1)['unit'] == 'e34-num' and entry(pZ, 1)['stage'] == 'concept',
+       (cur(pZ), entry(pZ, 1)['unit']))
+    pZ.evaluate("(v) => { window.__GNS_TEST = { paperId: v }; }", PAPER_KIM)
+    add_file(pZ, 'who-001.jpg', JPG1_B64)
+    pZ.wait_for_function("() => !!window.__GNS_EXAM__.entry(1).photo", timeout=20000)
+    add_file(pZ, 'who-002.jpg', JPG2_B64, delta=60)
+    pZ.wait_for_function("() => window.__GNS_EXAM__.entry(1).confirmed === true", timeout=60000)
+    pZ.wait_for_timeout(500)
+    eZ1 = entry(pZ, 1)
+    stZ = scan_state(pZ)
+    swZ = stZ['lastSwitch'] or {}
+    lpZ = stZ['lastPick'] or {}
+    ok('⑥-A 시험지 이름 김민수 → 학생 자동 전환 (currentId · 드롭다운)',
+       cur(pZ) == 'stu-kim' and pZ.eval_on_selector('#studentSelect', 'e => e.value') == 'stu-kim'
+       and pZ.eval_on_selector('#setStudent', 'e => e.value') == 'stu-kim',
+       (cur(pZ), pZ.eval_on_selector('#studentSelect', 'e => e.value')))
+    ok('⑥-A 사진 1·2쪽 유지한 채 학생·단원·단계가 한 번에 맞춰짐',
+       bool(eZ1['photo']) and bool(eZ1['photo2']) and eZ1['unit'] == 'm1-prime' and eZ1['stage'] == 'calc'
+       and swZ.get('movedStudent') is True
+       and swZ.get('fromStudent') == 'stu-scan-1'
+       and swZ.get('toStudent') == 'stu-kim',
+       {'entry': {k: eZ1[k] for k in ('unit', 'stage', 'photo', 'photo2')}, 'switch': swZ})
+    ok('⑥-A 전환 알림 — [김민수 · 중1-01 · 소인수분해 · 계산력]으로 자동 맞췄어요',
+       '🧭 시험지 인식' in str(swZ.get('text')) and '김민수' in str(swZ.get('text'))
+       and '중1-01' in str(swZ.get('text')) and '소인수분해' in str(swZ.get('text'))
+       and '계산력' in str(swZ.get('text')) and '자동 맞췄어요' in str(swZ.get('text')), swZ.get('text'))
+    ok('⑥-A 화면(브랜드·단원 태그·스캔 배지)도 김민수로 바뀜',
+       '김민수' in pZ.inner_text('#brandUnit') and pZ.inner_text('#unitTag') == '소인수분해'
+       and '김민수' in stZ['who'] and '1번 자리' in stZ['who'],
+       (pZ.inner_text('#brandUnit'), pZ.inner_text('#unitTag'), stZ['who']))
+    ok('⑥-A 김민수 성적표에 자동 저장 (88점 · 확정)',
+       eZ1['confirmed'] is True and eZ1['score'] == 88 and (stZ['lastAutoSave'] or {}).get('ok') is True,
+       {'entry': {k: eZ1[k] for k in ('score', 'confirmed')}, 'last': stZ['lastAutoSave']})
+    msZ = pZ.evaluate("() => window.__GNS_EXAM__.mapState()")
+    ok('⑥-A 김민수 진도(중1-01 계산력)·응시 기록에 반영',
+       bool(((msZ.get('conquest') or {}).get('m1-prime') or {}).get('calc'))
+       and any(x.get('unit') == 'm1-prime' and x.get('stage') == 'calc' for x in (msZ.get('exams') or [])),
+       {'conquest': msZ.get('conquest'), 'exams': (msZ.get('exams') or [])[-1:]})
+    stale = pZ.evaluate("""() => Object.entries(window.__GNS_EXAM__.state())
+      .filter(([k, v]) => k.indexOf('stu-scan-1|') === 0 && (v.photo || v.hasPhoto || v.photo2 || v.hasPhoto2)).map(([k]) => k)""")
+    ok('⑥-A 옛 학생(스캔테스트) 자리에 사진이 남지 않음', stale == [], stale)
+    phZ = scan_photos(pZ)
+    ok('⑥-A 사진 보관 키도 김민수 자리로 옮겨짐 (IndexedDB)',
+       phZ == ['stu-kim|m1-prime|1|1', 'stu-kim|m1-prime|1|2'], phZ)
+    ok('⑥-A 이름 판별 결과 기록(switch · 김민수)', lpZ.get('studentState') == 'switch' and lpZ.get('student') == '김민수', lpZ)
+    pZ.wait_for_timeout(1500)
+    pZ.evaluate("""() => {
+      const b = document.getElementById('scanBanner'); if (b) b.hidden = true;
+      const c = document.getElementById('cutin'); if (c) { c.classList.remove('show'); c.style.display = 'none'; }
+      const t = document.getElementById('toast'); if (t) t.classList.remove('show');
+      window.scrollTo(0, 0);
+    }""")
+    pZ.wait_for_timeout(400)
+    pZ.screenshot(path=os.path.join(OUT, 'exam-scan-autostudent-pc.png'), full_page=True)
+    print('SHOT', os.path.join(OUT, 'exam-scan-autostudent-pc.png'))
+    ok('⑥-A 학생 자동 전환 화면 콘솔 에러 0', not eZ, eZ[:3])
+    cZ.close()
+
+    # ── ⑥-B 명단에 없는 이름 → 전환 금지 + 자동 저장 보류 + 고정 알림 ──
+    cN, pN, eN = open_page(API_SETTINGS, students=STUDENTS_MULTI)
+    mock_grade(pN, GRADE_M1)
+    connect(pN)
+    pN.click('#scanAutoSave')
+    pN.wait_for_timeout(250)
+    pN.evaluate("(v) => { window.__GNS_TEST = { paperId: v }; }", PAPER_NONE)
+    add_file(pN, 'none-001.jpg', JPG1_B64)
+    pN.wait_for_function("() => !!window.__GNS_EXAM__.entry(1).photo", timeout=20000)
+    add_file(pN, 'none-002.jpg', JPG2_B64, delta=60)
+    pN.wait_for_function("() => !!(window.__GNS_EXAM__.scan.state().lastAutoSave)", timeout=60000)
+    pN.wait_for_timeout(400)
+    stN = scan_state(pN)
+    eN1 = entry(pN, 1)
+    lpN = stN['lastPick'] or {}
+    ok('⑥-B 명단에 없는 이름 — 학생은 그대로(스캔테스트)',
+       cur(pN) == 'stu-scan-1' and lpN.get('studentState') == 'none', (cur(pN), lpN))
+    ok('⑥-B 자동 저장 보류', eN1['confirmed'] is False and (stN['lastAutoSave'] or {}).get('ok') is False,
+       stN['lastAutoSave'])
+    ok('⑥-B 보류 문구에 이름이 담김 — 자동 저장 보류 — 시험지 이름 \'없는학생\'…',
+       "⚠️ 자동 저장 보류 — 시험지 이름 '없는학생'과 일치하는 학생을 찾지 못했어요 (동명이인/미등록)"
+       == (stN['lastAutoSave'] or {}).get('text'), (stN['lastAutoSave'] or {}).get('text'))
+    ok('⑥-B 고정 알림 배너(#scanAlertBanner)에 같은 경고가 남음',
+       stN['alert']['shown'] and pN.is_visible('#scanAlertBanner')
+       and "없는학생" in stN['alert']['text'] and "동명이인/미등록" in stN['alert']['text'], stN['alert'])
+    ok('⑥-B 단원은 시험지대로 전환 (학생만 보류)',
+       eN1['unit'] == 'm1-prime' and eN1['stage'] == 'calc'
+       and bool(eN1['photo']) and bool(eN1['photo2']), {k: eN1[k] for k in ('unit', 'stage', 'photo', 'photo2')})
+    noKim = pN.evaluate("() => Object.keys(window.__GNS_EXAM__.state()).filter(k => k.indexOf('stu-kim|') === 0 || k.indexOf('stu-lee|') === 0)")
+    ok('⑥-B 다른 학생 자리에는 아무 기록도 생기지 않음', noKim == [], noKim)
+    shot(pN, 'exam-scan-autostudent-hold-pc.png')
+    ok('⑥-B 미등록 이름 화면 콘솔 에러 0', not eN, eN[:3])
+    cN.close()
+
+    # ── ⑥-C 동명이인 2명 → 전환 금지 + 자동 저장 보류 ──
+    cP, pP, eP = open_page(API_SETTINGS, students=STUDENTS_MULTI)
+    mock_grade(pP, GRADE_M1)
+    connect(pP)
+    pP.click('#scanAutoSave')
+    pP.wait_for_timeout(250)
+    pP.evaluate("(v) => { window.__GNS_TEST = { paperId: v }; }", PAPER_DUP)
+    add_file(pP, 'dup-001.jpg', JPG1_B64)
+    pP.wait_for_function("() => !!window.__GNS_EXAM__.entry(1).photo", timeout=20000)
+    add_file(pP, 'dup-002.jpg', JPG2_B64, delta=60)
+    pP.wait_for_function("() => !!(window.__GNS_EXAM__.scan.state().lastAutoSave)", timeout=60000)
+    pP.wait_for_timeout(400)
+    stP = scan_state(pP)
+    lpP = stP['lastPick'] or {}
+    ok('⑥-C 동명이인(박지훈 2명) — 학생은 그대로',
+       cur(pP) == 'stu-scan-1' and lpP.get('studentState') == 'many', (cur(pP), lpP))
+    ok('⑥-C 동명이인은 자동 저장 보류', entry(pP, 1)['confirmed'] is False and (stP['lastAutoSave'] or {}).get('ok') is False,
+       stP['lastAutoSave'])
+    ok('⑥-C 동명이인 보류 문구·고정 알림',
+       '박지훈' in str((stP['lastAutoSave'] or {}).get('text'))
+       and '동명이인/미등록' in str((stP['lastAutoSave'] or {}).get('text'))
+       and stP['alert']['shown'] and '박지훈' in stP['alert']['text'],
+       ((stP['lastAutoSave'] or {}).get('text'), stP['alert']))
+    ok('⑥-C 동명이인 화면 콘솔 에러 0', not eP, eP[:3])
+    cP.close()
+
+    # ── ⑥-D 🧭 단원 자동 인식 OFF → 학생 자동 전환도 하지 않음 ──
+    cQ, pQ, eQ = open_page(API_SETTINGS, students=STUDENTS_MULTI)
+    mock_grade(pQ, GRADE_M1)
+    connect(pQ)
+    pQ.evaluate("() => window.__GNS_EXAM__.scan.setAutoUnit(false)")
+    pQ.wait_for_timeout(250)
+    pQ.evaluate("(v) => { window.__GNS_TEST = { paperId: v }; }", PAPER_KIM)
+    add_file(pQ, 'offw-001.jpg', JPG1_B64)
+    pQ.wait_for_function("() => !!window.__GNS_EXAM__.entry(1).photo", timeout=20000)
+    add_file(pQ, 'offw-002.jpg', JPG2_B64, delta=60)
+    pQ.wait_for_function("() => !!window.__GNS_EXAM__.entry(1).result", timeout=60000)
+    pQ.wait_for_timeout(400)
+    stQ = scan_state(pQ)
+    ok('⑥-D 자동 인식 OFF — 학생·단원 모두 수동 지정 그대로',
+       cur(pQ) == 'stu-scan-1' and entry(pQ, 1)['unit'] == 'e34-num'
+       and stQ['autoUnitCalls'] == 0 and stQ['lastSwitch'] is None, (cur(pQ), stQ['autoUnitCalls']))
+    ok('⑥-D 자동 인식 OFF 화면 콘솔 에러 0', not eQ, eQ[:3])
+    cQ.close()
+
+    # ── ⑥-E 단원은 같고 학생만 다름 → 학생만 전환 ──
+    cS, pS, eS = open_page(API_SETTINGS, students=STUDENTS_MULTI)
+    mock_grade(pS, GRADE_OK)
+    connect(pS)
+    pS.click('#scanAutoSave')
+    pS.wait_for_timeout(250)
+    pS.evaluate("(v) => { window.__GNS_TEST = { paperId: v }; }", PAPER_LEE)
+    add_file(pS, 'lee-001.jpg', JPG1_B64)
+    pS.wait_for_function("() => !!window.__GNS_EXAM__.entry(1).photo", timeout=20000)
+    add_file(pS, 'lee-002.jpg', JPG2_B64, delta=60)
+    pS.wait_for_function("() => window.__GNS_EXAM__.entry(1).confirmed === true", timeout=60000)
+    pS.wait_for_timeout(400)
+    eS1 = entry(pS, 1)
+    stS = scan_state(pS)
+    swS = stS['lastSwitch'] or {}
+    ok('⑥-E 단원 그대로 · 학생만 이서연으로 전환',
+       cur(pS) == 'stu-lee' and eS1['unit'] == 'e34-num' and eS1['stage'] == 'concept'
+       and swS.get('movedStudent') is True
+       and swS.get('fromStudent') == 'stu-scan-1'
+       and swS.get('toStudent') == 'stu-lee',
+       {'entry': {k: eS1[k] for k in ('unit', 'stage')}, 'switch': swS})
+    ok('⑥-E 학생만 전환 문구 — [이서연] 학생으로 자동 전환했어요',
+       '이서연' in str(swS.get('text')) and '학생으로 자동 전환했어요' in str(swS.get('text'))
+       and '·' not in str(swS.get('text')).split('[')[1].split(']')[0], swS.get('text'))
+    ok('⑥-E 사진 유지 · 이서연 성적표에 자동 저장(92점)',
+       bool(eS1['photo']) and bool(eS1['photo2']) and eS1['confirmed'] is True and eS1['score'] == 92,
+       {'photo': bool(eS1['photo']), 'photo2': bool(eS1['photo2']), 'score': eS1['score']})
+    msS = pS.evaluate("() => window.__GNS_EXAM__.mapState()")
+    ok('⑥-E 이서연 진도·응시 기록 반영',
+       bool(((msS.get('conquest') or {}).get('e34-num') or {}).get('concept'))
+       and any(x.get('unit') == 'e34-num' and x.get('score') == 92 for x in (msS.get('exams') or [])),
+       (msS.get('conquest'), (msS.get('exams') or [])[-1:]))
+    ok('⑥-E 학생만 전환 화면 콘솔 에러 0', not eS, eS[:3])
+    cS.close()
+
+    # ── ⑥-F 공백·앞뒤 점이 섞인 이름도 같은 학생으로 ──
+    cR, pR, eR = open_page(API_SETTINGS, students=STUDENTS_MULTI)
+    mock_grade(pR, GRADE_OK)
+    connect(pR)
+    pR.evaluate("(v) => { window.__GNS_TEST = { paperId: v }; }", PAPER_KIM_MESSY)
+    add_file(pR, 'messi-001.jpg', JPG1_B64)
+    pR.wait_for_function("() => !!window.__GNS_EXAM__.entry(1).photo", timeout=20000)
+    add_file(pR, 'messi-002.jpg', JPG2_B64, delta=60)
+    pR.wait_for_function("() => window.__GNS_EXAM__.current() === 'stu-kim'", timeout=60000)
+    pR.wait_for_timeout(300)
+    ok('⑥-F "  김 민수. " → 김민수로 매칭 (공백·앞뒤 점 무시)',
+       cur(pR) == 'stu-kim' and (scan_state(pR)['lastPick'] or {}).get('studentState') == 'switch',
+       scan_state(pR)['lastPick'])
+    ok('⑥-F 이름 정규화 화면 콘솔 에러 0', not eR, eR[:3])
+    cR.close()
 
     # ══════════════ ③ 모바일 — 안내 문구 ══════════════
     mctx = browser.new_context(viewport={"width": 390, "height": 844}, locale='ko-KR',

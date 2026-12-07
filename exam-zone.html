@@ -2550,6 +2550,7 @@ create policy gns_state_rw on public.gns_state
       delete c._autoSavePending;   /* 자동 저장 표식은 화면 안에서만 쓰는 임시값 */
       delete c._autoUnitSwitched;  /* 단원 자동 전환 표식도 화면 안에서만 */
       delete c._paperPick;         /* 1차 판별 캐시도 화면 안에서만 */
+      delete c._autoHold;          /* 학생 이름·자리 확인 보류 표식도 화면 안에서만 */
       out[key] = c;
     });
     return out;
@@ -2847,6 +2848,7 @@ create policy gns_state_rw on public.gns_state
     const live = await shrink(dataUrl, 2200, 0.9);
     const saved = await shrink(live, 2200, 0.82);
     if (two) { e.photo2 = live; e.hasPhoto2 = true; } else { e.photo = live; e.hasPhoto = true; }
+    delete e._autoHold;               /* 새 사진이 들어오면 지난 이름 판정 보류는 효력이 없다 */
     e.result = null;
     e.confirmed = false;
     e.score = null;
@@ -3293,8 +3295,9 @@ create policy gns_state_rw on public.gns_state
       return "- " + u.id + " = " + (code ? code + " · " : "") + u.name + " (" + (u.tierLabel || u.tier) + ")";
     });
     return [
-      "너는 GNS 영어수학학원의 시험지 분류기다. 시험지 사진(1쪽) 맨 위에 인쇄된 단원 코드·단원명·단계 표시만 읽어 JSON으로 답한다.",
-      "문제를 풀지 말고 채점하지도 마라. 학생이 쓴 손글씨는 보지 않는다. 인쇄된 글자만 읽는다.",
+      "너는 GNS 영어수학학원의 시험지 분류기다. 시험지 사진(1쪽) 맨 위의 단원 코드·단원명·단계 표시와, '이름' 칸에 학생이 손으로 쓴 이름을 읽어 JSON으로 답한다.",
+      "문제를 풀지 말고 채점하지도 마라. 답안으로 쓴 손글씨는 보지 않는다. 인쇄된 글자와 '이름' 칸의 학생 이름만 읽는다.",
+      "· '이름:' 뒤에 학생이 쓴 이름을 띄어쓰기 그대로 student_name에 넣는다. 비어 있거나 알아볼 수 없으면 빈 문자열로 둔다.",
       "· 단원 코드는 오른쪽 위 코드 칩이나 맨 아래 꼬리말에 인쇄되어 있다 (예: 초4-01, 중1-03, e34-num).",
       "· 단계 표시: '개념·서술형'/'개념' → concept, '계산력'/'연산' → calc, '응용·심화'/'활용' → app.",
       "· 아래 후보 목록에서 가장 비슷한 단원 하나를 고른다. 확실하지 않으면 confidence를 낮게 준다.",
@@ -3407,10 +3410,49 @@ create policy gns_state_rw on public.gns_state
     return raw ? normalizePaperPick(raw) : null;
   }
 
-  /* 자동 전환 — 자리 키가 (학생|단원|자리)라서 단원이 바뀌면 사진도 새 키로 옮겨 준다 */
-  async function autoUnitMove(k, unitId, stageId, pick) {
+  /* ── 👤 시험지에 적힌 이름 → 학생 자동 전환 (안전 최우선) ──
+     · 이름은 공백·대소문자·앞뒤 장식(점·별·괄호)을 지우고 비교한다.
+     · 등록된 학생 명단에서 **정확히 1명**일 때만 전환한다.
+     · 동명이인(2명 이상)이거나 명단에 없는 이름은 절대 전환하지 않고, 자동 저장도 보류한다. */
+  function normStudentName(v) {
+    let s = String(v == null ? "" : v).replace(/[\s\u00a0\u200b\u200d\ufeff]+/g, "").toLowerCase();
+    const mark = ch => /[0-9a-z\u3131-\u318e\uac00-\ud7a3]/.test(ch);
+    let a = 0, b = s.length;
+    while (a < b && !mark(s.charAt(a))) a++;
+    while (b > a && !mark(s.charAt(b - 1))) b--;
+    return s.slice(a, b);
+  }
+  function matchStudentByName(raw) {
+    const want = normStudentName(raw);
+    if (!want) return { state: "empty", list: [] };
+    const list = students.filter(s => !s.demo && normStudentName(s.name) === want);
+    return { state: list.length === 1 ? "one" : (list.length ? "many" : "none"), list: list };
+  }
+  function nameMissText(name) {
+    return "시험지 이름 '" + String(name == null ? "" : name).trim() + "'과 일치하는 학생을 찾지 못했어요 (동명이인/미등록)";
+  }
+  /* 학생만 조용히 바꾼다 — 사진·자동 저장 표식은 autoZoneMove 가 그대로 들고 옮긴다.
+     (switchStudent 는 토스트·renderAll 까지 하므로 전환 도중에는 쓰지 않는다) */
+  function autoStudentSwitch(id) {
+    if (!id || id === currentId) return false;
+    if (!students.some(s => s.id === id)) return false;
+    currentId = id;
+    const sel = $("#studentSelect"); if (sel) sel.value = id;
+    rememberStudent(id);
+    if (window.GNS_WALLET && GNS_WALLET.setActive && !((currentStudent() || {}).demo)) GNS_WALLET.setActive(id);
+    const setStu = $("#setStudent"); if (setStu) setStu.value = id;
+    resetTimer();
+    paintBrand(); paintNavCoin();
+    return true;
+  }
+  /* 자동 전환 — 자리 키가 (학생|단원|자리)라 학생·단원이 바뀌면 사진도 새 키로 옮겨 준다.
+     · 사진·촬영시각·자동 저장 표식·판별 캐시는 하나도 잃지 않고 새 자리로 들고 간다.
+     · 옮길 자리에 다른 시험지가 이미 있으면 덮어쓰지 않고 보류한다 (why: dest-busy). */
+  async function autoZoneMove(k, opt) {
+    const o = opt || {};
     const fromKey = storeKey(k);
     const from = entry(k);
+    if (from.confirmed) return { ok: false, why: "source-confirmed", studentId: o.studentId || currentId };
     const snap = {
       photo: from.photo || null, photo2: from.photo2 || null,
       thumb: from.thumb || null, thumb2: from.thumb2 || null,
@@ -3421,12 +3463,25 @@ create policy gns_state_rw on public.gns_state
     /* 메모리에 없고 IndexedDB 에만 있는 사진은 먼저 꺼내 온다 */
     if (!snap.photo && snap.hasPhoto) { try { const r = await photoLoad(fromKey, 1); if (r && r.data) snap.photo = r.data; } catch (e) {} }
     if (!snap.photo2 && snap.hasPhoto2) { try { const r = await photoLoad(fromKey, 2); if (r && r.data) snap.photo2 = r.data; } catch (e) {} }
-    if (unitId && unitId !== currentUnitId && UNIT[unitId]) setUnit(unitId);   /* 상단 단원·정답표 배지 갱신 */
+    /* 옮길 자리가 이미 다른 시험지로 차 있으면 덮어쓰지 않는다 (엉뚱한 기록 손실 방지) */
+    const destUnit = (o.unitId && UNIT[o.unitId]) ? o.unitId : currentUnitId;
+    const destStudent = o.studentId || currentId;
+    const destKey = String(destStudent) + "|" + destUnit + "|" + k;
+    const dest = zone[destKey];
+    const destBusy = !!(dest && destKey !== fromKey && (dest.confirmed || dest.result ||
+      dest.photo || dest.hasPhoto || dest.photo2 || dest.hasPhoto2) && (dest.shotAt || 0) !== snap.shotAt);
+    if (destBusy) return { ok: false, why: "dest-busy", studentId: destStudent };
+    let movedStu = false;
+    if (o.studentId && o.studentId !== currentId) {
+      movedStu = autoStudentSwitch(o.studentId);
+      if (!movedStu) return { ok: false, why: "no-student", studentId: o.studentId };
+    }
+    if (o.unitId && o.unitId !== currentUnitId && UNIT[o.unitId]) setUnit(o.unitId);   /* 상단 단원·정답표 배지 갱신 */
     const toKey = storeKey(k);
     const to = entry(k);
     const ids = unitStageIds(UNIT[currentUnitId]);
     to.unit = currentUnitId;
-    to.stage = (stageId && ids.indexOf(stageId) >= 0) ? stageId : defaultStage(k);
+    to.stage = (o.stageId && ids.indexOf(o.stageId) >= 0) ? o.stageId : defaultStage(k);
     to.photo = snap.photo; to.photo2 = snap.photo2;
     to.thumb = snap.thumb; to.thumb2 = snap.thumb2;
     to.hasPhoto = snap.hasPhoto; to.hasPhoto2 = snap.hasPhoto2;
@@ -3443,13 +3498,20 @@ create policy gns_state_rw on public.gns_state
     }
     to._autoSavePending = snap.pending;
     to._autoUnitSwitched = true;
-    to._paperPick = Object.assign({}, pick || {}, { shotAt: snap.shotAt });
+    to._paperPick = Object.assign({}, o.pick || {}, { shotAt: snap.shotAt });
+    /* 이름 확인이 안 된 채 단원만 옮겨 가는 경우 — 보류 표식을 새 자리로 들고 간다 */
+    if (o.hold) to._autoHold = String(o.hold); else delete to._autoHold;
     persistZone();
     renderAll();
-    try { scanRender(); } catch (e) {}   /* 배지의 ‘스캔 수신’ 자리·단계도 바로 갱신 */
-    return to;
+    try { scanRender(); } catch (e) {}   /* 배지의 ‘스캔 수신’ 자리·학생도 바로 갱신 */
+    return { ok: true, entry: to, movedStu: movedStu, fromKey: fromKey, toKey: toKey, from: from };
   }
-  /* 판별 → 필요하면 전환 → 결과(픽) 반환. 실패해도 조용히 지나간다 (지금 선택대로 채점) */
+  /* 단원·단계만 바꾸는 예전 이름 — 학생은 그대로 */
+  async function autoUnitMove(k, unitId, stageId, pick) {
+    const r = await autoZoneMove(k, { unitId: unitId, stageId: stageId, pick: pick });
+    return (r && r.entry) ? r.entry : entry(k);
+  }
+  /* 판별 → 필요하면 학생·단원 전환 → 결과(픽) 반환. 실패해도 조용히 지나간다 (지금 선택대로 채점) */
   async function autoUnitRecognize(k) {
     const first = entry(k);
     if (!autoUnitEnabled() || SCAN_UNIT.busy) return null;
@@ -3465,28 +3527,70 @@ create policy gns_state_rw on public.gns_state
       return null;
     }
     const cur = entry(k);
-    const from = { unit: cur.unit, stage: cur.stage };
+    const from = { unit: cur.unit, stage: cur.stage, student: currentId };
     const nextStage = pick.stage || (pick.unit === from.unit ? from.stage : defaultStageForUnit(pick.unit, k));
-    const same = (pick.unit === from.unit) && (nextStage === from.stage);
+    const sameUnit = (pick.unit === from.unit) && (nextStage === from.stage);
+
+    /* 👤 시험지에 적힌 이름 → 학생. 명단에서 확실히 1명일 때만 바꾼다. */
+    let targetStu = null, stuState = "blank", holdMsg = "";
+    if (pick.student) {
+      const m = matchStudentByName(pick.student);
+      stuState = m.state;
+      if (m.state === "one") {
+        if (m.list[0].id === currentId) stuState = "same";
+        else { targetStu = m.list[0]; stuState = "switch"; }
+      }
+      if (stuState === "none" || stuState === "many") {
+        holdMsg = nameMissText(pick.student);
+        cur._autoHold = holdMsg;      /* 자동 저장이 붙은 스캔이면 이 말로 보류된다 */
+        toast(cur._autoSavePending ? ("⚠️ 자동 저장 보류 — " + holdMsg) : ("⚠️ " + holdMsg));
+      }
+    }
     SCAN_UNIT.lastPick = {
       at: Date.now(), k: k, unit: pick.unit, unitNow: from.unit, stage: nextStage, stageNow: from.stage,
-      code: pick.code, title: pick.title, student: pick.student, confidence: pick.confidence, switched: !same
+      code: pick.code, title: pick.title, student: pick.student, studentState: stuState,
+      studentNow: from.student, studentTo: targetStu ? targetStu.id : from.student,
+      confidence: pick.confidence, switched: !sameUnit || !!targetStu
     };
-    if (same) {
+    if (sameUnit && !targetStu) {
       cur._paperPick = Object.assign({}, pick, { shotAt: cur.shotAt });
+      if (!holdMsg) delete cur._autoHold;
+      persistZone();
       return pick;
     }
-    const to = await autoUnitMove(k, pick.unit, nextStage, Object.assign({}, pick, { shotAt: cur.shotAt }));
+    const r = await autoZoneMove(k, {
+      studentId: targetStu ? targetStu.id : null, unitId: pick.unit, stageId: nextStage,
+      pick: Object.assign({}, pick, { shotAt: cur.shotAt }), hold: holdMsg
+    });
+    if (!r || !r.ok) {   /* 옮기지 못함 — 사진은 그대로 두고 자동 저장만 보류한다 */
+      cur._paperPick = Object.assign({}, pick, { shotAt: cur.shotAt });
+      const who = (students.find(s => s.id === ((r || {}).studentId)) || {}).name || "그";
+      const msg = (r && r.why === "dest-busy") ? ("'" + who + "' 학생 자리에 이미 시험지가 있어서 옮기지 못했어요")
+        : (r && r.why === "source-confirmed") ? "이미 확정된 시험지는 자동으로 옮기지 않아요"
+          : "학생을 찾지 못했어요 (동명이인/미등록)";
+      cur._autoHold = msg;
+      toast(cur._autoSavePending ? ("⚠️ 자동 저장 보류 — " + msg) : ("⚠️ " + msg));
+      persistZone();
+      return pick;
+    }
+    const to = r.entry;
+    if (!to._autoHold) delete to._autoHold;
     SCAN_UNIT.switched++;
+    const stuName = (currentStudent() || {}).name || "";
+    const text = (targetStu && sameUnit)
+      ? "🧭 시험지 인식: [" + stuName + "] 학생으로 자동 전환했어요"
+      : (targetStu
+        ? "🧭 시험지 인식: [" + stuName + " · " + autoUnitLabel(to) + "]으로 자동 맞췄어요"
+        : "🧭 시험지 인식: [" + autoUnitLabel(to) + "]으로 자동 전환했어요");
     SCAN_UNIT.lastSwitch = {
-      at: Date.now(), k: k, from: from, to: { unit: to.unit, stage: to.stage },
+      at: Date.now(), k: k, from: { unit: from.unit, stage: from.stage }, to: { unit: to.unit, stage: to.stage },
+      fromStudent: from.student, toStudent: currentId,
       code: pick.code, title: pick.title, student: pick.student, confidence: pick.confidence,
-      text: "🧭 시험지 인식: [" + autoUnitLabel(to) + "]으로 자동 전환했어요"
+      movedStudent: !!targetStu, text: text
     };
-    toast(SCAN_UNIT.lastSwitch.text);
+    toast(text);
     return pick;
   }
-
   /* ── 📥 큰 알림·확인 배너 — 어느 자리·누구에게 스캔이 들어가는지 화면 위에 크게 띄운다 ──
      · 알림(ms)은 몇 초 뒤 스스로 닫히고, 물음(buttons)은 버튼을 눌러야 닫힌다. */
   let scanBannerTimer = 0, scanBannerResolve = null;
@@ -3580,6 +3684,8 @@ create policy gns_state_rw on public.gns_state
     const e = entry(k);
     const res = e.result;
     if (e._autoSavePending === false || e._autoSavePending == null) return { ok: false, why: "스캔 감시 채점이 아님" };
+    /* 👤 시험지 이름·자리 확인이 끝나지 않은 건 — 엉뚱한 학생 성적표에 들어가지 않게 보류 */
+    if (e._autoHold) return { ok: false, why: e._autoHold };
     if (!res) return { ok: false, why: e.lastError ? "AI 채점 실패" : "채점 결과 없음" };
     if (e.lastError) return { ok: false, why: "AI 채점 실패" };
     const src = res.src || e.src || "";
@@ -3603,8 +3709,9 @@ create policy gns_state_rw on public.gns_state
     if (!v.ok) {
       SCAN.autoSaveHeld++;
       SCAN.lastAutoSave = { at: Date.now(), ok: false, k: k, why: v.why, confirmed: !!e.confirmed,
-        autoUnit: !!e._autoUnitSwitched,
-        text: "⚠️ 자동 저장 보류 — 확인이 필요합니다 (" + v.why + ")" };
+        autoUnit: !!e._autoUnitSwitched, hold: e._autoHold || "",
+        text: e._autoHold ? ("⚠️ 자동 저장 보류 — " + e._autoHold)
+          : ("⚠️ 자동 저장 보류 — 확인이 필요합니다 (" + v.why + ")") };
       toast(SCAN.lastAutoSave.text);
       return false;
     }
@@ -3851,6 +3958,7 @@ create policy gns_state_rw on public.gns_state
       const e1 = entry(k);
       const wantSave = !!SCAN.autoSave;
       /* 스캔 감시로 들어온 채점 건에만 자동 저장이 붙게 표시한다 */
+      delete e1._autoHold;            /* 새 스캔이 들어왔으니 지난 보류 표식은 내린다 */
       e1._autoSavePending = wantSave;
       toast(msg + " — AI 채점을 시작합니다" + (wantSave ? " (끝나면 자동 저장)" : ""));
       scanNotice("📥", "📥 스캔 → " + L.text, where + " 스캔 · AI 채점 중" + (wantSave ? " · 끝나면 자동 저장" : " · 끝나면 원장님 확인"), "", 5200);
