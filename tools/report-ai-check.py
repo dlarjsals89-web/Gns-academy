@@ -173,6 +173,8 @@ with sync_playwright() as p:
     page.route('**/generativelanguage.googleapis.com/**', route_ai)
     page.route('**/demo.supabase.co/**', lambda r: r.fulfill(status=200, content_type='application/json', body='[]'))
 
+    dialogs_main = []
+    page.on('dialog', lambda d: (dialogs_main.append(d.message), d.accept()))
     page.goto(BASE + '/report.html', wait_until='networkidle')
     page.wait_for_timeout(700)
     ok('① 원장님 PIN 잠금 통과', page.evaluate("() => getComputedStyle(document.getElementById('rgate')).display") == 'none')
@@ -268,6 +270,12 @@ with sync_playwright() as p:
     ok('㉓ 🔄 다시 생성', len(seen['hw']) == n0 + 1 and page.eval_on_selector_all('#hwSheet .hwq', 'a => a.length') == 8,
        len(seen['hw']))
 
+    # 고친 숙제지를 새로 만들 때는 확인을 받는다
+    dialogs_main.clear()
+    page.click('#hGo')
+    page.wait_for_timeout(400)
+    ok('㉓-1 고친 숙제지를 덮어쓰기 전 확인', any('새로 만들까요' in m for m in dialogs_main), dialogs_main)
+
     # 정답 미포함 옵션
     page.uncheck('#hSol')
     page.click('#hGo')
@@ -317,7 +325,7 @@ with sync_playwright() as p:
     ok('㉘ 모바일 콘솔 오류 없음', not merrs, merrs)
     mctx.close()
 
-    ok('㉘ 콘솔·페이지 오류 0건', not errs, errs[:3])
+    ok('㊲ 콘솔·페이지 오류 0건', not errs, errs[:3])
     ctx.close()
 
     # ================= ④ AI 키 없음 → 폴백 =================

@@ -503,6 +503,7 @@ $("pAi").onclick=async()=>{
  const A=$("pA").value||"0000-00-00",B=$("pB").value||"9999-99-99";
  const rs=periodRecs(s.id,A,B);
  if(!rs.length){alert("선택한 기간에 "+s.name+" 학생의 시험 기록이 없어요.\n기간을 넓히거나 시험을 먼저 기록해 주세요.");return}
+ if($("pC").value.trim()&&!confirm("선생님 코멘트 칸에 이미 글이 있습니다. AI 의견으로 바꿀까요?\n(취소하면 지금 글이 그대로 남습니다.)"))return;
  if(!aiCfg().key){
   $("pC").value=autoComment(s,analyze(rs));report();
   alert("AI 키가 없어 규칙 기반 초안을 넣었습니다.\n시험장 ⚙ 원장님 설정에서 Gemini 키(10초 세팅 코드)를 넣으면 AI가 기록을 읽고 의견을 씁니다.");
@@ -540,8 +541,9 @@ function hwPrompt(s,A,B,n){
   "","[형식] 아래 JSON만 출력한다: {\"analysis\":\"...\",\"focus\":\"...\",\"items\":[{\"no\":1,\"unit\":\"...\",\"concept\":\"...\",\"prompt\":\"...\",\"answer\":\"...\",\"solution\":\"...\"}]}"].join("\n");
 }
 let HWCTX=null;
-async function makeHomework(btn){
+async function makeHomework(btn,again){
  const s=findStudent($("pS").value);if(!s){alert("먼저 학생을 골라 주세요.");return}
+ if(!again&&$("hwSheet").classList.contains("has")&&!confirm("지금 화면의 숙제지를 새로 만들까요?\n(고친 문항은 사라집니다. 🖨️ 인쇄로 먼저 저장해도 됩니다.)"))return
  const A=$("pA").value||"0000-00-00",B=$("pB").value||"9999-99-99";
  const rs=periodRecs(s.id,A,B);
  if(!rs.length){alert("선택한 기간에 "+s.name+" 학생의 시험 기록이 없어요.\n기간을 넓히거나 시험을 먼저 기록해 주세요.");return}
@@ -620,7 +622,7 @@ function printHw(){
  setTimeout(()=>{try{window.print()}catch(e){}setTimeout(off,2000)},40);
 }
 $("hGo").onclick=()=>makeHomework($("hGo"));
-$("hRe").onclick=()=>{const b=$("hRe");if(HWCTX){$("pS").value=HWCTX.sid;$("pA").value=HWCTX.A==="0000-00-00"?"":HWCTX.A;$("pB").value=HWCTX.B==="9999-99-99"?"":HWCTX.B;$("hN").value=String(HWCTX.n);$("hSol").checked=!!HWCTX.sol}makeHomework(b)};
+$("hRe").onclick=()=>{const b=$("hRe");if(HWCTX){$("pS").value=HWCTX.sid;$("pA").value=HWCTX.A==="0000-00-00"?"":HWCTX.A;$("pB").value=HWCTX.B==="9999-99-99"?"":HWCTX.B;$("hN").value=String(HWCTX.n);$("hSol").checked=!!HWCTX.sol}makeHomework(b,true)};
 $("hPr").onclick=printHw;
 $("pGo").onclick=report;$("pPr").onclick=()=>{report();document.body.classList.remove("print-hw");window.print()};
 const _render=render;render=function(){_render();renderIdle();paintAi()};
