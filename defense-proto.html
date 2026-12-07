@@ -331,7 +331,7 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
 .summon-big .cost{font-size:10.5px;font-weight:900;padding:1px 7px;border-radius:7px;background:rgba(60,36,0,.16)}
 .summon-big:active{transform:translateY(2px);box-shadow:0 2px 0 #8A600C}
 .summon-big.dim{filter:grayscale(.5) brightness(.86)}
-.ctrl-sub{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.ctrl-sub{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:5px}   /* 보이는 버튼 수(2~3개)에 맞춰 칸을 나눈다 */
 .sm{height:30px;border-radius:10px;font-size:10px;font-weight:900;letter-spacing:-.3px;
   background:linear-gradient(180deg,rgba(30,44,76,.95),rgba(13,20,38,.95));
   border:1px solid rgba(120,180,255,.22);color:#D7E6FF;display:flex;align-items:center;justify-content:center;gap:3px;
@@ -343,6 +343,7 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
 @keyframes readyGlow{0%,100%{box-shadow:0 0 0 rgba(255,194,75,0),0 0 10px rgba(255,194,75,.45)}
   50%{box-shadow:0 0 20px rgba(255,194,75,.95),inset 0 0 12px rgba(255,255,255,.5)}}
 .sm.dim{opacity:.5;filter:grayscale(.6)}
+.sm[hidden]{display:none!important}   /* 시범용 버튼 — 원장 모드가 아니면 숨김 */
 .sm .cc{font-size:8.5px;opacity:.8}
 
 /* ---------- side panel (PC) ---------- */
@@ -776,7 +777,7 @@ body.pre #app *{animation-play-state:paused!important}
   .ctrl-left .sq{flex:1 1 0;width:auto;height:40px}
   .badges{width:100%;grid-template-columns:repeat(5,1fr);grid-template-rows:1fr;height:26px;order:2}
   .summon-big{flex:1 1 100%;min-height:50px;order:3;font-size:17px}
-  .ctrl-sub{grid-template-columns:1fr}
+  .ctrl-sub{grid-auto-flow:row;grid-template-columns:1fr}
   .sm{height:32px}
   .slog{display:none}
   .partner{padding:2px 7px}
@@ -822,8 +823,8 @@ body.pre #app *{animation-play-state:paused!important}
   </header>
 
   <div class="body">
-    <section class="partner" aria-label="파트너 민수 협동 보드">
-      <div class="p-info"><b>🤝 파트너 민수</b><span id="pState">AI 협동 중</span></div>
+    <section class="partner" aria-label="AI 파트너 민수 협동 보드">
+      <div class="p-info"><b>🤝 AI 파트너 민수</b><span id="pState">AI 협동 중</span></div>
       <div class="p-heroes" id="pHeroes"></div>
       <div class="p-board" id="pBoard"></div>
       <div class="p-dps"><span>협동 딜</span><b id="pDmg">0</b></div>
@@ -887,7 +888,7 @@ body.pre #app *{animation-play-state:paused!important}
     </div>
     <div class="ctrl-sub">
       <button class="sm" id="btnLucky">🎰 행운 도박 <span class="cc">💎1</span></button>
-      <button class="sm" id="btnBonus">📝 시험 +100🔬</button>
+      <button class="sm" id="btnBonus" hidden>📝 시험 +100🔬</button>
       <button class="sm myth" id="btnMyth">⚡ 신화 조합</button>
     </div>
   </section>
@@ -896,10 +897,10 @@ body.pre #app *{animation-play-state:paused!important}
 <div id="modebox" role="dialog" aria-modal="true" aria-labelledby="modeTitle">
   <div class="mcard modecard">
     <div class="mhead"><b id="modeTitle">🏛️ 신전 방어 — 모드 선택</b></div>
-    <div class="mnote">혼자 스테이지를 밀거나, 친구와 둘이 출구를 막습니다. 소환 풀은 <b>상점에서 해금한 위인</b>만 들어갑니다.</div>
+    <div class="mnote">혼자 스테이지를 밀거나, <b>AI 파트너</b>와 둘이 출구를 막습니다. (협동 상대는 실제 친구가 아니라 컴퓨터입니다.) 소환 풀은 <b>상점에서 해금한 위인</b>만 들어갑니다.</div>
     <div class="mode-grid">
       <button type="button" class="modebtn" data-mode="solo">🧍 솔로 디펜스<small>혼자서 스테이지를 밀기</small></button>
-      <button type="button" class="modebtn on" data-mode="coop">🤝 협동 디펜스<small>2인 협동 · 봇 파트너와 테스트</small></button>
+      <button type="button" class="modebtn on" data-mode="coop">🤝 AI 파트너 협동<small>AI 파트너(컴퓨터)와 2인 협동</small></button>
     </div>
     <div class="chap-head"><b>🏛️ 인류 문명 챕터</b><span id="dchProg"></span></div>
     <div class="dchgrid" id="dchGrid"></div>
@@ -915,16 +916,16 @@ body.pre #app *{animation-play-state:paused!important}
     <div class="exit-row" id="exitRow">
       <b>출구 방식</b>
       <button type="button" class="exitbtn on" data-exit="shared">🚪 공동 출구<small>하나의 문을 함께</small></button>
-      <button type="button" class="exitbtn" data-exit="split">🚪🚪 각자 출구<small>내 문 · 친구 문 따로</small></button>
+      <button type="button" class="exitbtn" data-exit="split">🚪🚪 각자 출구<small>내 문 · AI 파트너 문 따로</small></button>
     </div>
     <div class="modeinfo" id="modeInfo"></div>
     <div class="roomrow">
-      <b>친구 방 코드</b>
-      <input id="roomIn" type="text" placeholder="친구에게 받은 COOP1- 코드" autocomplete="off" spellcheck="false">
+      <b>편성 코드</b>
+      <input id="roomIn" type="text" placeholder="친구에게 받은 COOP1- 코드 (AI 파트너 편성)" autocomplete="off" spellcheck="false">
       <button type="button" class="pv-btn gold" id="btnRoomLoad">입장</button>
     </div>
     <div class="roomrow">
-      <b>내 방 코드</b>
+      <b>내 편성 코드</b>
       <code id="roomOut">—</code>
       <button type="button" class="pv-btn" id="btnRoomCode">링크 복사</button>
     </div>
@@ -2013,6 +2014,46 @@ const RP_START = 150;        /* 판 시작 연구력 */
 const SUMMON_COST = 15;      /* 소환 1회 비용 */
 const RP_BONUS = 100;        /* 시험 보너스 1회 */
 const COOP = {on:true, exit:'shared', partnerName:'민수'};
+/* ── 플레이 기록 (시장 조사 (라)) — 게임 4종이 같은 키에 한 줄씩 덧붙인다.
+   날짜까지만 남기고 이름·학년·기기·시각은 넣지 않는다. 이 기기 안에만 저장(외부 전송 없음).
+   최근 90일 또는 2,000줄 중 먼저 차는 쪽에서 오래된 것부터 지운다. */
+const PLAY_LOG_KEY = 'gns-play-log-v1', PLAY_LOG_DAYS = 90, PLAY_LOG_MAX = 2000;
+function dayKey(dt){
+  const d = dt || new Date(), z = n => (n < 10 ? '0' : '') + n;
+  return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate());
+}
+function playLog(e, extra){
+  try{
+    let a = [];
+    try{ a = JSON.parse(localStorage.getItem(PLAY_LOG_KEY) || '[]'); }catch(err){ a = []; }
+    if(!Array.isArray(a)) a = [];
+    let sid = '';
+    try{ const W = GW(); if(W && W.activeId) sid = String(W.activeId() || ''); }catch(err){}
+    a.push(Object.assign({t:dayKey(), g:'defense', e:e, sid:sid}, extra || {}));
+    const cut = new Date(); cut.setDate(cut.getDate() - PLAY_LOG_DAYS);
+    const cutKey = dayKey(cut);
+    a = a.filter(r => r && typeof r === 'object' && !(typeof r.t === 'string' && r.t < cutKey));
+    if(a.length > PLAY_LOG_MAX) a = a.slice(a.length - PLAY_LOG_MAX);
+    localStorage.setItem(PLAY_LOG_KEY, JSON.stringify(a));
+  }catch(err){}
+}
+/* 한 판의 시작·종료 — 종료는 판마다 한 줄만 (승리·패배·↻ 포기). 소요 초는 메모리에서만 재고 시각은 저장하지 않는다 */
+let RUN = null;
+function playMode(){ return COOP.on ? 'coop' : 'solo'; }
+function playEnd(win, extra){
+  if(!RUN) return;
+  const r = RUN; RUN = null;
+  playLog('end', Object.assign({mode:r.mode, st:r.st, win:win ? 1 : 0, wave:S.wave || 0,
+    sec:Math.max(0, Math.round((Date.now() - r.t0) / 1000))}, extra || {}));
+}
+/* 원장 모드 — world.html 의 '원장님 테스트'와 같은 판별 (gns-wallet.js 의 GNS_LOCK.isAdmin).
+   함수가 없으면 학생 모드로 본다. 시범용 연구력 지급은 이 판별이 참일 때만 보이고 동작한다. */
+function isDirector(){
+  try{ const L = window.GNS_LOCK; return !!(L && L.isAdmin && L.isAdmin()); }catch(e){ return false; }
+}
+function syncBonusBtn(){
+  const b = document.getElementById('btnBonus'); if(b) b.hidden = !isDirector();
+}
 
 /* ============================================================
    인류 문명 6챕터 · 난이도 · 무한 챌린지
@@ -2933,9 +2974,10 @@ function cutin(m){
   cutin._t=setTimeout(()=>{ el.classList.remove('on'); el.setAttribute('aria-hidden','true'); }, 1650);
 }
 function bonus(){
+  if(!isDirector()){ syncBonusBtn(); return; }      /* 시범용 — 원장 모드에서만 지급 */
   if(S.bonusUsed){ toast('이번 판 시험 연구력 보너스는 이미 받았어요 📝'); return; }
   S.bonusUsed=true; S.rp+=RP_BONUS;
-  toast('📝 <b>시험 통과 보상 +' + RP_BONUS + ' 🔬 연구력!</b> 학원 시험 연동 맛보기');
+  toast('📝 <b>시범 지급 +' + RP_BONUS + ' 🔬 연구력</b> — 원장 모드 전용 (실제 시험과 무관)');
   slog('📝 시험 연구력 보너스 +' + RP_BONUS + '🔬');
   updateHUD();
 }
@@ -3006,6 +3048,7 @@ function endWave(){
 }
 function chapterClear(){
   S.phase='clear'; S.running=false;
+  playEnd(1);
   const ch=dchAt(S.chapter), df={bonus:0};
   /* 이겨도 코인은 입장료보다 적다 — 강해지는 길은 공부뿐 */
   let coins=0, xp=30+S.wave*4, first=false;
@@ -3079,7 +3122,7 @@ function leak(m){
     if(mine) S.leakedMe++; else S.leakedPartner++;
     const c = mine ? '#FF4E5B' : '#B48CFF';
     ring(g.x,g.y,c,track.band*1.6); spark(g.x,g.y,c,8);
-    pop(g.x,g.y-ch*0.4, mine ? '내 문 −1' : '친구 문 −1', c, true);
+    pop(g.x,g.y-ch*0.4, mine ? '내 문 −1' : 'AI 파트너 문 −1', c, true);
     if(S.leakedMe>=MAX_LEAK_SPLIT || S.leakedPartner>=MAX_LEAK_SPLIT) gameOver();
   } else {
     S.leaked++;
@@ -3108,6 +3151,7 @@ function killMonster(m){
 }
 function gameOver(){
   S.phase='over'; S.running=false;
+  playEnd(0);
   const myths=S.board.filter(h=>h&&h.myth).length;
   let gain = null;
   if(G && G.addReward) gain = G.addReward({coins:0, xp:10 + S.wavesCleared*5, mode:(COOP.on ? 'coop' : 'defense')});
@@ -3116,7 +3160,7 @@ function gameOver(){
   $('#btnNext').hidden = true;
   const ba0 = $('#btnAgain'); if(ba0) ba0.textContent = '다시 도전 ⚔️';
   const exitTx = S.exitMode==='split'
-    ? `내 문 <b>${S.leakedMe}</b> · 친구 문 <b>${S.leakedPartner}</b> / ${MAX_LEAK_SPLIT}`
+    ? `내 문 <b>${S.leakedMe}</b> · AI 파트너 문 <b>${S.leakedPartner}</b> / ${MAX_LEAK_SPLIT}`
     : `몬스터 <b>${S.leaked}</b> / ${MAX_LEAK}`;
   $('#overDesc').innerHTML=`WAVE <b>${S.wave}</b> · 처치 <b>${S.kills}</b>마리 · 신화 <b>${myths}</b>명<br>
     ${exitTx} — 신전이 뚫렸어요.<br>
@@ -3493,6 +3537,7 @@ function updateButtons(){
   const costEl = bs.querySelector('.cost'); if(costEl) costEl.textContent = '🔬 ' + SUMMON_COST;
   bs.classList.toggle('dim', S.rp<SUMMON_COST || freeCount()===0);
   $('#btnLucky').classList.toggle('dim', S.gems<1 || freeCount()===0);
+  syncBonusBtn();
   $('#btnBonus').classList.toggle('dim', S.bonusUsed);
   $('#btnBonus').textContent = S.bonusUsed ? '📝 완료' : '📝 시험 +' + RP_BONUS + '🔬';
   const bmy=$('#btnMyth'), ready=RECIPE_READY();
@@ -3668,6 +3713,8 @@ $('#badges').addEventListener('click', e=>{
 $('#btnSummon').addEventListener('click', summon);
 $('#btnLucky').addEventListener('click', lucky);
 $('#btnBonus').addEventListener('click', bonus);
+document.addEventListener('gns:admin-change', syncBonusBtn);      /* 원장 모드 켜짐/꺼짐에 바로 맞춘다 */
+document.addEventListener('gns:admin-idle-lock', syncBonusBtn);
 $('#btnSpeed').addEventListener('click', setSpeed);
 /* ↻ — 진행 중인 판에서는 한 번 더 확인 (입장료가 다시 든다) */
 let resetArm=0;
@@ -3678,6 +3725,7 @@ $('#btnReset').addEventListener('click', ()=>{
     toast('↻ 한 번 더 누르면 처음으로 돌아가요 — <b>입장료는 돌아오지 않아요</b>');
     return;
   }
+  playEnd(0, {quit:1});            /* 진행 중 ↻ 포기 — 패배와 구분해 남긴다 (판이 없으면 아무것도 안 남음) */
   location.reload();
 });
 $('#btnPause').addEventListener('click', togglePause);
@@ -3737,7 +3785,7 @@ function syncPartnerUI(){
   if(ph) ph.innerHTML=partnerHeroesHTML();
   if(ps) ps.textContent = COOP.on ? (COOP.exit==='split' ? '각자 출구 · AI 협동 중' : '공동 출구 · AI 협동 중') : '솔로 플레이';
   const t=$('.partner .p-info b');
-  if(t) t.textContent = COOP.on ? '🤝 파트너 ' + COOP.partnerName : '🧍 솔로 디펜스';
+  if(t) t.textContent = COOP.on ? '🤝 AI 파트너 ' + COOP.partnerName : '🧍 솔로 디펜스';
 }
 function roomCode(){
   const ids = PARTNER.map(p=>p.id).join(',');
@@ -3758,7 +3806,7 @@ function parseRoom(str){
   return {exit, ids};
 }
 function applyRoom(r){
-  COOP.on = true; COOP.exit = r.exit; COOP.partnerName = '친구';
+  COOP.on = true; COOP.exit = r.exit; COOP.partnerName = '친구 편성';   /* 방 코드는 편성만 가져온다 — 조종은 여전히 AI */
   PARTNER = r.ids.map(id => ({id, tier:tierOf108(RAW[id].tier)}));
   syncPartnerUI(); paintModeUI();
 }
@@ -3822,13 +3870,13 @@ function paintModeUI(){
   const ch=dchAt(DEFSTATE.chapter);
   const dd = DCAMP.pick;
   if(info) info.innerHTML = (COOP.on
-    ? `🤝 <b>${COOP.partnerName}</b>와 2인 협동 · <b>${COOP.exit==='split'?'각자 출구':'공동 출구'}</b><br>파트너 위인 ${PARTNER.map(p=>BY[p.id]?BY[p.id].name:p.id).join(' · ')}`
+    ? `🤝 <b>AI 파트너 ${COOP.partnerName}</b>(컴퓨터)와 2인 협동 · <b>${COOP.exit==='split'?'각자 출구':'공동 출구'}</b><br>파트너 위인 ${PARTNER.map(p=>BY[p.id]?BY[p.id].name:p.id).join(' · ')}`
     : '🧍 혼자서 신전을 지킵니다 — 출구 하나 · 누수 50마리까지')
     + `<br>📖 <b>${ch.icon} ${ch.name}${ch.id === 7 ? '' : ' ' + dLocal(dd)}</b> · ${ch.id === 7 ? '무한' : '목표 ' + dTarget(dd) + '웨이브' + (dBoss(dd) ? ' · 👑 군주' : '')} · 입장 <b>🪙${cost} · 🔋1</b> · 보유 <b>🪙${bal} · 🔋${dEnergy()}</b>`;
   const ro=$('#roomOut'); if(ro) ro.textContent = roomCode();
   const sb=$('#btnModeStart');
   if(sb) sb.classList.toggle('dim', bal < cost || !!(CAMP && dEnergy() < 1));
-  if(sb) sb.innerHTML = (COOP.on ? '협동 디펜스 시작' : '솔로 디펜스 시작') + ` <em style="font-style:normal;font-size:11px;opacity:.85">🪙${ENTRY_COST[COOP.on ? 'coop' : 'solo']} · 🔋1</em> ⚔️`;
+  if(sb) sb.innerHTML = (COOP.on ? 'AI 파트너와 협동 시작' : '솔로 디펜스 시작') + ` <em style="font-style:normal;font-size:11px;opacity:.85">🪙${ENTRY_COST[COOP.on ? 'coop' : 'solo']} · 🔋1</em> ⚔️`;
 }
 function showModeBox(){
   S.paused = true; S.running = true;
@@ -3840,7 +3888,12 @@ function showModeBox(){
 function beginDefense(){
   if(!S.paused) return;
   const cost = ENTRY_COST[COOP.on ? 'coop' : 'solo'];
+  const logSt = DEFSTATE.chapter === 7 ? 0 : DCAMP.pick;      /* 무한 모드는 0 */
+  let c0n = 0, en0 = 0;                                       /* 입장 직전 코인·에너지 */
+  try{ c0n = Math.round(G.state().coins) || 0; }catch(e){}
+  try{ en0 = dEnergy(); }catch(e){}
   if(CAMP && dEnergy() < 1){
+    playLog('blocked', {why:'energy', st:logSt});
     toast('🔋 에너지가 없어요 — 시험 단계를 새로 통과하면 🔋+3 (공부해야 지킬 수 있어요!)');
     paintModeUI(); return;
   }
@@ -3852,6 +3905,7 @@ function beginDefense(){
         return {ok:true, coins:G.state().coins};
       })();
   if(!pay.ok){
+    playLog('blocked', {why:'coin', st:logSt});
     toast(`🪙 코인이 부족합니다 — 입장 ${cost}코인 · 보유 ${pay.coins}코인. 시험·공부로 코인을 모아 오세요`);
     paintModeUI();
     return;
@@ -3862,6 +3916,8 @@ function beginDefense(){
   S.stageD = S.chapter === 7 ? 0 : DCAMP.pick;
   S.target = S.chapter === 7 ? 0 : dTarget(S.stageD);
   defSave();
+  RUN = {mode:playMode(), st:S.stageD, t0:Date.now()};
+  playLog('start', {mode:RUN.mode, st:RUN.st, c:c0n, en:en0});
   paintNav(); updateButtons();
   S.paused = false; S.running = true;
   S.exitMode = COOP.on ? COOP.exit : 'shared';
@@ -3871,9 +3927,9 @@ function beginDefense(){
   startWave();
   renderSide(); updateHUD();
   toast(`🪙 입장 ${cost}코인 사용 · ` + (COOP.on
-    ? (COOP.exit==='split' ? '🚪🚪 각자 출구 — 내 문과 친구 문을 따로 지켜요' : '🚪 공동 출구 — 하나의 문을 함께 지켜요')
+    ? (COOP.exit==='split' ? '🚪🚪 각자 출구 — 내 문과 AI 파트너 문을 따로 지켜요' : '🚪 공동 출구 — AI 파트너와 하나의 문을 함께 지켜요')
     : '🧍 솔로 디펜스 시작'));
-  slog(COOP.on ? `🤝 협동 디펜스 · ${COOP.exit==='split'?'각자 출구':'공동 출구'} · 파트너 ${COOP.partnerName}` : '🧍 솔로 디펜스 시작', 'sys');
+  slog(COOP.on ? `🤝 AI 파트너 협동 · ${COOP.exit==='split'?'각자 출구':'공동 출구'} · AI 파트너 ${COOP.partnerName}` : '🧍 솔로 디펜스 시작', 'sys');
   const c0=dchAt(S.chapter);
   slog(`📖 <b>${c0.icon} ${c0.name}${S.stageD ? ' ' + dLocal(S.stageD) : ''} — ${c0.sub}</b> · ${c0.story}`, 'sys');
   slog('✨ 속성 각인: 🔥화상(지속 피해) · 💧빙결(감속) · 🌿맹독(중첩) · ⚡빛 연쇄 번개 · 🌑저주·처형', 'sys');
@@ -3897,7 +3953,7 @@ function boot(){
   const wantMode = readModeFromUrl();
   readRoomFromUrl();
   showModeBox();
-  if(wantMode) toast((COOP.on ? '🤝 협동 디펜스' : '🧍 솔로 디펜스') + ' — 시작 버튼을 누르면 입장합니다');
+  if(wantMode) toast((COOP.on ? '🤝 AI 파트너 협동' : '🧍 솔로 디펜스') + ' — 시작 버튼을 누르면 입장합니다');
   slog('🏛️ GNS 수학 신전 광장 — 모드를 고르고, 같은 위인을 겹쳐 합성!','sys');
   setTimeout(() => slog(`<span>${PET.kind.icon}</span> <b>${PET.kind.name} Lv.${PET.lvRaw}</b> 동행 — 공속 +${pctTx(PET.aspd)} · 데미지 +${pctTx(PET.dmg)} · 🔬 연구력은 이 판에서만 써요`, 'sys'), 260);
   requestAnimationFrame(loop);
@@ -3932,11 +3988,11 @@ $('#btnRoomLoad').addEventListener('click', () => {
   const r = parseRoom($('#roomIn').value);
   if(!r){ toast('COOP1- 로 시작하는 방 코드를 확인해 주세요'); return; }
   applyRoom(r); syncPartnerUI();
-  toast('🤝 친구 방에 입장했습니다 — 디펜스 시작을 누르세요');
+  toast('🤝 친구의 위인 편성을 불러왔습니다 — 조종은 AI 파트너가 합니다');
 });
 $('#btnRoomCode').addEventListener('click', () => {
   const link = location.origin + location.pathname + '?coop=' + roomCode();
-  const done = () => toast('🔗 방 링크를 복사했습니다 — 친구에게 보내세요');
+  const done = () => toast('🔗 내 편성 링크를 복사했습니다 — 친구가 열면 AI 파트너가 이 편성을 씁니다');
   if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done, () => {
     const ta=document.createElement('textarea'); ta.value=link; document.body.appendChild(ta); ta.select();
     try{ document.execCommand('copy'); done(); }catch(e){ toast('복사가 막혔습니다'); }
