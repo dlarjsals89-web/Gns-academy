@@ -1153,6 +1153,7 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
     <a class="qn" href="world.html" title="학생 진도표 — 단원 통과와 코인"><i aria-hidden="true">🗺️</i>진도표</a>
     <a class="qn" href="math-3d.html" title="수학 3D 여정 맵 — 하늘 도시"><i aria-hidden="true">🏙️</i>3D 맵</a>
     <a class="qn" href="coin-shop.html" title="GNS 코인 상점 — 모은 코인으로 간식·선물 교환"><i aria-hidden="true">🎁</i>코인 상점</a>
+    <button class="qn" type="button" id="pipOpenTop" hidden title="옆 컴퓨터를 쓰면서도 항상 위에 떠 있는 작은 조작창 (PC 크롬·엣지)" style="font:inherit;cursor:pointer;border:0;background:none"><i aria-hidden="true">🗗</i>작은 조작창</button>
     <span class="qcoin" id="navCoinChip" title="지금 학생의 공부 코인 — 진도표·코인 상점과 같은 지갑">🪙 <b id="navCoin">0</b></span>
   </nav>
 
@@ -1818,6 +1819,7 @@ create policy gns_state_rw on public.gns_state
       <div class="cam-actions">
         <button class="btn big cam-shoot" type="button" id="camShoot">📸 지금 찍기</button>
         <button class="btn btn-ghost" type="button" id="camGalleryBtn">🖼️ 파일/갤러리에서 올리기</button>
+        <button class="btn btn-ghost" type="button" id="camPipBtn" hidden title="시험장 창을 내려도 항상 위에 떠 있는 작은 촬영 창을 엽니다 (PC 크롬·엣지)">🗗 작게 띄우기</button>
         <button class="btn btn-ghost" type="button" data-close="cam">취소</button>
       </div>
       <input type="file" id="camGallery" accept="image/*" multiple hidden>
@@ -1958,6 +1960,7 @@ create policy gns_state_rw on public.gns_state
     if (!t) return;
     t.textContent = msg;
     t.classList.add("show");
+    try { if (window.__gnsPipToast) window.__gnsPipToast(msg); } catch (e) {}
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
   }
@@ -2940,6 +2943,18 @@ create policy gns_state_rw on public.gns_state
   const camRemoteImg = $("#camRemoteImg"), camSrcRemote = $("#camSrcRemote");
   const camZoomBox = $("#camZoomBox"), camZoomLock = $("#camZoomLock"), camZoomLockVal = $("#camZoomLockVal");
   const camZoomRange = $("#camZoomRange"), camZoomVal = $("#camZoomVal");
+  /* 🗗 작게 띄우기(항상 위 미니 창) — 시험장 창을 내려도 미니 창의 타이머로 스캔이 계속 돈다 */
+  const CAMPIP = { win: null, ids: new Set() };
+  const camPipOn = () => !!(CAMPIP.win && !CAMPIP.win.closed);
+  const camHidden = () => document.hidden && !camPipOn();
+  function camTimer(fn, ms) {
+    if (camPipOn()) { const id = CAMPIP.win.setTimeout(() => { CAMPIP.ids.delete(id); fn(); }, ms); CAMPIP.ids.add(id); return id; }
+    return setTimeout(fn, ms);
+  }
+  function camClear(id) {
+    if (CAMPIP.ids.has(id)) { CAMPIP.ids.delete(id); try { CAMPIP.win.clearTimeout(id); } catch (e) {} return; }
+    clearTimeout(id);
+  }
   let camBctx = camCanvas ? camCanvas.getContext("2d") : null;
 
   /* ── 일체형 USB 웹캠 (GNS 시험장 앱) ─────────────────────────
@@ -3033,12 +3048,12 @@ create policy gns_state_rw on public.gns_state
     paintZoomUI();
   }
   function stopBridgeLoop() {
-    if (camBridgeTimer) { clearTimeout(camBridgeTimer); camBridgeTimer = 0; }
+    if (camBridgeTimer) { camClear(camBridgeTimer); camBridgeTimer = 0; }
     camBridgeBusy = false;
     camBridgeOk = false;
   }
   function stopNativeLoop() {
-    if (camNativeTimer) { clearTimeout(camNativeTimer); camNativeTimer = 0; }
+    if (camNativeTimer) { camClear(camNativeTimer); camNativeTimer = 0; }
     camNativeBusy = false;
     camNativeOk = false;
     camNativeLast = "";
@@ -3069,13 +3084,13 @@ create policy gns_state_rw on public.gns_state
   }
   function nativeSchedule(ms) {
     if (!camNative || camNativeTimer) return;
-    camNativeTimer = setTimeout(nativeTick, ms == null ? 180 : ms);
+    camNativeTimer = camTimer(nativeTick, ms == null ? 180 : ms);
   }
   function nativeTick() {
     camNativeTimer = 0;
     if (!camNative) return;
     const shown = !!(camSheet && camSheet.classList.contains("show"));
-    if (document.hidden || !shown) { nativeSchedule(600); return; }
+    if (camHidden() || !shown) { nativeSchedule(600); return; }
     if (camNativeBusy) { nativeSchedule(80); return; }
     let dataUrl = null;
     try {
@@ -3189,13 +3204,13 @@ create policy gns_state_rw on public.gns_state
 
   function bridgeSchedule(ms) {
     if (!camBridge || camBridgeTimer) return;
-    camBridgeTimer = setTimeout(bridgeTick, ms == null ? 180 : ms);
+    camBridgeTimer = camTimer(bridgeTick, ms == null ? 180 : ms);
   }
   async function bridgeTick() {
     camBridgeTimer = 0;
     if (!camBridge) return;
     const shown = !!(camSheet && camSheet.classList.contains("show"));
-    if (document.hidden || !shown) { bridgeSchedule(500); return; }
+    if (camHidden() || !shown) { bridgeSchedule(500); return; }
     if (camBridgeBusy) { bridgeSchedule(80); return; }
     camBridgeBusy = true;
     try {
@@ -3615,7 +3630,7 @@ create policy gns_state_rw on public.gns_state
   }
   function asArm(on) {
     AS.running = !!on;
-    if (AS.timer) { clearTimeout(AS.timer); AS.timer = 0; }
+    if (AS.timer) { camClear(AS.timer); AS.timer = 0; }
     AS.stable = 0; AS.state = "idle"; AS.hitAt = 0; AS.prev = null;
     AS.paperStreak = 0; AS.missAt = 0; AS.holdAt = 0;
     if (AS.running) schedule(70);
@@ -3628,7 +3643,7 @@ create policy gns_state_rw on public.gns_state
   }
   function schedule(ms) {
     if (!AS.running || AS.timer) return;
-    AS.timer = setTimeout(asTick, ms || 180);
+    AS.timer = camTimer(asTick, ms || 180);
   }
   function asTick() {
     AS.timer = 0;
@@ -3636,7 +3651,7 @@ create policy gns_state_rw on public.gns_state
     const shown = camSheet && camSheet.classList.contains("show");
     const src = camSrc();
     const ready = camRemote ? !!src : ((camBridge || camNative) ? !!src : (!!src && camVideo.readyState >= 2));
-    if (document.hidden || !shown || !ready || !camSrcW()) { schedule(400); return; }
+    if (camHidden() || !shown || !ready || !camSrcW()) { schedule(400); return; }
     /* 원격 촬영을 기다리는 동안(lock)에는 다시 판정하지 않는다 — 중복 촬영 방지 */
     if (AS.state === "lock") { schedule(200); return; }
     /* 📡 원격 — 송출기가 새 프리뷰를 올렸을 때만(약 1.2초에 한 장) 판정한다.
@@ -3682,13 +3697,14 @@ create policy gns_state_rw on public.gns_state
     const ok = j.still;
     if (ok) AS.stable++; else AS.stable = Math.max(0, AS.stable - 1);
     /* 📡 원격은 프리뷰가 1.2초에 한 장 — 두 장 연속 또렷하게 고정되면 찍는다 */
-    const need = camRemote ? 2 : 3;
+    /* 🗗 작은 조작창(거치형 PC 웹캠)일 때는 더 엄격하게 — 4프레임 연속 고정 */
+    const need = camRemote ? 2 : (camPipOn() ? 4 : 3);
     if (AS.state !== "hit" && AS.stable >= need && ok) { AS.state = "hit"; AS.hitAt = Date.now(); }
     /* 손으로 들고 있으면 계속 조금씩 흔들려 ‘멈춤’이 영영 안 온다 —
        종이가 또렷하게 몇 초 넘게 보이면 그대로 찍는다 (찍힌 사진은 채점 화면에서 다시 찍을 수 있다) */
     AS.paperStreak++;
     if (!AS.holdAt && (AS.stable >= 1 || AS.paperStreak >= 3)) AS.holdAt = Date.now();
-    const holdMs = camRemote ? 2200 : 3000;
+    const holdMs = camRemote ? 2200 : (camPipOn() ? 4500 : 3000);
     const streakNeed = camRemote ? 3 : 12;
     if (AS.state === "hit") {
       paint("lock", "📄 시험지 인식! 움직이지 마세요… (자동 촬영)");
@@ -4530,6 +4546,180 @@ create policy gns_state_rw on public.gns_state
   if (camRefresh) camRefresh.addEventListener("click", async () => { const l = await listDevices(); toast(l.length ? l.length + "개 카메라를 찾았습니다" : "카메라를 찾지 못했습니다"); });
   const camShoot = $("#camShoot");
   if (camShoot) camShoot.addEventListener("click", () => capture(false));
+  /* 🗗 작게 띄우기 — Document Picture-in-Picture(PC 크롬·엣지 116+).
+     옆 컴퓨터를 쓰는 중에도 왼쪽 위에 '항상 위' 미니 조작창을 띄워 둔다. 버튼은 네 개뿐:
+     ▶ 시험 시작 · ⏹ 시험 끝 · 📸 사진 찍기(앞·뒷장 인식되면 초록) · ✅ 채점·전송
+     카메라 화면은 미니 창으로 옮겨 가고, 자동 스캔 타이머도 미니 창에서 돌아 시험장 창을 내려도 계속 찍힌다. */
+  (function setupCamPip() {
+    const btn = $("#camPipBtn");
+    const topBtn = $("#pipOpenTop");
+    if (!("documentPictureInPicture" in window)) return;
+    if (btn) btn.hidden = false;
+    if (topBtn) topBtn.hidden = false;
+    let homes = [], pdoc = null, ui = {}, mo = null, poll = 0;
+    const LOCAL = { t0: 0, t1: 0 };   /* 1·3번 자리용 미니 스톱워치(화면 표시만) */
+    function park(el) { const ph = document.createComment("pip-home"); el.parentNode.insertBefore(ph, el); homes.push([el, ph]); }
+    const camOpen = () => !!(camSheet && camSheet.classList.contains("show"));
+    const needPages = k => { try { const sh = stageSheet(entry(k)); return sh && sh.pages && sh.pages.length === 1 ? 1 : 2; } catch (e) { return 2; } };
+    const shown = el => !!(el && !el.hidden && !el.disabled && el.offsetParent !== null);
+    function fmtMs(ms) { const t = Math.max(0, Math.floor(ms / 1000)); return String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0"); }
+    function paintPip() {
+      if (!pdoc) return;
+      const k = activeStation, e = entry(k);
+      const STN = { 1: "① 개념", 2: "② 연산", 3: "③ 학교시험" }[k] || "";
+      const who = (() => { try { const st = currentStudent(); return st ? st.name : ""; } catch (x) { return ""; } })();
+      ui.title.textContent = camOpen() ? (camTitle ? camTitle.textContent : "📸 촬영") : (STN + (who ? " · " + who : ""));
+      ui.sub.textContent = camOpen() ? (camSub ? camSub.textContent : "") : "";
+      ui.idle.hidden = camOpen();
+      /* 시간 */
+      let runMs = 0, on = false;
+      if (k === 2) { on = running; runMs = running ? elapsed + (performance.now() - startedAt) : (entry(2).timeMs || elapsed || 0); }
+      else { on = !!LOCAL.t0 && !LOCAL.t1; runMs = LOCAL.t0 ? ((LOCAL.t1 || Date.now()) - LOCAL.t0) : 0; }
+      ui.clock.textContent = "⏱ " + fmtMs(runMs);
+      ui.clock.classList.toggle("on", on);
+      ui.start.disabled = on; ui.stop.disabled = !on;
+      /* 사진: 앞·뒷장 */
+      const need = needPages(k);
+      const f = !!(e.photo || e.thumb || e.hasPhoto), bk = !!(e.photo2 || e.thumb2 || e.hasPhoto2);
+      ui.f.classList.toggle("ok", f); ui.b.classList.toggle("ok", bk); ui.b.hidden = need === 1;
+      const all = f && (need === 1 || bk);
+      ui.shot.classList.toggle("ok", all);
+      ui.shotLbl.textContent = camOpen() ? "촬영 중…" : (all ? "다시 찍기" : "사진 찍기");
+      /* 채점·전송 */
+      ui.send.disabled = !(e.photo || e.photo2) || grading || ui.sending;
+      ui.send.querySelector("b").textContent = ui.sending ? "채점·전송 중…" : (e.confirmed ? "전송 완료 ✓" : "채점·전송");
+      ui.send.classList.toggle("ok", !!e.confirmed);
+    }
+    function restoreLoops() {
+      CAMPIP.ids.clear();
+      if (AS.timer) { AS.timer = 0; schedule(150); }
+      if (camNativeTimer) { camNativeTimer = 0; nativeSchedule(150); }
+      if (camBridgeTimer) { camBridgeTimer = 0; bridgeSchedule(150); }
+    }
+    function bringBack() {
+      if (mo) { mo.disconnect(); mo = null; }
+      homes.forEach(([el, ph]) => { ph.parentNode.insertBefore(el, ph); ph.remove(); });
+      homes = []; pdoc = null; ui = {};
+      window.__gnsPipToast = null;
+      CAMPIP.win = null;
+      restoreLoops();
+      try { camVideo && camVideo.play && camVideo.play().catch(() => {}); } catch (e) {}
+      try { layoutGuide(); } catch (e) {}
+      if (btn) btn.textContent = "🗗 작게 띄우기";
+    }
+    /* ── 네 버튼 ── */
+    function doStart() {
+      if (activeStation === 2) { if (!running) startTimer(); }
+      else { LOCAL.t0 = Date.now(); LOCAL.t1 = 0; toast("시험 시작!"); }
+      paintPip();
+    }
+    function doStop() {
+      if (activeStation === 2) stopTimer();
+      else if (LOCAL.t0 && !LOCAL.t1) { LOCAL.t1 = Date.now(); toast("시험 끝 · " + fmtMs(LOCAL.t1 - LOCAL.t0) + " — 앞장부터 찍어 주세요"); }
+      paintPip();
+    }
+    function doShot() {
+      if (camOpen()) return;
+      const k = activeStation, e = entry(k), need = needPages(k);
+      const f = !!(e.photo || e.thumb || e.hasPhoto), bk = !!(e.photo2 || e.thumb2 || e.hasPhoto2);
+      /* 앞장이 있고 뒷장만 없으면 뒷장부터, 둘 다 있으면 처음부터 다시 */
+      openCamera(k, (f && !bk && need === 2) ? 2 : 1);
+    }
+    async function doSend() {
+      const k = activeStation, e = entry(k);
+      if (!(e.photo || e.photo2)) { toast("먼저 사진을 찍어 주세요"); return; }
+      ui.sending = true; paintPip();
+      try {
+        const gb = $("#gradeBtn" + k);
+        if (!e.result && gb && !gb.disabled) {
+          gb.click();
+          await new Promise(r => { const t0 = Date.now(); const w = () => (!grading || Date.now() - t0 > 120000) ? r() : CAMPIP.win.setTimeout(w, 400); CAMPIP.win.setTimeout(w, 600); });
+        }
+        if (!entry(k).result) { toast("채점이 끝나지 않았어요 · 시험장 화면을 확인해 주세요"); return; }
+        const cb = k === 2 ? $("#saveSpeed") : $("#confirm" + k);
+        if (shown(cb)) { cb.click(); }
+        else if (!entry(k).confirmed) toast("채점 완료 · 확정 버튼이 잠겨 있어요(원장 PIN) — ↗ 시험장에서 확정해 주세요");
+      } finally { ui.sending = false; paintPip(); }
+    }
+    async function openPip() {
+      if (camPipOn()) { CAMPIP.win.focus(); return; }
+      let w;
+      try { w = await documentPictureInPicture.requestWindow({ width: 300, height: 340 }); }
+      catch (e) { toast("작은 창을 열 수 없어요 · PC의 크롬·엣지 최신 버전에서 써 주세요"); return; }
+      CAMPIP.win = w; pdoc = w.document;
+      pdoc.title = "GNS 시험 조작";
+      [...document.querySelectorAll('style, link[rel="stylesheet"]')].forEach(n => pdoc.head.appendChild(n.cloneNode(true)));
+      const st = pdoc.createElement("style");
+      st.textContent = `html,body{margin:0;height:100%;background:#191308;overflow:hidden}
+        body{display:flex;flex-direction:column;gap:5px;padding:6px;box-sizing:border-box}
+        .ph{display:flex;align-items:center;gap:5px;color:#F6EAD8;min-height:24px}
+        .ph .t{font-size:12px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46%}
+        .ph .s{font-size:10px;font-weight:700;opacity:.7;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .ph button{font:inherit;font-size:10.5px;font-weight:800;border:0;border-radius:999px;padding:3px 8px;background:#F6EEE0;color:#3a2a18;cursor:pointer}
+        .pw{position:relative;flex:1;min-height:0}
+        .pw .cam-stage{position:absolute;inset:0;aspect-ratio:auto;border-radius:10px}
+        .pidle{position:absolute;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#F2E5D2;background:#241a0d;border-radius:10px}
+        .pidle[hidden]{display:none}
+        .pclock{font-size:30px;font-weight:900;letter-spacing:.02em;font-variant-numeric:tabular-nums;color:#cdbfa8}
+        .pclock.on{color:#7CF0B8}
+        .pidle small{font-size:10.5px;font-weight:700;opacity:.7}
+        .cam-top{margin:0}.cam-top span{font-size:10px;padding:2px 8px}
+        .pg{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+        .pg button{font:inherit;cursor:pointer;border:0;border-radius:11px;min-height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+          background:#3a2c1a;color:#F6EAD8;transition:background .2s,transform .1s}
+        .pg button:active{transform:scale(.97)}
+        .pg button:disabled{opacity:.38;cursor:default}
+        .pg button b{font-size:12.5px;font-weight:900}
+        .pg .go{background:#2F6FB0}.pg .end{background:#9A3B2C}
+        .pg .shot{background:#4a3920}.pg .shot.ok{background:#1E9A63}
+        .pg .send{background:#7A5A12}.pg .send.ok{background:#1E9A63}
+        .chips{display:flex;gap:4px}.chips i{font-style:normal;font-size:9.5px;font-weight:900;border-radius:999px;padding:1px 6px;background:#6b5638;color:#e9dcc6}
+        .chips i.ok{background:#3FD694;color:#0d3b26}
+        .ptoast{position:absolute;left:6px;right:6px;bottom:6px;z-index:10;background:rgba(30,122,86,.95);color:#fff;font-size:11px;font-weight:800;border-radius:9px;padding:6px 8px;line-height:1.45;display:none}
+        .ptoast.on{display:block}`;
+      pdoc.head.appendChild(st);
+      const B = pdoc.body; B.innerHTML = `
+        <div class="ph"><span class="t"></span><span class="s"></span><button type="button" data-a="home" title="시험장 창 열기">↗</button><button type="button" data-a="x" title="닫기">✕</button></div>
+        <div class="pw"><div class="pidle"><div class="pclock">⏱ 00:00</div><small>시작 → 끝 → 사진 → 채점·전송</small></div><div class="ptoast"></div></div>
+        <div class="pg">
+          <button type="button" class="go" data-a="start"><b>▶ 시험 시작</b></button>
+          <button type="button" class="end" data-a="stop"><b>⏹ 시험 끝</b></button>
+          <button type="button" class="shot" data-a="shot"><b>📸 <span class="sl">사진 찍기</span></b><span class="chips"><i class="cf">앞장</i><i class="cb">뒷장</i></span></button>
+          <button type="button" class="send" data-a="send"><b>채점·전송</b></button>
+        </div>`;
+      const q = x => B.querySelector(x);
+      ui = { title: q(".t"), sub: q(".s"), idle: q(".pidle"), clock: q(".pclock"), toast: q(".ptoast"),
+        start: q('[data-a="start"]'), stop: q('[data-a="stop"]'), shot: q('[data-a="shot"]'), shotLbl: q(".sl"),
+        f: q(".cf"), b: q(".cb"), send: q('[data-a="send"]'), sending: false };
+      homes = [];
+      const stage = $("#camStage"), top = $("#camTop");
+      if (stage) { park(stage); q(".pw").prepend(stage); }
+      if (top) { park(top); B.insertBefore(top, q(".pg")); }
+      B.addEventListener("click", ev => {
+        const a = ev.target.closest("[data-a]"); if (!a) return;
+        ({ home: () => { try { window.focus(); } catch (e) {} }, x: () => w.close(),
+           start: doStart, stop: doStop, shot: doShot, send: doSend })[a.dataset.a]();
+      });
+      let tt = 0;
+      window.__gnsPipToast = msg => { if (!ui.toast) return; ui.toast.textContent = msg; ui.toast.classList.add("on"); w.clearTimeout(tt); tt = w.setTimeout(() => ui.toast && ui.toast.classList.remove("on"), 3200); };
+      mo = new MutationObserver(paintPip);
+      [camTitle, camSub].filter(Boolean).forEach(n => mo.observe(n, { childList: true, characterData: true, subtree: true }));
+      if (camSheet) mo.observe(camSheet, { attributes: true, attributeFilter: ["class"] });
+      poll = w.setInterval(paintPip, 500);
+      paintPip();
+      try { camVideo && camVideo.play && camVideo.play().catch(() => {}); } catch (e) {}
+      const relayout = () => { try { layoutGuide(); } catch (e) {} };
+      w.addEventListener("resize", relayout); w.setTimeout(relayout, 60);
+      if (AS.timer) { camClear(AS.timer); AS.timer = 0; schedule(120); }
+      if (camNativeTimer) { camClear(camNativeTimer); camNativeTimer = 0; nativeSchedule(120); }
+      if (camBridgeTimer) { camClear(camBridgeTimer); camBridgeTimer = 0; bridgeSchedule(120); }
+      w.addEventListener("pagehide", bringBack, { once: true });
+      if (btn) btn.textContent = "🗗 작은 창 앞으로";
+      toast("작은 조작창을 열었어요 · 왼쪽 위로 끌어 두면 크롬이 위치를 기억해요");
+    }
+    if (btn) btn.addEventListener("click", openPip);
+    if (topBtn) topBtn.addEventListener("click", openPip);
+  })();
   if (camSrcRemote) camSrcRemote.addEventListener("click", () => {
     if (camRemote) { toast("이미 원격 카메라를 받고 있어요"); return; }
     startRemote({ seat: rcamSeatNow() });
