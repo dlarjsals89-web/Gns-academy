@@ -1909,7 +1909,7 @@ create policy gns_state_rw on public.gns_state
           <input type="file" id="verUpFiles" accept=".json,application/json" multiple>
         </div>
         <div class="set-row">
-          <input type="password" id="verUpCode" placeholder="원장님 코드 (Supabase 비밀값 GNS_STAFF_CODE)" autocomplete="off" spellcheck="false">
+          <input type="password" id="verUpCode" placeholder="원장님 코드 (GNS_STAFF_CODE · 인쇄실에 넣어 둔 코드가 있으면 비워도 됨)" autocomplete="off" spellcheck="false">
           <button class="btn btn-wood" type="button" id="verUpGo">📤 서버에 올리기</button>
         </div>
         <div class="link-banner" id="verUpLog">파일을 고르면 단원·회차 수를 먼저 보여 줍니다. (서버 채점 설정 — Supabase URL·anon key — 이 먼저 저장돼 있어야 합니다)</div>
@@ -9112,8 +9112,10 @@ create policy gns_state_rw on public.gns_state
   (function verUpload() {
     const fileIn = $("#verUpFiles"), codeIn = $("#verUpCode"), go = $("#verUpGo"), log = $("#verUpLog"), state = $("#verUpState");
     if (!fileIn || !go || !log) return;
-    let parsed = null;
+    let parsed = null, reading = null;
     const say = html => { log.innerHTML = html; };
+    /* 알림은 잠깐 떴다 사라지므로, 막힌 이유를 버튼 바로 아래 상자에도 남긴다 */
+    const stop = msg => { say('<span style="color:#A33226;font-weight:800">⚠ ' + esc(msg) + "</span>"); toast(msg); if (state) state.textContent = "확인 필요"; };
     const okItem = x => x && typeof x.code === "string" && Array.isArray(x.pages);
     async function readAll(files) {
       const keys = [], sheets = [], bad = [], units = {};
@@ -9128,12 +9130,17 @@ create policy gns_state_rw on public.gns_state
       }
       return { keys, sheets, bad, units: Object.keys(units) };
     }
+    async function readPicked() {
+      const files = Array.from(fileIn.files || []);
+      if (!files.length) return null;
+      say("⏳ 파일 " + files.length + "개 읽는 중…");
+      return await readAll(files);
+    }
     fileIn.addEventListener("change", async () => {
       parsed = null;
-      const files = Array.from(fileIn.files || []);
-      if (!files.length) { say("파일을 고르면 단원·회차 수를 먼저 보여 줍니다."); return; }
-      say("⏳ 파일 " + files.length + "개 읽는 중…");
-      parsed = await readAll(files);
+      if (!(fileIn.files || []).length) { say("파일을 고르면 단원·회차 수를 먼저 보여 줍니다."); return; }
+      reading = readPicked();
+      parsed = await reading;
       const p = parsed;
       say("📦 <b>" + p.units.length + "단원</b> · 정답표 <b>" + p.keys.length + "</b>회차 · 인쇄용 <b>" + p.sheets.length + "</b>회차" +
         (p.bad.length ? ' · <span style="color:#A33226">읽지 못한 파일 ' + p.bad.length + "개: " + esc(p.bad.slice(0, 3).join(", ")) + (p.bad.length > 3 ? " …" : "") + "</span>" : "") +
@@ -9150,11 +9157,30 @@ create policy gns_state_rw on public.gns_state
       return saved;
     }
     go.addEventListener("click", () => {
-      needAdmin("회차 시험지를 서버에 올리려면 원장님 PIN이 필요합니다.", async () => {
-        if (!cloudConfigured()) { toast("먼저 위 ☁️ 클라우드 설정에 Supabase URL과 anon key를 저장해 주세요"); return; }
-        if (!parsed || !(parsed.keys.length + parsed.sheets.length)) { toast("올릴 JSON 파일을 먼저 골라 주세요"); return; }
-        const staff = String((codeIn && codeIn.value) || "").trim();
-        if (!staff) { toast("원장님 코드(GNS_STAFF_CODE)를 넣어 주세요"); if (codeIn) codeIn.focus(); return; }
+      say("🔐 원장님 PIN 확인 중…");
+      const ok = needAdmin("회차 시험지를 서버에 올리려면 원장님 PIN이 필요합니다.", async () => {
+       try {
+        say("⏳ 올릴 준비 중…");
+        if (!cloudConfigured()) { stop("먼저 위 ☁️ 클라우드 DB 동기화 칸에 Supabase URL과 anon key를 저장해 주세요"); return; }
+        if (reading) parsed = await reading;
+        if (!parsed && (fileIn.files || []).length) parsed = await (reading = readPicked());
+        if (!parsed || !(parsed.keys.length + parsed.sheets.length)) {
+          stop(parsed ? "고른 파일에서 시험지를 찾지 못했습니다 — '… 정답표.json' · '… 인쇄용.json' 파일을 골라 주세요" : "먼저 [파일 선택]으로 서버 올리기용 폴더의 JSON 파일을 골라 주세요");
+          return;
+        }
+        /* 비워 두면 이 기기의 인쇄실(print.html · print-room.html)에 저장된 원장님 코드를 쓴다 */
+        let staff = String((codeIn && codeIn.value) || "").trim();
+        if (!staff) { try { staff = String(localStorage.getItem("gns-print-staff-v1") || "").trim(); } catch (e) { } }
+        if (!staff) { stop("원장님 코드(GNS_STAFF_CODE)를 넣어 주세요 — 프린트실 태블릿에 넣은 코드와 같습니다"); if (codeIn) codeIn.focus(); return; }
+        await doUpload(staff);
+       } catch (err) {
+        stop("올리기 실패 — " + String((err && err.message) || err).slice(0, 160));
+        go.disabled = false;
+       }
+      });
+      if (ok === false && LOCK && !isAdmin()) say("🔐 원장님 PIN을 넣으면 바로 올립니다. (PIN 창이 안 보이면 화면을 새로고침해 주세요)");
+    });
+    async function doUpload(staff) {
         go.disabled = true;
         if (state) state.textContent = "올리는 중";
         try {
@@ -9172,8 +9198,7 @@ create policy gns_state_rw on public.gns_state
           go.disabled = false;
           if (codeIn) codeIn.value = "";
         }
-      });
-    });
+    }
   })();
 
   /* =========================================================
