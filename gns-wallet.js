@@ -3773,7 +3773,7 @@ var AV_SPR = {"v":"v8-sd","scale":0.55,"fixed":{"cx":515,"feet":1414,"hh":1338},
     mount: mountPcBlock
   };
   window.GNS_HASH = fnv1a;
-  window.__GNS_BUILD__ = '2026.12.08-desk1';
+  window.__GNS_BUILD__ = '2026.12.08-desk2';
 
   /* 시작 */
   try { ensure(); } catch (e) { }
