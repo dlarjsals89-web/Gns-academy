@@ -6857,8 +6857,13 @@ create policy gns_state_rw on public.gns_state
       return;
     }
     el.className = "key-badge";
-    el.textContent = "📗 공식 정답표 연동됨 · 초4~중3 " + ((KEYS.doc.meta && KEYS.doc.meta.unitCount) || 64) + "단원";
-    el.title = "시험지 오른쪽 위 단원 코드와 앞/뒷면을 인식해 공식 정답표·서술형 채점기준과 1:1 대조합니다";
+    const base = (KEYS.doc.meta && KEYS.doc.meta.unitCount) || 64;
+    /* 태블릿으로 뽑는 회차(1~20회) 시험지 정답표는 서버(gns_exam_keys)에 있다 — 초4~고등 전 단원 */
+    const srv = serverReady();
+    el.textContent = "📗 정답표 연동됨 · " + (srv ? "회차 시험지 초4~고등 (서버) + 기본 " + base + "단원" : "초4~중3 " + base + "단원");
+    el.title = "시험지 오른쪽 위 단원 코드와 앞/뒷면을 인식해 공식 정답표·서술형 채점기준과 1:1 대조합니다" +
+      (srv ? "\n· 태블릿에서 뽑은 회차 시험지(꼬리말 예: m2-case-01-v05)는 서버의 그 회차 정답표로 채점합니다 (초4~고등)" +
+        "\n· 기본 " + base + "단원(초4~중3)은 예전 시험지용 정답표입니다" : "\n· 서버 채점을 켜면 회차 시험지(초4~고등) 정답표도 씁니다");
   }
 
   /* =========================================================
