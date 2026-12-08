@@ -421,12 +421,23 @@
     if (ensureStudents(R.year >= 0 ? R.year : 0) > 0) { R.running = true; save(); location.reload(); return; }
     h.setAutoUnitOff();
     try { if (window.GNS_LOCK) { window.GNS_LOCK.require = function (o, fn) { try { fn && fn(); } catch (e) { } return true; }; } } catch (e) { }
+    quietPc();
     R.running = true; if (!R.startedAt) R.startedAt = Date.now(); save(); render();
     loop();
   }
   window.GNS_SIM_RUN = { start: start, state: () => R, stop: () => { R.running = false; save(); },
     setHS: o => { window.__SIM_HS = o; lsSet("gns-sim-hs-v1", o); return Object.keys(o || {}).length; }, people: PEOPLE, years: YEARS };
+  /* 확정할 때마다 뜨는 PC 백업·사진 내려받기(저장 창)를 시뮬레이션에서는 끈다 */
+  function quietPc() {
+    const pc = window.GNS_PC;
+    if (!pc || pc.__simQuiet) return;
+    const no = () => Promise.resolve({ ok: false, sim: true });
+    pc.backup = no; pc.download = no; pc.write = no; pc.savePhoto = no;
+    pc.status = () => Promise.resolve({ connected: false });
+    pc.__simQuiet = true;
+  }
   function boot() {
+    quietPc();
     if (!R || !Array.isArray(R.jobs)) { R = fresh(); save(); }
     mount();
     if (R.running) {
