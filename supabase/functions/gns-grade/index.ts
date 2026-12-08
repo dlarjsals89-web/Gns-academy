@@ -99,6 +99,8 @@ function hwText(hw: { sheet: string; notes: Json[] } | null): string {
 async function callGemini(key: string, model: string, parts: unknown[], schema: unknown, timeoutMs: number) {
   const generationConfig: Json = { temperature: 0.05, topP: 0.9, maxOutputTokens: 16384, responseMimeType: "application/json" };
   if (schema && typeof schema === "object") generationConfig.responseSchema = schema;
+  /* 채점은 깊게 생각할 필요가 적다 — 생각 시간을 줄여 85초 시간 초과(502)를 막는다. 모델이 이 설정을 모르면 빼고 다시 보낸다 */
+  if (/^gemini-3/.test(model)) generationConfig.thinkingConfig = { thinkingLevel: "low" };
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), timeoutMs);
   try {
@@ -109,6 +111,11 @@ async function callGemini(key: string, model: string, parts: unknown[], schema: 
         body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig }),
         signal: ctl.signal,
       });
+      if (r.status === 400 && generationConfig.thinkingConfig) {
+        const tx = await r.text().catch(() => "");
+        if (/thinking/i.test(tx)) { delete generationConfig.thinkingConfig; attempt--; continue; }
+        throw new Error(`Gemini 400 ${tx.slice(0, 160)}`);
+      }
       if ((r.status === 429 || r.status === 503) && attempt < 2) {
         await new Promise((res) => setTimeout(res, 1500 * Math.pow(2, attempt)));
         continue;
@@ -302,6 +309,9 @@ Deno.serve(async (req: Request) => {
     const answers = (Array.isArray(body.answers) ? body.answers : []).slice(0, 80).map((a: Json) => ({
       label: String(a.label ?? a.no ?? "").slice(0, 12), no: Number(a.no) || 0, student_answer: String(a.student_answer ?? "").slice(0, 60),
       correct_answer: String(a.correct_answer ?? "").slice(0, 60), ok: !!a.ok,
+      /* 답 칸 위치(사진 기준 0~1000) — 성적표에서 사진 위에 O·✓ 를 그린다 */
+      img: Number(a.img) === 2 ? 2 : 1,
+      box: Array.isArray(a.box) && a.box.length === 4 && a.box.every((v: unknown) => typeof v === "number" && v >= 0 && v <= 1000) ? (a.box as number[]).map((v) => Math.round(v)) : null,
     }));
     const r = await db("gns_exam_archive", {
       method: "POST", headers: { Prefer: "return=representation" },
@@ -452,7 +462,16 @@ Deno.serve(async (req: Request) => {
     return parts;
   };
 
-  const primaryP = callGemini(gkey, model, build(prompt), body.schema, 85_000);
+  /* 주 채점: 65초 안에 못 받으면(시간 초과·과부하) 가벼운 모델로 한 번 더 — 둘 합쳐 서버 제한 시간 안에 끝낸다 */
+  const t0 = Date.now();
+  let usedModel = model;
+  const primaryP = callGemini(gkey, model, build(prompt), body.schema, 65_000).then((r) => r ?? Promise.reject(new Error("AI 응답을 읽지 못했습니다"))).catch(async (e) => {
+    const alt = model === "gemini-3.5-flash" ? "gemini-3.5-flash-lite" : "gemini-3.5-flash";
+    const left = 108_000 - (Date.now() - t0);
+    if (left < 20_000) throw e;
+    usedModel = alt;
+    return await callGemini(gkey, alt, build(prompt), body.schema, Math.min(45_000, left));
+  });
 
   let secondP: Promise<Json | null> = Promise.resolve(null);
   let secondModel = "";
@@ -467,10 +486,10 @@ Deno.serve(async (req: Request) => {
       const refNote = refImgs.length ? `\n\n${hwInfo}\n${refText(refs)}\n${refs.map(refAnswers).join("\n")}\n(앞의 ${refImgs.length}장은 이 학생의 글씨 견본이고, 마지막 ${imgs.length}장이 이번에 판독할 시험지다.)` : (hwInfo ? "\n\n" + hwInfo : "");
       const text = readPrompt + refNote +
         '\n\nJSON 객체 하나로만 답한다: {"items":[{"no":1,"page":1,"part":"A","student_answer":"...","confidence":0.9}]}';
-      secondP = callOpenAI(okey, omodel, text, allImgs, 85_000).catch(() => null);
+      secondP = callOpenAI(okey, omodel, text, allImgs, 65_000).catch(() => null);
     } else {
       secondModel = model === "gemini-3.5-flash" ? "gemini-3.5-flash-lite" : "gemini-3.5-flash";
-      secondP = callGemini(gkey, secondModel, build(readPrompt), READ_SCHEMA, 85_000).catch(() => null);
+      secondP = callGemini(gkey, secondModel, build(readPrompt), READ_SCHEMA, 65_000).catch(() => null);
     }
   }
 
@@ -478,7 +497,7 @@ Deno.serve(async (req: Request) => {
     const [primary, second] = await Promise.all([primaryP, secondP]);
     if (!primary) return out({ error: "AI 응답을 읽지 못했습니다" }, 502, cors);
     return out({
-      primary, model, plan: vkey ? skeleton(vkey) : undefined,
+      primary, model: usedModel, plan: vkey ? skeleton(vkey) : undefined,
       second: second && Array.isArray((second as Json).items) ? second : null,
       second_model: second ? secondModel : "",
       hw_used: !!hw?.sheet, hw_notes: hw ? hw.notes.length : 0, refs_used: refs.length,
