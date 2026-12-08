@@ -1066,6 +1066,14 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
 
 /* 상단 5탭 바로가기 + 지금 학생 코인 */
 .quicknav{display:flex;align-items:center;gap:5px;padding:0 13px 9px;flex-wrap:wrap}
+/* 원장님 요청으로 뺀 것 — 카메라 송출 버튼 · 코인 상점 바로가기 · 코인 표시 */
+.gns-off{display:none!important}
+/* ▲ 선택 화면 접기 — 학생·단원·스캔 줄과 바로가기·게이지를 접어 시험지를 넓게 본다 */
+.top-fold{font:inherit;font-size:12px;font-weight:800;margin-left:8px;padding:3px 10px;border-radius:999px;border:1px solid var(--line,#E5D9C6);background:#fff;color:var(--mint-dark,#1F7A68);cursor:pointer;vertical-align:middle}
+.top-fold:hover{background:var(--mint-soft,#E6F5F0)}
+.topbar.folded .student-box,.topbar.folded .quicknav,.topbar.folded .deskfeed,.topbar.folded .gauge-strip,.topbar.folded .brand .sub,.topbar.folded .brand .logo{display:none!important}
+.topbar.folded .topbar-inner{padding-top:4px;padding-bottom:4px}
+.topbar.folded .brand h1{font-size:15px}
 .quicknav .qn{display:inline-flex;align-items:center;gap:4px;min-height:30px;padding:3px 10px;border-radius:999px;
   font-size:11.5px;font-weight:800;letter-spacing:-.01em;text-decoration:none;white-space:nowrap;
   background:var(--paper);border:1px solid var(--line-2);color:var(--ink-2);transition:.15s}
@@ -1214,7 +1222,7 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
     <div class="brand">
       <div class="logo" aria-hidden="true">GNS</div>
       <div class="brand-text">
-        <h1>자습실 3자리 시험 존 <span class="chip">v2</span></h1>
+        <h1>자습실 3자리 시험 존 <span class="chip">v2</span> <button type="button" class="top-fold" id="topFold" aria-expanded="true" title="학생·단원·스캔 선택 줄을 접어 시험지를 넓게 봅니다">▲ 선택 화면 접기</button></h1>
         <p class="sub">GNS 영어수학 · 대구 봉무동 · <b id="brandUnit">중2 일차함수와 그래프</b></p>
       </div>
     </div>
@@ -1255,7 +1263,7 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
       <button type="button" class="gear-btn" id="settingsBtn" title="원장님 설정 — Gemini API 키 · 학생 · 하늘 도시 연동">
         <span class="gear-dot" id="gearDot"></span>⚙ 원장님 설정
       </button>
-      <button type="button" class="fs-btn" id="rcamOpen" title="이 기기의 USB 웹캠을 태블릿 시험 존으로 보냅니다 (원장님 PIN)" aria-label="카메라 송출기">
+      <button type="button" class="fs-btn gns-off" id="rcamOpen" hidden title="이 기기의 USB 웹캠을 태블릿 시험 존으로 보냅니다 (원장님 PIN)" aria-label="카메라 송출기">
         <span class="fs-ico" aria-hidden="true">📡</span><span class="fs-txt">카메라 송출</span>
       </button>
       <button type="button" class="fs-btn" id="fsBtn" aria-pressed="false" title="전체화면 — 이 화면을 꽉 채워 봅니다" aria-label="전체화면">
@@ -1268,14 +1276,14 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
   <nav class="quicknav" aria-label="GNS 바로가기">
     <a class="qn" href="world.html" title="학생 진도표 — 단원 통과와 코인"><i aria-hidden="true">🗺️</i>진도표</a>
     <a class="qn" href="math-3d.html" title="수학 3D 여정 맵 — 하늘 도시"><i aria-hidden="true">🏙️</i>3D 맵</a>
-    <a class="qn" href="coin-shop.html" title="GNS 코인 상점 — 모은 코인으로 간식·선물 교환"><i aria-hidden="true">🎁</i>코인 상점</a>
+    <a class="qn gns-off" hidden href="coin-shop.html" title="GNS 코인 상점 — 모은 코인으로 간식·선물 교환"><i aria-hidden="true">🎁</i>코인 상점</a>
     <button class="qn" type="button" id="pipOpenTop" hidden title="옆 컴퓨터를 쓰면서도 항상 위에 떠 있는 작은 조작창 (PC 크롬·엣지)" style="font:inherit;cursor:pointer;border:0;background:none"><i aria-hidden="true">🗗</i>작은 조작창</button>
     <button class="qn desk-btn" type="button" id="deskToday" hidden title="오늘 확정된 성적과 확인을 기다리는 시험지를 한 번에 봅니다">📋 오늘 결과 <b id="deskTodayN">0</b></button>
     <button class="qn desk-btn" type="button" id="deskReport" hidden title="시험존을 닫지 않고 성적표·성적 관리를 엽니다">📊 성적표</button>
     <button class="qn desk-btn" type="button" id="deskPrint" hidden title="시험존을 닫지 않고 시험지 인쇄 화면을 엽니다">🖨️ 시험지 인쇄</button>
     <button class="qn desk-btn" type="button" id="deskLock" hidden title="원장 모드를 잠급니다 (모든 탭)">🔒 잠그기</button>
     <button class="qn desk-btn" type="button" id="deskUnlock" title="원장님 PIN으로 원장 모드를 엽니다">🔐 원장님</button>
-    <span class="qcoin" id="navCoinChip" title="지금 학생의 공부 코인 — 진도표·코인 상점과 같은 지갑">🪙 <b id="navCoin">0</b></span>
+    <span class="qcoin gns-off" hidden id="navCoinChip" title="지금 학생의 공부 코인 — 진도표·코인 상점과 같은 지갑">🪙 <b id="navCoin">0</b></span>
   </nav>
 
   <!-- 🖥 원장님 책상 — 오늘 들어온 성적이 여기에 바로 뜬다 (원장 모드에서만 보임) -->
@@ -9153,6 +9161,24 @@ create policy gns_state_rw on public.gns_state
   (function deskBind() {
     const on = (q, fn) => { const b = $(q); if (b) b.addEventListener("click", fn); };
     on("#deskToday", deskBoardOpen);
+    /* ▲ 선택 화면 접기 — 이 기기에 기억해 두고 다음에 열어도 그대로 */
+    (function topFold() {
+      const KEY = "gns-exam-topfold-v1", hdr = document.querySelector("header.topbar"), b = $("#topFold");
+      if (!hdr || !b) return;
+      const paint = on => {
+        hdr.classList.toggle("folded", on);
+        b.textContent = on ? "▼ 선택 화면 펼치기" : "▲ 선택 화면 접기";
+        b.setAttribute("aria-expanded", on ? "false" : "true");
+      };
+      let folded = false;
+      try { folded = localStorage.getItem(KEY) === "1"; } catch (e) {}
+      paint(folded);
+      b.addEventListener("click", ev => {
+        ev.preventDefault(); ev.stopPropagation();
+        folded = !folded; paint(folded);
+        try { localStorage.setItem(KEY, folded ? "1" : "0"); } catch (e) {}
+      });
+    })();
     on("#deskReport", () => deskDrawerOpen("report"));
     on("#deskPrint", () => deskDrawerOpen("print"));
     on("#deskBoardReport", () => deskDrawerOpen("report"));
