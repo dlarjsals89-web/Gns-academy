@@ -711,6 +711,24 @@ footer .reset{
 }
 /* 🖨️ 복합기 스캔 폴더 연결 — 상단 바 소형 버튼 + 감시 상태 배지 */
 .scan-btn.on{background:var(--mint-soft);border-color:var(--mint);color:var(--mint-dark)}
+/* ▶ 스캔 폴더 바로 시작 — 아침에 출근해 한 번만 누르면 되는 큰 초록 버튼 (권한이 남아 있으면 아예 안 보인다) */
+.scan-boot[hidden]{display:none!important}
+.scan-boot{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:4px 14px;
+  border-radius:999px;cursor:pointer;flex:0 0 auto;font:inherit;font-size:13px;font-weight:900;letter-spacing:-.01em;
+  white-space:nowrap;color:#fff;border:1px solid #1B6A46;
+  background:linear-gradient(180deg,#2FA46E,#1E7B52);
+  box-shadow:0 2px 10px rgba(24,110,72,.28);
+  animation:scanBootPulse 1.8s ease-in-out infinite;
+}
+.scan-boot:hover{background:linear-gradient(180deg,#34B478,#22885B)}
+.scan-boot:active{transform:translateY(1px)}
+@keyframes scanBootPulse{
+  0%,100%{box-shadow:0 2px 10px rgba(24,110,72,.28),0 0 0 0 rgba(47,164,110,.55)}
+  50%{box-shadow:0 2px 10px rgba(24,110,72,.28),0 0 0 9px rgba(47,164,110,0)}
+}
+@media (prefers-reduced-motion:reduce){ .scan-boot{animation:none} }
+@media (max-width:1180px){ .scan-boot{padding:4px 11px} }
 .scan-live{
   display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:34px;padding:4px 9px;
   border-radius:999px;background:#EEF8F1;border:1px solid var(--mint);color:var(--mint-dark);
@@ -1216,6 +1234,7 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
       <button type="button" class="fs-btn scan-btn" id="scanBtn" title="복합기에서 PC 공유 폴더로 스캔한 시험지(PDF·JPG)를 자동으로 받아 채점합니다 (PC 크롬·엣지)">
         <span class="fs-ico" aria-hidden="true">🖨️</span><span class="fs-txt">스캔 폴더 연결</span>
       </button>
+      <button type="button" class="scan-boot" id="scanBootBtn" hidden title="지난번에 쓰던 스캔 폴더에 한 번에 다시 연결하고 자동 채점을 시작합니다">▶ 스캔 폴더 바로 시작</button>
       <span class="scan-live" id="scanLive" hidden>
         <b id="scanLiveName">🖨️ 스캔 감시중</b>
         <label>대상
@@ -2631,6 +2650,8 @@ create policy gns_state_rw on public.gns_state
       delete c._autoUnitSwitched;  /* 단원 자동 전환 표식도 화면 안에서만 */
       delete c._paperPick;         /* 1차 판별 캐시도 화면 안에서만 */
       delete c._autoHold;          /* 학생 이름·자리 확인 보류 표식도 화면 안에서만 */
+      delete c._scanReceived;      /* 스캔으로 접수된 시험지 표식도 화면 안에서만 */
+      delete c._partialOk;         /* 1쪽만 채점 표식도 화면 안에서만 */
       out[key] = c;
     });
     return out;
@@ -3290,7 +3311,16 @@ create policy gns_state_rw on public.gns_state
     autoSaveHeld: 0,          /* 자동 확정 보류 건수 (샘플·다른 단원·실패 등) */
     lastAutoSave: null,       /* 마지막 자동 저장 결과 — 화면·검증용 */
     grades: 0,
-    lastGradeAt: 0
+    lastGradeAt: 0,
+    partialGrades: 0,         /* 1쪽만으로 지금 채점 건수 */
+    waitK: 0,                 /* 2쪽을 기다리는 자리 */
+    lockSince: new Map(),     /* 복합기가 아직 쓰는 중이라 열지 못한 파일 */
+    locked: 0,
+    lockAlerted: false,
+    tries: new Map(),         /* 처리 실패 횟수 — 3번 실패하면 놓아준다 */
+    bootPerm: "",             /* 페이지를 열 때 확인한 폴더 권한(granted|prompt|denied) */
+    autoStarted: false,       /* 클릭 없이 자동으로 감시를 시작했는지 */
+    routed: null              /* 마지막으로 자리를 옮겨 받은 기록 (검증·안내용) */
   };
   function scanTouch(k) { SCAN.lastK = Number(k) || SCAN.lastK; }
   function scanLSget(key, dflt) { try { const v = localStorage.getItem(key); return v == null ? dflt : v; } catch (e) { return dflt; } }
@@ -3305,6 +3335,134 @@ create policy gns_state_rw on public.gns_state
     try { const sh = stageSheet(entry(k)); return sh && sh.pages && sh.pages.length === 1 ? 1 : 2; } catch (e) { return 2; }
   }
   async function runAI(k) { return gradeStation(k); }
+
+  /* ═══════════════════════════════════════════════════════════════
+     🖨️ 스캔 → 자동 채점 파이프라인 (scanPoll → scanTake → runAI → autoSaveRun)
+     · 자동 채점은 ‘원장님이 명시적으로 끈 적이 없으면’ 언제나 ON
+     · 확정(저장 완료)된 자리는 비우고 새 스캔을 바로 받는다
+     · 아직 처리 안 된 스캔이 있는 자리는 덮어쓰지 않고 빈 자리로 우회
+     ═══════════════════════════════════════════════════════════════ */
+  function scanAutoExplicitOff() { return scanLSget("gns-scan-auto", "1") === "0"; }
+  /* 스캔 폴더를 연결·재연결할 때마다 — 명시적으로 끈 적이 없으면 자동 채점을 켠다 */
+  function scanEnsureAutoOn() {
+    if (scanAutoExplicitOff()) { SCAN.auto = false; return false; }
+    SCAN.auto = true;
+    scanLSset("gns-scan-auto", "1");
+    return true;
+  }
+  /* 자동 채점·감시 오류를 원장님이 읽을 수 있는 말로 바꾼다 */
+  function scanErrText(err) {
+    const s = String((err && err.message) || err || "").trim();
+    if (!s) return "원인을 알 수 없는 오류";
+    if (/NO_KEY/i.test(s)) return "Gemini API 키가 없습니다 — 원장님 설정에서 키를 넣거나 ‘서버로 채점’을 켜 주세요";
+    if (/quota|RESOURCE_EXHAUSTED|429/i.test(s)) return "AI 요청 한도에 걸렸습니다 — 1~2분 뒤 다시 스캔해 주세요";
+    if (/Failed to fetch|NetworkError|network|offline|ERR_/i.test(s)) return "인터넷·AI 서버에 연결하지 못했습니다 — 연결을 확인한 뒤 다시 스캔해 주세요";
+    if (/abort|timeout|시간 초과/i.test(s)) return "AI 응답이 너무 늦습니다 — 다시 스캔하거나 잠시 뒤 시도해 주세요";
+    if (/PDF|pdf/i.test(s)) return "PDF를 그림으로 바꾸지 못했습니다 — 파일이 손상됐거나 인터넷(pdf.js) 문제입니다";
+    if (/HHEIC|HEIC/i.test(s)) return "아이폰 HEIC 사진은 읽지 못합니다 — JPG로 바꿔 주세요";
+    if (/403|API key|API_KEY|permission/i.test(s)) return "AI 키가 거부됐습니다 — 원장님 설정에서 키를 다시 확인해 주세요";
+    return s.slice(0, 110);
+  }
+
+  const SCAN_STALE_MS = 8 * 60 * 1000;   /* 1쪽만 들어온 채 이만큼 지나면 앞 시험지로 보고 새 스캔을 받는다 */
+  const DONE_KEEP = 12;                  /* 확정된 자리를 비울 때 #done 으로 옮겨 두는 시험지 사진 묶음 수 */
+  function scanStaleShot(ms) { return !!ms && (Date.now() - ms) > SCAN_STALE_MS; }
+  /* 자리 하나의 상태 — 비었나 / 확정됐나 / 아직 처리 안 된 스캔이 있나 */
+  function scanSlotState(k) {
+    const e = entry(k);
+    const has1 = !!(e.photo || e.hasPhoto), has2 = !!(e.photo2 || e.hasPhoto2);
+    return {
+      k: k, e: e, has1: has1, has2: has2,
+      confirmed: !!e.confirmed,
+      graded: !!(e.result || e.lastError),
+      shotAt: e.shotAt || 0,
+      free: !e.confirmed && !has1 && !has2 && !e.result
+    };
+  }
+  /* 확정 등으로 자리를 비울 때 — 시험지 사진은 #done 키로 옮겨 두고 지운다 (기록은 이미 저장됨) */
+  async function scanArchiveSlotPhotos(k) {
+    const key = storeKey(k);
+    const stamp = Date.now();
+    let moved = 0;
+    for (const slot of [1, 2]) {
+      let data = null;
+      try { const r = await photoLoad(key, slot); data = r && r.data; } catch (e) { data = null; }
+      if (!data) continue;
+      try { if (await photoSave(key + "#done" + stamp, slot, data)) moved++; } catch (e) {}
+    }
+    return moved;
+  }
+  /* #done 보관 사진이 너무 쌓이지 않게 오래된 것부터 정리 */
+  function scanPruneDone() {
+    try {
+      photoRun("readonly", os => os.getAllKeys()).then(keys => {
+        const groups = {};
+        (keys || []).map(String).forEach(x => {
+          const m = x.match(/#done(\d+)\|/);
+          if (!m) return;
+          (groups[m[1]] = groups[m[1]] || []).push(x);
+        });
+        const stamps = Object.keys(groups).sort((a, b) => Number(a) - Number(b));
+        const drop = stamps.slice(0, Math.max(0, stamps.length - DONE_KEEP));
+        if (!drop.length) return null;
+        const ids = [];
+        drop.forEach(s => groups[s].forEach(x => ids.push(x)));
+        return photoRun("readwrite", os => { ids.forEach(x => os.delete(x)); return { n: ids.length }; });
+      }).catch(() => {});
+    } catch (e) {}
+  }
+  /* 자리 비우기 — 기록·사진·표식을 모두 지운다 (사진은 보관 키로 옮긴 뒤) */
+  async function scanClearSlot(k) {
+    const e = entry(k);
+    const hadPhoto = !!(e.photo || e.hasPhoto || e.photo2 || e.hasPhoto2);
+    if (hadPhoto) {
+      try { await scanArchiveSlotPhotos(k); } catch (err) {}
+      scanPruneDone();
+    }
+    const key = storeKey(k);
+    e.photo = null; e.thumb = null; e.store = null; e.hasPhoto = false;
+    e.photo2 = null; e.thumb2 = null; e.store2 = null; e.hasPhoto2 = false;
+    e.result = null; e.confirmed = false; e.score = null; e.src = null; e.at = 0; e.shotAt = 0;
+    e.timeMs = null; e.ver = null; e.side = null; e.lastError = ""; e.partialOnly = false;
+    delete e._autoHold; delete e._autoSavePending; delete e._autoUnitSwitched;
+    delete e._paperPick; delete e._partialOk; delete e._scanReceived; delete e.coinGain;
+    try { photoDel(key, 1); photoDel(key, 2); } catch (err) {}
+    persistZone();
+    try { renderPhoto(k); renderResult(k); renderGauge(); renderKeyBar(k); } catch (err) {}
+    return { archived: hadPhoto };
+  }
+  /* 스캔을 담을 자리 고르기 — 부스 번호 순서대로(1→2→3, 고정 대상부터) 본다 */
+  async function scanResolveSlot(k0) {
+    const k = (k0 >= 1 && k0 <= 3) ? Number(k0) : scanTargetK();
+    const order = [];
+    for (let i = 0; i < 3; i++) {
+      const n = ((k - 1 + i) % 3) + 1;
+      if (!stationBlocked(n)) order.push(n);
+    }
+    if (!order.length) return { k: k, why: "blocked" };
+    const first = order[0], st = scanSlotState(first);
+    if (st.free) return { k: first, how: "free" };
+    /* 확정(이미 저장 완료) 자리는 비우고 같은 자리로 새 스캔을 받는다 */
+    if (st.confirmed) {
+      await scanClearSlot(first);
+      return { k: first, how: "cleared", cleared: true, archived: true };
+    }
+    const need = scanNeedPages(first);
+    /* 1쪽만 들어와 2쪽을 기다리던 자리 — 아직 8분 안이면 그 자리 2쪽으로 이어 넣는다 */
+    if (need === 2 && st.has1 && !st.has2 && !scanStaleShot(st.shotAt)) return { k: first, how: "back" };
+    /* 오래된 반쪽(1쪽만)은 앞 시험지로 보고 비운다 — 새 시험지가 그 자리로 들어간다 */
+    if (st.has1 && !st.has2 && scanStaleShot(st.shotAt)) {
+      await scanClearSlot(first);
+      return { k: first, how: "cleared-stale", cleared: true };
+    }
+    /* 아직 처리 안 된 스캔이 있는 자리는 덮어쓰지 않는다 — 빈 자리로 우회 */
+    for (let i = 1; i < order.length; i++) {
+      const c = order[i], s2 = scanSlotState(c);
+      if (s2.free) return { k: c, how: "next", from: first };
+      if (s2.confirmed) { await scanClearSlot(c); return { k: c, how: "next-cleared", from: first, cleared: true }; }
+    }
+    return { k: first, why: "all-busy" };
+  }
   function scanTargetLabel(k) {
     const kk = (k >= 1 && k <= 3) ? Number(k) : scanTargetK();
     let st = "";
@@ -3538,7 +3696,8 @@ create policy gns_state_rw on public.gns_state
       thumb: from.thumb || null, thumb2: from.thumb2 || null,
       hasPhoto: !!(from.photo || from.hasPhoto), hasPhoto2: !!(from.photo2 || from.hasPhoto2),
       shotAt: from.shotAt || 0, src: from.src || null,
-      pending: from._autoSavePending
+      pending: from._autoSavePending,
+      received: from._scanReceived, partial: from._partialOk
     };
     /* 메모리에 없고 IndexedDB 에만 있는 사진은 먼저 꺼내 온다 */
     if (!snap.photo && snap.hasPhoto) { try { const r = await photoLoad(fromKey, 1); if (r && r.data) snap.photo = r.data; } catch (e) {} }
@@ -3577,6 +3736,8 @@ create policy gns_state_rw on public.gns_state
       delete zone[fromKey];
     }
     to._autoSavePending = snap.pending;
+    if (snap.received) to._scanReceived = true; else delete to._scanReceived;
+    if (snap.partial) to._partialOk = true; else delete to._partialOk;
     to._autoUnitSwitched = true;
     to._paperPick = Object.assign({}, o.pick || {}, { shotAt: snap.shotAt });
     /* 이름 확인이 안 된 채 단원만 옮겨 가는 경우 — 보류 표식을 새 자리로 들고 간다 */
@@ -3775,10 +3936,10 @@ create policy gns_state_rw on public.gns_state
     if (src !== "ai") return { ok: false, why: "AI 채점 결과가 아님" };
     if (e.confirmed) return { ok: false, why: "이미 확정됨" };
     if (stationBlocked(k)) return { ok: false, why: "이 단원은 2단계 자리 없음" };
-    /* 2번 자리 타이머 가드 — 단, 🧭 단원 자동 인식으로 계산력 시험지가 된 스캔은
-       타이머를 돌릴 학생이 없으므로 막지 않는다 (스캔 접수 시각 기준 채점) */
-    if (k === 2 && !e.timeMs && !e._autoUnitSwitched) return { ok: false, why: "2번 자리 타이머 미실행" };
-    if (res.official && res.official.partial) return { ok: false, why: "1쪽만 채점(부분)" };
+    /* 2번 자리 타이머 가드 — 단, 스캔으로 접수한 시험지(2번 자리 타이머를 돌릴 학생이 없다)와
+       🧭 단원 자동 인식으로 계산력 시험지가 된 스캔은 막지 않는다 (스캔 접수 시각 기준 채점) */
+    if (k === 2 && !e.timeMs && !e._autoUnitSwitched && !e._scanReceived) return { ok: false, why: "2번 자리 타이머 미실행" };
+    if (res.official && res.official.partial) return { ok: false, why: e._partialOk ? "1쪽만으로 채점함 — 원장님 확인 필요" : "1쪽만 채점(부분)" };
     const score = Number(res.score);
     if (!isFinite(score)) return { ok: false, why: "점수 없음" };
     return { ok: true, score: Math.max(0, Math.min(100, Math.round(score))) };
@@ -3908,6 +4069,9 @@ create policy gns_state_rw on public.gns_state
     });
     const sw = $("#scanSaveWrap");
     if (sw) sw.classList.toggle("on", !!SCAN.autoSave);
+    /* 감시 중에는 ‘▶ 바로 시작’ 버튼을 숨긴다 */
+    const bb = $("#scanBootBtn");
+    if (bb && SCAN.watching) bb.hidden = true;
     if (sw) sw.title = SCAN.autoSave
       ? "자동 저장 ON — 스캔 채점이 끝나면 원장님 확인 없이 진도·코인까지 바로 저장합니다 (샘플·다른 단원·실패는 보류) · 누르면 끔"
       : "스캔 채점이 끝나면 원장님 확인 버튼 없이 진도·코인까지 바로 저장합니다 (원장님 PIN 필요 · 샘플·다른 단원 시험지는 보류)";
@@ -3943,7 +4107,7 @@ create policy gns_state_rw on public.gns_state
     SCAN.timer = 0;
     if (!SCAN.watching || !SCAN.handle) return;
     try { await scanPoll(); } catch (e) {}
-    if (SCAN.watching) scanSchedule(2000);
+    if (SCAN.watching) scanSchedule(SCAN.fails > 0 ? Math.min(10000, 2000 * Math.pow(2, Math.min(3, SCAN.fails - 1))) : 2000);
   }
   /* 연결 시점의 파일은 건너뛴다 (기존 시험지가 갑자기 채점되지 않게).
      저장해 둔 seenFiles 가 있으면 그 뒤에 생긴 파일을 fresh 로 돌려준다 → 닫혀 있던 동안 온 스캔을 알린다 */
@@ -3959,92 +4123,192 @@ create policy gns_state_rw on public.gns_state
     });
     return { count: list.length, fresh: fresh, hadSaved: !!(have && have.size) };
   }
-  /* 2초마다: 새 파일만, 쓰는 중이면 한 번 더 기다렸다가 → scanTake */
+  /* 2초마다: 새 파일만, 쓰는 중이면 한 번 더 기다렸다가 → scanTake
+     · 복합기가 아직 쓰는 중(getFile 잠금)은 ‘폴더 오류’로 세지 않고 다음 차례에 다시 본다
+     · 폴더를 읽지 못한 것이 연속 SCAN_FAIL_LIMIT 번일 때만 감시를 멈춘다 (그 전에는 계속 재시도)
+     · 채점(scanTake)에서 난 오류는 감시를 끄지 않는다 — 원인만 고정 알림에 남긴다 */
+  const SCAN_FAIL_LIMIT = 8;
   async function scanPoll() {
     if (SCAN.busy || !SCAN.handle || !SCAN.watching) return { new: 0 };
     SCAN.busy = true;
+    try { return await scanPollOnce(); }
+    finally { SCAN.busy = false; }
+  }
+  async function scanPollOnce() {
+    const found = [];
+    let dirErr = null;
     try {
-      const found = [];
+      const now = Date.now();
       for await (const pair of SCAN.handle.entries()) {
         const name = pair[0], ent = pair[1];
         if (!ent || (ent.kind && ent.kind !== "file")) continue;
         if (!/\.(jpe?g|png|pdf)$/i.test(name) || /^[.~]/.test(name)) continue;
         let file = null;
-        try { file = await ent.getFile(); } catch (e) { continue; }
+        try { file = await ent.getFile(); }
+        catch (e) {
+          /* Canon C3926 SMB — 파일을 다 쓰기 전에는 열리지 않는다. 잠금은 폴더 오류가 아니다 */
+          const since = SCAN.lockSince.get(name) || now;
+          SCAN.lockSince.set(name, since);
+          SCAN.locked++;
+          if (now - since > 30000 && !SCAN.lockAlerted) {
+            SCAN.lockAlerted = true;
+            scanAlertShow("⚠️ 스캔 파일 '" + name + "'을(를) 30초째 열지 못했어요 — 복합기가 아직 쓰는 중이거나 파일이 잠겨 있습니다. 감시는 계속합니다");
+          }
+          continue;
+        }
+        SCAN.lockSince.delete(name);
         if (!file || !file.size) continue;                     /* 복합기가 아직 쓰는 중 */
         const key = name + "|" + (file.lastModified || 0) + "|" + file.size;
         if (SCAN.seen.has(key)) { SCAN.pending.delete(name); continue; }
         const prev = SCAN.pending.get(name);
         if (!prev || prev.size !== file.size || prev.key !== key) {
-          SCAN.pending.set(name, { size: file.size, key: key, at: Date.now() });
-          continue;                                            /* 다음 차례에 크기가 그대로면 처리 */
+          SCAN.pending.set(name, { size: file.size, key: key, at: now });
+          continue;                                            /* 다음 차례에 크기·수정시각이 그대로면 처리 */
         }
-        SCAN.seen.add(key);
         SCAN.pending.delete(name);
-        found.push(file);
+        found.push({ file: file, name: name, key: key });
       }
-      const now = Date.now();
-      SCAN.pending.forEach((v, n) => { if (now - v.at > 30000) SCAN.pending.delete(n); });
-      SCAN.fails = 0;
-      if (found.length) { await scanTake(found); scanSeenSave(); }
-      return { new: found.length };
-    } catch (err) {
+      SCAN.pending.forEach((v, n) => { if (now - v.at > 60000) SCAN.pending.delete(n); });
+    } catch (err) { dirErr = err; }
+
+    if (dirErr) {
       SCAN.fails++;
-      if (SCAN.fails >= 3) {
+      if (SCAN.fails >= SCAN_FAIL_LIMIT) {
         scanStop(true);
-        toast("🖨️ 스캔 폴더를 읽지 못했어요 — 폴더가 사라졌거나 접근이 끊겼어요. ‘스캔 폴더 재연결’을 눌러 주세요");
+        scanAlertShow("🚨 스캔 폴더를 " + SCAN_FAIL_LIMIT + "번 연속 읽지 못했어요 — 폴더가 사라졌거나 접근 권한이 끊겼습니다. ‘▶ 스캔 폴더 바로 시작’을 눌러 다시 연결해 주세요 · " + scanErrText(dirErr));
+        return { new: 0, error: String(dirErr && dirErr.message || dirErr) };
       }
-      return { new: 0, error: String(err && err.message || err) };
-    } finally { SCAN.busy = false; }
+      scanAlertShow("⚠️ 스캔 폴더를 읽지 못했어요 — 잠시 뒤 다시 시도합니다 (" + SCAN.fails + "/" + SCAN_FAIL_LIMIT + ") · " + scanErrText(dirErr));
+    } else {
+      SCAN.fails = 0;
+      SCAN.lockAlerted = false;
+    }
+
+    let took = 0;
+    if (found.length) {
+      try {
+        await scanTake(found.map(o => o.file));
+        found.forEach(o => SCAN.seen.add(o.key));
+        SCAN.tries.clear();
+        SCAN.lockAlerted = false;
+        scanSeenSave();
+        took = found.length;
+      } catch (err) {
+        /* 처리하지 못한 파일 — 다음 차례에 다시 시도하고, 3번 실패하면 놓아준다 */
+        found.forEach(o => {
+          const n = (SCAN.tries.get(o.name) || 0) + 1;
+          SCAN.tries.set(o.name, n);
+          if (n >= 3) SCAN.seen.add(o.key);
+        });
+        scanAlertShow("🚨 스캔을 받았지만 채점으로 넘기지 못했어요 — " + scanErrText(err) + " · 스캔 감시는 계속합니다");
+      }
+    }
+    return { new: took, error: dirErr ? String(dirErr && dirErr.message || dirErr) : null };
+  }
+  /* 스캔 → 채점 → (자동 저장). 실패는 조용히 삼키지 않고 고정 알림에 원인을 남긴다 */
+  async function scanGradeAndMaybeSave(k, wantSave) {
+    let threw = null;
+    try { await runAI(k); } catch (err) { threw = err; }
+    const e = entry(k);
+    if (threw || e.lastError) {
+      scanAlertShow("🚨 자동 채점 실패 — " + scanErrText(threw || e.lastError) + " · 스캔 감시는 계속합니다. 다시 스캔하거나 ‘AI 채점 실행’을 눌러 주세요");
+    } else if ((e.result || {}).src === "sample") {
+      scanAlertShow("⚠️ AI 키가 없어 샘플 채점으로만 표시했어요 — 원장님 설정에서 Gemini 키를 넣어 주세요 (샘플 점수는 자동 저장되지 않습니다)");
+    }
+    if (wantSave) {
+      try { autoSaveRun(k); }
+      catch (err) { scanAlertShow("⚠️ 자동 저장 보류 — 확인이 필요합니다 (" + scanErrText(err) + ")"); }
+    }
+    const fin = entry(k);
+    fin._autoSavePending = false;
+    return fin;
+  }
+  /* 2쪽(뒷면)을 기다리며 멈춰 있지 않게 — ‘1쪽만으로 지금 채점’을 바로 누를 수 있게 띄운다
+     · 감시(scanPoll)를 막지 않도록 기다리지 않고 띄운다 — 그 사이 2쪽이 오면 그대로 이어 채점된다 */
+  async function scanAskPages(k, where, msg) {
+    SCAN.waitK = k;
+    const L = scanTargetLabel(k);
+    const ans = await scanBannerShow({
+      kind: "ask", icon: "📥",
+      title: "📥 " + k + "번 자리 · " + L.student + " — " + where + " 받았습니다",
+      sub: "2쪽(뒷면) 스캔을 기다리는 중입니다 · 1쪽짜리 시험지나 단면 스캔이면 ‘1쪽만으로 지금 채점’을 누르세요",
+      buttons: [
+        { label: "1쪽만으로 지금 채점", cls: "pri", value: "now" },
+        { label: "2쪽 기다리기", value: "wait" }
+      ],
+      ms: 90000
+    });
+    if (SCAN.waitK === k) SCAN.waitK = 0;
+    if (ans === "now") { try { return await scanGradeNow(k, where); } catch (err) { scanAlertShow("🚨 1쪽 채점 실패 — " + scanErrText(err)); } }
+    return { waiting: true };
+  }
+  /* 1쪽만으로 지금 채점 — 2쪽(뒷면)을 기다리지 않는다 (원장님이 직접 고른 부분 채점) */
+  async function scanGradeNow(k, where) {
+    const e = entry(k);
+    if (!(e.photo || e.photo2)) { toast("🖨️ 채점할 사진이 없어요 — 다시 스캔해 주세요"); return { skipped: true }; }
+    e._partialOk = true;
+    SCAN.partialGrades++;
+    SCAN.grades++;
+    SCAN.lastGradeAt = Date.now();
+    const wantSave = !!SCAN.autoSave;
+    delete e._autoHold;
+    e._autoSavePending = wantSave;
+    e._scanReceived = true;
+    toast("🖨️ " + k + "번 부스 " + where + " — 1쪽만으로 지금 채점합니다");
+    scanNotice("⏳", "⏳ " + scanTargetLabel(k).text + " · 1쪽 채점 중", "1쪽만으로 채점합니다 · 2쪽(뒷면)은 나중에 올려도 됩니다", "", 5200);
+    return await scanGradeAndMaybeSave(k, wantSave);
   }
   async function scanTake(files) {
-    let k = scanTargetK();
     const autoRun = !!(SCAN.auto || SCAN.autoSave);
+    let k = scanTargetK();
     /* 자동 채점·자동 저장이 꺼져 있으면 바로 넣지 않고 자리·학생을 확인받는다 */
     if (!autoRun) {
       const pick = await scanAskTarget(k);
       if (!pick) { toast("🖨️ 이번 스캔은 넣지 않았어요 — 다시 넣으려면 새로 스캔해 주세요"); return { skipped: true }; }
       k = pick;
     }
-    let e0 = entry(k);
-    /* 🖨️ 자동 채점 중에는 자리에 남아 있는 지난 시험지를 스스로 비우고 새 스캔을 받는다.
-       (예전에는 ‘이미 확정됨’·‘1·2쪽이 다 있음’이라며 토스트만 띄우고 새 스캔을 버려서,
-        앞 학생 시험지나 채점 실패한 시험지가 남아 있으면 다음 스캔이 채점되지 않았다)
-       · 앞면만 있고 3분 안에 한 장이 더 오면 그건 뒷면으로 본다 (기존 동작 그대로). */
-    if (autoRun) {
-      const p1 = !!(e0.photo || e0.hasPhoto), p2 = !!(e0.photo2 || e0.hasPhoto2);
-      const tried = !!(e0.result || e0.lastError);
-      const fresh1 = p1 && !p2 && !tried && !e0.confirmed && files.length === 1 &&
-        (+e0.shotAt || 0) > Date.now() - 3 * 60 * 1000;
-      if ((p1 || p2 || e0.confirmed || tried) && !fresh1) {
-        const why = e0.confirmed ? "확정이 끝난 지난 시험지" : tried ? "채점이 끝난(또는 실패한) 지난 시험지" : "남아 있던 지난 스캔";
-        e0.photo = null; e0.thumb = null; e0.store = null; e0.hasPhoto = false;
-        e0.photo2 = null; e0.thumb2 = null; e0.store2 = null; e0.hasPhoto2 = false;
-        e0.result = null; e0.confirmed = false; e0.score = null; e0.src = null; e0.at = 0; e0.shotAt = 0;
-        delete e0.lastError; delete e0._autoHold; delete e0._paperPick; delete e0.partialOnly; delete e0.coinGain;
-        try { photoDel(storeKey(k), 1); photoDel(storeKey(k), 2); } catch (err) {}
-        persistZone(); renderPhoto(k); renderResult(k); renderGauge(); renderKeyBar(k);
-        toast("🖨️ " + k + "번 자리의 " + why + "를 비우고 새 스캔을 받습니다");
-        e0 = entry(k);
-      }
+    /* 어느 자리에 담을까 — 확정된 자리는 비우고, 처리 안 된 스캔은 덮지 않고 빈 자리로 */
+    const slot = await scanResolveSlot(k);
+    if (slot.why === "all-busy") {
+      scanAlertShow("🚨 " + k + "번 자리를 비롯해 1·2·3번 자리가 모두 시험지로 차 있어요 — 이 스캔은 넣지 못했습니다. 앞 시험지를 확정하거나 ‘사진 지우기’를 누른 뒤 다시 스캔해 주세요");
+      toast("🚨 자리가 다 찼어요 — 앞 시험지를 확정하거나 사진을 지운 뒤 다시 스캔해 주세요");
+      return { skipped: true, why: "all-busy" };
     }
-    if (e0.confirmed) {
-      toast("🖨️ " + k + "번 부스는 이미 확정된 시험이에요 — 새 학생을 고르거나 사진을 지우면 스캔을 받아요");
-      scanNotice("⚠️", "⚠️ 스캔을 넣지 못했어요", k + "번 자리는 이미 확정된 시험입니다 · 사진을 지우거나 ‘자동 채점’을 켜 주세요", "warn", 9000);
-      return { skipped: true, why: "confirmed" };
+    if (slot.why === "blocked") {
+      toast("이 단원은 계산력 자리가 없어요 — 1·3번 자리로 스캔을 받습니다");
+      return { skipped: true, why: "blocked" };
     }
+    k = slot.k;
+    if (k !== scanTargetK()) { try { scanTouch(k); } catch (e) {} }
+    if (slot.how === "next" || slot.how === "next-cleared") {
+      /* 우회한 자리는 원래 자리의 단계를 그대로 들고 간다 — 엉뚱한 단계 정답표로 0점이 되지 않게 */
+      try {
+        const fromE = entry(slot.from), toE = entry(k);
+        if (fromE.stage && toE.stage !== fromE.stage && !toE.confirmed) { toE.stage = fromE.stage; persistZone(); }
+      } catch (e) {}
+      try { selectStation(k); } catch (e) {}
+      toast("📥 앞 자리가 채워져 있어 " + k + "번 자리로 받습니다");
+    } else if (slot.cleared) {
+      toast("📥 " + k + "번 자리의 지난 시험지는 저장이 끝났으니 자리를 비우고 새 스캔을 받습니다");
+    }
+    try { scanRender(); } catch (e) {}   /* 배지의 ‘스캔 수신’ 자리·학생을 실제로 받는 자리로 */
+    const e0 = entry(k);
     const need = scanNeedPages(k);
     const has1 = !!(e0.photo || e0.hasPhoto), has2 = !!(e0.photo2 || e0.hasPhoto2);
-    if (need === 2 && has1 && has2) {
-      toast("🖨️ " + k + "번 부스에 이미 1·2쪽이 다 있어요 — 새 시험지로 받으려면 ‘사진 지우기’를 누른 뒤 스캔해 주세요");
-      scanNotice("⚠️", "⚠️ 스캔을 넣지 못했어요", k + "번 자리에 이미 1·2쪽이 다 있습니다 · ‘사진 지우기’ 뒤 다시 스캔하거나 ‘자동 채점’을 켜 주세요", "warn", 9000);
-      return { skipped: true, why: "full" };
-    }
     /* 앞면이 있고 뒷면만 비어 있으면 이번 스캔은 뒷면으로 */
     const startSlot = (need === 2 && has1 && !has2) ? 2 : 1;
-    const r = await ingestFiles(k, files, { slot: startSlot, quiet: false });
+    let r = null;
+    try { r = await ingestFiles(k, files, { slot: startSlot, quiet: false }); }
+    catch (err) {
+      scanAlertShow("🚨 스캔 파일을 열지 못했어요 — " + scanErrText(err));
+      return { skipped: true, why: "ingest" };
+    }
     if (!r.pages.length) {
-      toast(r.error === "PDF" ? "🖨️ 스캔 PDF를 읽지 못했어요 — 다시 스캔해 주세요" : "올릴 수 있는 스캔 파일이 아니에요 (JPG·PNG·PDF)");
+      const why = r.error === "PDF" ? "스캔 PDF를 그림으로 바꾸지 못했어요 (파일 손상·인터넷 확인)"
+        : r.error === "HEIC" ? "아이폰 HEIC 사진은 읽지 못합니다 — JPG로 바꿔 주세요"
+          : "JPG·PNG·PDF 파일만 받을 수 있어요";
+      scanAlertShow("⚠️ 스캔 파일을 넣지 못했어요 — " + why);
+      toast("🖨️ " + why);
       return { skipped: true, why: "nofile" };
     }
     const e = entry(k);
@@ -4053,25 +4317,26 @@ create policy gns_state_rw on public.gns_state
     const where = r.pages.length > 1 ? "1·2쪽" : (r.slots[0] === 2 ? "2쪽(뒷면)" : "1쪽");
     const msg = "🖨️ " + k + "번 부스 " + where + " 스캔 넣었어요";
     if (need === 2 && !b) {
-      toast(msg + " — 2쪽(뒷면) 스캔을 기다리는 중...");
-      if (autoRun) scanNotice("📥", "📥 스캔 → " + L.text, where + " 받았습니다 · 2쪽(뒷면) 스캔을 기다리는 중", "", 5200);
+      /* 1쪽만 들어왔다 — 2쪽을 기다리며 멈춰 있지 않게 ‘지금 채점’ 버튼을 즉시 띄운다 */
+      const e1 = entry(k);
+      delete e1._partialOk;
+      toast(msg + " — 2쪽(뒷면)을 기다리는 중... (1쪽짜리면 ‘1쪽만으로 지금 채점’)");
+      try { scanAskPages(k, where, msg).catch(() => {}); } catch (err) {}
       return { k: k, waiting: true };
     }
     if (SCAN.auto) {
       SCAN.grades++;
       SCAN.lastGradeAt = Date.now();
-      const e1 = entry(k);
+      const top = entry(k);
       const wantSave = !!SCAN.autoSave;
       /* 스캔 감시로 들어온 채점 건에만 자동 저장이 붙게 표시한다 */
-      delete e1._autoHold;            /* 새 스캔이 들어왔으니 지난 보류 표식은 내린다 */
-      e1._autoSavePending = wantSave;
+      delete top._autoHold;             /* 새 스캔이 들어왔으니 지난 보류 표식은 내린다 */
+      delete top._partialOk;            /* 두 쪽이 다 왔으니 부분 채점 표식도 내린다 */
+      top._autoSavePending = wantSave;
+      top._scanReceived = true;         /* 스캔으로 접수된 시험지 — 2번 자리 타이머 없이도 채점·저장 */
       toast(msg + " — AI 채점을 시작합니다" + (wantSave ? " (끝나면 자동 저장)" : ""));
       scanNotice("📥", "📥 스캔 → " + L.text, where + " 스캔 · AI 채점 중" + (wantSave ? " · 끝나면 자동 저장" : " · 끝나면 원장님 확인"), "", 5200);
-      try { await runAI(k); } catch (err) {}
-      if (wantSave) {
-        try { autoSaveRun(k); } catch (err) { toast("⚠️ 자동 저장 보류 — 확인이 필요합니다 (" + String(err && err.message || err).slice(0, 60) + ")"); }
-      }
-      e1._autoSavePending = false;
+      await scanGradeAndMaybeSave(k, wantSave);
     } else {
       toast(msg + " — ‘AI 채점 실행’을 눌러 주세요");
     }
@@ -4113,7 +4378,13 @@ create policy gns_state_rw on public.gns_state
     SCAN.handle = h;
     SCAN.folder = h.name || "스캔 폴더";
     SCAN.fails = 0;
+    SCAN.lockSince.clear();
+    SCAN.tries.clear();
+    SCAN.lockAlerted = false;
     SCAN.watching = true;
+    /* ☑ 자동 채점 — 원장님이 명시적으로 끈 적이 없으면 연결할 때마다 켠다 (스캔 → 바로 채점) */
+    const autoOn = scanEnsureAutoOn();
+    scanBootShow(false);
     scanHandleSave(h).catch(() => {});
     /* 마지막으로 확인한 파일 목록 — 닫혀 있던 동안 새로 들어온 스캔을 가려낸다 */
     let saved = null;
@@ -4140,11 +4411,89 @@ create policy gns_state_rw on public.gns_state
         toast("📂 닫혀 있던 동안 들어온 스캔 " + n + "개를 건너뛰었어요");
       }
     } else {
-      toast("🖨️ 스캔 감시 시작 · " + SCAN.folder + " · 새 스캔은 " + scanTargetLabel().text + "에게" +
-        (pr.count ? " (기존 " + pr.count + "개는 건너뜀)" : ""));
+      toast("🖨️ 스캔 감시 시작 · " + SCAN.folder + " · " +
+        (autoOn ? "☑ 자동 채점 ON — 새 스캔은 바로 채점합니다" : "자동 채점 OFF — 직접 채점을 눌러 주세요") +
+        " · 대상 " + scanTargetLabel().text + (pr.count ? " (기존 " + pr.count + "개는 건너뜀)" : ""));
     }
     if (SCAN.watching) scanSchedule(400);
     return true;
+  }
+
+  /* ── ▶ 스캔 폴더 바로 시작 — 아침에 작은 버튼을 찾아 누르지 않아도 되게 ─────────
+     · 페이지를 열면 IndexedDB 에 저장해 둔 폴더 핸들의 권한을 확인한다
+     · 이미 granted → 클릭 없이 바로 감시 + ☑ 자동 채점 시작
+     · prompt      → 큰 초록 버튼을 띄우고, 화면 아무 곳이나 처음 누르는 순간 권한 요청까지 같이 시도한다
+     · denied/없음 → 큰 버튼(‘다시 고르기’)만 띄우고 조용히 기다린다 */
+  function scanBootShow(on, mode) {
+    const b = $("#scanBootBtn");
+    if (!b) return;
+    if (mode) SCAN.bootMode = mode;
+    const m = SCAN.bootMode || "connect";
+    b.textContent = m === "pick" ? "▶ 스캔 폴더 다시 고르기" : "▶ 스캔 폴더 바로 시작";
+    b.title = m === "pick"
+      ? "스캔 폴더를 다시 고릅니다 (권한이 초기화됐거나 폴더가 바뀌었을 때)"
+      : "지난번에 쓰던 스캔 폴더에 한 번에 다시 연결하고 ☑ 자동 채점을 시작합니다";
+    b.hidden = !on || !!SCAN.watching;
+  }
+  async function scanBootAuto(h0) {
+    if (SCAN.watching) return { state: "watching" };
+    const h = h0 || SCAN.handle;
+    if (!h) return { state: "nohandle" };
+    if (typeof window.showDirectoryPicker !== "function") return { state: "unsupported" };
+    if (typeof h.entries !== "function") { scanBootShow(true, "pick"); return { state: "noentries" }; }
+    /* 저장된 핸들을 그대로 들고 있게 한다 — 첫 클릭만으로 권한 요청까지 이어지도록 */
+    SCAN.handle = h;
+    SCAN.folder = h.name || "스캔 폴더";
+    let perm = "prompt";
+    try { perm = (typeof h.queryPermission === "function") ? await h.queryPermission({ mode: "read" }) : "granted"; }
+    catch (e) { perm = "prompt"; }
+    SCAN.bootPerm = perm;
+    if (perm === "granted") {
+      scanBootShow(false);
+      scanEnsureAutoOn();                 /* 클릭이 없었어도 ☑ 자동 채점은 켜져 있어야 한다 */
+      SCAN.autoStarted = true;
+      const ok = await scanConnect(h);
+      if (!ok) { scanBootShow(true, "pick"); return { state: "connect-failed" }; }
+      return { state: "auto" };
+    }
+    if (perm === "denied") { scanBootShow(true, "pick"); return { state: "denied" }; }
+    scanBootShow(true, "connect");
+    scanArmFirstGesture();
+    return { state: "prompt" };
+  }
+  /* 화면 아무 곳이나 처음 누르는 순간 — 권한 요청까지 같이 시도한다 (1클릭 연결) */
+  function scanArmFirstGesture() {
+    if (SCAN.gestureArmed) return;
+    SCAN.gestureArmed = true;
+    const once = ev => {
+      document.removeEventListener("pointerdown", once, true);
+      document.removeEventListener("keydown", once, true);
+      SCAN.gestureArmed = false;
+      if (ev && ev.target && ev.target.closest && ev.target.closest("#scanBootBtn")) return;  /* 버튼이 직접 처리 */
+      scanBootTry().catch(() => {});
+    };
+    try {
+      document.addEventListener("pointerdown", once, true);
+      document.addEventListener("keydown", once, true);
+    } catch (e) { SCAN.gestureArmed = false; }
+  }
+  /* 권한 요청 → 통과하면 바로 감시 시작 (반드시 사용자 클릭 안에서 부른다) */
+  async function scanBootTry() {
+    const h = SCAN.handle;
+    if (!h || SCAN.watching) return { state: "skip" };
+    let perm = "prompt";
+    try {
+      if (typeof h.requestPermission === "function") perm = await h.requestPermission({ mode: "read" });
+      else if (typeof h.queryPermission === "function") perm = await h.queryPermission({ mode: "read" });
+      else perm = "granted";
+    } catch (e) { perm = "prompt"; }
+    SCAN.bootPerm = perm;
+    if (perm !== "granted") { scanBootShow(true, SCAN.bootMode || "connect"); return { state: perm }; }
+    scanBootShow(false);
+    scanEnsureAutoOn();
+    SCAN.autoStarted = true;
+    await scanConnect(h);
+    return { state: "auto" };
   }
 
   /* 시험지 카드에 끌어다 놓기 — 2쪽 영역에 놓으면 2쪽부터 */
@@ -4193,6 +4542,13 @@ create policy gns_state_rw on public.gns_state
     if (btn) btn.addEventListener("click", () => {
       if (SCAN.watching) { toast("🖨️ 스캔 감시 중 · " + (SCAN.folder || "") + " · 대상 " + scanTargetK() + "번 부스"); return; }
       scanPick();
+    });
+    /* ▶ 스캔 폴더 바로 시작 — 한 번 누르면 권한 확인부터 감시·자동 채점까지 */
+    const bootBtn = $("#scanBootBtn");
+    if (bootBtn) bootBtn.addEventListener("click", () => {
+      if (SCAN.watching) { scanBootShow(false); return; }
+      if (!SCAN.handle || (SCAN.bootMode || "connect") === "pick") { scanPick(true); return; }
+      scanBootTry().catch(() => {});
     });
     if (stop) stop.addEventListener("click", () => scanStop(false));
     if (change) change.addEventListener("click", () => { scanStop(true); scanPick(true); });
@@ -4245,11 +4601,8 @@ create policy gns_state_rw on public.gns_state
     scanHandleLoad().then(async h => {
       if (h) { SCAN.handle = h; SCAN.folder = h.name || "스캔 폴더"; }
       scanRender();
-      /* 새로고침·다시 열기 뒤에도 브라우저가 폴더 권한을 그대로 갖고 있으면 감시를 스스로 다시 켠다 */
-      try {
-        if (h && !SCAN.watching && typeof h.queryPermission === "function" &&
-            (await h.queryPermission({ mode: "read" })) === "granted") await scanConnect(h);
-      } catch (e) {}
+      /* 🚀 페이지를 열자마자 — 저장된 스캔 폴더의 권한이 남아 있으면 클릭 없이 감시 시작 */
+      if (h) setTimeout(() => { scanBootAuto(h).catch(() => {}); }, 120);
     }).catch(() => scanRender());
   })();
   document.addEventListener("click", ev => {
@@ -9363,11 +9716,21 @@ create policy gns_state_rw on public.gns_state
       prime: () => scanPrime(),
       take: (files) => scanTake(Array.from(files || [])),
       setTarget: v => { SCAN.target = Number(v) || 0; scanRender(); },
-      setAuto: v => { SCAN.auto = !!v; scanRender(); },
+      setAuto: v => { SCAN.auto = !!v; scanLSset("gns-scan-auto", SCAN.auto ? "1" : "0"); scanRender(); },
       setAutoSave: v => scanSetAutoSave(!!v),
       autoSaveRun: k => autoSaveRun(k),
       setAutoUnit: v => setAutoUnit(!!v),
       autoUnitRecognize: k => autoUnitRecognize(Number(k) || 1),
+      /* ▶ 페이지 로드 자동 시작 검증용 — 저장된 폴더 핸들(권한 포함)을 그대로 넘긴다 */
+      boot: h => scanBootAuto(h),
+      bootTry: () => scanBootTry(),
+      setHandle: h => { SCAN.handle = h; scanRender(); },
+      clearSlot: k => scanClearSlot(Number(k) || 1),
+      resolveSlot: k => scanResolveSlot(Number(k) || 1),
+      gradeNow: k => scanGradeNow(Number(k) || 1, "1쪽"),
+      askPages: (k, w) => scanAskPages(Number(k) || 1, w || "1쪽", ""),
+      /* 검증용 — 사진이 들어온 시각을 뒤로 돌려 ‘오래된 반쪽 스캔’을 만든다 */
+      rewind: (k, ms) => { const kk = Number(k) || 1, e = entry(kk); e.shotAt = Date.now() - (Number(ms) || 0); persistZone(); return e.shotAt; },
       state: () => ({
         watching: SCAN.watching, folder: SCAN.folder, target: scanTargetK(), fixed: SCAN.target,
         auto: SCAN.auto, autoSave: SCAN.autoSave, autoSaved: SCAN.autoSaved, autoSaveHeld: SCAN.autoSaveHeld,
@@ -9387,7 +9750,11 @@ create policy gns_state_rw on public.gns_state
         saveChecked: !!($("#scanAutoSave") || {}).checked,
         saveWrapOn: !!(($("#scanSaveWrap") || {}).classList && $("#scanSaveWrap").classList.contains("on")),
         btn: (($("#scanBtn") || {}).textContent || "").trim(),
-        supports: typeof window.showDirectoryPicker === "function"
+        supports: typeof window.showDirectoryPicker === "function",
+        fails: SCAN.fails, locked: SCAN.locked, partialGrades: SCAN.partialGrades, waitK: SCAN.waitK,
+        boot: { perm: SCAN.bootPerm, started: !!SCAN.autoStarted,
+          btnShown: !!($("#scanBootBtn") && !$("#scanBootBtn").hidden),
+          text: (($("#scanBootBtn") || {}).textContent || "") }
       })
     },
     ingest: (k, files, slot) => ingestFiles(k, Array.from(files || []), { slot: slot || 1 }),
@@ -9467,7 +9834,7 @@ create policy gns_state_rw on public.gns_state
     normalize: (raw, k) => normalizeResult(raw || {}, entry(k), "ai", "test"),
     bench: (score, unitId, stage) => benchOf(score, unitId, stage),
     benchLine: (score, unitId, stage) => benchLineOf(score, unitId, stage),
-    entry: k => { const e = entry(k); return { unit: e.unit, stage: e.stage, photo: !!e.photo, photo2: !!e.photo2, thumb: !!e.thumb, score: e.score, timeMs: e.timeMs, confirmed: e.confirmed, src: e.src, result: e.result }; },
+    entry: k => { const e = entry(k); return { unit: e.unit, stage: e.stage, photo: !!e.photo, photo2: !!e.photo2, thumb: !!e.thumb, score: e.score, timeMs: e.timeMs, confirmed: e.confirmed, src: e.src, result: e.result, lastError: e.lastError || "", partialOnly: !!e._partialOk, shotAt: e.shotAt || 0 }; },
     /* 검증용 — 채점 결과를 직접 넣어 화면 상태를 확인한다 (실사용 흐름에는 쓰이지 않음) */
     preset: (k, patch) => { const e = entry(k); Object.assign(e, patch || {}); persistZone(); renderResult(k); renderGauge(); renderKeyBar(k); return true; },
     state: () => JSON.parse(JSON.stringify(zone)),

@@ -151,27 +151,37 @@ FAKE_DIR = r"""(() => {
   window.__FAKE = {
     files: new Map(),
     picks: 0,
+    perm: 'granted',
+    permReqs: 0,
+    failEntries: false,     /* 폴더 읽기 자체가 실패하는 상황 */
+    lockName: '',           /* 복합기가 아직 쓰는 중(getFile 잠금)인 파일 */
     add(name, b64data, type, lastModified) {
       this.files.set(name, mk(b64data, type, name, lastModified || Date.now()));
       return name;
     },
     drop(name) { this.files.delete(name); },
-    handle() {
-      const dir = {
+    dir(name, perm) {
+      return {
         kind: 'directory',
-        name: 'GNS_스캔',
-        async queryPermission() { return 'granted'; },
-        async requestPermission() { return 'granted'; },
+        name: name || 'GNS_스캔',
+        async queryPermission() { return window.__FAKE.perm; },
+        async requestPermission() { window.__FAKE.permReqs++; window.__FAKE.perm = 'granted'; return 'granted'; },
         async *entries() {
+          if (window.__FAKE.failEntries) throw new DOMException('폴더 접근이 끊겼습니다', 'NotFoundError');
           for (const [n, f] of window.__FAKE.files) {
-            yield [n, { kind: 'file', name: n, async getFile() { return f; } }];
+            yield [n, { kind: 'file', name: n, async getFile() {
+              if (window.__FAKE.lockName && window.__FAKE.lockName === n) throw new DOMException('파일이 잠겨 있습니다', 'NotReadableError');
+              return f;
+            } }];
           }
         },
         async *values() { for (const [, f] of window.__FAKE.files) yield f; },
         async getFileHandle(n) { return { kind: 'file', name: n, async getFile() { return window.__FAKE.files.get(n); } }; }
       };
-      return dir;
-    }
+    },
+    handle() { return window.__FAKE.dir('GNS_스캔'); },
+    /* 페이지를 새로 열었을 때 IndexedDB 에 남아 있던 폴더 핸들의 흐름(권한 granted/prompt/denied) */
+    savedHandle(perm) { window.__FAKE.perm = perm || 'granted'; return window.__FAKE.dir('GNS_스캔'); }
   };
   window.showDirectoryPicker = async () => { window.__FAKE.picks++; return window.__FAKE.handle(); };
 })();"""
@@ -299,7 +309,9 @@ with sync_playwright() as p:
     e1 = entry(page, 1)
     toast = page.inner_text('#toast')
     ok('② 새 JPG 1장 → 1쪽 슬롯', e1['photo'] and not e1['photo2'], e1)
-    ok('② 2쪽 기다리는 중 안내', '2쪽(뒷면) 스캔을 기다리는 중' in toast, toast)
+    ok('② 2쪽 기다리는 중 안내', '2쪽(뒷면)을 기다리는 중' in toast, toast)
+    ok('② 2쪽 대기 배너에 ‘1쪽만으로 지금 채점’ 즉시 제공',
+       st['banner']['open'] and st['banner']['buttons'][:2] == ['1쪽만으로 지금 채점', '2쪽 기다리기'], st['banner'])
     ok('② 아직 채점 안 함', st['grades'] == 0, st)
     shot(page, 'exam-scan-wait.png')
 
@@ -312,7 +324,7 @@ with sync_playwright() as p:
     ok('② 두 번째 스캔 → 2쪽 + 자동 채점', e1['photo'] and e1['photo2'] and (e1['score'] is not None or e1['lastError']), e1)
     ok('② runAI 자동 호출 1회', st['grades'] == 1 and st['lastGradeAt'] > 0, st)
 
-    # 이미 1·2쪽이 차 있음 → 새 스캔은 조용히 무시(덮어쓰지 않음)
+    # 이미 1·2쪽이 차 있음 + 다른 자리도 차 있음 → 새 스캔은 덮어쓰지 않고 ‘자리가 다 찼어요’ 고정 알림
     before = page.evaluate("() => String(document.getElementById('photoImg1').src).length")
     page.evaluate("""(b64) => window.__FAKE.add('scan-003.jpg', b64, 'image/jpeg', Date.now() + 1000)""", JPG1_B64)
     page.wait_for_timeout(4000)
@@ -320,8 +332,8 @@ with sync_playwright() as p:
     toast = page.inner_text('#toast')
     st = scan_state(page)
     ok('② 1·2쪽이 차 있으면 덮어쓰지 않고 안내', before == after and st['grades'] == 1, (before, after, toast[:80]))
-    ok('② 덮어쓰지 않음 안내가 고정 알림으로도 남음',
-       st['alert']['shown'] and '다 있어요' in st['alert']['text'], st['alert'])
+    ok('② 자리가 다 찾을 때 고정 알림으로도 남음',
+       st['alert']['shown'] and '자리가 다 찼어요' in st['alert']['text'], st['alert'])
 
     # 비우고 새 2쪽 PDF → 1·2쪽 + 자동 채점 2회
     if page.is_visible('[data-clear="1"]'):
@@ -509,6 +521,13 @@ with sync_playwright() as p:
     pB.locator('#sbBtns button', has_text='이 자리에 넣기').click()
     pB.wait_for_function("() => !!window.__GNS_EXAM__.entry(2).photo", timeout=20000)
     ok('④ 확인한 2번 자리로 사진이 들어감', entry(pB, 2)['photo'] is True and entry(pB, 1)['photo'] is False)
+    # 1쪽만 들어왔으므로 2쪽 대기 배너 — ‘2쪽 기다리기’로 닫고, 다음 스캔은 다시 자리 확인
+    pB.wait_for_function("() => window.__GNS_EXAM__.scan.state().banner.open && window.__GNS_EXAM__.scan.state().banner.buttons.length >= 2", timeout=20000)
+    stBone = scan_state(pB)
+    ok('④ 1쪽만 들어오면 2쪽 대기 배너(1쪽 지금 채점 버튼)',
+       stBone['banner']['buttons'][:2] == ['1쪽만으로 지금 채점', '2쪽 기다리기'], stBone['banner'])
+    pB.locator('#sbBtns button', has_text='2쪽 기다리기').click()
+    pB.wait_for_timeout(500)
     add_file(pB, 'ask-002.jpg', JPG1_B64, delta=200)
     pB.wait_for_function("() => window.__GNS_EXAM__.scan.state().banner.open", timeout=20000)
     pB.locator('#sbBtns button', has_text='취소').click()
