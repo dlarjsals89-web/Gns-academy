@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<script src="gns-sim-sandbox.js?v=2"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GNS 자습실 3자리 시험 존 v2 · 사진 AI 채점 · 하늘 도시 연동</title>
 <meta name="description" content="GNS 영어수학 자습실 3자리 시험 존 v2. 1번 개념·서술형, 2번 계산력 타임어택, 3번 응용·심화 — 세 자리 모두 종이 시험지를 찍어 올리면 Gemini AI가 문항별 O/X와 점수를 매기고, 확정하면 하늘 도시 3D 단원 건물의 층수가 올라갑니다.">
@@ -10043,6 +10044,11 @@ create policy gns_state_rw on public.gns_state
     sample: k => setPhoto(k, sampleSheet(k), "sample"),
     grade: gradeStation,
     confirm: confirmStation,
+    /* 🧪 시뮬레이션(?sim=1) 전용 — 지금 자리 시험지의 문항 구성(문제·정답) 그대로, PIN 없이 확정 */
+    plan: k => { const p = keyPlan(entry(k)); return p ? JSON.parse(JSON.stringify({ code: examCode(entry(k)) || p.key.code, stage: p.stage, label: (p.sheet && p.sheet.label) || "", pages: p.pages.map(x => ({ slot: x.slot, label: x.page.label, kind: x.page.kind, parts: x.page.parts })) })) : null; },
+    confirmNow: k => { if (!window.GNS_SIM) return false; const e = entry(k); if (!e.result || e.result.wrongPaper || e.result.src !== "ai") return false; commitConfirm(k, e, e.result.score); return !!e.confirmed; },
+    aiReady: () => aiReady(),
+    setAutoUnitOff: () => { try { setAutoUnit(false, true); } catch (err) {} return !SCAN_UNIT.on; },
     adjust: applyAdjust,
     keys: () => ({ ready: KEYS.ready, error: KEYS.error, url: KEYS_URL, unitCount: KEYS.doc && KEYS.doc.meta ? KEYS.doc.meta.unitCount : 0, codes: KEYS.doc ? Object.keys(KEYS.doc.units) : [] }),
     keyOf: unitId => keyOf(unitId),
@@ -10087,6 +10093,7 @@ create policy gns_state_rw on public.gns_state
 </script>
 
 <!-- ⛶ 전체화면 — 버튼 하나로 지금 화면을 꽉 채운다 (모든 페이지 공통 스크립트) -->
+<script>if (window.GNS_SIM) document.write('<script src="gns-sim.js?v=1"><\/script>');</script>
 <script>
 (function () {
   var btn = document.getElementById('fsBtn');
