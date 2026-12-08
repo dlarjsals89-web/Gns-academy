@@ -132,9 +132,23 @@ th{color:var(--t2);font-size:14px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 #sheet{display:none}
 @page{size:A4;margin:0}
+#stn{position:fixed;inset:0;z-index:40;background:linear-gradient(160deg,#e9f7f6,#fff);overflow:auto;padding:28px;display:flex;justify-content:center}
+#stn .box{width:min(860px,100%);display:flex;flex-direction:column;gap:16px}
+#stn h1{margin:0;color:#15595a;font-size:30px}
+#stn .big{font-size:22px;font-weight:900;padding:18px 20px;border-radius:18px;background:#15595a;color:#fff;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#stn .big.warn{background:#b4541a}
+#stn .big small{font-size:14px;font-weight:700;opacity:.85}
+#stn .card{background:#fff;border:2px solid var(--bd,#cfe3e3);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px}
+#stn .card h2{margin:0;font-size:17px;color:#15595a}
+#stn .card p,#stn .card li{margin:0;font-size:14.5px;line-height:1.7;color:#35514f}
+#stn code{background:#eef6f6;border-radius:6px;padding:2px 6px;font-size:12.5px;word-break:break-all;user-select:all}
+#stn .rowx{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+#stn input{font:inherit;font-size:16px;padding:10px 12px;border:2px solid #cfe3e3;border-radius:12px;min-width:220px;flex:1}
+#stn .log{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;line-height:1.8;max-height:260px;overflow:auto;white-space:pre-wrap;color:#24403f}
+#sheet .info .f .nm{font-size:12.5pt;font-weight:900;color:#111;letter-spacing:.02em}
 @media print{
   html,body{background:#fff;height:auto}
-  #app,#off,#msg,.ov{display:none!important}
+  #app,#off,#msg,.ov,#stn{display:none!important}
   #sheet{display:block}
 }
 /* 아래 시험지 모양은 print.html 과 같다 (고칠 때는 두 곳을 함께) */
@@ -297,8 +311,9 @@ th{color:var(--t2);font-size:14px}
   <div class="wrap">
    <div class="l">
     <div class="ok"><svg aria-hidden="true" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#15595a" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></div>
-    <h1>인쇄하고 있어요</h1>
+    <h1 id="dTitle">인쇄하고 있어요</h1>
     <p class="what" id="dWhat"></p>
+    <div id="dAlt" hidden><button type="button" class="home" id="dAltGo">이 태블릿에서 직접 인쇄</button></div>
     <button type="button" class="home" id="dHome">처음 화면으로</button>
     <div class="cnt" id="dCnt"></div>
    </div>
@@ -321,6 +336,36 @@ th{color:var(--t2);font-size:14px}
    <button type="button" class="bt" id="offOn">원장님 · 프린트실 켜기</button>
    <button type="button" class="bt g" data-app-install>📲 태블릿에 앱으로 설치</button>
    <a class="bt g" href="world.html">진도표로 돌아가기</a>
+  </div>
+ </div>
+</div>
+
+<div id="stn" hidden>
+ <div class="box">
+  <h1>🖨️ GNS 자동 인쇄 대기 (원장님 PC)</h1>
+  <div class="big" id="stnState">준비 중…</div>
+  <div class="card" id="stnLink" hidden>
+   <h2>① 이 창을 학원 자료에 연결해 주세요</h2>
+   <p>시험존 → ⚙ 원장님 설정 → 10초 세팅 코드 → 🔑 세팅 코드 내보내기에서 나온 코드(GNS1-…)를 붙여 넣으세요.</p>
+   <div class="rowx"><input type="text" id="stnSetup" autocomplete="off" spellcheck="false" placeholder="GNS1-… 세팅 코드"><button type="button" class="bt" id="stnSetupGo">연결</button></div>
+  </div>
+  <div class="card">
+   <h2>회차 시험지(1~20회)용 인쇄 코드 <small id="stnCodeState" style="font-weight:700;color:#4c6b6b"></small></h2>
+   <p>기본 시험지는 코드 없이도 인쇄됩니다. 회차 시험지까지 뽑으려면 원장님 코드(GNS_STAFF_CODE)를 한 번 넣어 주세요.</p>
+   <div class="rowx"><input type="password" id="stnCode" autocomplete="off" placeholder="원장님 코드"><button type="button" class="bt g" id="stnCodeGo">저장</button><button type="button" class="bt g" id="stnTest">🧪 테스트 인쇄</button></div>
+  </div>
+  <div class="card">
+   <h2>오늘 인쇄 기록</h2>
+   <div class="log" id="stnLog">아직 인쇄 요청이 없어요.</div>
+  </div>
+  <div class="card">
+   <h2>인쇄 창 없이 바로 나오게 하려면 (처음 한 번)</h2>
+   <ol style="margin:0;padding-left:20px">
+    <li>윈도우 <b>설정 → 프린터</b>에서 캐논 복합기를 <b>기본 프린터</b>로 정하고, 인쇄 기본 설정을 <b>A4 · 양면(긴 쪽 묶기)</b>로 맞춥니다.</li>
+    <li>바탕화면 빈 곳 우클릭 → 새로 만들기 → <b>바로 가기</b> → 아래 줄을 그대로 붙여 넣고 이름을 「GNS 자동 인쇄」로 정합니다.<br><code id="stnCmd"></code></li>
+    <li>그 바로 가기로 연 창에서 위 ①·코드를 넣고 <b>🧪 테스트 인쇄</b>를 누릅니다. 인쇄 창이 뜨지 않고 바로 나오면 성공입니다.</li>
+    <li>수업 시간에는 이 창을 <b>닫지 말고</b> 켜 두세요 (작게 줄여 두는 것은 괜찮아요).</li>
+   </ol>
   </div>
  </div>
 </div>
@@ -349,6 +394,7 @@ th{color:var(--t2);font-size:14px}
   <div class="rowx">
    <button type="button" class="bt g" id="admFs">전체 화면</button>
    <button type="button" class="bt g" data-app-install>📲 태블릿에 앱으로 설치</button>
+   <button type="button" class="bt g" id="admRemote">🖥 PC로 바로 인쇄: 끔</button>
    <button type="button" class="bt g" id="admSync">학생·출결 새로 받기</button>
    <a class="bt g" href="world.html">진도표</a>
    <a class="bt g" href="print.html">원장님 인쇄 화면</a>
@@ -749,31 +795,195 @@ th{color:var(--t2);font-size:14px}
   /* ---------- 인쇄 ---------- */
   const CACHE = {};
   let doneT = 0;
+  async function loadSheet(unit, stage, ver) {
+    const c = codeOf(unit, stage, ver);
+    return CACHE[c] || (CACHE[c] = (!Number(ver) && baseSheet(unit, stage)) || (await fn({ action: "sheet-get", code: c }, 30000)).sheet);
+  }
+  /* 시험지를 #sheet 에 그린다 — 이름 칸에 학생 이름을 미리 찍어 둔다 (시험장이 누구 시험지인지 바로 알아보게) */
+  async function paintSheet(sh, name) {
+    $("sheet").innerHTML = renderExam(Object.assign({}, sh, { _name: name || "" }));
+    $("sheet").querySelectorAll("canvas[data-qr]").forEach(cv => { cv.width = 200; cv.height = 200; try { window.GNS_QR.draw(cv, cv.dataset.qr, { quiet: 2 }); } catch (er) { } });
+    await Promise.all([...$("sheet").querySelectorAll("img")].map(im => im.complete ? Promise.resolve() : new Promise(r => { im.onload = im.onerror = r; })));
+    try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (er) { }
+  }
+  function doneScreen(title) {
+    $("dTitle").textContent = title || "인쇄하고 있어요";
+    $("dAlt").hidden = true;
+    show("done");
+    let n = DONE_SEC; clearInterval(doneT);
+    const step = () => { $("dCnt").textContent = n + "초 뒤 자동으로 처음 화면으로 돌아가요."; if (n-- <= 0) goHome(); };
+    step(); doneT = setInterval(step, 1000);
+  }
+  async function printHere(who, job) {
+    const sh = await loadSheet(job.u, job.s, job.v);
+    await paintSheet(sh, who.name);
+    const title = document.title; document.title = job.c + " " + who.name;
+    await new Promise(r => setTimeout(r, 60));
+    window.print(); document.title = title;
+  }
+  let lastJob = null;
   $("pGo").onclick = async () => {
     if (!cur || !sel.unit) return;
     const c = codeOf(sel.unit, sel.stage, sel.ver), btn = $("pGo");
     btn.disabled = true; $("pGoT").textContent = "시험지 준비 중…";
     try {
-      const sh = CACHE[c] || (CACHE[c] = (!Number(sel.ver) && baseSheet(sel.unit, sel.stage)) || (await fn({ action: "sheet-get", code: c }, 30000)).sheet);
-      $("sheet").innerHTML = renderExam(sh);
-      $("sheet").querySelectorAll("canvas[data-qr]").forEach(cv => { cv.width = 200; cv.height = 200; try { window.GNS_QR.draw(cv, cv.dataset.qr, { quiet: 2 }); } catch (er) { } });
-      await Promise.all([...$("sheet").querySelectorAll("img")].map(im => im.complete ? Promise.resolve() : new Promise(r => { im.onload = im.onerror = r; })));
-      try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (er) { }
-      const title = document.title; document.title = c + " " + cur.name;
       const who = cur, u = unitsFor(cur).find(x => x.id === sel.unit);
+      const job = { id: "j" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), c: c, u: sel.unit, s: sel.stage, v: Number(sel.ver) || 0, sid: String(who.id), n: who.name, at: Date.now() };
       $("dWhat").innerHTML = esc(who.name) + " · " + esc((TIER_LABEL[who.grade] || "") + " " + (u ? u.name : "")) + "<br>" + STAGE[sel.stage] + " " + verName(sel.ver);
-      setTimeout(() => {
-        window.print(); document.title = title;
-        mark(who, "print", c);
-        show("done");
-        let n = DONE_SEC; clearInterval(doneT);
-        const step = () => { $("dCnt").textContent = n + "초 뒤 자동으로 처음 화면으로 돌아가요."; if (n-- <= 0) goHome(); };
-        step(); doneT = setInterval(step, 1000);
-      }, 60);
+      /* 🖥 PC로 바로 인쇄 — 원장님 PC의 ‘자동 인쇄 대기’ 창이 살아 있으면 요청만 보내고, 그 PC가 인쇄 창 없이 바로 뽑는다 */
+      if (remoteOn()) {
+        const alive = await stationAlive();
+        if (alive) {
+          await queuePush(job);
+          lastJob = { who: who, job: job };
+          mark(who, "print", c);
+          doneScreen("프린터로 보냈어요");
+          watchAck(job);
+          return;
+        }
+        msg("PC 자동 인쇄 창이 꺼져 있어요 — 이 태블릿에서 인쇄합니다", 4500);
+      }
+      await printHere(who, job);
+      mark(who, "print", c);
+      doneScreen("인쇄하고 있어요");
     } catch (er) {
       msg(er.status === 401 ? "인쇄 코드가 맞지 않아요. 선생님을 불러 주세요." : "시험지를 못 불러왔어요. 선생님을 불러 주세요.", 5000);
     } finally { btn.disabled = false; $("pGoT").textContent = "인쇄하기"; }
   };
+  $("dAltGo").onclick = async () => {
+    if (!lastJob) return;
+    clearInterval(doneT); $("dCnt").textContent = "";
+    try { await printHere(lastJob.who, lastJob.job); } catch (e) { msg("시험지를 못 불러왔어요. 선생님을 불러 주세요.", 5000); }
+    doneScreen("인쇄하고 있어요");
+  };
+
+  /* =====================================================================
+     🖥 PC 자동 인쇄 중계
+     · 태블릿은 인쇄 요청(누가·어떤 시험지)만 클라우드에 올리고, 원장님 PC의 ‘자동 인쇄 대기’ 창
+       (print-room.html?station=1 · 크롬 --kiosk-printing)이 받아서 인쇄 창 없이 바로 뽑는다.
+       (안드로이드 웹 화면은 인쇄 창 없이 출력할 수 없어서 PC가 대신 뽑는다)
+     · 표는 gns_state 를 그대로 쓴다. 행 이름은 기존 정책(gns-remote-cam-%)이 허락하는 범위 안에서
+       gns-remote-cam-printq(태블릿만 씀: 요청) · gns-remote-cam-printack(PC만 씀: 생존 신호·완료) 두 줄.
+       쓰는 쪽을 줄마다 하나로 나눠 서로 덮어쓰지 않게 했다.
+     ===================================================================== */
+  const PQ_ROW = "gns-remote-cam-printq", PA_ROW = "gns-remote-cam-printack", REMOTE_KEY = "gns-print-remote-v1";
+  const JOB_TTL = 10 * 60 * 1000, STATION_ALIVE_MS = 45000;
+  function remoteOn() { const d = readLS(REMOTE_KEY); return !!(d && d.on); }
+  async function rowGet(id) {
+    const r = await http("/rest/v1/gns_state?id=eq." + id + "&select=students", { method: "GET", cache: "no-store" }, 8000);
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const l = await r.json(), row = Array.isArray(l) && l[0];
+    return (row && row.students) || {};
+  }
+  async function rowPut(id, doc) {
+    const w = await http("/rest/v1/gns_state?on_conflict=id", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify({ id: id, students: doc, exams: [], updated_at: new Date().toISOString() }) }, 10000);
+    if (!w.ok) throw new Error("HTTP " + w.status);
+  }
+  async function stationAlive() {
+    try { const a = await rowGet(PA_ROW); return !!(a.at && Date.now() - a.at < STATION_ALIVE_MS); } catch (e) { return false; }
+  }
+  async function queuePush(job) {
+    const q = await rowGet(PQ_ROW);
+    const jobs = (Array.isArray(q.jobs) ? q.jobs : []).filter(j => j && j.id && Date.now() - (j.at || 0) < JOB_TTL).slice(-30);
+    jobs.push(job);
+    await rowPut(PQ_ROW, { v: 1, jobs: jobs });
+  }
+  function watchAck(job) {
+    let tries = 0;
+    const t = setInterval(async () => {
+      tries++;
+      if (scr !== "done" || !lastJob || lastJob.job.id !== job.id) { clearInterval(t); return; }
+      try { const a = await rowGet(PA_ROW); if (a.done && a.done[job.id]) { clearInterval(t); $("dTitle").textContent = a.done[job.id].err ? "인쇄하지 못했어요" : "프린터에서 나오고 있어요"; if (a.done[job.id].err) $("dAlt").hidden = false; return; } } catch (e) { }
+      if (tries === 4) { $("dAlt").hidden = false; clearInterval(doneT); $("dCnt").textContent = "PC에서 아직 응답이 없어요. 조금만 기다리거나 아래 버튼을 눌러 주세요."; }
+      if (tries >= 16) clearInterval(t);
+    }, 1800);
+  }
+  function remotePaint() { const b = $("admRemote"); if (b) { b.textContent = "🖥 PC로 바로 인쇄: " + (remoteOn() ? "켬" : "끔"); b.classList.toggle("g", !remoteOn()); } }
+  $("admRemote").onclick = async () => {
+    if (remoteOn()) { writeLS(REMOTE_KEY, { on: false }); remotePaint(); msg("PC로 바로 인쇄를 껐어요 — 이 태블릿의 인쇄 창으로 뽑습니다"); return; }
+    writeLS(REMOTE_KEY, { on: true }); remotePaint();
+    msg((await stationAlive()) ? "켰어요 · 원장님 PC의 자동 인쇄 창이 켜져 있습니다" : "켰어요 · 다만 지금은 원장님 PC의 ‘자동 인쇄 대기’ 창이 꺼져 있어요 (꺼져 있는 동안은 이 태블릿에서 인쇄합니다)", 6500);
+  };
+  remotePaint();
+
+  /* ---------- 원장님 PC ‘자동 인쇄 대기’ 창 (print-room.html?station=1) ---------- */
+  const STATION = /[?&]station=1/.test(location.search);
+  const STN = { done: {}, busy: false, n: 0, lines: [], lastErr: "", okAt: 0 };
+  function stnLog(t) { STN.lines.unshift(hm(Date.now()) + "  " + t); STN.lines = STN.lines.slice(0, 60); $("stnLog").textContent = STN.lines.join("\n"); }
+  function stnPaint() {
+    const c = cfg(), linked = !!(c.url && c.key);
+    $("stnLink").hidden = linked;
+    $("stnCodeState").textContent = staff ? "· 저장됨" : "· 아직 없음";
+    const st = $("stnState");
+    const bad = !linked || (STN.lastErr && Date.now() - STN.okAt > 15000);
+    st.classList.toggle("warn", !!bad);
+    st.innerHTML = !linked ? "연결이 필요해요 <small>아래 ①에 세팅 코드를 넣어 주세요</small>"
+      : bad ? "⚠ 서버에 닿지 않아요 <small>" + esc(STN.lastErr) + " · 인터넷을 확인해 주세요</small>"
+      : "✅ 인쇄 요청을 기다리는 중 <small>오늘 " + STN.n + "장 인쇄 · 태블릿에서 ‘인쇄하기’를 누르면 여기서 바로 나옵니다</small>";
+  }
+  async function stnAck() { await rowPut(PA_ROW, { v: 1, at: Date.now(), done: STN.done }); }
+  async function stnPrint(job) {
+    const sh = await loadSheet(job.u, job.s, Number(job.v) || 0);
+    await paintSheet(sh, job.n);
+    const title = document.title; document.title = (job.c || "") + " " + (job.n || "");
+    await new Promise(r => setTimeout(r, 80));
+    window.print(); document.title = title;
+  }
+  async function stnTick() {
+    if (STN.busy) return; STN.busy = true;
+    try {
+      const c = cfg(); if (!c.url || !c.key) { stnPaint(); return; }
+      const q = await rowGet(PQ_ROW);
+      STN.okAt = Date.now(); STN.lastErr = "";
+      const jobs = (Array.isArray(q.jobs) ? q.jobs : []).filter(j => j && j.id && !STN.done[j.id]).sort((a, b) => (a.at || 0) - (b.at || 0));
+      let changed = false;
+      for (const j of jobs) {
+        if (Date.now() - (j.at || 0) > JOB_TTL) { STN.done[j.id] = { at: Date.now(), err: "old" }; changed = true; continue; }   /* 오래 묵은 요청은 뽑지 않는다 */
+        try { await stnPrint(j); STN.done[j.id] = { at: Date.now() }; STN.n++; stnLog("🖨️ " + (j.n || "학생") + " · " + (j.c || "")); }
+        catch (e) { STN.done[j.id] = { at: Date.now(), err: String(e.message || e).slice(0, 80) }; stnLog("⚠ " + (j.n || "학생") + " · " + (j.c || "") + " · 실패: " + String(e.message || e).slice(0, 80) + (e.status === 401 || /코드/.test(String(e.message)) ? " (회차 시험지는 원장님 코드가 필요해요)" : "")); }
+        changed = true;
+      }
+      const keys = Object.keys(STN.done); if (keys.length > 80) keys.sort((a, b) => STN.done[a].at - STN.done[b].at).slice(0, keys.length - 80).forEach(k => delete STN.done[k]);
+      if (changed || Date.now() - (STN.ackAt || 0) > 15000) { await stnAck(); STN.ackAt = Date.now(); writeLS("gns-print-station-done-v1", STN.done); }
+    } catch (e) { STN.lastErr = String(e.message || e).slice(0, 80); }
+    finally { STN.busy = false; stnPaint(); }
+  }
+  async function startStation() {
+    $("off").hidden = true; $("app").hidden = true; $("stn").hidden = false;
+    document.title = "GNS 자동 인쇄 대기 · 원장님 PC";
+    STN.done = readLS("gns-print-station-done-v1") || {};
+    $("stnCmd").textContent = '"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" --kiosk-printing --user-data-dir="C:\\gns-print" "' + location.origin + location.pathname + '?station=1"';
+    $("stnSetupGo").onclick = () => {
+      const o = setupDecode($("stnSetup").value);
+      if (!o) { msg("세팅 코드를 읽지 못했어요 (GNS1- 로 시작하는 코드 전체가 필요해요)", 5000); return; }
+      let u = String(o.u).trim().replace(/\s+/g, "").replace(/\/+$/, "").replace(/\/rest\/v1(\/.*)?$/i, "");
+      if (u && !/^https?:\/\//i.test(u)) u = "https://" + u;
+      writeLS("gns-cloud-v1", { v: 1, url: u, key: String(o.k).trim() }); $("stnSetup").value = ""; msg("연결했어요"); stnPaint(); stnTick();
+    };
+    $("stnCodeGo").onclick = async () => {
+      const v = $("stnCode").value.trim(); if (!v) { msg("원장님 코드를 넣어 주세요"); return; }
+      const old = staff; staff = v;
+      const st = await pullServerSheets();
+      if (st === "badcode") { staff = old; msg("코드가 맞지 않아요", 4000); stnPaint(); return; }
+      try { localStorage.setItem(CODE_KEY, staff); } catch (e) { }
+      $("stnCode").value = ""; msg("저장했어요"); stnPaint();
+    };
+    $("stnTest").onclick = async () => {
+      await pullBase();
+      const id = BASE && Object.keys(BASE)[0];
+      if (!id) { msg("시험지 자료를 받지 못했어요 — 인터넷을 확인해 주세요", 5000); return; }
+      try { await stnPrint({ u: id, s: "concept", v: 0, n: "테스트", c: codeOf(id, "concept", 0) }); stnLog("🧪 테스트 인쇄 · " + codeOf(id, "concept", 0)); } catch (e) { msg("테스트 인쇄 실패 · " + String(e.message || e).slice(0, 60), 5000); }
+    };
+    await pullBase();
+    stnPaint();
+    /* 창을 작게 줄여 두면 브라우저가 화면 쪽 타이머를 늦춘다 — 워커 타이머로 2.5초마다 깨운다 */
+    try {
+      const w = new Worker(URL.createObjectURL(new Blob(["setInterval(function(){postMessage(1)},2500)"], { type: "text/javascript" })));
+      w.onmessage = stnTick;
+    } catch (e) { setInterval(stnTick, 2500); }
+    stnTick();
+  }
   $("dHome").onclick = goHome;
 
   /* ---------- 시험지 그리기 (생성기 render.py 와 같은 모양) ---------- */
@@ -803,9 +1013,10 @@ th{color:var(--t2);font-size:14px}
       '<canvas class="qr" data-qr="GNS|' + esc(ex.code) + "|" + side + '"></canvas></div></div>';
   }
   function info(ex, side) {
-    if (side === 2) return '<div class="info"><div class="f"><em>이름</em></div><div class="f" style="flex:0 0 36mm"><em>2쪽(뒷면)</em></div></div>';
+    const nm = ex._name ? '<span class="nm">' + esc(ex._name) + "</span>" : "";
+    if (side === 2) return '<div class="info"><div class="f"><em>이름</em>' + nm + '</div><div class="f" style="flex:0 0 36mm"><em>2쪽(뒷면)</em></div></div>';
     const t = ex.minutes ? '<div class="f time">제한 시간 ' + ex.minutes + "분</div>" : "";
-    return '<div class="info"><div class="f"><em>이름</em></div><div class="f"><em>날짜</em></div>' + t + '<div class="f" style="flex:0 0 34mm"><em>점수</em><span style="margin-left:auto;color:#4c6b6b">/ ' + pts(ex.points) + "</span></div></div>";
+    return '<div class="info"><div class="f"><em>이름</em>' + nm + '</div><div class="f"><em>날짜</em></div>' + t + '<div class="f" style="flex:0 0 34mm"><em>점수</em><span style="margin-left:auto;color:#4c6b6b">/ ' + pts(ex.points) + "</span></div></div>";
   }
   function footer(ex, side) { return '<div class="ft"><span><b>GNS 영어수학</b> · 진심으로 소통하는 교육 · 답은 번호 칸 안에 크게</span><span class="side">' + esc(ex.code) + " · " + side + "/2</span></div>"; }
   function page(ex, side, sub, body, rule) {
@@ -964,7 +1175,7 @@ th{color:var(--t2);font-size:14px}
     if (openAdm) { admDay = dayKey(); $("adm").hidden = false; admDraw(); }
   }
   window.__GNS_PRINTROOM__ = { myPart: myPart, unitsFor: unitsFor, mergeDays: mergeDays, renderExam: renderExam, baseSheet: baseSheet, pullSheets: pullSheets, baseUnits: () => Object.keys(BASE || {}) };
-  if (isOn()) start(false); else $("off").hidden = false;
+  if (STATION) startStation(); else if (isOn()) start(false); else $("off").hidden = false;
 })();
 </script>
 </body>
