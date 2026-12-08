@@ -7644,13 +7644,35 @@ create policy gns_state_rw on public.gns_state
   }
   /* 🧭 회차 시험지 자동 연결 — 단원 자동 인식이 읽은 코드에 회차(v05 등)가 있으면
      그 회차 정답표(서버)로 채점한다. 회차를 모르면 기본 정답표와 대조해 '다른 시험지'로 0점이 되던 문제 */
+  /* 인쇄실(태블릿)이 오늘·어제 이 학생에게 뽑아 준 회차 — gns-attend 행의 days[날짜][학생].p (예: m2-case-01-v01) */
+  async function printedVer(e) {
+    if (!cloudConfigured() || !currentId || !VSTAGE_NO[e.stage]) return 0;
+    try {
+      const c = cloudCfg();
+      const r = await fetchTimeout(c.url + "/rest/v1/gns_state?id=eq.gns-attend&select=students", { headers: { apikey: c.key, Authorization: "Bearer " + c.key }, cache: "no-store" }, 8000);
+      if (!r.ok) return 0;
+      const rows = await r.json(), days = (rows && rows[0] && rows[0].students && rows[0].students.days) || {};
+      const pre = e.unit + "-" + VSTAGE_NO[e.stage] + "-v";
+      const keys = Object.keys(days).sort().slice(-2).reverse();   /* 오늘 → 어제 */
+      for (const d of keys) {
+        const rec = days[d] && days[d][String(currentId)];
+        const list = (rec && Array.isArray(rec.p)) ? rec.p.filter(x => String(x).indexOf(pre) === 0) : [];
+        if (list.length) return Number(String(list[list.length - 1]).slice(pre.length)) || 0;   /* 가장 나중에 뽑은 것 */
+      }
+    } catch (err) {}
+    return 0;
+  }
+  /* 🧭 회차 시험지 자동 연결 — 시험지 꼬리말 코드(m2-case-01-v05)에서 읽은 회차, 못 읽었으면 인쇄실 기록의 회차로
+     그 회차 정답표(서버)를 붙여 채점한다. 회차를 모르면 기본 정답표와 대조해 '다른 시험지'로 0점이 되던 문제 */
   async function autoVerApply(k) {
     const e = entry(k), pk = e._paperPick;
-    if (!pk || !pk.ver || e.ver || e.result || e.confirmed || !VSTAGE_NO[e.stage]) return;
-    if (pk.shotAt && e.shotAt && pk.shotAt !== e.shotAt) return;
-    if (pk.unit && pk.unit !== e.unit) return;
-    if (pk.stage && pk.stage !== e.stage) return;
-    e.ver = pk.ver;
+    if (e.ver || e.confirmed || !VSTAGE_NO[e.stage]) return;
+    if (e.result && !e.result.wrongPaper) return;          /* 정상 채점된 것은 그대로 — 다른 시험지·실패만 다시 맞춘다 */
+    let v = 0, how = "";
+    if (pk && pk.ver && (!pk.shotAt || !e.shotAt || pk.shotAt === e.shotAt) && (!pk.unit || pk.unit === e.unit) && (!pk.stage || pk.stage === e.stage)) { v = pk.ver; how = "시험지 코드"; }
+    if (!v) { v = await printedVer(e); how = "인쇄실 기록"; }
+    if (!v) return;
+    e.ver = v;
     persistZone();
     const code = examCode(e);
     await loadVerKey(code, k);
@@ -7659,7 +7681,7 @@ create policy gns_state_rw on public.gns_state
       toast("⚠️ 회차 정답표(" + code + ")를 서버에서 받지 못해 기본 정답표로 채점합니다" + (VKEYS[code] && VKEYS[code].error ? " · " + VKEYS[code].error : ""));
       return;
     }
-    toast("📗 회차 시험지 인식: " + code + " 정답표로 채점합니다");
+    toast("📗 회차 시험지 연결(" + how + "): " + code + " 정답표로 채점합니다");
     try { renderKeyBar(k); renderPhoto(k); } catch (err) {}
   }
   async function gradeStation(k) {
