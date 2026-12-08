@@ -3712,7 +3712,8 @@ create policy gns_state_rw on public.gns_state
     /* 옮길 자리가 이미 다른 시험지로 차 있으면 덮어쓰지 않는다 (엉뚱한 기록 손실 방지) */
     const destUnit = (o.unitId && UNIT[o.unitId]) ? o.unitId : currentUnitId;
     const destStudent = o.studentId || currentId;
-    const destKey = String(destStudent) + "|" + destUnit + "|" + k;
+    const kk = (o.toK >= 1 && o.toK <= 3) ? Number(o.toK) : k;   /* 단계에 맞는 자리(개념 1 · 계산 2 · 응용 3)로 옮길 때 */
+    const destKey = String(destStudent) + "|" + destUnit + "|" + kk;
     const dest = zone[destKey];
     const destBusy = !!(dest && destKey !== fromKey && (dest.confirmed || dest.result ||
       dest.photo || dest.hasPhoto || dest.photo2 || dest.hasPhoto2) && (dest.shotAt || 0) !== snap.shotAt);
@@ -3723,11 +3724,11 @@ create policy gns_state_rw on public.gns_state
       if (!movedStu) return { ok: false, why: "no-student", studentId: o.studentId };
     }
     if (o.unitId && o.unitId !== currentUnitId && UNIT[o.unitId]) setUnit(o.unitId);   /* 상단 단원·정답표 배지 갱신 */
-    const toKey = storeKey(k);
-    const to = entry(k);
+    const toKey = storeKey(kk);
+    const to = entry(kk);
     const ids = unitStageIds(UNIT[currentUnitId]);
     to.unit = currentUnitId;
-    to.stage = (o.stageId && ids.indexOf(o.stageId) >= 0) ? o.stageId : defaultStage(k);
+    to.stage = (o.stageId && ids.indexOf(o.stageId) >= 0) ? o.stageId : defaultStage(kk);
     to.photo = snap.photo; to.photo2 = snap.photo2;
     to.thumb = snap.thumb; to.thumb2 = snap.thumb2;
     to.hasPhoto = snap.hasPhoto; to.hasPhoto2 = snap.hasPhoto2;
@@ -3752,7 +3753,7 @@ create policy gns_state_rw on public.gns_state
     persistZone();
     renderAll();
     try { scanRender(); } catch (e) {}   /* 배지의 ‘스캔 수신’ 자리·학생도 바로 갱신 */
-    return { ok: true, entry: to, movedStu: movedStu, fromKey: fromKey, toKey: toKey, from: from };
+    return { ok: true, entry: to, k: kk, movedStu: movedStu, fromKey: fromKey, toKey: toKey, from: from };
   }
   /* 단원·단계만 바꾸는 예전 이름 — 학생은 그대로 */
   async function autoUnitMove(k, unitId, stageId, pick) {
@@ -3778,6 +3779,9 @@ create policy gns_state_rw on public.gns_state
     const from = { unit: cur.unit, stage: cur.stage, student: currentId };
     const nextStage = pick.stage || (pick.unit === from.unit ? from.stage : defaultStageForUnit(pick.unit, k));
     const sameUnit = (pick.unit === from.unit) && (nextStage === from.stage);
+    /* 시험지 단계의 제자리 — 응용 시험지가 1번 자리로 들어와도 3번 자리로 옮긴다 (그 자리가 비어 있을 때만) */
+    let homeK = k;
+    for (const n of [1, 2, 3]) if (STATION_STAGE[n] === nextStage) homeK = n;
 
     /* 👤 시험지에 적힌 이름 → 학생. 명단에서 확실히 1명일 때만 바꾼다. */
     let targetStu = null, stuState = "blank", holdMsg = "";
@@ -3800,16 +3804,23 @@ create policy gns_state_rw on public.gns_state
       studentNow: from.student, studentTo: targetStu ? targetStu.id : from.student,
       confidence: pick.confidence, switched: !sameUnit || !!targetStu
     };
-    if (sameUnit && !targetStu) {
+    if (sameUnit && !targetStu && homeK === k) {
       cur._paperPick = Object.assign({}, pick, { shotAt: cur.shotAt });
       if (!holdMsg) delete cur._autoHold;
       persistZone();
       return pick;
     }
-    const r = await autoZoneMove(k, {
+    const mvOpt = {
       studentId: targetStu ? targetStu.id : null, unitId: pick.unit, stageId: nextStage,
-      pick: Object.assign({}, pick, { shotAt: cur.shotAt }), hold: holdMsg
-    });
+      pick: Object.assign({}, pick, { shotAt: cur.shotAt }), hold: holdMsg, toK: homeK
+    };
+    let r = await autoZoneMove(k, mvOpt);
+    /* 제자리가 다른 시험지로 차 있으면 — 예전처럼 지금 자리에서 단계만 바꾼다 */
+    if (r && !r.ok && r.why === "dest-busy" && homeK !== k) {
+      mvOpt.toK = k;
+      r = (sameUnit && !targetStu) ? { ok: true, entry: cur, k: k, same: true } : await autoZoneMove(k, mvOpt);
+      if (r && r.same) { cur._paperPick = Object.assign({}, pick, { shotAt: cur.shotAt }); persistZone(); return pick; }
+    }
     if (!r || !r.ok) {   /* 옮기지 못함 — 사진은 그대로 두고 자동 저장만 보류한다 */
       cur._paperPick = Object.assign({}, pick, { shotAt: cur.shotAt });
       const who = (students.find(s => s.id === ((r || {}).studentId)) || {}).name || "그";
@@ -3824,6 +3835,12 @@ create policy gns_state_rw on public.gns_state
     const to = r.entry;
     if (!to._autoHold) delete to._autoHold;
     SCAN_UNIT.switched++;
+    if (r.k && r.k !== k) {
+      SCAN_UNIT.movedK = r.k;
+      /* 화면은 옮긴 자리를 보여 주되, 다음 스캔을 받을 기본 자리는 그대로 둔다 */
+      try { const keepK = SCAN.lastK; selectStation(r.k); SCAN.lastK = keepK; } catch (err) {}
+      toast("📥 " + autoUnitLabel(to) + " 시험지라서 " + r.k + "번 자리로 옮겼어요");
+    }
     const stuName = (currentStudent() || {}).name || "";
     const text = (targetStu && sameUnit)
       ? "🧭 시험지 인식: [" + stuName + "] 학생으로 자동 전환했어요"
@@ -4215,7 +4232,9 @@ create policy gns_state_rw on public.gns_state
   /* 스캔 → 채점 → (자동 저장). 실패는 조용히 삼키지 않고 고정 알림에 원인을 남긴다 */
   async function scanGradeAndMaybeSave(k, wantSave) {
     let threw = null;
+    SCAN_UNIT.gradedK = 0;
     try { await runAI(k); } catch (err) { threw = err; }
+    if (SCAN_UNIT.gradedK >= 1 && SCAN_UNIT.gradedK <= 3) k = SCAN_UNIT.gradedK;   /* 단계에 맞는 자리로 옮겨 채점했으면 그 자리 기준 */
     const e = entry(k);
     if (threw || e.lastError) {
       scanAlertShow("🚨 자동 채점 실패 — " + scanErrText(threw || e.lastError) + " · 스캔 감시는 계속합니다. 다시 스캔하거나 ‘AI 채점 실행’을 눌러 주세요");
@@ -7614,14 +7633,19 @@ create policy gns_state_rw on public.gns_state
       if ((pre.photo || pre.photo2) && pre.src !== "sample" && !cached) {
         const btn0 = $("#gradeBtn" + k), label0 = btn0 ? btn0.textContent : "";
         if (btn0) { btn0.disabled = true; btn0.textContent = "⏳ 시험지 확인 중..."; }
+        SCAN_UNIT.movedK = 0;
         try { await autoUnitRecognize(k); } catch (err) {}
         finally {
           /* 전환되면 버튼 DOM 은 그대로다 — 본 채점을 위해 원래대로 돌려놓는다 */
           const btn1 = $("#gradeBtn" + k);
           if (btn1) { btn1.textContent = label0; btn1.disabled = !(entry(k).photo || entry(k).photo2); }
         }
+        /* 단계에 맞는 다른 자리로 옮겨졌으면 그 자리에서 채점한다 */
+        const mk = SCAN_UNIT.movedK; SCAN_UNIT.movedK = 0;
+        if (mk && mk !== k) { SCAN_UNIT.gradedK = mk; return gradeStation(mk); }
       }
     }
+    SCAN_UNIT.gradedK = k;
     const e = entry(k);
     if (stationBlocked(k)) {
       toast("이 단원은 계산력 없는 2단계 단원입니다 — 1번(개념)·3번(응용) 자리를 사용하세요");
