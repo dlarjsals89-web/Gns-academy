@@ -1,22 +1,13 @@
 // GNS 시험장 채점 서버 함수 (gns-grade)
 // ------------------------------------------------------------------
-// · Gemini API 키는 Supabase 비밀값 GEMINI_API_KEY 에만 둔다. 태블릿·코드에는 두지 않는다.
-// · AI 두 개 교차 판독: 주 채점(문항별 O/X·점수)과 별도로, 다른 모델이 "학생이 쓴 답만"
+// · 채점 AI: Gemini (GEMINI_API_KEY · 무료 등급)만 쓴다. 유료 AI(Claude 등)는 쓰지 않는다.
+//   ANTHROPIC_API_KEY 비밀값이 남아 있어도 이 함수는 읽지 않는다.
+// · 키는 Supabase 비밀값에만 둔다. 태블릿·코드에는 두지 않는다.
+// · AI 두 개 교차 판독: 주 채점(문항별 O/X·점수)과 별도로, 다른 Gemini 모델이 "학생이 쓴 답만"
 //   받아 적는다. 두 판독이 다른 문항은 시험장 화면에서 원장님 확인으로 넘어간다.
-//   - OPENAI_API_KEY 와 OPENAI_MODEL 비밀값이 있으면 두 번째 판독은 OpenAI 모델이 맡는다
-//     (회사가 다른 AI라 같은 실수를 덜 겹친다).
-//   - 없으면 두 번째 판독은 다른 Gemini 모델이 맡는다.
-// · 학생별 글씨 견본: public.gns_handwriting (공개 키로 접근 불가) 에 저장된 견본 사진과
-//   지난 판독 교정 기록을 채점할 때 함께 보여 준다. 견본 사진은 이 함수 밖으로 내보내지 않는다.
-// · 시험지 누적 보관: 원장님이 확정한 시험지(사진+확인된 답)를 public.gns_exam_archive 에
-//   쌓는다. 채점할 때 그 학생의 최근 확정 시험지 2장을 글씨 견본으로 함께 보여 준다.
-//   보관함 내려받기(archive-list/get/mark)는 비밀값 GNS_STAFF_CODE 를 아는 사람만 할 수 있다.
-//   PC로 옮긴 시험지는 학생마다 최근 KEEP_REF 장만 남기고 사진을 비운다(무료 용량 보호).
-// · 회차 시험지(1~20회): 정답표는 public.gns_exam_keys 에만 있다. 시험장은 key-plan 으로
-//   정답 없는 문항 구성(번호·배점)만 받고, 채점할 때 이 함수가 정답표를 프롬프트에 붙인다.
-//   정답표 올리기(keys-upload)는 GNS_STAFF_CODE 가 필요하다.
-// · 인쇄용 시험지(정답 없음): public.gns_exam_sheets. sheets-upload / sheet-list / sheet-get 모두 GNS_STAFF_CODE 필요.
-// · GNS 사이트(github.io)에서 온 요청만 받는다. (다른 웹사이트 차단용 · 완전한 인증은 아님)
+//   (OPENAI_API_KEY 와 OPENAI_MODEL 비밀값이 있으면 두 번째 판독은 OpenAI 모델이 맡는다 · 유료)
+// · 학생별 글씨 견본 / 시험지 누적 보관 / 회차 정답표 / 인쇄용 시험지 / 보관함 내려받기는 예전과 같다.
+// · GNS 사이트(github.io)에서 온 요청만 받는다.
 // ------------------------------------------------------------------
 const ALLOW = ["https://dlarjsals89-web.github.io"];
 const GEMINI_MODELS = ["gemini-3.5-flash", "gemini-3.5-flash-lite"];
@@ -368,9 +359,17 @@ Deno.serve(async (req: Request) => {
       return out({ ok: true, saved: rows.length }, 200, cors);
     }
     if (action === "sheet-list") {
-      const r = await db("gns_exam_sheets?select=code,unit,stage,version,grade,tag:sheet->>tag,title:sheet->>title&order=code.asc&limit=10000");
-      if (!r.ok) return out({ error: "조회 실패 " + r.status }, 500, cors);
-      return out({ items: await r.json() }, 200, cors);
+      /* Supabase REST 는 한 번에 최대 1,000줄만 준다 — 시험지가 5,000장이 넘으므로 끝까지 나눠 받는다 */
+      const all: Json[] = [];
+      for (let off = 0; off < 100000;) {
+        const r = await db(`gns_exam_sheets?select=code,unit,stage,version,grade,tag:sheet->>tag,title:sheet->>title&order=code.asc&limit=1000&offset=${off}`);
+        if (!r.ok) return out({ error: "조회 실패 " + r.status }, 500, cors);
+        const page = await r.json();
+        if (!Array.isArray(page) || !page.length) break;
+        all.push(...(page as Json[]));
+        off += page.length;
+      }
+      return out({ items: all }, 200, cors);
     }
     const c = cleanId(body.code);
     const r = await db(`gns_exam_sheets?code=eq.${encodeURIComponent(c)}&select=sheet`);
@@ -419,8 +418,8 @@ Deno.serve(async (req: Request) => {
 
   if (action !== "grade") return out({ error: "알 수 없는 요청" }, 400, cors);
 
-  /* ---------- 채점 ---------- */
-  const gkey = Deno.env.get("GEMINI_API_KEY");
+  /* ---------- 채점 (Gemini 전용 · 무료) ---------- */
+  const gkey = Deno.env.get("GEMINI_API_KEY") ?? "";
   if (!gkey) return out({ error: "NO_SECRET · Supabase 비밀값 GEMINI_API_KEY 가 아직 없습니다" }, 503, cors);
   let prompt = body.prompt;
   const images = body.images;
