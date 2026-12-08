@@ -590,12 +590,14 @@
       /* 부스 기본값 — 학생이 마음대로 다른 학생 지갑으로 넘어가지 못하게 잠근다 (원장님이 끌 수 있다) */
       lockSwitch: (raw.lockSwitch === undefined || raw.lockSwitch === null) ? true : !!raw.lockSwitch,
       confirmPin: !!raw.confirmPin,
+      /* 🖥 원장님 PC — 이 기기는 원장님만 쓰는 컴퓨터. 탭을 옮겨도·자리를 비워도 12시간 동안 PIN을 다시 묻지 않는다 */
+      desk: !!raw.desk,
       at: num(raw.at, 0)
     };
   }
   function adminSave(patch) {
     var c = adminCfg();
-    var o = { hash: c.hash, custom: c.custom, keep: c.keep, lockSwitch: c.lockSwitch, confirmPin: c.confirmPin, at: c.at };
+    var o = { hash: c.hash, custom: c.custom, keep: c.keep, lockSwitch: c.lockSwitch, confirmPin: c.confirmPin, desk: c.desk, at: c.at };
     if (patch) Object.assign(o, patch);
     lsSet(ADMIN_KEY, JSON.stringify(o));
     adminEvent(isAdmin());
@@ -607,12 +609,12 @@
   function isAdmin() {
     if (ssGet(ADMIN_SESS)) return true;
     var c = adminCfg();
-    if (c.keep) { var t = +lsGet(ADMIN_KEEP) || 0; if (t > Date.now()) return true; }
+    if (c.keep || c.desk) { var t = +lsGet(ADMIN_KEEP) || 0; if (t > Date.now()) return true; }
     return false;
   }
   function grantAdmin(keep) {
     ssSet(ADMIN_SESS, String(Date.now()));
-    lsSet(ADMIN_KEEP, keep ? String(Date.now() + ADMIN_KEEP_MS) : '0');
+    lsSet(ADMIN_KEEP, (keep || adminCfg().desk) ? String(Date.now() + ADMIN_KEEP_MS) : '0');
     adminEvent(true);
     idleReset();
   }
@@ -631,6 +633,7 @@
   function idleReset() {
     if (idleTimer) { clearTimeout(idleTimer); idleTimer = 0; }
     if (!isAdmin()) return;
+    if (adminCfg().desk) return;              /* 🖥 원장님 PC — 무조작 잠금 없음 (🔒 잠그기 버튼으로만 잠근다) */
     idleTimer = setTimeout(function () {
       idleTimer = 0;
       if (!isAdmin()) return;
@@ -641,6 +644,15 @@
   if (typeof document !== 'undefined' && document.addEventListener) {
     ['pointerdown', 'keydown', 'touchstart', 'input', 'wheel'].forEach(function (ev) {
       document.addEventListener(ev, function () { if (isAdmin()) idleReset(); }, { passive: true, capture: true });
+    });
+  }
+  /* 🖥 원장님 PC — 다른 탭에서 열거나 잠그면 이 탭도 바로 따라간다 */
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('storage', function (ev) {
+      if (!ev || ev.key !== ADMIN_KEEP) return;
+      var t = +ev.newValue || 0;
+      if (t > Date.now()) { if (adminCfg().desk) { adminEvent(true); idleReset(); } }
+      else { ssDel(ADMIN_SESS); clearTimeout(idleTimer); idleTimer = 0; adminEvent(false); }
     });
   }
   function checkPin(v) { return pinHash(String(v == null ? '' : v).replace(/\D/g, '')) === adminCfg().hash; }
@@ -675,6 +687,8 @@
       '.gp-err{min-height:15px;margin:7px 2px 0;font-size:11px;font-weight:800;color:#FF9A85}' +
       '.gp-keep{display:flex;align-items:center;gap:7px;margin:6px 2px 13px;font-size:11px;font-weight:700;color:#C3CCDE;cursor:pointer}' +
       '.gp-keep input{width:15px;height:15px;accent-color:#E7B84F}' +
+      '.gp-keep.gp-desk{align-items:flex-start;line-height:1.55;margin-top:-5px;padding:8px 9px;border:1px solid rgba(231,184,79,.45);border-radius:10px;background:rgba(231,184,79,.08)}' +
+      '.gp-keep.gp-desk input{flex:0 0 auto;margin-top:2px}.gp-keep.gp-desk b{color:#F3D58A}' +
       '.gp-btns{display:flex;gap:8px}' +
       '.gp-btn{flex:1;height:42px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);' +
       'color:#E9EEF7;font-size:13px;font-weight:900;cursor:pointer;font-family:inherit}' +
@@ -729,6 +743,7 @@
         '<input class="gp-in" id="gpIn" type="password" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="••••" aria-label="원장님 PIN 4자리">' +
         '<div class="gp-err" id="gpErr"></div>' +
         '<label class="gp-keep"><input type="checkbox" id="gpKeep"> 이 기기에서 원장 모드 유지 (최대 12시간 · 무조작 3분이면 잠금)</label>' +
+        '<label class="gp-keep gp-desk"><input type="checkbox" id="gpDesk"><span>🖥 이 기기는 <b>원장님 PC</b> — 탭을 옮기거나 자리를 비워도 12시간 동안 PIN을 다시 묻지 않기 (학생이 쓰는 태블릿에서는 켜지 마세요)</span></label>' +
         '<div class="gp-btns"><button type="button" class="gp-btn" data-gp-x>취소</button><button type="button" class="gp-btn pri" id="gpOk">확인</button></div>' +
         '</div>';
       document.body.appendChild(wrap);
@@ -736,6 +751,9 @@
       var keep = wrap.querySelector('#gpKeep'), card = wrap.querySelector('.gp-card');
       sub.textContent = opt.sub || '원장님만 바꿀 수 있는 기능입니다. 4자리 PIN을 넣어 주세요.';
       keep.checked = !!adminCfg().keep;
+      var desk = wrap.querySelector('#gpDesk');
+      desk.checked = !!adminCfg().desk;
+      function saveDesk() { if (!!desk.checked !== !!adminCfg().desk) adminSave({ desk: !!desk.checked }); }
       var done = false;
       function close(ok) {
         if (done) return;
@@ -776,6 +794,7 @@
         if (mode === 'new2') {
           if (v !== firstNew) { askNew('두 번 넣은 번호가 달라요 · 처음부터 다시 정해 주세요'); shake(); return; }
           adminSave({ hash: pinHash(v), custom: true, at: Date.now() });
+          saveDesk();
           grantAdmin(!!keep.checked); close(true); return;
         }
         if (lockLeft()) { input.value = ''; err.textContent = lockMsg(); shake(); return; }
@@ -783,6 +802,7 @@
           pinFail.n = 0; pinFail.until = 0; pinFail.lv = 0; pinFailSave();
           /* 기본 PIN(9393)으로는 원장 모드를 열지 않고, 새 PIN을 정해야만 열린다 */
           if (!adminCfg().custom) { askNew(); return; }
+          saveDesk();
           grantAdmin(!!keep.checked); close(true); return;
         }
         pinFail.n++;
@@ -1168,6 +1188,8 @@
     DEFAULT_PIN: DEFAULT_PIN,
     IDLE_MS: IDLE_MS,
     touch: idleReset,
+    isDesk: function () { return !!adminCfg().desk; },
+    setDesk: function (on) { adminSave({ desk: !!on }); if (isAdmin()) { lsSet(ADMIN_KEEP, on ? String(Date.now() + ADMIN_KEEP_MS) : (adminCfg().keep ? lsGet(ADMIN_KEEP) || '0' : '0')); idleReset(); } },
     GRADES: STU_GRADES.slice(),
     students: studentList,
     addStudent: stuAdd,
@@ -3751,7 +3773,7 @@ var AV_SPR = {"v":"v8-sd","scale":0.55,"fixed":{"cx":515,"feet":1414,"hh":1338},
     mount: mountPcBlock
   };
   window.GNS_HASH = fnv1a;
-  window.__GNS_BUILD__ = '2026.12.06-harden1';
+  window.__GNS_BUILD__ = '2026.12.08-desk1';
 
   /* 시작 */
   try { ensure(); } catch (e) { }

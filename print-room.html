@@ -6,6 +6,12 @@
 <title>GNS 프린트실 · 출결과 내 시험지 인쇄</title>
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#15595a">
+<link rel="manifest" href="manifest-print.webmanifest">
+<link rel="icon" href="icon-print-192.png">
+<link rel="apple-touch-icon" href="icon-print-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="GNS 프린트실">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <style>
@@ -308,6 +314,7 @@ th{color:var(--t2);font-size:14px}
   <p class="lead" style="margin-bottom:22px">학원 프린트실 태블릿에서 출결을 체크하고 시험지를 뽑는 곳이에요. 원장님이 한 번 켜 주시면 열려요.</p>
   <div class="rowx" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
    <button type="button" class="bt" id="offOn">원장님 · 프린트실 켜기</button>
+   <button type="button" class="bt g" data-app-install>📲 태블릿에 앱으로 설치</button>
    <a class="bt g" href="world.html">진도표로 돌아가기</a>
   </div>
  </div>
@@ -323,6 +330,7 @@ th{color:var(--t2);font-size:14px}
   </div>
   <div class="rowx">
    <button type="button" class="bt g" id="admFs">전체 화면</button>
+   <button type="button" class="bt g" data-app-install>📲 태블릿에 앱으로 설치</button>
    <button type="button" class="bt g" id="admSync">학생·출결 새로 받기</button>
    <a class="bt g" href="world.html">진도표</a>
    <a class="bt g" href="print.html">원장님 인쇄 화면</a>
@@ -346,7 +354,39 @@ th{color:var(--t2);font-size:14px}
 <div id="sheet" aria-hidden="true"></div>
 <div id="msg" role="status"></div>
 
-<script src="gns-wallet.js?v=8"></script>
+<div class="ov" id="appHelp" hidden role="dialog" aria-modal="true" aria-labelledby="appHelpT">
+ <div class="dlg">
+  <div class="rowx" style="justify-content:space-between"><h2 id="appHelpT">📲 GNS 프린트실 앱 설치</h2><button type="button" class="bt" id="appHelpX">닫기</button></div>
+  <p class="stat" id="appHelpMsg" style="line-height:1.7;white-space:pre-line"></p>
+ </div>
+</div>
+<script src="gns-wallet.js?v=9"></script>
+<script>
+/* 📲 프린트실을 태블릿 홈 화면 앱으로 설치 — 설치하면 주소창 없이 전체 화면으로 바로 열린다 */
+(function () {
+  var deferred = null;
+  var standalone = (window.matchMedia && (matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches)) || navigator.standalone === true;
+  function btns() { return Array.prototype.slice.call(document.querySelectorAll('[data-app-install]')); }
+  function paint() { btns().forEach(function (b) { b.hidden = !!standalone; }); }
+  function help(msg) { var h = document.getElementById('appHelp'); document.getElementById('appHelpMsg').textContent = msg; h.hidden = false; }
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    try { navigator.serviceWorker.register('sw.js').catch(function () { }); } catch (e) { }
+  }
+  window.addEventListener('beforeinstallprompt', function (ev) { ev.preventDefault(); deferred = ev; paint(); });
+  window.addEventListener('appinstalled', function () { deferred = null; standalone = true; paint(); help('설치했어요.\n홈 화면의 「GNS 프린트실」 아이콘으로 열어 주세요.'); });
+  document.addEventListener('click', function (ev) {
+    var t = ev.target && ev.target.closest ? ev.target.closest('[data-app-install]') : null;
+    if (!t) return;
+    if (deferred) { var d = deferred; deferred = null; try { d.prompt(); } catch (e) { } return; }
+    var ua = navigator.userAgent || '';
+    if (/iPad|iPhone|Macintosh/.test(ua) && 'ontouchend' in document) help('아이패드는 사파리에서:\n1. 아래(또는 위)의 공유 버튼 ⬆️ 를 누릅니다\n2. 「홈 화면에 추가」를 누릅니다\n3. 홈 화면의 「GNS 프린트실」 아이콘으로 엽니다');
+    else if (/SamsungBrowser/.test(ua)) help('삼성 인터넷에서는:\n1. 오른쪽 아래 ≡ 메뉴를 누릅니다\n2. 「현재 페이지 추가」 → 「홈 화면」을 누릅니다\n\n크롬으로 이 주소를 열면 「앱 설치」 한 번으로 더 깔끔하게 설치됩니다.');
+    else help('크롬에서:\n1. 오른쪽 위 ⋮ 메뉴를 누릅니다\n2. 「앱 설치」 또는 「홈 화면에 추가」를 누릅니다\n3. 홈 화면의 「GNS 프린트실」 아이콘으로 엽니다\n\n(이미 설치했다면 홈 화면 아이콘으로 열어 주세요)');
+  });
+  document.getElementById('appHelpX').onclick = function () { document.getElementById('appHelp').hidden = true; };
+  paint();
+})();
+</script>
 <script src="gns-qr.js"></script>
 <script>
 (function () {
