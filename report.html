@@ -83,6 +83,16 @@ button.b[disabled]{opacity:.62;cursor:progress}
 @media screen and (max-width:760px){.sheet.hw{width:auto;max-width:100%;padding:16px}.hwmeta{grid-template-columns:1fr 1fr}
  .hwhead{flex-wrap:wrap;align-items:flex-start}.hwhead .t{flex:1 1 100%;order:3;margin-top:2px}.hwhead .d{order:2;margin-left:auto;text-align:right}}
 
+/* ===== 📷 시험지 검토 ===== */
+.pv{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px;align-items:start}
+@media (max-width:820px){.pv{grid-template-columns:1fr}}
+.pv .imgs{display:grid;gap:10px}
+.pv .imgs a{display:block;border:1px solid var(--bd);border-radius:8px;overflow:hidden;background:#f3f5fa}
+.pv .imgs img{display:block;width:100%;height:auto}
+.pv .imgs small{display:block;padding:4px 8px;background:#f3f5fa;color:var(--mut)}
+.pv .ans td,.pv .ans th{font-size:13px;padding:5px 6px}
+.revd{color:var(--ok);font-weight:700}.notrev{color:var(--gold);font-weight:700}
+tr.cur td{background:#eef4ff}
 .rgate{position:fixed;inset:0;z-index:999;display:none;place-items:center;background:linear-gradient(160deg,#e9f7f6,#fff);padding:20px;text-align:center;font-family:inherit}
 .rgate.on{display:grid}.rgate .box{max-width:400px}.rgate h2{color:#15595a;margin:12px 0 6px}.rgate p{color:#55707a}
 .rgate button{margin-top:14px;font:inherit;font-weight:800;font-size:17px;padding:12px 26px;border:0;border-radius:12px;background:#1a9ea0;color:#fff;cursor:pointer}
@@ -99,7 +109,7 @@ html.in-desk header .rnav{display:none}
  <p style="margin-top:14px"><a href="world.html" style="color:#127e7f">진도표로 돌아가기</a></p>
 </div></div>
 <header class="no-print"><a class="rnav" id="rnavExam" href="exam-zone.html" title="시험존으로 돌아갑니다">← 시험존</a><a class="rnav" id="rnavWorld" href="world.html" title="진도표를 엽니다">🗺️ 진도표</a><b>GNS 성적 관리</b><span class="mut" style="color:#9fc2d4;font-size:12px;margin-right:auto">시험장 실제 기록 연동</span>
-<nav><button data-t="rec" class="on">성적 입력</button><button data-t="stu">학생</button><button data-t="rep">성적표 출력</button><button data-t="sms">알림·문자</button><button data-t="data">가져오기·백업</button></nav></header>
+<nav><button data-t="rec" class="on">성적 입력</button><button data-t="stu">학생</button><button data-t="rep">성적표 출력</button><button data-t="pho">📷 시험지 검토</button><button data-t="sms">알림·문자</button><button data-t="data">가져오기·백업</button></nav></header>
 <main>
 <div class="alert no-print" id="idleBanner" hidden></div>
 <section id="rec" class="tab no-print">
@@ -134,6 +144,20 @@ html.in-desk header .rnav{display:none}
  <div class="sheet" id="sheet"><p class="mut" style="text-align:center">학생과 기간을 고르고 “성적표 만들기”를 눌러 주세요.</p></div>
  <div class="hwbar no-print" id="hwBar" hidden><b>📝 오답 맞춤 숙제지 (A4)</b><span class="mut">분석·문항·정답은 아래에서 바로 고칠 수 있어요</span><button class="b g" id="hRe">🔄 다시 생성</button><button class="b" id="hPr">🖨️ 숙제지 인쇄 / PDF 저장</button></div>
  <div class="sheet hw" id="hwSheet" hidden><p class="mut" style="text-align:center">AI 오답 맞춤 숙제를 만들면 여기에 A4 숙제지가 나옵니다.</p></div>
+</section>
+<section id="pho" class="tab no-print" hidden>
+ <div class="card"><h2>📷 학생이 친 시험지 사진 <small id="phCnt"></small></h2>
+  <p class="mut" style="margin-top:0;font-size:13px">시험장에서 <b>AI로 채점하고 확정한 시험지</b>는 사진과 학생 답이 서버 보관함에 자동으로 저장됩니다. 여기서 사진을 보고 채점이 맞았는지 검토하세요. (원장님 PC로 내려받은 시험지는 학생마다 최근 3장만 서버에 사진이 남습니다 — 나머지는 PC 폴더에 있어요)</p>
+  <div class="row">
+   <label>학생<select id="phS"><option value="">전체</option></select></label>
+   <label>보기<select id="phF"><option value="todo">검토 안 한 것</option><option value="">전체</option></select></label>
+   <label id="phCodeL">원장님 코드<input type="password" id="phCode" placeholder="GNS_STAFF_CODE" autocomplete="off" style="width:170px"></label>
+   <button class="b" id="phGo">🔄 불러오기</button>
+  </div>
+  <div class="aistat" id="phStat">“불러오기”를 누르면 서버 보관함의 시험지 목록을 가져옵니다.</div>
+ </div>
+ <div class="card"><div class="scroll"><table><thead><tr><th>확정 날짜<th>학생<th>단원<th>단계<th>점수<th>검토<th></tr></thead><tbody id="phT"></tbody></table></div></div>
+ <div class="card" id="phView" hidden></div>
 </section>
 <section id="sms" class="tab no-print" hidden>
  <div class="card"><h2>오래 시험을 안 본 학생</h2><p class="mut" style="margin-top:0">마지막 시험이 <b>6개월(180일)</b> 이상 지난 학생을 모아 보여 줍니다. 오랜만에 시험을 보는 학생은 글씨가 바뀌었을 수 있으니, 첫 시험은 AI 판독을 꼼꼼히 확인하거나 <a href="archive.html">글씨 등록지</a>를 새로 받아 주세요.</p>
@@ -267,7 +291,94 @@ function render(){
  });
  if(!allStudents().length)st.append(tr(["시험장에 등록된 학생이 없습니다 — 시험장(3D 맵·시험장)에서 학생을 등록해 주세요."]));
 }
-document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));document.querySelectorAll(".tab").forEach(s=>s.hidden=s.id!==b.dataset.t)});
+/* ============ 📷 시험지 검토 — 서버 보관함(gns_exam_archive) 읽기 ============
+   · 시험장이 확정할 때 archive-add 로 쌓은 사진·학생 답을 gns-grade 의 archive-list / archive-get 으로 읽는다.
+   · 원장님 코드(GNS_STAFF_CODE)가 필요하다 — 인쇄실(print.html·print-room.html)에 넣어 둔 코드(gns-print-staff-v1)를 같이 쓴다.
+   · 검토 완료 표시는 이 브라우저(gns-report-reviewed-v1)에만 저장한다. */
+const PH_REV_KEY="gns-report-reviewed-v1",PH_CODE_KEY="gns-print-staff-v1";
+const PH={items:[],cache:{},cur:null};
+function phRev(){return readLS(PH_REV_KEY)||{}}
+function phSetRev(id,on){const r=phRev();if(on)r[id]=Date.now();else delete r[id];try{localStorage.setItem(PH_REV_KEY,JSON.stringify(r))}catch(e){}}
+function phCode(){const v=String($("phCode").value||"").trim();if(v)return v;try{return String(localStorage.getItem(PH_CODE_KEY)||"").trim()}catch(e){return ""}}
+function phStat(t,cls){const n=$("phStat");n.className="aistat"+(cls?" "+cls:"");n.textContent=t}
+async function phCall(body){
+ const c=readLS(AI_CLOUD_KEY)||{};const url=String(c.url||"").trim().replace(/\/+$/,""),key=String(c.key||"").trim();
+ if(!url||!key)throw new Error("Supabase 연결 정보가 없습니다 — 시험장 ⚙ 원장님 설정의 ☁️ 클라우드 칸(또는 10초 세팅 코드)을 먼저 넣어 주세요");
+ const code=phCode();if(!code)throw new Error("원장님 코드(GNS_STAFF_CODE)를 넣어 주세요 — 프린트실 태블릿에 넣은 코드와 같습니다");
+ const r=await fetch(url+"/functions/v1/gns-grade",{method:"POST",headers:{"Content-Type":"application/json",apikey:key,Authorization:"Bearer "+key},body:JSON.stringify(Object.assign({staff_code:code},body))});
+ let j={};try{j=await r.json()}catch(e){}
+ if(!r.ok)throw new Error((r.status===401?"원장님 코드가 맞지 않습니다":"서버 HTTP "+r.status)+(j&&j.error&&r.status!==401?" · "+String(j.error).slice(0,100):""));
+ return j;
+}
+function phDate(v){const d=v?new Date(v):null;return d&&!isNaN(d)?d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"):"—"}
+function phRender(){
+ const rev=phRev(),who=$("phS").value,f=$("phF").value,T=$("phT");T.replaceChildren();
+ const list=PH.items.filter(x=>(!who||String(x.student_id)===who)&&(f!=="todo"||!rev[x.id]));
+ $("phCnt").textContent=PH.items.length?"· 보관 "+PH.items.length+"장 · 검토 안 함 "+PH.items.filter(x=>!rev[x.id]).length+"장":"";
+ list.forEach(x=>{
+  const b=el("button","사진 보기","b g");b.style.cssText="padding:3px 10px";b.onclick=()=>phOpen(x.id);
+  const row=tr([phDate(x.confirmed_at),x.student_name||"—",x.unit_label||unitName(x.unit),stageName(x.stage),x.score!=null?x.score+"점":"—",el("span",rev[x.id]?"✓ 검토함":"검토 전",rev[x.id]?"revd":"notrev"),b]);
+  if(PH.cur===x.id)row.className="cur";T.append(row);
+ });
+ if(!list.length)T.append(tr([PH.items.length?"조건에 맞는 시험지가 없습니다 (보기: 전체로 바꿔 보세요)":"보관된 시험지가 없습니다"]));
+}
+async function phLoad(){
+ const btn=$("phGo");setBusy(btn,true,"불러오는 중…");phStat("서버 보관함을 읽는 중…");
+ try{
+  const j=await phCall({action:"archive-list",all:true});
+  PH.items=(j.items||[]).slice().sort((a,b)=>String(b.confirmed_at).localeCompare(String(a.confirmed_at)));
+  const v=String($("phCode").value||"").trim();if(v){try{localStorage.setItem(PH_CODE_KEY,v)}catch(e){}$("phCode").value=""}
+  $("phCodeL").style.display="none";
+  const sel=$("phS"),keep=sel.value,seen={};sel.replaceChildren(Object.assign(el("option","전체"),{value:""}));
+  PH.items.forEach(x=>{const id=String(x.student_id);if(seen[id])return;seen[id]=1;const o=el("option",x.student_name||id);o.value=id;sel.append(o)});
+  if([...sel.options].some(o=>o.value===keep))sel.value=keep;
+  phStat("✅ 시험지 "+PH.items.length+"장을 불러왔습니다"+(PH.items.length>=500?" (가장 오래된 500장까지만 보입니다)":""),"ok");
+  phRender();
+ }catch(e){phStat("⚠ "+String(e.message||e),"no");$("phCodeL").style.display=""}
+ finally{setBusy(btn,false)}
+}
+/* 사진 위에 채점 표시 — 맞으면 빨간 동그라미, 틀리면 빨간 체크(✓). box=[위,왼쪽,아래,오른쪽] 0~1000 */
+function phMark(src,marks){return new Promise(res=>{const img=new Image();img.onload=()=>{try{
+ const W=img.naturalWidth,H=img.naturalHeight,cv=document.createElement("canvas");cv.width=W;cv.height=H;const g=cv.getContext("2d");g.drawImage(img,0,0);
+ g.strokeStyle="rgba(226,30,30,.88)";g.lineCap="round";g.lineJoin="round";
+ marks.forEach(a=>{const [t,l,b,r]=a.box.map(Number);const x0=l/1000*W,x1=r/1000*W,y0=t/1000*H,y1=b/1000*H;
+  const cx=(x0+x1)/2,cy=(y0+y1)/2,h=Math.max(y1-y0,W*.025),w=Math.max(x1-x0,h);
+  g.lineWidth=Math.max(3,Math.min(W,H)*.006);g.beginPath();
+  if(a.ok){g.ellipse(cx,cy,w/2+h*.35,h/2+h*.35,0,0,Math.PI*2)}
+  else{const s=h*1.1;g.moveTo(cx-s*.55,cy);g.lineTo(cx-s*.1,cy+s*.5);g.lineTo(cx+s*.7,cy-s*.7)}
+  g.stroke()});
+ res(cv.toDataURL("image/jpeg",.9))}catch(e){res(src)}};img.onerror=()=>res(src);img.src=src})}
+async function phOpen(id){
+ PH.cur=id;phRender();const V=$("phView");V.hidden=false;V.replaceChildren(el("p","시험지 사진을 불러오는 중…","mut"));
+ try{
+  const it=PH.cache[id]||(PH.cache[id]=(await phCall({action:"archive-get",id:id})).item);
+  const rev=phRev();V.replaceChildren();
+  const head=el("div");head.className="row";head.style.cssText="justify-content:space-between;align-items:center;margin-bottom:10px";
+  head.append(el("h2",(it.student_name||"")+" · "+(it.unit_label||unitName(it.unit))+" · "+stageName(it.stage)+" · "+(it.score!=null?it.score+"점":"")));
+  const rb=el("button",rev[id]?"↩ 검토 취소":"✓ 검토 완료","b"+(rev[id]?" g":""));rb.onclick=()=>{phSetRev(id,!phRev()[id]);phOpen(id)};
+  head.append(rb);V.append(head);
+  V.append(el("p","확정 "+phDate(it.confirmed_at)+(it.exam_code?" · 시험지 코드 "+it.exam_code:"")+(rev[id]?" · 검토 "+phDate(rev[id]):""),"mut"));
+  const pv=el("div");pv.className="pv";const im=el("div");im.className="imgs";
+  const allAns=Array.isArray(it.answers)?it.answers:[];
+  for(const [i,p] of [it.photo1,it.photo2].entries()){if(!p)continue;
+   const marks=allAns.filter(a=>Array.isArray(a.box)&&(Number(a.img)||1)===i+1);
+   const src=marks.length?await phMark(p,marks):p;
+   const a=el("a");a.href="#";a.title="크게 보기";a.onclick=ev=>{ev.preventDefault();const w=window.open("","_blank");if(w){w.document.title=(it.student_name||"")+" "+(i+1)+"쪽";const g=w.document.createElement("img");g.src=src;g.style.maxWidth="100%";w.document.body.style.margin="0";w.document.body.append(g)}};
+   const g=el("img");g.src=src;g.alt=(i+1)+"쪽 사진";a.append(g,el("small",(i+1)+"쪽 · "+(marks.length?"⭕ 맞음 · ✔ 틀림 표시 · ":"")+"눌러서 크게 보기"));im.append(a)}
+  if((it.photo1||it.photo2)&&!allAns.some(a=>Array.isArray(a.box)))im.append(el("small","이 시험지는 문항 위치 정보가 없어 사진에 O·✓ 표시를 못 했습니다 (오늘 이후 AI로 채점한 시험지부터 표시됩니다)","mut"));
+  if(!it.photo1&&!it.photo2)im.append(el("p","이 시험지 사진은 원장님 PC 폴더로 옮겨져 서버에는 없습니다.","mut"));
+  const side=el("div");side.append(el("h2","학생 답 · AI 채점"));
+  const ans=Array.isArray(it.answers)?it.answers:[];
+  if(ans.length){const t=el("table");t.className="ans";const h=el("thead");h.innerHTML="<tr><th>문항<th>학생 답<th>정답<th>채점</tr>";t.append(h);const b=el("tbody");
+   ans.forEach(a=>b.append(tr([String(a.label||a.no||""),a.student_answer||"",a.correct_answer||"",el("span",a.ok?"O":"X",a.ok?"ok":"no")])));t.append(b);
+   const n=ans.filter(a=>a.ok).length;side.append(el("p","맞음 "+n+" / "+ans.length+"문항","mut"),t)}
+  else side.append(el("p","저장된 문항별 답이 없습니다.","mut"));
+  pv.append(im,side);V.append(pv);
+  V.scrollIntoView({behavior:"smooth",block:"start"});
+ }catch(e){V.replaceChildren(el("p","⚠ "+String(e.message||e),"no"))}
+}
+$("phGo").onclick=phLoad;$("phS").onchange=phRender;$("phF").onchange=phRender;
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));document.querySelectorAll(".tab").forEach(s=>s.hidden=s.id!==b.dataset.t);if(b.dataset.t==="pho"&&!PH.items.length&&phCode())phLoad()});
 $("rF").onchange=render;$("rD").value=new Date().toISOString().slice(0,10);
 $("sAdd").onclick=()=>{const n=$("sN").value.trim();if(!n)return;DB.students.push({id:uid(),name:n,grade:$("sG").value.trim(),phone:$("sH").value.trim()});["sN","sG","sH"].forEach(i=>$(i).value="");save();render()};
 $("rAdd").onclick=()=>{const sid=$("rS").value,u=$("rU").value.trim(),p=$("rP").value;if(!sid||!u||p===""||!$("rD").value){alert("학생, 날짜, 단원, 점수를 모두 입력해 주세요.");return}

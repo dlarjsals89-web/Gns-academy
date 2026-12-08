@@ -7045,7 +7045,9 @@ create policy gns_state_rw on public.gns_state
             prompt: { type: "STRING" },
             student_answer: { type: "STRING" }, correct_answer: { type: "STRING" },
             ok: { type: "BOOLEAN" }, points: { type: "NUMBER" }, max: { type: "NUMBER" },
-            reason: { type: "STRING" }
+            reason: { type: "STRING" },
+            img: { type: "INTEGER", description: "이 문항의 학생 답이 보이는 사진 순서 (첫 사진 1, 둘째 사진 2)" },
+            box: { type: "ARRAY", items: { type: "INTEGER" }, description: "그 사진에서 학생 답 칸의 위치 [위, 왼쪽, 아래, 오른쪽] — 사진 세로·가로를 각각 0~1000으로 본 정수" }
           },
           required: ["no", "ok"]
         }
@@ -7064,7 +7066,8 @@ create policy gns_state_rw on public.gns_state
       "학생이 종이에 손으로 푼 시험지를 찍은 사진" + (e.photo2 ? " 두 장(앞·뒤)" : "") + "을 보고, 문항별로 채점해 JSON으로만 답한다.",
       "",
       "· 학년/단원: " + (u.tierLabel || "") + " " + u.name + " (단원 id: " + e.unit + ")",
-      "· 시험 단계: " + st.name + " — " + st.how
+      "· 시험 단계: " + st.name + " — " + st.how,
+      "· 위치 표시: items 의 각 문항에 img(그 답이 보이는 사진 순서 1 또는 2)와 box(그 사진에서 학생이 답을 쓴 칸의 위치 [위, 왼쪽, 아래, 오른쪽], 사진 세로·가로를 0~1000으로 본 정수)를 적는다. 선생님이 사진 위에 O·✓ 표시를 그릴 때 쓴다."
     ];
     if (plan) {
       head.push("· 배점: 아래 공식 정답표의 문항 배점을 그대로 쓴다. 100점 환산은 정답표 지시대로 계산한다.");
@@ -7266,7 +7269,7 @@ create policy gns_state_rw on public.gns_state
       await fnCall({
         action: "archive-add", student_id: currentId, student_name: studentName(), unit: e.unit, unit_label: unitLabel(e.unit),
         stage: e.stage, score: score, photo1: p1, photo2: p2, exam_code: examCode(e) || undefined,
-        answers: items.map(it => ({ label: it.label || it.no, no: it.no, student_answer: it.student_answer, correct_answer: it.correct_answer, ok: it.ok }))
+        answers: items.map(it => ({ label: it.label || it.no, no: it.no, student_answer: it.student_answer, correct_answer: it.correct_answer, ok: it.ok, img: p2 ? it.img : 1, box: it.box || undefined }))
       }, 60000);
       e.archived = Date.now();
       persistZone();
@@ -7438,6 +7441,13 @@ create policy gns_state_rw on public.gns_state
     return info;
   }
 
+  /* AI가 준 답 칸 위치 [위,왼쪽,아래,오른쪽] (0~1000) — 성적표 사진 위 O·✓ 표시에 쓴다. 이상하면 버린다 */
+  function boxOf(b) {
+    if (!Array.isArray(b) || b.length !== 4) return null;
+    const v = b.map(Number);
+    if (!v.every(x => isFinite(x) && x >= 0 && x <= 1000) || v[2] <= v[0] || v[3] <= v[1]) return null;
+    return v.map(Math.round);
+  }
   function normalizeResult(raw, e, src, model) {
     const plan = keyPlan(e);
     /* 공식 정답표의 문항 배점표 — 모델이 매긴 max를 믿지 않고 학원 배점으로 고정한다 */
@@ -7464,7 +7474,9 @@ create policy gns_state_rw on public.gns_state
         ok: !!it.ok,
         points: points,
         max: max,
-        reason: String(it.reason || (it.ok ? "정답" : "오답"))
+        reason: String(it.reason || (it.ok ? "정답" : "오답")),
+        img: Number(it.img) === 2 ? 2 : 1,
+        box: boxOf(it.box)
       };
     });
     let score = Number(raw.score);
