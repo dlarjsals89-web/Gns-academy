@@ -17,7 +17,7 @@ var SHELL = [
   'report.html',
   'print-room.html',
   'gns-wallet.js',
-  'gns-wallet.js?v=10',
+  'gns-wallet.js?v=11',
   'icon-print-192.png',
   'data/answer-keys.json',
   'icon-192.png'
