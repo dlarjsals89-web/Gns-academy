@@ -288,7 +288,7 @@ th{color:var(--t2);font-size:14px}
     <div class="vers" id="pVers"></div>
     <h2 style="margin-top:8px">다른 시험지가 필요하면</h2>
     <button type="button" class="alt" id="pOther">다른 단원 고르기</button>
-    <div class="tip">내 학년 시험지만 보여요. 이미 친 회차는 자동으로 다음 회차로 넘어가요.</div>
+    <div class="tip">내 학년 단원과 지난 학년 단원, 선수 단원을 다 쳐서 열린 단원이 보여요. 이미 친 회차는 자동으로 다음 회차로 넘어가요.</div>
    </div>
   </div>
  </main>
@@ -424,7 +424,7 @@ th{color:var(--t2);font-size:14px}
     h1: "공통수학1", h2: "공통수학2", dae: "대수", mi1: "미적분1", geo: "기하" };
   const IDLE_MS = 60000, DONE_SEC = 8;
 
-  let staff = "", LIST = [], CATALOG = [], STUDENTS = [], ATT = { days: {} };
+  let staff = "", LIST = [], CATALOG = [], PREREQ = {}, STUDENTS = [], ATT = { days: {} };
   let tier = "", cur = null, sel = { unit: "", stage: "", ver: 0 }, scr = "home", admDay = "";
   try { staff = localStorage.getItem(CODE_KEY) || ""; } catch (e) { }
 
@@ -492,6 +492,10 @@ th{color:var(--t2);font-size:14px}
       const m = t.match(/var UNITS = (\[\{.*?\}\]);/);
       const a = m ? JSON.parse(m[1]) : [];
       if (Array.isArray(a) && a.length) CATALOG = a;
+      /* 선수 단원 표 — 진도표와 같은 규칙으로 "선수 단원을 다 쳐서 열린 단원"을 찾는다 */
+      const pm = t.match(/var PREREQ = (\{.*?\});/);
+      const pr = pm ? JSON.parse(pm[1]) : null;
+      if (pr && typeof pr === "object") PREREQ = pr;
     } catch (e) { }
   }
   async function pullServerSheets() {
@@ -537,17 +541,44 @@ th{color:var(--t2);font-size:14px}
     return st;
   }
   function verName(v) { return Number(v) ? Number(v) + "회차" : "기본 시험지"; }
-  /* 학생 학년의 단원 (인쇄용 시험지가 올라온 것만) — 진도표 차례대로 */
+  /* 학생이 인쇄할 수 있는 단원 (인쇄용 시험지가 올라온 것만) — 진도표 차례대로
+     · own  : 내 학년 단원
+     · open : 다른 학년이지만 선수 단원을 모두 통과해 열린 단원 (진도표 world.html 과 같은 규칙)
+     · past : 이미 지나간 학년(아래 학년)의 단원 — 복습용 */
+  function unitFull(st, id) {
+    const c = CATALOG.find(x => x.id === id);
+    const ids = c && c.nc ? ["concept", "app"] : STAGES;
+    const q = (st.conquest && st.conquest[id]) || {};
+    return ids.every(k => q[k]);
+  }
+  function prereqOpen(st, id) {
+    const pre = PREREQ[id];
+    return Array.isArray(pre) && pre.length > 0 && pre.every(pid => unitFull(st, pid));
+  }
+  const FROM_LABEL = { own: "", open: "선수 단원 통과로 열림", past: "지난 학년 복습" };
   function unitsFor(st) {
     const have = {};
     LIST.forEach(x => { const u = have[x.unit] || (have[x.unit] = { id: x.unit, tag: x.tag || "", title: x.title || x.unit, grade: x.grade || "", stages: {} }); (u.stages[x.stage] || (u.stages[x.stage] = [])).push(Number(x.version) || 0); });
     Object.values(have).forEach(u => Object.values(u.stages).forEach(v => v.sort((a, b) => a - b)));
     const g = st.grade || "", lab = TIER_LABEL[g] || "";
     let out = [];
-    if (CATALOG.length) CATALOG.forEach(c => { if (c.t === g && have[c.id]) { const u = have[c.id]; u.name = c.n || u.title; out.push(u); } });
+    const gi = TIER_ORDER.indexOf(g);
+    if (CATALOG.length) {
+      const own = [], open = [], past = [];
+      CATALOG.forEach(c => {
+        const u = have[c.id];
+        if (!u) return;
+        const ti = TIER_ORDER.indexOf(c.t);
+        const from = c.t === g ? "own" : prereqOpen(st, c.id) ? "open" : (gi >= 0 && ti >= 0 && ti < gi) ? "past" : "";
+        if (!from) return;
+        u.name = c.n || u.title; u.from = from; u.tierLab = TIER_LABEL[c.t] || c.t || "";
+        (from === "own" ? own : from === "open" ? open : past).push(u);
+      });
+      out = own.concat(open, past);
+    }
     if (!out.length) out = Object.values(have).filter(u => u.grade === g || (lab && u.grade === lab) || u.id.indexOf(g + "-") === 0)
       .sort((a, b) => String(a.tag).localeCompare(String(b.tag), "ko", { numeric: true }));
-    out.forEach(u => { u.name = u.name || u.title; u.order = STAGES.filter(s => u.stages[s]); });
+    out.forEach(u => { u.name = u.name || u.title; u.from = u.from || "own"; u.tierLab = u.tierLab || lab; u.order = STAGES.filter(s => u.stages[s]); });
     return out;
   }
   function passed(st, u, s) { return !!(st.conquest && st.conquest[u.id] && st.conquest[u.id][s]); }
@@ -561,7 +592,7 @@ th{color:var(--t2);font-size:14px}
     const us = unitsFor(st);
     const open = us.filter(u => nextStage(st, u));
     const mid = open.find(u => u.order.some(s => passed(st, u, s)) || (st.statuses && st.statuses[u.id] === "active"));
-    const u = mid || open[0] || us[0];
+    const u = mid || open.find(x => x.from === "own") || open.find(x => x.from === "open") || open[0] || us[0];
     if (!u) return null;
     const s = nextStage(st, u) || u.order[u.order.length - 1];
     return { unit: u.id, stage: s, ver: nextVer(st, u, s) };
@@ -686,7 +717,7 @@ th{color:var(--t2);font-size:14px}
         : "내 학년에 올라온 시험지가 아직 없어요. 선생님께 말해 주세요.";
       return;
     }
-    $("pTitle").textContent = (TIER_LABEL[cur.grade] || "") + " · " + u.name;
+    $("pTitle").textContent = (u.tierLab || TIER_LABEL[cur.grade] || "") + " · " + u.name + (u.from !== "own" ? " (" + FROM_LABEL[u.from] + ")" : "");
     $("pStages").innerHTML = STAGES.map(s => {
       if (!u.stages[s]) return s === "calc" ? '<button type="button" class="lock" disabled><b>' + STAGE[s] + "</b><span>이 단원은 연산 시험이 없어요</span></button>" : "";
       const ok = passed(cur, u, s), lk = locked(cur, u, s), on = s === sel.stage;
@@ -703,7 +734,7 @@ th{color:var(--t2);font-size:14px}
   $("pStages").onclick = e => { const b = e.target.closest("button[data-s]"); if (!b || b.disabled) return; const u = unitsFor(cur).find(x => x.id === sel.unit); sel.stage = b.dataset.s; sel.ver = nextVer(cur, u, sel.stage); drawPrint(); };
   $("pVers").onclick = e => { const b = e.target.closest("button[data-v]"); if (!b) return; sel.ver = Number(b.dataset.v); drawPrint(); };
   $("pOther").onclick = () => {
-    $("pickList").innerHTML = unitsFor(cur).map(u => { const s = nextStage(cur, u); return '<button type="button" data-u="' + esc(u.id) + '" class="' + (s ? "" : "done") + '"><b>' + esc(u.name) + "</b><span>" + (s ? "다음 차례 " + STAGE[s] : "모두 통과") + "</span></button>"; }).join("");
+    $("pickList").innerHTML = unitsFor(cur).map(u => { const s = nextStage(cur, u); return '<button type="button" data-u="' + esc(u.id) + '" class="' + (s ? "" : "done") + '"><b>' + (u.from !== "own" ? esc(u.tierLab) + " · " : "") + esc(u.name) + "</b><span>" + (u.from !== "own" ? FROM_LABEL[u.from] + " · " : "") + (s ? "다음 차례 " + STAGE[s] : "모두 통과") + "</span></button>"; }).join("");
     $("pick").hidden = false;
   };
   $("pickX").onclick = () => $("pick").hidden = true;
