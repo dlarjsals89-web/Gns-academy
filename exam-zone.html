@@ -8222,6 +8222,21 @@ create policy gns_state_rw on public.gns_state
     if (b) b.querySelector(".veil").addEventListener("click", hideCutin);
   })();
 
+  /* 📦 전체 백업(명부·진도·점수·코인)은 하루 한 번 — 그날 첫 확정 때만 PC에 저장한다.
+     (예전처럼 확정마다 저장하면 파일이 시험지 수만큼 쌓이고, PC 폴더 미연결 기기에서는 저장 창이 매번 뜬다) */
+  const PC_BACKUP_DAY_KEY = "gns-pc-backup-day-v1";
+  function pcBackupDaily() {
+    if (!window.GNS_PC) return;
+    const d = new Date(), today = d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
+    let last = "";
+    try { last = localStorage.getItem(PC_BACKUP_DAY_KEY) || ""; } catch (err) { }
+    if (last === today) return;
+    try {
+      Promise.resolve(window.GNS_PC.backup()).then(r => {
+        if (r && r.ok !== false) { try { localStorage.setItem(PC_BACKUP_DAY_KEY, today); } catch (err) { } }
+      }, () => { });
+    } catch (err) { }
+  }
   /* 확정 후 — PC 폴더가 연결되어 있으면 시험지 사진을 파일로 저장하고 태블릿 사진은 정리 */
   async function archivePhotos(e, k) {
     const pc = window.GNS_PC;
@@ -8288,7 +8303,7 @@ create policy gns_state_rw on public.gns_state
       toast("🔒 최종 확정을 마쳐 원장 모드를 잠갔습니다");
     }, 1200);
     /* 💾 PC 폴더가 연결되어 있으면 사진·전체 백업을 파일로 남긴다 */
-    setTimeout(() => { archivePhotos(e, k); if (window.GNS_PC) { try { window.GNS_PC.backup(); } catch (err) { } } }, 500);
+    setTimeout(() => { archivePhotos(e, k); pcBackupDaily(); }, 500);
     const u = UNIT[e.unit];
     const stg = STAGE_DEF[e.stage] || {};
     if (gain) {
