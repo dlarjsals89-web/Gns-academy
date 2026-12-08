@@ -3,7 +3,7 @@
 import os, json, functools, threading, socketserver, http.server
 from playwright.sync_api import sync_playwright
 
-ROOT = '/workspace/work/Gns-academy'; OUT = '/workspace/downloads'; PORT = 8820
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OUT = '/workspace/downloads'; PORT = 8820
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 h = functools.partial(Q, directory=ROOT); socketserver.TCPServer.allow_reuse_address = True
@@ -13,16 +13,15 @@ threading.Thread(target=srv.serve_forever, daemon=True).start()
 STU = {"app": "x", "version": 4, "students": [{"id": "s1", "name": "김하늘", "grade": "m2",
         "conquest": {}, "exams": [], "statuses": {}, "avatar": {"hair": "bob", "color": "#3C9BD8", "acc": "cap"}}], "selected": "s1"}
 W = {"v": 2, "byStudent": {"s1": {"v": 2, "coins": 1800, "owned": {"newton": {"lv": 2, "star": 1}}}}, "migrated": {}}
-ENV = {'LD_LIBRARY_PATH': '/workspace/work/chrome/libs/lib',
-       'VK_ICD_FILENAMES': '/workspace/work/chrome/swiftshader/vk_swiftshader_icd.json',
-       'VK_DRIVER_FILES': '/workspace/work/chrome/swiftshader/vk_swiftshader_icd.json'}
+ENV = {'LD_LIBRARY_PATH': '/workspace/tmp/deps/root/usr/lib/x86_64-linux-gnu:/workspace/tmp/sysroot/usr/lib/x86_64-linux-gnu'}
+CHROME = '/workspace/tmp/chrome/opt/google/chrome/chrome'
 
 res = []
 def ok(n, c, d=''):
     res.append((n, bool(c), d)); print(('PASS ' if c else 'FAIL ') + n + (' :: ' + str(d) if d else ''))
 
 with sync_playwright() as p:
-    b = p.chromium.launch(executable_path='/workspace/work/chrome/chrome-linux/chromium',
+    b = p.chromium.launch(executable_path=CHROME,
                           args=['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle',
                                 '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'], env=ENV)
     base = 'http://127.0.0.1:%d/' % PORT
@@ -39,7 +38,7 @@ with sync_playwright() as p:
     pg.wait_for_timeout(1200)
 
     n = len(pg.query_selector_all('#cosGrid .cos-card'))
-    ok('옷장: 소품 8종 진열', n == 8, n)
+    ok('옷장: 소품 62종 진열', n == 62, n)
     ok('옷장: 보유 0 · 착용 0', pg.inner_text('#cosMeta').find('보유 0') >= 0, pg.inner_text('#cosMeta'))
     ok('옷장: 코인 1,800', pg.inner_text('#coinBal') == '1,800', pg.inner_text('#coinBal'))
     ov = pg.evaluate("() => ({sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth})")
@@ -63,10 +62,23 @@ with sync_playwright() as p:
     ok('해제: avatar.cos 비었음', pg.evaluate("() => GNS_AVATAR.of('s1').cos.length") == 0)
     pg.click('[data-coswear="crown"][data-on="1"]'); pg.wait_for_timeout(500)
     ok('재착용: crown', pg.evaluate("() => GNS_AVATAR.of('s1').cos") == ['crown'])
-    # 후드도 구매(120)
-    pg.click('[data-cosbuy="hood"]'); pg.wait_for_selector('#confirmVeil.open'); pg.click('#cfYes'); pg.wait_for_timeout(600)
-    ok('후드 구매 후 착용 2', pg.evaluate("() => GNS_AVATAR.of('s1').cos.length") == 2,
+    # 다른 부위(의상)도 구매 — 머리는 그대로, 몸이 하나 더 겹쳐 입힌다
+    pg.click('[data-cosbuy="hoodie"]'); pg.wait_for_selector('#confirmVeil.open'); pg.click('#cfYes'); pg.wait_for_timeout(600)
+    ok('후드집업 구매 후 착용 2', pg.evaluate("() => GNS_AVATAR.of('s1').cos.length") == 2,
        pg.evaluate("() => GNS_AVATAR.of('s1').cos"))
+    # 🆕 새로 늘어난 코스메틱(벚꽃 머리핀 100)도 같은 경로로 사고 입는지
+    pg.click('[data-cosfilter="head"]'); pg.wait_for_timeout(300)
+    pg.click('[data-cosbuy="hairpin_blossom"]'); pg.wait_for_selector('#confirmVeil.open')
+    pg.click('#cfYes'); pg.wait_for_timeout(700)
+    st2 = pg.evaluate("() => ({ cos: GNS_AVATAR.of('s1').cos, owned: Object.keys(GNS_WALLET.cosmeticsOf('s1')).sort(), coins: GNS_WALLET.record('s1').coins })")
+    ok('신규 아이템: 벚꽃 머리핀 구매·착용', 'hairpin_blossom' in st2['owned'] and 'hairpin_blossom' in st2['cos'], st2)
+    ok('신규 아이템: 머리 슬롯 교체 (왕관 빠짐)', 'crown' not in st2['cos'], st2['cos'])
+    # 🎲 랜덤 코디 버튼 존재 + 눌러도 코인 그대로
+    coins_before = st2['coins']
+    pg.click('#cosRandom'); pg.wait_for_timeout(600)
+    rnd = pg.evaluate("() => ({ coins: GNS_WALLET.record('s1').coins, save: !document.getElementById('cosSave').hidden })")
+    ok('랜덤 코디: 버튼 동작·코인 불변', rnd['coins'] == coins_before, rnd)
+    ok('랜덤 코디: 저장 버튼 노출', rnd['save'], rnd)
     ok('옷장 PC 콘솔 에러 0', len(errs) == 0, errs[:4])
     pg.screenshot(path=os.path.join(OUT, 'coin-shop-costumes.png'), full_page=True)
 
@@ -82,7 +94,7 @@ with sync_playwright() as p:
     pg2.goto(base + 'coin-shop.html', wait_until='networkidle'); pg2.wait_for_timeout(900)
     ov2 = pg2.evaluate("() => ({sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth})")
     ok('옷장 모바일: 가로 넘침 없음', ov2['sw'] <= ov2['cw'], ov2)
-    ok('옷장 모바일: 카드 8', len(pg2.query_selector_all('#cosGrid .cos-card')) == 8)
+    ok('옷장 모바일: 카드 62', len(pg2.query_selector_all('#cosGrid .cos-card')) == 62)
     pg2.screenshot(path=os.path.join(OUT, 'coin-shop-costumes-mobile.png'), full_page=True)
     ok('옷장 모바일 에러 0', len(e2) == 0, e2[:3])
 
@@ -93,7 +105,7 @@ with sync_playwright() as p:
     pg3.evaluate("() => window.GNS_MAP.student('s1')"); pg3.wait_for_timeout(1200)
     pg3.evaluate("() => window.__GNS_WALK.rebuild()"); pg3.wait_for_timeout(1200)
     w = pg3.evaluate("() => { const i = window.__GNS_WALK.info(); return { cos: (i.student&&i.student.avatar||{}).cos, n: i.count }; }")
-    ok('math-3d: 산책 캐릭터에 cos 반영', (w.get('cos') or []) == ['crown', 'hood'] or (w.get('cos') or []) == ['hood', 'crown'], w)
+    ok('math-3d: 산책 캐릭터에 cos 반영', 'hairpin_blossom' in (w.get('cos') or []), w)
     ok('math-3d: 산책 캐릭터 있음', w['n'] >= 2, w['n'])
     pg3.evaluate("() => window.GNS_MAP.tier('m2')"); pg3.wait_for_timeout(1200)
     pg3.evaluate("() => window.__GNS_WALK.rebuild()"); pg3.wait_for_timeout(1500)

@@ -1232,7 +1232,19 @@
     { id: 'wave',     name: '물결 웨이브' },
     { id: 'twoblock', name: '투블럭' },
     { id: 'wolf',     name: '울프컷' },
-    { id: 'halfbun',  name: '반묶음' }
+    { id: 'halfbun',  name: '반묶음' },
+    { id: 'medium',    name: '미디엄컷' },
+    { id: 'hime',      name: '히메컷' },
+    { id: 'pixie',     name: '픽시컷' },
+    { id: 'regent',    name: '리젠트' },
+    { id: 'braid',     name: '땋은머리' },
+    { id: 'rollbun',   name: '롤빵머리' },
+    { id: 'sidetail',  name: '사이드테일' },
+    { id: 'wavebob',   name: '물결 단발' },
+    { id: 'curlylong', name: '컬리롱' },
+    { id: 'halfup',    name: '하프업' },
+    { id: 'twintail',  name: '양갈래롱' },
+    { id: 'longspiky', name: '삐죽롱' }
   ];
   var AV_FACES = [
     { id: 'sparkle', name: '반짝' },
@@ -1242,7 +1254,15 @@
     { id: 'cat',     name: '고양이' },
     { id: 'blush',   name: '수줍' },
     { id: 'star',    name: '별눈' },
-    { id: 'focus',   name: '집중' }
+    { id: 'focus',   name: '집중' },
+    { id: 'surprise', name: '놀람' },
+    { id: 'sulk',     name: '시무룩' },
+    { id: 'heart',    name: '하트눈' },
+    { id: 'sleepy',   name: '졸림' },
+    { id: 'smirk',    name: '냉소' },
+    { id: 'teary',    name: '울먹' },
+    { id: 'wink2',    name: '윙크2' },
+    { id: 'grin',     name: '활짝' }
   ];
   var AV_COLORS = [
     { id: 'navy',   name: '네이비', v: '#34518F' },
@@ -1256,7 +1276,15 @@
     { id: 'violet', name: '보라',   v: '#8260C6' },
     { id: 'slate',  name: '회색',   v: '#6C7887' },
     { id: 'crimson', name: '진홍',  v: '#B23A48' },
-    { id: 'pastel', name: '파스텔', v: '#A9C4E8' }
+    { id: 'pastel', name: '파스텔', v: '#A9C4E8' },
+    { id: 'peach',  name: '살구',   v: '#EE9E7C' },
+    { id: 'olive',  name: '올리브', v: '#8A8F3C' },
+    { id: 'teal',   name: '청록',   v: '#1F9C9C' },
+    { id: 'indigo', name: '남색',   v: '#3A3E96' },
+    { id: 'plum',   name: '자두',   v: '#8E3A6E' },
+    { id: 'gold',   name: '금색',   v: '#C7A22A' },
+    { id: 'cream',  name: '크림',   v: '#DFD3AE' },
+    { id: 'aqua',   name: '아쿠아', v: '#52CFD6' }
   ];
   var AV_ACCS = [
     { id: 'none',    name: '없음' },
@@ -1334,7 +1362,37 @@
     { id: 'ice_crystal',    name: '얼음 결정', icon: '❄️', price: 450,   slot: 'aura', rarity: 'epic',        ds: '발밑에서 솟는 서리 결정' },
     { id: 'aura',           name: '불꽃 오라', icon: '🔥', price: 600,   slot: 'aura', rarity: 'legendary',   ds: '발밑에서 타오르는 불꽃 오라' },
     { id: 'rainbow_aurora', name: '무지개 오로라', icon: '🌈', price: 1100, slot: 'aura', rarity: 'legendary', ds: '무지갯빛 띠가 감싸 도는 오로라' },
-    { id: 'blackhole',      name: '블랙홀 은하 오라', icon: '🕳️', price: 2000, slot: 'aura', rarity: 'mythic',  ds: '발밑에서 은하가 삼켜지는 블랙홀' }
+    { id: 'blackhole',      name: '블랙홀 은하 오라', icon: '🕳️', price: 2000, slot: 'aura', rarity: 'mythic',  ds: '발밑에서 은하가 삼켜지는 블랙홀' },
+    /* ── 머리 (+4) — 2026-12-09 확장 ──────────────────────────── */
+    { id: 'hairpin_blossom', name: '벚꽃 머리핀', icon: '🌸', price: 100,  slot: 'head', rarity: 'common',    ds: '머리에 내려앉은 벚꽃 한 송이' },
+    { id: 'santa_hat',       name: '산타 모자',   icon: '🎅', price: 260,  slot: 'head', rarity: 'rare',      ds: '폭신한 흰 털이 달린 빨간 산타 모자' },
+    { id: 'tiara',           name: '수정 티아라', icon: '💎', price: 460,  slot: 'head', rarity: 'epic',      ds: '수정 뾰족이가 반짝이는 가느다란 티아라' },
+    { id: 'unicorn_horn',    name: '유니콘 뿔',   icon: '🦄', price: 780,  slot: 'head', rarity: 'legendary', ds: '무지갯빛이 도는 나선 뿔' },
+    /* ── 눈 (+4) ──────────────────────────────────────────────── */
+    { id: 'heart_glasses',   name: '하트 안경',   icon: '😍', price: 120,  slot: 'eye',  rarity: 'common',    ds: '하트 렌즈로 세상을 보는 안경' },
+    { id: 'monocle',         name: '탐정 모노클', icon: '🧐', price: 260,  slot: 'eye',  rarity: 'rare',      ds: '한쪽 눈에 끼우는 금테 모노클 · 촌철살인' },
+    { id: 'frost_lens',      name: '서리 눈꽃 렌즈', icon: '❄️', price: 460, slot: 'eye', rarity: 'epic',     ds: '눈꽃이 자라난 얼음빛 렌즈' },
+    { id: 'void_eyes',       name: '심연의 눈',   icon: '🌌', price: 820,  slot: 'eye',  rarity: 'legendary', ds: '보랏빛으로 빛나는 심연의 눈동자' },
+    /* ── 의상 (+4) ────────────────────────────────────────────── */
+    { id: 'sailor',          name: '세일러 교복', icon: '⛵', price: 120,  slot: 'body', rarity: 'common',    ds: '흰 깃과 빨간 스카프의 세일러 교복' },
+    { id: 'padding_parka',   name: '겨울 패딩',   icon: '🧣', price: 280,  slot: 'body', rarity: 'rare',      ds: '폭신한 털후드가 달린 크림 패딩' },
+    { id: 'hanbok',          name: '새해 한복',   icon: '🎊', price: 480,  slot: 'body', rarity: 'epic',      ds: '옥빛 저고리에 분홍 고름을 두른 한복' },
+    { id: 'idol_stage',      name: '아이돌 무대 의상', icon: '✨', price: 760, slot: 'body', rarity: 'legendary', ds: '금장 견장과 스팽글이 빛나는 무대 의상' },
+    /* ── 날개·망토 (+4) ───────────────────────────────────────── */
+    { id: 'rainbow_wings',   name: '무지개 날개', icon: '🌈', price: 110,  slot: 'back', rarity: 'common',    ds: '파스텔 무지갯빛 깃털 날개' },
+    { id: 'snow_wings',      name: '눈꽃 날개',   icon: '❄️', price: 380,  slot: 'back', rarity: 'epic',      ds: '얼음 결정으로 피어난 투명한 날개' },
+    { id: 'hero_cape',       name: '히어로 망토', icon: '🦸', price: 420,  slot: 'back', rarity: 'epic',      ds: '바람에 휘날리는 진홍 히어로 망토' },
+    { id: 'phoenix_wings',   name: '불사조 날개', icon: '🔥', price: 1400, slot: 'back', rarity: 'mythic',    ds: '불꽃 깃털이 타오르는 불사조의 날개' },
+    /* ── 무기·소품 (+4) ───────────────────────────────────────── */
+    { id: 'book',            name: '문제집',      icon: '📚', price: 100,  slot: 'hand', rarity: 'common',    ds: '들고 다니면 든든한 두꺼운 문제집' },
+    { id: 'bubble_tea',      name: '버블티',      icon: '🧋', price: 180,  slot: 'hand', rarity: 'rare',      ds: '손에 들고 다니는 달콤한 버블티' },
+    { id: 'ruler_blade',     name: '30cm 자검',   icon: '📏', price: 300,  slot: 'hand', rarity: 'rare',      ds: '휘두르면 간담이 서늘한 30cm 자 대검' },
+    { id: 'star_scepter',    name: '별의 홀',     icon: '🌟', price: 520,  slot: 'hand', rarity: 'epic',      ds: '커다란 별이 빛나는 은빛 홀' },
+    /* ── 오라 (+4) ────────────────────────────────────────────── */
+    { id: 'petals',          name: '벚꽃 회오리', icon: '🌸', price: 120,  slot: 'aura', rarity: 'common',    ds: '발밑으로 벚꽃잎이 흩날린다' },
+    { id: 'snow_aura',       name: '눈 내리는 오라', icon: '🌨️', price: 260, slot: 'aura', rarity: 'rare',    ds: '발밑에 눈송이가 소복이 쌓인다' },
+    { id: 'notes',           name: '음표 링',     icon: '🎵', price: 430,  slot: 'aura', rarity: 'epic',      ds: '발밑에서 음표가 떠오르는 노래 고리' },
+    { id: 'lightning',       name: '번개 오라',   icon: '⚡', price: 700,  slot: 'aura', rarity: 'legendary', ds: '발밑에서 번개가 치솟는다' }
   ];
   var AV_COS_IDS = AV_COS.map(function (c) { return c.id; });
   function cosItem(id) {
@@ -1370,6 +1428,42 @@
       ds: '고양이 귀 · 붉은 각성 안광 · 구미호 불꽃 꼬리 · 불꽃 오라',
       items: ['cat_ears', 'red_awaken', 'fox_tail', 'aura', 'grimoire'],
       face: 'cat', hair: 'long', color: '#CE4A40'
+    },
+    {
+      id: 'spring', name: '벚꽃 봄날 세트', icon: '🌸',
+      ds: '벚꽃 머리핀 · 벚꽃 회오리 · 무지개 날개',
+      items: ['hairpin_blossom', 'petals', 'rainbow_wings'],
+      face: 'blush', hair: 'hime', color: '#DE6C9B'
+    },
+    {
+      id: 'winter', name: '겨울 산타 세트', icon: '🎅',
+      ds: '산타 모자 · 크림 패딩 · 눈꽃 날개 · 눈 내리는 오라',
+      items: ['santa_hat', 'padding_parka', 'snow_wings', 'snow_aura'],
+      face: 'grin', hair: 'rollbun', color: '#DFD3AE'
+    },
+    {
+      id: 'newyear', name: '새해 한복 세트', icon: '🎊',
+      ds: '옥빛 한복 · 수정 티아라 · 음표 링',
+      items: ['hanbok', 'tiara', 'notes'],
+      face: 'happy', hair: 'halfup', color: '#C7A22A'
+    },
+    {
+      id: 'honor', name: '우등생 세트', icon: '📚',
+      ds: '문제집 · 하트 안경 · GNS 학원 점퍼',
+      items: ['book', 'heart_glasses', 'jumper'],
+      face: 'focus', hair: 'pixie', color: '#3A3E96'
+    },
+    {
+      id: 'hero', name: '정의의 히어로 세트', icon: '🦸',
+      ds: '히어로 망토 · 성기사 갑옷 · 번개 트라이던트 · 번개 오라',
+      items: ['hero_cape', 'paladin_armor', 'thunder_trident', 'lightning'],
+      face: 'cool', hair: 'longspiky', color: '#B23A48'
+    },
+    {
+      id: 'unicorn', name: '무지개 유니콘 세트', icon: '🦄',
+      ds: '유니콘 뿔 · 눈꽃 날개 · 별의 홀 · 벚꽃 회오리',
+      items: ['unicorn_horn', 'snow_wings', 'star_scepter', 'petals'],
+      face: 'star', hair: 'curlylong', color: '#A9C4E8'
     }
   ];
   /* 같은 부위는 하나만 — 나중에 입은 것이 앞선 것을 밀어낸다 */
@@ -3109,6 +3203,73 @@ var AV_SPR = {"v":"v9-sd","scale":0.55,"fixed":{"cx":515,"feet":1414,"hh":1338},
         }
         var stars = [[-272, -26], [-212, 30], [-146, -40], [130, -34], [190, 24], [270, -14], [56, 44], [-56, -38], [0, -70]];
         for (var q = 0; q < stars.length; q++) star(CX + stars[q][0], FY + stars[q][1], 6 + (q % 3) * 3.4, 'rgba(240,220,255,.92)');
+      } else if (id === 'petals') {
+        ground(320, 96, [[0, 'rgba(255,182,210,.44)'], [0.5, 'rgba(255,124,172,.18)'], [1, 'rgba(255,124,172,0)']]);
+        var pt = [[-286, -26], [-214, 26], [-150, -56], [-84, 34], [-16, -18], [52, 40], [118, -46], [186, 20], [252, -14], [-250, 196], [-170, 240], [-96, 266], [-14, 288], [70, 270], [150, 242], [228, 200]];
+        for (var p1 = 0; p1 < pt.length; p1++) {
+          var pxx = CX + pt[p1][0], pyy = FY + pt[p1][1], prr = 14 + (p1 % 3) * 6;
+          ctx.save(); ctx.translate(pxx, pyy); ctx.rotate(p1 * 0.7);
+          for (var k1 = 0; k1 < 5; k1++) {
+            ctx.save(); ctx.rotate(k1 * Math.PI * 2 / 5);
+            ctx.beginPath(); ctx.moveTo(0, 0);
+            ctx.bezierCurveTo(-prr * 0.55, -prr * 0.95, prr * 0.55, -prr * 0.95, 0, 0);
+            ctx.fillStyle = k1 % 2 ? 'rgba(255,196,216,.96)' : 'rgba(255,140,182,.96)';
+            ctx.fill(); ctx.restore();
+          }
+          ctx.beginPath(); ctx.arc(0, 0, prr * 0.24, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(255,248,238,.95)'; ctx.fill();
+          ctx.restore();
+        }
+      } else if (id === 'snow_aura') {
+        ground(330, 104, [[0, 'rgba(198,236,255,.48)'], [0.5, 'rgba(120,196,246,.20)'], [1, 'rgba(120,196,246,0)']]);
+        var fl = [[-280, -20, 22], [-206, 44, 16], [-138, -58, 26], [-64, 26, 18], [10, -34, 24], [84, 48, 17], [156, -46, 22], [232, 22, 19], [-240, 210, 14], [-160, 258, 18], [-76, 288, 15], [10, 300, 19], [96, 282, 14], [178, 244, 17], [248, 196, 13]];
+        for (var f1 = 0; f1 < fl.length; f1++) {
+          var sxx = CX + fl[f1][0], syy = FY + fl[f1][1], srr = fl[f1][2];
+          ctx.save(); ctx.translate(sxx, syy);
+          ctx.strokeStyle = 'rgba(238,252,255,.95)'; ctx.lineWidth = Math.max(1.6, srr * 0.13); ctx.lineCap = 'round';
+          for (var a1 = 0; a1 < 6; a1++) {
+            ctx.save(); ctx.rotate(a1 * Math.PI / 3);
+            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -srr); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(0, -srr * 0.55); ctx.lineTo(srr * 0.34, -srr * 0.78);
+            ctx.moveTo(0, -srr * 0.55); ctx.lineTo(-srr * 0.34, -srr * 0.78); ctx.stroke();
+            ctx.restore();
+          }
+          ctx.beginPath(); ctx.arc(0, 0, srr * 0.17, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.fill();
+          ctx.restore();
+        }
+      } else if (id === 'notes') {
+        ground(300, 92, [[0, 'rgba(255,232,168,.46)'], [0.55, 'rgba(255,196,84,.18)'], [1, 'rgba(255,196,84,0)']]);
+        ctx.strokeStyle = 'rgba(255,226,146,.72)'; ctx.lineWidth = 3.4;
+        ctx.beginPath(); ctx.ellipse(CX, FY - 2, 250, 58, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,248,206,.55)'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.ellipse(CX, FY - 2, 250, 58, 0, 0, Math.PI * 2); ctx.stroke();
+        var nt = [[-238, 120, 1], [-150, 194, -1], [-30, 244, 1], [96, 214, -1], [214, 140, 1], [-206, -40, -1], [188, -46, 1]];
+        for (var n1 = 0; n1 < nt.length; n1++) {
+          var nxx = CX + nt[n1][0], nyy = FY - nt[n1][1], nsc = nt[n1][2];
+          ctx.save(); ctx.translate(nxx, nyy); ctx.scale(nsc, 1);
+          ctx.fillStyle = 'rgba(255,228,124,.97)'; ctx.strokeStyle = 'rgba(148,88,12,.7)'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.ellipse(0, 0, 17, 12, -0.35, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(15, -2); ctx.lineTo(15, -58); ctx.lineTo(34, -44); ctx.stroke();
+          ctx.restore();
+        }
+      } else if (id === 'lightning') {
+        ground(330, 108, [[0, 'rgba(196,150,255,.46)'], [0.45, 'rgba(126,86,236,.22)'], [1, 'rgba(126,86,236,0)']]);
+        var bl = [[-262, 150], [-176, 212], [-70, 248], [46, 254], [160, 208], [254, 146]];
+        for (var b1 = 0; b1 < bl.length; b1++) {
+          var bxx = CX + bl[b1][0], bhh = bl[b1][1];
+          ctx.save(); ctx.translate(bxx, FY + 10);
+          ctx.beginPath(); ctx.moveTo(0, 0);
+          for (var sg = 1; sg <= 5; sg++) {
+            ctx.lineTo((sg % 2 ? 1 : -1) * (11 + sg * 3), -bhh * sg / 5);
+          }
+          ctx.lineJoin = 'round';
+          ctx.strokeStyle = 'rgba(216,192,255,.95)'; ctx.lineWidth = 7; ctx.stroke();
+          ctx.strokeStyle = 'rgba(124,78,236,.92)'; ctx.lineWidth = 3; ctx.stroke();
+          ctx.restore();
+        }
+        ctx.fillStyle = rad(CX, FY + 6, 190, [[0, 'rgba(214,190,255,.5)'], [1, 'rgba(150,110,255,0)']]);
+        ctx.beginPath(); ctx.ellipse(CX, FY + 6, 190, 50, 0, 0, Math.PI * 2); ctx.fill();
       }
       return;
     }
@@ -3119,7 +3280,11 @@ var AV_SPR = {"v":"v9-sd","scale":0.55,"fixed":{"cx":515,"feet":1414,"hh":1338},
       ice_crystal: [[-180, 1450, 7], [-60, 1464, 6], [70, 1460, 7], [180, 1446, 6]],
       aura: [[-200, 1440, 7], [-120, 1462, 6], [-30, 1470, 8], [80, 1462, 6], [170, 1444, 7], [-160, 1300, 5], [150, 1284, 5]],
       rainbow_aurora: [[-214, 1436, 8], [-120, 1470, 6], [-20, 1480, 7], [90, 1470, 6], [190, 1440, 8]],
-      blackhole: [[-240, 1420, 8], [-150, 1466, 6], [-40, 1484, 7], [60, 1478, 6], [160, 1462, 8], [240, 1410, 7]]
+      blackhole: [[-240, 1420, 8], [-150, 1466, 6], [-40, 1484, 7], [60, 1478, 6], [160, 1462, 8], [240, 1410, 7]],
+      petals: [[-206, 1452, 7], [-98, 1462, 6], [18, 1466, 7], [126, 1458, 6], [212, 1446, 7], [-160, 1338, 5], [140, 1320, 5]],
+      snow_aura: [[-224, 1444, 7], [-120, 1468, 6], [-10, 1480, 7], [100, 1470, 6], [206, 1436, 7], [-80, 1348, 5], [60, 1310, 5]],
+      notes: [[-220, 1438, 7], [-110, 1466, 6], [0, 1478, 7], [110, 1466, 6], [210, 1438, 7]],
+      lightning: [[-236, 1424, 8], [-150, 1464, 6], [-40, 1482, 7], [60, 1476, 6], [160, 1460, 8], [236, 1416, 7]]
     }[id];
     if (frontPts) for (var p = 0; p < frontPts.length; p++) star(CX + frontPts[p][0], frontPts[p][1], frontPts[p][2], 'rgba(255,255,255,.9)');
   }

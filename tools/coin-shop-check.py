@@ -72,9 +72,9 @@ def text_of(page, sel):
 
 with sync_playwright() as p:
     browser = p.chromium.launch(
-        executable_path='/workspace/work/chrome/chrome-linux/chromium',
+        executable_path='/workspace/tmp/chrome/opt/google/chrome/chrome',
         args=['--no-sandbox', '--disable-dev-shm-usage'],
-        env={'LD_LIBRARY_PATH': '/workspace/work/chrome/libs/lib'})
+        env={'LD_LIBRARY_PATH': '/workspace/tmp/deps/root/usr/lib/x86_64-linux-gnu:/workspace/tmp/sysroot/usr/lib/x86_64-linux-gnu'})
 
     # ============ coin-shop · PC ============
     ctx = browser.new_context(viewport={"width": 1440, "height": 900}, locale='ko-KR')
@@ -88,6 +88,22 @@ with sync_playwright() as p:
     ok('shop: 학년 표시', '중2' in (text_of(page, '#heroGrade') or ''), text_of(page, '#heroGrade'))
     coins0 = text_of(page, '#coinBal')
     ok('shop: 보유 코인 1,250', coins0 == '1,250', coins0)
+    # 🎨 2026-12-09 캐릭터 대확장 — 옷장에 62종이 뜨고 랜덤 코디 버튼이 있는지
+    wardrobe = page.evaluate("""() => ({
+      n: document.querySelectorAll('#cosGrid .cos-card').length,
+      meta: (document.getElementById('cosMeta') || {}).textContent,
+      dice: !!document.getElementById('cosRandom'),
+      save: !!document.getElementById('cosSave'),
+      sets: document.querySelectorAll('#cosSets .set-card').length,
+      hairs: GNS_AVATAR.HAIRS.length, faces: GNS_AVATAR.FACES.length,
+      colors: GNS_AVATAR.COLORS.length, cos: GNS_AVATAR.COSMETICS.length, avv: window.__AVV
+    })""")
+    ok('shop: 옷장 62종 · 머리 24 · 표정 16 · 색 20', wardrobe['n'] == 62 and wardrobe['hairs'] == 24 and wardrobe['faces'] == 16 and wardrobe['colors'] == 20, wardrobe)
+    ok('shop: 추천 세트 10개', wardrobe['sets'] == 10, wardrobe['sets'])
+    ok('shop: 랜덤 코디 버튼', wardrobe['dice'] and wardrobe['save'], wardrobe)
+    ok('shop: 아바타 아틀라스 v9-sd', wardrobe['avv'] == 'v9-sd', wardrobe['avv'])
+    new_cards = page.evaluate("""() => ['hairpin_blossom','santa_hat','tiara','unicorn_horn','heart_glasses','monocle','frost_lens','void_eyes','sailor','padding_parka','hanbok','idol_stage','rainbow_wings','snow_wings','hero_cape','phoenix_wings','book','bubble_tea','ruler_blade','star_scepter','petals','snow_aura','notes','lightning'].filter(id => !document.querySelector('.cos-card[data-cos="' + id + '"]'))""")
+    ok('shop: 신규 24종 카드 모두 진열', not new_cards, new_cards)
     ok('shop: 상품 8종', len(page.query_selector_all('#itemGrid .card')) == 8, len(page.query_selector_all('#itemGrid .card')))
     ov = overflow(page)
     ok('shop PC: 가로 넘침 없음', ov['sw'] <= ov['cw'], ov)

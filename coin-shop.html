@@ -267,6 +267,9 @@ main{flex:1 1 auto;width:100%;max-width:1180px;margin:0 auto;padding:16px 16px 4
   font-size:11.5px;font-weight:900;color:#241B05;background:linear-gradient(180deg,#FFE9A8,#F0C963 55%,#D9A32C);border:0}
 .fit-btn.ghost{color:#CFE8F5;background:rgba(255,255,255,.05);border:1px solid var(--line)}
 .fit-btn.ghost:hover{border-color:rgba(255,124,158,.6);color:#FFC3D2}
+.fit-btn.dice{color:#0B1424;background:linear-gradient(180deg,#B8F4FF,#65D8F0 55%,#2CA9C6)}
+.fit-btn.dice:hover{filter:brightness(1.08)}
+#cosSave{color:#0B1424;background:linear-gradient(180deg,#C6FFD8,#5FE39A 55%,#26B873)}
 .fit-hint{margin:0;font-size:10.5px;font-weight:700;color:#8FA9C1;line-height:1.6}
 .fit-hint b{color:#CFE8F5}
 
@@ -580,6 +583,8 @@ main{flex:1 1 auto;width:100%;max-width:1180px;margin:0 auto;padding:16px 16px 4
           <div class="fit-coins"><span aria-hidden="true">🪙</span> <b id="fitCoins">0</b> 코인</div>
           <div class="fit-slots" id="cosWorn"></div>
           <div class="fit-acts">
+            <button class="fit-btn dice" type="button" id="cosRandom">🎲 랜덤 코디</button>
+            <button class="fit-btn" type="button" id="cosSave" hidden>✔ 이 코디로 저장</button>
             <button class="fit-btn" type="button" id="cosReset">↩ 원래대로</button>
             <button class="fit-btn ghost" type="button" id="cosClear">전체 해제</button>
           </div>
@@ -622,7 +627,7 @@ main{flex:1 1 auto;width:100%;max-width:1180px;margin:0 auto;padding:16px 16px 4
 
 <div id="toast" role="status" aria-live="polite"></div>
 
-<script src="gns-wallet.js?v=5"></script>
+<script src="gns-wallet.js?v=11"></script>
 <script>
 (function () {
   'use strict';
@@ -1072,6 +1077,8 @@ main{flex:1 1 auto;width:100%;max-width:1180px;margin:0 auto;padding:16px 16px 4
     if (coinEl) coinEl.textContent = fmt(coins);
     var tryTag = document.getElementById('fitTry');
     if (tryTag) tryTag.hidden = !cosPreview;
+    var saveBtn = document.getElementById('cosSave');
+    if (saveBtn) saveBtn.hidden = !cosPreview;
 
     paintCosPreview();
     paintCosChips();
@@ -1204,6 +1211,10 @@ main{flex:1 1 auto;width:100%;max-width:1180px;margin:0 auto;padding:16px 16px 4
       if (!cosPreview) return toast('이미 원래 코디입니다');
       cosPreview = null; paintCosmetics(); toast('↩ 원래 코디로 돌아왔어요');
     });
+    var dice = document.getElementById('cosRandom');
+    if (dice) dice.addEventListener('click', cosRandom);
+    var sav = document.getElementById('cosSave');
+    if (sav) sav.addEventListener('click', cosSavePreview);
     var c = document.getElementById('cosClear');
     if (c) c.addEventListener('click', function () {
       var worn = wornAv().cos;
@@ -1215,6 +1226,50 @@ main{flex:1 1 auto;width:100%;max-width:1180px;margin:0 auto;padding:16px 16px 4
     });
   })();
 
+  /* 🎲 랜덤 코디 — 무료 파트(머리·표정·옷색)는 전부, 코스메틱은 **가진 것만** 골라 한 번에 입어본다.
+     · 사지 않은 아이템은 절대 끼어들지 않고, 코인도 건드리지 않는다 (미리보기 → 저장은 학생이 한 번 더) */
+  function cosRandom() {
+    var A = cosAv();
+    var st = activeStudent();
+    if (!st || !A) return toast('학생을 먼저 선택해 주세요', true);
+    var rnd = function (arr) { return arr[Math.floor(Math.random() * arr.length)]; };
+    var owned = cosOwned(), bySlot = {};
+    Object.keys(owned).forEach(function (id) {
+      if (!owned[id]) return;
+      var it = cosItemOf(id);
+      if (!it) return;
+      (bySlot[it.slot] = bySlot[it.slot] || []).push(id);
+    });
+    var cos = [];
+    cosSlots().forEach(function (sl) {
+      var pool = bySlot[sl.id] || [];
+      if (pool.length) cos.push(rnd(pool));
+    });
+    var av = shownAv();
+    setPreview({
+      hair: rnd(A.HAIRS).id,
+      face: rnd(A.FACES).id,
+      color: rnd(A.COLORS).v,
+      acc: av.acc,
+      cos: cos
+    });
+    paintAll();
+    toast(cos.length
+      ? '🎲 랜덤 코디! 가진 소품 ' + cos.length + '개로 맞춰 봤어요 · 마음에 들면 [이 코디로 저장]'
+      : '🎲 랜덤 코디! 무료 파트로 먼저 맞춰 봤어요 · 코인으로 소품을 사면 더 화려해져요');
+  }
+  /* 지금 보고 있는 미리보기 코디를 명부에 저장 — 무료 파트 + 착용 소품이 3D 산책에 바로 반영 */
+  function cosSavePreview() {
+    var st = activeStudent();
+    if (!st) return toast('학생을 먼저 선택해 주세요', true);
+    if (!cosPreview) return toast('바꾼 코디가 없습니다');
+    var av = shownAv();
+    var saved = (WL && WL.setAvatar) ? WL.setAvatar(activeId(), av) : null;
+    if (!saved) return toast('저장하지 못했습니다 · 잠시 뒤 다시 시도해 주세요', true);
+    cosPreview = null;
+    paintAll();
+    toast('✔ 이 코디로 저장했어요 · 3D 산책에 그대로 나옵니다');
+  }
   function paintMyOrders() {
     var box = document.getElementById('myOrders');
     if (!box) return;
