@@ -1,6 +1,6 @@
 -- =====================================================================
 -- GNS 시험장 · Supabase RLS 강화 SQL
---   표: public.gns_state  (행 id = 'gns-main' · 'gns-games' · 'gns-shop' · 'gns-remote-cam-*')
+--   표: public.gns_state  (행 id = 'gns-main' · 'gns-games' · 'gns-shop' · 'gns-attend'(프린트실 출결) · 'gns-remote-cam-*')
 --
 --   지금까지 안내해 온 정책은
 --       for all to anon using (true) with check (true)
@@ -27,18 +27,18 @@ drop policy if exists gns_state_delete on public.gns_state;
 -- 3) 읽기 — 시험장·3D 맵·상점이 같은 진도를 보려면 anon 읽기는 필요하다
 create policy gns_state_read on public.gns_state
   for select to anon
-  using (id in ('gns-main', 'gns-games', 'gns-shop') or id like 'gns-remote-cam-%');
+  using (id in ('gns-main', 'gns-games', 'gns-shop', 'gns-attend') or id like 'gns-remote-cam-%');
 
 -- 4) 새 행 — 정해진 세 줄만 만들 수 있다
 create policy gns_state_insert on public.gns_state
   for insert to anon
-  with check (id in ('gns-main', 'gns-games', 'gns-shop') or id like 'gns-remote-cam-%');
+  with check (id in ('gns-main', 'gns-games', 'gns-shop', 'gns-attend') or id like 'gns-remote-cam-%');
 
 -- 5) 고치기 — 정해진 세 줄만, id는 바꾸지 못하게 (with check 로 id 고정)
 create policy gns_state_update on public.gns_state
   for update to anon
-  using (id in ('gns-main', 'gns-games', 'gns-shop') or id like 'gns-remote-cam-%')
-  with check (id in ('gns-main', 'gns-games', 'gns-shop') or id like 'gns-remote-cam-%');
+  using (id in ('gns-main', 'gns-games', 'gns-shop', 'gns-attend') or id like 'gns-remote-cam-%')
+  with check (id in ('gns-main', 'gns-games', 'gns-shop', 'gns-attend') or id like 'gns-remote-cam-%');
 
 -- 5-1) 📡 원격 카메라(공기계 → 태블릿) 행 — 자리 1/2/3 마다 세 줄을 더 쓴다
 --      gns-remote-cam-{1|2|3}      : 송출기가 올리는 고화질 촬영본
@@ -60,10 +60,10 @@ create policy gns_state_update on public.gns_state
 --   drop policy if exists gns_state_update on public.gns_state;
 --   create policy gns_state_read   on public.gns_state for select to authenticated using (true);
 --   create policy gns_state_insert on public.gns_state for insert to authenticated
---     with check (id in ('gns-main', 'gns-games', 'gns-shop') or id like 'gns-remote-cam-%');
+--     with check (id in ('gns-main', 'gns-games', 'gns-shop', 'gns-attend') or id like 'gns-remote-cam-%');
 --   create policy gns_state_update on public.gns_state for update to authenticated
---     using (id in ('gns-main', 'gns-games', 'gns-shop'))
---     with check (id in ('gns-main', 'gns-games', 'gns-shop') or id like 'gns-remote-cam-%');
+--     using (id in ('gns-main', 'gns-games', 'gns-shop', 'gns-attend'))
+--     with check (id in ('gns-main', 'gns-games', 'gns-shop', 'gns-attend') or id like 'gns-remote-cam-%');
 -- ---------------------------------------------------------------------
 
 -- 확인: 정책 목록
