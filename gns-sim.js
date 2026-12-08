@@ -287,7 +287,7 @@
     }
     setNow(j, "🤖 AI 채점 중…");
     await h.grade(k);
-    const done = await waitFor(() => { const e = h.entry(k); return (e.result || e.lastError) ? e : null; }, 150000, 500);
+    const done = await waitFor(() => { const e = h.entry(k); return (e.result || e.lastError) ? e : null; }, 420000, 500);
     if (!done || !done.result) throw new Error((done && done.lastError) || "AI 채점 결과가 없습니다");
     if (done.result.src !== "ai") throw new Error("AI 채점이 아닙니다 (" + done.result.src + ")");
     if (done.result.wrongPaper) throw new Error("AI가 '다른 시험지'로 판정 — 확정하지 않음");
