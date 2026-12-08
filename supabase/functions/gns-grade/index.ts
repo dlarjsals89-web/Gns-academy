@@ -240,13 +240,15 @@ Deno.serve(async (req: Request) => {
   };
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return out({ error: "POST only" }, 405, cors);
-  if (!ALLOW.includes(origin)) return out({ error: "허용되지 않은 사이트에서 온 요청입니다" }, 403, cors);
-
   const raw = await req.text();
   if (raw.length > 14_000_000) return out({ error: "요청이 너무 큽니다" }, 413, cors);
   let body: Json;
   try { body = JSON.parse(raw); } catch { return out({ error: "잘못된 요청 형식" }, 400, cors); }
   const action = String(body.action ?? "grade");
+  /* 다른 웹사이트(브라우저)에서 온 요청은 막는다. 예외: 원장님 PC의 비상 채점 도구(브라우저가 아니라 Origin 없음)가
+     원장님 코드를 들고 부르는 rescue-list / rescue-get / rescue-done 만 받는다 (코드 확인은 아래에서) */
+  const pcTool = origin === "" && /^rescue-(list|get|done)$/.test(action);
+  if (!ALLOW.includes(origin) && !pcTool) return out({ error: "허용되지 않은 사이트에서 온 요청입니다" }, 403, cors);
 
   /* ---------- 글씨 견본 저장 (덮어쓰기만 · 읽어 가는 길은 없다) ---------- */
   if (action === "hw-save") {
@@ -428,6 +430,86 @@ Deno.serve(async (req: Request) => {
       if (del.ok) pruned += (await del.json() as Json[]).length;
     }
     return out({ ok: true, marked: (marked as Json[]).length, pruned }, 200, cors);
+  }
+
+  /* ---------- 🆘 비상 채점 (사무실 1층 채점 로봇 · 원장님 PC의 Claude) ----------
+     Gemini가 자동 재시도까지 모두 실패한 시험지를 대기줄(gns_grade_rescue)에 올려 두면,
+     원장님 PC의 Claude(Claude Code 구독 · 유료 API 아님)가 같은 채점 지시문·사진으로 채점해 결과를 돌려준다.
+     · rescue-add / rescue-poll : 태블릿(시험장)이 부른다 — 원장님 코드 없음. id는 추측할 수 없는 UUID.
+     · rescue-list / rescue-get / rescue-done : 원장님 PC 채점 도구가 부른다 — GNS_STAFF_CODE 필요. */
+  if (action === "rescue-add") {
+    const imgsR = (Array.isArray(body.images) ? body.images : []).map((x) => String(x));
+    const okImg = (v: string) => /^data:image\/(jpeg|png|webp);base64,/.test(v) && v.length < 4_000_000;
+    if (!imgsR.length || imgsR.length > 2 || !imgsR.every(okImg)) return out({ error: "사진은 1~2장이어야 합니다" }, 400, cors);
+    let promptR = body.prompt;
+    if (typeof body.exam_code === "string" && body.exam_code) {
+      const vk = await loadKey(cleanId(body.exam_code));
+      if (!vk) return out({ error: "NO_KEY · 이 회차의 정답표가 아직 서버에 없습니다 (" + body.exam_code + ")" }, 404, cors);
+      const sidesR = (Array.isArray(body.sides) ? body.sides : [1, 2]).map(Number).filter((n: number) => n === 1 || n === 2);
+      if (typeof promptR === "string") promptR = promptR.replace("{{KEY}}", keyBlock(vk, sidesR.length ? sidesR : [1, 2]));
+    }
+    if (typeof promptR !== "string" || !promptR || promptR.length > 200_000) return out({ error: "prompt 가 필요합니다" }, 400, cors);
+    const w = await db("gns_grade_rescue?status=eq.wait&select=id");
+    if (w.ok && (await w.json() as Json[]).length >= 200) return out({ error: "비상 채점 대기줄이 가득 찼습니다 (200장)" }, 429, cors);
+    const id = crypto.randomUUID();
+    const r = await db("gns_grade_rescue", {
+      method: "POST", headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({
+        id, status: "wait", prompt: promptR, schema: body.schema && typeof body.schema === "object" ? body.schema : null, images: imgsR,
+        student_id: cleanId(body.student_id), student_name: String(body.student_name ?? "").slice(0, 40),
+        unit: String(body.unit ?? "").slice(0, 40), unit_label: String(body.unit_label ?? "").slice(0, 80),
+        stage: String(body.stage ?? "").slice(0, 20), exam_code: body.exam_code ? String(body.exam_code).slice(0, 60) : null,
+        reason: String(body.reason ?? "").slice(0, 200),
+      }),
+    });
+    if (!r.ok) return out({ error: "대기줄 저장 실패 " + r.status + " " + (await r.text()).slice(0, 120) }, 500, cors);
+    /* 2주 지난 줄은 정리 */
+    db(`gns_grade_rescue?created_at=lt.${new Date(Date.now() - 14 * 864e5).toISOString()}`, { method: "DELETE" }).catch(() => null);
+    return out({ ok: true, id }, 200, cors);
+  }
+  if (action === "rescue-poll") {
+    const ids = (Array.isArray(body.ids) ? body.ids : []).map((x: unknown) => cleanId(x)).filter((x: string) => /^[0-9a-f-]{36}$/.test(x)).slice(0, 30);
+    if (!ids.length) return out({ items: [] }, 200, cors);
+    const r = await db(`gns_grade_rescue?id=in.(${ids.join(",")})&select=id,status,result,model,note,done_at`);
+    return out({ items: r.ok ? await r.json() : [] }, 200, cors);
+  }
+  if (action === "rescue-list" || action === "rescue-get" || action === "rescue-done" || action === "rescue-count") {
+    if (action === "rescue-count") {
+      /* 사무실 화면용 — 건수만 (원장님 코드 없이) */
+      const r = await db("gns_grade_rescue?select=status,done_at&order=created_at.desc&limit=500");
+      const rows = r.ok ? await r.json() as Json[] : [];
+      const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+      return out({
+        wait: rows.filter((x) => x.status === "wait").length,
+        done_today: rows.filter((x) => x.status === "done" && String(x.done_at ?? "") && new Date(Date.parse(String(x.done_at)) + 9 * 3600e3).toISOString().slice(0, 10) === today).length,
+      }, 200, cors);
+    }
+    const code = Deno.env.get("GNS_STAFF_CODE") ?? "";
+    if (!code) return out({ error: "NO_STAFF_CODE · Supabase 비밀값 GNS_STAFF_CODE 를 먼저 정해 주세요" }, 503, cors);
+    if (String(body.staff_code ?? "") !== code) return out({ error: "원장님 코드가 맞지 않습니다" }, 401, cors);
+    if (action === "rescue-list") {
+      const r = await db("gns_grade_rescue?status=eq.wait&select=id,student_name,unit,unit_label,stage,exam_code,created_at,reason&order=created_at.asc&limit=50");
+      return out({ items: r.ok ? await r.json() : [] }, 200, cors);
+    }
+    const id = cleanId(body.id);
+    if (!/^[0-9a-f-]{36}$/.test(id)) return out({ error: "id 필요" }, 400, cors);
+    if (action === "rescue-get") {
+      const r = await db(`gns_grade_rescue?id=eq.${id}&select=*`);
+      const rows = r.ok ? await r.json() : [];
+      if (!Array.isArray(rows) || !rows.length) return out({ error: "없는 시험지" }, 404, cors);
+      return out({ item: rows[0] }, 200, cors);
+    }
+    const res = body.result as Json | undefined;
+    const failNote = typeof body.fail === "string" ? body.fail.slice(0, 200) : "";
+    if (!failNote && !(res && Array.isArray(res.items))) return out({ error: "result.items 가 필요합니다" }, 400, cors);
+    const r = await db(`gns_grade_rescue?id=eq.${id}`, {
+      method: "PATCH", headers: { Prefer: "return=minimal" },
+      body: JSON.stringify(failNote
+        ? { status: "fail", note: failNote, done_at: new Date().toISOString(), images: null }
+        : { status: "done", result: res, model: String(body.model ?? "claude").slice(0, 60), note: String(body.note ?? "").slice(0, 200), done_at: new Date().toISOString(), images: null }),
+    });
+    if (!r.ok) return out({ error: "저장 실패 " + r.status }, 500, cors);
+    return out({ ok: true }, 200, cors);
   }
 
   if (action !== "grade") return out({ error: "알 수 없는 요청" }, 400, cors);

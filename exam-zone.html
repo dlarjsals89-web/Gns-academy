@@ -7755,6 +7755,63 @@ create policy gns_state_rw on public.gns_state
      · 같은 기기: localStorage gns-grade-live-v1
      · 다른 기기(원장님 PC의 사무실 화면): gns_state 의 gns-remote-cam-gl-{기기} 줄 (기존 RLS 'gns-remote-cam-%' 범위 안)
      · 시뮬레이션(?sim=1)은 클라우드에 올리지 않는다. 실패해도 채점에는 아무 영향이 없다. */
+  /* =========================================================
+     🆘 비상 채점 (사무실 1층 채점 로봇 · 원장님 PC의 Claude)
+     · Gemini가 자동 재시도 3번까지 실패하면 같은 채점 지시문·사진을 서버 대기줄(rescue-add)에 올린다.
+     · 원장님 PC의 Claude가 채점해 돌려주면(rescue-done) 1분마다 확인(rescue-poll)해 결과를 붙인다.
+     · 결과는 일반 AI 채점과 똑같이 ‘원장님 확인’을 거쳐 확정한다.
+     ========================================================= */
+  const RESCUE_BUSY_RE = /HTTP 50[234]|HTTP 429|Gemini 50[03]|Gemini 429|high demand|overload|UNAVAILABLE|RESOURCE_EXHAUSTED|시간 초과|abort/i;
+  async function rescueSend(k, e, why) {
+    if (window.GNS_SIM || !serverReady() || !(e.photo || e.photo2) || (e.rescue && !e.rescue.done)) return;
+    try {
+      const vs = verSheet(e);
+      const j = await fnCall({
+        action: "rescue-add", prompt: buildPrompt(e), schema: GEMINI_SCHEMA, images: [e.photo, e.photo2].filter(Boolean),
+        exam_code: vs ? examCode(e) : undefined, sides: vs ? (keyPlan(e) || { pages: [] }).pages.map(x => x.slot) : undefined,
+        student_id: currentId || "", student_name: studentName(), unit: e.unit, unit_label: unitLabel(e.unit), stage: e.stage,
+        reason: String(why || "").slice(0, 160)
+      }, 60000);
+      if (!j || !j.id) throw new Error("대기줄 번호를 받지 못했습니다");
+      e.rescue = { id: j.id, at: Date.now(), name: studentName() };
+      e.lastError = "🆘 AI가 붐벼서 사무실 1층 채점 로봇(원장님 PC의 Claude)에게 넘겼어요 — 채점되면 여기에 결과가 붙습니다";
+      persistZone();
+      renderAll();
+      toast("🆘 " + studentName() + " 시험지를 비상 채점반으로 넘겼어요 · 사진은 그대로, 결과는 몇 분 뒤 붙어요");
+      rescueTickSoon(60000);
+    } catch (err) {
+      toast("비상 채점반으로도 넘기지 못했습니다 · " + String(err && err.message || err).slice(0, 80) + " · 다시 채점하거나 수동 점수를 넣어 주세요");
+    }
+  }
+  let rescueTimer = 0;
+  function rescueTickSoon(ms) { clearTimeout(rescueTimer); rescueTimer = setTimeout(rescueTick, ms || 60000); }
+  async function rescueTick() {
+    const wait = Object.keys(zone).filter(key => { const x = zone[key]; return x && x.rescue && !x.rescue.done && !x.result && !x.confirmed; });
+    if (!wait.length || !serverReady()) return;
+    try {
+      const j = await fnCall({ action: "rescue-poll", ids: wait.map(key => zone[key].rescue.id) }, 20000);
+      (j.items || []).forEach(it => {
+        const key = wait.find(kk => zone[kk].rescue.id === it.id);
+        if (!key) return;
+        const x = zone[key];
+        if (it.status === "fail") {
+          x.rescue.done = true;
+          x.lastError = "🆘 비상 채점반도 채점하지 못했어요 · " + String(it.note || "").slice(0, 80) + " — 다시 채점하거나 수동 점수를 넣어 주세요";
+          return;
+        }
+        if (it.status !== "done" || !it.result) return;
+        const res = normalizeResult(it.result, x, "ai", "claude" + (it.model ? " · " + it.model : ""));
+        res.via = "rescue";
+        x.result = res; x.score = res.score; x.src = res.src; x.at = Date.now(); x.confirmed = false;
+        x.lastError = ""; x.rescue.done = true;
+        toast("🆘 비상 채점 완료 · " + (x.rescue.name || "학생") + " " + res.score + "점 — 원장님 확인만 남았어요");
+      });
+      persistZone();
+      renderAll();
+    } catch (err) { }
+    if (Object.keys(zone).some(key => { const x = zone[key]; return x && x.rescue && !x.rescue.done && !x.result; })) rescueTickSoon(60000);
+  }
+  setTimeout(rescueTick, 8000);
   function gradeLiveDev() {
     if (SEAT_ON) return "seat" + SEAT_PARAM;
     let d = "";
@@ -7869,6 +7926,8 @@ create policy gns_state_rw on public.gns_state
       renderResult(k);
       renderGauge();
       renderKeyBar(k);
+      /* 🆘 AI가 끝내 붐벼서 실패한 시험지는 사무실 1층 채점 로봇(원장님 PC의 Claude)에게 넘긴다 */
+      if (RESCUE_BUSY_RE.test(msg)) rescueSend(k, e, msg);
       return;
     }
     e.result = res;

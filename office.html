@@ -818,7 +818,13 @@ async function api(path,opt){
         일이 있을 때만 '작업 중', 없으면 '대기'(Zz)로 쉬면서 오늘 실적만 보여 준다. */
 const LIVE={gl:[],pq:null,pa:[],ex:null,exAt:0,okAt:0};
 const DUTY={grader:"grade",notifier:"print","dev-exam":"exam","dev-site":"sim"};
-const DUTY_ROLE={grade:"🤖 시험장 AI 채점 (실시간)",print:"🖨️ 인쇄실 대기열 담당",exam:"📊 오늘 확정 시험·통과·재시험 집계",sim:"🧪 6년 시뮬레이션 진행 감시"};
+const DUTY_ROLE={grade:"🤖 시험장 AI 채점 (실시간)",print:"🖨️ 인쇄실 대기열 담당",exam:"📊 오늘 확정 시험·통과·재시험 집계",sim:"🧪 6년 시뮬레이션 진행 감시",rescue:"🤖 AI 채점 · Gemini가 막히면 원장님 PC의 Claude가 이어받음"};
+/* 🆘 1층 채점팀의 비상 채점 — Gemini가 끝내 실패한 시험지 대기줄(gns-grade rescue-count · 건수만) */
+function liveRescue(){
+ const q=LIVE.rq;if(!q)return null;
+ if(q.wait>0)return{status:"작업 중",chip:`비상 채점 ${q.wait}장`,note:`AI가 붐벼 못 한 시험지 ${q.wait}장을 원장님 PC의 Claude가 채점할 차례예요`+(q.done_today?` · 오늘 ${q.done_today}장 해결`:"")};
+ return{status:"대기",chip:q.done_today?`오늘 ${q.done_today}장 구조`:"비상 대기",note:q.done_today?`오늘 비상 채점 ${q.done_today}장을 끝냈어요 — Gemini가 실패하면 또 받아요`:"Gemini가 자동 재시도까지 실패한 시험지만 받아서 채점해요"};
+}
 const kday=t=>new Date(+t+KST).toISOString().slice(0,10);
 const ago=t=>Date.now()-(+t||0);
 function seatName(g){return g.seat?`${g.seat}번 자리`:"태블릿"}
@@ -870,10 +876,13 @@ function liveSim(){
 }
 function overlay(base){
  const L={grade:liveGrade(),print:livePrint(),exam:liveExam(),sim:liveSim()};
+ /* 채점 로봇: Gemini가 채점 중이면 그 상태, 아니면 비상 채점 대기줄(Claude)이 있을 때 그 일을 보여 준다 */
+ const rs=liveRescue();
+ if(rs&&L.grade&&L.grade.status!=="작업 중"&&(rs.status==="작업 중"||(/구조/.test(rs.chip)&&L.grade.status==="대기")))L.grade=Object.assign({},rs,{role:DUTY_ROLE.rescue});
  return base.map(r=>{
   const d=DUTY[r.id],v=d&&L[d];if(!v)return r;
   if(d!=="grade"&&stKey(r.status)!=="idle")return r;   /* 개발 일을 하는 중이면 그 일이 먼저 */
-  return Object.assign({},r,{status:v.status,note:v.note,chip:v.chip,duty:d,role:DUTY_ROLE[d],progress:v.progress||0,total:v.total||0,updated_at:r.updated_at});
+  return Object.assign({},r,{status:v.status,note:v.note,chip:v.chip,duty:d,role:v.role||DUTY_ROLE[d],progress:v.progress||0,total:v.total||0,updated_at:r.updated_at});
  });
 }
 let BASE=[];
@@ -888,6 +897,7 @@ async function loadLive(){
    const [gl,pr]=await Promise.all([rowsLike("gns-remote-cam-gl-*").catch(()=>null),rowsLike("gns-remote-cam-print*").catch(()=>null)]);
    if(Array.isArray(gl))LIVE.gl=gl.map(x=>x.students||{}).filter(g=>g&&g.dev);
    if(Array.isArray(pr)){const q=pr.find(x=>x.id==="gns-remote-cam-printq");LIVE.pq=q?q.students||{}:{jobs:[]};LIVE.pa=pr.filter(x=>/printack/.test(x.id)).map(x=>x.students||{})}
+   try{LIVE.rq=await api("/functions/v1/gns-grade",{method:"POST",body:JSON.stringify({action:"rescue-count"})})}catch(e){}
    if(Date.now()-LIVE.exAt>60e3){
     LIVE.exAt=Date.now();
     try{const m=await api("/rest/v1/gns_state?select=exams&id=eq.gns-main");const ex=m&&m[0]&&m[0].exams;if(ex)LIVE.ex=Array.isArray(ex.records)?ex.records:Array.isArray(ex)?ex:[]}catch(e){}
