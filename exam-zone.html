@@ -417,6 +417,9 @@ main{max-width:1180px;margin:0 auto;padding:6px 18px 26px}
 }
 .mark.ok{background:var(--mint-soft);color:var(--mint-dark);border:1px solid #BFE3D4}
 .mark.half{background:var(--gold-soft);color:#8A5A10;border:1px solid #EAD3A4}
+.pt-adj{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:6px 0 2px;font-size:12px;color:#8A5A10;font-weight:800}
+.pt-btn{min-width:38px;min-height:34px;padding:3px 9px;border-radius:9px;border:1px solid #EAD3A4;background:#fff;color:#5B3B08;font-weight:800;font-size:14px;cursor:pointer}
+.pt-btn.on{background:#8A5A10;border-color:#8A5A10;color:#fff}
 .mark.no{background:var(--clay-soft);color:var(--clay);border:1px solid #F0C9BC}
 .bd-item .txt{min-width:0;flex:1}
 .bd-item .txt b{display:block;font-weight:800;font-size:12.8px}
@@ -6742,7 +6745,7 @@ create policy gns_state_rw on public.gns_state
   function planItems(plan) {
     const out = [];
     if (!plan) return out;
-    plan.pages.forEach(x => (x.page.parts || []).forEach(p => p.items.forEach(it => out.push({ page: x.slot, part: p.id || "", no: Number(it.no), pts: Number(it.points) || 0 }))));
+    plan.pages.forEach(x => (x.page.parts || []).forEach(p => p.items.forEach(it => out.push({ page: x.slot, part: p.id || "", no: Number(it.no), pts: Number(it.points) || 0, kind: p.kind || "" }))));
     return out;
   }
   function planCount(plan) { return planItems(plan).length; }
@@ -6817,6 +6820,7 @@ create policy gns_state_rw on public.gns_state
     lines.push("3) 문항 오른쪽(또는 아래) 회색 답안 상자 안의 손글씨만 답으로 읽는다. 상자 밖 풀이는 서술형 채점 근거로만 쓴다.");
     lines.push("4) 정답표와 값이 같으면 정답(ok=true). 표기가 달라도 값이 같으면 정답으로 인정한다(7/6 = 1 1/6, 0.5 = 1/2, 3 = 3.0). 답의 단위가 빠진 경우는 감점 사유로만 reason에 적고 오답으로 하지 않는다. 허용 답안이 적힌 문항은 그 표기도 정답이다.");
     lines.push("5) 빈칸·계산·활용은 만점 아니면 0점(부분점수 없음). 서술형만 채점기준의 요소별 점수를 points에 적는다. 결론만 맞고 근거가 없으면 채점기준에서 인정되는 요소 점수만 준다.");
+    lines.push("5-1) 서술형은 채점기준 요소(①②③…)를 하나씩 따로 확인해 steps에 \"①○ ②× ③○\"처럼 적고, points = 충족한 요소 점수의 합으로 쓴다. 모든 요소를 충족했을 때만 ok=true. 맞음/틀림으로 뭉뚱그려 만점 또는 0점을 주지 않는다. reason에는 빠진 요소를 짧게 쓴다.");
     lines.push("6) 정답표에 없는 문항은 ok=false, reason=\"정답표에 없는 문항\"으로 둔다.");
     lines.push("7) items에는 사진에 보이는 문항을 번호 순서대로 하나도 빠짐없이 모두 담는다(40문항이면 40개). page에 1 또는 2, part에 구역 문자(A/B/C), no에 인쇄된 번호를 적는다.");
     lines.push("8) correct_count = 만점을 받은 문항 수, total_items = " + planCount(plan) + "(채점한 쪽의 전체 문항 수)로 쓴다.");
@@ -6851,6 +6855,7 @@ create policy gns_state_rw on public.gns_state
     L.push("1) 각 사진은 그 쪽의 정답표와만 대조한다. 두 쪽의 문항 번호를 섞지 않는다.");
     L.push("2) 값이 같으면 정답(7/6 = 1 1/6, 0.5 = 1/2, −3 = -3, 10x/3 = (10/3)x). 허용 답안도 정답이다. 단위 누락은 reason에만 적고 오답으로 하지 않는다.");
     L.push("3) 빈칸·계산·객관식·단답은 만점 아니면 0점. 서술형만 채점기준 요소별 점수를 points에 적는다.");
+    L.push("3-1) 서술형은 채점기준 요소(①②③…)를 하나씩 따로 확인해 steps에 \"①○ ②× ③○\"처럼 적고, points = 충족한 요소 점수의 합으로 쓴다. 모든 요소를 충족했을 때만 ok=true. 맞음/틀림으로 뭉뚱그려 만점 또는 0점을 주지 않는다. reason에는 빠진 요소를 짧게 쓴다.");
     L.push("4) items에는 채점한 쪽의 문항을 번호 순서대로 빠짐없이 담는다. page에 1 또는 2, part에 구역 문자, no에 인쇄된 번호를 적고 correct_answer에는 정답표의 정답을 적는다.");
     L.push("5) correct_count = 만점 문항 수, total_items = " + planCount(plan) + ", score = round(획득 배점 ÷ " + fmtPts(total) + " × 100).");
     L.push("6) 읽을 수 없거나 빈 답은 ok=false, points=0, reason=\"판독 불가\".");
@@ -7090,12 +7095,15 @@ create policy gns_state_rw on public.gns_state
             part: { type: "STRING", description: "공식 정답표를 쓸 때의 구역 A/B/C/D" },
             prompt: { type: "STRING" },
             student_answer: { type: "STRING" }, correct_answer: { type: "STRING" },
-            ok: { type: "BOOLEAN" }, points: { type: "NUMBER" }, max: { type: "NUMBER" },
-            reason: { type: "STRING" },
+            ok: { type: "BOOLEAN", description: "만점이면 true. 서술형에서 일부 요소만 맞으면 false" },
+            points: { type: "NUMBER", description: "이 문항에서 받은 배점. 서술형은 채점기준에서 충족한 요소 점수의 합(부분점수)" },
+            max: { type: "NUMBER" },
+            steps: { type: "STRING", description: "서술형만 — 채점기준 요소별 충족 표시 (예: ①○ ②× ③○). 서술형이 아니면 빈 문자열" },
+            reason: { type: "STRING", description: "서술형은 빠진 요소를 짧게 (예: ② 계산 실수로 2점 감점)" },
             img: { type: "INTEGER", description: "이 문항의 학생 답이 보이는 사진 순서 (첫 사진 1, 둘째 사진 2)" },
             box: { type: "ARRAY", items: { type: "INTEGER" }, description: "그 사진에서 학생 답 칸의 위치 [위, 왼쪽, 아래, 오른쪽] — 사진 세로·가로를 각각 0~1000으로 본 정수" }
           },
-          required: ["no", "ok"]
+          required: ["no", "ok", "points"]
         }
       },
       weak_points: { type: "ARRAY", items: { type: "STRING" } }
@@ -7129,7 +7137,7 @@ create policy gns_state_rw on public.gns_state
       "0) [0순위 검증] 채점 전에 사진 위쪽의 단원 코드·단원 제목·단계를 먼저 읽어 paper_code·paper_title·paper_stage에 적는다. 사진의 시험지가 위 단원·단계와 명백히 다르면 절대 채점하지 말고 paper_mismatch=true, score=0, passed=false, correct_count=0, items=[], summary=\"⚠️ 다른 시험지입니다. 사진은 [읽은 제목]인데 현재 선택은 [기대 단원]입니다.\" 로만 답한다.",
       "1) 사진의 손글씨를 최대한 정확히 읽는다. 숫자·기호·단위·부호를 그대로 옮긴다.",
       "2) 문항 번호와 답을 짝지어 정답과 비교하고 각 문항 ok(정답=true)를 정한다.",
-      "3) 서술형은 결론이 맞아도 풀이 단계가 빠지면 부분 점수(points)를 준다.",
+      "3) 서술형은 결론이 맞아도 풀이 단계가 빠지면 부분 점수(points)를 준다. 서술형은 풀이 단계별 충족 여부를 steps에 \"①○ ②× ③○\"처럼 적고, 모든 단계를 갖췄을 때만 ok=true로 한다.",
       "4) 읽을 수 없거나 답이 비어 있으면 ok=false 로 하고 reason에 '판독 불가'라고 쓴다.",
       "5) score 는 0~100 정수. 80점 이상이면 passed=true.",
       "6) items 는 문항이 많으면 대표적인 것 20개까지만 담고, correct_count/total_items 에 전체 수를 쓴다.",
@@ -7292,6 +7300,50 @@ create policy gns_state_rw on public.gns_state
       fnCall({ action: "hw-note", student_id: currentId, notes: [{ a: it.student_answer || "", b: it.alt || "", truth: truth, unit: unitLabel(e.unit) }] }, 15000).catch(() => {});
     }
   }
+  /* 서술형 부분점수 — 원장님이 0점~만점 중 하나를 눌러 고친다 (PIN) */
+  function ptSteps(max) {
+    const m = Number(max) || 0;
+    const step = m > 10 ? Math.ceil(m / 10) : 1;
+    const out = [];
+    for (let v = 0; v < m; v += step) out.push(v);
+    out.push(m);
+    return out;
+  }
+  function ptButtons(k, idx, it) {
+    const cur = Number(it.points) || 0;
+    return '<span class="pt-adj">점수 고치기 ' + ptSteps(it.max).map(v =>
+      '<button type="button" class="pt-btn' + (Math.abs(v - cur) < 1e-6 ? " on" : "") + '" data-pt="' + k + "|" + idx + "|" + v + '">' + fmtPts(v) + "</button>").join("") + "</span>";
+  }
+  function adjustPoints(k, idx, pts) {
+    const e = entry(k);
+    const res = e.result;
+    if (!res || !res.items || !res.items[idx] || e.confirmed) return;
+    const it = res.items[idx];
+    const max = Number(it.max) || 0;
+    it.points = Math.max(0, Math.min(max, Number(pts) || 0));
+    it.ok = max > 0 && it.points >= max;
+    it.adjusted = true;
+    it.review = false;
+    if (/^(정답|오답|부분점수)$/.test(String(it.reason || ""))) it.reason = it.ok ? "정답" : (it.points > 0 ? "부분점수" : "오답");
+    const earned = res.items.reduce((a, b) => a + (Number(b.points) || 0), 0);
+    const total = (res.official && res.official.max) ? res.official.max : res.items.reduce((a, b) => a + (Number(b.max) || 0), 0);
+    if (total > 0) res.score = Math.max(0, Math.min(100, Math.round(earned / total * 100)));
+    if (res.official && res.official.earned != null) res.official.earned = earned;
+    res.correct_count = res.items.filter(x => x.ok).length;
+    res.passed = res.score >= passMark(e);
+    e.score = res.score;
+    persistZone();
+    renderResult(k);
+    renderGauge();
+    toast((it.label || it.no) + "번 " + fmtPts(it.points) + " / " + fmtPts(max) + "점으로 고쳤습니다 → 총점 " + res.score + "점");
+  }
+  document.addEventListener("click", ev => {
+    const b = ev.target.closest && ev.target.closest("[data-pt]");
+    if (!b) return;
+    const parts = String(b.dataset.pt).split("|");
+    const k = Number(parts[0]), idx = Number(parts[1]), v = Number(parts[2]);
+    needAdmin("서술형 점수를 고치려면 원장님 PIN이 필요합니다.", () => adjustPoints(k, idx, v));
+  });
   document.addEventListener("click", ev => {
     const b = ev.target.closest && ev.target.closest("[data-rv]");
     if (!b) return;
@@ -7315,7 +7367,7 @@ create policy gns_state_rw on public.gns_state
       await fnCall({
         action: "archive-add", student_id: currentId, student_name: studentName(), unit: e.unit, unit_label: unitLabel(e.unit),
         stage: e.stage, score: score, photo1: p1, photo2: p2, exam_code: examCode(e) || undefined,
-        answers: items.map(it => ({ label: it.label || it.no, no: it.no, student_answer: it.student_answer, correct_answer: it.correct_answer, ok: it.ok, img: p2 ? it.img : 1, box: it.box || undefined }))
+        answers: items.map(it => ({ label: it.label || it.no, no: it.no, student_answer: it.student_answer, correct_answer: it.correct_answer, ok: it.ok, points: it.points, max: it.max, steps: it.steps || undefined, img: p2 ? it.img : 1, box: it.box || undefined }))
       }, 60000);
       e.archived = Date.now();
       persistZone();
@@ -7506,9 +7558,13 @@ create policy gns_state_rw on public.gns_state
       const part = it.part ? String(it.part).toUpperCase() : (plan ? (((offList.find(o => o.no === no && o.page === page) || {}).part) || "") : "");
       const keyed = plan ? (offList.find(o => o.no === no && o.page === page && (o.part || "") === (part || "")) || offList.find(o => o.no === no && o.page === page) || offList[i] || null) : null;
       const max = keyed ? keyed.pts : (it.max != null ? Number(it.max) : (STAGE_DEF[e.stage].per || 10));
+      /* 서술형만 부분점수 — 빈칸·계산·활용은 정답표대로 만점 아니면 0점 */
+      const essay = keyed ? keyed.kind === "essay" : false;
       let points = it.points != null ? Number(it.points) : (it.ok ? max : 0);
-      if (!isFinite(points)) points = 0;
+      if (!isFinite(points)) points = it.ok ? max : 0;
       points = Math.max(0, Math.min(max || 0, points));
+      if (keyed && !essay) points = it.ok ? max : 0;
+      const okv = essay ? (max > 0 && points >= max) : !!it.ok;
       return {
         no: no,
         page: page,
@@ -7517,10 +7573,12 @@ create policy gns_state_rw on public.gns_state
         prompt: String(it.prompt || ("문항 " + no)),
         student_answer: String(it.student_answer || ""),
         correct_answer: String(it.correct_answer || ""),
-        ok: !!it.ok,
+        ok: okv,
         points: points,
         max: max,
-        reason: String(it.reason || (it.ok ? "정답" : "오답")),
+        essay: essay,
+        steps: essay ? String(it.steps || "").slice(0, 80) : "",
+        reason: String(it.reason || (okv ? "정답" : (points > 0 ? "부분점수" : "오답"))),
         img: Number(it.img) === 2 ? 2 : 1,
         box: boxOf(it.box)
       };
@@ -7915,7 +7973,8 @@ create policy gns_state_rw on public.gns_state
           '<span class="txt"><b>' + esc(it.label || it.no) + ". " + esc(it.prompt) + "</b>" +
           (it.alt != null && (rv || it.reviewed) ? '<span class="ans" style="color:#7A5A08">AI① ' + esc(it.student_answer || "(빈칸)") + " · AI② " + esc(it.alt || "(빈칸)") + (it.reviewed ? " · 원장님 " + (it.reviewed === "o" ? "정답" : "오답") + " 처리" : "") + "</span>" : "") +
           (rv ? '<span style="display:flex;gap:6px;margin:6px 0 2px"><button type="button" class="btn btn-ghost" style="min-height:36px;padding:4px 14px" data-rv="' + k + "|" + idx + '|1">O 정답</button><button type="button" class="btn btn-ghost" style="min-height:36px;padding:4px 14px" data-rv="' + k + "|" + idx + '|0">X 오답</button></span>' : "") +
-          "<em>" + (it.points != null ? it.points : 0) + " / " + (it.max != null ? it.max : "-") + "점 · " + esc(it.reason) + "</em>" +
+          "<em>" + fmtPts(it.points != null ? it.points : 0) + " / " + (it.max != null ? fmtPts(it.max) : "-") + "점" + (it.steps ? " · " + esc(it.steps) : "") + " · " + esc(it.reason) + (it.adjusted ? " · 원장님 조정" : "") + "</em>" +
+          (it.essay && !e.confirmed && it.max > 0 ? ptButtons(k, idx, it) : "") +
           (it.correct_answer ? '<span class="ans">정답 ' + esc(it.correct_answer) + (it.student_answer ? " · 내 답 " + esc(it.student_answer) : "") + "</span>" : "") +
           "</span></div>";
       }).join("") || '<p class="hint">문항별 기록이 없습니다 (합계 점수만 인식).</p>';

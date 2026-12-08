@@ -337,7 +337,9 @@ async function phLoad(){
  }catch(e){phStat("⚠ "+String(e.message||e),"no");$("phCodeL").style.display=""}
  finally{setBusy(btn,false)}
 }
-/* 사진 위에 채점 표시 — 맞으면 빨간 동그라미, 틀리면 빨간 체크(✓). box=[위,왼쪽,아래,오른쪽] 0~1000 */
+/* 부분점수 문항 — 만점은 아니지만 점수를 일부 받음 */
+function phPart(a){return !a.ok&&Number(a.points)>0}
+/* 사진 위에 채점 표시 — 맞으면 빨간 동그라미, 부분점수는 세모(△), 틀리면 빨간 체크(✓). box=[위,왼쪽,아래,오른쪽] 0~1000 */
 function phMark(src,marks){return new Promise(res=>{const img=new Image();img.onload=()=>{try{
  const W=img.naturalWidth,H=img.naturalHeight,cv=document.createElement("canvas");cv.width=W;cv.height=H;const g=cv.getContext("2d");g.drawImage(img,0,0);
  g.strokeStyle="rgba(226,30,30,.88)";g.lineCap="round";g.lineJoin="round";
@@ -345,6 +347,7 @@ function phMark(src,marks){return new Promise(res=>{const img=new Image();img.on
   const cx=(x0+x1)/2,cy=(y0+y1)/2,h=Math.max(y1-y0,W*.025),w=Math.max(x1-x0,h);
   g.lineWidth=Math.max(3,Math.min(W,H)*.006);g.beginPath();
   if(a.ok){g.ellipse(cx,cy,w/2+h*.35,h/2+h*.35,0,0,Math.PI*2)}
+  else if(phPart(a)){const s=h*.85+h*.35;g.moveTo(cx,cy-s*.8);g.lineTo(cx+s*.85,cy+s*.6);g.lineTo(cx-s*.85,cy+s*.6);g.closePath()}
   else{const s=h*1.1;g.moveTo(cx-s*.55,cy);g.lineTo(cx-s*.1,cy+s*.5);g.lineTo(cx+s*.7,cy-s*.7)}
   g.stroke()});
  res(cv.toDataURL("image/jpeg",.9))}catch(e){res(src)}};img.onerror=()=>res(src);img.src=src})}
@@ -364,14 +367,14 @@ async function phOpen(id){
    const marks=allAns.filter(a=>Array.isArray(a.box)&&(Number(a.img)||1)===i+1);
    const src=marks.length?await phMark(p,marks):p;
    const a=el("a");a.href="#";a.title="크게 보기";a.onclick=ev=>{ev.preventDefault();const w=window.open("","_blank");if(w){w.document.title=(it.student_name||"")+" "+(i+1)+"쪽";const g=w.document.createElement("img");g.src=src;g.style.maxWidth="100%";w.document.body.style.margin="0";w.document.body.append(g)}};
-   const g=el("img");g.src=src;g.alt=(i+1)+"쪽 사진";a.append(g,el("small",(i+1)+"쪽 · "+(marks.length?"⭕ 맞음 · ✔ 틀림 표시 · ":"")+"눌러서 크게 보기"));im.append(a)}
+   const g=el("img");g.src=src;g.alt=(i+1)+"쪽 사진";a.append(g,el("small",(i+1)+"쪽 · "+(marks.length?(marks.some(phPart)?"⭕ 맞음 · △ 부분점수 · ✔ 틀림 표시 · ":"⭕ 맞음 · ✔ 틀림 표시 · "):"")+"눌러서 크게 보기"));im.append(a)}
   if((it.photo1||it.photo2)&&!allAns.some(a=>Array.isArray(a.box)))im.append(el("small","이 시험지는 문항 위치 정보가 없어 사진에 O·✓ 표시를 못 했습니다 (오늘 이후 AI로 채점한 시험지부터 표시됩니다)","mut"));
   if(!it.photo1&&!it.photo2)im.append(el("p","이 시험지 사진은 원장님 PC 폴더로 옮겨져 서버에는 없습니다.","mut"));
   const side=el("div");side.append(el("h2","학생 답 · AI 채점"));
   const ans=Array.isArray(it.answers)?it.answers:[];
   if(ans.length){const t=el("table");t.className="ans";const h=el("thead");h.innerHTML="<tr><th>문항<th>학생 답<th>정답<th>채점</tr>";t.append(h);const b=el("tbody");
-   ans.forEach(a=>b.append(tr([String(a.label||a.no||""),a.student_answer||"",a.correct_answer||"",el("span",a.ok?"O":"X",a.ok?"ok":"no")])));t.append(b);
-   const n=ans.filter(a=>a.ok).length;side.append(el("p","맞음 "+n+" / "+ans.length+"문항","mut"),t)}
+   ans.forEach(a=>{const pp=phPart(a),pt=a.points!=null&&a.max!=null?" "+a.points+"/"+a.max+"점":"";b.append(tr([String(a.label||a.no||""),a.student_answer||"",a.correct_answer||"",el("span",(a.ok?"O":pp?"△":"X")+pt+(a.steps?" · "+a.steps:""),a.ok?"ok":pp?"notrev":"no")]))});t.append(b);
+   const n=ans.filter(a=>a.ok).length,np=ans.filter(phPart).length;side.append(el("p","맞음 "+n+(np?" · 부분점수 "+np:"")+" / "+ans.length+"문항","mut"),t)}
   else side.append(el("p","저장된 문항별 답이 없습니다.","mut"));
   pv.append(im,side);V.append(pv);
   V.scrollIntoView({behavior:"smooth",block:"start"});

@@ -309,6 +309,10 @@ Deno.serve(async (req: Request) => {
     const answers = (Array.isArray(body.answers) ? body.answers : []).slice(0, 80).map((a: Json) => ({
       label: String(a.label ?? a.no ?? "").slice(0, 12), no: Number(a.no) || 0, student_answer: String(a.student_answer ?? "").slice(0, 60),
       correct_answer: String(a.correct_answer ?? "").slice(0, 60), ok: !!a.ok,
+      /* 서술형 부분점수 — 받은 점수·배점·요소별 충족(①○ ②×) */
+      points: Number.isFinite(Number(a.points)) && a.points !== null && a.points !== undefined ? Math.max(0, Math.min(1000, Number(a.points))) : null,
+      max: Number.isFinite(Number(a.max)) && a.max !== null && a.max !== undefined ? Math.max(0, Math.min(1000, Number(a.max))) : null,
+      steps: a.steps ? String(a.steps).slice(0, 80) : undefined,
       /* 답 칸 위치(사진 기준 0~1000) — 성적표에서 사진 위에 O·✓ 를 그린다 */
       img: Number(a.img) === 2 ? 2 : 1,
       box: Array.isArray(a.box) && a.box.length === 4 && a.box.every((v: unknown) => typeof v === "number" && v >= 0 && v <= 1000) ? (a.box as number[]).map((v) => Math.round(v)) : null,
