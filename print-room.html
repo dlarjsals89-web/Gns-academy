@@ -177,6 +177,11 @@ th{color:var(--t2);font-size:14px}
 #sheet .box::before{content:attr(data-n);position:absolute;left:.8mm;top:.1mm;font-size:6.5pt;color:#1a9ea0;font-weight:700}
 #sheet .box.w{min-width:44mm}
 #sheet .es{margin-bottom:3mm}
+#sheet .body:has(> .esw){display:flex;flex-direction:column}
+#sheet .esw{flex:1;min-height:0;display:flex;flex-direction:column}
+#sheet .esw .es{flex:1;min-height:0;display:flex;flex-direction:column}
+#sheet .esw .es .lines{flex:1;min-height:18mm}
+#sheet .es .q .pn{display:inline-block;font-size:8.6pt;font-weight:700;color:#127e7f;border:.3mm solid #9fcfcf;border-radius:1mm;padding:0 1.4mm;margin-right:1.6mm}
 #sheet .es .q{font-size:11pt;line-height:1.6;margin-bottom:1.6mm}
 #sheet .es .q b{color:#1a9ea0;margin-right:1.6mm}
 #sheet .es .q em{font-style:normal;font-size:8.6pt;color:#4c6b6b;margin-left:1.6mm}
@@ -489,11 +494,49 @@ th{color:var(--t2);font-size:14px}
       if (Array.isArray(a) && a.length) CATALOG = a;
     } catch (e) { }
   }
-  async function pullSheets() {
+  async function pullServerSheets() {
     if (!staff) { LIST = []; return "nocode"; }
     try { LIST = (await fn({ action: "sheet-list" })).items || []; return LIST.length ? "ok" : "empty"; }
     catch (e) { LIST = []; if (e.status === 401) return "badcode"; return "err:" + e.message; }
   }
+  /* 📗 기본 시험지 — 회차 시험지(1~20회)가 아직 서버에 없는 단원·단계는
+     시험장이 채점에 쓰는 공식 시험지(data/answer-keys.json · 초4~중3)를 그대로 인쇄한다.
+     정답·풀이 칸은 빼고 문제만 쓴다. 코드는 e34-num-01 처럼 회차 없는 공식 코드라 시험장이 공식 정답표로 채점한다. */
+  let BASE = null, SERVER_N = 0;
+  const BASE_HIDE = ["answer", "accept", "why", "model", "keyPoints", "rubric"];
+  async function pullBase() {
+    if (BASE) return;
+    try {
+      const d = await (await fetch("data/answer-keys.json", { cache: "force-cache" })).json();
+      if (d && d.units && typeof d.units === "object") BASE = d.units;
+    } catch (e) { }
+  }
+  function baseSheet(unit, stage) {
+    const u = BASE && BASE[unit], st = u && u.stages && u.stages[stage];
+    if (!st || !Array.isArray(st.pages)) return null;
+    const clean = JSON.parse(JSON.stringify(st), (k, v) => (BASE_HIDE.indexOf(k) >= 0 ? undefined : v));
+    return Object.assign(clean, { code: st.code || (unit + "-" + STAGE_NO[stage]), stage: stage, unit: unit, version: 0, grade: u.grade || "", tag: u.tag || "", title: u.title || unit });
+  }
+  function addBase() {
+    SERVER_N = LIST.length;
+    if (!BASE) return;
+    const have = {};
+    LIST.forEach(x => { have[x.unit + "|" + x.stage] = 1; });
+    Object.keys(BASE).forEach(id => {
+      const u = BASE[id];
+      STAGES.forEach(sg => {
+        if (have[id + "|" + sg] || !(u.stages && u.stages[sg] && Array.isArray(u.stages[sg].pages))) return;
+        LIST.push({ code: codeOf(id, sg, 0), unit: id, stage: sg, version: 0, grade: u.grade || "", tag: u.tag || "", title: u.title || id, base: true });
+      });
+    });
+  }
+  async function pullSheets() {
+    const st = await pullServerSheets();
+    await pullBase();
+    addBase();
+    return st;
+  }
+  function verName(v) { return Number(v) ? Number(v) + "회차" : "기본 시험지"; }
   /* 학생 학년의 단원 (인쇄용 시험지가 올라온 것만) — 진도표 차례대로 */
   function unitsFor(st) {
     const have = {};
@@ -510,7 +553,7 @@ th{color:var(--t2);font-size:14px}
   function passed(st, u, s) { return !!(st.conquest && st.conquest[u.id] && st.conquest[u.id][s]); }
   function nextStage(st, u) { return u.order.find(s => !passed(st, u, s)) || ""; }
   function locked(st, u, s) { const i = u.order.indexOf(s); return u.order.slice(0, i).some(x => !passed(st, u, x)); }
-  function codeOf(unit, stage, ver) { return unit + "-" + STAGE_NO[stage] + "-v" + pad(ver); }
+  function codeOf(unit, stage, ver) { return unit + "-" + STAGE_NO[stage] + (Number(ver) ? "-v" + pad(ver) : ""); }
   function used(st, unit, stage, ver) { return (st.exVer && st.exVer[codeOf(unit, stage, ver)]) || null; }
   function nextVer(st, u, s) { const vs = u.stages[s] || []; const v = vs.find(x => !used(st, u.id, s, x)); return v != null ? v : (vs[0] || 0); }
   /* 오늘 칠 차례: ① 하다 만 단원 → ② 아직 안 끝낸 첫 단원 */
@@ -647,13 +690,13 @@ th{color:var(--t2);font-size:14px}
     $("pStages").innerHTML = STAGES.map(s => {
       if (!u.stages[s]) return s === "calc" ? '<button type="button" class="lock" disabled><b>' + STAGE[s] + "</b><span>이 단원은 연산 시험이 없어요</span></button>" : "";
       const ok = passed(cur, u, s), lk = locked(cur, u, s), on = s === sel.stage;
-      const t = on ? "오늘 칠 차례 · " + sel.ver + "회차" : ok ? "통과했어요" : lk ? "앞 단계 통과 후 열려요" : "눌러서 고르기";
+      const t = on ? "오늘 칠 차례 · " + verName(sel.ver) : ok ? "통과했어요" : lk ? "앞 단계 통과 후 열려요" : "눌러서 고르기";
       return '<button type="button" data-s="' + s + '" class="' + (on ? "on" : lk ? "lock" : "") + '"' + (lk ? " disabled" : "") + (on ? ' aria-pressed="true"' : "") + "><b>" + STAGE[s] + "</b><span>" + t + "</span></button>";
     }).join("");
     $("pChips").innerHTML = "<span>A4 1장</span><span>양면 인쇄</span><span>" + esc(codeOf(u.id, sel.stage, sel.ver)) + "</span>";
     $("pVers").innerHTML = (u.stages[sel.stage] || []).map(v => {
       const x = used(cur, u.id, sel.stage, v);
-      return '<button type="button" data-v="' + v + '" class="' + (v === sel.ver ? "on " : "") + (x ? "used" : "") + '">' + v + "회<small>" + (x ? "응시함" + (x.score != null ? " " + x.score + "점" : "") : "새 시험지") + "</small></button>";
+      return '<button type="button" data-v="' + v + '" class="' + (v === sel.ver ? "on " : "") + (x ? "used" : "") + '">' + (v ? v + "회" : "기본") + "<small>" + (x ? "응시함" + (x.score != null ? " " + x.score + "점" : "") : "새 시험지") + "</small></button>";
     }).join("");
     $("pGoT").textContent = "인쇄하기";
   }
@@ -680,14 +723,14 @@ th{color:var(--t2);font-size:14px}
     const c = codeOf(sel.unit, sel.stage, sel.ver), btn = $("pGo");
     btn.disabled = true; $("pGoT").textContent = "시험지 준비 중…";
     try {
-      const sh = CACHE[c] || (CACHE[c] = (await fn({ action: "sheet-get", code: c }, 30000)).sheet);
+      const sh = CACHE[c] || (CACHE[c] = (!Number(sel.ver) && baseSheet(sel.unit, sel.stage)) || (await fn({ action: "sheet-get", code: c }, 30000)).sheet);
       $("sheet").innerHTML = renderExam(sh);
       $("sheet").querySelectorAll("canvas[data-qr]").forEach(cv => { cv.width = 200; cv.height = 200; try { window.GNS_QR.draw(cv, cv.dataset.qr, { quiet: 2 }); } catch (er) { } });
       await Promise.all([...$("sheet").querySelectorAll("img")].map(im => im.complete ? Promise.resolve() : new Promise(r => { im.onload = im.onerror = r; })));
       try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (er) { }
       const title = document.title; document.title = c + " " + cur.name;
       const who = cur, u = unitsFor(cur).find(x => x.id === sel.unit);
-      $("dWhat").innerHTML = esc(who.name) + " · " + esc((TIER_LABEL[who.grade] || "") + " " + (u ? u.name : "")) + "<br>" + STAGE[sel.stage] + " " + sel.ver + "회차";
+      $("dWhat").innerHTML = esc(who.name) + " · " + esc((TIER_LABEL[who.grade] || "") + " " + (u ? u.name : "")) + "<br>" + STAGE[sel.stage] + " " + verName(sel.ver);
       setTimeout(() => {
         window.print(); document.title = title;
         mark(who, "print", c);
@@ -725,7 +768,7 @@ th{color:var(--t2);font-size:14px}
   function pts(p) { const n = Number(p); return Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100); }
   function header(ex, side, sub) {
     return '<div class="hd"><img src="assets/gns-logo.jpg" alt="GNS 영어수학"><div class="tt"><b>' + esc(ex.tag) + " " + esc(ex.title) + "</b><span>" + esc(STAGE[ex.stage]) + " · " + esc(sub) + "</span></div>" +
-      '<div class="vr"><div class="vb"><small>' + esc(STAGE[ex.stage]) + "</small><b>제 " + String(ex.version).padStart(2, "0") + "회</b><i>" + esc(ex.code) + "</i></div>" +
+      '<div class="vr"><div class="vb"><small>' + esc(STAGE[ex.stage]) + "</small><b>" + (Number(ex.version) ? "제 " + String(ex.version).padStart(2, "0") + "회" : "기본") + "</b><i>" + esc(ex.code) + "</i></div>" +
       '<canvas class="qr" data-qr="GNS|' + esc(ex.code) + "|" + side + '"></canvas></div></div>';
   }
   function info(ex, side) {
@@ -741,8 +784,23 @@ th{color:var(--t2);font-size:14px}
   function renderConcept(ex) {
     const p1 = ex.pages[0], p2 = ex.pages[1];
     const a = items(p1), b = items(p2);
-    const rows = a.map(it => '<div class="bl"><span class="n">' + it.no + '.</span><span class="q">' + rich(it.prompt).replace("( )", '<span class="box' + (it.wide ? " w" : "") + '" data-n="' + it.no + '"></span>') + "</span></div>").join("");
+    const boxOf = it => '<span class="box' + (it.wide ? " w" : "") + '" data-n="' + it.no + '"></span>';
+    /* 빈칸 자리: "( )" · "(   )" · "(x +   )" 처럼 괄호 안 빈 곳 — 어느 것도 없으면 문장 끝에 답 칸을 붙인다 */
+    const blank = it => {
+      const h = rich(it.prompt), bx = boxOf(it);
+      if (/\(\s+\)/.test(h)) return h.replace(/\(\s+\)/, bx);
+      if (/(?:\s|&nbsp;){3,}/.test(h)) return h.replace(/(?:\s|&nbsp;){3,}/, " " + bx + " ");
+      return h + " " + bx;
+    };
+    const rows = a.map(it => '<div class="bl"><span class="n">' + it.no + '.</span><span class="q">' + blank(it) + "</span></div>").join("");
     const b1 = '<div class="sec">A. 개념 빈칸<span>' + a.length + "문항 × 1점</span></div>" + rows;
+    if (!Number(ex.version)) {
+      /* 기본(공식) 시험지 — 2쪽은 백지 정리·서술형·논술로 나뉜 단원이 있고 문항 수도 달라, 남는 높이를 골고루 나눈다 */
+      const parts = (p2 && p2.parts) || [];
+      const es0 = parts.map(pt => (pt.items || []).map(it => '<div class="es"><div class="q"><b>' + esc(pt.id || "B") + it.no + ".</b>" + (parts.length > 1 ? '<span class="pn">' + esc(pt.name || "") + "</span>" : "") + rich(it.prompt) + "<em>(" + pts(it.points) + '점)</em></div><div class="lines"></div></div>').join("")).join("");
+      const b0 = '<div class="sec">B. 서술형<span>개념을 자기 말로 설명하기 · 부분점수</span></div><div class="esw">' + es0 + "</div>";
+      return page(ex, 1, "빈칸 " + a.length + "문항", b1, RULE.concept) + page(ex, 2, "서술형", b0);
+    }
     const es = b.map(it => '<div class="es"><div class="q"><b>B' + it.no + ".</b>" + rich(it.prompt) + "<em>(" + pts(it.points) + '점)</em></div><div class="lines" style="height:' + (it.h || 62) + 'mm"></div></div>').join("");
     const b2 = '<div class="sec">B. 서술형<span>개념을 자기 말로 설명하기 · 부분점수</span></div>' + es;
     return page(ex, 1, "빈칸 " + a.length + "문항", b1, RULE.concept) + page(ex, 2, "서술형", b2);
@@ -874,7 +932,7 @@ th{color:var(--t2);font-size:14px}
     setInterval(() => { if (scr === "home" && $("adm").hidden) { pullStudents().then(() => { if (scr === "home") drawHome(); }); pullSheets(); } }, 300000);
     if (openAdm) { admDay = dayKey(); $("adm").hidden = false; admDraw(); }
   }
-  window.__GNS_PRINTROOM__ = { myPart: myPart, unitsFor: unitsFor, mergeDays: mergeDays, renderExam: renderExam };
+  window.__GNS_PRINTROOM__ = { myPart: myPart, unitsFor: unitsFor, mergeDays: mergeDays, renderExam: renderExam, baseSheet: baseSheet, pullSheets: pullSheets, baseUnits: () => Object.keys(BASE || {}) };
   if (isOn()) start(false); else $("off").hidden = false;
 })();
 </script>
