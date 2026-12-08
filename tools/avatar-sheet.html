@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<base href="../">
+<title>GNS 아바타 검수 시트</title>
+<style>
+  body{margin:0;background:#0b1020;color:#dfe9f5;font:12px/1.3 system-ui,sans-serif}
+  h2{margin:18px 12px 6px;font-size:14px;color:#8ef1ff;letter-spacing:.04em}
+  .row{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px}
+  .cell{width:118px;background:#131a2c;border:1px solid #22304a;border-radius:10px;padding:4px;text-align:center}
+  .cell canvas{width:110px;height:150px;display:block}
+  .cell b{display:block;font-size:10px;color:#cfe8f5;margin-top:2px;font-weight:700}
+  .cell i{display:block;font-size:8.5px;color:#7f96ad;font-style:normal}
+</style></head>
+<body>
+<div id="root"></div>
+<script src="../gns-wallet.js?v=11"></script>
+<script>
+(function(){
+  var A = window.GNS_AVATAR, root = document.getElementById('root');
+  function section(title, list, makeAv){
+    var h = document.createElement('h2'); h.textContent = title; root.appendChild(h);
+    var row = document.createElement('div'); row.className = 'row'; root.appendChild(row);
+    list.forEach(function(it){
+      var d = document.createElement('div'); d.className = 'cell';
+      var c = document.createElement('canvas'); c.width = 220; c.height = 300;
+      var b = document.createElement('b'); b.textContent = it.name;
+      var i = document.createElement('i'); i.textContent = it.id;
+      d.appendChild(c); d.appendChild(b); d.appendChild(i); row.appendChild(d);
+      var ctx = c.getContext('2d');
+      function paint(){ A.draw(ctx, 220, 300, makeAv(it)); }
+      paint();
+      var n = 0, t = setInterval(function(){ paint(); if(++n > 8) clearInterval(t); }, 180);
+      document.addEventListener('gns:avatar-repaint', paint);
+    });
+  }
+  section('머리 24', A.HAIRS, function(it){ return { hair: it.id, face: 'sparkle', color: '#34518F' }; });
+  section('표정 16', A.FACES, function(it){ return { hair: 'bob', face: it.id, color: '#34518F' }; });
+  section('옷 색 20', A.COLORS, function(it){ return { hair: 'bob', face: 'sparkle', color: it.v }; });
+  A.SLOTS.forEach(function(sl){
+    section(sl.icon + ' ' + sl.name + ' ' + A.COSMETICS.filter(function(c){return c.slot===sl.id;}).length + '종',
+      A.COSMETICS.filter(function(c){ return c.slot === sl.id; }),
+      function(it){ return { hair: 'bob', face: 'sparkle', color: '#34518F', cos: [it.id] }; });
+  });
+  section('추천 세트 10', A.SETS, function(s){
+    return { hair: s.hair || 'bob', face: s.face || 'sparkle', color: s.color || '#34518F', cos: s.items };
+  });
+  window.__SHEET_READY = 1;
+})();
+</script>
+</body></html>
