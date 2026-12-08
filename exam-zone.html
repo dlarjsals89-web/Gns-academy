@@ -3355,6 +3355,13 @@ create policy gns_state_rw on public.gns_state
     const s = String((err && err.message) || err || "").trim();
     if (!s) return "원인을 알 수 없는 오류";
     if (/NO_KEY/i.test(s)) return "Gemini API 키가 없습니다 — 원장님 설정에서 키를 넣거나 ‘서버로 채점’을 켜 주세요";
+    /* 서버(gns-grade)가 5xx로 막혔을 때 — 키가 없어 직접 채점으로 넘어갈 수 없으면 무엇을 하면 되는지 콕 집어 준다 */
+    const hm = s.match(/HTTP\s*(\d{3})/i);
+    if (hm && Number(hm[1]) >= 500) {
+      return settings.apiKey
+        ? "AI 서버가 잠시 오류(" + hm[1] + ")입니다 — 잠시 뒤 다시 스캔해 주세요"
+        : "서버 채점이 일시 오류(" + hm[1] + ")입니다 — 잠시 뒤 다시 스캔하거나, 원장님 설정에 Gemini API 키를 넣으면 이 기기에서 바로 채점됩니다";
+    }
     if (/quota|RESOURCE_EXHAUSTED|429/i.test(s)) return "AI 요청 한도에 걸렸습니다 — 1~2분 뒤 다시 스캔해 주세요";
     if (/Failed to fetch|NetworkError|network|offline|ERR_/i.test(s)) return "인터넷·AI 서버에 연결하지 못했습니다 — 연결을 확인한 뒤 다시 스캔해 주세요";
     if (/abort|timeout|시간 초과/i.test(s)) return "AI 응답이 너무 늦습니다 — 다시 스캔하거나 잠시 뒤 시도해 주세요";
@@ -7134,8 +7141,11 @@ create policy gns_state_rw on public.gns_state
     if (serverReady()) {
       try { return await serverGrade(e); }
       catch (err) {
-        /* 서버에 Gemini 비밀값이 아직 없거나 서버가 멈췄을 때만, 이 기기 키가 있으면 직접 채점으로 넘어간다 */
-        if (!settings.apiKey || !(err.status === 503 || err.status === 404 || /Failed to fetch|NetworkError/i.test(String(err.message)))) throw err;
+        /* 서버가 5xx(500·502·503·504)·404로 막혔거나 연결이 끊겼을 때, 이 기기 키가 있으면 직접 채점으로 넘어간다.
+           502(Bad Gateway)는 서버 함수가 잠깐 죽었을 때 흔히 나오는데, 예전에는 이 경우 그대로 실패했다. */
+        const st = Number(err && err.status) || 0;
+        const soft = st >= 500 || st === 404 || st === 408 || /Failed to fetch|NetworkError/i.test(String(err.message));
+        if (!settings.apiKey || !soft) throw err;
         toast("서버 채점을 못 써서 이 기기의 키로 채점합니다 · " + String(err.message).slice(0, 60));
       }
     }
@@ -7639,6 +7649,7 @@ create policy gns_state_rw on public.gns_state
       /* 실패는 실패로 남긴다 — 예전처럼 샘플 점수를 대신 넣어 확정되는 일이 없게 */
       const msg = String(err && err.message || err);
       if (msg === "NO_KEY") toast("Gemini API 키가 없습니다 · 원장님 설정에서 넣거나, 원장님 PIN으로 수동 점수를 넣어 주세요.");
+      else if (/HTTP 5\d\d/.test(msg) && !settings.apiKey) toast("서버 채점이 일시 오류(" + (msg.match(/HTTP 5\d\d/) || [""])[0] + ")입니다 · 원장님 설정에 Gemini API 키를 넣으면 이 기기에서 바로 채점됩니다");
       else if (/Failed to fetch|NetworkError|abort/i.test(msg)) toast("AI 서버에 연결하지 못했습니다 · 인터넷을 확인하고 다시 채점하거나, 원장님 PIN으로 수동 점수를 넣어 주세요.");
       else toast("AI 채점 실패 · " + msg.slice(0, 90) + " · 다시 시도하거나 수동 점수를 넣어 주세요");
       e.result = null; e.score = null; e.src = null; e.at = 0; e.confirmed = false;

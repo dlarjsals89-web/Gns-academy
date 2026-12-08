@@ -16,6 +16,9 @@
 ⑦-H 폴더 읽기 실패는 8회까지 재시도(감시 유지), 복합기가 쓰는 중인 파일 잠금은 오류로 세지 않음
 ⑦-I 오래된 반쪽(1쪽만) 스캔은 새 시험지로 보고 그 자리에 새로 받는다
 ⑦-J 2번 자리 타이머가 없어도 스캔은 자동 저장(같은 단원·단계라 자동 전환 없음)
+⑦-K gns-grade 가 502(Bad Gateway)를 돌려줘도 이 기기 Gemini 키가 있으면 directGrade 로 자동 전환해 채점
+     (500·502·503·504 = 5xx 모두 포함 — 예전에는 503·404만 넘어가서 502에서 채점이 실패했다)
+⑦-L 키가 없어 502가 그대로 보이면 ‘서버 채점 일시 오류(502) · Gemini API 키를 넣으면 바로 채점’ 안내
 
 실행: LD_LIBRARY_PATH=/workspace/.libs GNS_SHOT_DIR=/workspace/downloads python3 tools/exam-scan-auto-check.py
 """
@@ -528,6 +531,60 @@ with sync_playwright() as p:
        stL['autoUnitSwitched'] == 0 and stL['autoSaved'] == 1, stL['autoUnitSwitched'])
     ok('⑦-J 2번 자리 화면 콘솔 에러 0', not eL, eL[:3])
     cL.close()
+
+    # ── ⑦-K gns-grade 가 502(Bad Gateway) — 서버가 죽어도 이 기기 키로 바로 채점 ──
+    SRV_SETTINGS = {"apiKey": "TEST-KEY", "model": "gemini-3.5-flash", "sync": False, "server": True, "dual": False, "v2": True}
+    fn_hits = []
+
+    def bad_gateway(route):
+        fn_hits.append(1)
+        try:
+            route.fulfill(status=502, content_type='application/json', body='{"error":"Bad Gateway"}')
+        except Exception:
+            pass
+
+    def cloud_cfg(pg):
+        pg.evaluate("() => localStorage.setItem('gns-cloud-v1', JSON.stringify({v: 1, url: 'https://proj-test.supabase.co', key: 'test-anon-key'}))")
+
+    cM, pM, eM = open_page(SRV_SETTINGS)
+    mock_grade(pM, GRADE_OK)
+    pM.route("**/functions/v1/gns-grade", bad_gateway)
+    cloud_cfg(pM)
+    ok('⑦-K 서버 채점이 켜져 있음(serverReady)',
+       pM.evaluate("() => !!(JSON.parse(localStorage.getItem('gns-exam-settings-v1') || '{}').server) && !!JSON.parse(localStorage.getItem('gns-cloud-v1') || '{}').url"))
+    connect(pM)
+    add_file(pM, 'srv502-001.jpg', JPG1_B64)
+    pM.wait_for_function("() => !!window.__GNS_EXAM__.entry(1).photo", timeout=20000)
+    add_file(pM, 'srv502-002.jpg', JPG2_B64, delta=60)
+    pM.wait_for_function("() => !!window.__GNS_EXAM__.entry(1).result || !!window.__GNS_EXAM__.entry(1).lastError", timeout=60000)
+    pM.wait_for_timeout(400)
+    eM1 = entry(pM, 1)
+    stM = scan_state(pM)
+    ok('⑦-K gns-grade 가 실제로 502를 돌려줬다(가짜 성공 아님)', len(fn_hits) >= 1, fn_hits)
+    ok('⑦-K 502에도 실패하지 않고 이 기기 키(directGrade)로 채점 완료',
+       eM1['score'] == 92 and (eM1['result'] or {}).get('via') == 'device' and not eM1['lastError'],
+       {'score': eM1['score'], 'via': (eM1['result'] or {}).get('via'), 'lastError': eM1['lastError']})
+    ok('⑦-K 502로 자동 채점이 멈추지 않고 감시 유지', stM['watching'] is True and stM['grades'] == 1,
+       {'watching': stM['watching'], 'grades': stM['grades']})
+    shot(pM, 'exam-scan-502-fallback-pc.png')
+    ok('⑦-K 502 자동 전환 화면 콘솔 에러 0', not eM, eM[:3])
+    cM.close()
+
+    # ── ⑦-L 키가 없을 때 502 — 원인과 해결책(키 넣기)을 알려 준다 ──
+    cN, pN, eN = open_page(dict(SRV_SETTINGS, apiKey=""))
+    pN.route("**/functions/v1/gns-grade", bad_gateway)
+    cloud_cfg(pN)
+    pN.evaluate("""async (a) => { await window.__GNS_EXAM__.setPhoto(1, 'data:image/jpeg;base64,' + a, 'file', 1); }""", JPG1_B64)
+    pN.evaluate("() => window.__GNS_EXAM__.runAI(1)")
+    pN.wait_for_function("() => !!window.__GNS_EXAM__.entry(1).lastError", timeout=30000)
+    pN.wait_for_timeout(300)
+    stN = scan_state(pN)
+    alertN = stN['alert']['text']
+    ok('⑦-L 키가 없어 502가 나면 ‘서버 채점 일시 오류’라고 원인을 밝힘',
+       stN['alert']['shown'] and '502' in alertN and '일시 오류' in alertN, alertN)
+    ok('⑦-L Gemini API 키를 넣으면 바로 채점된다고 안내', 'Gemini API 키' in alertN and '바로 채점' in alertN, alertN)
+    ok('⑦-L 502 안내 화면 콘솔 에러 0', not eN, eN[:3])
+    cN.close()
 
     browser.close()
 
