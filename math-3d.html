@@ -5184,6 +5184,8 @@ const GNS = (function () {
       exams: normExams(raw.exams),
       pin: pinFrom(raw.pin),
       demo: !!raw.demo,
+      /* 🏁 위치 공개 — 본인이 켠 학생만 '한눈에 보기' 판에서 서로의 위치·순위가 보인다 (기본 꺼짐) */
+      share: raw.share === true,
       /* 🎨 캐릭터 — 머리 · 옷 색 · 소품 (gns-wallet.js 의 GNS_AVATAR 와 같은 모양) */
       avatar: normAvatarOf(raw.avatar)
     };
@@ -5219,6 +5221,7 @@ const GNS = (function () {
           conquest: compactConquest(st.conquest), exams: st.exams || [],
           pin: st.pin ? { salt: st.pin.salt, hash: st.pin.hash, alg: st.pin.alg || 'sha256', at: st.pin.at } : null,
           demo: !!st.demo,
+          share: st.share === true,
           avatar: normAvatarOf(st.avatar)
         };
       }),
@@ -10304,7 +10307,7 @@ const GNS = (function () {
     var out = [], seen = {};
     arr.forEach(function (s) {
       if (!s || typeof s.name !== 'string' || !s.name.trim()) return;
-      var st = makeStudent({ id: s.id, name: s.name, grade: s.grade, memo: s.memo, createdAt: s.createdAt, statuses: s.statuses, conquest: s.conquest, exams: s.exams, pin: s.pin, demo: s.demo, avatar: s.avatar });
+      var st = makeStudent({ id: s.id, name: s.name, grade: s.grade, memo: s.memo, createdAt: s.createdAt, statuses: s.statuses, conquest: s.conquest, exams: s.exams, pin: s.pin, demo: s.demo, share: s.share, avatar: s.avatar });
       if (seen[st.id]) st.id = newStuId();
       seen[st.id] = 1;
       out.push(st);
@@ -10971,6 +10974,7 @@ const GNS = (function () {
       (r.pass && nextS ? '<button type="button" class="gold" data-next="' + nextS.id + '">다음 단계 ' + nextS.short + ' 이어서 →</button>' : '') +
       '<button type="button" data-retry>답안 다시 넣기</button>' +
       '<button type="button" data-close>3D 보드에서 보기</button>' +
+      (r.pass && window.GNS_BOARD ? '<button type="button" data-board="' + r.unit + '">🧭 한눈에 보기에서 내 자리 확인</button>' : '') +
       '</div>';
     padResult.hidden = false;
     padSheet.hidden = true;
@@ -11044,6 +11048,8 @@ const GNS = (function () {
       return;
     }
     if (e.target.closest('[data-retry]')) { resetPadSheet(); if (padBody) padBody.scrollTop = 0; return; }
+    var jbBtn = e.target.closest('[data-board]');
+    if (jbBtn) { var jbId = jbBtn.dataset.board; closePad(); if (window.GNS_BOARD) window.GNS_BOARD.open(jbId); return; }
     if (e.target.closest('[data-close]')) { closePad(); return; }
     if (e.target.closest('[data-hof-clear]')) {
       var n = clearCohort(pad.unit, pad.stage);
@@ -12757,7 +12763,7 @@ const GNS = (function () {
 
   window.GNS_MAP = {
     state: state, units: units, byId: byId, edges: edges, statuses: statuses,
-    camera: camera, controls: controls, goal: GOAL, tiers: TIERS, examN: EXAM_N,
+    camera: camera, controls: controls, goal: GOAL, tiers: TIERS, examN: EXAM_N, domains: DOMAINS,
     board: BOARD, layout: LAY, bands: [], cities: CITY, region: SKY, cityIds: CITY_IDS,
     view: function () { return { mode: viewMode, city: state.tier }; },
     gates: function (tid) { var c = CITY[tid]; return c ? c.gates.map(function (g) { return { id: g.id, side: g.side, n: g.n }; }) : []; },
@@ -12868,7 +12874,11 @@ const GNS = (function () {
     students: {
       list: function () {
         return stuStore.students.map(function (s) {
+          var ex = s.exams || [];
           return { id: s.id, name: s.name, grade: s.grade, memo: s.memo, pct: examPct(s._live),
+                   share: s.share === true, demo: !!s.demo, avatar: s.avatar,
+                   done: Object.keys(s._live || {}).filter(function (k) { return s._live[k] === 'done'; }),
+                   exams: ex.map(function (e) { return { unit: e.unit, stage: e.stage, score: e.score, at: e.at, pass: !!e.pass }; }),
                    locked: isLocked(s), open: isUnlocked(s),
                    conquered: cqDoneCount(s), levels: Object.keys(s.conquest || {}).reduce(function (m, id) {
                      m[id] = cqLevel(s, id); return m;
@@ -12876,6 +12886,11 @@ const GNS = (function () {
         });
       },
       current: function () { var s = currentStudent(); return s ? s.id : null; },
+      /* 🏁 위치 공개 — 지금 고른(잠금이 풀린) 학생 본인만 켜고 끌 수 있다 */
+      setShare: function (on) {
+        var s = currentStudent(); if (!s) return false;
+        s.share = on === true; persistStudents(); return s.share;
+      },
       select: selectStudent,
       pct: function (id) { var s = findStudent(id || stuStore.selected); return s ? examPct(s._live) : null; },
       add: function (data, autoPrior) {
@@ -13370,6 +13385,9 @@ const GNS = (function () {
   cloudInit();
 })();
 </script>
+
+<!-- 🧭 한눈에 보기 — 102단원 여정 판 · 연관 단원 · 내 업적 · 공개 학생 순위 (GNS_MAP 공개 API 만 읽는다) -->
+<script src="journey-board.js?v=1"></script>
 
 <!-- ⛶ 전체화면 — 버튼 하나로 지금 화면을 꽉 채운다 (모든 페이지 공통 스크립트) -->
 <script>
