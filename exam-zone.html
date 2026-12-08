@@ -2115,6 +2115,8 @@ create policy gns_state_rw on public.gns_state
 #deskBoard .pill.ok{background:#EAF7F0;color:#17694A}
 #deskBoard .pill.no{background:#FDF0ED;color:#A2382A}
 #deskBoard .pill.wait{background:#FFF6DC;color:#7A5A08}
+#deskBoard .db-acts{white-space:nowrap}
+#deskBoard .db-del{color:#A33226;margin-left:6px}
 #deskBoard .db-empty{padding:14px;text-align:center;color:var(--muted);font-size:12.5px;font-weight:700}
 #deskBoard .db-wrong{white-space:normal;font-size:11.5px;color:var(--muted);max-width:220px}
 </style>
@@ -8971,7 +8973,8 @@ create policy gns_state_rw on public.gns_state
       const res = e.result || null;
       const sample = !!(res && (res.src === "sample" || e.src === "sample"));
       out.push({
-        sid: sid, k: k, unit: e.unit, stage: e.stage, name: stu.name, at: at,
+        key: key, sid: sid, k: k, unit: e.unit, stage: e.stage, name: stu.name, at: at,
+        fail: !!(e.lastError || sample || (res && res.wrongPaper)),
         score: (res && res.score != null && !sample) ? Math.round(res.score) : null,
         why: e.lastError ? "AI 채점 실패" : sample ? "샘플 점수 (AI 미연결)" : (res && res.wrongPaper) ? "다른 단원 시험지" : (e._autoHold || "원장님 확정 대기")
       });
@@ -9033,14 +9036,17 @@ create policy gns_state_rw on public.gns_state
     const sub = $("#deskBoardSub");
     if (sub) sub.textContent = "확정 " + recs.length + "건 · 확인 대기 " + pend.length + "건";
     let html = "";
-    html += '<div><p class="db-sec">⏳ 확인 대기 (' + pend.length + ')</p>';
+    const nFail = pend.filter(p => p.fail).length;
+    html += '<div><p class="db-sec">⏳ 확인 대기 (' + pend.length + ')' +
+      (nFail ? ' <button type="button" class="btn btn-ghost db-del" data-desk-delfail title="AI 채점 실패 · 다른 단원 시험지 · 샘플 점수인 시험지를 한 번에 뺍니다">🗑 실패한 시험지 ' + nFail + '장 모두 빼기</button>' : '') + '</p>';
     if (!pend.length) html += '<div class="db-empty">확인을 기다리는 시험지가 없습니다</div>';
     else {
       html += '<table><thead><tr><th>스캔</th><th>학생</th><th>단원 · 단계</th><th>점수</th><th>상태</th><th></th></tr></thead><tbody>';
       pend.forEach((p, i) => {
         html += '<tr><td>' + deskTime(p.at) + '</td><td><b>' + esc(p.name) + '</b></td><td>' + esc(deskUnitName(p.unit) + " · " + deskStageName(p.stage)) + '</td>' +
           '<td class="sc">' + (p.score != null ? p.score : "—") + '</td><td><span class="pill wait">' + esc(p.why) + '</span></td>' +
-          '<td><button type="button" class="btn btn-ghost" data-desk-go="' + i + '">' + p.k + '번 자리에서 확인 ›</button></td></tr>';
+          '<td class="db-acts"><button type="button" class="btn btn-ghost" data-desk-go="' + i + '">' + p.k + '번 자리에서 확인 ›</button>' +
+          '<button type="button" class="btn btn-ghost db-del" data-desk-del="' + i + '" title="이 시험지를 확인 대기에서 빼고 사진·채점 결과를 지웁니다">🗑 빼기</button></td></tr>';
       });
       html += '</tbody></table>';
     }
@@ -9060,6 +9066,26 @@ create policy gns_state_rw on public.gns_state
     const body = $("#deskBoardBody");
     if (body && body.innerHTML !== html) body.innerHTML = html;
     DESK._pend = pend;
+  }
+  /* 🗑 확인 대기에서 빼기 — 채점 실패·다른 단원 시험지 등을 사진·결과째 지운다 (확정된 성적은 건드리지 않는다) */
+  function deskDrop(list) {
+    const items = (list || []).filter(p => p && p.key && zone[p.key] && !zone[p.key].confirmed);
+    if (!items.length) return;
+    needAdmin("시험지를 빼려면 원장님 PIN이 필요합니다.", () => {
+      const names = items.slice(0, 4).map(p => p.name + " · " + deskUnitName(p.unit) + " " + deskStageName(p.stage)).join("\n");
+      if (!window.confirm("시험지 " + items.length + "장을 확인 대기에서 뺄까요?\n\n" + names + (items.length > 4 ? "\n외 " + (items.length - 4) + "장" : "") +
+        "\n\n사진과 채점 결과가 지워지고 되돌릴 수 없습니다. (확정된 성적은 그대로)")) return;
+      items.forEach(p => {
+        try { photoDel(p.key, 1); photoDel(p.key, 2); } catch (e) {}
+        delete zone[p.key];
+      });
+      persistZone();
+      try { renderAll(); } catch (e) {}
+      try { scanRender(); } catch (e) {}
+      deskRefresh();
+      deskBoardPaint();
+      toast("🗑 시험지 " + items.length + "장을 뺐어요");
+    });
   }
   function deskBoardOpen() { needAdmin("오늘 결과는 원장님만 볼 수 있어요.", () => { deskRefresh(); deskBoardPaint(); $("#deskBoard").classList.add("show"); }); }
   function deskBoardClose() { const b = $("#deskBoard"); if (b) b.classList.remove("show"); }
@@ -9091,6 +9117,9 @@ create policy gns_state_rw on public.gns_state
     if (!t || !t.closest) return;
     if (t.closest("[data-desk-x]")) { deskBoardClose(); return; }
     if (t.closest("[data-desk-board]")) { deskBoardOpen(); return; }
+    const del = t.closest("[data-desk-del]");
+    if (del) { const p = (DESK._pend || [])[Number(del.dataset.deskDel)]; if (p) deskDrop([p]); return; }
+    if (t.closest("[data-desk-delfail]")) { deskDrop((DESK._pend || []).filter(p => p.fail)); return; }
     const go = t.closest("[data-desk-go]");
     if (go) { const p = (DESK._pend || [])[Number(go.dataset.deskGo)]; if (p) deskGoto(p); return; }
     const tab = t.closest("[data-desk-page]");
