@@ -1760,7 +1760,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
   <button class="be-x" id="backExamX" type="button" aria-label="닫기">✕</button>
 </div>
 
-<script src="gns-wallet.js?v=7"></script>
+<script src="gns-wallet.js?v=8"></script>
 <script>
 /* ===== QA — 런타임 오류 수집 (window.__world.errors()) · 화면에는 아무 영향 없음 ===== */
 (function () {
@@ -2482,6 +2482,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
   function cloudPush() {
     var c = cloudCfg();
     var stu = readJSON(STU_KEY) || { students: [] };
+    if (LOCK && LOCK.deleted) stu.deleted = LOCK.deleted();
     var ex = readJSON(EXAM_KEY) || { version: 1, records: [] };
     var recs = (ex.records || []).filter(function (r) { return r && r.id && !r.demo; });
     var body = JSON.stringify({
@@ -2500,12 +2501,16 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
   function mergeCloud(row) {
     var changed = 0;
     if (row && row.students && Array.isArray(row.students.students)) {
+      /* 🗑 다른 기기에서 지운 학생은 걷어내고, 여기서 지운 학생은 되살리지 않는다 */
+      var had = ((readJSON(STU_KEY) || {}).students || []).length;
+      var gone = (LOCK && LOCK.reap) ? LOCK.reap(row.students) : {};
       var store = readJSON(STU_KEY);
+      if (store && Array.isArray(store.students) && store.students.length !== had) changed++;
       if (!store || !Array.isArray(store.students)) store = { app: 'GNS 수학 교육과정 3D 보드게임 여정 맵 · 학생 진도 백업', version: 4, students: [] };
       var byId = {};
       store.students.forEach(function (s) { if (s && s.id) byId[s.id] = s; });
       row.students.students.forEach(function (cs) {
-        if (!cs || !cs.id) return;
+        if (!cs || !cs.id || gone[String(cs.id)]) return;
         var mine = byId[cs.id];
         if (!mine) { store.students.push(cs); byId[cs.id] = cs; changed++; return; }
         var cq = (cs.conquest && typeof cs.conquest === 'object') ? cs.conquest : {};

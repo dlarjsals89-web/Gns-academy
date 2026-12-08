@@ -4783,7 +4783,7 @@ const GNS = (function () {
 })();
 </script>
 <!-- 🎒 학생별 게임 지갑(보유 위인·펫·코인) + 108 위인 데이터 — 3D 대도시 산책 캐릭터가 이 두 파일을 읽는다 -->
-<script src="gns-wallet.js?v=7"></script>
+<script src="gns-wallet.js?v=8"></script>
 <script src="heroes-108.js?v=9"></script>
 <script>/* =====================================================================
    GNS 영어수학 · 2022 개정 수학 교육과정 3D 보드게임 여정 맵
@@ -10213,6 +10213,12 @@ const GNS = (function () {
     var i = stuStore.students.indexOf(st);
     if (i < 0) return;
     stuStore.students.splice(i, 1);
+    /* 🗑 지운 학생 표에 적어 둔다 — 클라우드 병합으로 되살아나지 않게 (gns-wallet.js 와 같은 저장) */
+    try {
+      var gm = JSON.parse(localStorage.getItem('gns-deleted-ids-v1') || '{}') || {};
+      gm[String(st.id)] = Date.now();
+      localStorage.setItem('gns-deleted-ids-v1', JSON.stringify(gm));
+    } catch (e) {}
     examStore.records = examStore.records.filter(function (r) { return r.studentId !== st.id; });
     persistExams();
     delete unlocked[st.id];
@@ -13099,6 +13105,7 @@ const GNS = (function () {
     if (ex && Array.isArray(ex.records)) {
       recs = ex.records.filter(function (r) { return r && r.id && !r.demo; });
     }
+    if (window.GNS_LOCK && window.GNS_LOCK.deleted) stu.deleted = window.GNS_LOCK.deleted();
     return { students: stu, exams: { version: 1, records: recs } };
   }
   function cloudSig(doc) {
@@ -13131,8 +13138,12 @@ const GNS = (function () {
   }
   function cloudApplyDoc(doc, opts) {
     opts = opts || {};
+    /* 🗑 지운 학생 표를 합치고, 지운 학생은 되살리지 않는다 */
+    var gone = (window.GNS_LOCK && window.GNS_LOCK.reap) ? window.GNS_LOCK.reap(doc && doc.students) : {};
     if (doc && doc.students && Array.isArray(doc.students.students)) {
       var next = opts.mergeStudents ? cloudMergeStudents(cloudLocalDoc().students, doc.students) : doc.students;
+      if (Array.isArray(next.students)) next.students = next.students.filter(function (s) { return !(s && gone[String(s.id)]); });
+      next.deleted = gone;
       try { localStorage.setItem(STU_KEY, JSON.stringify(next)); } catch (e) {}
     }
     if (doc && doc.exams && Array.isArray(doc.exams.records)) {

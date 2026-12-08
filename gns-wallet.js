@@ -982,10 +982,41 @@
     stuSaveRaw(d);
     return st;
   }
+  /* 🗑 지운 학생 표 — 한 기기에서 지운 학생이 클라우드 병합으로 되살아나지 않게 한다.
+     · 이 기기: localStorage gns-deleted-ids-v1 ({학생id: 지운 시각})
+     · 다른 기기: 학생 저장소 문서의 deleted 칸에 실어 클라우드(gns-main)로 함께 올린다 */
+  var STU_DEL = 'gns-deleted-ids-v1';
+  function stuDeleted() { var m = parse(lsGet(STU_DEL)); return isObj(m) ? m : {}; }
+  /* 클라우드에서 받은 학생 문서(cloudDoc)의 지운 표를 합치고, 이 기기 명부에서 지운 학생을 걷어낸다 → 합쳐진 표 */
+  function stuReap(cloudDoc) {
+    var gone = stuDeleted(), n0 = Object.keys(gone).length;
+    var raw = parse(lsGet(STU)), has = isObj(raw) && Array.isArray(raw.students);
+    [has ? raw.deleted : null, isObj(cloudDoc) ? cloudDoc.deleted : null].forEach(function (m) {
+      if (isObj(m)) Object.keys(m).forEach(function (id) { if (!gone[id]) gone[id] = +m[id] || Date.now(); });
+    });
+    var ids = Object.keys(gone);
+    if (ids.length > 400) {
+      ids.sort(function (a, b) { return gone[a] - gone[b]; }).slice(0, ids.length - 400).forEach(function (id) { delete gone[id]; });
+    }
+    if (Object.keys(gone).length !== n0) lsSet(STU_DEL, JSON.stringify(gone));
+    if (has) {
+      var keep = raw.students.filter(function (s) { return !(s && gone[String(s.id)]); });
+      var same = isObj(raw.deleted) && Object.keys(raw.deleted).length === Object.keys(gone).length;
+      if (keep.length !== raw.students.length || (!same && Object.keys(gone).length)) {
+        raw.students = keep; raw.deleted = gone;
+        if (raw.selected != null && gone[String(raw.selected)]) raw.selected = keep.length ? keep[0].id : null;
+        lsSet(STU, JSON.stringify(raw));
+      }
+    }
+    return gone;
+  }
   function stuRemove(id) {
     var sid = String(id == null ? '' : id), d = stuRawDoc();
     if (!sid) return false;
     d.students = d.students.filter(function (s) { return s && String(s.id) !== sid; });
+    var gone = stuDeleted(); gone[sid] = Date.now();
+    lsSet(STU_DEL, JSON.stringify(gone));
+    d.deleted = gone;
     if (String(d.selected || '') === sid) d.selected = d.students.length ? d.students[0].id : null;
     stuSaveRaw(d);
     var b = loadBox();
@@ -1141,6 +1172,8 @@
     students: studentList,
     addStudent: stuAdd,
     removeStudent: stuRemove,
+    reap: stuReap,
+    deleted: stuDeleted,
     avatar: stuAvatar,
     setAvatar: stuSetAvatar,
     manager: mountStudentManager,
