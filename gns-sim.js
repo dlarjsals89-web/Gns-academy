@@ -40,7 +40,7 @@
 
   /* ---------- 실행 상태 ---------- */
   let R = lsGet(RUN_KEY) || null;
-  function save() { lsSet(RUN_KEY, R); }
+  function save() { if (R) R.at = Date.now(); lsSet(RUN_KEY, R); }
   function units(year) {
     return (window.__GNS_UNITS__ || []).filter(u => year.tiers.indexOf(u.tier) >= 0);
   }
