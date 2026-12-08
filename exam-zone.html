@@ -3544,6 +3544,7 @@ create policy gns_state_rw on public.gns_state
       "문제를 풀지 말고 채점하지도 마라. 답안으로 쓴 손글씨는 보지 않는다. 인쇄된 글자와 '이름' 칸의 학생 이름만 읽는다.",
       "· '이름:' 뒤에 학생이 쓴 이름을 띄어쓰기 그대로 student_name에 넣는다. 비어 있거나 알아볼 수 없으면 빈 문자열로 둔다.",
       "· 단원 코드는 오른쪽 위 코드 칩이나 맨 아래 꼬리말에 인쇄되어 있다 (예: 초4-01, 중1-03, e34-num).",
+      "· 태블릿에서 뽑은 회차 시험지는 맨 아래 꼬리말에 'm2-case-01-v05 · 1/2'처럼 [단원 id]-[단계 번호 01·02·03]-v[회차]가 인쇄되어 있다. 이 코드가 보이면 v 번호까지 빠짐없이 그대로 unit_code에 적는다.",
       "· 단계 표시: '개념·서술형'/'개념' → concept, '계산력'/'연산' → calc, '응용·심화'/'활용' → app.",
       "· 아래 후보 목록에서 가장 비슷한 단원 하나를 고른다. 확실하지 않으면 confidence를 낮게 준다.",
       "· 읽지 못했으면 unit_code와 unit_title을 빈 문자열로 둔다.",
@@ -3557,9 +3558,16 @@ create policy gns_state_rw on public.gns_state
       .replace(/[\s\[\]\(\)\{\}<>\u300c\u300d\u300e\u300f·:：,，.。\-_~\/\\|]/g, "");
   }
   /* 읽어 온 코드·단원명 → UNITS 의 단원 id. 애매하거나 없으면 "" (그릇된 전환을 하지 않는다) */
+  /* 태블릿에서 뽑은 회차 시험지 코드 — 'm2-case-01-v05' = 단원 id · 단계 번호(01 개념·02 계산·03 응용) · 회차 */
+  function paperVerOf(code) {
+    const m = /^(.*?)[\s\-_]*0([123])[\s\-_]*v\s*(\d{1,2})\s*$/i.exec(String(code || "").trim());
+    if (!m) return null;
+    return { base: m[1], stage: { 1: "concept", 2: "calc", 3: "app" }[m[2]], ver: Number(m[3]) || 0 };
+  }
   function matchPaperUnit(raw) {
     const r = raw || {};
-    const code = normPaperKey(r.unit_code || r.unitCode);
+    const pv = paperVerOf(r.unit_code || r.unitCode);
+    const code = normPaperKey(pv ? pv.base : (r.unit_code || r.unitCode));
     const title = normPaperKey(r.unit_title || r.unitTitle);
     if (!code && !title) return "";
     const all = UNITS.map(u => u.id);
@@ -3591,9 +3599,13 @@ create policy gns_state_rw on public.gns_state
     if (!r.unit_code && !r.unitCode && !r.unit_title && !r.unitTitle) return null;
     const unit = matchPaperUnit(r);
     if (!unit) return null;
+    const pv = paperVerOf(r.unit_code || r.unitCode);
+    let stage = matchPaperStage(r, unit);
+    if (pv && pv.stage && unitStageIds(UNIT[unit]).indexOf(pv.stage) >= 0) stage = pv.stage;   /* 코드의 단계 번호가 더 확실하다 */
     return {
       unit: unit,
-      stage: matchPaperStage(r, unit),
+      stage: stage,
+      ver: pv && pv.ver ? pv.ver : 0,
       code: String(r.unit_code || r.unitCode || "").trim(),
       title: String(r.unit_title || r.unitTitle || "").trim(),
       student: String(r.student_name || r.studentName || "").trim(),
@@ -7623,6 +7635,26 @@ create policy gns_state_rw on public.gns_state
     if (e.ver && VSTAGE_NO[e.stage]) return false;   /* 회차 시험지 → 서버 정답표로 채점 */
     return /^(ch1|ch2|alg|cal|prob|adv)$/.test(String(u.tier || ""));
   }
+  /* 🧭 회차 시험지 자동 연결 — 단원 자동 인식이 읽은 코드에 회차(v05 등)가 있으면
+     그 회차 정답표(서버)로 채점한다. 회차를 모르면 기본 정답표와 대조해 '다른 시험지'로 0점이 되던 문제 */
+  async function autoVerApply(k) {
+    const e = entry(k), pk = e._paperPick;
+    if (!pk || !pk.ver || e.ver || e.result || e.confirmed || !VSTAGE_NO[e.stage]) return;
+    if (pk.shotAt && e.shotAt && pk.shotAt !== e.shotAt) return;
+    if (pk.unit && pk.unit !== e.unit) return;
+    if (pk.stage && pk.stage !== e.stage) return;
+    e.ver = pk.ver;
+    persistZone();
+    const code = examCode(e);
+    await loadVerKey(code, k);
+    if (!(VKEYS[code] && VKEYS[code].sheet)) {
+      e.ver = null; persistZone(); renderKeyBar(k);
+      toast("⚠️ 회차 정답표(" + code + ")를 서버에서 받지 못해 기본 정답표로 채점합니다" + (VKEYS[code] && VKEYS[code].error ? " · " + VKEYS[code].error : ""));
+      return;
+    }
+    toast("📗 회차 시험지 인식: " + code + " 정답표로 채점합니다");
+    try { renderKeyBar(k); renderPhoto(k); } catch (err) {}
+  }
   async function gradeStation(k) {
     /* 🧭 단원 자동 인식 — 본 채점 전에 시험지 위쪽 인쇄 글씨를 먼저 읽어
        단원·단계를 그 시험지에 맞추고, 사진은 그대로 들고 간다.
@@ -7646,6 +7678,7 @@ create policy gns_state_rw on public.gns_state
       }
     }
     SCAN_UNIT.gradedK = k;
+    try { await autoVerApply(k); } catch (err) {}
     const e = entry(k);
     if (stationBlocked(k)) {
       toast("이 단원은 계산력 없는 2단계 단원입니다 — 1번(개념)·3번(응용) 자리를 사용하세요");
