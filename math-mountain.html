@@ -13,7 +13,7 @@
   한 구간을 다 켜면 그 땅에 색이 돌아온다. 색이 돌아온 경계가 곧 내 진도다.
 
   · 읽기만 한다: 학생 명부(gns-students-v1) · 지갑(gns-wallet.js) · 위인(heroes-108.js)
-  · 이 화면이 쓰는 저장소는 세 개뿐: gns-mountain-student-v1 / -seen-v1 / -share-v1
+  · 이 화면이 쓰는 저장소는 네 개뿐: gns-mountain-student-v1 / -seen-v1 / -share-v1 / -home-v1
   · 단원 데이터는 gns-curriculum.js (tools/extract-curriculum.py 가 math-3d.html 에서 뽑는다)
   · 고정 시점. 평소에는 그림을 다시 그리지 않는다 — 움직임은 CSS 와 잠깐의 효과 캔버스뿐
 -->
@@ -123,6 +123,30 @@ button{font:inherit;color:inherit;cursor:pointer}
 #toast{position:fixed;left:50%;top:calc(64px + env(safe-area-inset-top,0px));transform:translate(-50%,-14px);padding:9px 15px;border-radius:12px;background:#FFD98A;color:#2A1D00;font-size:13px;font-weight:900;
   white-space:nowrap;opacity:0;pointer-events:none;transition:.28s;box-shadow:0 8px 24px rgba(0,0,0,.4);max-width:92vw;overflow:hidden;text-overflow:ellipsis}
 #toast.on{opacity:1;transform:translate(-50%,0)}
+.call{position:absolute;border-radius:50%;border:2px solid #FFE9B8;box-shadow:0 0 12px 2px rgba(255,217,138,.7);transform:translate(-50%,-50%);animation:breath 2.2s ease-in-out infinite;pointer-events:none}
+@keyframes breath{0%,100%{transform:translate(-50%,-50%) scale(.82);opacity:.55}50%{transform:translate(-50%,-50%) scale(1.12);opacity:1}}
+.say{position:absolute;pointer-events:auto;appearance:none;border:0;min-height:30px;padding:0 10px;border-radius:12px;background:#FFF6DA;color:#2A1D00;font-size:11px;font-weight:900;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.45);animation:bob 2.6s ease-in-out infinite}
+.cpet{position:absolute;pointer-events:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6));animation:bob 1.8s ease-in-out infinite}
+.wait{position:absolute;pointer-events:auto;appearance:none;border:0;background:transparent;width:44px;height:44px;transform:translate(-50%,-50%);padding:0;touch-action:manipulation}
+.wait i{position:absolute;left:50%;top:50%;width:38px;height:38px;margin:-19px 0 0 -19px;box-shadow:0 0 0 2px rgba(255,246,218,.9),0 0 16px 4px rgba(255,200,90,.8);border-radius:50%;background:radial-gradient(closest-side,rgba(255,243,196,.95),rgba(255,182,39,.55) 55%,rgba(255,182,39,0));animation:shiver .5s ease-in-out infinite alternate}
+@keyframes shiver{from{transform:scale(.7) translateX(-1px);opacity:.6}to{transform:scale(1.05) translateX(1px);opacity:1}}
+.wait:active i{transform:scale(1.6);animation:none}
+.smoke{position:absolute;width:5px;height:5px;border-radius:50%;background:rgba(236,240,255,.6);pointer-events:none;animation:smoke 3.6s ease-out infinite}
+@keyframes smoke{0%{transform:translate(0,0) scale(.6);opacity:0}15%{opacity:.7}100%{transform:translate(5px,-18px) scale(2);opacity:0}}
+.ring{position:absolute;border-radius:50%;border:1.5px dashed rgba(255,233,184,.45);transform:translate(-50%,-50%);pointer-events:none}
+.ring.top{border:2px solid #FFE9B8;box-shadow:0 0 10px rgba(255,217,138,.6)}
+.res{position:absolute;border-radius:50%;border:1px solid #FFE9B8;background:#16224a;object-fit:cover;object-position:50% 12%;pointer-events:none}
+.rip{position:fixed;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:2px solid rgba(255,246,218,.9);pointer-events:none;animation:rip .32s ease-out forwards;z-index:9}
+@keyframes rip{from{transform:scale(.3);opacity:1}to{transform:scale(1.25);opacity:0}}
+.sheet.low{max-height:44vh}
+#stage.sel .say,#stage.sel .call,#stage.sel .cpet,#stage.sel .wait{display:none}
+.root{appearance:none;width:100%;min-height:44px;margin-top:12px;border-radius:13px;background:rgba(108,199,255,.14);border:1.5px solid #6CC7FF;font-size:13px;font-weight:900}
+.lk button.weak{border-color:#FB7185;background:rgba(251,113,133,.14)}
+.lk button.first{border-width:2.5px;box-shadow:0 0 0 2px rgba(251,113,133,.35)}
+.party button{appearance:none;border:0;background:transparent;padding:0;min-width:44px;min-height:44px}
+.party button.cur img{border-color:#FFD98A;box-shadow:0 0 0 3px #FFD98A}
+.hb{position:relative}
+@media (prefers-reduced-motion:reduce){.call,.say,.cpet,.wait i,.smoke,.rip{animation:none}.smoke,.rip{display:none}}
 @media (prefers-reduced-motion:reduce){.tw,#halo,#rays,.fire i,.fire b,#camp .pet,.hb .blink,.cl{animation:none}#stage,.sheet,#band{transition:none;animation:none}}
 </style>
 </head>
@@ -194,19 +218,28 @@ button{font:inherit;color:inherit;cursor:pointer}
     if (s) units.forEach(function (u) { var n = levelOf(s, u); if (n) lvl[u.id] = n; if (s.statuses && s.statuses[u.id] === 'done') vis[u.id] = 1; });
     return { lvl: lvl, vis: vis };
   }
-  function examInfo(s) {
-    var best = {}, fail = {}, wk = 0, pass = 0, now = Date.now(), seq = [], seen = {};
+  function examInfo(s) {                               /* wk = 최근 7일에 '처음' 켠 창 — 이미 켠 창을 다시 통과해도 늘지 않는다 */
+    var best = {}, fail = {}, wk = 0, pass = 0, now = Date.now(), seq = [], seen = {}, wkB = {}, bestWk = 0;
     ((s && s.exams) || []).slice().sort(function (a, b) { return (a.at || 0) - (b.at || 0); }).forEach(function (e) {
       var k = e.unit + '|' + e.stage;
       if (best[k] == null || e.score > best[k]) best[k] = e.score;
-      if (e.pass) { pass++; if (now - e.at < 7 * 864e5) wk++; if (!seen[k] && U[e.unit]) { seen[k] = 1; seq.push(e.unit); } delete fail[k]; }
-      else if (!seen[k]) fail[k] = 1;
+      if (e.pass) {
+        pass++;
+        if (!seen[k] && U[e.unit]) {
+          seen[k] = 1; seq.push(e.unit);
+          if (e.at) { var b = Math.floor((now - e.at) / (7 * 864e5)); if (b <= 0) wk++; else wkB[b] = (wkB[b] || 0) + 1; }
+        }
+        delete fail[k];
+      } else if (!seen[k]) fail[k] = 1;
     });
-    return { best: best, fail: fail, wk: wk, pass: pass, seq: seq };
+    Object.keys(wkB).forEach(function (b) { if (wkB[b] > bestWk) bestWk = wkB[b]; });
+    return { best: best, fail: fail, wk: wk, pass: pass, seq: seq, bestWk: bestWk };
   }
+  var CROSS = edges.filter(function (e) { var a = U[e[0]], b = U[e[1]]; return a.domain !== b.domain && a.tier !== 'adv' && b.tier !== 'adv'; });
+  function bridges(lvl) { var f = function (id) { return (lvl[id] || 0) >= U[id].stages.length; }; return CROSS.filter(function (e) { return f(e[0]) && f(e[1]); }).length; }
 
   /* ───────────── 상태 ───────────── */
-  var me = null, P = { lvl: {}, vis: {} }, EX = examInfo(null), L = null, selUnit = null, openTier = null, anim = null;
+  var me = null, P = { lvl: {}, vis: {} }, EX = examInfo(null), L = null, selUnit = null, openTier = null, anim = null, V = {}, rootMode = false;
   var $ = function (id) { return document.getElementById(id); };
   var bg = $('bg'), mt = $('mt'), fx = $('fx'), over = $('over'), stage = $('stage'), tagsEl = $('tags'), cloudsEl = $('clouds');
 
@@ -424,17 +457,20 @@ button{font:inherit;color:inherit;cursor:pointer}
       if (yt < BY) { x.strokeStyle = 'rgba(255,244,214,.95)'; x.lineWidth = 2; x.beginPath(); for (var y2 = Math.max(top, yt); y2 <= BY; y2 += 5) y2 === Math.max(top, yt) ? x.moveTo(L.rx(rid, y2), y2) : x.lineTo(L.rx(rid, y2), y2); x.stroke(); }
       x.setLineDash([]);
     });
-    /* 다리 (이웃 능선) · 문 (먼 연결) */
-    edges.forEach(function (e) {
-      var a = U[e[0]], b = U[e[1]];
-      if (a.domain === b.domain || a.tier === 'adv' || b.tier === 'adv') return;
-      var p = L.pos[a.id], q = L.pos[b.id], on = (lvl[a.id] || 0) >= a.stages.length && (lvl[b.id] || 0) > 0;
-      if (Math.abs(RID.indexOf(a.domain) - RID.indexOf(b.domain)) === 1) {
-        x.strokeStyle = on ? 'rgba(255,240,200,.9)' : 'rgba(170,190,240,.26)'; x.lineWidth = on ? 1.4 : 1;
-        x.beginPath(); x.moveTo(p.x, p.y - L.s * 0.2); x.quadraticCurveTo((p.x + q.x) / 2, Math.min(p.y, q.y) - L.s * 1.1, q.x, q.y - L.s * 0.2); x.stroke();
-      } else {
-        [p, q].forEach(function (pt) { x.save(); x.translate(pt.x, pt.y - L.s * 1.25); x.rotate(0.785); x.fillStyle = on ? '#FFE9B8' : 'rgba(216,180,254,.85)'; x.fillRect(-1.7, -1.7, 3.4, 3.4); x.restore(); });
-      }
+    /* 숨은 다리 — 한쪽을 켜면 그림자가 뜨고, 양쪽을 다 켜면 놓인다. 학생 없이 볼 때는 모두 옅게 보인다 */
+    CROSS.forEach(function (e) {
+      var a = U[e[0]], b = U[e[1]], p = L.pos[a.id], q = L.pos[b.id];
+      var fa = (lvl[a.id] || 0) >= a.stages.length, fb = (lvl[b.id] || 0) >= b.stages.length;
+      var st = !me ? 1 : (fa && fb) ? 3 : ((lvl[a.id] || 0) || (lvl[b.id] || 0)) ? 2 : 0;
+      if (!st) return;
+      var near = Math.abs(RID.indexOf(a.domain) - RID.indexOf(b.domain)) === 1;
+      if (st === 1 && !near) { [p, q].forEach(function (pt) { x.save(); x.translate(pt.x, pt.y - L.s * 1.25); x.rotate(0.785); x.fillStyle = 'rgba(216,180,254,.85)'; x.fillRect(-1.7, -1.7, 3.4, 3.4); x.restore(); }); return; }
+      x.save();
+      if (st === 3) { x.shadowColor = '#FFD98A'; x.shadowBlur = 7; x.strokeStyle = '#FFF0C8'; x.lineWidth = 2; }
+      else if (st === 2) { x.setLineDash([2, 4]); x.strokeStyle = 'rgba(200,214,255,.5)'; x.lineWidth = 1.3; }
+      else { x.strokeStyle = 'rgba(170,190,240,.26)'; x.lineWidth = 1; }
+      x.beginPath(); x.moveTo(p.x, p.y - L.s * 0.2); x.quadraticCurveTo((p.x + q.x) / 2, Math.min(p.y, q.y) - L.s * (near ? 1.1 : 2.3), q.x, q.y - L.s * 0.2); x.stroke();
+      x.restore();
     });
     /* 집 102채 */
     units.slice().sort(function (a, b) { return L.pos[a.id].y - L.pos[b.id].y; }).forEach(function (u) { house(x, u, L.pos[u.id], lvl[u.id] || 0, vis[u.id]); });
@@ -498,11 +534,31 @@ button{font:inherit;color:inherit;cursor:pointer}
       var fires = [{ name: '', wk: EX.wk, mine: 1 }].concat(friends());
       var narrow = L.W < 600;
       fires.slice(0, narrow ? 3 : 7).forEach(function (f, k) {
-        var sz = Math.max(10, Math.min(26, 11 + f.wk * 1.1)) * (L.s / 11), col = narrow ? 0 : (k - 1) % 2, row = narrow ? k - 1 : Math.floor((k - 1) / 2);
+        /* 친구 불은 세 단계뿐이고 숫자를 붙이지 않는다 — 순위표가 되지 않게 */
+        var sz = (f.mine ? Math.max(10, Math.min(26, 11 + f.wk * 1.1)) : [11, 17, 23][f.wk >= 5 ? 2 : f.wk ? 1 : 0]) * (L.s / 11), col = narrow ? 0 : (k - 1) % 2, row = narrow ? k - 1 : Math.floor((k - 1) / 2);
         var fx3 = f.mine ? c.x0 + c.aw * 1.25 : c.x0 + 26 + col * Math.max(58, c.aw * 1.15), fy = f.mine ? c.y + 26 + sz : c.y + 26 + c.ah * 0.3 + 40 + sz + row * 46 + col * 14;
+        if (!f.mine && fy + 14 > L.BY) return;
+        if (f.mine && EX.bestWk) { var rd = (24 + Math.min(EX.bestWk, 12) * 4) * (L.s / 11); over.appendChild(el('div', 'ring' + (EX.wk >= EX.bestWk ? ' top' : ''), 'left:' + fx3 + 'px;top:' + (fy - sz / 2) + 'px;width:' + rd + 'px;height:' + rd + 'px')); }
         var fd = el('div', 'fire', 'left:' + fx3 + 'px;top:' + fy + 'px;width:' + sz * 0.7 + 'px;height:' + sz + 'px'); fd.appendChild(el('b')); fd.appendChild(el('i')); over.appendChild(fd);
-        if (!f.mine) over.appendChild(el('div', 'fname', 'left:' + fx3 + 'px;top:' + fy + 'px', f.name + (f.wk ? ' +' + f.wk : '')));
+        if (!f.mine) over.appendChild(el('div', 'fname', 'left:' + fx3 + 'px;top:' + fy + 'px', f.name));
       });
+      var s = L.s, pend = pending();
+      /* 켜진 땅은 살아 있다 — 완공한 집 굴뚝의 연기 */
+      units.filter(function (u) { return (V[u.id] || 0) >= u.stages.length; }).slice(-14).forEach(function (u, k) { var p = L.pos[u.id]; over.appendChild(el('i', 'smoke', 'left:' + (p.x + s * 0.2) + 'px;top:' + (p.y - s * 1.15) + 'px;animation-delay:' + (-k * 0.47) + 's')); });
+      /* 입주한 위인 */
+      var hm = homes();
+      Object.keys(hm).forEach(function (uid) { var p = L.pos[uid], src = heroSrc(hm[uid]); if (!p || !src) return; var im = new Image(), z = Math.max(11, s * 0.95); im.className = 'res'; im.alt = ''; im.src = src; im.style.cssText = 'left:' + (p.x - s * 0.55 - z) + 'px;top:' + (p.y - z * 0.35) + 'px;width:' + z + 'px;height:' + z + 'px'; im.onerror = function () { im.remove(); }; over.appendChild(im); });
+      /* 내 손으로 켠다 — 통과한 창은 눌러 줄 때까지 기다린다 (기한 없음) */
+      pend.forEach(function (u) { var p = L.pos[u.id], b = el('button', 'wait', 'left:' + p.x + 'px;top:' + p.y + 'px'); b.type = 'button'; b.dataset.light = u.id; b.setAttribute('aria-label', u.name + ' 불 켜기'); b.appendChild(el('i')); over.appendChild(b); });
+      if (pend.length) { var wp = L.pos[pend[0].id], wb = el('button', 'say', 'left:' + Math.max(6, Math.min(L.W - 96, wp.x - 45)) + 'px;top:' + (wp.y - s * 1.3 - 40) + 'px', '눌러서 불 켜기'); wb.type = 'button'; wb.dataset.light = pend[0].id; over.appendChild(wb); }
+      /* 다음 집이 나를 부른다 */
+      L.call = pend.length ? null : callOf(P.lvl);
+      if (L.call) {
+        var cp = L.pos[L.call.u.id], bw = L.call.msg.length * 11 + 22;
+        over.appendChild(el('div', 'call', 'left:' + cp.x + 'px;top:' + cp.y + 'px;width:' + s * 2.6 + 'px;height:' + s * 2.6 + 'px'));
+        if (w && w.pet) { var cpi = new Image(), pz = Math.max(20, s * 1.7); cpi.className = 'cpet'; cpi.alt = ''; cpi.src = 'assets/pets/' + (w.pet.species || 'dragon') + '_lv' + Math.max(1, Math.min(9, +w.pet.lv || 1)) + '.png'; cpi.style.cssText = 'left:' + (cp.x + s * 0.6) + 'px;top:' + (cp.y - pz * 0.75) + 'px;width:' + pz + 'px;height:' + pz + 'px'; cpi.onerror = function () { cpi.remove(); }; over.appendChild(cpi); }
+        var sb = el('button', 'say', 'left:' + Math.max(6, Math.min(L.W - bw - 6, cp.x - bw / 2)) + 'px;top:' + (cp.y - s * 1.3 - 36) + 'px', L.call.msg); sb.type = 'button'; sb.dataset.u = L.call.u.id; over.appendChild(sb);
+      }
     }
   }
   function wallet() { try { return me && window.GNS_WALLET ? window.GNS_WALLET.stateOf(me.id) : null; } catch (e) { return null; } }
@@ -514,9 +570,46 @@ button{font:inherit;color:inherit;cursor:pointer}
     out.total = ids.length; return out;
   }
   function shareMap() { return jget('gns-mountain-share-v1', {}); }
-  function friends() {                                  /* 서로 켠 학생만 */
+  function friends() {                                  /* 서로 켠 학생만 · 이름순 (많이 켠 순서로 세우지 않는다) */
     var sh = shareMap(); if (!me || !sh[me.id]) return [];
-    return students().filter(function (s) { return s.id !== me.id && sh[s.id] && !s.demo; }).map(function (s) { return { name: s.name, wk: examInfo(s).wk }; }).sort(function (a, b) { return b.wk - a.wk; });
+    return students().filter(function (s) { return s.id !== me.id && sh[s.id] && !s.demo; }).map(function (s) { return { name: s.name, wk: examInfo(s).wk }; }).sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
+  }
+  function heroSrc(id) { var w = wallet(), o = (w && w.owned) || {}; if (!o[id]) return ''; try { return window.getHero108PNG ? window.getHero108PNG(id, o[id]) || '' : ''; } catch (e) { return ''; } }
+  function homes() { var m = jget('gns-mountain-home-v1', {}); return (me && m[me.id]) || {}; }
+  function setHome(unit, hid) {
+    if (!me) return; var m = jget('gns-mountain-home-v1', {}), mm = m[me.id] || {};
+    if (mm[unit] === hid) delete mm[unit]; else { Object.keys(mm).forEach(function (k) { if (mm[k] === hid) delete mm[k]; }); mm[unit] = hid; }
+    m[me.id] = mm; jset('gns-mountain-home-v1', m);
+  }
+  function pending() { return me ? units.filter(function (u) { return (P.lvl[u.id] || 0) > (V[u.id] || 0); }) : []; }
+  function callOf(lvl) {                                /* 다시 도전 > 창 하나 남은 집 > 켜던 집 > 길이 열린 집 */
+    if (!me) return null;
+    var full = function (u) { return (lvl[u.id] || 0) >= u.stages.length; }, c = null, rank = 9;
+    units.forEach(function (u) {
+      if (u.tier === 'adv' || full(u)) return;
+      var lv = lvl[u.id] || 0, rk = EX.fail[u.id + '|' + u.stages[lv]] ? 0 : (lv && u.stages.length - lv === 1) ? 1 : lv ? 2 : u.pre.every(function (v) { return full(U[v]); }) ? 3 : 9;
+      if (rk < rank) { rank = rk; c = u; }
+    });
+    return c && { u: c, rank: rank, msg: ['다시 해 보자!', '창 하나 남았어!', '여기 마저 켜자', '다음은 여기야'][rank] };
+  }
+  function nextLand(lvl) {                              /* 색이 돌아오기까지 가장 가까운 땅 */
+    var T = tops(lvl), out = null;
+    RID.forEach(function (r) {
+      for (var i = T[r]; i < MAIN.length; i++) {
+        var us = cell[MAIN[i].id + '|' + r] || [], left = 0; if (!us.length) continue;
+        us.forEach(function (u) { left += u.stages.length - (lvl[u.id] || 0); });
+        if (left > 0 && (!out || left < out.left)) out = { r: r, i: i, left: left };
+        if (left > 0) break;
+      }
+    });
+    return out;
+  }
+  function lightUnit(id) {
+    if (anim || !me) return; var n = (P.lvl[id] || 0) - (V[id] || 0); if (n <= 0) return;
+    var from = {}, ev = []; Object.keys(V).forEach(function (k) { from[k] = V[k]; }); while (n--) ev.push(id);
+    V[id] = P.lvl[id]; var all = jget('gns-mountain-seen-v1', {}); all[me.id] = V; jset('gns-mountain-seen-v1', all);
+    try { if (navigator.vibrate) navigator.vibrate(18); } catch (e) {}
+    play(from, ev, 420 + ev.length * 360, true);
   }
 
   /* ───────────── 전체 다시 그리기 ───────────── */
@@ -526,22 +619,23 @@ button{font:inherit;color:inherit;cursor:pointer}
     drawSky(Math.min(1, c.h / 96) * 0.9);
     drawMountain(lvl, vis);
     if (!noOverlay) buildOverlay();
+    var pend = pending().length, nl = me ? nextLand(lvl) : null;
     $('hudN').innerHTML = me ? '<b>불 켠 집 ' + c.h + '</b> / ' + units.length : '전체 교육과정';
-    $('hudW').textContent = me ? (EX.wk ? '이번 주 +' + EX.wk + ' · ' : '') + '창 ' + c.w + '/' + TOTAL_W : '학생을 고르면 불이 켜집니다';
+    $('hudW').textContent = !me ? '집을 누르면 연관 단원이 이어집니다' : pend ? '새 창 ' + pend + '곳이 기다려요 · 눌러서 켜기' : nl ? RNAME[nl.r] + ' ' + MAIN[nl.i].short + ' 땅에 색이 돌아오기까지 창 ' + nl.left : '창 ' + c.w + '/' + TOTAL_W;
   }
   function refresh(intro) {
     me = pickStudent(); P = progressOf(me); EX = examInfo(me); L = layout(); L.camp = campSpot();
     $('who').textContent = me ? me.name : '학생 고르기';
-    $('replay').style.display = me && counts(P.lvl).w ? '' : 'none';
     closeBand(); closeSheet(true);
-    if (!intro || !me) { paint(P.lvl, P.vis); return; }
-    /* 지난번에 본 뒤로 새로 켜진 창 — 켜지는 순간을 보여 준다 */
-    var seenAll = jget('gns-mountain-seen-v1', {}), seen = seenAll[me.id], from = {}, ev = [];
-    if (seen) { units.forEach(function (u) { var a = Math.min(seen[u.id] || 0, P.lvl[u.id] || 0), b = P.lvl[u.id] || 0; if (a) from[u.id] = a; for (var k = a; k < b; k++) ev.push(u.id); }); }
-    else ev = order(P.lvl);
-    seenAll[me.id] = P.lvl; jset('gns-mountain-seen-v1', seenAll);
-    if (!ev.length || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { paint(P.lvl, P.vis); return; }
-    play(from, ev, seen ? Math.min(3200, 900 + ev.length * 420) : Math.min(5200, 1200 + ev.length * 60), !!seen);
+    V = {};
+    if (!me) { $('replay').style.display = 'none'; paint(V, P.vis); return; }
+    /* V = 산에 보이는 불. 지난번에 본 뒤로 통과한 창은 학생이 눌러 켤 때까지 기다린다 */
+    var seenAll = jget('gns-mountain-seen-v1', {}), seen = seenAll[me.id], still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (seen && !still) units.forEach(function (u) { var a = Math.min(seen[u.id] || 0, P.lvl[u.id] || 0); if (a) V[u.id] = a; });
+    else { Object.keys(P.lvl).forEach(function (k) { V[k] = P.lvl[k]; }); seenAll[me.id] = V; jset('gns-mountain-seen-v1', seenAll); }
+    $('replay').style.display = counts(V).w ? '' : 'none';
+    if (!seen && intro && !still) { var ev = order(V); if (ev.length) { play({}, ev, Math.min(5200, 1200 + ev.length * 60), false); return; } }
+    paint(V, P.vis);
   }
   function order(lvl) {                                /* 불이 켜진 순서 — 시험 기록 순, 없으면 교육과정 순 */
     var left = {}, ev = []; Object.keys(lvl).forEach(function (k) { left[k] = lvl[k]; });
@@ -554,7 +648,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   function play(from, ev, dur, announce) {
     if (anim) cancelAnimationFrame(anim.raf);
     var lvl = {}; Object.keys(from).forEach(function (k) { lvl[k] = from[k]; });
-    var x = fit(fx), t0 = performance.now(), done = 0, sparks = [], lastT = tops(lvl), doneUnits = [];
+    var x = fit(fx), t0 = performance.now(), done = 0, sparks = [], lastT = tops(lvl), doneUnits = [], lastB = bridges(lvl);
     paint(lvl, P.vis);
     anim = { raf: 0 };
     var step = function (now) {
@@ -570,6 +664,7 @@ button{font:inherit;color:inherit;cursor:pointer}
         $('hudN').innerHTML = '<b>불 켠 집 ' + c.h + '</b> / ' + units.length; $('hudW').textContent = '창 ' + c.w + '/' + TOTAL_W;
         var nt = tops(lvl); if (RID.some(function (r) { return nt[r] > lastT[r]; })) sparks.push({ sweep: 1, t: now }); lastT = nt;
         if (announce && doneUnits.length) toast(doneUnits[doneUnits.length - 1].name + ' 완공');
+        var nb = bridges(lvl); if (nb > lastB) { if (announce) toast('숨은 다리 발견 · ' + nb + '/' + CROSS.length); lastB = nb; }
       }
       x.clearRect(0, 0, L.W, L.H); x.globalCompositeOperation = 'lighter';
       sparks = sparks.filter(function (s) { return now - s.t < (s.sweep ? 900 : 760); });
@@ -583,7 +678,7 @@ button{font:inherit;color:inherit;cursor:pointer}
       });
       x.globalCompositeOperation = 'source-over';
       if (done < ev.length || sparks.length) anim.raf = requestAnimationFrame(step);
-      else { anim = null; x.clearRect(0, 0, L.W, L.H); paint(P.lvl, P.vis); }
+      else { anim = null; x.clearRect(0, 0, L.W, L.H); paint(V, P.vis); $('replay').style.display = counts(V).w ? '' : 'none'; }
     };
     anim.raf = requestAnimationFrame(step);
   }
@@ -605,7 +700,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     if (anim) return;
     closeSheet(true);
     var t = TIERS[TI[tid]], b = $('band'), us = units.filter(function (u) { return u.tier === tid; });
-    var rows = 1; RID.forEach(function (r) { rows = Math.max(rows, (cell[tid + '|' + r] || []).length); });
+    var hm = homes(), rows = 1; RID.forEach(function (r) { rows = Math.max(rows, (cell[tid + '|' + r] || []).length); });
     var ch = Math.max(58, Math.min(88, (L.H * 0.66 - 60) / rows)), h = rows * ch + 62;
     var cy = tid === 'adv' ? L.adv.top + L.adv.h : L.by(TI[tid]);
     var top = Math.max(58, Math.min(L.H - h - 62, cy - h / 2));
@@ -616,7 +711,7 @@ button{font:inherit;color:inherit;cursor:pointer}
       html += '<div class="col' + (lit ? ' lit' : '') + '"><span class="rn" style="color:' + (lit ? '#fff' : DOM[r].color) + '">' + RNAME[r] + '</span>';
       (cell[tid + '|' + r] || []).forEach(function (u) {
         var lv = P.lvl[u.id] || 0, full = lv >= u.stages.length, re = !full && EX.fail[u.id + '|' + u.stages[lv]];
-        html += '<button type="button" class="hb" data-u="' + u.id + '" style="height:' + ch + 'px">' + bigHouse(u, lv, P.vis[u.id], EX.fail) + '<em>' + u.name + '</em>' +
+        html += '<button type="button" class="hb" data-u="' + u.id + '" style="height:' + ch + 'px">' + bigHouse(u, lv, P.vis[u.id], EX.fail) + (hm[u.id] && heroSrc(hm[u.id]) ? '<img class="res" alt="" style="left:50%;top:14px;margin-left:8px;width:22px;height:22px" src="' + heroSrc(hm[u.id]) + '">' : '') + '<em>' + u.name + '</em>' +
           (me ? '<small>' + (full ? '완공' : re ? '다시 도전' : lv ? lv + '/' + u.stages.length : P.vis[u.id] ? '지나감' : '') + '</small>' : '') + '</button>';
       });
       html += '</div>';
@@ -629,39 +724,71 @@ button{font:inherit;color:inherit;cursor:pointer}
 
   /* ───────────── 단원 — 연관 단원을 산 위에 잇는다 ───────────── */
   function statusText(u) { var lv = P.lvl[u.id] || 0; return lv >= u.stages.length ? '완공' : lv ? u.stages.length + '단계 중 ' + lv + ' 통과' : P.vis[u.id] ? '진도는 지나감' : '아직 밤'; }
-  function openUnit(id) {
+  function ancestors(id) { var d = {}, q = [[id, 0]]; while (q.length) { var c = q.shift(); U[c[0]].pre.forEach(function (v) { if (d[v] == null) { d[v] = c[1] + 1; q.push([v, c[1] + 1]); } }); } return d; }
+  function openUnit(id, root) {
     if (anim || !U[id]) return;
-    closeBand(); selUnit = id;
-    var u = U[id], t = TIERS[TI[u.tier]], lv = P.lvl[u.id] || 0, sh = $('sheet'), need = G.EXAM_NEED && G.EXAM_NEED[id];
-    var chip = function (v, cls) { var w = U[v], d = (P.lvl[v] || 0) >= w.stages.length; return '<button type="button" data-u="' + v + '"' + (d ? ' class="done"' : '') + '>' + TIERS[TI[w.tier]].short + ' ' + w.name + '</button>'; };
-    sh.innerHTML = '<button type="button" class="x" id="sx" aria-label="닫기">✕</button><h2>' + u.name + '</h2><p class="sub">' + t.label + ' · ' + DOM[u.domain].name + (me ? ' · ' + statusText(u) : '') + '</p>' +
-      '<p class="desc">' + u.desc + '</p>' +
-      '<div class="stg">' + u.stages.map(function (k, i) { var b = EX.best[id + '|' + k], on = i < lv, re = !on && EX.fail[id + '|' + k]; return '<div class="' + (on ? 'on' : re ? 're' : '') + '">' + STG[k].short + (b != null ? '<br>' + b + '점' : re ? '<br>다시 도전' : '') + '</div>'; }).join('') + '</div>' +
-      (need ? '<div class="need">수능 필수 · ' + need.why + '</div>' : '') +
-      (u.pre.length ? '<h3>이 집으로 오는 길 ' + u.pre.length + '</h3><div class="lk">' + u.pre.map(chip).join('') + '</div>' : '') +
-      (u.post.length ? '<h3>이 집에서 가는 길 ' + u.post.length + '</h3><div class="lk post">' + u.post.map(chip).join('') + '</div>' : '') +
-      '<a class="go" href="math-3d.html?unit=' + encodeURIComponent(id) + (me ? '&student=' + encodeURIComponent(me.id) : '') + '">3D 도시에서 이 단원 열기</a>';
+    closeBand(); selUnit = id; rootMode = !!root;
+    var u = U[id], t = TIERS[TI[u.tier]], lv = P.lvl[u.id] || 0, sh = $('sheet'), need = G.EXAM_NEED && G.EXAM_NEED[id], anc = null;
+    var full = function (v) { return (P.lvl[v] || 0) >= U[v].stages.length; };
+    var chip = function (v) { var w = U[v]; return '<button type="button" data-u="' + v + '"' + (full(v) ? ' class="done"' : '') + '>' + TIERS[TI[w.tier]].short + ' ' + w.name + '</button>'; };
+    var html = '<button type="button" class="x" id="sx" aria-label="닫기">✕</button>';
+    if (root) {
+      /* 상담용 — 이 단원의 뿌리를 기슭까지 모두 잇는다. 학생이 없어도 쓴다 */
+      anc = ancestors(id);
+      var ids = Object.keys(anc).sort(function (a, b) { return (TI[U[a].tier] - TI[U[b].tier]) || (U[a].index - U[b].index); });
+      var first = me ? ids.filter(function (v) { return !full(v); })[0] : null, lastT = null;
+      html += '<h2>' + u.name + '의 뿌리</h2><p class="sub">이 단원이 흔들리면 아래에서부터 차례로 다집니다 · ' + ids.length + '개 단원</p>';
+      if (me) html += '<p class="desc">' + (first ? '<b>' + TIERS[TI[U[first].tier]].short + ' ' + U[first].name + '</b>부터 다지면 됩니다. 붉은 테두리는 아직 다 켜지 않은 집입니다.' : '뿌리가 되는 집은 모두 불이 켜져 있습니다.') + '</p>';
+      ids.forEach(function (v) {
+        var w = U[v];
+        if (w.tier !== lastT) { html += (lastT ? '</div>' : '') + '<h3>' + TIERS[TI[w.tier]].label + '</h3><div class="lk">'; lastT = w.tier; }
+        html += '<button type="button" data-u="' + v + '" class="' + (me ? (full(v) ? 'done' : 'weak' + (v === first ? ' first' : '')) : '') + '">' + w.name + (v === first ? ' · 여기부터' : '') + '</button>';
+      });
+      html += (lastT ? '</div>' : '') + '<button type="button" class="root" data-root="0">' + u.name + '(으)로 돌아가기</button>';
+    } else {
+      var hs = me && lv >= u.stages.length ? heroes(10) : [], hm = homes();
+      html += '<h2>' + u.name + '</h2><p class="sub">' + t.label + ' · ' + DOM[u.domain].name + (me ? ' · ' + statusText(u) : '') + '</p>' +
+        '<p class="desc">' + u.desc + '</p>' +
+        '<div class="stg">' + u.stages.map(function (k, i) { var b = EX.best[id + '|' + k], on = i < lv, re = !on && EX.fail[id + '|' + k]; return '<div class="' + (on ? 'on' : re ? 're' : '') + '">' + STG[k].short + (b != null ? '<br>' + b + '점' : re ? '<br>다시 도전' : '') + '</div>'; }).join('') + '</div>' +
+        (need ? '<div class="need">수능 필수 · ' + need.why + '</div>' : '') +
+        (u.pre.length ? '<button type="button" class="root" data-root="1">왜 어려울까? 뿌리까지 보기 (상담용)</button>' : '') +
+        (hs.length ? '<h3>이 집에 살 위인 고르기</h3><div class="party">' + hs.map(function (h) { return '<button type="button" data-h="' + h.id + '"' + (hm[id] === h.id ? ' class="cur"' : '') + '><img alt="" src="' + h.src + '"></button>'; }).join('') + '</div>' : '') +
+        (u.pre.length ? '<h3>이 집으로 오는 길 ' + u.pre.length + '</h3><div class="lk">' + u.pre.map(chip).join('') + '</div>' : '') +
+        (u.post.length ? '<h3>이 집에서 가는 길 ' + u.post.length + '</h3><div class="lk post">' + u.post.map(chip).join('') + '</div>' : '') +
+        '<a class="go" href="math-3d.html?unit=' + encodeURIComponent(id) + (me ? '&student=' + encodeURIComponent(me.id) : '') + '">3D 도시에서 이 단원 열기</a>';
+    }
+    sh.innerHTML = html; sh.classList.toggle('low', !!root); stage.classList.add('sel');
     sh.classList.add('on'); sh.scrollTop = 0;
-    requestAnimationFrame(function () { drawLinks(u, sh.getBoundingClientRect().height); });
+    requestAnimationFrame(function () { if (selUnit === id) drawLinks(u, sh.getBoundingClientRect().height, anc); });
     $('sx').focus();
   }
-  function drawLinks(u, sheetH) {
-    var x = fit(fx), p = L.pos[u.id];
+  function drawLinks(u, sheetH, anc) {
+    var x = fit(fx), p = L.pos[u.id], set = anc ? Object.keys(anc) : u.pre.concat(u.post);
     tagsEl.innerHTML = '';
     /* 가려지지 않게 산을 올린다 */
-    var ys = [p.y].concat(u.pre.concat(u.post).map(function (v) { return L.pos[v].y; })), lo = Math.max.apply(null, ys), hi = Math.min.apply(null, ys);
+    var ys = [p.y].concat(set.map(function (v) { return L.pos[v].y; })), lo = Math.max.apply(null, ys), hi = Math.min.apply(null, ys);
     var shift = Math.max(0, Math.min(lo + 26 - (L.H - sheetH), hi - 70));
     stage.style.transform = shift > 0 ? 'translateY(' + (-shift) + 'px)' : '';
-    x.fillStyle = 'rgba(4,7,20,.5)'; x.fillRect(0, 0, L.W, L.H);
+    x.fillStyle = 'rgba(4,7,20,' + (anc ? 0.64 : 0.5) + ')'; x.fillRect(0, 0, L.W, L.H);
     var tags = [];
-    var link = function (v, col, pre) {
-      var q = L.pos[v], a = pre ? q : p, b = pre ? p : q;
-      x.shadowColor = col; x.shadowBlur = 10; x.strokeStyle = col; x.lineWidth = 2.4; x.lineCap = 'round';
+    var line = function (a, b, col, wd) {
+      x.shadowColor = col; x.shadowBlur = 10; x.strokeStyle = col; x.lineWidth = wd || 2.4; x.lineCap = 'round';
       x.beginPath(); x.moveTo(a.x, a.y); x.bezierCurveTo(a.x, (a.y + b.y) / 2 - 8, b.x, (a.y + b.y) / 2 + 8, b.x, b.y); x.stroke(); x.shadowBlur = 0;
-      house(x, U[v], q, P.lvl[v] || 0, P.vis[v], false);
-      tags.push({ id: v, cls: pre ? 'pre' : 'post', x: q.x, y: q.y });
     };
-    u.pre.forEach(function (v) { link(v, '#6CC7FF', true); }); u.post.forEach(function (v) { link(v, '#6EE7A8', false); });
+    if (anc) {
+      var inS = {}; set.forEach(function (v) { inS[v] = 1; }); inS[u.id] = 1;
+      edges.forEach(function (e) { if (inS[e[0]] && inS[e[1]]) line(L.pos[e[0]], L.pos[e[1]], '#6CC7FF', e[1] === u.id ? 2.6 : 1.7); });
+      var some = set.length <= 9;
+      set.forEach(function (v) {
+        var q = L.pos[v], w = U[v];
+        if (me && (P.lvl[v] || 0) < w.stages.length) { x.strokeStyle = '#FB7185'; x.lineWidth = 2; x.beginPath(); x.arc(q.x, q.y, L.s * 1.05, 0, 6.3); x.stroke(); }
+        house(x, w, q, P.lvl[v] || 0, P.vis[v], false);
+        if (some || anc[v] === 1 || !w.pre.length) tags.push({ id: v, cls: 'pre', x: q.x, y: q.y });
+      });
+    } else {
+      var link = function (v, col, pre) { var q = L.pos[v]; line(pre ? q : p, pre ? p : q, col); house(x, U[v], q, P.lvl[v] || 0, P.vis[v], false); tags.push({ id: v, cls: pre ? 'pre' : 'post', x: q.x, y: q.y }); };
+      u.pre.forEach(function (v) { link(v, '#6CC7FF', true); }); u.post.forEach(function (v) { link(v, '#6EE7A8', false); });
+    }
     x.strokeStyle = '#fff'; x.lineWidth = 1.6; x.beginPath(); x.arc(p.x, p.y, L.s * 1.25, 0, 6.3); x.stroke();
     house(x, u, p, P.lvl[u.id] || 0, P.vis[u.id], false);
     tags.sort(function (a, b) { return a.y - b.y; });
@@ -680,7 +807,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     });
   }
   function closeSheet(quiet) {
-    $('sheet').classList.remove('on'); stage.style.transform = '';
+    $('sheet').classList.remove('on', 'low'); stage.style.transform = ''; rootMode = false; stage.classList.remove('sel');
     if (selUnit) { selUnit = null; tagsEl.innerHTML = ''; if (!anim) fit(fx); }
   }
 
@@ -690,12 +817,13 @@ button{font:inherit;color:inherit;cursor:pointer}
     closeBand(); closeSheet(true);
     var c = counts(P.lvl), w = wallet() || {}, hs = heroes(8), sh = shareMap(), fr = friends(), s = $('sheet');
     s.innerHTML = '<button type="button" class="x" id="sx" aria-label="닫기">✕</button><h2>' + me.name + '의 야영지</h2><p class="sub">지금 ' + MAIN[L.camp.f].label + ' 구간에 있습니다</p>' +
-      '<div class="stat"><div><b>' + c.h + '</b>불 켠 집</div><div><b>' + c.w + '</b>켜진 창</div><div><b>' + EX.pass + '</b>통과한 시험</div>' +
+      '<div class="stat"><div><b>' + c.h + '</b>불 켠 집</div><div><b>' + c.w + '</b>켜진 창</div><div><b>' + bridges(V) + '/' + CROSS.length + '</b>찾은 다리</div>' +
       '<div><b>' + (hs.total || 0) + '</b>함께하는 위인</div><div><b>' + (w.pet ? 'Lv.' + (+w.pet.lv || 1) : '-') + '</b>' + (w.pet && w.pet.name || '펫') + '</div><div><b>' + (+w.coins || 0).toLocaleString('ko-KR') + '</b>코인</div></div>' +
       (hs.length ? '<h3>일행</h3><div class="party">' + hs.map(function (h) { return '<img alt="" src="' + h.src + '">'; }).join('') + '</div>' : '') +
+      '<p class="note">이번 주에 새로 켠 창 ' + EX.wk + '개' + (EX.bestWk ? ' · 내 최고의 한 주 ' + EX.bestWk + '개' + (EX.wk >= EX.bestWk ? ' — 지난 나를 넘었어요' : '') : '') + '. 모닥불 둘레의 고리가 내 최고 기록입니다.</p>' +
       '<h3>모닥불 공개</h3><label class="sw"><input type="checkbox" id="shr"' + (sh[me.id] ? ' checked' : '') + '><i></i>내 모닥불을 친구에게 보이기</label>' +
-      '<p class="note">켠 학생끼리만 서로의 모닥불이 보입니다. 불의 크기는 높이가 아니라 이번 주에 켠 창의 수입니다. 끄면 나도 친구도 보이지 않습니다. 만 14세 미만은 보호자와 상의한 뒤 켜 주세요. 이 설정은 이 기기에만 저장됩니다.</p>' +
-      (sh[me.id] ? '<p class="note">' + (fr.length ? '지금 보이는 친구: ' + fr.map(function (f) { return f.name + (f.wk ? ' +' + f.wk : ''); }).join(' · ') : '아직 공개한 친구가 없습니다.') + '</p>' : '');
+      '<p class="note">켠 학생끼리만 서로의 모닥불이 보입니다. 친구의 불은 이번 주에 새로 켠 창에 따라 세 가지 크기로만 보이고, 숫자와 순서는 보이지 않습니다. 끄면 나도 친구도 보이지 않습니다. 만 14세 미만은 보호자와 상의한 뒤 켜 주세요. 이 설정은 이 기기에만 저장됩니다.</p>' +
+      (sh[me.id] ? '<p class="note">' + (fr.length ? '지금 보이는 친구: ' + fr.map(function (f) { return f.name; }).join(' · ') : '아직 공개한 친구가 없습니다.') + '</p>' : '');
     s.classList.add('on'); s.scrollTop = 0; $('sx').focus();
   }
   function openPicker() {
@@ -709,8 +837,15 @@ button{font:inherit;color:inherit;cursor:pointer}
   }
 
   /* ───────────── 입력 ───────────── */
+  stage.addEventListener('pointerdown', function (e) {   /* 닿는 순간 답한다 */
+    var b = e.target.closest && e.target.closest('[data-light]');
+    if (b) { e.preventDefault(); lightUnit(b.dataset.light); }
+    var r = el('i', 'rip', 'left:' + e.clientX + 'px;top:' + e.clientY + 'px'); document.body.appendChild(r); setTimeout(function () { r.remove(); }, 340);
+  });
   stage.addEventListener('click', function (e) {
     if (anim) return;
+    var ob = e.target.closest && e.target.closest('#over button');
+    if (ob) { if (ob.dataset.u && !selUnit) openUnit(ob.dataset.u); return; }
     if (selUnit) { closeSheet(); return; }
     var sh = stage.style.transform ? 0 : 0, x = e.clientX, y = e.clientY - sh, best = null, bd = 1e9;
     units.forEach(function (u) { var p = L.pos[u.id], d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = u; } });
@@ -723,6 +858,8 @@ button{font:inherit;color:inherit;cursor:pointer}
   $('band').addEventListener('click', function (e) { var h = e.target.closest('.hb'); if (h) return openUnit(h.dataset.u); if (e.target.closest('#bx')) closeBand(); });
   $('sheet').addEventListener('click', function (e) {
     if (e.target.closest('#sx')) return closeSheet();
+    var rt = e.target.closest('[data-root]'); if (rt && selUnit) return openUnit(selUnit, rt.dataset.root === '1');
+    var hh = e.target.closest('[data-h]'); if (hh && selUnit) { var cur = selUnit; setHome(cur, hh.dataset.h); buildOverlay(); return openUnit(cur); }
     var u = e.target.closest('[data-u]'); if (u) return openUnit(u.dataset.u);
     var s = e.target.closest('[data-s]'); if (s) { try { localStorage.setItem('gns-mountain-student-v1', s.dataset.s); } catch (er) {} refresh(true); }
   });
@@ -732,7 +869,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     buildOverlay(); openCamp();
   });
   $('who').addEventListener('click', openPicker);
-  $('replay').addEventListener('click', function () { if (anim || !me) return; closeBand(); closeSheet(true); var ev = order(P.lvl); if (ev.length) play({}, ev, Math.min(9000, 2200 + ev.length * 45), false); });
+  $('replay').addEventListener('click', function () { if (anim || !me) return; closeBand(); closeSheet(true); var ev = order(V); if (ev.length) play({}, ev, Math.min(9000, 2200 + ev.length * 45), false); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if ($('sheet').classList.contains('on')) closeSheet(); else closeBand(); } });
   var rz = 0; window.addEventListener('resize', function () {
     clearTimeout(rz); rz = setTimeout(function () {
@@ -744,7 +881,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   window.addEventListener('storage', function (e) { if (e.key === 'gns-students-v1' && !anim) refresh(true); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden && !anim && !selUnit && !openTier) refresh(true); });
 
-  window.GNS_MOUNTAIN = { refresh: refresh, openBand: openBand, openUnit: openUnit, openCamp: openCamp, state: function () { return { me: me && me.id, houses: counts(P.lvl), tops: L.T, anim: !!anim, band: openTier, unit: selUnit }; } };
+  window.GNS_MOUNTAIN = { refresh: refresh, openBand: openBand, openUnit: openUnit, openCamp: openCamp, lightUnit: lightUnit, state: function () { return { me: me && me.id, houses: counts(V), pending: pending().map(function (u) { return u.id; }), call: L.call && L.call.u.id, bridges: bridges(V) + '/' + CROSS.length, root: rootMode, tops: L.T, anim: !!anim, band: openTier, unit: selUnit }; } };
   refresh(true);
 })();
 </script>
