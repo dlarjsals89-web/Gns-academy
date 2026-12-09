@@ -13,7 +13,7 @@
   한 구간을 다 켜면 그 땅에 색이 돌아온다. 색이 돌아온 경계가 곧 내 진도다.
 
   · 읽기만 한다: 학생 명부(gns-students-v1) · 지갑(gns-wallet.js) · 위인(heroes-108.js)
-  · 이 화면이 쓰는 저장소는 네 개뿐: gns-mountain-student-v1 / -seen-v1 / -share-v1 / -home-v1
+  · 이 화면이 쓰는 저장소는 다섯 개뿐: gns-mountain-student-v1 / -seen-v1 / -share-v1 / -home-v1 / -flag-v1 (모두 gns-mountain- 으로 시작)
   · 단원 데이터는 gns-curriculum.js (tools/extract-curriculum.py 가 math-3d.html 에서 뽑는다)
   · 고정 시점. 평소에는 그림을 다시 그리지 않는다 — 움직임은 CSS 와 잠깐의 효과 캔버스뿐
 -->
@@ -138,8 +138,17 @@ button{font:inherit;color:inherit;cursor:pointer}
 .res{position:absolute;border-radius:50%;border:1px solid #FFE9B8;background:#16224a;object-fit:cover;object-position:50% 12%;pointer-events:none}
 .rip{position:fixed;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:2px solid rgba(255,246,218,.9);pointer-events:none;animation:rip .32s ease-out forwards;z-index:9}
 @keyframes rip{from{transform:scale(.3);opacity:1}to{transform:scale(1.25);opacity:0}}
+.flag{position:absolute;width:0;height:0;pointer-events:none}
+.flag:before{content:"";position:absolute;left:0;bottom:0;width:1.5px;height:17px;background:#FFF6DA}
+.flag:after{content:"";position:absolute;left:1.5px;bottom:9px;border-left:9px solid #FB7185;border-top:4px solid transparent;border-bottom:4px solid transparent}
+.guest{position:absolute;pointer-events:auto;appearance:none;border:0;background:transparent;padding:0;width:44px;height:44px;transform:translate(-50%,-50%)}
+.guest img{position:absolute;left:50%;top:50%;border-radius:50%;border:1.5px solid #9FE8FF;background:#16224a;object-fit:cover;object-position:50% 12%;box-shadow:0 0 8px rgba(159,232,255,.8);animation:bob 2.4s ease-in-out infinite}
+.ago{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.ago button{appearance:none;min-height:40px;padding:0 13px;border-radius:999px;background:rgba(18,28,64,.9);border:1.5px solid #FFD98A;font-size:12px;font-weight:800}
+.vnote{margin-top:10px;padding:8px 10px;border-radius:10px;background:rgba(159,232,255,.1);border:1px solid rgba(159,232,255,.45);font-size:11.5px;line-height:1.5;color:#D9F4FF}
+body.tone-h .say,body.tone-h .cpet,body.tone-h .guest img{animation:none}
 .sheet.low{max-height:44vh}
-#stage.sel .say,#stage.sel .call,#stage.sel .cpet,#stage.sel .wait{display:none}
+#stage.sel .say,#stage.sel .call,#stage.sel .cpet,#stage.sel .wait,#stage.sel .guest{display:none}
 .root{appearance:none;width:100%;min-height:44px;margin-top:12px;border-radius:13px;background:rgba(108,199,255,.14);border:1.5px solid #6CC7FF;font-size:13px;font-weight:900}
 .lk button.weak{border-color:#FB7185;background:rgba(251,113,133,.14)}
 .lk button.first{border-width:2.5px;box-shadow:0 0 0 2px rgba(251,113,133,.35)}
@@ -197,6 +206,11 @@ button{font:inherit;color:inherit;cursor:pointer}
   G.EDGES.forEach(function (p) { var a = U[p[0]], b = U[p[1]]; if (!a || !b) return; a.post.push(b.id); b.pre.push(a.id); edges.push([a.id, b.id]); });
   var cell = {};
   units.forEach(function (u) { var k = u.tier + '|' + u.domain; (cell[k] = cell[k] || []).push(u); });
+  /* 이 집을 뿌리로 삼는 모든 위쪽 집 — 위가 켜질수록 아래 집에 층이 올라간다 */
+  var DESC = {};
+  units.forEach(function (u) { var d = {}, q = [u.id]; while (q.length) { U[q.shift()].post.forEach(function (v) { if (!d[v]) { d[v] = 1; q.push(v); } }); } DESC[u.id] = Object.keys(d); });
+  function held(u, lvl) { return DESC[u.id].filter(function (v) { return (lvl[v] || 0) >= U[v].stages.length; }); }
+  function floorsOf(u, lvl) { if ((lvl[u.id] || 0) < u.stages.length) return 0; var n = held(u, lvl).length; return n >= 12 ? 3 : n >= 4 ? 2 : n >= 1 ? 1 : 0; }
   var TOTAL_W = units.reduce(function (n, u) { return n + u.stages.length; }, 0);
 
   /* ───────────── 저장소 (읽기 전용 + 이 화면 전용 세 개) ───────────── */
@@ -235,6 +249,29 @@ button{font:inherit;color:inherit;cursor:pointer}
     Object.keys(wkB).forEach(function (b) { if (wkB[b] > bestWk) bestWk = wkB[b]; });
     return { best: best, fail: fail, wk: wk, pass: pass, seq: seq, bestWk: bestWk };
   }
+  /* 창을 처음 켠 날 — 명부의 first(날 번호, 0 = 모름)가 있으면 그것을, 없으면 남아 있는 시험 기록을 쓴다 */
+  function dayNo(at) { return Math.floor(((+at || Date.now()) + 324e5) / 864e5); }
+  function firstDays(s) {
+    var out = {};
+    ((s && s.exams) || []).forEach(function (e) { if (!e || !e.pass || !e.at) return; var k = e.unit + '|' + e.stage, d = dayNo(e.at); if (out[k] == null || d < out[k]) out[k] = d; });
+    var f = s && s.first; if (f && typeof f === 'object') Object.keys(f).forEach(function (uid) { Object.keys(f[uid] || {}).forEach(function (k) { var d = +f[uid][k]; if (d > 0) out[uid + '|' + k] = d; }); });
+    return out;
+  }
+  function lvlAt(day) {                                 /* 그날의 산 — 날짜를 모르는 창은 그 전부터 켜져 있던 것으로 본다 */
+    var fd = firstDays(me), out = {};
+    units.forEach(function (u) { var c = me && me.conquest && me.conquest[u.id], n = 0; if (!c) return; u.stages.forEach(function (k) { if (!c[k]) return; var d = fd[u.id + '|' + k]; if (d == null || d <= day) n++; }); n = Math.min(n, V[u.id] || 0); if (n) out[u.id] = n; });
+    return out;
+  }
+  function agoChoices() {
+    if (!me) return [];
+    var fd = firstDays(me), days = Object.keys(fd).map(function (k) { return fd[k]; }), today = dayNo(), now = counts(V).w, out = [];
+    if (!days.length) return [];
+    var oldest = Math.min.apply(null, days);
+    [['한 달 전', 30], ['1년 전', 365], ['3년 전', 1095]].forEach(function (c) { if (today - c[1] >= oldest - 1 && counts(lvlAt(today - c[1])).w < now) out.push({ label: c[0], day: today - c[1] }); });
+    if (counts(lvlAt(oldest - 1)).w < now) out.push({ label: '처음 온 날', day: oldest - 1 });
+    return out;
+  }
+  function hashStr(t) { var h = 2166136261; for (var i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
   var CROSS = edges.filter(function (e) { var a = U[e[0]], b = U[e[1]]; return a.domain !== b.domain && a.tier !== 'adv' && b.tier !== 'adv'; });
   function bridges(lvl) { var f = function (id) { return (lvl[id] || 0) >= U[id].stages.length; }; return CROSS.filter(function (e) { return f(e[0]) && f(e[1]); }).length; }
 
@@ -355,8 +392,8 @@ button{font:inherit;color:inherit;cursor:pointer}
     x.fillStyle = c1; x.beginPath(); x.moveTo(px, py - h); x.lineTo(px + h * 0.36, py); x.lineTo(px - h * 0.36, py); x.closePath(); x.fill();
     x.fillStyle = c2; x.beginPath(); x.moveTo(px, py - h); x.lineTo(px + h * 0.36, py); x.lineTo(px + h * 0.04, py); x.closePath(); x.fill();
   }
-  function house(x, u, p, lv, vis, glow) {
-    var s = L.s, w = s, h = s * 0.64, rh = s * 0.56, n = u.stages.length, full = lv >= n, col = DOM[u.domain].color;
+  function house(x, u, p0, lv, vis, glow, fl) {
+    var s = L.s, ext = (fl || 0) * s * 0.3, p = { x: p0.x, y: p0.y - ext / 2 }, w = s, h = s * 0.64 + ext, rh = s * 0.56, n = u.stages.length, full = lv >= n, col = DOM[u.domain].color;
     var body = full ? '#FFF3D4' : lv ? '#DDE3F2' : vis ? '#9FADD4' : '#465A92';
     var roof = (full || lv) ? col : vis ? mix(col, '#465A92', 0.45) : '#2F4176';
     if (full && glow !== false) {
@@ -374,9 +411,10 @@ button{font:inherit;color:inherit;cursor:pointer}
       var wx = p.x - w / 2 + gap + i * (ww + gap);
       if (i < lv) { x.shadowColor = '#FFB627'; x.shadowBlur = 4; x.fillStyle = '#FFB627'; }
       else { x.shadowBlur = 0; x.fillStyle = (full || lv || vis) ? 'rgba(40,52,96,.55)' : '#26376B'; }
-      x.fillRect(wx, p.y - h * 0.22, ww, h * 0.5);
+      x.fillRect(wx, p.y + h / 2 - s * 0.46, ww, s * 0.32);
     }
     x.shadowBlur = 0;
+    for (var f2 = 1; f2 <= (fl || 0); f2++) { x.fillStyle = 'rgba(120,96,40,.35)'; x.fillRect(p.x - w / 2, p.y + h / 2 - s * 0.64 - (f2 - 1) * s * 0.3 - 0.5, w, 1); x.fillStyle = '#FFD98A'; x.fillRect(p.x - ww * 0.5, p.y + h / 2 - s * 0.64 - f2 * s * 0.3 + s * 0.07, ww, s * 0.17); }
   }
   function drawMountain(lvl, vis, topOv) {
     var x = fit(mt), W = L.W, H = L.H, BY = L.BY, SY = L.SY, cx = L.cx, r, i;
@@ -473,7 +511,7 @@ button{font:inherit;color:inherit;cursor:pointer}
       x.restore();
     });
     /* 집 102채 */
-    units.slice().sort(function (a, b) { return L.pos[a.id].y - L.pos[b.id].y; }).forEach(function (u) { house(x, u, L.pos[u.id], lvl[u.id] || 0, vis[u.id]); });
+    units.slice().sort(function (a, b) { return L.pos[a.id].y - L.pos[b.id].y; }).forEach(function (u) { house(x, u, L.pos[u.id], lvl[u.id] || 0, vis[u.id], true, floorsOf(u, lvl)); });
     /* 수능 신전 */
     var s = Math.max(22, L.half * 0.15), ty2 = SY + 2;
     x.shadowColor = '#FFD466'; x.shadowBlur = 22;
@@ -550,7 +588,7 @@ button{font:inherit;color:inherit;cursor:pointer}
       Object.keys(hm).forEach(function (uid) { var p = L.pos[uid], src = heroSrc(hm[uid]); if (!p || !src) return; var im = new Image(), z = Math.max(11, s * 0.95); im.className = 'res'; im.alt = ''; im.src = src; im.style.cssText = 'left:' + (p.x - s * 0.55 - z) + 'px;top:' + (p.y - z * 0.35) + 'px;width:' + z + 'px;height:' + z + 'px'; im.onerror = function () { im.remove(); }; over.appendChild(im); });
       /* 내 손으로 켠다 — 통과한 창은 눌러 줄 때까지 기다린다 (기한 없음) */
       pend.forEach(function (u) { var p = L.pos[u.id], b = el('button', 'wait', 'left:' + p.x + 'px;top:' + p.y + 'px'); b.type = 'button'; b.dataset.light = u.id; b.setAttribute('aria-label', u.name + ' 불 켜기'); b.appendChild(el('i')); over.appendChild(b); });
-      if (pend.length) { var wp = L.pos[pend[0].id], wb = el('button', 'say', 'left:' + Math.max(6, Math.min(L.W - 96, wp.x - 45)) + 'px;top:' + (wp.y - s * 1.3 - 40) + 'px', '눌러서 불 켜기'); wb.type = 'button'; wb.dataset.light = pend[0].id; over.appendChild(wb); }
+      if (pend.length) { var wp = L.pos[pend[0].id], wb = el('button', 'say', 'left:' + Math.max(6, Math.min(L.W - 96, wp.x - 45)) + 'px;top:' + (wp.y - s * 1.3 - 40) + 'px', tone() === 'h' ? '눌러서 켜기' : '눌러서 불 켜기'); wb.type = 'button'; wb.dataset.light = pend[0].id; over.appendChild(wb); }
       /* 같이 켜는 봉화 — 공개한 친구가 둘 이상일 때만, 합친 수의 단계만 보인다 (한 사람의 수를 거꾸로 셀 수 없게) */
       var frs = fires.slice(1);
       if (frs.length >= 2) {
@@ -558,12 +596,17 @@ button{font:inherit;color:inherit;cursor:pointer}
         L.beacon = stp;
         if (stp) { var bz = [0, 14, 20, 27][stp] * (s / 11), bd = el('div', 'fire', 'left:' + L.adv.x + 'px;top:' + (L.adv.top + 2) + 'px;width:' + bz * 0.7 + 'px;height:' + bz + 'px'); bd.appendChild(el('b')); bd.appendChild(el('i')); over.appendChild(bd); }
       } else L.beacon = null;
+      /* 내가 꽂은 깃발 (중학생부터) */
+      var fg = flagOf(); if (fg.unit && L.pos[fg.unit]) over.appendChild(el('i', 'flag', 'left:' + (L.pos[fg.unit].x + s * 0.5) + 'px;top:' + (L.pos[fg.unit].y - s * 0.3) + 'px'));
+      /* 이번 주 손님 — 내 위인 하나가 이미 켠 집에 들른다. 주가 바뀌면 다른 집으로 가고, 잃는 것은 없다 */
+      L.guest = guestOf();
+      if (L.guest && !pend.length) { var gp = L.pos[L.guest.unit], gb = el('button', 'guest', 'left:' + (gp.x - s * 0.9) + 'px;top:' + (gp.y - s * 0.5) + 'px'), gi = new Image(), gz = Math.max(16, s * 1.35); gb.type = 'button'; gb.dataset.u = L.guest.unit; gb.setAttribute('aria-label', '이번 주 손님 ' + L.guest.name); gi.alt = ''; gi.src = L.guest.src; gi.style.cssText = 'width:' + gz + 'px;height:' + gz + 'px;margin:' + (-gz / 2) + 'px 0 0 ' + (-gz / 2) + 'px'; gi.onerror = function () { gb.remove(); }; gb.appendChild(gi); over.appendChild(gb); }
       /* 다음 집이 나를 부른다 */
       L.call = pend.length ? null : callOf(P.lvl);
       if (L.call) {
         var cp = L.pos[L.call.u.id], bw = L.call.msg.length * 11 + 22;
         over.appendChild(el('div', 'call', 'left:' + cp.x + 'px;top:' + cp.y + 'px;width:' + s * 2.6 + 'px;height:' + s * 2.6 + 'px'));
-        if (w && w.pet) { var cpi = new Image(), pz = Math.max(20, s * 1.7); cpi.className = 'cpet'; cpi.alt = ''; cpi.src = 'assets/pets/' + (w.pet.species || 'dragon') + '_lv' + Math.max(1, Math.min(9, +w.pet.lv || 1)) + '.png'; cpi.style.cssText = 'left:' + (cp.x + s * 0.6) + 'px;top:' + (cp.y - pz * 0.75) + 'px;width:' + pz + 'px;height:' + pz + 'px'; cpi.onerror = function () { cpi.remove(); }; over.appendChild(cpi); }
+        if (w && w.pet && tone() !== 'h') { var cpi = new Image(), pz = Math.max(20, s * 1.7); cpi.className = 'cpet'; cpi.alt = ''; cpi.src = 'assets/pets/' + (w.pet.species || 'dragon') + '_lv' + Math.max(1, Math.min(9, +w.pet.lv || 1)) + '.png'; cpi.style.cssText = 'left:' + (cp.x + s * 0.6) + 'px;top:' + (cp.y - pz * 0.75) + 'px;width:' + pz + 'px;height:' + pz + 'px'; cpi.onerror = function () { cpi.remove(); }; over.appendChild(cpi); }
         var sb = el('button', 'say', 'left:' + Math.max(6, Math.min(L.W - bw - 6, cp.x - bw / 2)) + 'px;top:' + (cp.y - s * 1.3 - 36) + 'px', L.call.msg); sb.type = 'button'; sb.dataset.u = L.call.u.id; over.appendChild(sb);
       }
     }
@@ -588,16 +631,33 @@ button{font:inherit;color:inherit;cursor:pointer}
     if (mm[unit] === hid) delete mm[unit]; else { Object.keys(mm).forEach(function (k) { if (mm[k] === hid) delete mm[k]; }); mm[unit] = hid; }
     m[me.id] = mm; jset('gns-mountain-home-v1', m);
   }
+  function tone() { var g = me && TI[me.grade]; return g == null ? 'e' : g >= TI.ch1 ? 'h' : g >= TI.m1 ? 'm' : 'e'; }   /* 말투와 연출은 학교급을 따라 차분해진다 */
+  function flagAll() { return jget('gns-mountain-flag-v1', {}); }
+  function flagOf() { return (me && flagAll()[me.id]) || {}; }
+  function setFlag(unit) { if (!me) return; var m = flagAll(), f = m[me.id] || {}; if (f.unit === unit) delete f.unit; else { f.unit = unit; f.day = dayNo(); } m[me.id] = f; jset('gns-mountain-flag-v1', m); }
+  function checkFlag() {                                /* 깃발 꽂은 집을 완공하면 '지킨 깃발'이 된다. 기한은 없다 */
+    var f = flagOf(); if (!f.unit || !U[f.unit] || (P.lvl[f.unit] || 0) < U[f.unit].stages.length) return null;
+    var m = flagAll(), name = U[f.unit].name; f.kept = (f.kept || 0) + 1; delete f.unit; m[me.id] = f; jset('gns-mountain-flag-v1', m); return name;
+  }
+  function guestOf() {
+    if (!me) return null;
+    var w = wallet(), ids = Object.keys((w && w.owned) || {}).sort(), full = units.filter(function (u) { return u.tier !== 'adv' && (V[u.id] || 0) >= u.stages.length; });
+    if (!ids.length || !full.length) return null;
+    var wk = Math.floor(dayNo() / 7), h = hashStr(String(me.id)), hid = ids[(h + wk) % ids.length], u = full[(h % 9973 + wk * 13) % full.length], src = heroSrc(hid);
+    if (!src) return null;
+    var meta = (window.GNS_HEROES_108 || []).filter(function (x) { return x && x.id === hid; })[0] || {};
+    return { unit: u.id, hero: hid, src: src, name: meta.name || '위인', title: meta.title || '' };
+  }
   function pending() { return me ? units.filter(function (u) { return (P.lvl[u.id] || 0) > (V[u.id] || 0); }) : []; }
   function callOf(lvl) {                                /* 다시 도전 > 창 하나 남은 집 > 켜던 집 > 길이 열린 집 */
     if (!me) return null;
-    var full = function (u) { return (lvl[u.id] || 0) >= u.stages.length; }, c = null, rank = 9;
+    var full = function (u) { return (lvl[u.id] || 0) >= u.stages.length; }, c = null, rank = 9, fgu = flagOf().unit;
     units.forEach(function (u) {
       if (u.tier === 'adv' || full(u)) return;
-      var lv = lvl[u.id] || 0, rk = EX.fail[u.id + '|' + u.stages[lv]] ? 0 : (lv && u.stages.length - lv === 1) ? 1 : lv ? 2 : u.pre.every(function (v) { return full(U[v]); }) ? 3 : 9;
+      var lv = lvl[u.id] || 0, rk = fgu === u.id ? -1 : EX.fail[u.id + '|' + u.stages[lv]] ? 0 : (lv && u.stages.length - lv === 1) ? 1 : lv ? 2 : u.pre.every(function (v) { return full(U[v]); }) ? 3 : 9;
       if (rk < rank) { rank = rk; c = u; }
     });
-    return c && { u: c, rank: rank, msg: ['다시 해 보자!', '창 하나 남았어!', '여기 마저 켜자', '다음은 여기야'][rank] };
+    return c && { u: c, rank: rank, msg: rank < 0 ? '내가 고른 집' : (tone() === 'h' ? ['재도전', '남은 창 1', '이어서', '다음 단원'] : ['다시 해 보자!', '창 하나 남았어!', '여기 마저 켜자', '다음은 여기야'])[rank] };
   }
   function nextLand(lvl) {                              /* 색이 돌아오기까지 가장 가까운 땅 */
     var T = tops(lvl), out = null;
@@ -640,7 +700,10 @@ button{font:inherit;color:inherit;cursor:pointer}
     var seenAll = jget('gns-mountain-seen-v1', {}), seen = seenAll[me.id], still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (seen && !still) units.forEach(function (u) { var a = Math.min(seen[u.id] || 0, P.lvl[u.id] || 0); if (a) V[u.id] = a; });
     else { Object.keys(P.lvl).forEach(function (k) { V[k] = P.lvl[k]; }); seenAll[me.id] = V; jset('gns-mountain-seen-v1', seenAll); }
+    document.body.className = 'tone-' + tone();
+    var keptName = checkFlag();
     $('replay').style.display = counts(V).w ? '' : 'none';
+    if (keptName) setTimeout(function () { toast('깃발을 지켰어요 · ' + keptName); }, 600);
     if (!seen && intro && !still) { var ev = order(V); if (ev.length) { play({}, ev, Math.min(5200, 1200 + ev.length * 60), false); return; } }
     paint(V, P.vis);
   }
@@ -753,11 +816,14 @@ button{font:inherit;color:inherit;cursor:pointer}
       });
       html += (lastT ? '</div>' : '') + '<button type="button" class="root" data-root="0">' + u.name + '(으)로 돌아가기</button>';
     } else {
-      var hs = me && lv >= u.stages.length ? heroes(10) : [], hm = homes();
+      var hs = me && lv >= u.stages.length ? heroes(10) : [], hm = homes(), hd = me && lv >= u.stages.length ? held(u, P.lvl) : [];
       html += '<h2>' + u.name + '</h2><p class="sub">' + t.label + ' · ' + DOM[u.domain].name + (me ? ' · ' + statusText(u) : '') + '</p>' +
         '<p class="desc">' + u.desc + '</p>' +
         '<div class="stg">' + u.stages.map(function (k, i) { var b = EX.best[id + '|' + k], on = i < lv, re = !on && EX.fail[id + '|' + k]; return '<div class="' + (on ? 'on' : re ? 're' : '') + '">' + STG[k].short + (b != null ? '<br>' + b + '점' : re ? '<br>다시 도전' : '') + '</div>'; }).join('') + '</div>' +
         (need ? '<div class="need">수능 필수 · ' + need.why + '</div>' : '') +
+        (L.guest && L.guest.unit === id ? '<div class="vnote">이번 주 손님 · ' + (L.guest.title ? L.guest.title + ' ' : '') + L.guest.name + ' 님이 이 집에 들렀어요. 다음 주에는 다른 집으로 갑니다.</div>' : '') +
+        (hd.length ? '<div class="vnote" style="border-color:rgba(255,217,138,.5);background:rgba(255,217,138,.1);color:#FFEFC8">이 집이 지금 받치고 있는 불 켠 집 ' + hd.length + '채 · ' + hd.slice(-3).reverse().map(function (v) { return TIERS[TI[U[v].tier]].short + ' ' + U[v].name; }).join(', ') + (hd.length > 3 ? ' 등' : '') + '</div>' : '') +
+        (me && tone() !== 'e' && lv < u.stages.length && u.tier !== 'adv' ? '<button type="button" class="root" data-flag="1" style="border-color:#FB7185;background:rgba(251,113,133,.12)">' + (flagOf().unit === id ? '깃발 거두기' : '이 집에 내 깃발 꽂기 — 다음에 켤 집으로 정하기') + '</button>' : '') +
         (u.pre.length ? '<button type="button" class="root" data-root="1">왜 어려울까? 뿌리까지 보기 (상담용)</button>' : '') +
         (hs.length ? '<h3>이 집에 살 위인 고르기</h3><div class="party">' + hs.map(function (h) { return '<button type="button" data-h="' + h.id + '"' + (hm[id] === h.id ? ' class="cur"' : '') + '><img alt="" src="' + h.src + '"></button>'; }).join('') + '</div>' : '') +
         (u.pre.length ? '<h3>이 집으로 오는 길 ' + u.pre.length + '</h3><div class="lk">' + u.pre.map(chip).join('') + '</div>' : '') +
@@ -825,12 +891,14 @@ button{font:inherit;color:inherit;cursor:pointer}
   function openCamp() {
     if (!me) return openPicker();
     closeBand(); closeSheet(true);
-    var c = counts(P.lvl), w = wallet() || {}, hs = heroes(8), sh = shareMap(), fr = friends(), s = $('sheet');
+    var c = counts(P.lvl), w = wallet() || {}, hs = heroes(8), sh = shareMap(), fr = friends(), s = $('sheet'), ago = agoChoices();
     s.innerHTML = '<button type="button" class="x" id="sx" aria-label="닫기">✕</button><h2>' + me.name + '의 야영지</h2><p class="sub">지금 ' + MAIN[L.camp.f].label + ' 구간에 있습니다</p>' +
       '<div class="stat"><div><b>' + c.h + '</b>불 켠 집</div><div><b>' + c.w + '</b>켜진 창</div><div><b>' + bridges(V) + '/' + CROSS.length + '</b>찾은 다리</div>' +
       '<div><b>' + (hs.total || 0) + '</b>함께하는 위인</div><div><b>' + (w.pet ? 'Lv.' + (+w.pet.lv || 1) : '-') + '</b>' + (w.pet && w.pet.name || '펫') + '</div><div><b>' + (+w.coins || 0).toLocaleString('ko-KR') + '</b>코인</div></div>' +
       (hs.length ? '<h3>일행</h3><div class="party">' + hs.map(function (h) { return '<img alt="" src="' + h.src + '">'; }).join('') + '</div>' : '') +
       '<p class="note">이번 주에 새로 켠 창 ' + EX.wk + '개' + (EX.bestWk ? ' · 내 최고의 한 주 ' + EX.bestWk + '개' + (EX.wk >= EX.bestWk ? ' — 지난 나를 넘었어요' : '') : '') + '. 모닥불 둘레의 고리가 내 최고 기록입니다.</p>' +
+      (ago.length ? '<h3>그때의 산</h3><div class="ago">' + ago.map(function (a) { return '<button type="button" data-ago="' + a.day + '">' + a.label + '</button>'; }).join('') + '</div>' : '') +
+      (flagOf().kept ? '<p class="note">지킨 깃발 ' + flagOf().kept + '개</p>' : '') +
       '<h3>모닥불 공개</h3><label class="sw"><input type="checkbox" id="shr"' + (sh[me.id] ? ' checked' : '') + '><i></i>내 모닥불을 친구에게 보이기</label>' +
       '<p class="note">켠 학생끼리만 서로의 모닥불이 보입니다. 친구의 불은 이번 주에 새로 켠 창에 따라 세 가지 크기로만 보이고, 숫자와 순서는 보이지 않습니다. 끄면 나도 친구도 보이지 않습니다. 만 14세 미만은 보호자와 상의한 뒤 켜 주세요. 이 설정은 이 기기에만 저장됩니다.</p>' +
       (sh[me.id] ? '<p class="note">' + (fr.length >= 2 ? '곁봉우리의 봉화는 공개한 친구들과 이번 주에 새로 켠 창을 모두 합쳐 5·15·30개가 되면 커집니다' + (L.beacon ? ' (지금 ' + L.beacon + '단계)' : '') + '. 한 사람의 수는 보이지 않습니다.' : '공개한 친구가 둘 이상이면 곁봉우리에 함께 켜는 봉화가 생깁니다.') + '</p>' : '') +
@@ -869,6 +937,8 @@ button{font:inherit;color:inherit;cursor:pointer}
   $('band').addEventListener('click', function (e) { var h = e.target.closest('.hb'); if (h) return openUnit(h.dataset.u); if (e.target.closest('#bx')) closeBand(); });
   $('sheet').addEventListener('click', function (e) {
     if (e.target.closest('#sx')) return closeSheet();
+    var fl = e.target.closest('[data-flag]'); if (fl && selUnit) { var cu = selUnit; setFlag(cu); buildOverlay(); return openUnit(cu); }
+    var ag = e.target.closest('[data-ago]'); if (ag && me && !anim) { var from = lvlAt(+ag.dataset.ago), ev = []; closeSheet(true); order(V).forEach(function (id) { from._n = from._n || {}; from._n[id] = (from._n[id] || 0) + 1; if (from._n[id] > (from[id] || 0)) ev.push(id); }); delete from._n; toast(ag.textContent + '의 산에서 오늘까지'); if (ev.length) play(from, ev, Math.min(7000, 2600 + ev.length * 50), false); return; }
     var rt = e.target.closest('[data-root]'); if (rt && selUnit) return openUnit(selUnit, rt.dataset.root === '1');
     var hh = e.target.closest('[data-h]'); if (hh && selUnit) { var cur = selUnit; setHome(cur, hh.dataset.h); buildOverlay(); return openUnit(cur); }
     var u = e.target.closest('[data-u]'); if (u) return openUnit(u.dataset.u);
@@ -892,7 +962,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   window.addEventListener('storage', function (e) { if (e.key === 'gns-students-v1' && !anim) refresh(true); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden && !anim && !selUnit && !openTier) refresh(true); });
 
-  window.GNS_MOUNTAIN = { refresh: refresh, openBand: openBand, openUnit: openUnit, openCamp: openCamp, lightUnit: lightUnit, state: function () { return { me: me && me.id, houses: counts(V), pending: pending().map(function (u) { return u.id; }), call: L.call && L.call.u.id, bridges: bridges(V) + '/' + CROSS.length, root: rootMode, tops: L.T, anim: !!anim, band: openTier, unit: selUnit }; } };
+  window.GNS_MOUNTAIN = { refresh: refresh, openBand: openBand, openUnit: openUnit, openCamp: openCamp, lightUnit: lightUnit, state: function () { return { me: me && me.id, houses: counts(V), pending: pending().map(function (u) { return u.id; }), call: L.call && L.call.u.id, guest: L.guest && L.guest.unit, tone: tone(), ago: agoChoices().map(function (a) { return a.label; }), bridges: bridges(V) + '/' + CROSS.length, root: rootMode, tops: L.T, anim: !!anim, band: openTier, unit: selUnit }; } };
   refresh(true);
 })();
 </script>
