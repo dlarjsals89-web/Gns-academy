@@ -4898,6 +4898,49 @@ const GNS = (function () {
     });
     return out;
   }
+  /* 📅 창을 처음 통과한 날 — { 단원: { 단계: 날 번호 } }
+     · 날 번호 = 한국 시간 기준 1970-01-01 부터의 날 수. 0 = 날짜 모름(기록이 이미 지워진 옛 통과).
+     · 시험 기록(exams)은 최근 80건만 남는다. 9년 뒤에도 "언제 켰는지"를 알 수 있게 날짜만 따로 남긴다
+       (학생당 다 채워도 몇 KB). exam-zone.html 의 stampFirst 와 같은 규칙이다. */
+  function dayNo(at) { return Math.floor(((+at || Date.now()) + 324e5) / 864e5); }
+  function normFirst(raw) {
+    if (!raw || typeof raw !== 'object') return null;      /* null = 아직 옮겨 적지 않은 학생 */
+    var out = {};
+    Object.keys(raw).forEach(function (id) {
+      if (!byId[id]) return;
+      var v = raw[id] || {}, o = {};
+      byId[id].stageIds.forEach(function (k) { var d = Math.floor(+v[k]); if (v[k] != null && d >= 0 && d < 1e6) o[k] = d; });
+      if (Object.keys(o).length) out[id] = o;
+    });
+    return out;
+  }
+  function stampFirst(st) {
+    var mig = !st.first || typeof st.first !== 'object', old = mig ? {} : st.first, out = {}, ex = {};
+    (st.exams || []).forEach(function (e) {
+      if (!e || !e.pass || !e.at) return;
+      var k = e.unit + '|' + e.stage, d = dayNo(e.at);
+      if (ex[k] == null || d < ex[k]) ex[k] = d;
+    });
+    var cq = (st.conquest && typeof st.conquest === 'object') ? st.conquest : {};
+    Object.keys(cq).forEach(function (id) {
+      Object.keys(cq[id] || {}).forEach(function (k) {
+        if (!cq[id][k]) return;
+        var d = old[id] ? old[id][k] : null;
+        if (d == null) d = ex[id + '|' + k] != null ? ex[id + '|' + k] : (mig ? 0 : dayNo());
+        (out[id] = out[id] || {})[k] = d;
+      });
+    });
+    st.first = out;
+    return out;
+  }
+  function mergeFirst(mine, other) {                      /* 두 기기의 날짜를 합친다 — 더 이른 날이 이긴다 */
+    if (!other || !other.first || typeof other.first !== 'object') return;
+    if (!mine.first || typeof mine.first !== 'object') stampFirst(mine);
+    Object.keys(other.first).forEach(function (uid) {
+      var a = mine.first[uid] || (mine.first[uid] = {}), b = other.first[uid] || {};
+      Object.keys(b).forEach(function (k) { var d = Math.floor(+b[k]); if (!(d >= 0)) return; if (a[k] == null || (d && (!a[k] || d < a[k]))) a[k] = d; });
+    });
+  }
   function compactConquest(map) {
     var out = {}, src = (map && typeof map === 'object') ? map : {};
     Object.keys(src).forEach(function (id) {
@@ -5182,11 +5225,13 @@ const GNS = (function () {
       statuses: (raw.statuses && typeof raw.statuses === 'object') ? raw.statuses : {},
       conquest: normConquest(raw.conquest),
       exams: normExams(raw.exams),
+      first: normFirst(raw.first),
       pin: pinFrom(raw.pin),
       demo: !!raw.demo,
       /* 🎨 캐릭터 — 머리 · 옷 색 · 소품 (gns-wallet.js 의 GNS_AVATAR 와 같은 모양) */
       avatar: normAvatarOf(raw.avatar)
     };
+    if (!st.first) stampFirst(st);   /* 처음 옮겨 적을 때: 남은 시험 기록에서 날짜를 찾고, 없으면 0(모름) */
     st._live = liveStatusesOf(st.statuses);
     return st;
   }
@@ -5217,6 +5262,7 @@ const GNS = (function () {
           id: st.id, name: st.name, grade: st.grade, memo: st.memo,
           createdAt: st.createdAt, statuses: compactStatuses(st._live),
           conquest: compactConquest(st.conquest), exams: st.exams || [],
+          first: stampFirst(st),
           pin: st.pin ? { salt: st.pin.salt, hash: st.pin.hash, alg: st.pin.alg || 'sha256', at: st.pin.at } : null,
           demo: !!st.demo,
           avatar: normAvatarOf(st.avatar)
@@ -10304,7 +10350,7 @@ const GNS = (function () {
     var out = [], seen = {};
     arr.forEach(function (s) {
       if (!s || typeof s.name !== 'string' || !s.name.trim()) return;
-      var st = makeStudent({ id: s.id, name: s.name, grade: s.grade, memo: s.memo, createdAt: s.createdAt, statuses: s.statuses, conquest: s.conquest, exams: s.exams, pin: s.pin, demo: s.demo, avatar: s.avatar });
+      var st = makeStudent({ id: s.id, name: s.name, grade: s.grade, memo: s.memo, createdAt: s.createdAt, statuses: s.statuses, conquest: s.conquest, exams: s.exams, first: s.first, pin: s.pin, demo: s.demo, avatar: s.avatar });
       if (seen[st.id]) st.id = newStuId();
       seen[st.id] = 1;
       out.push(st);
@@ -13130,6 +13176,7 @@ const GNS = (function () {
         var a = mine.conquest[uid] || (mine.conquest[uid] = {});
         Object.keys(cq[uid] || {}).forEach(function (st) { if (cq[uid][st]) a[st] = true; });
       });
+      mergeFirst(mine, s);
     });
     var base = {};
     Object.keys(cloudStu).forEach(function (k) { base[k] = cloudStu[k]; });

@@ -2736,6 +2736,36 @@ create policy gns_state_rw on public.gns_state
     if (!r || !Array.isArray(r.items)) return [];
     return r.items.filter(it => it && !it.ok).map(it => String(it.label || it.no)).slice(0, 40);
   }
+  /* 📅 창을 처음 통과한 날 — math-3d.html 의 stampFirst 와 같은 규칙 (날 번호 = 한국 시간 기준 날 수, 0 = 날짜 모름).
+     시험 기록은 최근 80건만 남으므로 날짜만 따로 남긴다. */
+  const firstDayNo = at => Math.floor(((+at || Date.now()) + 324e5) / 864e5);
+  function stampFirst(st) {
+    const mig = !st.first || typeof st.first !== "object", old = mig ? {} : st.first, out = {}, ex = {};
+    (st.exams || []).forEach(e => {
+      if (!e || !e.pass || !e.at) return;
+      const k = e.unit + "|" + e.stage, d = firstDayNo(e.at);
+      if (ex[k] == null || d < ex[k]) ex[k] = d;
+    });
+    const cq = (st.conquest && typeof st.conquest === "object") ? st.conquest : {};
+    Object.keys(cq).forEach(id => {
+      Object.keys(cq[id] || {}).forEach(k => {
+        if (!cq[id][k]) return;
+        let d = old[id] ? old[id][k] : null;
+        if (d == null) d = ex[id + "|" + k] != null ? ex[id + "|" + k] : (mig ? 0 : firstDayNo());
+        (out[id] = out[id] || {})[k] = d;
+      });
+    });
+    st.first = out;
+    return out;
+  }
+  function mergeFirst(mine, other) {
+    if (!other || !other.first || typeof other.first !== "object") return;
+    if (!mine.first || typeof mine.first !== "object") stampFirst(mine);
+    Object.keys(other.first).forEach(uid => {
+      const a = mine.first[uid] || (mine.first[uid] = {}), b = other.first[uid] || {};
+      Object.keys(b).forEach(k => { const d = Math.floor(+b[k]); if (!(d >= 0)) return; if (a[k] == null || (d && (!a[k] || d < a[k]))) a[k] = d; });
+    });
+  }
   function applyToMap(k, e, score) {
     const stu = currentStudent();
     if (!settings.sync) return { ok: false, reason: "off" };
@@ -2766,6 +2796,7 @@ create policy gns_state_rw on public.gns_state
       weak_points: (e.result && Array.isArray(e.result.weak_points)) ? e.result.weak_points.slice(0, 6) : [],
       src: e.src || "", code: examCode(e) || undefined
     }]).slice(-80);
+    stampFirst(st);
     if (e.ver) { st.exVer = st.exVer || {}; st.exVer[examCode(e)] = { score: Math.round(score), at: Date.now(), pass: pass }; }
     store.app = store.app || "GNS 수학 교육과정 3D 보드게임 여정 맵 · 학생 진도 백업";
     store.version = store.version || 4;
@@ -9592,6 +9623,7 @@ create policy gns_state_rw on public.gns_state
         const a = mine.conquest[uid] || (mine.conquest[uid] = {});
         Object.keys(cq[uid] || {}).forEach(st => { if (cq[uid][st]) a[st] = true; });
       });
+      mergeFirst(mine, s);
     });
     return Object.assign({}, cloudStu, localStu, { students: out });
   }
