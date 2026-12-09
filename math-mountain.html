@@ -551,6 +551,13 @@ button{font:inherit;color:inherit;cursor:pointer}
       /* 내 손으로 켠다 — 통과한 창은 눌러 줄 때까지 기다린다 (기한 없음) */
       pend.forEach(function (u) { var p = L.pos[u.id], b = el('button', 'wait', 'left:' + p.x + 'px;top:' + p.y + 'px'); b.type = 'button'; b.dataset.light = u.id; b.setAttribute('aria-label', u.name + ' 불 켜기'); b.appendChild(el('i')); over.appendChild(b); });
       if (pend.length) { var wp = L.pos[pend[0].id], wb = el('button', 'say', 'left:' + Math.max(6, Math.min(L.W - 96, wp.x - 45)) + 'px;top:' + (wp.y - s * 1.3 - 40) + 'px', '눌러서 불 켜기'); wb.type = 'button'; wb.dataset.light = pend[0].id; over.appendChild(wb); }
+      /* 같이 켜는 봉화 — 공개한 친구가 둘 이상일 때만, 합친 수의 단계만 보인다 (한 사람의 수를 거꾸로 셀 수 없게) */
+      var frs = fires.slice(1);
+      if (frs.length >= 2) {
+        var tot = EX.wk + frs.reduce(function (n, f) { return n + f.wk; }, 0), stp = tot >= 30 ? 3 : tot >= 15 ? 2 : tot >= 5 ? 1 : 0;
+        L.beacon = stp;
+        if (stp) { var bz = [0, 14, 20, 27][stp] * (s / 11), bd = el('div', 'fire', 'left:' + L.adv.x + 'px;top:' + (L.adv.top + 2) + 'px;width:' + bz * 0.7 + 'px;height:' + bz + 'px'); bd.appendChild(el('b')); bd.appendChild(el('i')); over.appendChild(bd); }
+      } else L.beacon = null;
       /* 다음 집이 나를 부른다 */
       L.call = pend.length ? null : callOf(P.lvl);
       if (L.call) {
@@ -768,7 +775,10 @@ button{font:inherit;color:inherit;cursor:pointer}
     /* 가려지지 않게 산을 올린다 */
     var ys = [p.y].concat(set.map(function (v) { return L.pos[v].y; })), lo = Math.max.apply(null, ys), hi = Math.min.apply(null, ys);
     var shift = Math.max(0, Math.min(lo + 26 - (L.H - sheetH), hi - 70));
-    stage.style.transform = shift > 0 ? 'translateY(' + (-shift) + 'px)' : '';
+    /* 상담용: 뿌리가 길면 산을 줄여서 기슭까지 한 화면에 담는다 */
+    var avail = L.H - sheetH - 96, span = lo - hi + 40, sc = anc && span > avail ? Math.max(0.5, avail / span) : 1;
+    stage.style.transformOrigin = '50% 0';
+    stage.style.transform = sc < 1 ? 'translateY(' + (70 - (hi - 20) * sc) + 'px) scale(' + sc + ')' : shift > 0 ? 'translateY(' + (-shift) + 'px)' : '';
     x.fillStyle = 'rgba(4,7,20,' + (anc ? 0.64 : 0.5) + ')'; x.fillRect(0, 0, L.W, L.H);
     var tags = [];
     var line = function (a, b, col, wd) {
@@ -777,7 +787,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     };
     if (anc) {
       var inS = {}; set.forEach(function (v) { inS[v] = 1; }); inS[u.id] = 1;
-      edges.forEach(function (e) { if (inS[e[0]] && inS[e[1]]) line(L.pos[e[0]], L.pos[e[1]], '#6CC7FF', e[1] === u.id ? 2.6 : 1.7); });
+      edges.forEach(function (e) { if (!inS[e[0]] || !inS[e[1]]) return; x.globalAlpha = e[1] === u.id ? 1 : set.length > 20 ? 0.55 : 0.8; line(L.pos[e[0]], L.pos[e[1]], '#6CC7FF', e[1] === u.id ? 2.8 : set.length > 20 ? 1.3 : 1.7); }); x.globalAlpha = 1;
       var some = set.length <= 9;
       set.forEach(function (v) {
         var q = L.pos[v], w = U[v];
@@ -823,6 +833,7 @@ button{font:inherit;color:inherit;cursor:pointer}
       '<p class="note">이번 주에 새로 켠 창 ' + EX.wk + '개' + (EX.bestWk ? ' · 내 최고의 한 주 ' + EX.bestWk + '개' + (EX.wk >= EX.bestWk ? ' — 지난 나를 넘었어요' : '') : '') + '. 모닥불 둘레의 고리가 내 최고 기록입니다.</p>' +
       '<h3>모닥불 공개</h3><label class="sw"><input type="checkbox" id="shr"' + (sh[me.id] ? ' checked' : '') + '><i></i>내 모닥불을 친구에게 보이기</label>' +
       '<p class="note">켠 학생끼리만 서로의 모닥불이 보입니다. 친구의 불은 이번 주에 새로 켠 창에 따라 세 가지 크기로만 보이고, 숫자와 순서는 보이지 않습니다. 끄면 나도 친구도 보이지 않습니다. 만 14세 미만은 보호자와 상의한 뒤 켜 주세요. 이 설정은 이 기기에만 저장됩니다.</p>' +
+      (sh[me.id] ? '<p class="note">' + (fr.length >= 2 ? '곁봉우리의 봉화는 공개한 친구들과 이번 주에 새로 켠 창을 모두 합쳐 5·15·30개가 되면 커집니다' + (L.beacon ? ' (지금 ' + L.beacon + '단계)' : '') + '. 한 사람의 수는 보이지 않습니다.' : '공개한 친구가 둘 이상이면 곁봉우리에 함께 켜는 봉화가 생깁니다.') + '</p>' : '') +
       (sh[me.id] ? '<p class="note">' + (fr.length ? '지금 보이는 친구: ' + fr.map(function (f) { return f.name; }).join(' · ') : '아직 공개한 친구가 없습니다.') + '</p>' : '');
     s.classList.add('on'); s.scrollTop = 0; $('sx').focus();
   }
