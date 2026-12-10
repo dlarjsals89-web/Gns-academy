@@ -56,7 +56,7 @@ def fig_cuboid(a, b, c, names=False, dims=None, ribbon=False, parts=None):
     """겨냥도. dims = ('8 cm', '5 cm', '4 cm') (가로, 세로, 높이 글자). parts = ('x', n) 이면 가로로 n칸, ('z', n) 이면 위로 n층 나눈 선."""
     m = max(a, b, c); L = lambda d: 30 + 62 * d / m
     w, h, dp = L(a), L(c), L(b) * 0.55; dx, dy = dp * math.cos(math.radians(38)), dp * math.sin(math.radians(38))
-    padl, padt = 30, 16; Wd, Hd = w + dx + padl + 34, h + dy + padt + 26
+    padl, padt = (46 if dims else 30), 16; Wd, Hd = w + dx + padl + 34, h + dy + padt + 26
     P = lambda p: (padl + p[0] * w + p[1] * dx, padt + dy + (1 - p[2]) * h - p[1] * dy)
     ln = lambda p, q, dash=False, sw=1.3: '<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#111" stroke-width="%s"%s/>' % (P(p) + P(q) + (sw, ' stroke-dasharray="3 2"' if dash else ""))
     body = [ln(p, q, HID in (p, q), 1.0 if HID in (p, q) else 1.3) for p, q in ES]
@@ -384,6 +384,24 @@ def s4(r):   # 최상 · 서술: 주사위를 이어 붙인 직육면체의 겉�
     return essay(14, "최상", "주사위를 이어 붙인 모양의 겉면", stem + " 물음에 답하시오. (풀이 과정을 쓰시오.)\n" + q1_ + "\n" + q2_, "(1) 14  (2) %d" % ans, rub, model, fig=fig, lines=50)
 
 
+import re
+
+FIG_K = 0.62   # 그림 크기 배율 — A4 한 쪽(1~9번 / 10~16번)에 들어가도록 줄인다
+FIG_KX = {}   # 번호(0부터)별 따로 줄일 배율 — 넘침이 잦은 자리
+
+
+def _shrink(items, k=None):
+    k = FIG_K if k is None else k
+    def sc(m): return '%s="%gmm"' % (m.group(1), round(float(m.group(2)) * k, 1))
+    for i, it in enumerate(items):
+        kk = FIG_KX.get(i, k)
+        if not it.get("figure") or kk == 1: continue
+        g = re.sub(r'(width|height)="([\d.]+)mm"', lambda m: '%s="%gmm"' % (m.group(1), round(float(m.group(2)) * kk, 1)), it["figure"], count=2)
+        fk = min(1 / kk, 1.6) * 0.9   # 그림을 줄여도 글자는 인쇄 7.5pt 안팎으로 남긴다
+        it["figure"] = re.sub(r'font-size="([\d.]+)"', lambda m: 'font-size="%g"' % round(float(m.group(1)) * fk, 1), g)
+    return items
+
+
 def build(r, ver):
     items = [q1(r), q2(r), q3(r), q4(r), q5(r), q6(r), q7(r), q8(r), q9(r), q10(r), q11(r), q12(r), s1(r), s2(r), s3(r), s4(r)]
-    return spread_answers(r, items)
+    return spread_answers(r, _shrink(items))

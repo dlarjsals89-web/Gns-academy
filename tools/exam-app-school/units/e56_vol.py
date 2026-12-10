@@ -92,7 +92,7 @@ def fig_shade(kind, lab1, lab2=""):
 def fig_step(W_, H_, w_, h_, D_):
     """ㄴ자 모양 입체(계단 모양 기둥). 앞면: 가로 W_, 높이 H_ 인 직사각형의 오른쪽 위에서 가로 w_, 높이 h_ 를 잘라 낸 모양. D_ = 안쪽 길이."""
     k = 66.0 / max(W_, H_); dx, dy = D_ * k * 0.5, D_ * k * 0.32
-    x0 = 34; y0 = 12 + dy + H_ * k
+    x0 = 46; y0 = 12 + dy + H_ * k
     P = lambda x, y, s=0: (x0 + x * k + s * dx, y0 - y * k - s * dy)
     faces = [[P(W_, 0), P(W_, 0, 1), P(W_, H_ - h_, 1), P(W_, H_ - h_)],
              [P(W_ - w_, H_ - h_), P(W_, H_ - h_), P(W_, H_ - h_, 1), P(W_ - w_, H_ - h_, 1)],
@@ -403,6 +403,24 @@ def s4(r):   # 최상 · 서술: 수조에 막대를 세우기
                  fig=fig_tank("%d cm" % h, "막대"), lines=50)
 
 
+import re
+
+FIG_K = 0.7   # 그림 크기 배율 — A4 한 쪽(1~9번 / 10~16번)에 들어가도록 줄인다
+FIG_KX = {9: 0.6, 10: 0.6, 11: 0.6, 15: 0.9}   # 번호(0부터)별 따로 줄일 배율 — 넘침이 잦은 자리
+
+
+def _shrink(items, k=None):
+    k = FIG_K if k is None else k
+    def sc(m): return '%s="%gmm"' % (m.group(1), round(float(m.group(2)) * k, 1))
+    for i, it in enumerate(items):
+        kk = FIG_KX.get(i, k)
+        if not it.get("figure") or kk == 1: continue
+        g = re.sub(r'(width|height)="([\d.]+)mm"', lambda m: '%s="%gmm"' % (m.group(1), round(float(m.group(2)) * kk, 1)), it["figure"], count=2)
+        fk = min(1 / kk, 1.6) * 0.9   # 그림을 줄여도 글자는 인쇄 7.5pt 안팎으로 남긴다
+        it["figure"] = re.sub(r'font-size="([\d.]+)"', lambda m: 'font-size="%g"' % round(float(m.group(1)) * fk, 1), g)
+    return items
+
+
 def build(r, ver):
     items = [q1(r), q2(r), q3(r), q4(r), q5(r), q6(r), q7(r), q8(r), q9(r), q10(r), q11(r), q12(r), s1(r), s2(r), s3(r), s4(r)]
-    return spread_answers(r, items)
+    return spread_answers(r, _shrink(items))

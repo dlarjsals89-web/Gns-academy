@@ -76,6 +76,10 @@ def _base(type_, pt, lv, topic, prompt, why, fig=None, box=None, table=None, src
 
 
 def _numkey(s):
+    m = re.fullmatch(r"\s*(-?)\s*(\d+)?\[\[(\d+)/(\d+)\]\]\s*", s)   # 대분수 2[[1/3]] 은 2 + 1/3 (21/3 으로 읽지 않게)
+    if m:
+        v = F(int(m.group(2) or 0)) + F(int(m.group(3)), int(m.group(4)))
+        return -v if m.group(1) else v
     t = s.replace("[[", "").replace("]]", "")
     m = re.fullmatch(r"\s*(-?)\s*(\d+(?:\.\d+)?)(?:/(\d+))?\s*", t)
     if not m: return None
@@ -348,6 +352,6 @@ def build_unit(mod, versions=range(1, 21)):
         items = mod.build(r, v)
         k, s = assemble(mod.META, v, items)
         keys.append(k); sheets.append(s)
-        for i, it in enumerate(items): prompts.setdefault(i, set()).add(it["prompt"] + "|" + "|".join(sorted(it.get("choices", []))) + "|" + (str(it.get("answer")) if it["type"] != "mc" else ""))
+        for i, it in enumerate(items): prompts.setdefault(i, set()).add(it["prompt"] + "|" + "|".join((it.get("box") or {}).get("lines", [])) + "|" + json.dumps(it.get("table"), ensure_ascii=False) + "|" + "|".join(sorted(it.get("choices", []))) + "|" + (str(it.get("answer")) if it["type"] != "mc" else ""))
     weak = [i + 1 for i, s in prompts.items() if len(s) < min(8, len(list(versions)))]
     return keys, sheets, weak

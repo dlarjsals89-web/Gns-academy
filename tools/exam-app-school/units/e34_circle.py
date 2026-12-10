@@ -215,7 +215,7 @@ def q10(r):  # 중상 · 조건을 엮어 구하기
 def q11(r):  # 상 · 직사각형 안에 꼭 맞게 그린 원 (그림)
     rows, cols = r.choice([(2, 2), (2, 3), (3, 3), (2, 4), (3, 4)]); R = r.randint(2, 5)
     P = 2 * (2 * R * cols + 2 * R * rows); ans = 2 * (2 * R * (cols - 1) + 2 * R * (rows - 1))
-    assert P == 4 * R * (rows + cols) and ans == P - 16 * R
+    assert P == 4 * R * (rows + cols) and ans == P - 8 * R
     sh = [("r", 0, 0, 2 * cols, 2 * rows)] + [("c", 1 + 2 * i, 1 + 2 * j, 1) for i in range(cols) for j in range(rows)]
     who = "네 원의 중심" if (rows, cols) == (2, 2) else "네 모퉁이에 있는 원의 중심"
     return mc(r, 6, "상", "직사각형 안의 원", "그림과 같이 %s 안에 크기가 같은 원 %d개를 꼭 맞게 그렸습니다. %s의 네 변의 길이의 합이 %d cm일 때, %s 4개를 이어 만든 사각형의 네 변의 길이의 합은 몇 cm입니까?"
@@ -297,6 +297,24 @@ def s4(r):   # 최상 · 서술: 겹쳐 그린 원의 규칙과 가장 많이 �
                  fig=fig, lines=58)
 
 
+import re
+
+FIG_K = 0.7   # 그림 크기 배율 — A4 한 쪽(1~9번 / 10~16번)에 들어가도록 줄인다
+FIG_KX = {5: 0.4, 7: 0.65, 8: 0.7}   # 번호(0부터)별 따로 줄일 배율 — 넘침이 잦은 자리
+
+
+def _shrink(items, k=None):
+    k = FIG_K if k is None else k
+    def sc(m): return '%s="%gmm"' % (m.group(1), round(float(m.group(2)) * k, 1))
+    for i, it in enumerate(items):
+        kk = FIG_KX.get(i, k)
+        if not it.get("figure") or kk == 1: continue
+        g = re.sub(r'(width|height)="([\d.]+)mm"', lambda m: '%s="%gmm"' % (m.group(1), round(float(m.group(2)) * kk, 1)), it["figure"], count=2)
+        fk = min(1 / kk, 1.6) * 0.9   # 그림을 줄여도 글자는 인쇄 7.5pt 안팎으로 남긴다
+        it["figure"] = re.sub(r'font-size="([\d.]+)"', lambda m: 'font-size="%g"' % round(float(m.group(1)) * fk, 1), g)
+    return items
+
+
 def build(r, ver):
     items = [q1(r), q2(r), q3(r), q4(r), q5(r), q6(r), q7(r), q8(r), q9(r), q10(r), q11(r), q12(r), s1(r), s2(r), s3(r), s4(r)]
-    return spread_answers(r, items)
+    return spread_answers(r, _shrink(items))

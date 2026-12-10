@@ -23,6 +23,9 @@ def near(p, extra=()):
     for k in (1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, 8, 9):
         w = p + k * st
         if 0 < w < 1: out.append(w)
+    for k in (1, -1, 3, -3, 5, -5):      # 후보가 모자라면(분모가 작을 때) 반 칸씩 더 채운다
+        w = p + k * st / 2
+        if 0 < w < 1: out.append(w)
     return out
 
 

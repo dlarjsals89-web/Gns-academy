@@ -61,7 +61,7 @@ def q1(r):   # 하 · 제곱근의 뜻
         one = r.choice([s for s in S if s[2] == want_true]); rest = r.sample([s for s in S if s[2] != want_true], 4)
         if len({s[0] for s in [one] + rest}) == 5: break
     assert one[2] == want_true and all(s[2] != want_true for s in rest)
-    return mcfix(r, 4, "하", "제곱근의 뜻", "다음 중 옳은 것은?" if want_true else "다음 중 옳지 않은 것은?", one[1], [s[1] for s in rest],
+    return mcfix(r, 4, "하", "제곱근의 뜻", "다음 설명 중 옳은 것은?" if want_true else "다음 중 옳지 않은 것은?", one[1], [s[1] for s in rest],
                  "양수 a의 제곱근은 ±√{a} 두 개이고, '제곱근 a'는 양의 제곱근 √{a} 하나이다. 음수의 제곱근은 없다.")
 
 
