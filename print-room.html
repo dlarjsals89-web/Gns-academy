@@ -221,6 +221,12 @@ th{color:var(--t2);font-size:14px}
 #sheet .ap .work{font-size:7.4pt;color:#9bb;margin-top:1.4mm}
 #sheet .fig{margin:1.6mm 0;text-align:center}
 #sheet .fig svg{max-height:38mm}
+.signstrip{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;padding:9px 12px;
+  border-radius:12px;background:linear-gradient(150deg,#1F5C43,#1A4A36);color:#EAF3E4;font-size:12.5px;font-weight:800}
+.signstrip[hidden]{display:none}
+.signstrip b{font-size:13.5px;color:#FFF8E2}
+.signstrip .ss-cap{font-size:10.5px;letter-spacing:.1em;color:#A9C9B3;font-weight:900}
+.signstrip a{margin-left:auto;color:#0F2B22;background:#D8E9CF;border-radius:999px;padding:8px 12px;font-weight:900;text-decoration:none;min-height:36px;display:inline-flex;align-items:center}
 </style>
 </head>
 <body>
@@ -267,6 +273,7 @@ th{color:var(--t2);font-size:14px}
     <div><small id="aGrade"></small><h1 id="aHello"></h1></div>
     <div class="rec" id="aRec"></div>
    </div>
+   <div class="signstrip" id="signStripAtt" hidden></div>
    <div class="bigs">
     <button type="button" class="big in" id="bIn">
      <svg aria-hidden="true" width="84" height="84" viewBox="0 0 24 24" fill="none" stroke="#7ff0e6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg>
@@ -288,6 +295,7 @@ th{color:var(--t2);font-size:14px}
  <main class="scr" id="sPrint" hidden>
   <div class="wrap">
    <div class="card">
+    <div class="signstrip" id="signStripPrint" hidden></div>
     <div class="eyebrow">오늘 내 시험지</div>
     <h1 id="pTitle"></h1>
     <div class="stg" id="pStages"></div>
@@ -453,6 +461,9 @@ th{color:var(--t2);font-size:14px}
 })();
 </script>
 <script src="gns-qr.js"></script>
+<!-- 🏔 수학 등산로 미니 이정표 — 등산로와 같은 규칙 (2026-12-12) -->
+<script src="gns-curriculum.js"></script>
+<script src="gns-next.js"></script>
 <script>
 (function () {
   "use strict";
@@ -645,6 +656,24 @@ th{color:var(--t2);font-size:14px}
     const s = nextStage(st, u) || u.order[u.order.length - 1];
     return { unit: u.id, stage: s, ver: nextVer(st, u, s) };
   }
+  /* 🏔 미니 이정표 한 줄 — 방금 온 학생이 전 과정 어디쯤인지 (등산로와 같은 계산 · 읽기 전용)
+     출결 화면과 인쇄 화면 위에만 붙는다. 계산이 실패하면 아무것도 그리지 않는다(기존 화면 그대로). */
+  function paintSign(where) {
+    const a = $("signStripAtt"), b = $("signStripPrint");
+    const box = where === "att" ? a : b, other = where === "att" ? b : a;
+    if (other) other.hidden = true;
+    if (!box) return;
+    try {
+      const N = window.GNS_NEXT;
+      if (!N || !cur) { box.hidden = true; return; }
+      const p = N.position(cur);
+      if (!p) { box.hidden = true; return; }
+      box.innerHTML = '<span class="ss-cap">🏔 내 등산로</span><b>' + esc(p.line1) + '</b>' +
+        '<span>' + esc(p.line2) + '</span>' +
+        '<a href="trail.html?stu=' + encodeURIComponent(String(cur.id)) + '">등산로 열기 ›</a>';
+      box.hidden = false;
+    } catch (e) { box.hidden = true; }
+  }
 
   /* ---------- 출결 (Supabase gns_state 의 gns-attend 행) ---------- */
   function attLoad() { const d = readLS(ATT_KEY); ATT = (d && d.days) ? d : { days: {} }; }
@@ -741,6 +770,7 @@ th{color:var(--t2);font-size:14px}
     $("aHello").textContent = st.name + " 학생, 안녕하세요";
     $("aRec").innerHTML = "오늘 기록 · <b>" + esc(a && a.in ? "등원 " + hm(a.in) + (a.out ? " · 하원 " + hm(a.out) : "") : "아직 없음") + "</b>";
     show("att");
+    paintSign("att");
   }
   $("bIn").onclick = () => { if (!cur) return; const had = attOf(cur.id) && attOf(cur.id).in; mark(cur, "in"); msg(had ? "이미 등원 체크가 되어 있어요" : cur.name + " · 등원 체크 완료"); openPrint(); };
   $("bOut").onclick = () => { if (!cur) return; mark(cur, "out"); msg(cur.name + " · 하원 체크 완료. 조심히 가요!", 3200); goHome(); };
@@ -767,6 +797,7 @@ th{color:var(--t2);font-size:14px}
     const p = myPart(cur);
     sel = p || { unit: "", stage: "", ver: 0 };
     drawPrint(); show("print");
+    paintSign("print");
     freshCur(cur);
   }
   function drawPrint() {
