@@ -205,6 +205,7 @@ th{color:var(--t2);font-size:14px}
 #sheet .ar .n{flex:0 0 7.5mm;font-weight:700;color:#1a9ea0}
 #sheet .ar .e{flex:1;min-width:0;white-space:normal;line-height:1.25;letter-spacing:.01em}
 #sheet .ar .box{min-width:29mm;height:12mm;flex:0 0 auto}
+#sheet sup.xb{vertical-align:6pt;line-height:0}#sheet sup.xb .box{min-width:15mm;height:8.5mm;vertical-align:bottom;margin:0 .6mm}
 #sheet .apw{display:flex;flex-direction:column;height:calc(100% - 9mm)}
 #sheet .ap{display:flex;gap:3mm;border-bottom:.3mm solid #cfe3e3;padding:2mm 0;flex:1}
 #sheet .ap .main{flex:1;min-width:0}
@@ -1026,6 +1027,8 @@ th{color:var(--t2);font-size:14px}
     s = s.replace(/\[\[(.+?)\/(.+?)\]\]/g, '<span class="fr"><span>$1</span><span>$2</span></span>');
     s = s.replace(/(\d)̇/g, '<span class="rd">$1</span>');
     s = s.replace(/√\{(.+?)\}/g, '<span class="sq">√<span>$1</span></span>');
+    /* 지수 자리 빈칸 x^( ) — 윗첨자 안에 답 칸이 들어가게 괄호를 살려 둔다 (예전에는 빈칸이 사라졌다) */
+    s = s.replace(/\^\(\s+\)/g, '<sup class="xb">( )</sup>');
     s = s.replace(/\^\(([^)]+)\)/g, "<sup>$1</sup>");
     s = s.replace(/\^(-?[0-9a-z]+)/g, "<sup>$1</sup>");
     s = s.replace(/(^|[^\w>])-(?=[\d\[a-z(<√])/g, "$1−");

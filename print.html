@@ -103,6 +103,7 @@ input[type=password]{font:inherit;font-size:18px;padding:12px 14px;border:2px so
 #sheet .ar .n{flex:0 0 7.5mm;font-weight:700;color:#1a9ea0}
 #sheet .ar .e{flex:1;min-width:0;white-space:normal;line-height:1.25;letter-spacing:.01em}
 #sheet .ar .box{min-width:29mm;height:12mm;flex:0 0 auto}
+#sheet sup.xb{vertical-align:6pt;line-height:0}#sheet sup.xb .box{min-width:15mm;height:8.5mm;vertical-align:bottom;margin:0 .6mm}
 #sheet .apw{display:flex;flex-direction:column;height:calc(100% - 9mm)}
 #sheet .ap{display:flex;gap:3mm;border-bottom:.3mm solid #cfe3e3;padding:2mm 0;flex:1}
 #sheet .ap .main{flex:1;min-width:0}
@@ -324,6 +325,8 @@ input[type=password]{font:inherit;font-size:18px;padding:12px 14px;border:2px so
     s = s.replace(/\[\[(.+?)\/(.+?)\]\]/g, '<span class="fr"><span>$1</span><span>$2</span></span>');
     s = s.replace(/(\d)̇/g, '<span class="rd">$1</span>');
     s = s.replace(/√\{(.+?)\}/g, '<span class="sq">√<span>$1</span></span>');
+    /* 지수 자리 빈칸 x^( ) — 윗첨자 안에 답 칸이 들어가게 괄호를 살려 둔다 (예전에는 빈칸이 사라졌다) */
+    s = s.replace(/\^\(\s+\)/g, '<sup class="xb">( )</sup>');
     s = s.replace(/\^\(([^)]+)\)/g, "<sup>$1</sup>");
     s = s.replace(/\^(-?[0-9a-z]+)/g, "<sup>$1</sup>");
     s = s.replace(/(^|[^\w>])-(?=[\d\[a-z(<√])/g, "$1−");
@@ -350,7 +353,14 @@ input[type=password]{font:inherit;font-size:18px;padding:12px 14px;border:2px so
   function renderConcept(ex) {
     const p1 = ex.pages[0], p2 = ex.pages[1];
     const a = items(p1), b = items(p2);
-    const rows = a.map(it => '<div class="bl"><span class="n">' + it.no + '.</span><span class="q">' + rich(it.prompt).replace("( )", '<span class="box' + (it.wide ? " w" : "") + '" data-n="' + it.no + '"></span>') + "</span></div>").join("");
+    /* 빈칸 자리: "( )" · "(   )" 처럼 괄호 안 빈 곳 — 없으면 문장 끝에 답 칸을 붙인다 (프린트실과 같은 규칙) */
+    const blank = it => {
+      const h = rich(it.prompt), bx = '<span class="box' + (it.wide ? " w" : "") + '" data-n="' + it.no + '"></span>';
+      if (/\(\s+\)/.test(h)) return h.replace(/\(\s+\)/, bx);
+      if (/(?:\s|&nbsp;){3,}/.test(h)) return h.replace(/(?:\s|&nbsp;){3,}/, " " + bx + " ");
+      return h + " " + bx;
+    };
+    const rows = a.map(it => '<div class="bl"><span class="n">' + it.no + '.</span><span class="q">' + blank(it) + "</span></div>").join("");
     const b1 = '<div class="sec">A. 개념 빈칸<span>' + a.length + "문항 × 1점</span></div>" + rows;
     const es = b.map(it => '<div class="es"><div class="q"><b>B' + it.no + ".</b>" + rich(it.prompt) + "<em>(" + pts(it.points) + '점)</em></div><div class="lines" style="height:' + (it.h || 62) + 'mm"></div></div>').join("");
     const b2 = '<div class="sec">B. 서술형<span>개념을 자기 말로 설명하기 · 부분점수</span></div>' + es;
