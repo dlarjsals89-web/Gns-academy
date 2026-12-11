@@ -1900,6 +1900,20 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
          sub: '102단원의 정점 — 명예의 전당', coin: 0, finish: 0 }
   };
   var STAGE_UNITS = { 1: [], 2: [], 3: [], 4: [] };
+  /* 🪙 학년(과목)별 코인표 — 2026-12-11 원장님 기준
+     ‘엄청 열심히 하는 학생’(6년 시뮬레이션의 최상위 꾸준형 · 그 학년 단원을 한 해에 다 끝내는 속도)이
+     한 달에 4,000코인(= 밥 한 끼 1만 원 · 1코인 2.5원)을 모으도록, 학년마다 단원 수에 맞춰 나눴다.
+     (한 해 몫 36,500코인을 단계 통과 80% · 단원 완성 20%로 · 고등 과목은 반 해씩) */
+  var TIER_COIN = {
+    e4: { coin: 970, finish: 610 }, e5: { coin: 860, finish: 560 }, e6: { coin: 1390, finish: 910 },
+    m1: { coin: 910, finish: 610 }, m2: { coin: 910, finish: 560 }, m3: { coin: 1620, finish: 1040 },
+    ch1: { coin: 560, finish: 410 }, ch2: { coin: 730, finish: 520 }, alg: { coin: 810, finish: 610 },
+    cal: { coin: 970, finish: 730 }, prob: { coin: 1820, finish: 910 }, adv: { coin: 970, finish: 610 }
+  };
+  function coinInfoOf(u) {
+    var base = STAGE_INFO[stageOfUnit(u)], t = u && TIER_COIN[u.t];
+    return t ? { no: base.no, tag: base.tag, name: base.name, coin: t.coin, finish: t.finish } : base;
+  }
   function stageOfUnit(u) {
     for (var n = 1; n <= 3; n++) if (STAGE_INFO[n].tiers.indexOf(u.t) >= 0) return n;
     return 3;
@@ -2242,8 +2256,9 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     var n = 0;
     UNITS.forEach(function (u) {
       var p = progressOf(st, u), sg = stageOfUnit(u);
-      n += p.pass * STAGE_INFO[sg].coin;
-      if (p.full) n += STAGE_INFO[sg].finish;
+      var ci = coinInfoOf(u);
+      n += p.pass * ci.coin;
+      if (p.full) n += ci.finish;
     });
     return n;
   }
@@ -2275,7 +2290,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
        1코인 = 2.5원(문화상품권 5,000원 = 2,000코인) · 성실한 학생 한 달 ≈ 4,000코인 ≈ 밥 한 끼 10,000원
        배율은 누적 진도 전체에 소급되므로 1.2배를 넘지 않게 묶는다 (상한이 없으면 1년 뒤 1.8배까지 불어난다) */
   var COIN_MULT_MAX = 1.2;
-  var COIN_TABLE_VER = 2;         /* 코인표가 바뀌면 올린다 — 지난 진도를 새 표로 다시 쳐서 한꺼번에 주지 않게 */
+  var COIN_TABLE_VER = 3;         /* 3: 학년별 코인표 (2026-12-11) */         /* 코인표가 바뀌면 올린다 — 지난 진도를 새 표로 다시 쳐서 한꺼번에 주지 않게 */
   function coinMultOf(st) {
     var m = baseMultOf(st);
     m += synergySumOf(st);
@@ -2295,7 +2310,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
   /* 하루 수확량 표시용 — 시험 1회 통과분 기준 */
   function dayYieldOf(st) {
     if (!st) return 0;
-    var info = currentStage === 4 ? STAGE_INFO[3] : STAGE_INFO[currentStage];
+    var info = (st && TIER_COIN[st.grade]) || (currentStage === 4 ? STAGE_INFO[3] : STAGE_INFO[currentStage]);
     return Math.round(info.coin * coinMultOf(st));
   }
   function spendCoins(st, amount, memo) {
@@ -3031,7 +3046,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
   /* 미리보기·클라우드 동기화처럼 실제 코인 차이를 모를 때 쓰는 예상 보상 */
   function cutinUnitReward(st, u) {
     if (!st || !u) return 0;
-    var sg = stageOfUnit(u), info = STAGE_INFO[sg], cnt = stageIdsOf(u).length;
+    var sg = stageOfUnit(u), info = coinInfoOf(u), cnt = stageIdsOf(u).length;
     var p = progressOf(st, u);
     var v = Math.max(0, cnt - p.pass) * info.coin + (p.full ? 0 : info.finish);
     if (!v) v = info.coin * cnt + info.finish;
@@ -4396,7 +4411,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     } else if (rec) {
       html += '<div class="today-card"><div class="tc-cap">TODAY TARGET · 오늘의 추천 목표</div>' +
         '<div class="tc-name">「' + esc(rec.u.n) + '」</div>' +
-        '<div class="tc-sub">' + esc(GRADE_LABEL[rec.u.t]) + ' · ' + rec.p.pass + '/' + rec.p.total + ' 단계 · 보상 🪙 +' + fmt(STAGE_INFO[currentStage].coin) + '</div>' +
+        '<div class="tc-sub">' + esc(GRADE_LABEL[rec.u.t]) + ' · ' + rec.p.pass + '/' + rec.p.total + ' 단계 · 보상 🪙 +' + fmt(coinInfoOf(rec.u).coin) + '</div>' +
         '<button type="button" data-act="rec">단원 열기 →</button></div>';
     } else if (STAGE_UNITS[currentStage].filter(function (u) { return progressOf(st, u).full; }).length < STAGE_UNITS[currentStage].length) {
       html += '<div class="today-card"><div class="tc-cap">LOCKED · 선수 단원</div>' +
@@ -4467,7 +4482,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
         '<span style="font-family:var(--mono);font-size:9px;color:#FFD88A;border:1px solid rgba(255,200,104,.4);border-radius:5px;padding:2px 6px">🎯 도전 가능</span></div>' +
         '<div class="nt-sub"><span>' + esc(GRADE_LABEL[rec.u.t]) + ' · ' + LINE_NAME[lineKeyOf(rec.u.id)] + '</span>' +
         '<span class="nt-bar"><i style="width:' + Math.round(rec.p.pass / Math.max(1, rec.p.total) * 100) + '%"></i></span>' +
-        '<span>' + rec.p.pass + '/' + rec.p.total + ' 단계</span><span>보상 🪙 +' + fmt(info.coin) + '</span></div>' +
+        '<span>' + rec.p.pass + '/' + rec.p.total + ' 단계</span><span>보상 🪙 +' + fmt(coinInfoOf(rec.u).coin) + '</span></div>' +
         (last ? '<div class="nt-last">최근 기록 · ' + esc(last) + '</div>' : '');
     } else if (done < units.length) {
       el.innerHTML = '<div class="nt-main"><span class="hl">' + info.tag + ' 준비 중</span> — 선수 단원을 먼저 통과하면 열립니다</div>' +
@@ -4513,7 +4528,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     var miss = prereqMissingOf(u, st);
     var lk = lineKeyOf(u.id), col = LINE_COLOR[lk];
     var isTarget = MAP.targetId === u.id;
-    var info = STAGE_INFO[stageOfUnit(u)];
+    var info = coinInfoOf(u);
     head.innerHTML = '<div class="u-ic" style="--uc:' + col + '">' + (GRADE_ICON[u.t] || '📘') + '</div>' +
       '<div><h2 id="uTitle">' + esc(u.n) + '</h2><div class="u-sub">' +
         '<span class="tag">' + esc(GRADE_LABEL[u.t] || '') + '</span><span>' + LINE_NAME[lk] + '</span>' +
@@ -5335,7 +5350,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
   /* 방금 통과한 단계의 획득 코인 — 지갑(balanceOf)이 쓰는 계산 그대로 */
   function cutinStepGain(st, u, stepId) {
     if (!st || !u) return 0;
-    var sg = stageOfUnit(u), info = STAGE_INFO[sg];
+    var sg = stageOfUnit(u), info = coinInfoOf(u);
     var p = progressOf(st, u);
     if (!p.cq || !p.cq[stepId]) return 0;
     var base = info.coin + (p.full ? info.finish : 0);
@@ -5371,7 +5386,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     var before = preSnapshotFor(st, u.id, stepId);
     var gain = cutinStepGain(st, u, stepId);
     if (!gain) gain = Math.max(0, Math.round(+p.coins || 0));
-    if (!gain) gain = Math.round(STAGE_INFO[sg].coin * coinMultOf(st));
+    if (!gain) gain = Math.round(coinInfoOf(u).coin * coinMultOf(st));
     if (!focusUnit(u.id, false)) { buildMap(); focusUnit(u.id, false); }
     revealMapPanel();
     var pg = progressOf(st, u);

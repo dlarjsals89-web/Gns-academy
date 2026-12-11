@@ -8532,10 +8532,15 @@ create policy gns_state_rw on public.gns_state
      실제 획득 코인은 world.html이 자기 지갑 기준으로 다시 계산해 보여준다. */
   const CELEB_STAGE_OF = { e4: 1, e5: 1, e6: 1, m1: 2, m2: 2, m3: 2, ch1: 3, ch2: 3, alg: 3, cal: 3, prob: 3, adv: 3 };
   const CELEB_COIN = { 1: 500, 2: 500, 3: 520 }, CELEB_FINISH = { 1: 600, 2: 650, 3: 700 };
+  /* 🪙 학년(과목)별 코인표 — world.html TIER_COIN 과 같은 값 (2026-12-11)
+     엄청 열심히 하는 학생(그 학년 단원을 한 해에 다 끝내는 속도)이 한 달 4,000코인 = 밥 한 끼 1만 원 */
+  const TIER_COIN = {
+    e4: [970, 610], e5: [860, 560], e6: [1390, 910], m1: [910, 610], m2: [910, 560], m3: [1620, 1040],
+    ch1: [560, 410], ch2: [730, 520], alg: [810, 610], cal: [970, 730], prob: [1820, 910], adv: [970, 610]
+  };
   function celebrateCoins(unitId, full) {
-    const u = UNIT[unitId] || {};
-    const sg = CELEB_STAGE_OF[u.tier] || 3;
-    return (CELEB_COIN[sg] || 0) + (full ? (CELEB_FINISH[sg] || 0) : 0);
+    const c = stageCoinOf(unitId);
+    return c.step + (full ? c.finish : 0);
   }
   /* ✦ 같은 자리 위에 띄우는 축하 컷인 — world.html 로 강제로 넘기지 않는다 */
   let cutinUrl = "";
@@ -9172,7 +9177,8 @@ create policy gns_state_rw on public.gns_state
   function stageCoinOf(unitId) {
     const u = UNIT[unitId] || {};
     const sg = CELEB_STAGE_OF[u.tier] || 3;
-    return { step: CELEB_COIN[sg] || 0, finish: CELEB_FINISH[sg] || 0, stage: sg };
+    const t = TIER_COIN[u.tier];
+    return { step: t ? t[0] : (CELEB_COIN[sg] || 0), finish: t ? t[1] : (CELEB_FINISH[sg] || 0), stage: sg };
   }
   function paintNavCoin() {
     const el = $("#navCoin");
