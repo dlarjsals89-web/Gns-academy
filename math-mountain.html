@@ -185,14 +185,25 @@ body.tone-h .say,body.tone-h .cpet,body.tone-h .guest img{animation:none}
 .badges div.on{color:#FFE9B8}
 .badges svg{width:44px;height:44px;border-radius:50%;background:#0E1840;border:1.5px solid #34467E;padding:4px;box-sizing:border-box}
 .badges div.on svg{background:radial-gradient(circle,#2A3A78,#16224A);border-color:#FFD98A;box-shadow:0 0 10px rgba(255,214,128,.45)}
-@media (prefers-reduced-motion:reduce){.lm *{animation:none!important}}
+.lm.part svg{filter:drop-shadow(0 0 4px rgba(255,214,128,.35))}
+.lm.part small{color:#E8D9B0}
+#season{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1}
+#season i{position:absolute;top:-12px;display:block;border-radius:50%;will-change:transform}
+#season i.snow{width:4px;height:4px;background:rgba(255,255,255,.85);animation:fall linear infinite}
+#season i.petal{width:7px;height:5px;border-radius:70% 0 70% 0;background:#F9A8D4;animation:fall2 linear infinite}
+#season i.leaf{width:8px;height:6px;border-radius:0 80% 0 80%;background:#F59E0B;animation:fall2 linear infinite}
+#season i.fly{top:auto;width:4px;height:4px;background:#FFF3A0;box-shadow:0 0 8px 3px rgba(255,236,120,.65);animation:fly ease-in-out infinite alternate}
+@keyframes fall{from{transform:translate(0,0)}to{transform:translate(40px,110vh)}}
+@keyframes fall2{0%{transform:translate(0,0) rotate(0)}50%{transform:translate(-26px,55vh) rotate(200deg)}100%{transform:translate(30px,110vh) rotate(400deg)}}
+@keyframes fly{0%{transform:translate(0,0);opacity:.2}50%{opacity:1}100%{transform:translate(30px,-26px);opacity:.3}}
+@media (prefers-reduced-motion:reduce){.lm *{animation:none!important}#season{display:none}}
 @media (prefers-reduced-motion:reduce){.tw,#halo,#rays,.fire i,.fire b,#camp .pet,.hb .blink,.cl{animation:none}#stage,.sheet,#band{transition:none;animation:none}}
 </style>
 </head>
 <body>
 <div id="stage">
   <canvas id="bg" aria-hidden="true"></canvas>
-  <div id="clouds" aria-hidden="true"></div>
+  <div id="clouds" aria-hidden="true"></div><div id="season" aria-hidden="true"></div>
   <canvas id="mt" role="img" aria-label="수학의 산: 기슭 초4에서 꼭대기 수능 신전까지, 집 102채"></canvas>
   <div id="over"></div>
   <canvas id="fx" aria-hidden="true"></canvas>
@@ -255,9 +266,15 @@ body.tone-h .say,body.tone-h .cpet,body.tone-h .guest img{animation:none}
   function gradeFrac(lvl, i) { var us = TU[MAIN[i].id] || [], a = 0, b = 0; us.forEach(function (u) { a += Math.min(lvl[u.id] || 0, u.stages.length); b += u.stages.length; }); return b ? a / b : 0; }
   function gradeCount(lvl) { return gradeDone(lvl).filter(Boolean).length; }
   /* 명소 그림 (배지와 같은 그림). on = 색과 움직임, 아니면 밤의 실루엣 */
+  function lmBuild(i, frac, size) {   /* 0 < frac < 1: 실루엣 위로 색이 아래에서부터 차오른다 — 단원 하나마다 조금씩 */
+    var off = lmSVG(i, false, size), col = lmSVG(i, 'still', size), cut = (40 * (1 - frac)).toFixed(1), id = 'lmc' + i + '_' + Math.round(frac * 1000);
+    col = col.replace('viewBox="0 0 40 40" aria-hidden="true">', 'viewBox="0 0 40 40" aria-hidden="true" style="position:absolute;left:0;top:0"><clipPath id="' + id + '"><rect x="-6" y="' + cut + '" width="52" height="52"/></clipPath><g clip-path="url(#' + id + ')">').replace(/<\/svg>$/, '</g></svg>');
+    return '<span style="position:relative;display:block;width:' + size + 'px;height:' + size + 'px">' + off + col + '</span>';
+  }
   function lmSVG(i, on, size) {
     var S = on ? null : '#0E1A44', ST = on ? '' : ' stroke="rgba(160,180,240,.45)" stroke-width="1"';
-    var f = function (c) { return S || c; }, a = function (cls) { return on ? ' class="' + cls + '"' : ''; };
+    var still = on === 'still';
+    var f = function (c) { return S || c; }, a = function (cls) { return on && !still ? ' class="' + cls + '"' : ''; };
     var b = '';
     switch (i) {
       case 0: b = '<polygon points="15,38 25,38 22.5,16 17.5,16" fill="' + f('#E9D7B0') + '"' + ST + '/><polygon points="16.5,17 23.5,17 20,11" fill="' + f('#C0583A') + '"' + ST + '/><rect x="18" y="31" width="4" height="7" fill="' + f('#6B4A2A') + '"/>' +
@@ -322,10 +339,11 @@ body.tone-h .say,body.tone-h .cpet,body.tone-h .guest img{animation:none}
     return { lvl: lvl, vis: vis };
   }
   function examInfo(s) {                               /* wk = 최근 7일에 '처음' 켠 창 — 이미 켠 창을 다시 통과해도 늘지 않는다 */
-    var best = {}, fail = {}, wk = 0, pass = 0, now = Date.now(), seq = [], seen = {}, wkB = {}, bestWk = 0;
+    var best = {}, fail = {}, mark = {}, wk = 0, pass = 0, now = Date.now(), seq = [], seen = {}, wkB = {}, bestWk = 0;
     ((s && s.exams) || []).slice().sort(function (a, b) { return (a.at || 0) - (b.at || 0); }).forEach(function (e) {
       var k = e.unit + '|' + e.stage;
       if (best[k] == null || e.score > best[k]) best[k] = e.score;
+      if (e.passMark) mark[k] = e.passMark;
       if (e.pass) {
         pass++;
         if (!seen[k] && U[e.unit]) {
@@ -336,7 +354,7 @@ body.tone-h .say,body.tone-h .cpet,body.tone-h .guest img{animation:none}
       } else if (!seen[k]) fail[k] = 1;
     });
     Object.keys(wkB).forEach(function (b) { if (wkB[b] > bestWk) bestWk = wkB[b]; });
-    return { best: best, fail: fail, wk: wk, pass: pass, seq: seq, bestWk: bestWk };
+    return { best: best, fail: fail, mark: mark, wk: wk, pass: pass, seq: seq, bestWk: bestWk };
   }
   /* 창을 처음 켠 날 — 명부의 first(날 번호, 0 = 모름)가 있으면 그것을, 없으면 남아 있는 시험 기록을 쓴다 */
   function dayNo(at) { return Math.floor(((+at || Date.now()) + 324e5) / 864e5); }
@@ -475,7 +493,7 @@ body.tone-h .say,body.tone-h .cpet,body.tone-h .guest img{animation:none}
     var gd = gradeDone(lvl), n = gd.filter(Boolean).length, nx = gd.indexOf(false);
     return Math.min(0.92, (n + (nx >= 0 ? 0.3 * gradeFrac(lvl, nx) : 0)) / MAIN.length * 0.92);
   }
-  function drawSky(dawn, gd) {
+  function drawSky(dawn, gd, lvl) {
     var x = fit(bg), W = L.W, H = L.H, r = rng(7);
     var g = x.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, mix('#04071A', '#243A78', dawn)); g.addColorStop(0.5, mix('#101A44', '#5B5FA6', dawn)); g.addColorStop(1, mix('#2C2A63', '#F2A77A', dawn));
@@ -492,9 +510,18 @@ body.tone-h .say,body.tone-h .cpet,body.tone-h .guest img{animation:none}
     x.globalAlpha = 1;
     /* 별자리 — 끝낸 학년마다 하나 */
     (gd || []).forEach(function (on, i) {
-      if (!on) return;
+      var fr = lvl ? gradeFrac(lvl, i) : (on ? 1 : 0);
+      if (!on && fr <= 0) return;
       var C = CONST[i], cs = constSpots(), z = cs.z, ax = cs.at[i][0], ay = cs.at[i][1];
       var P2 = C[0].map(function (p) { return [ax + p[0] * z, ay + p[1] * z]; });
+      if (!on) {   /* 짓는 중 — 켠 만큼 별만 하나씩 */
+        var nOn = Math.max(1, Math.floor(fr * C[0].length));
+        x.shadowColor = '#FFE6A8'; x.shadowBlur = 5; x.fillStyle = 'rgba(255,246,218,.85)';
+        P2.slice(0, nOn).forEach(function (p) { x.beginPath(); x.arc(p[0], p[1], 1.3, 0, 6.3); x.fill(); });
+        x.shadowBlur = 0; x.fillStyle = 'rgba(200,214,255,.25)';
+        P2.slice(nOn).forEach(function (p) { x.beginPath(); x.arc(p[0], p[1], 0.9, 0, 6.3); x.fill(); });
+        return;
+      }
       x.strokeStyle = 'rgba(255,236,190,' + (0.42 + dawn * 0.2) + ')'; x.lineWidth = 0.9; x.beginPath();
       C[1].forEach(function (e) { x.moveTo(P2[e[0]][0], P2[e[0]][1]); x.lineTo(P2[e[1]][0], P2[e[1]][1]); }); x.stroke();
       x.shadowColor = '#FFE6A8'; x.shadowBlur = 7; x.fillStyle = '#FFF6DA';
@@ -502,6 +529,9 @@ body.tone-h .say,body.tone-h .cpet,body.tone-h .guest img{animation:none}
       x.shadowBlur = 0; x.fillStyle = 'rgba(255,233,184,.7)'; x.font = '700 9px sans-serif'; x.textAlign = 'center'; x.fillText(MAIN[i].short.replace('공통수학', '공통').replace('확률과통계', '확통'), ax, ay + z + 11);
     });
     x.textAlign = 'start';
+    /* 지금 시각의 하늘빛 — 하교 뒤 노을, 저녁 보랏빛, 아침 분홍 (진도의 밝기와는 따로) */
+    var hr = new Date().getHours() + new Date().getMinutes() / 60, tw = hr >= 15 && hr < 18.5 ? ['255,170,90', Math.min(1, (hr - 15) / 1.5) * 0.32] : hr >= 18.5 && hr < 21 ? ['170,110,220', 0.26 * (1 - (hr - 18.5) / 2.5)] : hr >= 5.5 && hr < 8.5 ? ['255,150,170', 0.24] : null;
+    if (tw) { var tg = x.createLinearGradient(0, L.SY, 0, H); tg.addColorStop(0, 'rgba(' + tw[0] + ',0)'); tg.addColorStop(1, 'rgba(' + tw[0] + ',' + tw[1] + ')'); x.fillStyle = tg; x.fillRect(0, L.SY, W, H - L.SY); }
     /* 달 */
     var mx = W - Math.min(74, W * 0.19), my = Math.max(64, L.SY * 0.52), mr = Math.max(12, Math.min(20, W * 0.04));
     var mg = x.createRadialGradient(mx, my, mr * 0.6, mx, my, mr * 4.2);
@@ -548,15 +578,44 @@ body.tone-h .say,body.tone-h .cpet,body.tone-h .guest img{animation:none}
     x.fillStyle = body; x.fillRect(p.x - w / 2, p.y - h / 2, w, h);
     x.fillStyle = roof; x.beginPath(); x.moveTo(p.x - w * 0.62, p.y - h / 2); x.lineTo(p.x, p.y - h / 2 - rh); x.lineTo(p.x + w * 0.62, p.y - h / 2); x.closePath(); x.fill();
     x.fillStyle = 'rgba(255,255,255,.22)'; x.beginPath(); x.moveTo(p.x, p.y - h / 2 - rh); x.lineTo(p.x + w * 0.62, p.y - h / 2); x.lineTo(p.x + w * 0.3, p.y - h / 2); x.closePath(); x.fill();
-    var ww = w * 0.2, gap = (w - n * ww) / (n + 1);
-    for (var i = 0; i < n; i++) {
+    /* 아래 창 = 앞 단계들, 지붕창 = 마지막 단계(③ 응용·심화). 떨어진 창은 꺼지지도 켜지지도 않은 불씨로 */
+    var nb = n - 1, ww = w * 0.22, gap = (w - nb * ww) / (nb + 1), dark = (full || lv || vis) ? 'rgba(40,52,96,.55)' : '#26376B';
+    var ember = function (k) { return me && EX && EX.fail && EX.fail[u.id + '|' + u.stages[k]] && k >= lv; };
+    for (var i = 0; i < nb; i++) {
       var wx = p.x - w / 2 + gap + i * (ww + gap);
       if (i < lv) { x.shadowColor = '#FFB627'; x.shadowBlur = 4; x.fillStyle = '#FFB627'; }
-      else { x.shadowBlur = 0; x.fillStyle = (full || lv || vis) ? 'rgba(40,52,96,.55)' : '#26376B'; }
+      else if (ember(i)) { x.shadowColor = '#FF8A3D'; x.shadowBlur = 3; x.fillStyle = 'rgba(255,138,61,.55)'; }
+      else { x.shadowBlur = 0; x.fillStyle = dark; }
       x.fillRect(wx, p.y + h / 2 - s * 0.46, ww, s * 0.32);
     }
+    var rx0 = p.x, ry0 = p.y - h / 2 - rh * 0.38, rr = rh * 0.27;
+    if (lv >= n) { x.shadowColor = '#FFD166'; x.shadowBlur = 7; x.fillStyle = '#FFE08A'; }
+    else if (ember(n - 1)) { x.shadowColor = '#FF8A3D'; x.shadowBlur = 4; x.fillStyle = 'rgba(255,138,61,.6)'; }
+    else { x.shadowBlur = 0; x.fillStyle = dark; }
+    x.beginPath(); x.arc(rx0, ry0, rr, 0, 6.3); x.fill();
     x.shadowBlur = 0;
     for (var f2 = 1; f2 <= (fl || 0); f2++) { x.fillStyle = 'rgba(120,96,40,.35)'; x.fillRect(p.x - w / 2, p.y + h / 2 - s * 0.64 - (f2 - 1) * s * 0.3 - 0.5, w, 1); x.fillStyle = '#FFD98A'; x.fillRect(p.x - ww * 0.5, p.y + h / 2 - s * 0.64 - f2 * s * 0.3 + s * 0.07, ww, s * 0.17); }
+  }
+  function motif(x, i, px, py, r) {   /* 학년 풍경의 작은 조각 하나 */
+    switch (i) {
+      case 0: x.fillStyle = ['#FFF6DA', '#FFD166', '#F9A8D4', '#FDE68A'][Math.floor(r() * 4)]; x.beginPath(); x.arc(px, py, 1.1 + r() * 0.9, 0, 6.3); x.fill(); break;
+      case 1: x.fillStyle = '#7A5230'; x.fillRect(px - 0.6, py - 1, 1.2, 3.5); x.fillStyle = '#3E9B5F'; x.beginPath(); x.arc(px, py - 3, 3, 0, 6.3); x.fill(); x.fillStyle = r() < 0.5 ? '#EF4444' : '#FB923C'; x.beginPath(); x.arc(px - 1.1, py - 3.3, 0.9, 0, 6.3); x.arc(px + 1.2, py - 2.2, 0.9, 0, 6.3); x.fill(); break;
+      case 2: x.fillStyle = r() < 0.5 ? '#1F6A48' : '#2E8B57'; x.beginPath(); x.arc(px, py - 2, 2.4 + r() * 2, 0, 6.3); x.fill(); break;
+      case 3: x.fillStyle = r() < 0.5 ? '#8E95A8' : '#A9AFBF'; x.beginPath(); x.ellipse(px, py, 2.4 + r() * 2.2, 1.6 + r() * 1.2, 0, 0, 6.3); x.fill(); break;
+      case 4: x.fillStyle = 'rgba(160,230,255,.9)'; x.fillRect(px - 0.8, py - 4, 1.6, 6); x.fillStyle = 'rgba(255,255,255,.75)'; x.beginPath(); x.ellipse(px, py + 2.4, 3, 1, 0, 0, 6.3); x.fill(); break;
+      case 5: x.fillStyle = '#5BA7DE'; x.beginPath(); x.ellipse(px, py, 3.6, 1.4, 0, 0, 6.3); x.fill(); x.strokeStyle = 'rgba(255,255,255,.6)'; x.lineWidth = 0.6; x.beginPath(); x.moveTo(px - 2, py - 0.3); x.lineTo(px + 1, py - 0.3); x.stroke(); break;
+      case 6: x.fillStyle = ['#C4B5FD', '#F0ABFC', '#FFFFFF', '#A5B4FC'][Math.floor(r() * 4)]; x.beginPath(); x.arc(px, py, 1 + r() * 0.8, 0, 6.3); x.fill(); break;
+      case 7: x.fillStyle = 'rgba(255,255,255,.85)'; x.beginPath(); x.ellipse(px, py, 2.5 + r() * 3, 1 + r(), 0, 0, 6.3); x.fill(); break;
+      case 8: x.fillStyle = 'rgba(255,255,255,.7)'; x.beginPath(); x.arc(px, py, 3, 0, 6.3); x.arc(px + 3, py + 0.6, 2.2, 0, 6.3); x.arc(px - 3, py + 0.6, 2.2, 0, 6.3); x.fill(); break;
+      case 9: x.fillStyle = 'rgba(120,255,200,.75)'; x.beginPath(); x.arc(px, py, 1.3, 0, 6.3); x.fill(); break;
+      default: x.fillStyle = r() < 0.5 ? '#FFE08A' : '#FFF6DA'; x.beginPath(); x.arc(px, py, 0.9 + r() * 0.8, 0, 6.3); x.fill();
+    }
+  }
+  function patchScape(x, i, u, p) {  /* 완공한 집 둘레에 그 학년의 땅이 번진다 */
+    var R = L.s * 2.1, r = rng(900 + u.index * 31 + i), tint = ['170,230,120', '140,210,110', '40,140,80', '170,170,190', '130,190,230', '110,170,220', '200,170,240', '235,242,255', '255,255,255', '120,255,200', '255,214,128'][i];
+    var g = x.createRadialGradient(p.x, p.y, 2, p.x, p.y, R); g.addColorStop(0, 'rgba(' + tint + ',.42)'); g.addColorStop(1, 'rgba(' + tint + ',0)');
+    x.fillStyle = g; x.beginPath(); x.arc(p.x, p.y, R, 0, 6.3); x.fill();
+    for (var k = 0; k < 7; k++) { var a = r() * 6.28, d = R * (0.45 + r() * 0.5); motif(x, i, p.x + Math.cos(a) * d, p.y + Math.sin(a) * d * 0.7, r); }
   }
   function landscape(x, i) {
     var y1 = L.edgeY(i), y0 = L.edgeY(i + 1), h = y1 - y0, cx = L.cx, r = rng(500 + i * 17), k, px, py, n;
@@ -642,7 +701,9 @@ body.tone-h .say,body.tone-h .cpet,body.tone-h .guest img{animation:none}
       x.shadowBlur = 0; x.strokeStyle = '#FFF6DA'; x.lineWidth = 1; x.stroke(); x.restore();
     }
     /* 학년마다의 풍경 — 그 학년을 다 켜면 띠 전체가 그 땅으로 바뀐다 */
-    gradeDone(lvl).forEach(function (on, i) { if (on) landscape(x, i); });
+    var gdL = gradeDone(lvl);
+    gdL.forEach(function (on, i) { if (on) landscape(x, i); });
+    units.forEach(function (u) { var gi = MAIN.findIndex(function (t) { return t.id === u.tier; }); if (gi >= 0 && !gdL[gi] && (lvl[u.id] || 0) >= u.stages.length) patchScape(x, gi, u, L.pos[u.id]); });
     /* 발아래 — 보는 자리가 올라가면 지나온 학년은 아래로 좁아지고 옅은 안개가 낀다 */
     if (L.view) { var vy = L.edgeY(L.view), hz = x.createLinearGradient(0, vy, 0, BY + 26); hz.addColorStop(0, 'rgba(190,205,255,0)'); hz.addColorStop(1, 'rgba(190,205,255,.13)'); x.fillStyle = hz; x.fillRect(0, vy, W, BY + 26 - vy); }
     /* 눈 */
@@ -724,6 +785,13 @@ body.tone-h .say,body.tone-h .cpet,body.tone-h .guest img{animation:none}
   function buildOverlay(lvlNow) {
     var lvlB = lvlNow || V;
     over.innerHTML = ''; cloudsEl.innerHTML = '';
+    var sea = $('season'), mo = new Date().getMonth() + 1, kind = mo === 12 || mo <= 2 ? 'snow' : mo <= 5 ? 'petal' : mo <= 8 ? 'fly' : 'leaf', sr = rng(77 + mo);
+    sea.innerHTML = ''; sea.dataset.kind = kind;
+    for (var si = 0; si < (kind === 'fly' ? 14 : 22); si++) {
+      var dur = 9 + sr() * 9, st = kind === 'fly' ? 'left:' + (L.cx + (sr() * 2 - 1) * L.half * 0.9) + 'px;top:' + (L.BY - sr() * (L.BY - L.SY) * 0.5) + 'px;animation-duration:' + (2.5 + sr() * 3) + 's;animation-delay:' + (-sr() * 4) + 's'
+        : 'left:' + (sr() * L.W) + 'px;animation-duration:' + dur + 's;animation-delay:' + (-sr() * dur) + 's;opacity:' + (0.5 + sr() * 0.5);
+      sea.appendChild(el('i', kind, st));
+    }
     [[-0.12, 0.26, 0.62, 0.11], [0.56, 0.44, 0.7, 0.13], [0.1, 0.63, 0.55, 0.1]].forEach(function (c, k) {
       cloudsEl.appendChild(el('i', 'cl', 'left:' + c[0] * L.W + 'px;top:' + (L.SY + (L.BY - L.SY) * c[1]) + 'px;width:' + Math.max(240, c[2] * L.W) + 'px;height:' + Math.max(60, c[3] * L.H) + 'px;animation-delay:' + (-k * 23) + 's'));
     });
@@ -736,9 +804,9 @@ body.tone-h .say,body.tone-h .cpet,body.tone-h .guest img{animation:none}
     /* 학년마다의 명소 — 밤에는 실루엣, 그 학년을 다 켜면 색을 얻고 움직인다 */
     var gdB = gradeDone(lvlB);
     MAIN.forEach(function (t, k) {
-      var q = lmPos(k), b = el('button', 'lm ' + (gdB[k] ? 'on' : 'off'), 'left:' + q.x + 'px;top:' + q.y + 'px'), z = q.z; b.type = 'button'; b.dataset.lm = k;
+      var q = lmPos(k), fr = gradeFrac(lvlB, k), b = el('button', 'lm ' + (gdB[k] ? 'on' : fr > 0 ? 'part' : 'off'), 'left:' + q.x + 'px;top:' + q.y + 'px'), z = q.z; b.type = 'button'; b.dataset.lm = k;
       b.setAttribute('aria-label', t.label + ' 명소 ' + LM[k].n);
-      b.innerHTML = lmSVG(k, gdB[k], z) + '<small>' + t.short.replace('공통수학', '공통').replace('확률과통계', '확통') + '</small>';
+      b.innerHTML = (gdB[k] || fr <= 0 ? lmSVG(k, gdB[k], z) : lmBuild(k, Math.max(0.12, fr), z)) + '<small>' + t.short.replace('공통수학', '공통').replace('확률과통계', '확통') + '</small>';
       over.appendChild(b);
     });
     if (false) MAIN.forEach(function (t, k) { if (k % 2 === 0 || L.bandH > 34) over.appendChild(el('div', 'tick', 'top:' + L.by(k) + 'px;' + (L.W > L.half * 2 + 150 ? 'left:' + (L.cx + L.half + 18) + 'px' : 'right:5px'), t.short.replace('공통수학', '공통').replace('확률과통계', '확통'))); });
@@ -785,7 +853,7 @@ body.tone-h .say,body.tone-h .cpet,body.tone-h .guest img{animation:none}
       /* 내가 꽂은 깃발 (중학생부터) */
       var fg = flagOf(); if (fg.unit && L.pos[fg.unit]) over.appendChild(el('i', 'flag', 'left:' + (L.pos[fg.unit].x + s * 0.5) + 'px;top:' + (L.pos[fg.unit].y - s * 0.3) + 'px'));
       /* 이번 주 손님 — 내 위인 하나가 이미 켠 집에 들른다. 주가 바뀌면 다른 집으로 가고, 잃는 것은 없다 */
-      L.guest = guestOf();
+      L.guest = null;   /* 6차 회의: 번호로 도는 '이번 주 손님'은 뺀다 */
       if (L.guest && !pend.length) { var gp = L.pos[L.guest.unit], gb = el('button', 'guest', 'left:' + (gp.x - s * 0.9) + 'px;top:' + (gp.y - s * 0.5) + 'px'), gi = new Image(), gz = Math.max(16, s * 1.35); gb.type = 'button'; gb.dataset.u = L.guest.unit; gb.setAttribute('aria-label', '이번 주 손님 ' + L.guest.name); gi.alt = ''; gi.src = L.guest.src; gi.style.cssText = 'width:' + gz + 'px;height:' + gz + 'px;margin:' + (-gz / 2) + 'px 0 0 ' + (-gz / 2) + 'px'; gi.onerror = function () { gb.remove(); }; gb.appendChild(gi); over.appendChild(gb); }
       /* 다음 집이 나를 부른다 */
       L.call = pend.length ? null : callOf(P.lvl);
@@ -843,7 +911,7 @@ body.tone-h .say,body.tone-h .cpet,body.tone-h .guest img{animation:none}
       var lv = lvl[u.id] || 0, rk = fgu === u.id ? -1 : EX.fail[u.id + '|' + u.stages[lv]] ? 0 : (lv && u.stages.length - lv === 1) ? 1 : lv ? 2 : u.pre.every(function (v) { return full(U[v]); }) ? 3 : 9;
       if (rk < rank) { rank = rk; c = u; }
     });
-    return c && { u: c, rank: rank, msg: rank < 0 ? '내가 고른 집' : (tone() === 'h' ? ['재도전', '남은 창 1', '이어서', '다음 단원'] : ['다시 해 보자!', '창 하나 남았어!', '여기 마저 켜자', '다음은 여기야'])[rank] };
+    return c && { u: c, rank: rank, msg: rank < 0 ? '내가 고른 집' : (tone() === 'h' ? ['다지고 다시', '남은 창 1', '이어서', '다음 단원'] : ['거의 다 왔어', '창 하나 남았어!', '여기 마저 켜자', '다음은 여기야'])[rank] };
   }
   function nextLand(lvl) {                              /* 색이 돌아오기까지 가장 가까운 땅 */
     var T = tops(lvl), out = null;
@@ -869,7 +937,7 @@ body.tone-h .say,body.tone-h .cpet,body.tone-h .guest img{animation:none}
   function counts(lvl) { var h = 0, w = 0; units.forEach(function (u) { var n = lvl[u.id] || 0; w += n; if (n >= u.stages.length) h++; }); return { h: h, w: w }; }
   function paint(lvl, vis, noOverlay) {
     var c = counts(lvl);
-    drawSky(dawnOf(lvl), gradeDone(lvl));
+    drawSky(dawnOf(lvl), gradeDone(lvl), lvl);
     drawMountain(lvl, vis);
     if (!noOverlay) buildOverlay(lvl);
     var pend = pending().length, nl = me ? nextLand(lvl) : null;
@@ -919,7 +987,7 @@ body.tone-h .say,body.tone-h .cpet,body.tone-h .guest img{animation:none}
         if (full) doneUnits.push(u);
       }
       if (changed) {
-        var c = counts(lvl); drawSky(dawnOf(lvl), gradeDone(lvl)); drawMountain(lvl, P.vis);
+        var c = counts(lvl); drawSky(dawnOf(lvl), gradeDone(lvl), lvl); drawMountain(lvl, P.vis);
         $('hudN').innerHTML = '<b>불 켠 집 ' + c.h + '</b> / ' + units.length; $('hudW').textContent = '창 ' + c.w + '/' + TOTAL_W;
         var nt = tops(lvl); if (RID.some(function (r) { return nt[r] > lastT[r]; })) sparks.push({ sweep: 1, t: now }); lastT = nt;
         if (announce && doneUnits.length) toast(doneUnits[doneUnits.length - 1].name + ' 완공');
@@ -986,6 +1054,14 @@ body.tone-h .say,body.tone-h .cpet,body.tone-h .guest img{animation:none}
 
   /* ───────────── 단원 — 연관 단원을 산 위에 잇는다 ───────────── */
   function statusText(u) { var lv = P.lvl[u.id] || 0; return lv >= u.stages.length ? '완공' : lv ? u.stages.length + '단계 중 ' + lv + ' 통과' : P.vis[u.id] ? '진도는 지나감' : '아직 밤'; }
+  function failNote(u, lv) {   /* 떨어진 창 — 몇 번째인지는 적지 않는다. 얼마나 가까운지와 먼저 다질 집 하나만 */
+    if (!me) return '';
+    var k = u.stages[lv], key = u.id + '|' + k; if (!k || !EX.fail[key]) return '';
+    var b = EX.best[key], m = EX.mark[key], gap = (b != null && m) ? Math.max(1, m - b) : null;
+    var root = u.pre.filter(function (v) { return (P.lvl[v] || 0) < U[v].stages.length; })[0] || u.pre.slice().sort(function (a, c) { return (EX.best[a + '|app'] || 0) - (EX.best[c + '|app'] || 0); })[0];
+    return '<div class="vnote" style="border-color:rgba(255,138,61,.55);background:rgba(255,138,61,.1);color:#FFE2CC">' + STG[k].short + ' 창은 불씨로 남아 있어요' + (gap ? ' · 합격선까지 ' + gap + '점' : '') + (b != null ? ' · 지금까지 최고 ' + b + '점' : '') +
+      (root ? '<br>먼저 다질 집: <b>' + TIERS[TI[U[root].tier]].short + ' ' + U[root].name + '</b> — 다지고 나서 다른 회차로 다시 보면 돼요.' : '<br>틀린 문제를 원장님과 짚고, 다른 회차로 다시 보면 돼요.') + '</div>';
+  }
   function ancestors(id) { var d = {}, q = [[id, 0]]; while (q.length) { var c = q.shift(); U[c[0]].pre.forEach(function (v) { if (d[v] == null) { d[v] = c[1] + 1; q.push([v, c[1] + 1]); } }); } return d; }
   function openUnit(id, root) {
     if (anim || !U[id]) return;
@@ -1013,6 +1089,7 @@ body.tone-h .say,body.tone-h .cpet,body.tone-h .guest img{animation:none}
         '<p class="desc">' + u.desc + '</p>' +
         '<div class="stg">' + u.stages.map(function (k, i) { var b = EX.best[id + '|' + k], on = i < lv, re = !on && EX.fail[id + '|' + k]; return '<div class="' + (on ? 'on' : re ? 're' : '') + '">' + STG[k].short + (b != null ? '<br>' + b + '점' : re ? '<br>다시 도전' : '') + '</div>'; }).join('') + '</div>' +
         (need ? '<div class="need">수능 필수 · ' + need.why + '</div>' : '') +
+        failNote(u, lv) +
         (L.guest && L.guest.unit === id ? '<div class="vnote">이번 주 손님 · ' + (L.guest.title ? L.guest.title + ' ' : '') + L.guest.name + ' 님이 이 집에 들렀어요. 다음 주에는 다른 집으로 갑니다.</div>' : '') +
         (hd.length ? '<div class="vnote" style="border-color:rgba(255,217,138,.5);background:rgba(255,217,138,.1);color:#FFEFC8">이 집이 지금 받치고 있는 불 켠 집 ' + hd.length + '채 · ' + hd.slice(-3).reverse().map(function (v) { return TIERS[TI[U[v].tier]].short + ' ' + U[v].name; }).join(', ') + (hd.length > 3 ? ' 등' : '') + '</div>' : '') +
         (me && tone() !== 'e' && lv < u.stages.length && u.tier !== 'adv' ? '<button type="button" class="root" data-flag="1" style="border-color:#FB7185;background:rgba(251,113,133,.12)">' + (flagOf().unit === id ? '깃발 거두기' : '이 집에 내 깃발 꽂기 — 다음에 켤 집으로 정하기') + '</button>' : '') +
@@ -1089,8 +1166,8 @@ body.tone-h .say,body.tone-h .cpet,body.tone-h .guest img{animation:none}
       '<div><b>' + (hs.total || 0) + '</b>함께하는 위인</div><div><b>' + (w.pet ? 'Lv.' + (+w.pet.lv || 1) : '-') + '</b>' + (w.pet && w.pet.name || '펫') + '</div><div><b>' + (+w.coins || 0).toLocaleString('ko-KR') + '</b>코인</div></div>' +
       (hs.length ? '<h3>일행</h3><div class="party">' + hs.map(function (h) { return '<img alt="" src="' + h.src + '">'; }).join('') + '</div>' : '') +
       '<p class="note">이번 주에 새로 켠 창 ' + EX.wk + '개' + (EX.bestWk ? ' · 내 최고의 한 주 ' + EX.bestWk + '개' + (EX.wk >= EX.bestWk ? ' — 지난 나를 넘었어요' : '') : '') + '. 모닥불 둘레의 고리가 내 최고 기록입니다.</p>' +
-      '<h3>학년 배지 ' + gradeCount(V) + '/' + MAIN.length + '</h3><div class="badges">' + gradeDone(V).map(function (on, i) { return '<div class="' + (on ? 'on' : '') + '">' + lmSVG(i, on, 44) + MAIN[i].short.replace('공통수학', '공통').replace('확률과통계', '확통') + '<br>' + LM[i].n + '</div>'; }).join('') + '</div>' +
-      '<p class="note">한 학년을 모두 켜면 그 학년의 명소가 살아나고 배지를 받아요. 실물 배지는 원장님이 건네 줍니다.</p>' +
+      '<h3>학년 배지 ' + gradeCount(V) + '/' + MAIN.length + '</h3><div class="badges">' + gradeDone(V).map(function (on, i) { var fr = gradeFrac(V, i); return '<div class="' + (on ? 'on' : '') + '">' + (on || fr <= 0 ? lmSVG(i, on, 44) : lmBuild(i, Math.max(0.12, fr), 44)) + MAIN[i].short.replace('공통수학', '공통').replace('확률과통계', '확통') + '<br>' + LM[i].n + '</div>'; }).join('') + '</div>' +
+      '<p class="note">창을 켤 때마다 명소가 아래에서부터 지어지고 별이 하나씩 켜져요. 한 학년을 모두 켜면 명소가 살아나고 배지를 받아요. 실물 배지는 원장님이 건네 줍니다.</p>' +
       (ago.length ? '<h3>그때의 산</h3><div class="ago">' + ago.map(function (a) { return '<button type="button" data-ago="' + a.day + '">' + a.label + '</button>'; }).join('') + '</div>' : '') +
       (flagOf().kept ? '<p class="note">지킨 깃발 ' + flagOf().kept + '개</p>' : '') +
       '<h3>모닥불 공개</h3><label class="sw"><input type="checkbox" id="shr"' + (sh[me.id] ? ' checked' : '') + '><i></i>내 모닥불을 친구에게 보이기</label>' +
