@@ -1249,6 +1249,7 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
       <button type="button" class="scan-boot" id="scanBootBtn" hidden title="지난번에 쓰던 스캔 폴더에 한 번에 다시 연결하고 자동 채점을 시작합니다">▶ 스캔 폴더 바로 시작</button>
       <span class="scan-live" id="scanLive" hidden>
         <b id="scanLiveName">🖨️ 스캔 감시중</b>
+        <button type="button" id="inboxBtn" title="원장님 확인을 기다리는 시험지 (보류·채점 실패) — 자리를 막지 않게 따로 모아 둡니다" style="font:inherit;font-weight:800;color:#8a5a00;border:1px solid #E9C86A;border-radius:8px;padding:2px 8px;background:#FFF8E6;cursor:pointer">📥 확인함 0</button>
         <a href="grade-live.html" target="_blank" rel="noopener" title="채점 상황을 다른 창·다른 기기에서 실시간으로 봅니다" style="font-weight:800;color:#127e7f;text-decoration:none;border:1px solid #9fd3d1;border-radius:8px;padding:2px 8px;background:#effafa">📡 실시간 현황</a>
         <label>대상
           <select id="scanTarget" aria-label="스캔을 넣을 부스">
@@ -1454,7 +1455,7 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
     <div class="panel-head">
       <div>
         <span class="badge sky">2번 자리</span>
-        <h2>2단계 계산력 타임어택 · 사진 + 타이머</h2>
+        <h2>2단계 계산력 · 사진 + 걸린 시간 기록</h2>
         <p class="lead">계산력 시험지를 찍어 올리고, 시간은 타이머로 잽니다. 회차마다 문항 수가 달라도 AI가 맞은 개수를 읽어 주고, 원장님이 확인하면 계산력 단계가 통과됩니다.</p>
       </div>
       <div class="side">
@@ -1465,9 +1466,15 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
 
     <div class="grid-2">
       <div class="card speed-card">
-        <h3 style="width:100%;justify-content:center"><span class="num">1</span>타이머</h3>
+        <h3 style="width:100%;justify-content:center"><span class="num">1</span>걸린 시간 기록</h3>
         <div class="timer" id="timerText" aria-live="off">00:00.0</div>
-        <button class="speed-btn" id="speedBtn" type="button">
+        <div class="time-in" style="display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin:6px 0 4px;font-weight:800">
+          <input type="number" id="timeMin" min="0" max="180" inputmode="numeric" placeholder="분" style="width:84px;font:inherit;font-size:22px;text-align:center;padding:8px;border-radius:10px;border:1px solid #cdbfa8"> 분
+          <input type="number" id="timeSec" min="0" max="59" inputmode="numeric" placeholder="초" style="width:84px;font:inherit;font-size:22px;text-align:center;padding:8px;border-radius:10px;border:1px solid #cdbfa8"> 초
+          <button type="button" class="btn btn-wood" id="timeSave" style="min-height:44px">시간 기록</button>
+        </div>
+        <p style="text-align:center;font-size:12.5px;color:#7a6a55;margin:2px 0 0">시험지에 적힌 시작·끝 시각이나 학생이 잰 시간을 넣어 주세요 · 비워 둬도 점수는 저장됩니다</p>
+        <button class="speed-btn" id="speedBtn" type="button" hidden>
           <span class="sb-main" id="speedBtnMain">START</span>
           <span class="sb-sub" id="speedBtnSub">누르면 시작 · 한 번 더 누르면 정지</span>
         </button>
@@ -1475,7 +1482,7 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
           <span>⌨️ USB 버튼 연결 시</span><kbd>Enter</kbd><kbd>Space</kbd><span>로도 시작 / 정지</span>
         </div>
         <div class="kbd-hint" style="margin-top:8px">
-          <button class="reset" id="timerReset" type="button">↺ 타이머 0으로</button>
+          <button class="reset" id="timerReset" type="button">↺ 기록한 시간 지우기</button>
         </div>
       </div>
 
@@ -4129,7 +4136,7 @@ create policy gns_state_rw on public.gns_state
     if (stationBlocked(k)) return { ok: false, why: "이 단원은 2단계 자리 없음" };
     /* 2번 자리 타이머 가드 — 단, 스캔으로 접수한 시험지(2번 자리 타이머를 돌릴 학생이 없다)와
        🧭 단원 자동 인식으로 계산력 시험지가 된 스캔은 막지 않는다 (스캔 접수 시각 기준 채점) */
-    if (k === 2 && !e.timeMs && !e._autoUnitSwitched && !e._scanReceived) return { ok: false, why: "2번 자리 타이머 미실행" };
+    /* 2번 자리 타이머 조건은 없앴다 — 시간은 원장님이 나중에 직접 입력 (2026-12-11) */
     if (res.official && res.official.partial) return { ok: false, why: e._partialOk ? "1쪽만으로 채점함 — 원장님 확인 필요" : "1쪽만 채점(부분)" };
     if (resIncomplete(e, res) && (res.items || []).length < Math.ceil(planCount(keyPlan(e)) * 0.9)) return { ok: false, why: "AI가 문항을 다 읽지 못함(" + (res.items || []).length + "/" + planCount(keyPlan(e)) + ") — 원장님 확인 필요" };
     const nRev = reviewCount(res);
@@ -4441,6 +4448,105 @@ create policy gns_state_rw on public.gns_state
     return { new: took, queued: SCAN.queue.length, error: dirErr ? String(dirErr && dirErr.message || dirErr) : null };
   }
   /* 스캔 → 채점 → (자동 저장). 실패는 조용히 삼키지 않고 고정 알림에 원인을 남긴다 */
+  /* 📥 확인함 — 스캔 채점 뒤 바로 확정되지 않은 시험지(자동 검토 보류 · 이름 확인 · 채점 실패 · 자동 저장 꺼짐)는
+     자리에서 빼서 확인함에 넣는다 → 1·2·3번 자리가 늘 비어 있어 다음 시험지 채점이 멈추지 않는다.
+     원장님이 확인함에서 ‘열기’를 누르면 그 학생·단원·자리로 되돌려 놓고 평소처럼 O/X·확정한다. */
+  function inboxKeys() { return Object.keys(zone).filter(k2 => k2.indexOf("INBOX|") === 0).sort((a, b) => ((zone[a] || {})._inAt || 0) - ((zone[b] || {})._inAt || 0)); }
+  function inboxCount() { return inboxKeys().length; }
+  async function inboxPark(k, why) {
+    const fromKey = storeKey(k), e = zone[fromKey];
+    if (!e || e.confirmed || !(e.photo || e.hasPhoto || e.photo2 || e.hasPhoto2)) return false;
+    const id = "INBOX|" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5) + "|0";
+    let p1 = e.photo || null, p2 = e.photo2 || null;
+    if (!p1 && e.hasPhoto) { try { const r = await photoLoad(fromKey, 1); if (r && r.data) p1 = r.data; } catch (err) {} }
+    if (!p2 && e.hasPhoto2) { try { const r = await photoLoad(fromKey, 2); if (r && r.data) p2 = r.data; } catch (err) {} }
+    const c = Object.assign({}, e, { photo: p1, photo2: p2, hasPhoto: !!p1, hasPhoto2: !!p2, _inK: k, _inStu: currentId, _inName: studentName(), _inAt: Date.now(), _inWhy: String(why || "").slice(0, 90) });
+    delete c._autoSavePending; delete c._paperPick;
+    zone[id] = c;
+    if (p1) await photoSave(id, 1, p1);
+    if (p2) await photoSave(id, 2, p2);
+    try { photoDel(fromKey, 1); photoDel(fromKey, 2); } catch (err) {}
+    zone[fromKey] = blankEntry(k);
+    zone[fromKey].unit = c.unit; zone[fromKey].stage = c.stage;
+    persistZone();
+    try { renderPhoto(k); renderResult(k); renderGauge(); renderKeyBar(k); } catch (err) {}
+    inboxPaint();
+    liveEv("parked", { k: k, name: c._inName, unit: unitLabel(c.unit), stage: (STAGE_DEF[c.stage] || {}).short || "", score: c.result && isFinite(Number(c.result.score)) ? Math.round(Number(c.result.score)) : undefined, why: c._inWhy });
+    toast("📥 " + c._inName + " · " + unitLabel(c.unit) + " — 확인함으로 옮겼어요 (" + c._inWhy + ") · 다음 시험지를 계속 채점합니다");
+    return true;
+  }
+  async function inboxOpen(id) {
+    const c = zone[id];
+    if (!c) return;
+    if (c._inStu && c._inStu !== currentId) { if (!autoStudentSwitch(c._inStu)) { toast("이 시험지의 학생을 명단에서 찾지 못했어요"); } }
+    if (c.unit && c.unit !== currentUnitId && UNIT[c.unit]) setUnit(c.unit);
+    const k = c._inK || 1;
+    const toKey = storeKey(k), cur = zone[toKey];
+    /* 그 자리에 다른 시험지가 있으면 — 확정된 건 비우고, 확정 전이면 그것을 확인함으로 바꿔 넣는다 */
+    if (cur && (cur.photo || cur.hasPhoto || cur.photo2 || cur.hasPhoto2)) {
+      if (cur.confirmed) await scanClearSlot(k);
+      else await inboxPark(k, "확인함 시험지를 열면서 자리를 비움");
+    }
+    const t = Object.assign({}, c);
+    ["_inK", "_inStu", "_inName", "_inAt", "_inWhy"].forEach(x => delete t[x]);
+    zone[toKey] = t;
+    if (t.photo) await photoSave(toKey, 1, t.photo);
+    if (t.photo2) await photoSave(toKey, 2, t.photo2);
+    try { photoDel(id, 1); photoDel(id, 2); } catch (err) {}
+    delete zone[id];
+    persistZone();
+    try { selectStation(k); } catch (err) {}
+    renderAll();
+    inboxPaint(); inboxPanel(false);
+    toast("📥 " + (t.result ? "노란 문항을 확인하고 ‘최종 확정’을 눌러 주세요" : "‘AI 채점 실행’을 다시 눌러 주세요") + " · " + k + "번 자리");
+    const card = $("#res" + k);
+    if (card) { try { card.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (err) {} }
+  }
+  function inboxDrop(id) {
+    const c = zone[id];
+    if (!c) return;
+    if (!confirm((c._inName || "") + " · " + unitLabel(c.unit) + " 시험지를 확인함에서 버릴까요? (점수는 저장되지 않습니다)")) return;
+    try { photoDel(id, 1); photoDel(id, 2); } catch (err) {}
+    delete zone[id];
+    persistZone(); inboxPaint(); inboxPanel(true);
+  }
+  function inboxPaint() {
+    const n = inboxCount(), b = $("#inboxBtn");
+    if (b) { b.textContent = "📥 확인함 " + n; b.classList.toggle("has", n > 0); b.hidden = false; }
+    livePushSoon(500);
+  }
+  function inboxPanel(show) {
+    let box = $("#inboxPanel");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "inboxPanel";
+      box.style.cssText = "position:fixed;inset:0;z-index:9500;background:rgba(20,30,30,.45);display:none;align-items:flex-start;justify-content:center;padding:6vh 12px";
+      box.innerHTML = '<div style="background:#fff;border-radius:16px;max-width:760px;width:100%;max-height:82vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.3)"><div style="display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid #eee;position:sticky;top:0;background:#fff"><b style="font-size:17px;flex:1">📥 확인함 — 원장님 확인을 기다리는 시험지</b><button type="button" id="inboxX" class="btn btn-ghost" style="min-height:36px">닫기</button></div><div id="inboxList" style="padding:8px 14px 14px"></div></div>';
+      document.body.appendChild(box);
+      box.addEventListener("click", ev => {
+        if (ev.target === box || ev.target.id === "inboxX") { inboxPanel(false); return; }
+        const o = ev.target.closest("[data-inopen]"), d = ev.target.closest("[data-indrop]");
+        if (o) needAdmin("확인함 시험지를 열려면 원장님 PIN이 필요합니다.", () => inboxOpen(o.dataset.inopen));
+        if (d) needAdmin("확인함 시험지를 버리려면 원장님 PIN이 필요합니다.", () => inboxDrop(d.dataset.indrop));
+      });
+    }
+    if (show === false) { box.style.display = "none"; return; }
+    const keys = inboxKeys();
+    const hm = t => { const d = new Date(t); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+    $("#inboxList").innerHTML = keys.length ? keys.map(id => {
+      const c = zone[id], r = c.result;
+      const sc = r && isFinite(Number(r.score)) ? Math.round(Number(r.score)) + "점" : "채점 전";
+      const rev = r ? reviewCount(r) : 0;
+      return '<div style="display:flex;gap:10px;align-items:center;padding:10px 4px;border-bottom:1px dashed #e3e3e3">' +
+        (c.thumb || c.photo ? '<img src="' + esc(c.thumb || c.photo) + '" style="width:54px;height:72px;object-fit:cover;border-radius:6px;border:1px solid #ddd">' : "") +
+        '<div style="flex:1;min-width:0"><b>' + esc(c._inName || "") + "</b> · " + esc(unitLabel(c.unit)) + " · " + esc((STAGE_DEF[c.stage] || {}).short || "") +
+        ' <b style="color:#15595a">' + sc + "</b>" + (rev ? ' <span style="background:#FFF4D6;border:1px solid #E9C86A;border-radius:6px;padding:0 6px;font-size:12px">노란 ' + rev + "</span>" : "") +
+        '<div style="font-size:12.5px;color:#8a5a00;margin-top:2px">' + esc(c._inWhy || "") + ' <span style="color:#999">· ' + hm(c._inAt || 0) + "</span></div></div>" +
+        '<button type="button" class="btn btn-wood" style="min-height:38px;padding:4px 14px" data-inopen="' + esc(id) + '">열기</button>' +
+        '<button type="button" class="btn btn-ghost" style="min-height:38px;padding:4px 10px" data-indrop="' + esc(id) + '">버리기</button></div>';
+    }).join("") : '<p style="color:#888;padding:20px 4px">확인할 시험지가 없어요 👍</p>';
+    box.style.display = "flex";
+  }
   async function scanGradeAndMaybeSave(k, wantSave) {
     let threw = null;
     SCAN_UNIT.gradedK = 0;
@@ -4452,12 +4558,20 @@ create policy gns_state_rw on public.gns_state
     } else if ((e.result || {}).src === "sample") {
       scanAlertShow("⚠️ AI 키가 없어 샘플 채점으로만 표시했어요 — 원장님 설정에서 Gemini 키를 넣어 주세요 (샘플 점수는 자동 저장되지 않습니다)");
     }
+    let holdWhy = "";
     if (wantSave) {
       try { autoSaveRun(k); }
       catch (err) { scanAlertShow("⚠️ 자동 저장 보류 — 확인이 필요합니다 (" + scanErrText(err) + ")"); }
-    }
+      const v0 = entry(k);
+      if (!v0.confirmed) holdWhy = String(v0._autoHold || (SCAN.lastAutoSave && SCAN.lastAutoSave.why) || "자동 저장 보류");
+    } else holdWhy = "자동 저장이 꺼져 있어 원장님 확정 대기";
     const fin = entry(k);
     fin._autoSavePending = false;
+    /* 📥 확정되지 않은 시험지는 확인함으로 — 자리를 비워 다음 시험지가 바로 들어오게 */
+    if (!fin.confirmed && (fin.result || fin.lastError) && (fin.result || {}).src !== "sample") {
+      if (threw || fin.lastError) holdWhy = "채점 실패 — 열어서 ‘AI 채점 실행’을 다시 눌러 주세요";
+      try { await inboxPark(k, holdWhy); } catch (err) {}
+    }
     return fin;
   }
   /* 2쪽(뒷면)을 기다리며 멈춰 있지 않게 — ‘1쪽만으로 지금 채점’을 바로 누를 수 있게 띄운다
@@ -6611,13 +6725,11 @@ create policy gns_state_rw on public.gns_state
     }
     /* ── 네 버튼 ── */
     function doStart() {
-      if (activeStation === 2) { if (!running) startTimer(); }
-      else { LOCAL.t0 = Date.now(); LOCAL.t1 = 0; toast("시험 시작!"); }
+      LOCAL.t0 = Date.now(); LOCAL.t1 = 0; toast("시험 시작!");
       paintPip();
     }
     function doStop() {
-      if (activeStation === 2) stopTimer();
-      else if (LOCAL.t0 && !LOCAL.t1) { LOCAL.t1 = Date.now(); toast("시험 끝 · " + fmtMs(LOCAL.t1 - LOCAL.t0) + " — 앞장부터 찍어 주세요"); }
+      if (LOCAL.t0 && !LOCAL.t1) { LOCAL.t1 = Date.now(); toast("시험 끝 · " + fmtMs(LOCAL.t1 - LOCAL.t0) + " — 앞장부터 찍어 주세요"); }
       paintPip();
     }
     function doShot() {
@@ -7303,6 +7415,7 @@ create policy gns_state_rw on public.gns_state
   const GEMINI_SCHEMA = {
     type: "OBJECT",
     properties: {
+      time_text: { type: "STRING", description: "계산력 시험지에 학생이 직접 적은 푼 시간 (예: 4분 32초, 4:32). 적힌 게 없으면 빈 문자열" },
       score: { type: "INTEGER", description: "0~100 총점" },
       passed: { type: "BOOLEAN", description: "80점 이상 통과 여부" },
       confidence: { type: "NUMBER", description: "인식 신뢰도 0~1" },
@@ -7351,6 +7464,7 @@ create policy gns_state_rw on public.gns_state
       "· 시험 단계: " + st.name + " — " + st.how,
       "· 위치 표시: items 의 각 문항에 img(그 답이 보이는 사진 순서 1 또는 2)와 box(그 사진에서 학생이 답을 쓴 칸의 위치 [위, 왼쪽, 아래, 오른쪽], 사진 세로·가로를 0~1000으로 본 정수)를 적는다. 선생님이 사진 위에 O·✓ 표시를 그릴 때 쓴다."
     ];
+    if (e.stage === "calc") head.push("· 푼 시간: 학생이 시험지(이름 옆·위쪽 여백·맨 아래 등)에 직접 적은 '푼 시간'(예: 4분 32초, 4:32, 272초)이 있으면 time_text 에 적힌 그대로 적는다. 적힌 게 없으면 빈 문자열로 두고 짐작하지 않는다.");
     if (plan) {
       head.push("· 배점: 아래 공식 정답표의 문항 배점을 그대로 쓴다. 100점 환산은 정답표 지시대로 계산한다.");
       const nItems = planCount(plan);
@@ -7924,6 +8038,17 @@ create policy gns_state_rw on public.gns_state
     if (!v.every(x => isFinite(x) && x >= 0 && x <= 1000) || v[2] <= v[0] || v[3] <= v[1]) return null;
     return v.map(Math.round);
   }
+  /* 학생이 적은 푼 시간 → ms (4분 32초 · 4:32 · 272초 · 4분) — 10초~3시간 사이만 믿는다 */
+  function parseTimeText(t) {
+    const s0 = String(t == null ? "" : t).replace(/\s+/g, "");
+    if (!s0) return null;
+    let m = /(\d{1,3})분(?:(\d{1,2})초)?/.exec(s0), sec = null;
+    if (m) sec = Number(m[1]) * 60 + Number(m[2] || 0);
+    else if ((m = /^(\d{1,3})[:'′](\d{1,2})/.exec(s0))) sec = Number(m[1]) * 60 + Number(m[2]);
+    else if ((m = /^(\d{1,5})초$/.exec(s0))) sec = Number(m[1]);
+    if (sec == null || sec < 10 || sec > 3 * 3600) return null;
+    return sec * 1000;
+  }
   function normalizeResult(raw, e, src, model) {
     const plan = keyPlan(e);
     /* 공식 정답표의 문항 배점표 — 모델이 매긴 max를 믿지 않고 학원 배점으로 고정한다 */
@@ -7976,6 +8101,8 @@ create policy gns_state_rw on public.gns_state
     }
     score = Math.max(0, Math.min(100, Math.round(score)));
     const out = {
+      time_text: String(raw.time_text || "").slice(0, 30),
+      timeMs: parseTimeText(raw.time_text),
       score: score,
       passed: score >= PASS,
       confidence: raw.confidence != null ? Number(raw.confidence) : null,
@@ -8210,6 +8337,8 @@ create policy gns_state_rw on public.gns_state
       livePushSoon(600);
     } catch (err) {}
   }
+  document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("#inboxBtn"); if (b) inboxPanel(true); });
+  setTimeout(() => { try { inboxPaint(); } catch (err) {} }, 800);
   function liveSlot(k) {
     try {
       const e = entry(k), st = scanSlotState(k), res = e.result;
@@ -8241,6 +8370,7 @@ create policy gns_state_rw on public.gns_state
         v: 1, at: Date.now(), dev: gradeLiveDev(), seat: SEAT_ON ? SEAT_PARAM : 0,
         watching: !!SCAN.watching, folder: SCAN.folder || "", auto: !!SCAN.auto, autoSave: !!SCAN.autoSave,
         queued: (SCAN.queue || []).length, full: !!SCAN.queueHeld, grading: !!grading,
+        inbox: inboxKeys().map(id => { const c = zone[id] || {}; return { name: c._inName || "", unit: unitLabel(c.unit), stage: (STAGE_DEF[c.stage] || {}).short || "", score: c.result && isFinite(Number(c.result.score)) ? Math.round(Number(c.result.score)) : null, why: c._inWhy || "", at: c._inAt || 0 }; }),
         student: studentName(), slots: [1, 2, 3].filter(k => !stationBlocked(k)).map(liveSlot),
         today: {
           recv: todayEv.filter(x => x.t === "recv").length, done: todayEv.filter(x => x.t === "done").length,
@@ -8402,6 +8532,8 @@ create policy gns_state_rw on public.gns_state
     e.result = res;
     e.score = res.score;
     e.src = res.src;
+    /* ⏱ 계산력 — 학생이 시험지에 적은 푼 시간을 기록한다 (원장님이 따로 넣은 시간이 있으면 그대로) */
+    if (e.stage === "calc" && res.timeMs && !e.timeMs) e.timeMs = res.timeMs;
     e.at = Date.now();
     e.confirmed = false;
     e.lastError = "";
@@ -8537,7 +8669,7 @@ create policy gns_state_rw on public.gns_state
       sum.innerHTML = esc(res.summary || "") +
         (cc != null ? ' <b>(' + cc + " / " + (res.total_items || "?") + "문항)</b>" : "") +
         (warn.length ? '<br>' + warn.join(" ") : "") +
-        (res.wrongPaper ? "" : benchLineOf(score, e.unit, e.stage) + keyLineOf(res));
+        (res.wrongPaper ? "" : ((e.stage === "calc" && !e.timeMs) ? "" : benchLineOf(score, e.unit, e.stage)) + keyLineOf(res));
     }
     const itemsEl = $("#items" + k);
     if (itemsEl) {
@@ -9028,6 +9160,7 @@ create policy gns_state_rw on public.gns_state
     toggleTimer();
   });
   document.addEventListener("keydown", e => {
+    if (true) return;   /* ⏱ 2번 자리 타이머는 쓰지 않는다 — 시간은 직접 입력 (2026-12-11) */
     if (activeStation !== 2) return;
     if (e.key !== "Enter" && e.code !== "Space" && e.key !== " ") return;
     const el = e.target, tag = el && el.tagName ? el.tagName : "";
@@ -9070,17 +9203,27 @@ create policy gns_state_rw on public.gns_state
   });
   const treset = $("#timerReset");
   if (treset) treset.addEventListener("click", () => {
-    needAdmin("타이머를 0으로 되돌리려면 원장님 PIN이 필요합니다.", () => {
+    needAdmin("기록한 시간을 지우려면 원장님 PIN이 필요합니다.", () => {
       resetTimer();
       const e = entry(2);
       e.timeMs = null; e.saved = false;
       persistZone();
       renderStation2();
       renderGauge();
-      toast("2번 자리 타이머를 0으로 되돌렸어요.");
+      toast("2번 자리에 기록한 시간을 지웠어요.");
     });
   });
 
+  const timeSave = $("#timeSave");
+  if (timeSave) timeSave.addEventListener("click", () => {
+    const m = Math.max(0, Math.floor(Number($("#timeMin").value) || 0)), sc = Math.max(0, Math.min(59, Math.floor(Number($("#timeSec").value) || 0)));
+    if (!m && !sc) { toast("걸린 시간을 분·초로 넣어 주세요"); return; }
+    const e = entry(2);
+    if (e.confirmed) { toast("이미 확정된 시험지예요"); return; }
+    e.timeMs = (m * 60 + sc) * 1000;
+    persistZone(); renderStation2(); renderGauge();
+    toast("⏱ 걸린 시간 " + m + "분 " + sc + "초를 기록했어요");
+  });
   function speedGrade(score, sec) {
     if (score >= 95 && sec <= 240) return "S+";
     if (score >= 90 && sec <= 280) return "A+";
@@ -9094,7 +9237,7 @@ create policy gns_state_rw on public.gns_state
     const e = entry(2);
     if (stationBlocked(2)) { toast("이 단원은 계산력 없는 2단계 단원입니다 — 1·3번 자리를 사용하세요"); return; }
     if (running) stopTimer();
-    if (!e.timeMs) { toast("먼저 START → STOP 으로 시간을 재 주세요."); return; }
+    /* 시간은 선택 — 넣지 않아도 점수는 저장한다 */
     if (e.score == null) { toast("맞은 개수를 넣어 주세요 (사진 채점 또는 +/-)."); return; }
     if (!e.result) {
       e.result = {
@@ -9122,8 +9265,12 @@ create policy gns_state_rw on public.gns_state
     }
     if (!running) {
       elapsed = e.timeMs || 0;
-      if (timerText) timerText.textContent = fmtTimer(elapsed);
+      if (timerText) timerText.textContent = e.timeMs ? fmtTimer(elapsed) : "기록 없음";
       setRunningUI(false);
+    }
+    const tm = $("#timeMin"), ts = $("#timeSec");
+    if (tm && ts && document.activeElement !== tm && document.activeElement !== ts) {
+      tm.value = e.timeMs ? Math.floor(e.timeMs / 60000) : ""; ts.value = e.timeMs ? Math.floor(e.timeMs / 1000) % 60 : "";
     }
     const sv = $("#scoreValue"), sl = $("#scoreSlider");
     if (sv) sv.textContent = e.score == null ? 0 : e.score;
@@ -9145,7 +9292,7 @@ create policy gns_state_rw on public.gns_state
     if (rt) {
       rt.innerHTML = e.timeMs
         ? "스피드 등급 <b>" + speedGrade(score, sec) + "</b> · " + (pass ? "<b>통과</b>" : "재시험 대상 (80점 미만)") + " · 시간 " + fmtTimer(e.timeMs)
-        : "타이머를 재고 점수를 확정하면 등급이 나옵니다.";
+        : "걸린 시간을 기록하면 스피드 등급이 나옵니다 (시간 없이도 점수는 저장돼요).";
     }
     const box = $("#speedConfirmBox");
     if (box) box.hidden = !e.confirmed;
@@ -10553,6 +10700,7 @@ create policy gns_state_rw on public.gns_state
       bootTry: () => scanBootTry(),
       setHandle: h => { SCAN.handle = h; scanRender(); },
       clearSlot: k => scanClearSlot(Number(k) || 1),
+      inboxOpen: i => inboxOpen(inboxKeys()[Number(i) || 0]),
       nameMatch: (n, u) => { const m = matchStudentByName(n, u); return { state: m.state, fuzzy: !!m.fuzzy, names: m.list.map(x => x.name) }; },
       resolveSlot: k => scanResolveSlot(Number(k) || 1),
       gradeNow: k => scanGradeNow(Number(k) || 1, "1쪽"),
@@ -10561,7 +10709,7 @@ create policy gns_state_rw on public.gns_state
       rewind: (k, ms) => { const kk = Number(k) || 1, e = entry(kk); e.shotAt = Date.now() - (Number(ms) || 0); persistZone(); return e.shotAt; },
       state: () => ({
         watching: SCAN.watching, folder: SCAN.folder, target: scanTargetK(), fixed: SCAN.target,
-        queued: SCAN.queue.length, queueHeld: SCAN.queueHeld,
+        queued: SCAN.queue.length, queueHeld: SCAN.queueHeld, inbox: inboxCount(),
         auto: SCAN.auto, autoSave: SCAN.autoSave, autoSaved: SCAN.autoSaved, autoSaveHeld: SCAN.autoSaveHeld,
         lastAutoSave: SCAN.lastAutoSave,
         autoUnit: !!SCAN_UNIT.on, autoUnitCalls: SCAN_UNIT.calls, autoUnitSwitched: SCAN_UNIT.switched,

@@ -146,7 +146,7 @@ body.mini .minisum{display:block}
   };
   const EV = {
     recv: ["📥", "스캔 받음"], grading: ["🤖", "채점 시작"], retry: ["🔁", "AI가 붐벼 다시 채점"], done: ["📝", "채점 끝"],
-    saved: ["✅", "저장"], held: ["⚠️", "저장 보류"], fail: ["🚨", "채점 실패"], full: ["⏸️", "자리가 다 참"], split: ["📚", "여러 장 PDF 나눔"], ask: ["👤", "이름을 못 읽음"], stop: ["⛔", "스캔 감시 멈춤"]
+    saved: ["✅", "저장"], held: ["⚠️", "저장 보류"], fail: ["🚨", "채점 실패"], full: ["⏸️", "자리가 다 참"], split: ["📚", "여러 장 PDF 나눔"], parked: ["📥", "확인함으로"], ask: ["👤", "이름을 못 읽음"], stop: ["⛔", "스캔 감시 멈춤"]
   };
   const hm = t => { const d = new Date(+t); const p = x => String(x).padStart(2, "0"); return p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds()); };
   const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
@@ -281,6 +281,7 @@ body.mini .minisum{display:block}
       if (stale && d.watching) alerts.push(["bad", "📴 " + name + " 신호가 끊겼어요", "시험장 화면이 닫혔거나 기기가 잠들었을 수 있어요. 시험장 화면을 열어 주세요."]);
       else if (!d.watching) alerts.push(["warn", "⛔ " + name + " · 스캔 감시가 꺼져 있어요", "시험장에서 ‘▶ 스캔 폴더 바로 시작’을 눌러 주세요."]);
       if (d.full) alerts.push(["warn", "⏸️ 1·2·3번 자리가 다 차서 스캔 " + d.queued + "장이 기다리는 중", "앞 시험지를 확정하거나 사진을 지우면 다시 스캔하지 않아도 이어서 채점해요."]);
+      if ((d.inbox || []).length) alerts.push(["warn", "📥 확인함에 " + d.inbox.length + "장 — 원장님 확인을 기다려요", d.inbox.slice(0, 4).map(x => x.name + " " + (x.unit || "") + (x.score != null ? " " + x.score + "점" : "") + (x.why ? " (" + x.why + ")" : "")).join(" · ")]);
       (d.slots || []).forEach(s => {
         if (s.state === "hold") alerts.push(["warn", "⚠️ " + s.k + "번 자리 · " + (s.unit || "") + " — 원장님 확인 필요", s.why || ""]);
         if (s.state === "fail") alerts.push(["bad", "🚨 " + s.k + "번 자리 · 채점 실패", s.why || "시험장에서 ‘AI 채점 실행’을 다시 눌러 주세요."]);
@@ -294,10 +295,10 @@ body.mini .minisum{display:block}
       ].join("");
       const t = d.today || {};
       /* 보류는 ‘지금 확인을 기다리는 것’만 따로 센다 — 오늘 보류됐다가 이미 확정한 것은 괄호 안에 */
-      const holdNow = (d.slots || []).filter(x => x.state === "hold").length;
+      const holdNow = (d.slots || []).filter(x => x.state === "hold").length + (d.inbox || []).length;
       const stats = [["recv", "스캔 받음", ""], ["done", "채점", ""], ["saved", "저장", "g"]]
         .map(x => '<div class="stat ' + x[2] + '"><b>' + (t[x[0]] || 0) + "</b><span>" + x[1] + "</span></div>").join("") +
-        '<div class="stat ' + (holdNow ? "y" : "") + '"><b>' + holdNow + "</b><span>지금 확인 필요" + (t.held ? " (오늘 보류 " + t.held + ")" : "") + "</span></div>" +
+        '<div class="stat ' + (holdNow ? "y" : "") + '"><b>' + holdNow + "</b><span>📥 확인함" + (t.held ? " (오늘 보류 " + t.held + ")" : "") + "</span></div>" +
         '<div class="stat r"><b>' + (t.fail || 0) + "</b><span>실패</span></div>";
       const slots = (d.slots || []).map(s => {
         const st = STATE[s.state] || STATE.empty;
@@ -316,6 +317,7 @@ body.mini .minisum{display:block}
         else if (x.t === "held") detail = x.why || "";
         else if (x.t === "fail" || x.t === "retry") detail = (x.tryN ? x.tryN + "번째 · " : "") + (x.msg || "");
         else if (x.t === "full") detail = "스캔 " + (x.n || 0) + "장 대기";
+        else if (x.t === "parked") detail = (x.score != null ? x.score + "점 · " : "") + (x.why || "");
         else if (x.t === "split") detail = (x.file || "") + " · " + (x.pages || 0) + "쪽 → 시험지 " + (x.n || 0) + "장";
         else if (x.t === "ask") detail = "시험지 이름 '" + (x.read || "") + "' — 학생을 골라 주세요";
         return '<div class="ev ' + esc(x.t) + '"><time>' + hm(x.at) + '</time><span class="ic">' + e[0] + '</span><span class="tx"><b>' + e[1] + "</b>" + (who ? " · " + esc(who) : "") +
