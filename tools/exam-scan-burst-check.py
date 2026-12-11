@@ -265,6 +265,16 @@ with sync_playwright() as p:
 
         pg.route("https://generativelanguage.googleapis.com/**", handler)
 
+    ANS = ['2', '80', '1000', '7043', '8602', '9060', '6200', '6', '4030', '2']
+    GRADE_FULL = dict(GRADE_OK)
+    GRADE_FULL["items"] = [{"no": i + 1, "page": 1, "part": "A", "ok": True, "points": 1, "max": 1,
+                            "student_answer": ANS[i], "correct_answer": ANS[i], "box": [80 + i * 80, 600, 130 + i * 80, 800], "img": 1}
+                           for i in range(10)] + \
+                          [{"no": i + 1, "page": 2, "part": "B", "ok": i != 1, "points": 5 if i != 1 else 3, "max": 5,
+                            "steps": "①○ ②× ③○" if i == 1 else "①○ ②○ ③○", "reason": "50을 쓰지 않음" if i == 1 else "정답",
+                            "student_answer": "서술", "box": [200 + i * 250, 100, 400 + i * 250, 900], "img": 2} for i in range(3)]
+    GRADE_OK = GRADE_FULL
+
     # ── ⑧-A 자동 저장 ON — 채점 중에 3명 시험지(6장)가 한꺼번에 들어와도 차례로 모두 채점·확정 ──
     cA, pA, eA = open_page(API_SETTINGS)
     slow_grade(pA, GRADE_OK, 2500)
@@ -302,6 +312,41 @@ with sync_playwright() as p:
     ok('⑧-B 자리가 비자 다시 스캔 없이 4번째 채점', stB2['grades'] == 4 and stB2['queued'] == 0, {k: stB2.get(k) for k in ('grades', 'queued', 'queueHeld')})
     ok('⑧-B 콘솔 에러 0', not eB, eB[:3])
     cB.close()
+
+    # ── ⑧-C AI가 문항을 다 못 읽으면(3/13) 짧은 형식으로 한 번 더 채점하고, 그래도 모자라면 자동 저장하지 않음 ──
+    cC, pC, eC = open_page(API_SETTINGS)
+    hits = {"n": 0}
+    short = dict(GRADE_FULL); short["items"] = GRADE_FULL["items"][:3]
+    sbody = json.dumps({"candidates": [{"content": {"parts": [{"text": json.dumps(short, ensure_ascii=False)}]}}]}, ensure_ascii=False)
+    def h3(route):
+        hits["n"] += 1
+        route.fulfill(status=200, content_type="application/json", body=sbody)
+    pC.route("https://generativelanguage.googleapis.com/**", h3)
+    connect(pC)
+    pC.click('#scanAutoSave'); pC.wait_for_timeout(250)
+    add_file(pC, 'short-001.jpg', JPG1_B64); add_file(pC, 'short-002.jpg', JPG2_B64, delta=10)
+    pC.wait_for_function("() => !!window.__GNS_EXAM__.entry(1).result", timeout=90000)
+    pC.wait_for_timeout(800)
+    stC = scan_state(pC)
+    ok('⑧-C 빠진 문항이 있으면 한 번 더 채점 요청', hits["n"] >= 2, hits)
+    ok('⑧-C 다 못 읽은 결과는 자동 저장 보류', stC['autoSaved'] == 0 and '다 읽지 못함' in str(stC.get('lastAutoSave')), stC.get('lastAutoSave'))
+    cC.close()
+
+    # ── ⑧-D 같은 학생이 같은 시험지를 두 번 넣으면 기록은 마지막 것 하나만 ──
+    cD, pD, eD = open_page(API_SETTINGS)
+    mock_grade(pD, GRADE_FULL)
+    connect(pD)
+    pD.click('#scanAutoSave'); pD.wait_for_timeout(250)
+    for n in range(2):
+        add_file(pD, 'dup-%d-1.jpg' % n, JPG1_B64, delta=n * 100); add_file(pD, 'dup-%d-2.jpg' % n, JPG2_B64, delta=n * 100 + 10)
+    pD.wait_for_function("() => window.__GNS_EXAM__.scan.state().autoSaved >= 2", timeout=120000)
+    pD.wait_for_timeout(600)
+    recs = pD.evaluate("""() => { const l = JSON.parse(localStorage.getItem('gns-exams-v1') || '{"records":[]}').records || [];
+      const s = (JSON.parse(localStorage.getItem('gns-students-v1') || '{}').students || []).find(x => x.id === 'stu-scan-1') || {};
+      return { log: l.filter(r => r.studentId === 'stu-scan-1').map(r => r.pkey), stu: (s.exams || []).map(x => x.pkey) }; }""")
+    ok('⑧-D 채점 기록(로그)은 같은 시험지 1건만', len(recs['log']) == 1 and recs['log'][0], recs)
+    ok('⑧-D 학생 진도 기록도 같은 시험지 1건만', len(recs['stu']) == 1, recs)
+    cD.close()
 
     browser.close()
 
