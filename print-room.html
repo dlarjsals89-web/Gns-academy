@@ -733,6 +733,7 @@ th{color:var(--t2);font-size:14px}
 
   function openAtt(st) {
     cur = st;
+    freshCur(st);
     const a = attOf(st.id);
     $("aGrade").textContent = TIER_LABEL[st.grade] || st.grade || "";
     $("aHello").textContent = st.name + " 학생, 안녕하세요";
@@ -743,6 +744,20 @@ th{color:var(--t2);font-size:14px}
   $("bOut").onclick = () => { if (!cur) return; mark(cur, "out"); msg(cur.name + " · 하원 체크 완료. 조심히 가요!", 3200); goHome(); };
   $("bPr").onclick = () => { if (cur) openPrint(); };
 
+  /* 🔄 학생이 이름을 누를 때마다 클라우드에서 최신 통과 기록을 다시 받는다.
+     (시험장에서 방금 통과해도 이 태블릿은 5분마다만 명단을 받아, 다음 단계 인쇄가 바로 안 열리던 문제)
+     · 화면은 먼저 띄우고, 새 기록이 오면 그 학생의 ‘오늘 칠 차례’를 다시 계산해 바로 고친다 */
+  function freshCur(st) {
+    const id = String(st && st.id), before = JSON.stringify((st && st.conquest) || {});
+    return pullStudents().then(() => {
+      const f = STUDENTS.find(s => String(s.id) === id);
+      if (!f || !cur || String(cur.id) !== id) return false;
+      cur = f;
+      if (JSON.stringify(f.conquest || {}) === before) return false;
+      if (scr === "print") { sel = myPart(cur) || { unit: "", stage: "", ver: 0 }; drawPrint(); msg("방금 통과한 기록을 받아 왔어요 — 다음 시험지가 열렸어요"); }
+      return true;
+    }).catch(() => false);
+  }
   function openPrint() {
     const a = attOf(cur.id);
     $("who").innerHTML = '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#7ff0e6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>' +
@@ -750,6 +765,7 @@ th{color:var(--t2);font-size:14px}
     const p = myPart(cur);
     sel = p || { unit: "", stage: "", ver: 0 };
     drawPrint(); show("print");
+    freshCur(cur);
   }
   function drawPrint() {
     const us = unitsFor(cur), u = us.find(x => x.id === sel.unit);
@@ -1182,7 +1198,9 @@ th{color:var(--t2);font-size:14px}
     await Promise.all([pullStudents(), pullCatalog(), pullSheets()]);
     goHome(); attSync();
     setInterval(() => { attSync(); }, 60000);
-    setInterval(() => { if (scr === "home" && $("adm").hidden) { pullStudents().then(() => { if (scr === "home") drawHome(); }); pullSheets(); } }, 300000);
+    setInterval(() => { if (scr === "home" && $("adm").hidden) pullSheets(); }, 300000);
+    /* 통과 기록은 자주 받는다 (명단 4KB 정도) — 대기 화면에서 20초마다 */
+    setInterval(() => { if (scr === "home" && $("adm").hidden) pullStudents().then(() => { if (scr === "home") drawHome(); }); }, 20000);
     if (openAdm) { admDay = dayKey(); $("adm").hidden = false; admDraw(); }
   }
   window.__GNS_PRINTROOM__ = { myPart: myPart, unitsFor: unitsFor, mergeDays: mergeDays, renderExam: renderExam, baseSheet: baseSheet, pullSheets: pullSheets, baseUnits: () => Object.keys(BASE || {}) };
