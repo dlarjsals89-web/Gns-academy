@@ -476,15 +476,16 @@ body.v3d #msg{position:fixed;top:calc(var(--hh,150px) + 110px);left:10px;right:7
   function items(){
     const st=load(),done=st.done||{},hid=st.hid||{},t=today();
     const all=base.concat(st.mine||[]).filter(x=>x&&x.id&&!hid[x.id]);
-    return all.map(x=>({...x,done:x.id in done?!!done[x.id]:!!x.done}))
+    /* daily:true 인 일은 매일 새로 체크한다 (체크 기록을 날짜별로 따로 둔다) */
+    return all.map(x=>{const id=x.daily?x.id+"|"+t:x.id;return{...x,ckey:id,day:x.daily?t:x.day,done:id in done?!!done[id]:(x.daily?false:!!x.done)}})
       /* 끝난 일은 그날만 보이고, 못 끝낸 일은 날이 지나도 남는다 */
       .filter(x=>!x.done||(x.day||t)>=t||(done[x.id+"@"]||"")===t)
-      .sort((a,b)=>(a.done-b.done)||String(a.day||"").localeCompare(String(b.day||"")));
+      .sort((a,b)=>(a.done-b.done)||((!!b.daily)-(!!a.daily))||String(a.day||"").localeCompare(String(b.day||"")));
   }
   function render(){
     const list=items(),t=today(),left=list.filter(x=>!x.done).length;
     $("todoCnt").textContent=left?left+"개 남음":"모두 끝";$("todoCnt").classList.toggle("zero",!left);
-    $("todoList").innerHTML=list.length?list.map(x=>`<li class="${x.done?"done":""}"><input type="checkbox" data-id="${esc(x.id)}" ${x.done?"checked":""} aria-label="끝냄"><span>${esc(x.text)}${!x.done&&x.day&&x.day<t?`<small class="old">밀린 일 · ${esc(x.day.slice(5).replace("-","/"))}부터</small>`:""}</span><button type="button" class="del" data-del="${esc(x.id)}" aria-label="지우기">✕</button></li>`).join(""):`<li><span>오늘 할 일이 없어요 🎉</span></li>`;
+    $("todoList").innerHTML=list.length?list.map(x=>`<li class="${x.done?"done":""}"><input type="checkbox" data-id="${esc(x.ckey)}" ${x.done?"checked":""} aria-label="끝냄"><span>${x.daily?"🔁 ":""}${esc(x.text)}${!x.done&&x.day&&x.day<t?`<small class="old">밀린 일 · ${esc(x.day.slice(5).replace("-","/"))}부터</small>`:""}</span><button type="button" class="del" data-del="${esc(x.id)}" aria-label="지우기">✕</button></li>`).join(""):`<li><span>오늘 할 일이 없어요 🎉</span></li>`;
   }
   $("todoList").addEventListener("change",e=>{const id=e.target.dataset.id;if(!id)return;const st=load();st.done=st.done||{};st.done[id]=e.target.checked;st.done[id+"@"]=today();save(st);render()});
   $("todoList").addEventListener("click",e=>{const id=e.target.dataset.del;if(!id)return;if(!confirm("이 할 일을 목록에서 지울까요?"))return;const st=load();st.hid=st.hid||{};st.hid[id]=1;st.mine=(st.mine||[]).filter(x=>x.id!==id);save(st);render()});
