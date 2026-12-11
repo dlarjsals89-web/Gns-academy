@@ -364,12 +364,10 @@ function phMark(src,marks){return new Promise(res=>{const img=new Image();img.on
   g.fillStyle="rgba(255,255,255,.88)";g.fillRect(x,y-bh/2,tw+pad*2,bh);g.strokeStyle="rgba(226,30,30,.7)";g.lineWidth=Math.max(1.5,fs*.08);g.strokeRect(x,y-bh/2,tw+pad*2,bh);
   g.fillStyle="#c81e1e";g.fillText(t,x+pad,y)});
  res(cv.toDataURL("image/jpeg",.9))}catch(e){res(src)}};img.onerror=()=>res(src);img.src=src})}
-function phNote(a){const ded=a.points!=null&&a.max!=null?Number(a.max)-Number(a.points):null;
- const lead=ded&&ded>0&&Number(a.max)>1?"-"+(Math.round(ded*10)/10)+"점 ":"";
- const note=String(a.steps||"").trim();
- if(phPart(a)||note&&/[①②③④⑤]/.test(note))return(lead+note).slice(0,60);
- const ca=String(a.correct_answer||"").trim();
- return(lead+(ca?"정답 "+ca:"")+(note?(ca?" · ":"")+note:"")).trim().slice(0,60)}
+/* 코멘트는 서술형만 — 왜 그 점수인지 (서술형만 ①○ ②× 요소 표시가 있다) */
+function phNote(a){const note=String(a.steps||"").trim();if(!note||!/[①②③④⑤]/.test(note))return"";
+ const ded=a.points!=null&&a.max!=null?Number(a.max)-Number(a.points):0;
+ return((ded>0?"-"+(Math.round(ded*10)/10)+"점 ":"")+note).slice(0,60)}
 async function phOpen(id){
  PH.cur=id;phRender();const V=$("phView");V.hidden=false;V.replaceChildren(el("p","시험지 사진을 불러오는 중…","mut"));
  try{

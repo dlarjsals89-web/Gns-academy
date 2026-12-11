@@ -1049,8 +1049,8 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
 .p2-head .p2-opt{font-weight:700;color:var(--muted)}
 .p2-btns{margin-left:auto;display:inline-flex;gap:4px;flex-wrap:wrap}
 .p2-btns .mini-btn{cursor:pointer}
-.p2-body{display:flex;gap:8px;align-items:center;margin-top:7px}
-.p2-body img{width:84px;height:auto;border-radius:8px;border:1px solid var(--line-2)}
+.p2-body{display:flex;flex-direction:column;gap:6px;align-items:stretch;margin-top:7px}
+.p2-body img{width:100%;max-height:430px;object-fit:contain;background:#fff;border-radius:8px;border:1px solid var(--line-2);cursor:zoom-in}
 .p2-meta{font-size:11px;font-weight:700;color:var(--muted)}
 .p2-slot.off{opacity:.6}
 /* 1쪽을 찍은 뒤 2쪽(뒷면) 차례를 눈에 띄게 */
@@ -2322,7 +2322,7 @@ create policy gns_state_rw on public.gns_state
   const MODEL_OPTIONS = ["gemini-3.5-flash", "gemini-3.5-flash-lite"];
   /* server: Supabase 서버 함수(gns-grade)로 채점 — Gemini 키를 태블릿에 두지 않는다
      dual: AI 두 개 교차 판독 — 두 판독이 다른 문항은 원장님 확인으로 넘긴다 */
-  let settings = { apiKey: "", model: DEFAULT_MODEL, sync: true, server: true, dual: true, v2: true };
+  let settings = { apiKey: "", model: DEFAULT_MODEL, sync: true, server: true, dual: true, v2: true, dualV: 2 };
   try {
     const raw = JSON.parse(localStorage.getItem(SET_KEY) || "null");
     if (raw && typeof raw === "object") {
@@ -2334,6 +2334,9 @@ create policy gns_state_rw on public.gns_state
       settings.sync = raw.sync !== false;
       settings.server = raw.server !== false;
       settings.dual = raw.dual !== false;
+      /* 2026-12-11 · 자동 검토 ②를 위해 교차 판독은 한 번 켠다 (그 뒤 원장님이 끄면 그대로) */
+      if (!raw.dualV) { settings.dual = true; settings.dualV = 2; try { localStorage.setItem(SET_KEY, JSON.stringify(settings)); } catch (e2) {} }
+      else settings.dualV = raw.dualV;
     }
   } catch (e) {}
   function saveSettings() {
@@ -2988,6 +2991,74 @@ create policy gns_state_rw on public.gns_state
     renderKeyBar(k);
   }
 
+  /* ✏️ 채점 결과를 사진 위에 그려서 보여 준다 — 맞음 ⭕ · 부분점수 △ · 틀림 ✔ · 서술형은 왜 깎였는지 빨간 글씨
+     (저장된 사진은 바꾸지 않는다. AI가 적어 준 답 칸 위치(box)가 있는 문항만) */
+  const MARK_CACHE = new Map();
+  function markNote(it) {
+    if (!it || !it.essay || it.ok) return "";
+    const ded = (Number(it.max) || 0) - (Number(it.points) || 0);
+    const r = String(it.reason || "").trim();
+    const why = /^(정답|오답|부분점수)$/.test(r) ? "" : r;
+    return ((ded > 0 ? "-" + fmtPts(ded) + "점 " : "") + (it.steps ? String(it.steps).trim() + " " : "") + (why ? "· " + why : "")).trim().slice(0, 60);
+  }
+  function drawMarks(src, items) {
+    return new Promise(res => {
+      const im = new Image();
+      im.onload = () => {
+        try {
+          const W = im.naturalWidth, H = im.naturalHeight, cv = document.createElement("canvas");
+          cv.width = W; cv.height = H;
+          const g = cv.getContext("2d");
+          g.drawImage(im, 0, 0);
+          g.strokeStyle = "rgba(226,30,30,.88)"; g.lineCap = "round"; g.lineJoin = "round";
+          const placed = [];
+          items.forEach(a => {
+            const [t, l, b, r] = a.box.map(Number);
+            const x0 = l / 1000 * W, x1 = r / 1000 * W, y0 = t / 1000 * H, y1 = b / 1000 * H;
+            const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, h = Math.max(y1 - y0, W * .025), w = Math.max(x1 - x0, h);
+            const part = !a.ok && Number(a.points) > 0;
+            g.lineWidth = Math.max(3, Math.min(W, H) * .006); g.beginPath();
+            if (a.ok) g.ellipse(cx, cy, w / 2 + h * .35, h / 2 + h * .35, 0, 0, Math.PI * 2);
+            else if (part) { const z = h * 1.2; g.moveTo(cx, cy - z * .8); g.lineTo(cx + z * .85, cy + z * .6); g.lineTo(cx - z * .85, cy + z * .6); g.closePath(); }
+            else { const z = h * 1.1; g.moveTo(cx - z * .55, cy); g.lineTo(cx - z * .1, cy + z * .5); g.lineTo(cx + z * .7, cy - z * .7); }
+            g.stroke();
+            const t2 = markNote(a);
+            if (!t2) return;
+            const fs = Math.max(14, Math.round(Math.min(W, H) * .017));
+            g.font = "800 " + fs + "px 'Noto Sans KR',sans-serif"; g.textBaseline = "middle";
+            const tw = g.measureText(t2).width, pad = fs * .35, bh = fs * 1.45;
+            let x = x1 + fs * 1.2, y = cy;
+            if (x + tw + pad * 2 > W) { x = Math.max(4, W - tw - pad * 2 - 4); y = y1 + bh * .8; }
+            placed.forEach(p => { if (Math.abs(p.y - y) < bh && x < p.x + p.w && x + tw + pad * 2 > p.x) y = p.y + bh + 2; });
+            placed.push({ x: x, y: y, w: tw + pad * 2 });
+            g.fillStyle = "rgba(255,255,255,.9)"; g.fillRect(x, y - bh / 2, tw + pad * 2, bh);
+            g.strokeStyle = "rgba(226,30,30,.7)"; g.lineWidth = Math.max(1.5, fs * .08); g.strokeRect(x, y - bh / 2, tw + pad * 2, bh);
+            g.strokeStyle = "rgba(226,30,30,.88)";
+            g.fillStyle = "#c81e1e"; g.fillText(t2, x + pad, y);
+          });
+          res(cv.toDataURL("image/jpeg", .88));
+        } catch (err) { res(""); }
+      };
+      im.onerror = () => res("");
+      im.src = src;
+    });
+  }
+  function markShown(img, e, page) {
+    const src = page === 2 ? (e.photo2 || "") : (e.photo || "");
+    const items = (e.result && Array.isArray(e.result.items) ? e.result.items : [])
+      .filter(it => Array.isArray(it.box) && (Number(it.img) === 2 ? 2 : 1) === (e.photo2 && e.photo ? page : 1) && (e.photo ? true : page === 2));
+    if (!src || !items.length) return;
+    const sig = src.length + "|" + src.slice(-40) + "|" + items.map(it => (it.ok ? 1 : 0) + ":" + it.points).join(",");
+    const hit = MARK_CACHE.get(sig);
+    if (hit) { img.src = hit; return; }
+    drawMarks(src, items).then(url => {
+      if (!url) return;
+      if (MARK_CACHE.size > 12) MARK_CACHE.delete(MARK_CACHE.keys().next().value);
+      MARK_CACHE.set(sig, url);
+      /* 그사이 다른 시험지로 바뀌었으면 그리지 않는다 */
+      if (img.src === src || img.src === hit) img.src = url;
+    });
+  }
   function renderPhoto(k) {
     const e = entry(k);
     const has = !!(e.photo || e.thumb || e.hasPhoto);
@@ -3002,6 +3073,7 @@ create policy gns_state_rw on public.gns_state
     if (!img) return;
     if (has) {
       img.src = e.photo || e.thumb;
+      markShown(img, e, 1);
       empty.hidden = true; wrap.hidden = false; if (cap) cap.hidden = false;
       if (meta) {
         const st = STAGE_DEF[e.stage] || {};
@@ -3021,6 +3093,7 @@ create policy gns_state_rw on public.gns_state
     const has2 = !!(e.photo2 || e.thumb2 || e.hasPhoto2);
     if (img2 && body2) {
       img2.src = e.photo2 || e.thumb2 || "";
+      if (has2) markShown(img2, e, 2);
       body2.hidden = !has2;
       if (meta2) meta2.textContent = has2
         ? "2쪽 · " + (e.photo2 ? "원본 사진" : "이전 세션 미리보기") + (pages > 1 ? " · 정답표 2쪽과 함께 대조" : " · 정답표에 2쪽 없음(1쪽만 대조)")
@@ -3973,10 +4046,10 @@ create policy gns_state_rw on public.gns_state
     return scanBannerShow({
       kind: "ask", icon: "👤",
       title: "👤 시험지 이름 '" + String(readName || "").trim() + "'을(를) 명단에서 찾지 못했어요 — 누구 시험지인가요?",
-      sub: (k ? k + "번 자리 · " : "") + "학생을 고르면 그 학생으로 채점·저장합니다. 고르지 않으면 이 시험지는 자동 저장하지 않고 기다립니다",
+      sub: (k ? k + "번 자리 · " : "") + "학생을 고르면 그 학생으로 채점·저장합니다. 30초 안에 고르지 않으면 이 시험지는 보류해 두고 다음 시험지를 채점합니다 (나중에 위에서 학생을 고르고 확정)",
       buttons: sug.map(s => ({ label: "👉 " + lab(s), cls: "pri", value: s.id })).concat([{ label: "건너뛰기 (보류)", value: "" }]),
       select: { options: all.map(s => ({ value: s.id, label: lab(s) })), placeholder: "전체 명단에서 고르기", go: "이 학생으로" },
-      ms: 180000
+      ms: 30000   /* 뒤 시험지 채점을 오래 세우지 않는다 */
     }).then(v => (v ? students.find(s => s.id === v) || null : null));
   }
   function scanNotice(icon, title, sub, kind, ms) {
@@ -4048,6 +4121,8 @@ create policy gns_state_rw on public.gns_state
     if (k === 2 && !e.timeMs && !e._autoUnitSwitched && !e._scanReceived) return { ok: false, why: "2번 자리 타이머 미실행" };
     if (res.official && res.official.partial) return { ok: false, why: e._partialOk ? "1쪽만으로 채점함 — 원장님 확인 필요" : "1쪽만 채점(부분)" };
     if (resIncomplete(e, res) && (res.items || []).length < Math.ceil(planCount(keyPlan(e)) * 0.9)) return { ok: false, why: "AI가 문항을 다 읽지 못함(" + (res.items || []).length + "/" + planCount(keyPlan(e)) + ") — 원장님 확인 필요" };
+    const nRev = reviewCount(res);
+    if (nRev) return { ok: false, why: "자동 검토에서 " + nRev + "문항 확인 필요 (노란 문항 O/X)" };
     const score = Number(res.score);
     if (!isFinite(score)) return { ok: false, why: "점수 없음" };
     return { ok: true, score: Math.max(0, Math.min(100, Math.round(score))) };
@@ -6831,7 +6906,7 @@ create policy gns_state_rw on public.gns_state
   /* 📝 사진 위 코멘트 — 왜 점수가 깎였는지 (서술형 요소 표시 + 빠진 내용 · 틀린 문항의 까닭)
      보관함 answers.steps 칸(80자)에 실어 보낸다 → 성적표 사진 위에 그대로 적힌다 */
   function archiveNote(it) {
-    if (!it) return undefined;
+    if (!it || !it.essay) return undefined;   /* 코멘트는 서술형만 — 왜 그 점수인지 */
     const r = String(it.reason || "").trim();
     const generic = /^(정답|오답|부분점수|판독 불가|)$/.test(r);
     const parts = [];
@@ -7368,6 +7443,58 @@ create policy gns_state_rw on public.gns_state
     s = s.replace(/[−–—‐]/g, "-").replace(/[×✕]/g, "x").replace(/÷/g, "/").replace(/·/g, ".");
     s = s.replace(/\s+/g, "").replace(/[.。]$/, "");
     return s;
+  }
+  /* 값이 같은지 — 1/2 = 0.5 = 2/4, 1 1/6 = 7/6, 3 = 3.0 (단위·공백·쉼표는 빼고 본다) */
+  function numVal(v) {
+    const raw = String(v == null ? "" : v).trim().replace(/\s+/g, " ").replace(/,/g, "");
+    let m = /^(-?\d+) (\d+)\/(\d+)$/.exec(raw);                       /* 대분수 1 1/6 */
+    if (m && Number(m[3])) { const w = Number(m[1]); return w + (w < 0 ? -1 : 1) * Number(m[2]) / Number(m[3]); }
+    const t = normAns(raw).replace(/(cm|mm|m|km|g|kg|l|ml|개|명|원|점|번|살|권|장|시간|분|초|일|도|%|°|㎝|㎠|㎡|㎤|㎥|㎖|ℓ)+$/i, "");
+    m = /^(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)$/.exec(t);
+    if (m && Number(m[2]) !== 0) return Number(m[1]) / Number(m[2]);
+    if (/^-?\d+(?:\.\d+)?$/.test(t)) return Number(t);
+    return null;
+  }
+  function sameAnswer(a, b) {
+    const x = normAns(a), y = normAns(b);
+    if (!x || !y) return null;
+    if (x === y) return true;
+    const p = numVal(a), q = numVal(b);
+    if (p != null && q != null) return Math.abs(p - q) < 1e-9;
+    return false;
+  }
+  /* 객관식은 번호만 본다 (①·1·1번) */
+  function mcNo(v) { const t = String(v == null ? "" : v).trim(); const c = "①②③④⑤".indexOf(t.charAt(0)); if (c >= 0) return String(c + 1); const m = /^(\d)/.exec(t); return m ? m[1] : ""; }
+  function reviewResult(e, res) {
+    const out = { fixed: 0, flagged: 0, notes: [] };
+    if (!res || !Array.isArray(res.items) || res.src !== "ai" || res.wrongPaper) return out;
+    res.items.forEach(it => {
+      if (it.essay || it.adjusted || it.reviewed) return;
+      const sa = String(it.student_answer || "").trim(), ca = String(it.correct_answer || "").trim();
+      if (!ca || !sa || /판독 불가/.test(String(it.reason || ""))) return;
+      let same = sameAnswer(sa, ca);
+      if (/^[①-⑤1-5](번)?$/.test(ca) && mcNo(sa)) same = mcNo(sa) === mcNo(ca);
+      if (same === true && !it.ok) {
+        /* 학생 답과 정답이 같은데 틀렸다고 함 → 맞음으로 바로잡는다 */
+        it.ok = true; it.points = it.max != null ? it.max : it.points; it.reason = "자동 검토: 정답과 같아 맞음으로 고침"; it.autoFixed = true;
+        out.fixed++; out.notes.push((it.label || it.no) + " 맞음으로 고침");
+      } else if (same === false && it.ok) {
+        /* 학생 답과 정답이 다른데 맞았다고 함 → 표기만 다를 수도 있어 원장님 확인 */
+        it.review = true; it.checkFlag = true; out.flagged++; out.notes.push((it.label || it.no) + " 답이 정답과 달라 보임");
+      }
+    });
+    if (out.fixed) {
+      const earned = res.items.reduce((a, b) => a + (Number(b.points) || 0), 0);
+      const total = (res.official && res.official.max) ? res.official.max : res.items.reduce((a, b) => a + (Number(b.max) || 0), 0);
+      if (total > 0) res.score = Math.max(0, Math.min(100, Math.round(earned / total * 100)));
+      res.correct_count = res.items.filter(x => x.ok).length;
+      res.passed = res.score >= passMark(e);
+    }
+    res.check = out;
+    return out;
+  }
+  function reviewCount(res) {
+    return res && Array.isArray(res.items) ? res.items.filter(x => x.review).length : 0;
   }
   function applySecond(res, items2, model2) {
     if (!res || !Array.isArray(res.items)) return;
@@ -8027,6 +8154,20 @@ create policy gns_state_rw on public.gns_state
     } catch (ex) {
       err = ex;
     }
+    /* 🔎 자동 검토 ① 답·정답·맞음틀림 앞뒤 맞추기 ② 두 AI 판독 비교 — 의심 문항이 있으면 한 번 더 채점해 나은 쪽을 쓴다 */
+    if (!err && res && aiReady() && res.src === "ai" && !res.wrongPaper) {
+      reviewResult(e, res);
+      if (reviewCount(res) > 0) {
+        if (btn) btn.textContent = "⏳ 자동 검토 — 의심 문항이 있어 한 번 더 채점 중...";
+        try {
+          const res2 = await geminiGrade(e);
+          if (res2 && !res2.wrongPaper) {
+            reviewResult(e, res2);
+            if (reviewCount(res2) < reviewCount(res) && (res2.items || []).length >= (res.items || []).length) res = res2;
+          }
+        } catch (ex4) { /* 첫 결과 그대로 — 의심 문항은 원장님 확인 */ }
+      }
+    }
     /* 🔁 연산처럼 문항이 많은 시험지에서 AI 답이 중간에 끊기면(문항·위치 부족) 짧은 형식으로 한 번 더 채점 */
     if (!err && res && aiReady() && resIncomplete(e, res)) {
       if (btn) btn.textContent = "⏳ 빠진 문항이 있어 다시 채점 중...";
@@ -8121,6 +8262,7 @@ create policy gns_state_rw on public.gns_state
     return el;
   }
   function renderResult(k) {
+    try { renderPhoto(k); } catch (err) {}
     const e = entry(k);
     const res = e.result;
     const ep = ensureErrBox(k);

@@ -398,6 +398,42 @@ with sync_playwright() as p:
     ok('⑧-F 콘솔 에러 0', not eF, eF[:3])
     cF.close()
 
+    # ── ⑧-G 자동 검토: 답=정답인데 틀림 → 맞음으로 고침 / 답≠정답인데 맞음 → 한 번 더 채점 후에도 남으면 저장 보류 ──
+    def graded(items_mut):
+        g = json.loads(json.dumps(GRADE_FULL))
+        items_mut(g["items"])
+        return g
+    def m1(it):
+        it[0]["ok"] = False; it[0]["points"] = 0            # 2 = 2 인데 틀렸다고 함
+        it[1]["student_answer"] = "80.0"; it[1]["ok"] = False; it[1]["points"] = 0   # 80.0 = 80
+    cG, pG, eG = open_page(API_SETTINGS)
+    mock_grade(pG, graded(m1))
+    connect(pG); pG.click('#scanAutoSave'); pG.wait_for_timeout(250)
+    add_file(pG, 'rv-1.jpg', JPG1_B64); add_file(pG, 'rv-2.jpg', JPG2_B64, delta=10)
+    pG.wait_for_function("() => window.__GNS_EXAM__.scan.state().autoSaved >= 1 || !!(window.__GNS_EXAM__.scan.state().lastAutoSave||{}).why", timeout=90000)
+    pG.wait_for_timeout(500)
+    r = entry(pG, 1)['result']
+    ok('⑧-G 답=정답인데 틀림 → 자동으로 맞음', r['items'][0]['ok'] and r['items'][1]['ok'] and r['check']['fixed'] == 2, r.get('check'))
+    ok('⑧-G 고친 뒤 점수 다시 계산(92점) · 자동 저장', r['score'] == 92 and scan_state(pG)['autoSaved'] == 1, (r['score'], scan_state(pG)['autoSaved']))
+    cG.close()
+    def m2(it):
+        it[2]["student_answer"] = "100"; it[2]["ok"] = True   # 정답 1000 인데 100 을 맞았다고 함
+    cH, pH, eH = open_page(API_SETTINGS)
+    hitsH = {"n": 0}
+    bH = json.dumps({"candidates": [{"content": {"parts": [{"text": json.dumps(graded(m2), ensure_ascii=False)}]}}]}, ensure_ascii=False)
+    def hH(route):
+        hitsH["n"] += 1; route.fulfill(status=200, content_type="application/json", body=bH)
+    pH.route("https://generativelanguage.googleapis.com/**", hH)
+    connect(pH); pH.click('#scanAutoSave'); pH.wait_for_timeout(250)
+    add_file(pH, 'rv2-1.jpg', JPG1_B64); add_file(pH, 'rv2-2.jpg', JPG2_B64, delta=10)
+    pH.wait_for_function("() => !!(window.__GNS_EXAM__.scan.state().lastAutoSave||{}).why", timeout=90000)
+    pH.wait_for_timeout(500)
+    stH = scan_state(pH)
+    ok('⑧-G 답≠정답인데 맞음 → 한 번 더 채점', hitsH["n"] >= 2, hitsH)
+    ok('⑧-G 그래도 남으면 자동 저장 보류', stH['autoSaved'] == 0 and '자동 검토' in stH['lastAutoSave']['why'], stH['lastAutoSave'])
+    ok('⑧-G 콘솔 에러 0', not eG and not eH, (eG + eH)[:3])
+    cH.close()
+
     browser.close()
 
 fails = [r for r in results if not r[1]]

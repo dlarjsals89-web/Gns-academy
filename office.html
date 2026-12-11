@@ -479,6 +479,7 @@ body.v3d #msg{position:fixed;top:calc(var(--hh,150px) + 110px);left:10px;right:7
     /* daily:true 인 일은 매일 새로 체크한다 (체크 기록을 날짜별로 따로 둔다) */
     return all.map(x=>{const id=x.daily?x.id+"|"+t:x.id;return{...x,ckey:id,day:x.daily?t:x.day,done:id in done?!!done[id]:(x.daily?false:!!x.done)}})
       /* 끝난 일은 그날만 보이고, 못 끝낸 일은 날이 지나도 남는다 */
+      .filter(x=>(x.daily||!x.day||x.day<=t))  /* 날짜가 아직 안 된 일은 그날부터 보인다 */
       .filter(x=>!x.done||(x.day||t)>=t||(done[x.id+"@"]||"")===t)
       .sort((a,b)=>(a.done-b.done)||((!!b.daily)-(!!a.daily))||String(a.day||"").localeCompare(String(b.day||"")));
   }
