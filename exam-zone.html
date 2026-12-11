@@ -7708,6 +7708,7 @@ create policy gns_state_rw on public.gns_state
     const pick = it => third.find(b => Number(b.no) === Number(it.no) && (b.page == null || it.page == null || Number(b.page) === Number(it.page)) && String(b.part || "").toUpperCase() === String(it.part || "").toUpperCase())
       || third.find(b => Number(b.no) === Number(it.no) && (b.page == null || it.page == null || Number(b.page) === Number(it.page)));
     let decided = 0;
+    const notes = [];
     flagged.forEach(it => {
       const b = pick(it);
       if (!b) return;
@@ -7728,6 +7729,10 @@ create policy gns_state_rw on public.gns_state
       it.review = false; it.voted = true;
       it.reason = "다수결 판독(" + [a1, a2, a3].filter(x => x != null).map(x => x || "빈칸").join(" / ") + ") → " + (ok ? "맞음" : "틀림");
       decided++;
+      /* ✍️ 두 판독이 엇갈렸던 글자는 이 학생 글씨 교정 기록으로 남겨 다음 채점 때 참고하게 한다 */
+      if (a2 != null && !eq(a1, a2) && serverReady() && currentId) {
+        notes.push({ a: a1, b: a2, truth: final, unit: unitLabel(e.unit) });
+      }
     });
     if (decided) {
       const earned = res.items.reduce((a, x) => a + (Number(x.points) || 0), 0);
@@ -7736,6 +7741,7 @@ create policy gns_state_rw on public.gns_state
       res.correct_count = res.items.filter(x => x.ok).length;
       res.passed = res.score >= passMark(e);
     }
+    if (notes.length) fnCall({ action: "hw-note", student_id: currentId, notes: notes.slice(0, 10) }, 15000).catch(() => {});
     res.vote = { decided: decided, left: reviewCount(res), at: Date.now() };
     return res.vote;
   }
