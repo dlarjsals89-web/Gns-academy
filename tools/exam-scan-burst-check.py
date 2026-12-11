@@ -363,11 +363,12 @@ with sync_playwright() as p:
     r = entry(pE, 1)['result']
     rev = [(it['label'], it.get('essay')) for it in r['items'] if it.get('review')]
     ess = [it for it in r['items'] if it.get('essay')]
-    ok('⑧-E 빈칸 문항은 판독이 다르면 노란 확인', any(l == '1-A3' for l, _ in rev), rev)
+    a3 = [it for it in r['items'] if it['label'] == '1-A3'][0]
+    ok('⑧-E 판독이 엇갈린 빈칸은 3번째 판독 다수결로 결정(1000 · 맞음)', a3.get('voted') and a3['ok'] and not a3.get('review'), {k: a3.get(k) for k in ('student_answer', 'alt', 'third', 'ok', 'reason')})
     ok('⑧-E 서술형은 받아쓰기가 달라도 노란 확인 없음', not any(e for _, e in rev), rev)
     ok('⑧-E 서술형 부분점수 그대로(3/5) · 점수 반영', [x['points'] for x in ess] == [5, 3, 5] and r['score'] == round((10 + 13) / 25 * 100), ([x['points'] for x in ess], r['score']))
     html = pE.evaluate("() => document.getElementById('items1').innerHTML")
-    ok('⑧-E 서술형에는 O/X 버튼이 없음', html.count('data-rv=') == 2, html.count('data-rv='))
+    ok('⑧-E 다수결로 정해져 O/X 버튼 없음', html.count('data-rv=') == 0, html.count('data-rv='))
     ok('⑧-E 콘솔 에러 0', not eE, eE[:3])
     cE.close()
 
@@ -426,11 +427,12 @@ with sync_playwright() as p:
     pH.route("https://generativelanguage.googleapis.com/**", hH)
     connect(pH); pH.click('#scanAutoSave'); pH.wait_for_timeout(250)
     add_file(pH, 'rv2-1.jpg', JPG1_B64); add_file(pH, 'rv2-2.jpg', JPG2_B64, delta=10)
-    pH.wait_for_function("() => !!(window.__GNS_EXAM__.scan.state().lastAutoSave||{}).why", timeout=90000)
+    pH.wait_for_function("() => !!(window.__GNS_EXAM__.scan.state().lastAutoSave||{}).text", timeout=90000)
     pH.wait_for_timeout(500)
     stH = scan_state(pH)
-    ok('⑧-G 답≠정답인데 맞음 → 한 번 더 채점', hitsH["n"] >= 2, hitsH)
-    ok('⑧-G 그래도 남으면 자동 저장 보류', stH['autoSaved'] == 0 and '자동 검토' in stH['lastAutoSave']['why'], stH['lastAutoSave'])
+    rH = entry(pH, 1)['result']; a3h = [it for it in rH['items'] if it['label'] == '1-A3'][0]
+    ok('⑧-G 답≠정답인데 맞음 → 3번째 판독 요청', hitsH["n"] >= 2, hitsH)
+    ok('⑧-G 3번째도 100으로 읽음 → 다수결로 틀림 · 자동 저장', (not a3h['ok']) and a3h.get('voted') and stH['autoSaved'] == 1, {k: a3h.get(k) for k in ('student_answer', 'third', 'ok', 'reason')})
     ok('⑧-G 콘솔 에러 0', not eG and not eH, (eG + eH)[:3])
     cH.close()
 

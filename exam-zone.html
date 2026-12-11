@@ -7539,6 +7539,92 @@ create policy gns_state_rw on public.gns_state
     res.check = out;
     return out;
   }
+  /* 🗳️ 3번째 판독 — 의심(노란) 문항만 다시 받아 적게 해서, 세 판독 중 두 개가 같은 답으로 정한다 */
+  const READ3_SCHEMA = {
+    type: "OBJECT",
+    properties: { items: { type: "ARRAY", items: { type: "OBJECT", properties: {
+      no: { type: "INTEGER" }, page: { type: "INTEGER" }, part: { type: "STRING" },
+      student_answer: { type: "STRING" }, confidence: { type: "NUMBER" } }, required: ["no", "student_answer"] } } },
+    required: ["items"]
+  };
+  function read3Prompt(list) {
+    return [
+      "너는 시험지 판독 조교다. 문제를 풀거나 채점하지 마라. 정답을 추측하지 마라.",
+      "아래 문항만 학생이 답 칸에 손으로 쓴 '최종 답'을 사진에 보이는 그대로, 한 글자씩 천천히 다시 받아 적어 JSON으로 답한다.",
+      "· 숫자·부호(−)·분수(3/4)·지수(x^2)·소수점·단위를 그대로 옮긴다. 1과 7, 4와 9, 0과 6, −와 =, 소수점 유무를 특히 조심한다.",
+      "· 객관식은 학생이 고른 번호만 적는다. 지우고 다시 쓴 답은 마지막에 남긴 답만 적는다.",
+      "· 비어 있으면 빈 문자열, 읽을 수 없으면 \"?\" 로 적는다.",
+      "· 다시 읽을 문항 (page=쪽, part=구역, no=번호): " + list.map(it => (it.page || 1) + "쪽 " + (it.part || "") + it.no).join(", ")
+    ].join("\n");
+  }
+  async function thirdRead(e, list) {
+    const prompt = read3Prompt(list);
+    const imgs = [e.photo, e.photo2].filter(Boolean);
+    if (!imgs.length) return null;
+    if (serverReady()) {
+      const j = await fnCall({ action: "grade", prompt: prompt, images: imgs, model: "gemini-3.5-flash", schema: READ3_SCHEMA, dual: false,
+        student_id: currentId || "", student_name: studentName(), unit_label: unitLabel(e.unit) }, 90000);
+      return j && j.primary && Array.isArray(j.primary.items) ? j.primary.items : null;
+    }
+    const key = settings.apiKey;
+    if (!key) return null;
+    const r = await fetchTimeout("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=" + encodeURIComponent(key), {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }].concat(imgs.map(p => ({ inlineData: { mimeType: mimeOf(p), data: b64Of(p) } }))) }],
+        generationConfig: { temperature: 0.05, maxOutputTokens: 8192, responseMimeType: "application/json", responseSchema: READ3_SCHEMA } })
+    }, 60000);
+    const d = await r.json();
+    const t = ((((d.candidates || [])[0] || {}).content || {}).parts || []).map(p => p.text || "").join("");
+    const j = JSON.parse((t.match(/\{[\s\S]*\}/) || ["{}"])[0]);
+    return Array.isArray(j.items) ? j.items : null;
+  }
+  function judgeAns(it, ans) {
+    const ca = String(it.correct_answer || "").trim();
+    if (!ca) return null;
+    if (/^[①-⑤1-5](번)?$/.test(ca) && mcNo(ans)) return mcNo(ans) === mcNo(ca);
+    const v = sameAnswer(ans, ca);
+    return v == null ? null : v;
+  }
+  async function voteReview(e, res) {
+    const flagged = (res.items || []).filter(it => it.review && !it.essay && !it.reviewed && !it.adjusted);
+    if (!flagged.length) return { decided: 0, left: 0 };
+    let third = null;
+    try { third = await thirdRead(e, flagged); } catch (err) { third = null; }
+    if (!third) return { decided: 0, left: flagged.length, failed: true };
+    const pick = it => third.find(b => Number(b.no) === Number(it.no) && (b.page == null || it.page == null || Number(b.page) === Number(it.page)) && String(b.part || "").toUpperCase() === String(it.part || "").toUpperCase())
+      || third.find(b => Number(b.no) === Number(it.no) && (b.page == null || it.page == null || Number(b.page) === Number(it.page)));
+    let decided = 0;
+    flagged.forEach(it => {
+      const b = pick(it);
+      if (!b) return;
+      const a1 = String(it.student_answer || ""), a2 = it.alt != null ? String(it.alt) : null, a3 = String(b.student_answer || "");
+      it.third = a3;
+      const eq = (x, y) => x != null && y != null && (sameAnswer(x, y) === true || (mcNo(x) && mcNo(x) === mcNo(y) && /^[①-⑤1-5](번)?$/.test(String(it.correct_answer || "").trim())));
+      let final = null;
+      if (a2 != null && !eq(a1, a2)) {            /* 두 AI 판독이 달랐다 → 3번째가 편드는 쪽 */
+        if (eq(a3, a1)) final = a1; else if (eq(a3, a2)) final = a2;
+      } else {                                     /* 답은 같게 읽었는데 맞음/틀림이 앞뒤가 안 맞았다 → 3번째 판독으로 다시 비교 */
+        if (eq(a3, a1)) final = a1; else if (a3 && a3 !== "?") final = (a2 != null && eq(a3, a2)) ? a2 : null;
+      }
+      if (final == null) return;                  /* 셋 다 다르면 원장님이 본다 */
+      const ok = judgeAns(it, final);
+      if (ok == null) return;
+      it.student_answer = final;
+      it.ok = ok; it.points = ok ? (it.max != null ? it.max : it.points) : 0;
+      it.review = false; it.voted = true;
+      it.reason = "다수결 판독(" + [a1, a2, a3].filter(x => x != null).map(x => x || "빈칸").join(" / ") + ") → " + (ok ? "맞음" : "틀림");
+      decided++;
+    });
+    if (decided) {
+      const earned = res.items.reduce((a, x) => a + (Number(x.points) || 0), 0);
+      const total = (res.official && res.official.max) ? res.official.max : res.items.reduce((a, x) => a + (Number(x.max) || 0), 0);
+      if (total > 0) res.score = Math.max(0, Math.min(100, Math.round(earned / total * 100)));
+      res.correct_count = res.items.filter(x => x.ok).length;
+      res.passed = res.score >= passMark(e);
+    }
+    res.vote = { decided: decided, left: reviewCount(res), at: Date.now() };
+    return res.vote;
+  }
   function reviewCount(res) {
     return res && Array.isArray(res.items) ? res.items.filter(x => x.review).length : 0;
   }
@@ -8276,14 +8362,9 @@ create policy gns_state_rw on public.gns_state
     if (!err && res && aiReady() && res.src === "ai" && !res.wrongPaper) {
       reviewResult(e, res);
       if (reviewCount(res) > 0) {
-        if (btn) btn.textContent = "⏳ 자동 검토 — 의심 문항이 있어 한 번 더 채점 중...";
-        try {
-          const res2 = await geminiGrade(e);
-          if (res2 && !res2.wrongPaper) {
-            reviewResult(e, res2);
-            if (reviewCount(res2) < reviewCount(res) && (res2.items || []).length >= (res.items || []).length) res = res2;
-          }
-        } catch (ex4) { /* 첫 결과 그대로 — 의심 문항은 원장님 확인 */ }
+        /* 🗳️ 3단계 — 의심 문항만 3번째 AI가 다시 읽고 세 판독 중 두 개가 같은 답으로 정한다. 셋 다 다르면 원장님 확인 */
+        if (btn) btn.textContent = "⏳ 자동 검토 — 의심 " + reviewCount(res) + "문항 3번째 판독(다수결) 중...";
+        try { await voteReview(e, res); } catch (ex4) { /* 그대로 — 노란 문항은 원장님 확인 */ }
       }
     }
     /* 🔁 연산처럼 문항이 많은 시험지에서 AI 답이 중간에 끊기면(문항·위치 부족) 짧은 형식으로 한 번 더 채점 */
@@ -8470,7 +8551,7 @@ create policy gns_state_rw on public.gns_state
           (it.alt != null && (rv || it.reviewed) ? '<span class="ans" style="color:#7A5A08">AI① ' + esc(it.student_answer || "(빈칸)") + " · AI② " + esc(it.alt || "(빈칸)") + (it.reviewed ? " · 원장님 " + (it.reviewed === "o" ? "정답" : "오답") + " 처리" : "") + "</span>" : "") +
           (rv && it.essay ? '<span class="ans" style="color:#7A5A08">✍️ 글씨가 흐려요 — 아래 ‘점수 고치기’로 점수만 확인해 주세요</span>' : "") +
           (rv && !it.essay ? '<span style="display:flex;gap:6px;margin:6px 0 2px"><button type="button" class="btn btn-ghost" style="min-height:36px;padding:4px 14px" data-rv="' + k + "|" + idx + '|1">O 정답</button><button type="button" class="btn btn-ghost" style="min-height:36px;padding:4px 14px" data-rv="' + k + "|" + idx + '|0">X 오답</button></span>' : "") +
-          "<em>" + fmtPts(it.points != null ? it.points : 0) + " / " + (it.max != null ? fmtPts(it.max) : "-") + "점" + (it.steps ? " · " + esc(it.steps) : "") + " · " + esc(it.reason) + (it.adjusted ? " · 원장님 조정" : "") + "</em>" +
+          "<em>" + fmtPts(it.points != null ? it.points : 0) + " / " + (it.max != null ? fmtPts(it.max) : "-") + "점" + (it.steps ? " · " + esc(it.steps) : "") + " · " + esc(it.reason) + (it.adjusted ? " · 원장님 조정" : "") + (it.voted ? " · 🗳️" : "") + "</em>" +
           (it.essay && !e.confirmed && it.max > 0 ? ptButtons(k, idx, it) : "") +
           (it.correct_answer ? '<span class="ans">정답 ' + esc(it.correct_answer) + (it.student_answer ? " · 내 답 " + esc(it.student_answer) : "") + "</span>" : "") +
           "</span></div>";
