@@ -213,9 +213,21 @@ function fmtDur(ms){if(ms==null||!isFinite(ms)||ms<=0)return "—";const t=Math.
 /* ============ 실제 시험장·진도 데이터 (읽기 전용) ============
    시험장이 저장한 그대로를 읽는다: 학생 명부(gns-students-v1) · 채점 기록(gns-exams-v1)
    · 학생별 지갑(gns_shared_by_student_v1). 여기서 고치면 시험장 자료가 바뀌므로 읽기만 한다. */
+/* ☁️ 서버(gns-main)에서 받은 명부·채점 기록 — 시험장이 아닌 기기에서도 최신 성적이 보이게 (2026-12-11) */
+let CLOUD={students:null,exams:null,at:0,err:""};
+function cloudCfgR(){const c=readLS("gns-cloud-v1")||{};let u=String(c.url||"").trim().replace(/\/+$/,"").replace(/\/rest\/v1(\/.*)?$/i,"");if(u&&!/^https?:\/\//i.test(u))u="https://"+u;return{url:u,key:String(c.key||"").trim()}}
+async function pullCloud(){
+  const c=cloudCfgR();if(!c.url||!c.key){CLOUD.err="이 기기에 클라우드 연결 정보가 없어요";return false}
+  try{const r=await fetch(c.url+"/rest/v1/gns_state?id=eq.gns-main&select=students,exams,updated_at",{headers:{apikey:c.key,Authorization:"Bearer "+c.key},cache:"no-store"});
+    if(!r.ok)throw new Error("HTTP "+r.status);const j=await r.json();const row=Array.isArray(j)&&j[0];
+    if(row){CLOUD.students=row.students||null;CLOUD.exams=row.exams||null;CLOUD.at=Date.now();CLOUD.err="";return true}
+  }catch(e){CLOUD.err=String(e.message||e)}
+  return false;
+}
+function stuDocs(){const a=[readLS(STU_KEY)||{}];if(CLOUD.students)a.push(CLOUD.students);return a}
 function liveStudents(){
-  const doc=readLS(STU_KEY)||{};const out=[];
-  (doc.students||[]).forEach(s=>{if(!s||!s.id)return;out.push({id:"L:"+s.id,name:s.name||"이름 없음",grade:GRADE_LABEL[s.grade]||s.grade||"",live:true,raw:s})});
+  const out=[];const seen={};
+  stuDocs().forEach(doc=>(doc.students||[]).forEach(s=>{if(!s||!s.id||s.demo||seen[s.id])return;seen[s.id]=1;out.push({id:"L:"+s.id,name:s.name||"이름 없음",grade:GRADE_LABEL[s.grade]||s.grade||"",live:true,raw:s})}));
   return out;
 }
 function liveRecords(){
@@ -226,14 +238,14 @@ function liveRecords(){
     const k=sid+"|"+unit+"|"+stage+"|"+at;if(seen[k])return;seen[k]=1;
     out.push({id:"L:"+k,sid:"L:"+sid,date:at?new Date(at).toISOString().slice(0,10):"",
       unit:unit,stage:stage,score:Math.round(+r.score||0),pass:(r.pass!=null?!!r.pass:(+r.score||0)>=PASS),
-      timeMs:(r.timeMs!=null?+r.timeMs:null),wrong:r.wrong||[],weak:r.weak_points||[],live:true,at:at});
+      timeMs:(r.timeMs!=null?+r.timeMs:null),wrong:r.wrong||[],weak:r.weak_points||[],live:true,at:at,pk:r.pkey||r.code||""});
   };
-  const ex=readLS(EXAM_KEY)||{};
-  (ex.records||[]).forEach(r=>{if(r&&!r.demo)push(r)});
-  const stu=readLS(STU_KEY)||{};
-  (stu.students||[]).forEach(s=>{(s.exams||[]).forEach(e=>push(Object.assign({studentId:s.id},e)))});
+  [readLS(EXAM_KEY)||{},CLOUD.exams||{}].forEach(ex=>(ex.records||[]).forEach(r=>{if(r&&!r.demo)push(r)}));
+  stuDocs().forEach(stu=>(stu.students||[]).forEach(s=>{(s.exams||[]).forEach(e=>push(Object.assign({studentId:s.id},e)))}));
   out.sort((a,b)=>b.at-a.at);
-  return out;
+  /* 같은 학생 · 같은 시험지(코드)는 마지막 것만 (시험장 덮어쓰기와 같은 규칙) */
+  const lastPk={};
+  return out.filter(r=>{const pk=r.pk;if(!pk)return true;const k=r.sid+"|"+pk;if(lastPk[k])return false;lastPk[k]=1;return true});
 }
 function coinsOf(id){
   let sid=String(id||"").replace(/^L:/,"");
@@ -245,9 +257,13 @@ let LIVE={students:[],records:[],at:0};
 function reloadLive(){
   LIVE={students:liveStudents(),records:liveRecords(),at:Date.now()};
   const n=$("liveInfo");
-  if(n)n.textContent="실제 데이터 · 학생 "+LIVE.students.length+"명 · 채점 "+LIVE.records.length+"건 (방금 읽음)";
+  if(n)n.textContent="실제 데이터 · 학생 "+LIVE.students.length+"명 · 채점 "+LIVE.records.length+"건"+(CLOUD.at?" · ☁️ 서버 최신 ("+new Date(CLOUD.at).toTimeString().slice(0,5)+")":CLOUD.err?" · ⚠️ 서버를 못 읽음: "+CLOUD.err:" · 서버에서 받는 중…");
   render();
 }
+/* 열 때 · 30초마다 · 다른 탭에서 돌아올 때 서버에서 새로 받는다 */
+async function refreshCloud(){await pullCloud();reloadLive()}
+setInterval(()=>{if(!document.hidden)refreshCloud()},30000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshCloud()});
 function allStudents(){
   const out=LIVE.students.slice();
   const names={};out.forEach(s=>{names[(s.name||"")+"|"+(s.grade||"")]=1});
@@ -398,7 +414,9 @@ async function phOpen(id){
  }catch(e){V.replaceChildren(el("p","⚠ "+String(e.message||e),"no"))}
 }
 $("phGo").onclick=phLoad;$("phS").onchange=phRender;$("phF").onchange=phRender;
-document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));document.querySelectorAll(".tab").forEach(s=>s.hidden=s.id!==b.dataset.t);if(b.dataset.t==="pho"&&!PH.items.length&&phCode())phLoad()});
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));document.querySelectorAll(".tab").forEach(s=>s.hidden=s.id!==b.dataset.t);if(b.dataset.t==="pho"&&phCode())phLoad()});
+/* 시험지 사진 탭을 보고 있으면 1분마다 새로 받는다 (방금 채점한 시험지도 바로 보이게) */
+setInterval(()=>{const t=document.getElementById("pho");if(t&&!t.hidden&&!document.hidden&&phCode())phLoad()},60000);
 $("rF").onchange=render;$("rD").value=new Date().toISOString().slice(0,10);
 $("sAdd").onclick=()=>{const n=$("sN").value.trim();if(!n)return;DB.students.push({id:uid(),name:n,grade:$("sG").value.trim(),phone:$("sH").value.trim()});["sN","sG","sH"].forEach(i=>$(i).value="");save();render()};
 $("rAdd").onclick=()=>{const sid=$("rS").value,u=$("rU").value.trim(),p=$("rP").value;if(!sid||!u||p===""||!$("rD").value){alert("학생, 날짜, 단원, 점수를 모두 입력해 주세요.");return}
@@ -761,5 +779,5 @@ $("hRe").onclick=()=>{const b=$("hRe");if(HWCTX){$("pS").value=HWCTX.sid;$("pA")
 $("hPr").onclick=printHw;
 $("pGo").onclick=report;$("pPr").onclick=()=>{report();document.body.classList.remove("print-hw");window.print()};
 const _render=render;render=function(){_render();renderIdle();paintAi()};
-reloadLive();paintAi();
+reloadLive();paintAi();refreshCloud();
 </script></body></html>
