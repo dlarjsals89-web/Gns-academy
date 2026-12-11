@@ -1249,6 +1249,7 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
       <button type="button" class="scan-boot" id="scanBootBtn" hidden title="지난번에 쓰던 스캔 폴더에 한 번에 다시 연결하고 자동 채점을 시작합니다">▶ 스캔 폴더 바로 시작</button>
       <span class="scan-live" id="scanLive" hidden>
         <b id="scanLiveName">🖨️ 스캔 감시중</b>
+        <a href="grade-live.html" target="_blank" rel="noopener" title="채점 상황을 다른 창·다른 기기에서 실시간으로 봅니다" style="font-weight:800;color:#127e7f;text-decoration:none;border:1px solid #9fd3d1;border-radius:8px;padding:2px 8px;background:#effafa">📡 실시간 현황</a>
         <label>대상
           <select id="scanTarget" aria-label="스캔을 넣을 부스">
             <option value="0">자동</option>
@@ -4043,6 +4044,7 @@ create policy gns_state_rw on public.gns_state
     if (!all.length) return Promise.resolve(null);
     const sug = (suggest || []).filter(s => s && !s.demo).slice(0, 4);
     const lab = s => s.name + (s.grade ? " (" + (GRADE_LABEL[s.grade] || s.grade) + ")" : "");
+    liveEv("ask", { k: k || 0, read: String(readName || "").trim().slice(0, 20) });
     return scanBannerShow({
       kind: "ask", icon: "👤",
       title: "👤 시험지 이름 '" + String(readName || "").trim() + "'을(를) 명단에서 찾지 못했어요 — 누구 시험지인가요?",
@@ -4132,6 +4134,7 @@ create policy gns_state_rw on public.gns_state
     const e = entry(k);
     if (!v.ok) {
       SCAN.autoSaveHeld++;
+      liveEv("held", { k: k, name: studentName(), unit: unitLabel(e.unit), stage: (STAGE_DEF[e.stage] || {}).short || "", why: String(e._autoHold || v.why || "").slice(0, 70) });
       SCAN.lastAutoSave = { at: Date.now(), ok: false, k: k, why: v.why, confirmed: !!e.confirmed,
         autoUnit: !!e._autoUnitSwitched, hold: e._autoHold || "",
         text: e._autoHold ? ("⚠️ 자동 저장 보류 — " + e._autoHold)
@@ -4474,6 +4477,7 @@ create policy gns_state_rw on public.gns_state
       /* 버리지 않는다 — 대기줄에 남겨 두고, 앞 시험지를 확정하면 이어서 채점한다 (알림은 한 번만) */
       if (!SCAN.queueHeld) {
         const left = Math.max(1, (SCAN.queue || []).length);
+        liveEv("full", { n: left });
         scanAlertShow("⏸️ 1·2·3번 자리가 모두 시험지로 차 있어요 — 스캔 " + left + "장이 대기 중입니다. 앞 시험지를 확정하거나 ‘사진 지우기’를 누르면 다시 스캔하지 않아도 이어서 채점합니다");
         toast("⏸️ 자리가 다 찼어요 — 앞 시험지를 확정하면 대기 중인 스캔을 이어서 채점합니다");
       }
@@ -4520,6 +4524,7 @@ create policy gns_state_rw on public.gns_state
     const L = scanTargetLabel(k);
     const b = !!(e.photo2 || e.hasPhoto2);
     const where = r.pages.length > 1 ? "1·2쪽" : (r.slots[0] === 2 ? "2쪽(뒷면)" : "1쪽");
+    liveEv("recv", { k: k, name: studentName(), unit: unitLabel(e.unit), stage: (STAGE_DEF[e.stage] || {}).short || "", where: where, file: String((files[0] || {}).name || "").slice(0, 40) });
     const msg = "🖨️ " + k + "번 부스 " + where + " 스캔 넣었어요";
     if (need === 2 && !b) {
       /* 1쪽만 들어왔다 — 2쪽을 기다리며 멈춰 있지 않게 ‘지금 채점’ 버튼을 즉시 띄운다 */
@@ -4549,6 +4554,7 @@ create policy gns_state_rw on public.gns_state
   }
   function scanStop(quiet) {
     SCAN.watching = false;
+    liveEv("stop", {});
     if (SCAN.timer) { try { camClear(SCAN.timer); } catch (e) {} SCAN.timer = 0; }
     scanRender();
     if (!quiet) toast("🖨️ 스캔 감시를 멈췄어요 · 다시 켜려면 ‘스캔 폴더 재연결’");
@@ -8063,8 +8069,80 @@ create policy gns_state_rw on public.gns_state
     try { d = localStorage.getItem("gns-grade-dev-v1") || ""; if (!d) { d = "t" + Math.random().toString(36).slice(2, 8); localStorage.setItem("gns-grade-dev-v1", d); } } catch (err) { d = "t0"; }
     return d;
   }
+  /* 📡 실시간 채점 현황판(grade-live.html)용 — 이 기기의 스캔 감시·자리·최근 일을 서버에 짧게 올린다
+     (gns_state 의 gns-remote-cam-board-{기기} 줄 · 사진·답은 올리지 않는다) */
+  const LIVE_EV_KEY = "gns-grade-board-ev-v1";
+  let liveEvs = (() => { try { const d = JSON.parse(localStorage.getItem(LIVE_EV_KEY) || "null"); return d && Array.isArray(d.ev) ? d.ev : []; } catch (err) { return []; } })();
+  let liveTimer = 0, liveLastPush = 0;
+  function liveEv(type, info) {
+    try {
+      const o = Object.assign({ t: type, at: Date.now() }, info || {});
+      liveEvs.push(o);
+      const cut = Date.now() - 36 * 3600e3;
+      liveEvs = liveEvs.filter(x => x.at > cut).slice(-60);
+      try { localStorage.setItem(LIVE_EV_KEY, JSON.stringify({ ev: liveEvs })); } catch (err) {}
+      livePushSoon(600);
+    } catch (err) {}
+  }
+  function liveSlot(k) {
+    try {
+      const e = entry(k), st = scanSlotState(k), res = e.result;
+      let state = "empty", why = "";
+      if (e.confirmed) state = "saved";
+      else if (grading && SCAN_UNIT.gradedK === k) state = "grading";
+      else if (e.lastError) { state = "fail"; why = String(e.lastError).slice(0, 60); }
+      else if (res) {
+        const v = scanSaveVerdict(k);
+        state = e._autoHold || (res && reviewCount(res)) || (e._autoSavePending && !v.ok) ? "hold" : "graded";
+        if (state === "hold") why = String(e._autoHold || v.why || "").slice(0, 70);
+      } else if (st.has1 || st.has2) state = (scanNeedPages(k) === 2 && st.has1 && !st.has2) ? "wait2" : "ready";
+      return { k: k, name: studentName(), unit: unitLabel(e.unit), stage: (STAGE_DEF[e.stage] || {}).short || "",
+        state: state, score: res && isFinite(Number(res.score)) ? Math.round(Number(res.score)) : null, why: why,
+        rev: res ? reviewCount(res) : 0 };
+    } catch (err) { return { k: k, state: "empty" }; }
+  }
+  function livePushSoon(ms) {
+    if (liveTimer) return;
+    liveTimer = setTimeout(() => { liveTimer = 0; livePush(); }, ms == null ? 600 : ms);
+  }
+  function livePush() {
+    try {
+      if (window.GNS_SIM || !cloudConfigured()) return;
+      liveLastPush = Date.now();
+      const day = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+      const todayEv = liveEvs.filter(x => new Date(x.at + 9 * 3600e3).toISOString().slice(0, 10) === day);
+      const doc = {
+        v: 1, at: Date.now(), dev: gradeLiveDev(), seat: SEAT_ON ? SEAT_PARAM : 0,
+        watching: !!SCAN.watching, folder: SCAN.folder || "", auto: !!SCAN.auto, autoSave: !!SCAN.autoSave,
+        queued: (SCAN.queue || []).length, full: !!SCAN.queueHeld, grading: !!grading,
+        student: studentName(), slots: [1, 2, 3].filter(k => !stationBlocked(k)).map(liveSlot),
+        today: {
+          recv: todayEv.filter(x => x.t === "recv").length, done: todayEv.filter(x => x.t === "done").length,
+          saved: todayEv.filter(x => x.t === "saved").length, held: todayEv.filter(x => x.t === "held").length,
+          fail: todayEv.filter(x => x.t === "fail").length
+        },
+        ev: liveEvs.slice(-30)
+      };
+      const c = cloudCfg();
+      fetchTimeout(c.url + "/rest/v1/gns_state?on_conflict=id", {
+        method: "POST",
+        headers: { apikey: c.key, Authorization: "Bearer " + c.key, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
+        body: JSON.stringify({ id: "gns-remote-cam-board-" + doc.dev, students: doc, exams: {}, updated_at: new Date().toISOString() })
+      }, 8000).catch(() => {});
+    } catch (err) {}
+  }
+  /* 스캔 감시 중에는 5초마다 살아 있다고 알린다 (상태가 바뀌면 그 즉시) */
+  setInterval(() => { try { if ((SCAN.watching || grading) && Date.now() - liveLastPush > 4800) livePush(); } catch (err) {} }, 5000);
   function gradeLive(st, extra) {
     try {
+      try {
+        const ex = extra || {}, ek = Number(ex.k) || 0, ee = ek ? entry(ek) : null;
+        liveEv(st === "done" ? "done" : st === "fail" ? "fail" : st === "retry" ? "retry" : "grading", {
+          k: ek, name: studentName(), unit: ee ? unitLabel(ee.unit) : "", stage: ee ? ((STAGE_DEF[ee.stage] || {}).short || "") : "",
+          score: ex.score != null ? Math.round(ex.score) : undefined, msg: ex.msg ? String(ex.msg).slice(0, 70) : undefined,
+          tryN: ex.tryN || undefined
+        });
+      } catch (err2) {}
       const day = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
       let prev = null;
       try { prev = JSON.parse(localStorage.getItem("gns-grade-live-v1") || "null"); } catch (err) {}
@@ -8662,6 +8740,7 @@ create policy gns_state_rw on public.gns_state
     const wasPassed = !!cqOf(currentStudent(), e.unit)[e.stage];
     const link = applyToMap(k, e, score);
     e.confirmed = true;
+    liveEv("saved", { k: k, name: studentName(), unit: unitLabel(e.unit), stage: (STAGE_DEF[e.stage] || {}).short || "", score: Math.round(score), pass: !!(link && link.pass), auto: !!e._autoSavePending });
     archiveConfirmed(k, e, score);
     e.score = score;
     e.at = Date.now();
