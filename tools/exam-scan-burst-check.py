@@ -371,6 +371,33 @@ with sync_playwright() as p:
     ok('⑧-E 콘솔 에러 0', not eE, eE[:3])
     cE.close()
 
+    # ── ⑧-F 시험지 이름을 명단에서 못 찾으면 원장님이 학생을 고르는 창 → 고르면 그 학생으로 채점·저장 ──
+    STU2 = json.loads(json.dumps(STUDENTS))
+    STU2["students"].append({"id": "stu-se", "name": "이세은", "grade": "e4", "memo": "", "createdAt": 2,
+                             "statuses": {}, "conquest": {}, "exams": [], "pin": None, "demo": False})
+    cF = browser.new_context(viewport={"width": 1440, "height": 900}, locale='ko-KR'); pF = cF.new_page(); eF = []
+    pF.on('pageerror', lambda e: eF.append(str(e)))
+    seed(pF, API_SETTINGS, STU2)
+    pF.add_init_script("try { sessionStorage.setItem('gns-admin-session', String(Date.now())); } catch (e) {}")
+    pF.add_init_script(FAKE_DIR)
+    pF.goto(BASE + '/exam-zone.html', wait_until='networkidle'); pF.wait_for_timeout(700)
+    mock_grade(pF, GRADE_FULL)
+    pF.evaluate("(v) => { window.__GNS_TEST = { paperId: v }; }",
+                {"unit_code": "초4-01", "unit_title": "네 자리 수", "stage": "개념", "confidence": 0.95, "student_name": "이채은"})
+    connect(pF)
+    pF.click('#scanAutoSave'); pF.wait_for_timeout(250)
+    add_file(pF, 'nm-1.jpg', JPG1_B64); add_file(pF, 'nm-2.jpg', JPG2_B64, delta=10)
+    pF.wait_for_selector('#sbBtns select', timeout=60000)
+    title = pF.evaluate("() => document.getElementById('sbTitle').textContent")
+    btns = pF.evaluate("() => [...document.querySelectorAll('#sbBtns button')].map(b => b.textContent)")
+    ok('⑧-F 이름을 못 찾으면 학생 고르기 창', '이채은' in title and any('이세은' in b for b in btns), (title, btns))
+    pF.click('#sbBtns button.pri')   # 추천 후보(이세은) 버튼
+    pF.wait_for_function("() => window.__GNS_EXAM__.scan.state().autoSaved >= 1", timeout=60000)
+    who = pF.evaluate("() => (JSON.parse(localStorage.getItem('gns-exams-v1')||'{\"records\":[]}').records||[]).map(r => r.name)")
+    ok('⑧-F 고른 학생(이세은)으로 채점·자동 저장', who == ['이세은'], who)
+    ok('⑧-F 콘솔 에러 0', not eF, eF[:3])
+    cF.close()
+
     browser.close()
 
 fails = [r for r in results if not r[1]]

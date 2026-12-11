@@ -987,16 +987,20 @@
     emit();
     return ok;
   }
-  function stuAdd(name, grade, avatar) {
+  /* unitId 를 주면 그 단원을 ‘지금 하는 단원(진행중)’으로 두고, 학년은 그 단원의 학년으로 정한다 */
+  function stuAdd(name, grade, avatar, unitId) {
     var d = stuRawDoc();
     var g = STU_GRADES.some(function (x) { return x[0] === grade; }) ? grade : 'm1';
+    var statuses = {};
+    if (unitId) statuses[String(unitId)] = 'active';
     var st = {
       id: 'stu-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6),
       name: String(name || '').trim().slice(0, 20) || '이름 없음',
       grade: g, memo: '', createdAt: Date.now(),
-      statuses: {}, conquest: {}, exams: [], pin: null, demo: false,
+      statuses: statuses, conquest: {}, exams: [], pin: null, demo: false,
       avatar: normAvatar(avatar)
     };
+    if (unitId) st.startUnit = String(unitId);
     d.students.push(st);
     if (!d.selected) d.selected = st.id;
     stuSaveRaw(d);
@@ -1054,6 +1058,10 @@
     var label = {};
     STU_GRADES.forEach(function (g) { label[g[0]] = g[1]; });
     var openAv = {};         /* 이번 화면에서 캐릭터 고르개를 펼쳐 둔 학생 id */
+    /* 단원 목록 — 넘겨주면 등록 칸이 ‘학년’ 대신 ‘지금 하는 단원’이 된다 ({id, n|name, t|tier}) */
+    var units = (Array.isArray(opts.units) ? opts.units : []).map(function (u) {
+      return u && u.id ? { id: String(u.id), n: String(u.n || u.name || u.id), t: String(u.t || u.tier || '') } : null;
+    }).filter(function (u) { return u && u.t; });
     var newAvOpen = false;
     var newAv = normAvatar(null);
     function list() { return stuRawDoc().students.filter(function (s) { return s && s.id; }); }
@@ -1080,13 +1088,21 @@
           '<button type="button" class="gsm-del" data-del="1">삭제</button></div>' +
           '<div class="gsm-avp" data-avp="' + String(s.id).replace(/"/g, '&quot;') + '"' + (openAv[s.id] ? '' : ' hidden') + '></div>' +
           '<span class="gsm-avt" data-avt="' + String(s.id).replace(/"/g, '&quot;') + '">' + esc(avLabel(av)) + '</span>';
-      }).join('') || '<p class="gsm-none">아직 등록된 학생이 없습니다 — 이름과 학년을 넣고 등록해 주세요.</p>';
+      }).join('') || '<p class="gsm-none">아직 등록된 학생이 없습니다 — 이름과 ' + (units.length ? '지금 하는 단원' : '학년') + '을 넣고 등록해 주세요.</p>';
       box.innerHTML = '<div class="gsm-list">' + rows + '</div>' +
         '<div class="gsm-add">' +
         '<input type="text" class="gsm-name" maxlength="12" placeholder="학생 이름" aria-label="새 학생 이름">' +
-        '<select class="gsm-grade" aria-label="새 학생 학년">' +
-        STU_GRADES.map(function (g) { return '<option value="' + g[0] + '"' + (g[0] === 'm1' ? ' selected' : '') + '>' + g[1] + '</option>'; }).join('') +
-        '</select><button type="button" class="gsm-addbtn">＋ 등록</button></div>' +
+        (units.length
+          /* 📚 학년 대신 ‘지금 하는 단원’으로 등록 — 학년은 그 단원에서 정해진다 */
+          ? '<select class="gsm-grade gsm-unit" aria-label="새 학생이 지금 하는 단원"><option value="">지금 하는 단원 고르기</option>' +
+            STU_GRADES.map(function (g) {
+              var us = units.filter(function (u) { return u.t === g[0]; });
+              return us.length ? '<optgroup label="' + g[1] + '">' + us.map(function (u) { return '<option value="' + esc(u.id) + '">' + esc(g[1] + ' · ' + u.n) + '</option>'; }).join('') + '</optgroup>' : '';
+            }).join('') + '</select>'
+          : '<select class="gsm-grade" aria-label="새 학생 학년">' +
+            STU_GRADES.map(function (g) { return '<option value="' + g[0] + '"' + (g[0] === 'm1' ? ' selected' : '') + '>' + g[1] + '</option>'; }).join('') +
+            '</select>') +
+        '<button type="button" class="gsm-addbtn">＋ 등록</button></div>' +
         '<button type="button" class="gsm-artbtn" id="gsmNewArt">' + (newAvOpen ? '🎨 새 학생 캐릭터 접기' : '🎨 새 학생 캐릭터 고르기') + '</button>' +
         '<div class="gsm-avp" id="gsmNewAvp"' + (newAvOpen ? '' : ' hidden') + '></div>';
 
@@ -1136,7 +1152,12 @@
       box.querySelector('.gsm-addbtn').addEventListener('click', function () {
         var v = String(nm.value || '').trim();
         if (!v) { if (opts.toast) opts.toast('학생 이름을 넣어 주세요'); try { nm.focus(); } catch (e) { } return; }
-        var st = stuAdd(v, gr.value, newAv);
+        var st;
+        if (units.length) {
+          var uu = units.filter(function (u) { return u.id === gr.value; })[0];
+          if (!uu) { if (opts.toast) opts.toast('지금 하는 단원을 골라 주세요'); try { gr.focus(); } catch (e) { } return; }
+          st = stuAdd(v, uu.t, newAv, uu.id);
+        } else st = stuAdd(v, gr.value, newAv);
         newAv = normAvatar(null); newAvOpen = false;
         openAv[st.id] = true;            /* 등록하자마자 그 학생 캐릭터를 다듬게 */
         paint();
@@ -1144,7 +1165,8 @@
         var nb = box.querySelector('[data-art="' + st.id + '"]');
         if (nb) nb.click();
         if (opts.onChange) opts.onChange(st.id, 'add');
-        if (opts.toast) opts.toast(v + ' 학생을 등록했습니다 · ' + (label[st.grade] || st.grade) + ' · 🎨 캐릭터를 골라 주세요');
+        var un = st.startUnit ? (units.filter(function (u) { return u.id === st.startUnit; })[0] || {}).n : '';
+        if (opts.toast) opts.toast(v + ' 학생을 등록했습니다 · ' + (label[st.grade] || st.grade) + (un ? ' · ' + un + '부터' : '') + ' · 🎨 캐릭터를 골라 주세요');
       });
       nm.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); box.querySelector('.gsm-addbtn').click(); } });
       Array.prototype.forEach.call(box.querySelectorAll('[data-del]'), function (b) {
