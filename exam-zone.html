@@ -10922,6 +10922,19 @@ create policy gns_state_rw on public.gns_state
   paint();
   window.GNS_FS = { on: function () { return !!fsNow(); }, supported: supported };
 })();
+
+/* 다른 화면(성적표 등)에서 "AI 키 넣으러 가기"로 왔을 때: 원장님 설정을 열고 10초 세팅 코드 칸으로 바로 */
+window.addEventListener("load", function () {
+  if (location.hash !== "#setup") return;
+  setTimeout(function () {
+    var b = document.getElementById("settingsBtn"); if (b) b.click();
+    var t = setInterval(function () {
+      var e = document.getElementById("setupImport");
+      if (e && e.offsetParent) { clearInterval(t); var blk = e.closest(".set-block"); blk.scrollIntoView({ block: "center" }); blk.style.outline = "3px solid #F59E0B"; blk.style.borderRadius = "12px"; }
+    }, 300);
+    setTimeout(function () { clearInterval(t); }, 120000);
+  }, 700);
+});
 </script>
 </body>
 </html>
