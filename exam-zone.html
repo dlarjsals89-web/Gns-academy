@@ -4608,14 +4608,20 @@ create policy gns_state_rw on public.gns_state
       const newest = pr.fresh.slice().sort((a, b) => (b.at || 0) - (a.at || 0))[0];
       const ans = await scanBannerShow({
         kind: "ask", icon: "📂",
-        title: "📂 시험장이 닫혀 있던 동안 새 스캔 파일 " + n + "개가 들어왔어요. 가져올까요?",
-        sub: "가장 최근 파일: " + (newest ? newest.name : "") + " · 지금 대상 " + scanTargetLabel().text,
+        title: "📂 시험장이 닫혀 있던(새로고침한) 동안 채점 안 된 스캔 " + n + "장이 있어요. 채점할까요?",
+        sub: "가장 최근 파일: " + (newest ? newest.name : "") + " · 들어온 순서대로 한 장씩 채점합니다",
         buttons: [
-          { label: "최신 파일 가져오기", cls: "pri", value: "latest" },
+          { label: "모두 차례로 채점 (" + n + "장)", cls: "pri", value: "all" },
+          { label: "최신 1장만", value: "latest" },
           { label: "모두 건너뛰기", value: "skip" }
         ]
       });
-      if (ans === "latest" && newest) {
+      if (ans === "all") {
+        /* 🔁 새로고침 전에 대기줄에 있던 스캔까지 — 하나도 버리지 않고 대기줄에 다시 넣는다 */
+        pr.fresh.forEach(o => { SCAN.seen.delete(o.key); if (!SCAN.queue.some(q => q.key === o.key)) SCAN.queue.push({ file: o.file, name: o.name, key: o.key }); });
+        toast("📂 채점 안 된 스캔 " + n + "장을 차례로 채점합니다");
+        scanSchedule(300);
+      } else if (ans === "latest" && newest) {
         toast("📂 닫혀 있던 동안 들어온 최신 스캔을 가져옵니다 · " + newest.name);
         try { await scanTake([newest.file]); } catch (e) {}
       } else {
