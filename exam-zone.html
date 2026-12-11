@@ -3332,6 +3332,8 @@ create policy gns_state_rw on public.gns_state
     locked: 0,
     lockAlerted: false,
     tries: new Map(),         /* 처리 실패 횟수 — 3번 실패하면 놓아준다 */
+    queue: [],                /* 🔁 연속 스캔 대기줄 — 한 파일씩 차례로 채점 */
+    queueHeld: false,         /* 자리가 다 차서 대기줄이 멈춰 있는지 */
     bootPerm: "",             /* 페이지를 열 때 확인한 폴더 권한(granted|prompt|denied) */
     autoStarted: false,       /* 클릭 없이 자동으로 감시를 시작했는지 */
     routed: null              /* 마지막으로 자리를 옮겨 받은 기록 (검증·안내용) */
@@ -4163,6 +4165,7 @@ create policy gns_state_rw on public.gns_state
      저장해 둔 seenFiles 가 있으면 그 뒤에 생긴 파일을 fresh 로 돌려준다 → 닫혀 있던 동안 온 스캔을 알린다 */
   async function scanPrime(saved) {
     SCAN.pending = new Map();
+    SCAN.queue = []; SCAN.queueHeld = false;
     const list = await scanListFiles();
     const have = Array.isArray(saved) ? new Set(saved) : (saved instanceof Set ? saved : null);
     const fresh = [];
@@ -4234,26 +4237,41 @@ create policy gns_state_rw on public.gns_state
       SCAN.lockAlerted = false;
     }
 
+    /* 🔁 연속 스캔 — 새 파일은 대기줄에 넣고 ‘한 파일씩’ 차례로 채점한다.
+       (예전에는 한 번에 들어온 파일을 모두 한 자리에 넣어, 채점 중에 쌓인 다음 시험지들이 버려졌다)
+       · 스캔한 순서(수정 시각 → 이름)대로 처리
+       · 1쪽 파일 다음에 온 파일은 기존 규칙대로 그 자리 2쪽(뒷면)으로 이어진다
+       · 1·2·3번 자리가 다 차 있으면 버리지 않고 대기줄에 남겨 두었다가 자리가 비면 이어서 채점 */
+    found.forEach(o => { if (!SCAN.queue.some(q => q.key === o.key)) SCAN.queue.push(o); });
+    SCAN.queue.sort((a, b) => ((a.file.lastModified || 0) - (b.file.lastModified || 0)) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     let took = 0;
-    if (found.length) {
+    while (SCAN.queue.length && SCAN.watching) {
+      const o = SCAN.queue[0];
+      let r = null;
       try {
-        await scanTake(found.map(o => o.file));
-        found.forEach(o => SCAN.seen.add(o.key));
-        SCAN.tries.clear();
-        SCAN.lockAlerted = false;
-        scanSeenSave();
-        took = found.length;
+        r = await scanTake([o.file]);
       } catch (err) {
         /* 처리하지 못한 파일 — 다음 차례에 다시 시도하고, 3번 실패하면 놓아준다 */
-        found.forEach(o => {
-          const n = (SCAN.tries.get(o.name) || 0) + 1;
-          SCAN.tries.set(o.name, n);
-          if (n >= 3) SCAN.seen.add(o.key);
-        });
+        const n = (SCAN.tries.get(o.name) || 0) + 1;
+        SCAN.tries.set(o.name, n);
+        if (n >= 3) { SCAN.seen.add(o.key); SCAN.queue.shift(); scanSeenSave(); }
         scanAlertShow("🚨 스캔을 받았지만 채점으로 넘기지 못했어요 — " + scanErrText(err) + " · 스캔 감시는 계속합니다");
+        break;
       }
+      if (r && r.why === "all-busy") {
+        /* 자리가 다 찼다 — 이 파일과 뒤 파일은 대기줄에 그대로 두고, 자리가 비면 다음 차례에 이어서 */
+        SCAN.queueHeld = true;
+        break;
+      }
+      SCAN.queue.shift();
+      SCAN.seen.add(o.key);
+      SCAN.tries.delete(o.name);
+      SCAN.lockAlerted = false;
+      if (SCAN.queueHeld) { SCAN.queueHeld = false; try { scanAlertHide(); } catch (e) {} }
+      scanSeenSave();
+      took++;
     }
-    return { new: took, error: dirErr ? String(dirErr && dirErr.message || dirErr) : null };
+    return { new: took, queued: SCAN.queue.length, error: dirErr ? String(dirErr && dirErr.message || dirErr) : null };
   }
   /* 스캔 → 채점 → (자동 저장). 실패는 조용히 삼키지 않고 고정 알림에 원인을 남긴다 */
   async function scanGradeAndMaybeSave(k, wantSave) {
@@ -4322,8 +4340,12 @@ create policy gns_state_rw on public.gns_state
     /* 어느 자리에 담을까 — 확정된 자리는 비우고, 처리 안 된 스캔은 덮지 않고 빈 자리로 */
     const slot = await scanResolveSlot(k);
     if (slot.why === "all-busy") {
-      scanAlertShow("🚨 " + k + "번 자리를 비롯해 1·2·3번 자리가 모두 시험지로 차 있어요 — 이 스캔은 넣지 못했습니다. 앞 시험지를 확정하거나 ‘사진 지우기’를 누른 뒤 다시 스캔해 주세요");
-      toast("🚨 자리가 다 찼어요 — 앞 시험지를 확정하거나 사진을 지운 뒤 다시 스캔해 주세요");
+      /* 버리지 않는다 — 대기줄에 남겨 두고, 앞 시험지를 확정하면 이어서 채점한다 (알림은 한 번만) */
+      if (!SCAN.queueHeld) {
+        const left = Math.max(1, (SCAN.queue || []).length);
+        scanAlertShow("⏸️ 1·2·3번 자리가 모두 시험지로 차 있어요 — 스캔 " + left + "장이 대기 중입니다. 앞 시험지를 확정하거나 ‘사진 지우기’를 누르면 다시 스캔하지 않아도 이어서 채점합니다");
+        toast("⏸️ 자리가 다 찼어요 — 앞 시험지를 확정하면 대기 중인 스캔을 이어서 채점합니다");
+      }
       return { skipped: true, why: "all-busy" };
     }
     if (slot.why === "blocked") {
@@ -10076,6 +10098,7 @@ create policy gns_state_rw on public.gns_state
       rewind: (k, ms) => { const kk = Number(k) || 1, e = entry(kk); e.shotAt = Date.now() - (Number(ms) || 0); persistZone(); return e.shotAt; },
       state: () => ({
         watching: SCAN.watching, folder: SCAN.folder, target: scanTargetK(), fixed: SCAN.target,
+        queued: SCAN.queue.length, queueHeld: SCAN.queueHeld,
         auto: SCAN.auto, autoSave: SCAN.autoSave, autoSaved: SCAN.autoSaved, autoSaveHeld: SCAN.autoSaveHeld,
         lastAutoSave: SCAN.lastAutoSave,
         autoUnit: !!SCAN_UNIT.on, autoUnitCalls: SCAN_UNIT.calls, autoUnitSwitched: SCAN_UNIT.switched,
