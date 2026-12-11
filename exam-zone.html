@@ -3302,13 +3302,13 @@ create policy gns_state_rw on public.gns_state
   /* PDF → 페이지별 JPEG DataURL (긴 변 2200px · 품질 0.88, 앞 2쪽까지)
      · 300dpi 스캔의 작은 손글씨·지수·분수가 AI 채점에서 뭉개지지 않게 2200px 로 굽는다
      · 2쪽을 넘는 PDF 는 조용히 자르지 않고 경고를 띄운다 */
-  async function pdfPageJpegs(file, maxPages) {
+  async function pdfPageJpegs(file, maxPages, quiet) {
     const lib = await loadPdfJs();
     const data = await file.arrayBuffer();
     const doc = await lib.getDocument({ data: data, isEvalSupported: false }).promise;
     try {
       const n = Math.max(1, Math.min(doc.numPages || 1, maxPages || 2));
-      if ((doc.numPages || 1) > 2) scanWarnPdfPages(file && file.name, doc.numPages);
+      if ((doc.numPages || 1) > 2 && !quiet) scanWarnPdfPages(file && file.name, doc.numPages);
       const out = [];
       for (let i = 1; i <= n; i++) {
         const page = await doc.getPage(i);
@@ -3334,6 +3334,15 @@ create policy gns_state_rw on public.gns_state
      opts.slot: 어느 쪽부터 채울지(1|2) · opts.pdfToast: ‘바꾸는 중’ 안내 */
   async function ingestFiles(k, files, opts) {
     const o = opts || {};
+    /* 여러 장이 묶인 PDF를 나눈 조각 — 쪽 그림을 그대로 넣는다 */
+    if (Array.isArray(o.pages) && o.pages.length) {
+      const targets0 = o.slot === 2 ? [2, 1] : [1, 2], slots0 = [];
+      let failed0 = "";
+      for (let i = 0; i < o.pages.length && i < 2; i++) {
+        try { await setPhoto(k, o.pages[i], o.src || "file", targets0[i]); slots0.push(targets0[i]); } catch (err) { failed0 = "SET"; }
+      }
+      return { pages: o.pages.slice(0, 2), slots: slots0, error: failed0 };
+    }
     const all = Array.from(files || []);
     const heic = all.filter(isHeicFile);
     if (heic.length && !o.quiet) toast("아이폰 사진(.heic)은 읽지 못해요 — 사진 앱에서 JPG로 변환하거나 ‘📷 촬영’으로 다시 찍어 주세요");
@@ -4349,9 +4358,11 @@ create policy gns_state_rw on public.gns_state
         if (SCAN.seen.has(key)) { SCAN.pending.delete(name); continue; }
         const prev = SCAN.pending.get(name);
         if (!prev || prev.size !== file.size || prev.key !== key) {
-          SCAN.pending.set(name, { size: file.size, key: key, at: now });
+          SCAN.pending.set(name, { size: file.size, key: key, at: now, same: 0 });
           continue;                                            /* 다음 차례에 크기·수정시각이 그대로면 처리 */
         }
+        /* 여러 장 PDF는 복합기가 나눠서 쓰므로 한 번 더 기다린다 (중간에 잘린 파일을 받지 않게) */
+        if (/\.pdf$/i.test(name) && (prev.same || 0) < 1) { prev.same = (prev.same || 0) + 1; continue; }
         SCAN.pending.delete(name);
         found.push({ file: file, name: name, key: key });
       }
@@ -4376,19 +4387,40 @@ create policy gns_state_rw on public.gns_state
        · 스캔한 순서(수정 시각 → 이름)대로 처리
        · 1쪽 파일 다음에 온 파일은 기존 규칙대로 그 자리 2쪽(뒷면)으로 이어진다
        · 1·2·3번 자리가 다 차 있으면 버리지 않고 대기줄에 남겨 두었다가 자리가 비면 이어서 채점 */
-    found.forEach(o => { if (!SCAN.queue.some(q => q.key === o.key)) SCAN.queue.push(o); });
+    found.forEach(o => { if (!SCAN.queue.some(q => q.key === o.key || q.parentKey === o.key)) SCAN.queue.push(o); });
     SCAN.queue.sort((a, b) => ((a.file.lastModified || 0) - (b.file.lastModified || 0)) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     let took = 0;
     while (SCAN.queue.length && SCAN.watching) {
       const o = SCAN.queue[0];
       let r = null;
+      /* 📚 복합기가 여러 장을 한 PDF로 묶어 보낸 경우 — 시험지 한 장(보통 2쪽)씩 나눠 대기줄에 차례로 넣는다
+         (예전에는 앞 1·2쪽만 채점하고 나머지 쪽은 버려졌다) */
+      if (!o.pages && /\.pdf$/i.test(o.name || "")) {
+        try {
+          const all = await pdfPageJpegs(o.file, 120, true);
+          const per = scanNeedPages(scanTargetK()) === 1 ? 1 : 2;
+          if (all.length > per) {
+            const parts = [];
+            for (let i = 0; i < all.length; i += per) {
+              const a1 = i + 1, a2 = Math.min(i + per, all.length);
+              parts.push({ pages: all.slice(i, i + per), name: o.name, label: o.name + " · " + a1 + (a2 > a1 ? "–" + a2 : "") + "쪽",
+                key: o.key + "#" + (i / per), parentKey: o.key, last: i + per >= all.length, file: o.file });
+            }
+            SCAN.queue.splice(0, 1, ...parts);
+            liveEv("split", { file: o.name, n: parts.length, pages: all.length });
+            toast("📚 " + o.name + " — " + all.length + "쪽을 시험지 " + parts.length + "장으로 나눠 차례로 채점합니다");
+            continue;
+          }
+          o.pages = all;
+        } catch (err) { /* PDF를 못 읽으면 예전처럼 파일째 넣는다 */ }
+      }
       try {
-        r = await scanTake([o.file]);
+        r = o.pages ? await scanTake(null, o.pages, o.label || o.name) : await scanTake([o.file]);
       } catch (err) {
         /* 처리하지 못한 파일 — 다음 차례에 다시 시도하고, 3번 실패하면 놓아준다 */
         const n = (SCAN.tries.get(o.name) || 0) + 1;
         SCAN.tries.set(o.name, n);
-        if (n >= 3) { SCAN.seen.add(o.key); SCAN.queue.shift(); scanSeenSave(); }
+        if (n >= 3) { SCAN.seen.add(o.key); SCAN.queue.shift(); if (o.parentKey && !SCAN.queue.some(q => q.parentKey === o.parentKey)) SCAN.seen.add(o.parentKey); scanSeenSave(); }
         scanAlertShow("🚨 스캔을 받았지만 채점으로 넘기지 못했어요 — " + scanErrText(err) + " · 스캔 감시는 계속합니다");
         break;
       }
@@ -4399,6 +4431,7 @@ create policy gns_state_rw on public.gns_state
       }
       SCAN.queue.shift();
       SCAN.seen.add(o.key);
+      if (o.parentKey && !SCAN.queue.some(q => q.parentKey === o.parentKey)) SCAN.seen.add(o.parentKey);
       SCAN.tries.delete(o.name);
       SCAN.lockAlerted = false;
       if (SCAN.queueHeld) { SCAN.queueHeld = false; try { scanAlertHide(); } catch (e) {} }
@@ -4462,7 +4495,8 @@ create policy gns_state_rw on public.gns_state
     scanNotice("⏳", "⏳ " + scanTargetLabel(k).text + " · 1쪽 채점 중", "1쪽만으로 채점합니다 · 2쪽(뒷면)은 나중에 올려도 됩니다", "", 5200);
     return await scanGradeAndMaybeSave(k, wantSave);
   }
-  async function scanTake(files) {
+  async function scanTake(files, prePages, label) {
+    files = files || [];
     const autoRun = !!(SCAN.auto || SCAN.autoSave);
     let k = scanTargetK();
     /* 자동 채점·자동 저장이 꺼져 있으면 바로 넣지 않고 자리·학생을 확인받는다 */
@@ -4507,7 +4541,7 @@ create policy gns_state_rw on public.gns_state
     /* 앞면이 있고 뒷면만 비어 있으면 이번 스캔은 뒷면으로 */
     const startSlot = (need === 2 && has1 && !has2) ? 2 : 1;
     let r = null;
-    try { r = await ingestFiles(k, files, { slot: startSlot, quiet: false }); }
+    try { r = await ingestFiles(k, files, { slot: prePages ? 1 : startSlot, quiet: false, pages: prePages || null }); }
     catch (err) {
       scanAlertShow("🚨 스캔 파일을 열지 못했어요 — " + scanErrText(err));
       return { skipped: true, why: "ingest" };
@@ -4524,7 +4558,7 @@ create policy gns_state_rw on public.gns_state
     const L = scanTargetLabel(k);
     const b = !!(e.photo2 || e.hasPhoto2);
     const where = r.pages.length > 1 ? "1·2쪽" : (r.slots[0] === 2 ? "2쪽(뒷면)" : "1쪽");
-    liveEv("recv", { k: k, name: studentName(), unit: unitLabel(e.unit), stage: (STAGE_DEF[e.stage] || {}).short || "", where: where, file: String((files[0] || {}).name || "").slice(0, 40) });
+    liveEv("recv", { k: k, name: studentName(), unit: unitLabel(e.unit), stage: (STAGE_DEF[e.stage] || {}).short || "", where: where, file: String(label || (files[0] || {}).name || "").slice(0, 48) });
     const msg = "🖨️ " + k + "번 부스 " + where + " 스캔 넣었어요";
     if (need === 2 && !b) {
       /* 1쪽만 들어왔다 — 2쪽을 기다리며 멈춰 있지 않게 ‘지금 채점’ 버튼을 즉시 띄운다 */

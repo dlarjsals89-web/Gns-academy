@@ -434,6 +434,32 @@ with sync_playwright() as p:
     ok('⑧-G 콘솔 에러 0', not eG and not eH, (eG + eH)[:3])
     cH.close()
 
+    # ── ⑧-H 복합기가 여러 장을 한 PDF(6쪽 = 시험지 3장)로 보내면 2쪽씩 나눠 3장 모두 채점·저장 ──
+    FAKE_PDF = r"""(() => {
+      window.pdfjsLib = { GlobalWorkerOptions: {}, getDocument: () => ({ promise: Promise.resolve({
+        numPages: 6,
+        getPage: async (i) => ({ getViewport: ({ scale }) => ({ width: 600 * scale, height: 850 * scale }),
+          render: ({ canvasContext }) => { canvasContext.fillStyle = '#fff'; canvasContext.fillRect(0, 0, 4000, 4000); canvasContext.fillStyle = '#000'; canvasContext.font = '60px sans-serif'; canvasContext.fillText('page ' + i, 50, 120); return { promise: Promise.resolve() }; },
+          cleanup: () => {} }),
+        destroy: () => {} }) }) };
+    })();"""
+    cI = browser.new_context(viewport={"width": 1440, "height": 900}, locale='ko-KR'); pI = cI.new_page(); eI = []
+    pI.on('pageerror', lambda e: eI.append(str(e)))
+    seed(pI, API_SETTINGS)
+    pI.add_init_script("try { sessionStorage.setItem('gns-admin-session', String(Date.now())); } catch (e) {}")
+    pI.add_init_script(FAKE_DIR); pI.add_init_script(FAKE_PDF)
+    pI.goto(BASE + '/exam-zone.html', wait_until='networkidle'); pI.wait_for_timeout(700)
+    mock_grade(pI, GRADE_FULL)
+    connect(pI); pI.click('#scanAutoSave'); pI.wait_for_timeout(250)
+    pI.evaluate("(b) => window.__FAKE.add('20261211192630.pdf', b, 'application/pdf', Date.now())", PDF2_B64)
+    pI.wait_for_function("() => window.__GNS_EXAM__.scan.state().autoSaved >= 3", timeout=150000)
+    pI.wait_for_timeout(3000)
+    stI = scan_state(pI)
+    ok('⑧-H 6쪽 PDF → 시험지 3장 모두 채점·저장', stI['grades'] == 3 and stI['autoSaved'] == 3 and stI['queued'] == 0, {k: stI.get(k) for k in ('grades', 'autoSaved', 'queued')})
+    ok('⑧-H 다 끝난 뒤 같은 PDF를 다시 채점하지 않음', stI['grades'] == 3, stI['grades'])
+    ok('⑧-H 콘솔 에러 0', not eI, eI[:3])
+    cI.close()
+
     browser.close()
 
 fails = [r for r in results if not r[1]]

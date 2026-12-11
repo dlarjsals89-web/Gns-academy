@@ -146,7 +146,7 @@ body.mini .minisum{display:block}
   };
   const EV = {
     recv: ["📥", "스캔 받음"], grading: ["🤖", "채점 시작"], retry: ["🔁", "AI가 붐벼 다시 채점"], done: ["📝", "채점 끝"],
-    saved: ["✅", "저장"], held: ["⚠️", "저장 보류"], fail: ["🚨", "채점 실패"], full: ["⏸️", "자리가 다 참"], ask: ["👤", "이름을 못 읽음"], stop: ["⛔", "스캔 감시 멈춤"]
+    saved: ["✅", "저장"], held: ["⚠️", "저장 보류"], fail: ["🚨", "채점 실패"], full: ["⏸️", "자리가 다 참"], split: ["📚", "여러 장 PDF 나눔"], ask: ["👤", "이름을 못 읽음"], stop: ["⛔", "스캔 감시 멈춤"]
   };
   const hm = t => { const d = new Date(+t); const p = x => String(x).padStart(2, "0"); return p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds()); };
   const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
@@ -316,6 +316,7 @@ body.mini .minisum{display:block}
         else if (x.t === "held") detail = x.why || "";
         else if (x.t === "fail" || x.t === "retry") detail = (x.tryN ? x.tryN + "번째 · " : "") + (x.msg || "");
         else if (x.t === "full") detail = "스캔 " + (x.n || 0) + "장 대기";
+        else if (x.t === "split") detail = (x.file || "") + " · " + (x.pages || 0) + "쪽 → 시험지 " + (x.n || 0) + "장";
         else if (x.t === "ask") detail = "시험지 이름 '" + (x.read || "") + "' — 학생을 골라 주세요";
         return '<div class="ev ' + esc(x.t) + '"><time>' + hm(x.at) + '</time><span class="ic">' + e[0] + '</span><span class="tx"><b>' + e[1] + "</b>" + (who ? " · " + esc(who) : "") +
           (detail ? "<small>" + esc(detail) + "</small>" : "") + "</span></div>";
