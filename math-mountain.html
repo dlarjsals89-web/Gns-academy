@@ -413,7 +413,7 @@ body.tone-h .say,body.tone-h .cpet,body.tone-h .guest img{animation:none}
     o.bandAt = function (y) { for (var i = 0; i < MAIN.length; i++) if (y >= o.edgeY(i + 1)) return i; return MAIN.length - 1; };
     o.s = Math.max(9, Math.min(16, o.half / 17));        /* 집 크기 */
     o.t = function (y) { return Math.max(0, Math.min(1, (y - o.SY) / (o.BY - o.SY))); };
-    o.w = function (y) { var t = o.t(y); return o.half * (0.1 + 0.9 * Math.pow(t, 1.04)); };
+    o.w = function (y) { var t = o.t(y); return o.half * (0.1 + 0.9 * (1 - Math.pow(1 - t, 2.6))); };   /* 위가 둥글게 넓은 산 — 고등 칸이 줄지 않게 */
     o.by = function (i) { return o.edgeY(i) - o.bh(i) / 2; };       /* i = 0(초4) … 10(확통) */
     o.rx = function (r, y) { return o.cx + o.w(y) * (RID.indexOf(r) - 2) * 0.39; };
     /* 곁봉우리 — 수능 밖 심화 */
@@ -1237,7 +1237,7 @@ body.tone-h .say,body.tone-h .cpet,body.tone-h .guest img{animation:none}
   window.addEventListener('storage', function (e) { if (e.key === 'gns-students-v1' && !anim) refresh(true); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden && !anim && !selUnit && !openTier) refresh(true); });
 
-  window.GNS_MOUNTAIN = { refresh: refresh, openBand: openBand, openUnit: openUnit, openCamp: openCamp, lightUnit: lightUnit, lightAll: function () { if (anim || !me) return; var pend = pending(); if (!pend.length) return; var from = {}, ev = []; Object.keys(V).forEach(function (k) { from[k] = V[k]; }); pend.forEach(function (u) { for (var n = (P.lvl[u.id] || 0) - (V[u.id] || 0); n > 0; n--) ev.push(u.id); V[u.id] = P.lvl[u.id]; }); var all = jget('gns-mountain-seen-v1', {}); all[me.id] = V; jset('gns-mountain-seen-v1', all); play(from, ev, Math.min(6000, 900 + ev.length * 110), true); }, state: function () { return { grades: gradeCount(V), view: L.view, me: me && me.id, houses: counts(V), pending: pending().map(function (u) { return u.id; }), call: L.call && L.call.u.id, guest: L.guest && L.guest.unit, tone: tone(), ago: agoChoices().map(function (a) { return a.label; }), bridges: bridges(V) + '/' + CROSS.length, root: rootMode, tops: L.T, anim: !!anim, band: openTier, unit: selUnit }; } };
+  window.GNS_MOUNTAIN = { refresh: refresh, openBand: openBand, openUnit: openUnit, openCamp: openCamp, lightUnit: lightUnit, lightAll: function () { if (anim || !me) return; var pend = pending(); if (!pend.length) return; var from = {}, ev = []; Object.keys(V).forEach(function (k) { from[k] = V[k]; }); pend.forEach(function (u) { for (var n = (P.lvl[u.id] || 0) - (V[u.id] || 0); n > 0; n--) ev.push(u.id); V[u.id] = P.lvl[u.id]; }); var all = jget('gns-mountain-seen-v1', {}); all[me.id] = V; jset('gns-mountain-seen-v1', all); play(from, ev, Math.min(6000, 900 + ev.length * 110), true); }, state: function () { return { grades: gradeCount(V), view: L.view, me: me && me.id, houses: counts(V), pending: pending().map(function (u) { return u.id; }), call: L.call && L.call.u.id, guest: L.guest && L.guest.unit, tone: tone(), ago: agoChoices().map(function (a) { return a.label; }), bridges: bridges(V) + '/' + CROSS.length, root: rootMode, tops: L.T, anim: !!anim, band: openTier, unit: selUnit, pos: units.map(function (u) { return [u.tier, L.pos[u.id]]; }) }; } };
   refresh(true);
 })();
 </script>

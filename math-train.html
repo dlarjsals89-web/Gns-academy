@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B0F24">
+<title>수학 열차</title>
+<!--
+  수학 열차 (2026-12-12 시안) — 수학의 산과 나란히 비교하려는 독립 화면
+  ─────────────────────────────────────────────────────────────
+  위: 객차 안. 창밖 풍경이 지금 역의 학년(11가지 땅)과 역마다 다른 배치로 바뀐다.
+  아래: 노선도. 다섯 영역 = 다섯 노선, 102단원 = 102역, 수능 = 종착역.
+        영역을 넘는 연결 30개는 환승역(흰 고리)과 환승 통로.
+  시험을 통과하면 열차가 그 역에 들어오고 도장이 찍힌다. 한 학년을 다 찍으면 정기권(배지)과
+  창밖 하늘의 별자리 하나.
+  · 읽기만 한다: 학생 명부(gns-students-v1) · 지갑(gns-wallet.js) · 위인(heroes-108.js)
+  · 이 화면이 쓰는 저장소: gns-train-seen-v1 / gns-train-student-v1. 공개 여부는 산과 같은 gns-mountain-share-v1 을 읽는다.
+-->
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0B0F24;color:#EAF0FF;overflow:hidden;
+  font-family:'Pretendard','Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif;
+  -webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+#top{position:fixed;left:0;right:0;top:0;height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;z-index:6;background:linear-gradient(#0B0F24,rgba(11,15,36,.85))}
+#top h1{font-size:18px;margin:0;font-weight:800;letter-spacing:-.3px}
+#top p{margin:1px 0 0;font-size:11.5px;color:#A9B4D9}
+.chip{border:1px solid rgba(255,255,255,.25);background:rgba(10,14,36,.75);border-radius:999px;padding:7px 14px;font-size:13px}
+#car{position:fixed;left:0;right:0;top:52px;overflow:hidden;transition:height .35s cubic-bezier(.2,.7,.2,1)}
+#car canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
+#board{position:absolute;left:50%;top:5px;transform:translateX(-50%);max-width:calc(100% - 20px);display:flex;align-items:center;gap:8px;
+  background:#05070F;border:1px solid #2A3360;border-radius:7px;padding:4px 10px;font-size:12px;white-space:nowrap;z-index:2;color:#FFD98A}
+#board b{color:#fff;font-weight:700}
+#board .dot{width:8px;height:8px;border-radius:50%;flex:none}
+#board .nx{color:#8FA0D8}
+.pass{position:absolute;z-index:2;pointer-events:none}
+.pass img{display:block;width:100%;height:auto}
+.pass.pet{animation:bob 2.6s ease-in-out infinite}
+.pass.h{border-radius:50%;overflow:hidden;border:2px solid rgba(255,255,255,.5);background:#2B3358}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+#car.run .pass{animation:shake .18s linear infinite}
+@keyframes shake{0%,100%{transform:translateY(0)}50%{transform:translateY(1px)}}
+#map{position:fixed;left:0;right:0}
+#map canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
+#mapo{position:absolute;inset:0;pointer-events:none}
+.train{position:absolute;width:24px;height:12px;border-radius:6px 9px 9px 6px;background:#fff;box-shadow:0 0 10px rgba(255,240,180,.9);transform:translate(-50%,-50%);z-index:3}
+.train::after{content:'';position:absolute;right:2px;top:3px;width:4px;height:4px;border-radius:50%;background:#FFE58A}
+.train i{position:absolute;left:4px;top:3px;width:10px;height:4px;border-radius:1px;background:#1B2456}
+.fr{position:absolute;transform:translate(-100%,-50%);font-size:10.5px;padding:1px 6px;border-radius:8px;background:rgba(10,14,36,.85);border:1px solid rgba(255,255,255,.28);white-space:nowrap;color:#DDE5FF}
+.pend{position:absolute;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;border:2px solid #FFE58A;animation:pend 1.3s ease-out infinite}
+@keyframes pend{from{transform:scale(.6);opacity:1}to{transform:scale(1.6);opacity:0}}
+.stamp{position:absolute;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;border:3px solid #FF6B6B;color:#FF6B6B;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;transform:rotate(-14deg);animation:stamp .7s cubic-bezier(.2,1.6,.4,1) forwards;background:rgba(255,255,255,.08)}
+@keyframes stamp{0%{transform:scale(2.4) rotate(-14deg);opacity:0}40%{opacity:1}100%{transform:scale(1) rotate(-14deg);opacity:0}}
+.root{position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;border:2px solid #FF5A5A;box-shadow:0 0 8px #FF5A5A}
+#hud{position:fixed;left:10px;right:10px;bottom:10px;height:56px;border-radius:16px;background:rgba(14,19,46,.92);border:1px solid #2A3360;display:flex;align-items:center;gap:10px;padding:0 10px 0 14px;z-index:6}
+#hud .n{font-size:13px;color:#A9B4D9;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hud .n b{color:#FFD98A;font-size:17px}
+#hud button{border:1px solid #3A4580;background:#1A2252;border-radius:10px;padding:8px 10px;font-size:12.5px;flex:none}
+#go{position:fixed;left:50%;transform:translateX(-50%);z-index:7;border:0;border-radius:999px;padding:12px 22px;font-size:15px;font-weight:800;color:#1B1300;background:#FFD24D;box-shadow:0 6px 24px rgba(255,210,77,.45);display:none}
+#go.on{display:block;animation:gob 1.6s ease-in-out infinite}
+@keyframes gob{0%,100%{transform:translateX(-50%) scale(1)}50%{transform:translateX(-50%) scale(1.05)}}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:80%;overflow:auto;background:#121935;border-radius:18px 18px 0 0;border-top:1px solid #2A3360;transform:translateY(105%);transition:transform .3s cubic-bezier(.2,.7,.2,1);z-index:20;padding:16px 16px 28px;max-width:640px;margin:0 auto}
+.sheet.on{transform:none}
+.sheet h2{margin:0 0 2px;font-size:19px}
+.sheet .sub{margin:0 0 12px;color:#A9B4D9;font-size:13px}
+.sheet .x{position:absolute;right:12px;top:10px;border:0;background:none;font-size:22px;color:#A9B4D9}
+.stg{display:flex;gap:8px;margin:8px 0 12px}
+.stg span{flex:1;text-align:center;padding:9px 4px;border-radius:10px;background:#1B2350;font-size:13px;color:#8FA0D8;border:1px solid #2A3360}
+.stg span.on{background:#FFD98A;color:#2A1C00;font-weight:700;border-color:#FFD98A}
+.stg span.ember{background:#3A1F12;color:#FFB27A;border-color:#B4562A}
+.sheet .note{font-size:13px;color:#FFC9A0;background:#2A1A14;border-radius:10px;padding:9px 11px;margin:0 0 12px;line-height:1.5}
+.sheet h3{font-size:13px;color:#A9B4D9;margin:14px 0 6px;font-weight:600}
+.lst{display:flex;flex-wrap:wrap;gap:6px}
+.lst button{border:1px solid #2F3A73;background:#18204A;border-radius:9px;padding:7px 9px;font-size:12.5px;text-align:left}
+.lst button.done{border-color:#7A6A2E;background:#2A2610;color:#FFE7A0}
+.lst button.weak{border-color:#C0453F;color:#FFB3AE}
+.lst button .tr{color:#fff;font-weight:800;margin-left:3px}
+.act{display:flex;gap:8px;margin-top:14px}
+.act a,.act button{flex:1;text-align:center;border:1px solid #3A4580;background:#1A2252;border-radius:11px;padding:11px;font-size:13.5px;color:#EAF0FF;text-decoration:none}
+.act .pri{background:#FFD24D;color:#1B1300;border-color:#FFD24D;font-weight:700}
+.book{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:6px}
+.bk{aspect-ratio:1;border-radius:50%;border:2px dashed #34407A;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;color:#5D6AA8;text-align:center;line-height:1.25;position:relative}
+.bk b{font-size:13px}
+.bk.on{border:3px solid #FF6B6B;color:#FF8A8A;transform:rotate(-8deg);background:rgba(255,107,107,.07)}
+.bk .pc{position:absolute;bottom:-4px;font-size:10px;color:#8FA0D8;transform:none}
+.who{display:flex;flex-direction:column;gap:6px}
+.who button{border:1px solid #2F3A73;background:#18204A;border-radius:10px;padding:11px;text-align:left;font-size:14px}
+.tg{display:flex;align-items:center;gap:8px;font-size:13px;color:#A9B4D9;margin-top:14px}
+#toast{position:fixed;left:50%;top:64px;transform:translate(-50%,-20px);opacity:0;transition:all .35s;z-index:30;background:#FFF4D2;color:#2A1C00;border-radius:14px;padding:10px 16px;font-size:14px;font-weight:700;max-width:92%;text-align:center;pointer-events:none}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){.pass.pet,#go.on,.pend,#car.run .pass{animation:none}}
+</style>
+</head>
+<body>
+<header id="top">
+  <div><h1>수학 열차</h1><p id="sub">다섯 노선 · 102역 · 종착역 수능</p></div>
+  <button type="button" class="chip" id="who">학생 고르기</button>
+</header>
+<div id="car" role="img" aria-label="객차 안. 창밖으로 지금 역의 풍경이 보입니다">
+  <canvas id="cv"></canvas>
+  <div id="board"></div>
+</div>
+<div id="map">
+  <canvas id="mv" role="img" aria-label="수학 노선도: 다섯 노선, 102역, 종착역 수능"></canvas>
+  <div id="mapo"></div>
+</div>
+<button type="button" id="go"></button>
+<div id="hud">
+  <span class="n" id="hudN"></span>
+  <button type="button" id="bookBtn">도장 수첩</button>
+  <button type="button" id="bigBtn">노선도 크게</button>
+</div>
+<section class="sheet" id="sheet" role="dialog" aria-label="자세히"></section>
+<div id="toast" role="status"></div>
+
+<script src="gns-curriculum.js?v=1"></script>
+<script src="gns-wallet.js?v=11"></script>
+<script src="heroes-108.js?v=9"></script>
+<script>
+(function () {
+  'use strict';
+  var G = window.GNS;
+  if (!G) { document.body.textContent = '단원 데이터를 불러오지 못했습니다 (gns-curriculum.js).'; return; }
+
+  /* ───────────── 데이터 (수학의 산과 같은 규칙) ───────────── */
+  var RID = ['eq', 'alg', 'fn', 'geo', 'stat'];
+  var RNAME = { eq: '방정식선', alg: '수·대수선', fn: '함수선', geo: '기하선', stat: '확률·통계선' };
+  var DOM = {}; G.DOMAINS.forEach(function (d) { DOM[d.id] = d; });
+  var TIERS = G.TIERS, MAIN = TIERS.filter(function (t) { return t.exam; }), TI = {};
+  TIERS.forEach(function (t, i) { TI[t.id] = i; });
+  var NOCALC = G.UNIT_NO_CALC || {};
+  var SNAME = { concept: '개념', calc: '계산', app: '응용' };
+  var units = G.UNITS.map(function (a, i) {
+    return { id: a[0], name: a[1], tier: a[2], domain: a[3], index: i, pre: [], post: [],
+             stages: NOCALC[a[0]] ? ['concept', 'app'] : ['concept', 'calc', 'app'] };
+  });
+  var U = {}; units.forEach(function (u) { U[u.id] = u; });
+  var edges = [];
+  G.EDGES.forEach(function (p) { var a = U[p[0]], b = U[p[1]]; if (!a || !b) return; a.post.push(b.id); b.pre.push(a.id); edges.push([a.id, b.id]); });
+  var cell = {}; units.forEach(function (u) { var k = u.tier + '|' + u.domain; (cell[k] = cell[k] || []).push(u); });
+  var CROSS = edges.filter(function (e) { var a = U[e[0]], b = U[e[1]]; return a.domain !== b.domain && a.tier !== 'adv' && b.tier !== 'adv'; });
+  var XFER = {}; CROSS.forEach(function (e) { XFER[e[0]] = 1; XFER[e[1]] = 1; });
+  var GI = {}; MAIN.forEach(function (t, i) { GI[t.id] = i; });
+  var TU = {}; units.forEach(function (u) { (TU[u.tier] = TU[u.tier] || []).push(u); });
+  /* 노선마다 역 순서: 학년 → 단원 순 */
+  var LINE = {}; RID.forEach(function (d) { LINE[d] = units.filter(function (u) { return u.domain === d && u.tier !== 'adv'; }).sort(function (a, b) { return (GI[a.tier] - GI[b.tier]) || (a.index - b.index); }); });
+  var ADV = units.filter(function (u) { return u.tier === 'adv'; });
+  /* 학년마다 창밖의 땅 — 산의 층 그림과 같은 이름 */
+  var LAND = ['들판', '과수원', '숲', '바위 언덕', '폭포', '호수', '고산 꽃밭', '눈 덮인 능선', '구름 바다', '오로라', '별빛 정원'];
+  var CONST = [
+    [[[-1, -0.2], [0, -0.9], [1, -0.2], [0, 0.5], [0, 1]], [[0, 1], [1, 2], [2, 0], [1, 3], [3, 4]]],
+    [[[-0.7, -0.6], [0, -1], [0.7, -0.6], [0.5, 0.2], [-0.5, 0.2], [0, 0.9]], [[0, 1], [1, 2], [2, 3], [3, 5], [5, 4], [4, 0]]],
+    [[[0, -1], [-0.8, 0.2], [0.8, 0.2], [0, 0.3], [0, 1]], [[0, 1], [1, 2], [2, 0], [3, 4]]],
+    [[[0, -1], [0.85, -0.3], [0.6, 0.75], [-0.6, 0.75], [-0.85, -0.3], [0, 0]], [[0, 1], [1, 2], [2, 3], [3, 4], [4, 0], [5, 0]]],
+    [[[-1, 0.6], [-0.5, -0.3], [0, -0.6], [0.5, -0.3], [1, 0.6]], [[0, 1], [1, 2], [2, 3], [3, 4]]],
+    [[[0, -1], [0, -0.3], [-0.3, 0.9], [0.3, 0.9], [1, -0.8]], [[0, 1], [1, 2], [1, 3], [0, 4]]],
+    [[[-0.9, 0.5], [0.9, 0.5], [0.4, -0.2], [-0.4, -0.2], [0.8, -0.9]], [[0, 1], [1, 2], [2, 3], [3, 0], [2, 4]]],
+    [[[0, -1], [0.6, -0.2], [0, 0.4], [-0.6, -0.2], [-0.3, 1]], [[0, 1], [1, 2], [2, 3], [3, 0], [2, 4]]],
+    [[[-1, 0], [-0.4, -0.45], [0.4, -0.45], [1, 0], [0.4, 0.45], [-0.4, 0.45]], [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0]]],
+    [[[-1, 0.7], [-0.7, -0.2], [0, -0.6], [0.7, -0.2], [1, 0.7]], [[0, 1], [1, 2], [2, 3], [3, 4]]],
+    [[[-0.8, 0.3], [0, -0.8], [0.8, 0.1], [-0.2, 0.9], [0.5, 0.8]], [[0, 1], [1, 2], [0, 3], [2, 4]]]
+  ];
+
+  /* ───────────── 저장소 ───────────── */
+  function jget(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } }
+  function jset(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function students() { var d = jget('gns-students-v1', null); return d && Array.isArray(d.students) ? d.students : []; }
+  function pickStudent() {
+    var by = {}; students().forEach(function (s) { by[s.id] = s; });
+    var a = null, b = null, c = null; try { a = localStorage.getItem('gns-train-student-v1'); b = localStorage.getItem('gns-mountain-student-v1'); c = localStorage.getItem('gns-active-student-v1'); } catch (e) {}
+    var d = jget('gns-students-v1', null);
+    return by[a] || by[b] || by[c] || by[d && d.selected] || null;
+  }
+  function levelOf(s, u) { var c = s && s.conquest && s.conquest[u.id]; if (!c) return 0; return u.stages.reduce(function (n, k) { return n + (c[k] ? 1 : 0); }, 0); }
+  function lvlOf(s) { var l = {}; if (s) units.forEach(function (u) { var n = levelOf(s, u); if (n) l[u.id] = n; }); return l; }
+  function examInfo(s) {
+    var best = {}, fail = {}, mark = {}, seq = [], seen = {};
+    ((s && s.exams) || []).slice().sort(function (a, b) { return (a.at || 0) - (b.at || 0); }).forEach(function (e) {
+      var k = e.unit + '|' + e.stage;
+      if (best[k] == null || e.score > best[k]) best[k] = e.score;
+      if (e.passMark) mark[k] = e.passMark;
+      if (e.pass) { if (!seen[k] && U[e.unit]) { seen[k] = 1; seq.push(e.unit); } delete fail[k]; }
+      else if (!seen[k]) fail[k] = 1;
+    });
+    return { best: best, fail: fail, mark: mark, seq: seq };
+  }
+  function wallet(s) { try { return s && window.GNS_WALLET ? window.GNS_WALLET.stateOf(s.id) : null; } catch (e) { return null; } }
+  function hashStr(t) { var h = 2166136261; for (var i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function rng(seed) { var a = seed >>> 0; return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+  /* ───────────── 상태 ───────────── */
+  var me = null, P = {}, V = {}, EX = examInfo(null), L = null, big = false, rootOf = null, playing = false;
+  var cur = null;              /* 열차가 서 있는 역 */
+  var scroll = 0, speed = 0, theme = 0, themeSeed = 1, lastT = 0;
+  var $ = function (id) { return document.getElementById(id); };
+  var cv = $('cv'), mv = $('mv'), car = $('car'), mapEl = $('map'), mapo = $('mapo');
+  var full = function (lvl, u) { return (lvl[u.id] || 0) >= u.stages.length; };
+  function gradeDone(lvl, i) { var us = TU[MAIN[i].id] || []; return us.length > 0 && us.every(function (u) { return full(lvl, u); }); }
+  function doneGrades(lvl) { var n = []; for (var i = 0; i < MAIN.length; i++) if (gradeDone(lvl, i)) n.push(i); return n; }
+  function openX(lvl) { return CROSS.filter(function (e) { return full(lvl, U[e[0]]) && full(lvl, U[e[1]]); }); }
+  function stamps(lvl) { return units.filter(function (u) { return full(lvl, u); }).length; }
+
+  /* ───────────── 배치 ───────────── */
+  function layout() {
+    var W = window.innerWidth, H = window.innerHeight, o = { W: W, H: H };
+    o.carH = big ? 92 : Math.round(Math.max(170, Math.min(330, H * 0.33)));
+    o.mapT = 52 + o.carH; o.mapB = H - 74 - ((window.__PV && window.__PV.pad) || 0);
+    var mh = o.mapB - o.mapT;
+    o.gut = 36;
+    var cw = Math.min(W - o.gut - 14, 820); o.x0 = o.gut + (W - o.gut - 14 - cw) / 2; o.cw = cw;
+    o.col = {}; RID.forEach(function (d, k) { o.col[d] = o.x0 + cw * (0.08 + 0.21 * k); });
+    o.termY = 22;                                   /* 지도 안 좌표 — 종착역 */
+    o.top = 50; o.bot = mh - 22;
+    var wts = MAIN.map(function (t) { var m = 0; RID.forEach(function (d) { m = Math.max(m, (cell[t.id + '|' + d] || []).length); }); return Math.max(2, m); });
+    var sum = wts.reduce(function (a, b) { return a + b; }, 0), y = o.bot;
+    o.row = MAIN.map(function (t, i) { var h = (o.bot - o.top) * wts[i] / sum, r = { y0: y - h, y1: y, h: h }; y -= h; return r; });
+    o.unitH = (o.bot - o.top) / sum;
+    o.r = Math.max(3.2, Math.min(7, o.unitH * 0.34));
+    o.pos = {};
+    MAIN.forEach(function (t, i) {
+      RID.forEach(function (d) {
+        var us = cell[t.id + '|' + d] || [], rw = o.row[i];
+        us.forEach(function (u, j) { o.pos[u.id] = { x: o.col[d] + (us.length > 3 ? (j % 2 ? 4 : -4) : 0), y: rw.y1 - (j + 0.5) * rw.h / us.length }; });
+      });
+    });
+    /* 심화 지선 — 종착역 오른쪽으로 갈라진다 */
+    var ax0 = o.col.geo, ax1 = o.x0 + cw;
+    ADV.forEach(function (u, k) { o.pos[u.id] = { x: ax0 + (ax1 - ax0) * (k + 0.6) / (ADV.length + 0.2), y: o.termY + 4 }; });
+    o.advY = o.termY + 4;
+    return o;
+  }
+
+  /* ───────────── 노선도 그리기 ───────────── */
+  function drawMap() {
+    var dpr = Math.min(2, window.devicePixelRatio || 1), W = L.W, H = L.mapB - L.mapT;
+    mapEl.style.top = L.mapT + 'px'; mapEl.style.height = H + 'px';
+    mv.width = W * dpr; mv.height = H * dpr;
+    var x = mv.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    x.clearRect(0, 0, W, H);
+    /* 학년 띠 */
+    MAIN.forEach(function (t, i) {
+      var r = L.row[i], done = gradeDone(V, i);
+      if (i % 2 === 0) { x.fillStyle = 'rgba(255,255,255,.025)'; x.fillRect(0, r.y0, W, r.h); }
+      x.fillStyle = done ? '#FFD98A' : '#6F7CB8'; x.font = (done ? '700 ' : '600 ') + '10.5px sans-serif'; x.textAlign = 'left'; x.textBaseline = 'middle';
+      x.fillText((done ? '★' : '') + t.short.replace('공통수학', '공통').replace('확률과통계', '확통').replace('미적분1', '미적1'), Math.max(4, L.x0 - 34), r.y0 + r.h / 2);
+    });
+    /* 종착역 */
+    var tx = L.col.fn, ty = L.termY;
+    x.strokeStyle = 'rgba(255,255,255,.18)'; x.setLineDash([3, 4]); x.lineWidth = 1.5;
+    x.beginPath(); x.moveTo(tx + 14, ty + 4); x.lineTo(L.pos[ADV[ADV.length - 1].id].x, L.advY); x.stroke(); x.setLineDash([]);
+    ADV.forEach(function (u) { stationDot(x, u, '#A78BFA'); });
+    x.fillStyle = '#8E80C8'; x.font = '600 10px sans-serif'; x.textAlign = 'left'; x.fillText('심화 지선', L.pos[ADV[0].id].x - 4, L.advY + 14);
+    /* 노선 */
+    RID.forEach(function (d) {
+      var st = LINE[d]; if (!st.length) return;
+      var c = DOM[d].color, cx = L.col[d], p0 = L.pos[st[0].id];
+      var pts = [[cx, p0.y + 10]].concat(st.map(function (u) { return [L.pos[u.id].x, L.pos[u.id].y]; })).concat([[cx, L.top - 6], [tx + (cx - tx) * 0.2, ty + 6]]);
+      x.lineCap = 'round'; x.lineJoin = 'round';
+      x.strokeStyle = c; x.globalAlpha = 0.28; x.lineWidth = 5; x.beginPath(); pts.forEach(function (p, k) { k ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]); }); x.stroke();
+      /* 지나온 구간은 진하게 */
+      x.globalAlpha = 1; x.lineWidth = 5;
+      for (var k = 1; k < st.length; k++) if (full(V, st[k - 1]) && full(V, st[k])) { var a = L.pos[st[k - 1].id], b = L.pos[st[k].id]; x.beginPath(); x.moveTo(a.x, a.y); x.lineTo(b.x, b.y); x.stroke(); }
+      if (st.every(function (u) { return full(V, u); })) { x.beginPath(); var l = L.pos[st[st.length - 1].id]; x.moveTo(l.x, l.y); x.lineTo(cx, L.top - 6); x.lineTo(tx + (cx - tx) * 0.2, ty + 6); x.stroke(); }
+      x.globalAlpha = 1;
+      x.fillStyle = c; x.font = '700 10px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'top';
+      x.fillText(RNAME[d].replace('선', ''), cx, L.bot + 6);
+    });
+    /* 환승 통로 — 연관 단원 */
+    CROSS.forEach(function (e) {
+      var a = L.pos[e[0]], b = L.pos[e[1]], on = full(V, U[e[0]]) && full(V, U[e[1]]);
+      var hi = rootOf && (ROOTS[e[0]] || e[0] === rootOf) && (ROOTS[e[1]] || e[1] === rootOf);
+      x.strokeStyle = hi ? '#FF8A80' : on ? 'rgba(255,255,255,.6)' : 'rgba(200,210,255,.16)'; x.lineWidth = hi || on ? 1.6 : 1;
+      x.setLineDash(on || hi ? [] : [2, 3]);
+      x.beginPath(); x.moveTo(a.x, a.y); var mx = (a.x + b.x) / 2, my = Math.min(a.y, b.y) - Math.abs(a.x - b.x) * 0.12; x.quadraticCurveTo(mx, my, b.x, b.y); x.stroke();
+    });
+    x.setLineDash([]);
+    /* 역 */
+    RID.forEach(function (d) { LINE[d].forEach(function (u) { stationDot(x, u, DOM[d].color); }); });
+    /* 종착역 그림 */
+    var allDone = units.every(function (u) { return u.tier === 'adv' || full(V, u); });
+    x.fillStyle = allDone ? '#FFD98A' : '#2A3366'; x.strokeStyle = '#FFD98A'; x.lineWidth = 2;
+    x.beginPath(); x.roundRect ? x.roundRect(tx - 26, ty - 11, 52, 22, 11) : x.rect(tx - 26, ty - 11, 52, 22); x.fill(); x.stroke();
+    x.fillStyle = allDone ? '#2A1C00' : '#FFD98A'; x.font = '800 12px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('수능', tx, ty + 0.5);
+    drawOver();
+  }
+  function stationDot(x, u, c) {
+    var p = L.pos[u.id], r = L.r, lv = V[u.id] || 0, n = u.stages.length, isX = XFER[u.id];
+    x.save();
+    if (lv >= n) { x.shadowColor = c; x.shadowBlur = 8; x.fillStyle = c; }
+    else x.fillStyle = '#0E1430';
+    x.beginPath(); x.arc(p.x, p.y, isX ? r + 1.3 : r, 0, 6.3); x.fill(); x.restore();
+    x.lineWidth = isX ? 2.2 : 1.6; x.strokeStyle = isX ? (lv ? '#FFFFFF' : 'rgba(225,232,255,.5)') : lv ? c : 'rgba(150,165,220,.55)'; x.beginPath(); x.arc(p.x, p.y, isX ? r + 1.3 : r, 0, 6.3); x.stroke();
+    if (lv > 0 && lv < n) { x.fillStyle = c; x.beginPath(); x.moveTo(p.x, p.y); x.arc(p.x, p.y, r - 1, -Math.PI / 2, -Math.PI / 2 + 6.283 * lv / n); x.closePath(); x.fill(); }
+    if (lv >= n) { x.fillStyle = '#fff'; x.beginPath(); x.arc(p.x, p.y, Math.max(1.2, r * 0.32), 0, 6.3); x.fill(); }
+    if (u.stages.some(function (k, i) { return i >= lv && EX.fail[u.id + '|' + k]; })) { x.fillStyle = '#FF9A4D'; x.shadowColor = '#FF6A1A'; x.shadowBlur = 6; x.beginPath(); x.arc(p.x + r + 3, p.y - r, 2.2, 0, 6.3); x.fill(); x.shadowBlur = 0; }
+  }
+  var ROOTS = {};
+  function ancestors(id) { var d = {}, q = [id]; while (q.length) U[q.shift()].pre.forEach(function (v) { if (!d[v]) { d[v] = 1; q.push(v); } }); return d; }
+  function drawOver() {
+    mapo.innerHTML = '';
+    /* 친구 — 공개한 학생만, 이름만 */
+    var share = jget('gns-mountain-share-v1', {});
+    if (me && share[me.id]) students().forEach(function (s) {
+      if (s.id === me.id || !share[s.id]) return;
+      var e = examInfo(s), id = e.seq[e.seq.length - 1]; if (!id || !L.pos[id]) return;
+      var p = L.pos[id], el = document.createElement('div'); el.className = 'fr'; el.textContent = s.name; el.style.left = (p.x - L.r - 3) + 'px'; el.style.top = p.y + 'px'; mapo.appendChild(el);
+    });
+    if (rootOf) Object.keys(ROOTS).forEach(function (v) { if (full(V, U[v]) || !L.pos[v]) return; var p = L.pos[v], el = document.createElement('div'); el.className = 'root'; el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; mapo.appendChild(el); });
+    if (!playing) pending().forEach(function (u) { var p = L.pos[u.id], el = document.createElement('div'); el.className = 'pend'; el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; mapo.appendChild(el); });
+    if (me && cur && L.pos[cur]) { var tr = document.createElement('div'); tr.className = 'train'; tr.id = 'trainEl'; tr.innerHTML = '<i></i>'; tr.style.background = DOM[U[cur].domain] ? '#fff' : '#fff'; placeTrain(tr, L.pos[cur]); mapo.appendChild(tr); }
+  }
+  function placeTrain(el, p) { el.style.left = (p.x + L.r + 15) + 'px'; el.style.top = p.y + 'px'; }
+
+  /* ───────────── 창밖 풍경 ───────────── */
+  function skyOf(th) {
+    var h = new Date().getHours() + new Date().getMinutes() / 60;
+    if (th === 9 || th === 10) return { a: '#070B26', b: '#1A2350', night: 1 };
+    if (h >= 5.5 && h < 8.5) return { a: '#F6B4C8', b: '#FFE6C9', night: 0 };
+    if (h >= 8.5 && h < 15) return { a: '#6EB8EE', b: '#CFEBFF', night: 0 };
+    if (h >= 15 && h < 18.5) return { a: '#F08A5D', b: '#FFD39A', night: 0 };
+    if (h >= 18.5 && h < 21) return { a: '#2E2366', b: '#B9729E', night: 0.6 };
+    return { a: '#0A1033', b: '#25336A', night: 1 };
+  }
+  var month = new Date().getMonth() + 1;
+  function tree(x, px, py, h, c1) { x.fillStyle = c1; x.beginPath(); x.moveTo(px, py - h); x.lineTo(px + h * 0.38, py); x.lineTo(px - h * 0.38, py); x.closePath(); x.fill(); }
+  function tiles(x, w, sp, tw, seed, fn) {
+    var off = scroll * sp, k0 = Math.floor(off / tw), k1 = Math.ceil((off + w) / tw);
+    for (var k = k0; k <= k1; k++) fn(rng(seed * 977 + k * 131 + 7), k * tw - off, tw);
+  }
+  function hillBand(x, w, h, base, amp, col, sp, seed) {
+    var off = scroll * sp; x.fillStyle = col; x.beginPath(); x.moveTo(0, h);
+    for (var px = 0; px <= w + 8; px += 8) { var t = (px + off) / 60; x.lineTo(px, base - amp * (0.55 + 0.25 * Math.sin(t * 0.7 + seed) + 0.2 * Math.sin(t * 1.9 + seed * 2))); }
+    x.lineTo(w, h); x.closePath(); x.fill();
+  }
+  function scenery(x, w, h, th, seed, dark, sx) {
+    var sk = skyOf(th), g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, sk.a); g.addColorStop(1, sk.b); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    var night = sk.night, t = performance.now() / 1000;
+    if (night) {
+      var r = rng(seed + 5); x.fillStyle = 'rgba(255,255,255,' + (0.5 * night) + ')';
+      for (var i = 0; i < 40; i++) { x.fillRect(((r() * w * 1.5 - scroll * 0.02) % w + w) % w, r() * h * 0.5, 1.3, 1.3); }
+    }
+    /* 모은 별자리 — 학년마다 하나, 창밖 하늘에 */
+    doneGrades(V).forEach(function (gi, n) {
+      var c = CONST[gi], cx = ((w * (0.15 + 0.23 * n) - scroll * 0.015) % (w + 60) + w + 60) % (w + 60) - 30, cy = h * (0.14 + 0.07 * (n % 2)), s = Math.min(14, h * 0.07);
+      x.strokeStyle = night ? 'rgba(255,225,150,.75)' : 'rgba(255,255,255,.35)'; x.lineWidth = 1;
+      c[1].forEach(function (l) { x.beginPath(); x.moveTo(cx + c[0][l[0]][0] * s, cy + c[0][l[0]][1] * s); x.lineTo(cx + c[0][l[1]][0] * s, cy + c[0][l[1]][1] * s); x.stroke(); });
+      x.fillStyle = night ? '#FFE7A0' : '#fff'; c[0].forEach(function (p) { x.beginPath(); x.arc(cx + p[0] * s, cy + p[1] * s, 1.6, 0, 6.3); x.fill(); });
+    });
+    if (!night || th === 8) { x.fillStyle = th === 8 || night ? '#FFF6D8' : 'rgba(255,250,220,.95)'; x.beginPath(); x.arc(w * 0.82, h * 0.2, Math.min(16, h * 0.08), 0, 6.3); x.fill(); }
+    else { x.fillStyle = '#F1F4FF'; x.beginPath(); x.arc(w * 0.82, h * 0.18, Math.min(12, h * 0.06), 0, 6.3); x.fill(); }
+    var shade = function (c) { return night ? mixc(c, '#0A1033', 0.55) : c; };
+    switch (th) {
+      case 0: hillBand(x, w, h, h * 0.62, h * 0.12, shade('#8CC66E'), 0.15, seed); hillBand(x, w, h, h * 0.78, h * 0.06, shade('#6DB24F'), 0.4, seed + 3);
+        tiles(x, w, 0.4, 150, seed, function (r, x0) { if (r() < 0.6) { var mx = x0 + r() * 150, my = h * 0.72; x.fillStyle = shade('#F2E6CC'); x.fillRect(mx - 3, my - 22, 6, 22); x.save(); x.translate(mx, my - 22); x.rotate(t * 1.2 + r() * 6); x.fillStyle = shade('#FFFFFF'); for (var q = 0; q < 4; q++) { x.rotate(Math.PI / 2); x.fillRect(-1.5, 0, 3, 14); } x.restore(); } if (r() < 0.7) { x.fillStyle = shade('#E8C46A'); x.beginPath(); x.ellipse(x0 + r() * 150, h * 0.84, 7, 5, 0, 0, 6.3); x.fill(); } }); break;
+      case 1: hillBand(x, w, h, h * 0.6, h * 0.1, shade('#9BC27A'), 0.15, seed);
+        tiles(x, w, 0.45, 46, seed, function (r, x0) { var bx = x0 + 23, by = h * (0.72 + r() * 0.06); x.fillStyle = shade('#7A5230'); x.fillRect(bx - 1.5, by, 3, 10); x.fillStyle = shade('#3F8F4A'); x.beginPath(); x.arc(bx, by - 2, 12, 0, 6.3); x.fill(); x.fillStyle = shade(r() < 0.5 ? '#E5484D' : '#F59E0B'); for (var q = 0; q < 5; q++) { x.beginPath(); x.arc(bx + (r() - 0.5) * 16, by - 2 + (r() - 0.5) * 14, 2, 0, 6.3); x.fill(); } });
+        x.fillStyle = shade('#7FB35E'); x.fillRect(0, h * 0.84, w, h); break;
+      case 2: hillBand(x, w, h, h * 0.55, h * 0.12, shade('#2F6B4A'), 0.12, seed);
+        tiles(x, w, 0.3, 30, seed + 1, function (r, x0) { tree(x, x0 + r() * 30, h * 0.7, 26 + r() * 18, shade('#24563B')); });
+        tiles(x, w, 0.6, 24, seed + 2, function (r, x0) { tree(x, x0 + r() * 24, h * 0.86, 30 + r() * 24, shade('#1C4A30')); }); break;
+      case 3: hillBand(x, w, h, h * 0.6, h * 0.18, shade('#A89A86'), 0.12, seed); x.fillStyle = shade('#C2B39A'); x.fillRect(0, h * 0.78, w, h);
+        tiles(x, w, 0.45, 90, seed, function (r, x0) { var bx = x0 + r() * 90, by = h * 0.8, s = 10 + r() * 16; x.fillStyle = shade('#8C7F6E'); x.beginPath(); x.moveTo(bx - s, by); x.lineTo(bx - s * 0.6, by - s * 0.9); x.lineTo(bx + s * 0.3, by - s); x.lineTo(bx + s, by); x.closePath(); x.fill(); x.fillStyle = shade('#5E8C4E'); x.beginPath(); x.arc(bx + s * 1.3, by - 3, 4, 0, 6.3); x.fill(); }); break;
+      case 4: tiles(x, w, 0.15, 160, seed, function (r, x0) { x.fillStyle = shade('#7D8C99'); x.fillRect(x0, h * 0.3, 160, h); x.fillStyle = shade('#5F6E7A'); x.fillRect(x0 + 60, h * 0.3, 8, h); if (r() < 0.8) { var fx = x0 + 20 + r() * 100; x.fillStyle = 'rgba(230,245,255,.9)'; x.fillRect(fx, h * 0.34, 9, h * 0.5); x.fillStyle = 'rgba(255,255,255,.6)'; for (var q = 0; q < 4; q++) x.fillRect(fx + 2, h * 0.34 + ((t * 60 + q * 25) % (h * 0.5)), 2, 8); } });
+        x.fillStyle = shade('#4FA3D8'); x.fillRect(0, h * 0.84, w, h); x.fillStyle = shade('#3C7A54'); tiles(x, w, 0.55, 40, seed + 4, function (r, x0) { x.beginPath(); x.arc(x0 + 20, h * 0.85, 10 + r() * 6, Math.PI, 0); x.fill(); }); break;
+      case 5: hillBand(x, w, h, h * 0.52, h * 0.16, shade('#6C86B0'), 0.08, seed); x.fillStyle = shade('#3E86C6'); x.fillRect(0, h * 0.6, w, h);
+        x.fillStyle = 'rgba(255,255,255,.35)'; tiles(x, w, 0.3, 50, seed, function (r, x0) { x.fillRect(x0 + r() * 40, h * (0.64 + r() * 0.15), 10 + r() * 14, 1.5); });
+        tiles(x, w, 0.25, 260, seed + 9, function (r, x0) { if (r() < 0.7) { var lx = x0 + 40 + r() * 160, ly = h * 0.62; x.fillStyle = shade('#F4F1EA'); x.fillRect(lx - 4, ly - 30, 8, 30); x.fillStyle = shade('#E0524B'); x.fillRect(lx - 4, ly - 20, 8, 5); x.fillStyle = '#FFE58A'; x.fillRect(lx - 3, ly - 36, 6, 6); } });
+        x.fillStyle = shade('#6FA05A'); x.fillRect(0, h * 0.86, w, h); break;
+      case 6: tiles(x, w, 0.06, 140, seed, function (r, x0) { var px = x0 + 70, ph = h * (0.25 + r() * 0.15); x.fillStyle = shade('#8D9BC4'); x.beginPath(); x.moveTo(x0 - 20, h * 0.62); x.lineTo(px, ph); x.lineTo(x0 + 160, h * 0.62); x.fill(); x.fillStyle = '#F4F7FF'; x.beginPath(); x.moveTo(px, ph); x.lineTo(px - 16, ph + 18); x.lineTo(px + 16, ph + 18); x.fill(); });
+        x.fillStyle = shade('#86C26C'); x.fillRect(0, h * 0.62, w, h);
+        tiles(x, w, 0.5, 60, seed, function (r, x0) { for (var q = 0; q < 9; q++) { x.fillStyle = shade(['#F472B6', '#FACC15', '#FFFFFF', '#A78BFA', '#60A5FA'][Math.floor(r() * 5)]); x.beginPath(); x.arc(x0 + r() * 60, h * (0.68 + r() * 0.2), 2.2, 0, 6.3); x.fill(); } }); break;
+      case 7: hillBand(x, w, h, h * 0.55, h * 0.2, shade('#DDE6F5'), 0.1, seed); hillBand(x, w, h, h * 0.75, h * 0.08, shade('#F3F7FF'), 0.35, seed + 2);
+        tiles(x, w, 0.55, 34, seed, function (r, x0) { var px = x0 + r() * 34, s = 22 + r() * 16; tree(x, px, h * 0.86, s, shade('#2E5A4A')); x.fillStyle = '#FFFFFF'; x.beginPath(); x.moveTo(px, h * 0.86 - s); x.lineTo(px + s * 0.18, h * 0.86 - s * 0.55); x.lineTo(px - s * 0.18, h * 0.86 - s * 0.55); x.fill(); }); break;
+      case 8: x.fillStyle = 'rgba(255,255,255,.9)';
+        [[0.05, 0.62, 0.5], [0.2, 0.74, 0.9], [0.4, 0.86, 1.4]].forEach(function (L2, li) { tiles(x, w, L2[2] * 0.4, 70, seed + li, function (r, x0) { x.fillStyle = li === 2 ? '#FFFFFF' : li ? 'rgba(240,244,255,.95)' : 'rgba(220,228,250,.9)'; if (night) x.fillStyle = mixc('#DDE3F5', '#1A2350', 0.5 - li * 0.1); for (var q = 0; q < 3; q++) { x.beginPath(); x.arc(x0 + 15 + q * 20 + r() * 8, h * L2[1] - r() * 6, 16 + r() * 10, 0, 6.3); x.fill(); } }); x.fillRect(0, h * L2[1] + 8, w, h); }); break;
+      case 9: x.fillStyle = '#0D1630';
+        for (var k = 0; k < 3; k++) { var ag = x.createLinearGradient(0, h * 0.05, 0, h * 0.6); ag.addColorStop(0, 'rgba(110,255,200,0)'); ag.addColorStop(0.5, 'rgba(110,255,200,' + (0.35 - k * 0.08) + ')'); ag.addColorStop(1, 'rgba(160,120,255,0)'); x.fillStyle = ag; x.beginPath(); x.moveTo(0, h * 0.6); for (var q = 0; q <= 16; q++) x.lineTo(q / 16 * w, h * (0.15 + 0.12 * Math.sin(q * 0.8 + k * 1.7 + t * 0.4 + scroll * 0.004))); x.lineTo(w, h * 0.6); x.closePath(); x.fill(); }
+        hillBand(x, w, h, h * 0.72, h * 0.1, '#152040', 0.12, seed); x.fillStyle = '#E8EEFF'; x.fillRect(0, h * 0.84, w, h); tiles(x, w, 0.55, 40, seed, function (r, x0) { tree(x, x0 + r() * 40, h * 0.86, 20 + r() * 14, '#0F1A33'); }); break;
+      default: hillBand(x, w, h, h * 0.7, h * 0.08, '#141C44', 0.12, seed); x.fillStyle = '#101838'; x.fillRect(0, h * 0.8, w, h);
+        tiles(x, w, 0.45, 40, seed, function (r, x0) { var lx = x0 + r() * 40, ly = h * (0.6 + r() * 0.2), gg = x.createRadialGradient(lx, ly, 0, lx, ly, 12); gg.addColorStop(0, 'rgba(255,220,140,.95)'); gg.addColorStop(1, 'rgba(255,200,100,0)'); x.fillStyle = gg; x.fillRect(lx - 12, ly - 12, 24, 24); x.strokeStyle = 'rgba(255,220,160,.35)'; x.beginPath(); x.moveTo(lx, ly + 4); x.lineTo(lx, h * 0.82); x.stroke(); });
+    }
+    /* 계절 — 12~2월 눈, 3~5월 꽃잎, 9~11월 낙엽 (여름은 반딧불) */
+    if (th !== 8) { var sr = rng(seed + 77), n2 = 22; for (var i2 = 0; i2 < n2; i2++) { var px2 = sr() * w, py2 = sr() * h, sp2 = 12 + sr() * 18, yy = (py2 + t * sp2) % h, xx = ((px2 - scroll * 0.6 + Math.sin(t + i2) * 6) % w + w) % w;
+      if (month === 12 || month <= 2) { x.fillStyle = 'rgba(255,255,255,.85)'; x.beginPath(); x.arc(xx, yy, 1.4, 0, 6.3); x.fill(); }
+      else if (month <= 5) { x.fillStyle = 'rgba(255,190,210,.9)'; x.fillRect(xx, yy, 3, 2); }
+      else if (month >= 9) { x.fillStyle = i2 % 2 ? 'rgba(230,120,50,.9)' : 'rgba(240,180,60,.9)'; x.fillRect(xx, yy, 3, 3); }
+      else if (i2 < 8) { x.fillStyle = 'rgba(220,255,140,' + (0.4 + 0.5 * Math.sin(t * 3 + i2)) + ')'; x.beginPath(); x.arc(xx, h * 0.5 + (py2 % (h * 0.4)), 1.6, 0, 6.3); x.fill(); } } }
+    /* 전철 기둥과 가선 — 이 노선 색 */
+    var lc = cur ? DOM[U[cur].domain].color : '#8899CC';
+    tiles(x, w, 1.6, 170, 3, function (r, x0) { x.fillStyle = 'rgba(40,46,70,.85)'; x.fillRect(x0 + 10, h * 0.18, 4, h); x.fillStyle = lc; x.fillRect(x0 + 6, h * 0.18, 30, 3); });
+    x.strokeStyle = 'rgba(30,34,50,.7)'; x.lineWidth = 1; x.beginPath(); x.moveTo(0, h * 0.2); x.lineTo(w, h * 0.2); x.stroke();
+    /* 정차하면 승강장과 역 이름판 */
+    if (dark >= 0) {
+      var a = Math.max(0, 1 - speed / 120);
+      if (a > 0.02 && cur) {
+        var off = speed > 0 ? (1 - a) * w : 0;
+        x.globalAlpha = a; x.fillStyle = '#B9BFCF'; x.fillRect(-off, h * 0.88, w, h); x.fillStyle = '#FFD24D'; x.fillRect(-off, h * 0.88, w, 3);
+        var u = U[cur], bw = Math.min(w * 0.7, 170), bx = (sx || w / 2) - bw / 2 - off, by = h * 0.5;
+        x.fillStyle = '#2A2F45'; x.fillRect(bx + 10, by + 22, 3, h * 0.38); x.fillRect(bx + bw - 13, by + 22, 3, h * 0.38);
+        x.fillStyle = '#FFFFFF'; x.fillRect(bx, by - 2, bw, 26); x.fillStyle = DOM[u.domain].color; x.fillRect(bx, by + 18, bw, 6);
+        x.fillStyle = '#1B2140'; x.font = '800 ' + (u.name.length > 9 ? 10.5 : 12.5) + 'px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(u.name, bx + bw / 2, by + 8);
+        x.globalAlpha = 1;
+      }
+    }
+  }
+  function mixc(c1, c2, t) { var a = parseInt(c1.slice(1), 16), b = parseInt(c2.slice(1), 16), f = function (s) { return Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t); }; return 'rgb(' + f(16) + ',' + f(8) + ',' + f(0) + ')'; }
+
+  function drawCar() {
+    var dpr = Math.min(2, window.devicePixelRatio || 1), W = L.W, H = L.carH;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    var x = cv.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    /* 벽 */
+    x.fillStyle = '#2B3358'; x.fillRect(0, 0, W, H);
+    x.fillStyle = '#232A4C'; x.fillRect(0, H - (big ? 0 : 40), W, 40);
+    var top = big ? 6 : 34, bot = H - (big ? 6 : 46), n = W > 760 ? 3 : 2, gap = 14, m = 12, pw = (W - m * 2 - gap * (n - 1)) / n;
+    x.save(); x.beginPath(); for (var i = 0; i < n; i++) rr(x, m + i * (pw + gap), top, pw, bot - top, 14); x.clip(); x.translate(0, top);
+    scenery(x, W, bot - top, theme, themeSeed, 1, m + pw / 2);
+    x.restore();
+    for (i = 0; i < n; i++) {
+      var px = m + i * (pw + gap);
+      x.strokeStyle = '#C9CFE3'; x.lineWidth = 5; x.beginPath(); rr(x, px, top, pw, bot - top, 14); x.stroke();
+      x.strokeStyle = 'rgba(255,255,255,.18)'; x.lineWidth = 1; x.beginPath(); x.moveTo(px + 14, top + 10); x.lineTo(px + 40, top + 4 + (bot - top) * 0.25); x.stroke();
+    }
+    if (!big) {
+      /* 좌석 */
+      for (i = 0; i < n; i++) { var sx = m + i * (pw + gap) + 8; x.fillStyle = '#4B5CA6'; rrf(x, sx, H - 44, pw - 16, 30, 9); x.fillStyle = '#3B4A8C'; rrf(x, sx, H - 18, pw - 16, 14, 5); }
+      /* 손잡이 */
+      x.strokeStyle = '#8A93B8'; x.lineWidth = 2; for (var k = 0; k < 6; k++) { var hx = W * (0.08 + k * 0.17); x.beginPath(); x.moveTo(hx, 0); x.lineTo(hx, 16); x.stroke(); x.beginPath(); x.arc(hx, 21, 5, 0, 6.3); x.stroke(); }
+    }
+  }
+  function rr(x, a, b, w, h, r) { x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }
+  function rrf(x, a, b, w, h, r) { x.beginPath(); rr(x, a, b, w, h, r); x.fill(); }
+
+  function passengers() {
+    Array.prototype.slice.call(car.querySelectorAll('.pass')).forEach(function (e) { e.remove(); });
+    if (big || !me) return;
+    var w = wallet(me), H = L.carH;
+    if (w && w.pet) {
+      var src = window.__PV && window.__PV.pet ? window.__PV.pet : 'assets/pets/' + (w.pet.species || 'dragon') + '_lv' + Math.max(1, Math.min(9, +w.pet.lv || 1)) + '.png';
+      var im = new Image(); im.src = src; im.alt = ''; var d = document.createElement('div'); d.className = 'pass pet'; var s = Math.min(64, H * 0.32); d.style.cssText = 'left:' + 26 + 'px;top:' + (H - 44 - s * 0.72) + 'px;width:' + s + 'px'; d.appendChild(im); car.appendChild(d);
+    }
+    var o = (w && w.owned) || {}, ids = Object.keys(o).slice(0, 3), n = 0;
+    ids.forEach(function (id) { var src = ''; try { src = window.getHero108PNG ? window.getHero108PNG(id, o[id]) : ''; } catch (e) {} if (!src) return;
+      var s = Math.min(40, H * 0.2), d = document.createElement('div'); d.className = 'pass h'; d.style.cssText = 'right:' + (24 + n * (s + 6)) + 'px;top:' + (H - 44 - s * 0.55) + 'px;width:' + s + 'px;height:' + s + 'px';
+      var im = new Image(); im.src = src; im.alt = ''; im.style.cssText = 'width:100%;height:100%;object-fit:cover;object-position:top'; d.appendChild(im); car.appendChild(d); n++; });
+  }
+
+  function nextOf(id) { var u = U[id]; if (!u || u.tier === 'adv') return null; var st = LINE[u.domain], k = st.indexOf(u); for (var i = k + 1; i < st.length; i++) if (!full(V, st[i])) return st[i]; return null; }
+  function board() {
+    var b = $('board');
+    if (!me) { b.innerHTML = '학생을 고르면 열차가 출발합니다'; return; }
+    if (!cur) { b.innerHTML = '<span class="dot" style="background:#FFD24D"></span>출발 대기 · <b>첫 역을 통과하면 출발</b>'; return; }
+    var u = U[cur], nx = nextOf(cur);
+    b.innerHTML = '<span class="dot" style="background:' + DOM[u.domain].color + '"></span>이번 역 <b>' + MAIN[GI[u.tier]] .short + ' ' + u.name + '</b>' + (nx && L.W > 360 ? '<span class="nx">· 다음 ' + nx.name + '</span>' : '');
+  }
+  function hud() {
+    var dg = doneGrades(V).length, ox = openX(V).length;
+    $('hudN').innerHTML = me ? '도장 <b>' + stamps(V) + '</b>/102 · 정기권 ' + dg + '/11 · 환승 ' + ox + '/' + CROSS.length : '학생을 고르세요';
+    $('bigBtn').textContent = big ? '창밖 보기' : '노선도 크게';
+  }
+
+  /* ───────────── 흐름 ───────────── */
+  function seenAll() { return jget('gns-train-seen-v1', {}); }
+  function pending() { return me ? units.filter(function (u) { return (P[u.id] || 0) > (V[u.id] || 0); }).sort(function (a, b) { var ia = EX.seq.lastIndexOf(a.id), ib = EX.seq.lastIndexOf(b.id); return ia - ib; }) : []; }
+  function load() {
+    me = pickStudent(); P = lvlOf(me); EX = examInfo(me);
+    var all = seenAll();
+    if (me && !all[me.id]) { /* 처음 여는 학생: 마지막 한 역만 남기고 이미 찍힌 것으로 */
+      var v = {}; Object.keys(P).forEach(function (k) { v[k] = P[k]; }); var last = EX.seq[EX.seq.length - 1]; if (last && v[last]) v[last]--; if (v[last] === 0) delete v[last];
+      all[me.id] = v; jset('gns-train-seen-v1', all);
+    }
+    V = me ? (all[me.id] || {}) : {};
+    cur = null; for (var i = EX.seq.length - 1; i >= 0; i--) { var id = EX.seq[i]; if ((V[id] || 0) > 0) { cur = id; break; } }
+    if (!cur && me) { var first = units.filter(function (u) { return (V[u.id] || 0) > 0; })[0]; cur = first ? first.id : null; }
+    theme = cur ? Math.min(10, GI[U[cur].tier] || 0) : 0; themeSeed = cur ? hashStr(cur) % 10000 : 1;
+    $('who').textContent = me ? me.name : '학생 고르기';
+    $('sub').textContent = me ? (cur ? LAND[theme] + '을 지나는 중 · ' + MAIN[theme].short : '출발 대기') : '다섯 노선 · 102역 · 종착역 수능';
+  }
+  function refresh() {
+    L = layout(); car.style.height = L.carH + 'px';
+    load(); drawCar(); drawMap(); passengers(); board(); hud();
+    var p = pending(), go = $('go');
+    if (p.length && !playing) { go.textContent = '열차 출발 · 새 도장 ' + p.length + '개'; go.style.top = (L.mapT - 30) + 'px'; go.classList.add('on'); }
+    else go.classList.remove('on');
+  }
+  function toast(t, ms) { var e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.k); toast.k = setTimeout(function () { e.classList.remove('on'); }, ms || 2600); }
+
+  function play() {
+    var list = pending(); if (!list.length || playing) return;
+    playing = true; $('go').classList.remove('on'); closeSheet(); drawOver();
+    var before = { g: doneGrades(V), x: openX(V).length }, i = 0, per = Math.max(700, Math.min(2200, 9000 / list.length));
+    var tr = $('trainEl');
+    function step() {
+      if (i >= list.length) return finish();
+      var u = list[i++], from = cur && L.pos[cur] ? L.pos[cur] : { x: L.pos[u.id].x, y: L.bot + 10 }, to = L.pos[u.id], t0 = performance.now();
+      car.classList.add('run');
+      if (!tr) { tr = document.createElement('div'); tr.className = 'train'; tr.id = 'trainEl'; tr.innerHTML = '<i></i>'; mapo.appendChild(tr); }
+      (function mv(now) {
+        var k = Math.min(1, (now - t0) / per), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+        speed = Math.sin(Math.PI * Math.min(1, k * 1.05)) * 520;
+        placeTrain(tr, { x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e });
+        if (k > 0.5 && cur !== u.id) { cur = u.id; var nt = Math.min(10, GI[U[cur].tier] || 0); theme = nt; themeSeed = hashStr(cur) % 10000; board(); }
+        if (k < 1) return requestAnimationFrame(mv);
+        speed = 0; car.classList.remove('run');
+        V[u.id] = P[u.id]; var all = seenAll(); all[me.id] = V; jset('gns-train-seen-v1', all);
+        drawMap(); tr = $('trainEl'); hud();
+        var st = document.createElement('div'); st.className = 'stamp'; st.textContent = full(V, u) ? '도착' : SNAME[u.stages[(V[u.id] || 1) - 1]]; st.style.left = to.x + 'px'; st.style.top = to.y + 'px'; mapo.appendChild(st);
+        var g2 = doneGrades(V).filter(function (g) { return before.g.indexOf(g) < 0; });
+        if (g2.length) { before.g = doneGrades(V); toast(MAIN[g2[0]].short + ' 정기권 완성! 창밖 하늘에 별자리가 하나 떴어요', 3400); setTimeout(step, 1500); return; }
+        var nx = openX(V).length; if (nx > before.x) { var e2 = openX(V).filter(function (q) { return q[0] === u.id || q[1] === u.id; })[0]; before.x = nx; if (e2) toast('환승역 개통 · ' + U[e2[0]].name + ' ↔ ' + U[e2[1]].name, 2600); }
+        setTimeout(step, 260);
+      })(t0);
+    }
+    function finish() { playing = false; refresh(); }
+    step();
+  }
+
+  /* ───────────── 자세히 ───────────── */
+  var sheet = $('sheet');
+  function closeSheet() { sheet.classList.remove('on'); }
+  function openSheet(h) { sheet.innerHTML = '<button type="button" class="x" aria-label="닫기">×</button>' + h; sheet.classList.add('on'); }
+  function chipU(v, cls) { var w = U[v]; return '<button type="button" data-u="' + v + '" class="' + (cls || (full(V, w) ? 'done' : '')) + '">' + (TIERS[TI[w.tier]].short) + ' ' + w.name + (w.domain !== this_dom ? '<span class="tr">⇄</span>' : '') + '</button>'; }
+  var this_dom = null;
+  function openUnit(id) {
+    var u = U[id], lv = V[id] || 0, t = TIERS[TI[u.tier]]; this_dom = u.domain;
+    var stg = u.stages.map(function (k, i) { var on = i < lv, em = !on && EX.fail[id + '|' + k]; return '<span class="' + (on ? 'on' : em ? 'ember' : '') + '">' + SNAME[k] + (on ? ' ✓' : em ? ' · 불씨' : '') + '</span>'; }).join('');
+    var note = '', fk = u.stages.filter(function (k, i) { return i >= lv && EX.fail[id + '|' + k]; })[0];
+    if (fk) { var b = EX.best[id + '|' + fk], mk = EX.mark[id + '|' + fk] || 80; note = '<p class="note">' + SNAME[fk] + ' 시험은 아직 불씨예요 · 합격선까지 ' + Math.max(1, mk - (b || 0)) + '점 · 지금까지 최고 ' + (b || 0) + '점</p>'; }
+    var weak = Object.keys(ancestors(id)).filter(function (v) { return !full(V, U[v]); });
+    var h = '<h2>' + u.name + '</h2><p class="sub">' + t.label + ' · ' + RNAME[u.domain] + (XFER[id] ? ' · 환승역' : '') + '</p><div class="stg">' + stg + '</div>' + note;
+    if (u.pre.length) h += '<h3>이 역으로 오는 길</h3><div class="lst">' + u.pre.map(function (v) { return chipU(v); }).join('') + '</div>';
+    if (u.post.length) h += '<h3>이 역에서 가는 길</h3><div class="lst">' + u.post.map(function (v) { return chipU(v); }).join('') + '</div>';
+    if (rootOf === id && weak.length) h += '<h3>먼저 다질 역 (빨간 고리)</h3><div class="lst">' + weak.map(function (v) { return chipU(v, 'weak'); }).join('') + '</div>';
+    h += '<div class="act"><button type="button" id="rootBtn" class="' + (rootOf === id ? '' : 'pri') + '">' + (rootOf === id ? '뿌리 보기 끄기' : '뿌리 보기 (상담)') + '</button><a href="math-3d.html?unit=' + encodeURIComponent(id) + (me ? '&student=' + encodeURIComponent(me.id) : '') + '">3D로 보기</a></div>';
+    openSheet(h); sheet.dataset.unit = id;
+  }
+  function openGrade(i) {
+    var t = MAIN[i], us = TU[t.id] || [], done = gradeDone(V, i); this_dom = null;
+    var h = '<h2>' + t.label + ' · ' + LAND[i] + '</h2><p class="sub">' + (done ? '정기권 완성 ★' : '역 ' + us.filter(function (u) { return full(V, u); }).length + '/' + us.length) + '</p>';
+    RID.forEach(function (d) { var c = cell[t.id + '|' + d]; if (!c) return; h += '<h3 style="color:' + DOM[d].color + '">' + RNAME[d] + '</h3><div class="lst">' + c.map(function (u) { return '<button type="button" data-u="' + u.id + '" class="' + (full(V, u) ? 'done' : '') + '">' + u.name + (XFER[u.id] ? '<span class="tr">⇄</span>' : '') + '</button>'; }).join('') + '</div>'; });
+    openSheet(h);
+  }
+  function openBook() {
+    var dg = doneGrades(V), ox = openX(V);
+    var h = '<h2>도장 수첩</h2><p class="sub">학년을 다 찍으면 정기권 · 환승역이 열리면 환승 도장</p><div class="book">' + MAIN.map(function (t, i) { var on = dg.indexOf(i) >= 0, us = TU[t.id] || [], k = us.filter(function (u) { return full(V, u); }).length; return '<div class="bk' + (on ? ' on' : '') + '"><b>' + t.short.replace('공통수학', '공통').replace('확률과통계', '확통') + '</b>' + (on ? LAND[i] : '정기권') + (on ? '' : '<span class="pc">' + k + '/' + us.length + '</span>') + '</div>'; }).join('') + '</div>';
+    h += '<h3>환승 도장 ' + ox.length + '/' + CROSS.length + '</h3><div class="lst">' + (ox.length ? ox.map(function (e) { return '<button type="button" class="done" data-u="' + e[1] + '">' + U[e[0]].name + ' ⇄ ' + U[e[1]].name + '</button>'; }).join('') : '<span style="color:#8FA0D8;font-size:13px">아직 없어요. 다른 노선의 두 역을 모두 찍으면 열려요.</span>') + '</div>';
+    if (me) { var sh = jget('gns-mountain-share-v1', {}); h += '<label class="tg"><input type="checkbox" id="shareBox"' + (sh[me.id] ? ' checked' : '') + '> 공개한 친구끼리 서로의 열차 위치 보기 (수학의 산과 같은 설정)</label>'; }
+    openSheet(h);
+  }
+  function openWho() {
+    var h = '<h2>학생 고르기</h2><p class="sub">이 기기에 있는 학생 명부</p><div class="who">' + students().map(function (s) { return '<button type="button" data-s="' + s.id + '">' + s.name + '</button>'; }).join('') + '</div>';
+    openSheet(h);
+  }
+  sheet.addEventListener('click', function (e) {
+    var t = e.target.closest('button,input'); if (!t) return;
+    if (t.classList.contains('x')) return closeSheet();
+    if (t.dataset.u) return openUnit(t.dataset.u);
+    if (t.dataset.s) { try { localStorage.setItem('gns-train-student-v1', t.dataset.s); } catch (er) {} rootOf = null; closeSheet(); return refresh(); }
+    if (t.id === 'rootBtn') { var id = sheet.dataset.unit; if (rootOf === id) { rootOf = null; ROOTS = {}; } else { rootOf = id; ROOTS = ancestors(id); } drawMap(); return openUnit(id); }
+    if (t.id === 'shareBox') { var m = jget('gns-mountain-share-v1', {}); if (t.checked) m[me.id] = 1; else delete m[me.id]; jset('gns-mountain-share-v1', m); drawOver(); }
+  });
+  mv.addEventListener('click', function (e) {
+    if (playing) return;
+    var r = mv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top, best = null, bd = 1e9;
+    Object.keys(L.pos).forEach(function (id) { var p = L.pos[id], d = Math.hypot(p.x - px, p.y - py); if (d < bd) { bd = d; best = id; } });
+    if (best && bd < Math.max(14, L.unitH * 0.8)) return openUnit(best);
+    if (Math.abs(px - L.col.fn) < 34 && py < L.termY + 14) return toast('종착역 수능 · 다섯 노선이 모두 여기로 모여요');
+    for (var i = 0; i < MAIN.length; i++) if (py >= L.row[i].y0 && py <= L.row[i].y1) return openGrade(i);
+  });
+  $('go').addEventListener('click', play);
+  $('who').addEventListener('click', openWho);
+  $('bookBtn').addEventListener('click', openBook);
+  $('bigBtn').addEventListener('click', function () { big = !big; refresh(); });
+  window.addEventListener('resize', function () { refresh(); });
+
+  /* 창밖은 계속 조금씩 움직인다 (눈, 오로라, 풍차). 달릴 때는 빠르게 */
+  function loop(now) {
+    var dt = Math.min(0.05, (now - (lastT || now)) / 1000); lastT = now;
+    scroll += (speed + 6) * dt;
+    if (L && !document.hidden) drawCar();
+    requestAnimationFrame(loop);
+  }
+
+  refresh();
+  requestAnimationFrame(loop);
+  window.GNS_TRAIN = { refresh: refresh, play: play, look: function (i, id) { theme = i; if (id) { cur = id; themeSeed = hashStr(id) % 10000; } board(); }, state: function () { return { me: me && me.id, cur: cur, theme: theme, pending: pending().map(function (u) { return u.id; }), stamps: stamps(V), grades: doneGrades(V).length, xfer: openX(V).length, playing: playing, big: big }; } };
+})();
+</script>
+</body>
+</html>
