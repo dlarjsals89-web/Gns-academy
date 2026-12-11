@@ -6872,6 +6872,13 @@ create policy gns_state_rw on public.gns_state
     lines.push("4) 정답표와 값이 같으면 정답(ok=true). 표기가 달라도 값이 같으면 정답으로 인정한다(7/6 = 1 1/6, 0.5 = 1/2, 3 = 3.0). 답의 단위가 빠진 경우는 감점 사유로만 reason에 적고 오답으로 하지 않는다. 허용 답안이 적힌 문항은 그 표기도 정답이다.");
     lines.push("5) 빈칸·계산·활용은 만점 아니면 0점(부분점수 없음). 서술형만 채점기준의 요소별 점수를 points에 적는다. 결론만 맞고 근거가 없으면 채점기준에서 인정되는 요소 점수만 준다.");
     lines.push("5-1) 서술형은 채점기준 요소(①②③…)를 하나씩 따로 확인해 steps에 \"①○ ②× ③○\"처럼 적고, points = 충족한 요소 점수의 합으로 쓴다. 모든 요소를 충족했을 때만 ok=true. 맞음/틀림으로 뭉뚱그려 만점 또는 0점을 주지 않는다. reason에는 빠진 요소를 짧게 쓴다.");
+    lines.push("5-2) [GNS 서술형 공통 채점 기준 — 모든 서술형에 똑같이 적용]");
+    lines.push("  · 값(답)은 맞고 까닭·과정이 없으면 값에 해당하는 요소 점수만 준다(까닭 요소는 0점).");
+    lines.push("  · 문제가 요구한 낱말(예: '자릿값')을 그대로 쓰지 않았어도 같은 뜻을 정확히 설명했으면 그 요소를 인정한다.");
+    lines.push("  · 계산 실수는 틀린 그 요소만 감점하고, 맞게 쓴 나머지 요소는 인정한다(앞 실수 때문에 뒤 값이 달라져도 방법이 맞으면 방법 요소는 인정).");
+    lines.push("  · 비어 있거나 읽을 수 없으면 0점, reason=\"판독 불가\" 또는 \"빈칸\".");
+    lines.push("  · 맞춤법·띄어쓰기·글씨 모양은 감점하지 않는다.");
+    lines.push("  · reason 에는 깎인 까닭을 학생이 알아들을 말로 15자 안쪽으로 쓴다(예: \"50을 쓰지 않음\", \"까닭 없음\"). 성적표 사진 위에 그대로 적힌다.");
     lines.push("6) 정답표에 없는 문항은 ok=false, reason=\"정답표에 없는 문항\"으로 둔다.");
     lines.push("7) items에는 사진에 보이는 문항을 번호 순서대로 하나도 빠짐없이 모두 담는다(40문항이면 40개). page에 1 또는 2, part에 구역 문자(A/B/C), no에 인쇄된 번호를 적는다.");
     lines.push("8) correct_count = 만점을 받은 문항 수, total_items = " + planCount(plan) + "(채점한 쪽의 전체 문항 수)로 쓴다.");
@@ -7326,6 +7333,9 @@ create policy gns_state_rw on public.gns_state
       compared++;
       it.alt = String(b.student_answer == null ? "" : b.student_answer);
       const low = b.confidence != null && isFinite(Number(b.confidence)) && Number(b.confidence) < 0.5;
+      /* ✍️ 서술형은 긴 문장이라 두 AI의 받아쓰기가 조금만 달라도 엇갈려 보인다 —
+         글자 비교로 노란 확인을 걸지 않고, AI가 ‘흐리다’고 한 경우만 점수 확인(0~만점 버튼)으로 넘긴다 */
+      if (it.essay) { if (low) { it.review = true; diff++; } return; }
       if (normAns(it.alt) !== normAns(it.student_answer) || low) { it.review = true; diff++; }
     });
     res.dual = { model: model2 || "", diff: diff, compared: compared };
@@ -7336,6 +7346,7 @@ create policy gns_state_rw on public.gns_state
     const res = e.result;
     if (!res || !res.items || !res.items[idx] || e.confirmed) return;
     const it = res.items[idx];
+    if (it.essay) { it.review = false; persistZone(); renderResult(k); return; }   /* 서술형은 점수 버튼으로만 고친다 */
     it.ok = !!ok;
     it.points = ok ? (it.max != null ? it.max : it.points) : 0;
     it.review = false;
@@ -8148,7 +8159,8 @@ create policy gns_state_rw on public.gns_state
         return '<div class="bd-item"' + (rv ? ' style="background:#FFF4D6;border-radius:10px;outline:2px solid #E9C86A"' : "") + '><span class="mark ' + cls + '">' + mark + "</span>" +
           '<span class="txt"><b>' + esc(it.label || it.no) + ". " + esc(it.prompt) + "</b>" +
           (it.alt != null && (rv || it.reviewed) ? '<span class="ans" style="color:#7A5A08">AI① ' + esc(it.student_answer || "(빈칸)") + " · AI② " + esc(it.alt || "(빈칸)") + (it.reviewed ? " · 원장님 " + (it.reviewed === "o" ? "정답" : "오답") + " 처리" : "") + "</span>" : "") +
-          (rv ? '<span style="display:flex;gap:6px;margin:6px 0 2px"><button type="button" class="btn btn-ghost" style="min-height:36px;padding:4px 14px" data-rv="' + k + "|" + idx + '|1">O 정답</button><button type="button" class="btn btn-ghost" style="min-height:36px;padding:4px 14px" data-rv="' + k + "|" + idx + '|0">X 오답</button></span>' : "") +
+          (rv && it.essay ? '<span class="ans" style="color:#7A5A08">✍️ 글씨가 흐려요 — 아래 ‘점수 고치기’로 점수만 확인해 주세요</span>' : "") +
+          (rv && !it.essay ? '<span style="display:flex;gap:6px;margin:6px 0 2px"><button type="button" class="btn btn-ghost" style="min-height:36px;padding:4px 14px" data-rv="' + k + "|" + idx + '|1">O 정답</button><button type="button" class="btn btn-ghost" style="min-height:36px;padding:4px 14px" data-rv="' + k + "|" + idx + '|0">X 오답</button></span>' : "") +
           "<em>" + fmtPts(it.points != null ? it.points : 0) + " / " + (it.max != null ? fmtPts(it.max) : "-") + "점" + (it.steps ? " · " + esc(it.steps) : "") + " · " + esc(it.reason) + (it.adjusted ? " · 원장님 조정" : "") + "</em>" +
           (it.essay && !e.confirmed && it.max > 0 ? ptButtons(k, idx, it) : "") +
           (it.correct_answer ? '<span class="ans">정답 ' + esc(it.correct_answer) + (it.student_answer ? " · 내 답 " + esc(it.student_answer) : "") + "</span>" : "") +

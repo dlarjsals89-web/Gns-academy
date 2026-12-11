@@ -348,6 +348,29 @@ with sync_playwright() as p:
     ok('⑧-D 학생 진도 기록도 같은 시험지 1건만', len(recs['stu']) == 1, recs)
     cD.close()
 
+    # ── ⑧-E 두 AI 교차 판독: 서술형은 받아쓰기가 달라도 노란 확인·O/X 없이 부분점수 그대로 ──
+    DUAL = dict(API_SETTINGS); DUAL["dual"] = True
+    cE, pE, eE = open_page(DUAL)
+    second = {"items": [{"no": i + 1, "page": 1, "part": "A", "student_answer": ("999" if i == 2 else ANS[i]), "confidence": 0.9} for i in range(10)] +
+                       [{"no": i + 1, "page": 2, "part": "B", "student_answer": "전혀 다르게 받아 적은 긴 서술 문장", "confidence": 0.8} for i in range(3)]}
+    b1 = json.dumps({"candidates": [{"content": {"parts": [{"text": json.dumps(GRADE_FULL, ensure_ascii=False)}]}}]}, ensure_ascii=False)
+    b2 = json.dumps({"candidates": [{"content": {"parts": [{"text": json.dumps(second, ensure_ascii=False)}]}}]}, ensure_ascii=False)
+    pE.route("https://generativelanguage.googleapis.com/**", lambda route: route.fulfill(status=200, content_type="application/json", body=(b2 if "flash-lite" in route.request.url else b1)))
+    connect(pE)
+    add_file(pE, 'dual-1.jpg', JPG1_B64); add_file(pE, 'dual-2.jpg', JPG2_B64, delta=10)
+    pE.wait_for_function("() => !!window.__GNS_EXAM__.entry(1).result", timeout=90000)
+    pE.wait_for_timeout(600)
+    r = entry(pE, 1)['result']
+    rev = [(it['label'], it.get('essay')) for it in r['items'] if it.get('review')]
+    ess = [it for it in r['items'] if it.get('essay')]
+    ok('⑧-E 빈칸 문항은 판독이 다르면 노란 확인', any(l == '1-A3' for l, _ in rev), rev)
+    ok('⑧-E 서술형은 받아쓰기가 달라도 노란 확인 없음', not any(e for _, e in rev), rev)
+    ok('⑧-E 서술형 부분점수 그대로(3/5) · 점수 반영', [x['points'] for x in ess] == [5, 3, 5] and r['score'] == round((10 + 13) / 25 * 100), ([x['points'] for x in ess], r['score']))
+    html = pE.evaluate("() => document.getElementById('items1').innerHTML")
+    ok('⑧-E 서술형에는 O/X 버튼이 없음', html.count('data-rv=') == 2, html.count('data-rv='))
+    ok('⑧-E 콘솔 에러 0', not eE, eE[:3])
+    cE.close()
+
     browser.close()
 
 fails = [r for r in results if not r[1]]
