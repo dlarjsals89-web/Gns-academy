@@ -3701,11 +3701,29 @@ create policy gns_state_rw on public.gns_state
     while (b > a && !mark(s.charAt(b - 1))) b--;
     return s.slice(a, b);
   }
-  function matchStudentByName(raw) {
+  /* 글자(음절) 하나만 다른지 — 손글씨 이름을 AI가 한 글자 잘못 읽는 경우(이세은 → 이채은) */
+  function nameOff1(a, b) {
+    a = Array.from(a); b = Array.from(b);
+    if (a.length !== b.length || a.length < 2) return false;
+    let d = 0;
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i] && ++d > 1) return false;
+    return d === 1;
+  }
+  function matchStudentByName(raw, unitId) {
     const want = normStudentName(raw);
     if (!want) return { state: "empty", list: [] };
     const list = students.filter(s => !s.demo && normStudentName(s.name) === want);
-    return { state: list.length === 1 ? "one" : (list.length ? "many" : "none"), list: list };
+    if (list.length) return { state: list.length === 1 ? "one" : "many", list: list };
+    /* 🔤 정확히 같은 이름이 없으면 — 한 글자만 다른 학생이 명단에 딱 1명일 때만 그 학생으로 본다.
+       후보가 여럿이면 시험지 학년과 같은 학년 학생으로 좁히고, 그래도 여럿이면 보류(엉뚱한 학생 기록 방지) */
+    let near = students.filter(s => !s.demo && nameOff1(normStudentName(s.name), want));
+    if (near.length > 1 && unitId && UNIT[unitId]) {
+      const tier = UNIT[unitId].tier;
+      const same = near.filter(s => String(s.grade || "") === String(tier || ""));
+      if (same.length) near = same;
+    }
+    if (near.length === 1) return { state: "one", fuzzy: true, read: String(raw).trim(), list: near };
+    return { state: near.length ? "many" : "none", list: near };
   }
   function nameMissText(name) {
     return "시험지 이름 '" + String(name == null ? "" : name).trim() + "'과 일치하는 학생을 찾지 못했어요 (동명이인/미등록)";
@@ -3820,8 +3838,9 @@ create policy gns_state_rw on public.gns_state
     /* 👤 시험지에 적힌 이름 → 학생. 명단에서 확실히 1명일 때만 바꾼다. */
     let targetStu = null, stuState = "blank", holdMsg = "";
     if (pick.student) {
-      const m = matchStudentByName(pick.student);
+      const m = matchStudentByName(pick.student, pick.unit);
       stuState = m.state;
+      if (m.fuzzy) toast("🔤 시험지 이름 '" + m.read + "'을(를) 명단의 '" + m.list[0].name + "' 학생으로 보고 채점합니다 (한 글자 차이)");
       if (m.state === "one") {
         if (m.list[0].id === currentId) stuState = "same";
         else { targetStu = m.list[0]; stuState = "switch"; }
@@ -10155,6 +10174,7 @@ create policy gns_state_rw on public.gns_state
       bootTry: () => scanBootTry(),
       setHandle: h => { SCAN.handle = h; scanRender(); },
       clearSlot: k => scanClearSlot(Number(k) || 1),
+      nameMatch: (n, u) => { const m = matchStudentByName(n, u); return { state: m.state, fuzzy: !!m.fuzzy, names: m.list.map(x => x.name) }; },
       resolveSlot: k => scanResolveSlot(Number(k) || 1),
       gradeNow: k => scanGradeNow(Number(k) || 1, "1쪽"),
       askPages: (k, w) => scanAskPages(Number(k) || 1, w || "1쪽", ""),
