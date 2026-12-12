@@ -885,6 +885,7 @@ th{color:var(--t2);font-size:14px}
         const alive = await aliveRow(job);
         if (alive) {
           job.cls = jobClass(job.u);
+          job.st = alive;          /* 이 요청을 뽑을 대기 창 — 다른 대기 창은 건너뛴다 (두 장씩 나오던 문제) */
           await queuePush(job);
           lastJob = { who: who, job: job };
           mark(who, "print", c);
@@ -982,6 +983,21 @@ th{color:var(--t2);font-size:14px}
       : bad ? "⚠ 서버에 닿지 않아요 <small>" + esc(STN.lastErr) + " · 인터넷을 확인해 주세요</small>"
       : "✅ 인쇄 요청을 기다리는 중 <small>오늘 " + STN.n + "장 인쇄 · 태블릿에서 ‘인쇄하기’를 누르면 여기서 바로 나옵니다</small>";
   }
+  /* 같은 PC에 대기 창이 두 개 떠 있어도 한 요청은 한 번만 — 먼저 잡은 창이 뽑는다 (같은 브라우저 저장소) */
+  const STN_ME = Math.random().toString(36).slice(2);
+  function stnClaim(id) {
+    try {
+      const k = "gns-print-claim-v1", m = JSON.parse(localStorage.getItem(k) || "{}") || {}, now = Date.now();
+      Object.keys(m).forEach(x => { if (now - m[x].at > 15 * 60 * 1000) delete m[x]; });
+      const done = JSON.parse(localStorage.getItem("gns-print-station-done-v1") || "{}") || {};
+      if (done[id] && !done[id].err) return false;
+      if (m[id] && m[id].w !== STN_ME) return false;
+      m[id] = { w: STN_ME, at: now };
+      localStorage.setItem(k, JSON.stringify(m));
+      const again = JSON.parse(localStorage.getItem(k) || "{}") || {};
+      return !!(again[id] && again[id].w === STN_ME);
+    } catch (e) { return true; }
+  }
   async function stnAck() { await rowPut(PA_ROW + (STN_ONLY ? "-" + STN_ONLY : ""), { v: 1, at: Date.now(), done: STN.done }); }
   async function stnPrint(job) {
     const sh = await loadSheet(job.u, job.s, Number(job.v) || 0);
@@ -996,10 +1012,13 @@ th{color:var(--t2);font-size:14px}
       const c = cfg(); if (!c.url || !c.key) { stnPaint(); return; }
       const q = await rowGet(PQ_ROW);
       STN.okAt = Date.now(); STN.lastErr = "";
-      const jobs = (Array.isArray(q.jobs) ? q.jobs : []).filter(j => j && j.id && !STN.done[j.id] && (!STN_ONLY || jobClass(j.u) === STN_ONLY)).sort((a, b) => (a.at || 0) - (b.at || 0));
+      const myRow = PA_ROW + (STN_ONLY ? "-" + STN_ONLY : "");
+      const jobs = (Array.isArray(q.jobs) ? q.jobs : []).filter(j => j && j.id && !STN.done[j.id] &&
+        (j.st ? j.st === myRow : (!STN_ONLY || jobClass(j.u) === STN_ONLY))).sort((a, b) => (a.at || 0) - (b.at || 0));
       let changed = false;
       for (const j of jobs) {
         if (Date.now() - (j.at || 0) > JOB_TTL) { STN.done[j.id] = { at: Date.now(), err: "old" }; changed = true; continue; }   /* 오래 묵은 요청은 뽑지 않는다 */
+        if (!stnClaim(j.id)) { STN.done[j.id] = { at: Date.now(), err: "other-window" }; changed = true; continue; }
         try { await stnPrint(j); STN.done[j.id] = { at: Date.now() }; STN.n++; stnLog("🖨️ " + (j.n || "학생") + " · " + (j.c || "")); }
         catch (e) { STN.done[j.id] = { at: Date.now(), err: String(e.message || e).slice(0, 80) }; stnLog("⚠ " + (j.n || "학생") + " · " + (j.c || "") + " · 실패: " + String(e.message || e).slice(0, 80) + (e.status === 401 || /코드/.test(String(e.message)) ? " (회차 시험지는 원장님 코드가 필요해요)" : "")); }
         changed = true;
