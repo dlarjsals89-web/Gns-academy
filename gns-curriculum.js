@@ -1,8 +1,9 @@
 /* 자동 생성 — 직접 고치지 마세요. 원본: math-3d.html 의 교육과정 데이터 블록.
    다시 만들기: python3 tools/extract-curriculum.py */
 /* GNS 영어수학 · 2022 개정 수학 교육과정 3D 맵 — curriculum data
-   101 units, 5 domains, 12 tiers (초4 → 확률과 통계 → 수능 밖 심화). No student data anywhere in this file.
-   2026-12-12: 초5 「다각형」(e56-poly) 삭제 · 확률과 통계 「경우의 수와 이항정리」(p-case) 신설 · 관문(gate) 9개 계산. */
+   102 units, 5 domains, 12 tiers (초4 → 확률과 통계 → 수능 밖 심화). No student data anywhere in this file.
+   2026-12-12: 초5 「다각형」(e56-poly) 삭제 · 확률과 통계 「경우의 수와 이항정리」(p-case) 신설 · 관문(gate) 9개 계산.
+   (머리말의 단원 수가 101로 적혀 있던 것을 실제 배열(102)에 맞춰 고침 — 2026-12-12) */
 const GNS = (function () {
   const DOMAINS = [
     { id: 'alg',  name: '수와 연산·대수', color: '#FBBF24' },
