@@ -2389,6 +2389,9 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
   }
   function isLockedOf(u, st) {
     if (!st || unlockAll) return false;
+    /* 학생 학년보다 아래 학년 단원은 선수 단원과 상관없이 언제든 시험을 칠 수 있게 열어 둔다 */
+    var gi = TIER_ORDER.indexOf(st.grade), ui = TIER_ORDER.indexOf(u.t);
+    if (gi > 0 && ui >= 0 && ui < gi) return false;
     return prereqMissingOf(u, st).length > 0;
   }
   function unlockGainOf(u, st) {
