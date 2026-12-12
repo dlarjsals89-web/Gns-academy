@@ -9,6 +9,8 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
+html.lite *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html.lite #be-go{animation:none!important}   /* 그림자 숨쉬기는 매 프레임 다시 칠한다 */
 /* ============================================================
    GNS SYSTEM · dark holo UI
    ============================================================ */
@@ -2689,7 +2691,18 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
   /* 보드 뷰포트 — 확대·축소 없이 1 월드 단위 = 1 픽셀. 보드 폭에 맞추고 세로로 길게 그려 스크롤한다 */
   var VIEW = { w: 0, h: 0, dpr: 1 };
   var VIS = { x0: 0, y0: 0, x1: 0, y1: 0 };
-  var PIXCAP = 9.0e6;
+  /* ⚡ 패드 가벼운 모드 — 터치 기기·작은 화면은 그림자 빛 번짐을 끄고, 해상도를 낮추고,
+       가만히 있을 때는 초당 10번만 다시 그린다. 주소 뒤에 ?lite=0 / ?lite=1 로 강제할 수 있다. */
+  var LITE_W = (function () {
+    try { var q = new URLSearchParams(location.search).get('lite'); if (q === '0') return false; if (q === '1') return true; } catch (e) { }
+    return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || Math.min(window.innerWidth, window.innerHeight) < 820;
+  })();
+  if (LITE_W) document.documentElement.classList.add('lite');
+  var lastInputW = 0;
+  ['pointerdown', 'pointermove', 'wheel', 'touchstart', 'touchmove', 'keydown'].forEach(function (ev) {
+    window.addEventListener(ev, function () { lastInputW = performance.now(); }, { passive: true });
+  });
+  var PIXCAP = LITE_W ? 1.6e6 : 9.0e6;
   var PAD_X = 16, PAD_TOP = 12, PAD_BOT = 22;
   var AXIS_Y = 14, AXIS_H = 28, LANE_HEAD = 54, LANE_GAP = 16;
   var LANE_COLS_X = 2.2, LANE_ROW_Y = 2.24, LANE_RCAP = 58;
@@ -4171,7 +4184,9 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     var t = now || performance.now();
     /* 캔버스가 큰(확대한) 화면에서는 30fps 로 그려 발열·끊김을 막는다 */
     var heavy = CAM.w * CAM.h * (CAM.dpr * CAM.dpr) > 2.0e6;
-    if (!heavy || t - lastDrawAt > 28) { lastDrawAt = t; drawMapFrame(t); }
+    var gap = heavy ? 28 : 0;
+    if (LITE_W) gap = (document.hidden ? 1e9 : (t - lastInputW < 1500 || inertia.raf || FX.items.length) ? 32 : 95);
+    if (t - lastDrawAt > gap) { lastDrawAt = t; drawMapFrame(t); }
     mapRaf = requestAnimationFrame(mapLoop);
   }
 
@@ -5430,6 +5445,8 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
   function boot() {
     canvas = document.getElementById('world');
     ctx = canvas.getContext('2d');
+    /* 가벼운 모드: 캔버스 그림자(빛 번짐)는 안드로이드 패드에서 가장 비싼 그리기라 통째로 끈다 */
+    if (LITE_W) try { Object.defineProperty(ctx, 'shadowBlur', { get: function () { return 0; }, set: function () { }, configurable: true }); } catch (e) { }
     mapWrap = document.getElementById('mapWrap');
     mapTip = document.getElementById('mapTip');
     board = document.getElementById('board');
