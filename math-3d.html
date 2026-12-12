@@ -2654,13 +2654,37 @@ body:not(.in-city) .isl-card .ic-top em{display:none}
   .floor-jump .fj-step b{display:none}
   .holo-legend{display:none}
 }
+
+/* ================================================================
+   🌅 하늘 시간대 · ❄️ 계절 · ✨ 새 층 올리기 · 🔥 불씨 · 🏅 섬 배지  (2026-12 회의 반영)
+   ================================================================ */
+#bg-time{position:fixed;inset:0;z-index:0;pointer-events:none;transition:background 3s,opacity 3s}
+#season{position:fixed;inset:0;z-index:1;pointer-events:none;overflow:hidden}
+#season i{position:absolute;top:-14px;display:block;border-radius:50%;will-change:transform;animation:gFall linear infinite}
+#season.leaf i,#season.petal i{border-radius:60% 0 60% 0}
+#season.fly i{top:auto;animation:gFly ease-in-out infinite alternate}
+@keyframes gFall{to{transform:translate3d(var(--dx),112vh,0) rotate(var(--rot))}}
+@keyframes gFly{0%{transform:translate3d(0,0,0);opacity:.15}100%{transform:translate3d(var(--dx),-40px,0);opacity:.95}}
+#rise-btn{position:fixed;left:50%;bottom:calc(var(--bar-actual,var(--bar-h,64px)) + 64px);transform:translateX(-50%);z-index:40;
+  border:0;border-radius:999px;padding:13px 24px;font:800 15px/1.1 inherit;font-family:inherit;color:#2A1C00;cursor:pointer;
+  background:linear-gradient(160deg,#FFE7A0,#FFB020);box-shadow:0 10px 30px rgba(255,176,32,.45),0 0 0 3px rgba(255,231,160,.25);animation:riseB 1.6s ease-in-out infinite}
+#rise-btn[hidden]{display:none}
+#rise-btn small{display:block;font-size:11px;font-weight:700;opacity:.75;margin-top:3px}
+@keyframes riseB{0%,100%{transform:translateX(-50%) scale(1)}50%{transform:translateX(-50%) scale(1.06)}}
+.cq-ember{margin:8px 0 0;padding:9px 11px;border-radius:10px;background:rgba(255,122,42,.12);border:1px solid rgba(255,122,42,.45);color:#FFB27A;font-size:12.5px;line-height:1.55}
+body[data-theme="clinic"] .cq-ember,body[data-theme="wood"] .cq-ember{color:#A3420F}
+.isl-card.badge{box-shadow:0 0 0 2px rgba(255,201,77,.75),0 0 22px rgba(255,201,77,.35)}
+@media (prefers-reduced-motion:reduce){#season{display:none}#rise-btn{animation:none}}
 </style>
 </head>
 <body data-theme="dark">
 <div id="bg-glow"></div>
 <div id="bg-grid"></div>
+<div id="bg-time" aria-hidden="true"></div>
 <div id="stage"></div>
+<div id="season" aria-hidden="true"></div>
 <div id="labels"></div>
+<button type="button" id="rise-btn" hidden></button>
 
 <!-- 🗺 리전 ⇄ 🏙 도시 — 지금 어느 보드에 있는지 -->
 
@@ -5440,7 +5464,13 @@ const GNS = (function () {
   var labelHost = document.getElementById('labels');
   var renderer, RENDER_OK = true;
   try {
-    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    /* ⚡ 패드(터치)·작은 화면은 처음부터 가볍게 — 계단 보정(antialias)은 만들 때만 정할 수 있다 */
+    var LITE0 = (function () {
+      try { var v = localStorage.getItem('gns-city-quality-v1'); if (v === 'hq' || v === 'lite') return v === 'lite'; } catch (e) {}
+      var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+      return coarse || Math.min(window.innerWidth, window.innerHeight) < 820;
+    })();
+    renderer = new THREE.WebGLRenderer({ antialias: !LITE0, alpha: true, powerPreference: LITE0 ? 'default' : 'high-performance' });
     if (!renderer.getContext()) throw new Error('no webgl context');
   } catch (e) {
     /* 3D를 못 그리는 브라우저에서도 진도 등록·학생 관리 화면은 그대로 쓸 수 있도록
@@ -6403,6 +6433,7 @@ const GNS = (function () {
     plot.position.y = 0.11;
     plot.scale.set(u.wScale, 1, u.wScale);
     g.add(plot);
+    u.pad = pad; u.plot = plot;
 
     /* ② 몸체 — 진도(층수)만큼 솟는 건물 */
     var bodyMat = new THREE.MeshBasicMaterial({
@@ -7424,6 +7455,125 @@ const GNS = (function () {
   selBeam.visible = false;
   scene.add(selBeam);
 
+  /* ================================================================
+     ✨ 새 층 올리기 — 시험을 통과한 층은 곧바로 솟지 않고 금빛으로 기다린다.
+        학생이 버튼을 누르면 카메라가 그 타워로 날아가 한 층씩 솟는다 (성취의 순간).
+        원장님이 카드에서 직접 누른 통과/일괄 등록은 바로 올라간다.
+     🔥 불씨 — 다음 단계 시험을 쳤지만 아직 못 넘은 단원의 꼭대기에 작은 불꽃.
+     🏅 섬 배지 — 한 학년 섬의 모든 단원을 채우면 섬이 금빛으로.
+     ================================================================ */
+  var SEEN_KEY = 'gns-3d-seen-v1', _seen = null, _seenDirty = false, _raising = false;
+  function seenAll() {
+    if (!_seen) { try { _seen = JSON.parse(localStorage.getItem(SEEN_KEY) || '{}') || {}; } catch (e) { _seen = {}; } }
+    return _seen;
+  }
+  function seenSave() { try { localStorage.setItem(SEEN_KEY, JSON.stringify(_seen || {})); } catch (e) {} }
+  function seenOf(st) {
+    if (!st) return null;
+    var all = seenAll();
+    if (!all[st.id]) {
+      /* 처음 여는 학생 — 지금까지는 다 올라간 것으로 두고, 가장 최근에 통과한 한 층만 남겨 둔다 */
+      var v = {}, lastE = null;
+      units.forEach(function (u) { var l = cqLevel(st, u.id); if (l) v[u.id] = l; });
+      (st.exams || []).forEach(function (e) { if (e.pass && byId[e.unit] && (!lastE || (e.at || 0) >= (lastE.at || 0))) lastE = e; });
+      if (lastE && v[lastE.unit]) { v[lastE.unit]--; if (!v[lastE.unit]) delete v[lastE.unit]; }
+      all[st.id] = v; seenSave();
+    }
+    return all[st.id];
+  }
+  function seenCatchUp(st) {
+    if (!st) return;
+    var v = {}; units.forEach(function (u) { var l = cqLevel(st, u.id); if (l) v[u.id] = l; });
+    seenAll()[st.id] = v; seenSave();
+  }
+  function emberStage(st, u, lv) {
+    if (!st || !st.exams) return null;
+    var s = unitStages(u)[lv];
+    if (!s) return null;
+    var e = lastExamOf(st, u.id, s.id);
+    if (!e || e.pass) return null;
+    var best = 0;
+    st.exams.forEach(function (x) { if (x.unit === u.id && x.stage === s.id) best = Math.max(best, x.score); });
+    return { stage: s, best: best, mark: (STAGE[s.id] && STAGE[s.id].pass) || 80 };
+  }
+  function islandBadge(tid) {
+    var list = byTier[tid];
+    if (!currentStudent() || !list || !list.length || !TIER[tid] || !TIER[tid].exam) return false;
+    return list.every(function (u) { return u.floorsTarget >= u.stageCount && !u.pending; });
+  }
+  function syncRiseBtn() {
+    var b = document.getElementById('rise-btn'); if (!b) return;
+    var n = 0, first = null;
+    units.forEach(function (u) { if (u.pending) { n += u.pending; if (!first) first = u; } });
+    b.hidden = !n || _raising;
+    if (n) b.innerHTML = '✨ 새 층 올리기 · ' + n + '층<small>' + esc(first.name) + (n > 1 ? ' 외' : '') + ' — 눌러서 내 손으로 올리기</small>';
+  }
+  function riseBurst(u) {
+    var c = CITY[u.city]; if (!c) return;
+    var spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: RING, color: 0xFFD24D, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
+    spr.position.set(c.px + u.x, c.py + 0.84 + u.hTarget + 1.0, c.pz + u.z);
+    scene.add(spr);
+    var t0 = performance.now();
+    (function an(now) {
+      var k = Math.min(1, (now - t0) / 900);
+      spr.scale.setScalar(2 + 12 * k); spr.material.opacity = 0.95 * (1 - k);
+      _animBusy = true;
+      if (k < 1) requestAnimationFrame(an); else { scene.remove(spr); spr.material.dispose(); }
+    })(t0);
+  }
+  function raisePending() {
+    var st = currentStudent(); if (!st || _raising) return;
+    var seenM = seenOf(st), when = {};
+    (st.exams || []).forEach(function (e) { if (e.pass) when[e.unit] = Math.max(when[e.unit] || 0, e.at || 0); });
+    var list = units.filter(function (u) { return u.pending; }).sort(function (a, b) { return (when[a.id] || 0) - (when[b.id] || 0); });
+    if (!list.length) return;
+    var before = EXAM_TIERS.filter(function (t) { return islandBadge(t.id); }).map(function (t) { return t.id; });
+    _raising = true; syncRiseBtn();
+    var i = 0, gap = list.length > 4 ? 650 : 950;
+    (function step() {
+      if (i >= list.length) {
+        _raising = false; refreshVisuals();
+        var got = EXAM_TIERS.filter(function (t) { return islandBadge(t.id) && before.indexOf(t.id) < 0; });
+        if (got.length) { toast('🏅 ' + got[0].label + ' 섬을 다 채웠어요 — 학년 배지! 섬이 금빛으로 바뀌었어요'); frameCity(CITY[got[0].id], 1200); }
+        return;
+      }
+      var u = list[i++];
+      frameUnitFocus(u, gap);
+      setTimeout(function () {
+        var lv = cqLevel(st, u.id);
+        seenM[u.id] = lv; seenSave(); refreshVisuals(); riseBurst(u);
+        toast('✨ ' + u.name + ' — ' + (lv >= u.stageCount ? '완공! 👑' : lv + '층 올라감'));
+        setTimeout(step, gap + 450);
+      }, gap + 60);
+    })();
+  }
+  document.getElementById('rise-btn').addEventListener('click', raisePending);
+
+  /* 🌅 하늘 시간대 — 실제 시각을 따라 새벽·낮·노을·저녁·밤으로 / ❄️ 계절 — 눈·꽃잎·반딧불·낙엽 */
+  function skyTime() {
+    var d = new Date(), h = d.getHours() + d.getMinutes() / 60, m = d.getMonth() + 1;
+    var light = state.theme !== 'dark', g;
+    if (h >= 5.5 && h < 8.5) g = 'radial-gradient(1400px 520px at 50% 108%, rgba(255,150,170,.30), transparent 70%), radial-gradient(900px 400px at 80% 100%, rgba(255,210,150,.22), transparent 70%)';
+    else if (h >= 8.5 && h < 15) g = 'radial-gradient(1500px 700px at 50% -12%, rgba(120,200,255,.22), transparent 68%), radial-gradient(1200px 500px at 50% 110%, rgba(170,230,255,.10), transparent 70%)';
+    else if (h >= 15 && h < 18.5) g = 'radial-gradient(1500px 560px at 50% 110%, rgba(255,140,70,.34), transparent 70%), radial-gradient(800px 380px at 15% 100%, rgba(255,200,120,.22), transparent 70%)';
+    else if (h >= 18.5 && h < 21) g = 'radial-gradient(1500px 600px at 50% 112%, rgba(190,100,200,.30), transparent 70%), radial-gradient(1000px 500px at 50% -10%, rgba(70,60,160,.22), transparent 70%)';
+    else g = 'radial-gradient(1px 1px at 12% 18%, rgba(255,255,255,.8), transparent), radial-gradient(1px 1px at 33% 9%, rgba(255,255,255,.7), transparent), radial-gradient(1.5px 1.5px at 58% 14%, rgba(255,255,255,.9), transparent), radial-gradient(1px 1px at 77% 22%, rgba(255,255,255,.7), transparent), radial-gradient(1px 1px at 90% 7%, rgba(255,255,255,.8), transparent), radial-gradient(1.5px 1.5px at 46% 26%, rgba(255,255,255,.6), transparent), radial-gradient(1400px 600px at 50% -10%, rgba(60,80,200,.18), transparent 70%)';
+    var bt = document.getElementById('bg-time');
+    bt.style.background = g; bt.style.opacity = light ? '.55' : '1';
+    var se = document.getElementById('season'), kind = (m === 12 || m <= 2) ? 'snow' : m <= 5 ? 'petal' : m <= 8 ? 'fly' : 'leaf';
+    if (se.dataset.kind === kind) return;
+    se.dataset.kind = kind; se.className = kind; se.innerHTML = '';
+    var n = QUALITY.mode === 'lite' ? 16 : 34, r = rngFrom(seedOf('season' + kind));
+    for (var i = 0; i < n; i++) {
+      var el = document.createElement('i'), sz = kind === 'snow' ? 2 + r() * 3.5 : kind === 'fly' ? 3 : 5 + r() * 4;
+      var col = kind === 'snow' ? 'rgba(255,255,255,.85)' : kind === 'petal' ? 'rgba(255,183,206,.9)' : kind === 'fly' ? 'rgba(220,255,140,.95)' : (r() < 0.5 ? 'rgba(232,120,48,.9)' : 'rgba(240,184,64,.9)');
+      el.style.cssText = 'left:' + (r() * 100).toFixed(1) + '%;width:' + sz.toFixed(1) + 'px;height:' + (kind === 'snow' || kind === 'fly' ? sz : sz * 0.7).toFixed(1) + 'px;background:' + col +
+        ';--dx:' + ((r() - 0.5) * 160).toFixed(0) + 'px;--rot:' + (r() * 540).toFixed(0) + 'deg;animation-duration:' + (kind === 'fly' ? 2.5 + r() * 3 : 9 + r() * 10).toFixed(1) + 's;animation-delay:-' + (r() * 18).toFixed(1) + 's' +
+        (kind === 'fly' ? ';bottom:' + (8 + r() * 45).toFixed(0) + '%;box-shadow:0 0 6px ' + col : '') + (kind === 'snow' ? ';opacity:' + (0.45 + r() * 0.5).toFixed(2) : '');
+      se.appendChild(el);
+    }
+  }
+
   function refreshVisuals() {
     selBeam.visible = false;
     syncPrereq();
@@ -7447,6 +7597,14 @@ const GNS = (function () {
 
       var cqC = curStu ? cqOf(curStu, u.id) : null;
       var cqLv = curStu ? cqLevel(curStu, u.id) : 0;
+      /* 🔥 불씨 — 다음 단계 시험을 쳤지만 아직 못 넘은 단원 */
+      u.emberInfo = (curStu && showing) ? emberStage(curStu, u, cqLv) : null;
+      /* ✨ 새 층 — 시험으로 통과했지만 학생이 아직 '올리기'를 누르지 않은 층은 빈 설계도로 기다린다 */
+      var seenM = curStu ? seenOf(curStu) : null;
+      var seenLv = seenM ? (seenM[u.id] || 0) : cqLv;
+      if (seenM && cqLv < seenLv) { if (cqLv) seenM[u.id] = cqLv; else delete seenM[u.id]; seenLv = cqLv; _seenDirty = true; }
+      u.pending = (curStu && showing && cqLv > seenLv) ? cqLv - seenLv : 0;
+      if (u.pending) { cqLv = seenLv; if (st === 'done') st = cqLv ? 'active' : ''; }
       var cqDone = cqLv >= u.stageCount;
       u.cqLevel = cqLv; u.cqDone = cqDone;
 
@@ -7519,10 +7677,18 @@ const GNS = (function () {
       if (state.selected === u.id || state.hover === u.id) glow = Math.max(glow, 0.7);
       if (outside) glow = 0;
       if (fRole) glow = Math.max(glow, fRole === 'sel' ? 0.92 : 0.72);
+      if (u.pending && !outside) glow = Math.max(glow, 0.85);
       u.halo.material.opacity = glow;
       u.halo.visible = glow > 0.02;
       u.halo.material.color.copy(isGap ? new THREE.Color(0xFF9A3C) : (fRole ? new THREE.Color(FOCUS_COLORS[fRole]) : (isPre ? new THREE.Color(0x2BE8D0) : (state.hover === u.id ? whiteC() : col))));
-      u.halo.scale.setScalar(5.4 + (state.hover === u.id ? 1.2 : (isGap ? 1.0 : 0)) + (state.selected === u.id ? 2.2 : 0));
+      if (u.pending && !fRole) u.halo.material.color.setHex(0xFFD24D);
+      u.halo.scale.setScalar(5.4 + (state.hover === u.id ? 1.2 : (isGap ? 1.0 : 0)) + (state.selected === u.id ? 2.2 : 0) + (u.pending ? 1.6 : 0));
+      /* 🔥 불씨 빛 — 타워 꼭대기에 작은 주황 불꽃 */
+      if (u.emberInfo && !u.ember) {
+        u.ember = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xFF7A2A, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+        u.ember.scale.setScalar(2.1); u.g.add(u.ember);
+      }
+      if (u.ember) u.ember.visible = !!u.emberInfo && !outside;
       if (state.selected === u.id && !focusOn) {
         selBeam.visible = true;
         selBeam.position.set(cxWorld, cyWorld - u.curH / 2 + 3.2, czWorld);
@@ -7551,11 +7717,15 @@ const GNS = (function () {
         });
       }
       var tag = card.querySelector('.tl-tag');
-      if (isGap && !dim && st !== 'active' && st !== 'done') tag.textContent = '구멍';
+      if (u.pending) tag.textContent = '새 층!';
+      else if (u.emberInfo && !dim) tag.textContent = '불씨';
+      else if (isGap && !dim && st !== 'active' && st !== 'done') tag.textContent = '구멍';
       else tag.textContent = showing ? (st === 'active' ? '지금' : (st === 'done' ? '✓' : '')) : '';
     });
 
+    if (_seenDirty) { _seenDirty = false; seenSave(); }
     syncIslandPlates();
+    syncRiseBtn();
     var actC = CITY[state.tier];
     if (actC) actC.regLabelObj.visible = !state.selected && (viewMode === 'region' || actC.active);
     syncGates();
@@ -7586,7 +7756,9 @@ const GNS = (function () {
       var pct = list.length ? Math.round(done / list.length * 100) : 0;
       var el = c.regLabelEl;
       if (!el) return;
-      el.querySelector('.ic-pct').textContent = pct + '%';
+      var badge = islandBadge(id);
+      el.querySelector('.ic-pct').textContent = (badge ? '🏅 ' : '') + pct + '%';
+      el.classList.toggle('badge', badge);
       if (c.miniEl) {
         c.miniEl.querySelector('span').textContent = pct + '%';
         c.miniEl.classList.toggle('on', c.id === state.tier);
@@ -7618,6 +7790,12 @@ const GNS = (function () {
       var sideC = new THREE.Color(TH.islandSide); if (dimF > 0) sideC.lerp(new THREE.Color(TH.fog), dimF * 0.8);
       c.mats.top.color.copy(topC);
       c.mats.side.color.copy(sideC);
+      /* 🏅 학년(섬)을 다 채우면 섬 땅이 금빛으로 바뀌고 랜드마크가 켜진다 */
+      if (badge) {
+        c.mats.top.color.lerp(new THREE.Color(0xFFC94D), 0.34 * (1 - dimF));
+        c.mats.landmark.color.setHex(0xFFD24D);
+        c.mats.rim.color.lerp(new THREE.Color(0xFFD24D), 0.6 * (1 - dimF));
+      }
 
       /* 연결 보기 — 배경 빌딩 숲과 회로 링은 가라앉혀 빛기둥만 남긴다 */
       if (c.fillMesh) c.fillMesh.material.opacity = focusOn ? (inFocus ? 0.14 : 0.04) : 0.92;
@@ -8838,6 +9016,9 @@ const GNS = (function () {
         '<em>' + s.how + (last ? ' · 최근 ' + last.score + '점' : '') + '</em></span>' +
         '<span class="cs">' + (on ? '통과' : '미통과') + '</span></button>';
     });
+    var emb = emberStage(st, u, lv);
+    if (emb) html += '<p class="cq-ember">🔥 <b>' + emb.stage.name + '</b>은 아직 불씨예요 · 합격선까지 <b>' + Math.max(1, emb.mark - emb.best) + '점</b> · 지금까지 최고 ' + emb.best + '점' +
+      (u.pre && u.pre.length ? '<br>먼저 다지면 좋은 단원: ' + u.pre.slice(0, 3).map(function (id) { return byId[id] ? esc(byId[id].name) : ''; }).join(' · ') : '') + '</p>';
     html += '</div>' +
       '<button type="button" class="cq-pad-btn" id="cq-pad-btn">📝 이 단원 패드 시험 채점하기</button>' +
       '<p class="cq-note">' +
@@ -9588,6 +9769,7 @@ const GNS = (function () {
       }
     });
     persistStudents();
+    seenCatchUp(st);
     useStatuses(st._live);
     refreshVisuals();
     if (state.selected) openDetail(byId[state.selected]);
@@ -9687,6 +9869,7 @@ const GNS = (function () {
 
   /* 색감은 홀로그램 밤 하나로 고정 — 하늘 모드 전환 버튼은 없앴다 */
   function setTheme(name, opts) {
+    setTimeout(function () { try { skyTime(); } catch (e) {} }, 0);
     opts = opts || {};
     state.theme = 'dark';
     TH = THEMES.dark;
@@ -10850,6 +11033,7 @@ const GNS = (function () {
     else if (cqFull(st, unitId)) st._live[unitId] = 'done';
     else if (st._live[unitId] === 'done') st._live[unitId] = 'active';
     persistStudents();
+    seenCatchUp(st);
     useStatuses(st._live);
     refreshVisuals();
     if (state.selected === unitId) openDetail(byId[unitId]);
@@ -11295,9 +11479,47 @@ const GNS = (function () {
     }
   }
 
+  /* ⚡ 가벼운 모드 LOD — 패드에서 draw call 이 2,000개 가까이 나와 버벅였다.
+       지금 들어가 있는 섬(또는 고른 단원의 섬)만 층 선·기초선·홀로 고리 같은 잔장식을 그리고,
+       나머지 섬은 몸체·지붕·빛만 남긴다. 고화질은 그대로. */
+  var _towerG = null;
+  function syncLod() {
+    var lite = QUALITY.mode === 'lite';
+    var selC = state.selected && byId[state.selected] ? byId[state.selected].city : null;
+    if (!_towerG) { _towerG = new Set(); units.forEach(function (u) { _towerG.add(u.g); }); }
+    for (var i = 0; i < CITY_IDS.length; i++) {
+      var c = CITY[CITY_IDS[i]];
+      var on = !lite || (viewMode === 'city' && c.active) || selC === c.id || FOCUS.root.visible;
+      c._lod = on;
+      if (c._lodPrev === on) continue;
+      c._lodPrev = on;
+      if (!c._lodList) {
+        c._lodList = [];
+        (function walk(o) {
+          if (_towerG.has(o)) return;
+          var gp = o.geometry && o.geometry.parameters, gt = o.geometry && o.geometry.type;
+          var keep = o.material && c.mats && (o.material === c.mats.rim || o.material === c.mats.holoRing || o.material === c.mats.roadA || o.material === c.mats.roadB);
+          if (keep) { for (var k0 = 0; k0 < o.children.length; k0++) walk(o.children[k0]); return; }
+          if (o.isLineSegments || (o.isMesh && gt === 'TorusGeometry') ||
+              (o.isSprite && o !== c.landGlow) ||                                        /* 작은 가로등 빛 */
+              (o.isMesh && !o.isInstancedMesh && gt === 'CylinderGeometry' && gp && gp.height < 2 && gp.radiusBottom < 0.4) ||   /* 나무 기둥·말뚝 */
+              (o.isMesh && !o.isInstancedMesh && gt === 'BoxGeometry' && gp && gp.height <= 0.06)) c._lodList.push(o);           /* 바닥 타일 */
+          for (var k = 0; k < o.children.length; k++) walk(o.children[k]);
+        })(c.group);
+      }
+      c._lodList.forEach(function (o) {
+        if (!on) { if (o._lodHid) return; o._lodWas = o.visible; o.visible = false; o._lodHid = true; }
+        else if (o._lodHid) { o.visible = o._lodWas !== false; o._lodHid = false; }
+      });
+    }
+  }
+  var _animBusy = false;
+
   function frame(now) {
     var dt = Math.min(0.05, (now - last) / 1000);
     last = now;
+    syncLod();
+    _animBusy = false;
 
     /* 타워 층수·떠오름 */
     for (var j = 0; j < units.length; j++) {
@@ -11311,6 +11533,9 @@ const GNS = (function () {
 
       var h = Math.max(0.001, u.curH);
       var fl = h / FLOOR_H;                 /* 지금 몇 층까지 올라갔는지 */
+      var lod = CITY[u.city]._lod !== false;
+      if (u.curH !== u.hTarget || u.curRise !== u.rise) _animBusy = true;
+      if (u.pad.visible !== lod) { u.pad.visible = lod; u.plot.visible = lod; }
       u.g.position.y = 0.84 + u.curRise + u.bob;
       u.body.visible = fl > 0.02;
       u.body.scale.y = h;
@@ -11319,7 +11544,7 @@ const GNS = (function () {
       u.cap.position.y = h + 0.085;
       u.spire.visible = u.kind === 'done' && fl > 1.4;
       if (u.bodyEdge) {
-        u.bodyEdge.visible = u.kind === 'done' && fl > 0.2;
+        u.bodyEdge.visible = lod && u.kind === 'done' && fl > 0.2;
         u.bodyEdge.scale.set(u.wScale, h, u.wScale);
         u.bodyEdge.position.y = h / 2;
         u.bodyEdgeMat.opacity = 0.20 + 0.35 * Math.min(1, fl / 2);
@@ -11328,7 +11553,7 @@ const GNS = (function () {
       if (u.ghost) {
         var gh = Math.max(1, u.hFull || (u.stageCount * FLOOR_H));
         var showGhost = u.kind === 'empty' || u.kind === 'build' || u.kind === 'now';
-        u.ghost.visible = showGhost && fl < 2.95;
+        u.ghost.visible = showGhost && fl < 2.95 && (lod || u.kind === 'empty');
         u.ghostFace.visible = u.ghost.visible && u.kind === 'empty';
         var gs = Math.min(gh, 1 + (gh - 1) * (1 - Math.min(1, fl / Math.max(0.01, u.stageCount))));
         u.ghost.scale.set(u.wScale * 1.02, gh, u.wScale * 1.02);
@@ -11340,10 +11565,10 @@ const GNS = (function () {
       }
       for (var fi = 0; fi < u.floorLines.length; fi++) {
         var lf = u.floorLines[fi];
-        lf.visible = fl > fi + 0.55 || (u.kind === 'empty' && fi < u.stageCount);
+        lf.visible = lod && (fl > fi + 0.55 || (u.kind === 'empty' && fi < u.stageCount));
         lf.position.y = Math.min(fl, fi + 1) * FLOOR_H;
       }
-      u.wire.visible = (u.kind === 'build' || u.kind === 'now') && fl > 0.12;
+      u.wire.visible = lod && (u.kind === 'build' || u.kind === 'now') && fl > 0.12;
       u.wire.position.y = h / 2;
       u.wire.scale.set(u.wScale * 1.02, Math.max(0.25, h * 0.99), u.wScale * 1.02);
       u.beacon.position.y = h + 1.55;
@@ -11355,6 +11580,12 @@ const GNS = (function () {
       u.beamCore.scale.y = BEAM_H * 0.98;
       u.halo.position.y = 0.28;
       if (u.hqRoof) u.hqRoof.position.y = h + 0.14;
+      if (u.ember && u.ember.visible) {
+        u.ember.position.y = h + 1.15;
+        u.ember.material.opacity = 0.62 + 0.30 * Math.sin(now * 0.007 + u.index);
+        u.ember.scale.setScalar(1.8 + 0.4 * Math.sin(now * 0.011 + u.index * 2));
+      }
+      if (u.pending) u.halo.material.opacity = 0.55 + 0.35 * Math.sin(now * 0.005 + u.index);
 
       if (u.beacon.visible) {
         u.beacon.material.opacity = 0.65 + 0.30 * Math.sin(now * 0.003 + u.index);
@@ -11489,9 +11720,19 @@ const GNS = (function () {
   }
   var _mv = new THREE.Vector3();
 
+  var _lastDraw = 0, _lastInput = 0;
+  ['pointerdown', 'pointermove', 'wheel', 'touchstart', 'touchmove', 'keydown'].forEach(function (ev) {
+    window.addEventListener(ev, function () { _lastInput = performance.now(); }, { passive: true });
+  });
   function tick(now) {
     requestAnimationFrame(tick);
     if (loopBroken) return;
+    if (document.hidden) return;
+    if (QUALITY.mode === 'lite') {
+      var busy = camTween || _animBusy || (now - _lastInput) < 1600;
+      if (now - _lastDraw < (busy ? 30 : 80)) return;
+      _lastDraw = now;
+    }
     try { frame(now); } catch (err) {
       loopBroken = true;
       console.error('[GNS] render loop stopped:', err);
@@ -12785,6 +13026,7 @@ const GNS = (function () {
   renderStep();
   updatePager({ scroll: false });
   frameAll(0);
+  skyTime(); setInterval(skyTime, 10 * 60 * 1000);
   requestAnimationFrame(tick);
 
   /* 시험 앱(exam-zone.html)에서 넘어온 링크 — ?student=…&unit=… 이면 그 학생·단원으로 바로 연다 */
