@@ -9,7 +9,7 @@
   수학 열차 (2026-12-12 시안) — 수학의 산과 나란히 비교하려는 독립 화면
   ─────────────────────────────────────────────────────────────
   위: 객차 안. 창밖 풍경이 지금 역의 학년(11가지 땅)과 역마다 다른 배치로 바뀐다.
-  아래: 노선도. 다섯 영역 = 다섯 노선, 102단원 = 102역, 수능 = 종착역.
+  아래: 노선도. 다섯 영역 = 다섯 노선, 단원 하나 = 역 하나(지금 102역), 수능 = 종착역.
         영역을 넘는 연결 30개는 환승역(흰 고리)과 환승 통로.
   시험을 통과하면 열차가 그 역에 들어오고 도장이 찍힌다. 한 학년을 다 찍으면 정기권(배지)과
   창밖 하늘의 별자리 하나.
@@ -135,6 +135,12 @@ button{font:inherit;color:inherit;cursor:pointer}
              stages: NOCALC[a[0]] ? ['concept', 'app'] : ['concept', 'calc', 'app'] };
   });
   var U = {}; units.forEach(function (u) { U[u.id] = u; });
+  /* 역 수는 데이터에서 센다 (gns-curriculum.js 의 단원이 늘거나 줄어도 문구가 어긋나지 않게) */
+  (function () {
+    var n = units.length, t = '다섯 노선 · ' + n + '역 · 종착역 수능';
+    var mv = document.getElementById('mv'); if (mv) mv.setAttribute('aria-label', '수학 노선도: 다섯 노선, ' + n + '역, 종착역 수능');
+    var sb = document.getElementById('sub'); if (sb) sb.textContent = t;
+  })();
   var edges = [];
   G.EDGES.forEach(function (p) { var a = U[p[0]], b = U[p[1]]; if (!a || !b) return; a.post.push(b.id); b.pre.push(a.id); edges.push([a.id, b.id]); });
   var cell = {}; units.forEach(function (u) { var k = u.tier + '|' + u.domain; (cell[k] = cell[k] || []).push(u); });
@@ -455,7 +461,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   }
   function hud() {
     var dg = doneGrades(V).length, ox = openX(V).length;
-    $('hudN').innerHTML = me ? '도장 <b>' + stamps(V) + '</b>/102 · 정기권 ' + dg + '/11 · 환승 ' + ox + '/' + CROSS.length : '학생을 고르세요';
+    $('hudN').innerHTML = me ? '도장 <b>' + stamps(V) + '</b>/' + units.length + ' · 정기권 ' + dg + '/11 · 환승 ' + ox + '/' + CROSS.length : '학생을 고르세요';
     $('bigBtn').textContent = big ? '창밖 보기' : '노선도 크게';
   }
 
@@ -474,7 +480,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     if (!cur && me) { var first = units.filter(function (u) { return (V[u.id] || 0) > 0; })[0]; cur = first ? first.id : null; }
     theme = cur ? Math.min(10, GI[U[cur].tier] || 0) : 0; themeSeed = cur ? hashStr(cur) % 10000 : 1;
     $('who').textContent = me ? me.name : '학생 고르기';
-    $('sub').textContent = me ? (cur ? LAND[theme] + '을 지나는 중 · ' + MAIN[theme].short : '출발 대기') : '다섯 노선 · 102역 · 종착역 수능';
+    $('sub').textContent = me ? (cur ? LAND[theme] + '을 지나는 중 · ' + MAIN[theme].short : '출발 대기') : '다섯 노선 · ' + units.length + '역 · 종착역 수능';
   }
   function refresh() {
     L = layout(); car.style.height = L.carH + 'px';

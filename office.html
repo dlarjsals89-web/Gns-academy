@@ -336,6 +336,16 @@ body.v3d #msg{position:fixed;top:calc(var(--hh,150px) + 110px);left:10px;right:7
 .drawer .dx{position:absolute;right:16px;top:6px;z-index:2;border:0;background:rgba(255,255,255,.15);color:#fff;border-radius:8px;width:32px;height:30px;font-size:16px;cursor:pointer}
 .drawer .logbox h3 small{margin-right:40px}
 .shd .scene img.hero{width:100%;height:100%;object-fit:contain;display:block;filter:drop-shadow(0 3px 2px rgba(0,0,0,.18))}
+.todo{position:fixed;left:10px;top:calc(var(--todo-top,118px) + env(safe-area-inset-top));z-index:120;width:min(320px,calc(100vw - 20px));background:#fffdf4;border:2px solid #15595a;border-radius:14px;box-shadow:0 10px 28px rgba(10,50,50,.25);font-size:13.5px;color:#1f3a3f;display:none}
+.todo.on{display:block}.todo h4{margin:0;display:flex;align-items:center;gap:6px;padding:9px 10px 7px 12px;font-size:14px;color:#15595a;cursor:pointer;user-select:none}
+.todo h4 b{flex:1}.todo h4 .cnt{background:#e7604f;color:#fff;border-radius:99px;font-size:11.5px;padding:1px 8px}.todo h4 .cnt.zero{background:#5aa96f}
+.todo h4 .fold{border:0;background:none;font-size:13px;color:#15595a;cursor:pointer;padding:2px 4px}
+.todo ul{list-style:none;margin:0;padding:0 10px 6px;max-height:46vh;overflow:auto}.todo.min ul,.todo.min .tadd{display:none}
+.todo li{display:flex;gap:8px;align-items:flex-start;padding:7px 2px;border-top:1px dashed #d6e3df;line-height:1.4}
+.todo li input{margin-top:2px;width:18px;height:18px;flex:none;accent-color:#1a9ea0}.todo li.done span{color:#93a6a8;text-decoration:line-through}
+.todo li .old{display:block;font-size:11px;color:#c0563f}.todo li .del{margin-left:auto;border:0;background:none;color:#a7b6b7;cursor:pointer;font-size:13px}
+.todo .tadd{display:flex;gap:6px;padding:0 10px 10px}.todo .tadd input{flex:1;min-width:0;font:inherit;padding:6px 8px;border:1px solid #b9cfcc;border-radius:8px}
+.todo .tadd button{font:inherit;font-weight:800;border:0;border-radius:8px;background:#1a9ea0;color:#fff;padding:6px 11px;cursor:pointer}
 </style></head><body>
 
 <div class="rgate on" id="rgate" role="dialog" aria-modal="true" aria-labelledby="rgT"><div class="box">
@@ -352,6 +362,7 @@ body.v3d #msg{position:fixed;top:calc(var(--hh,150px) + 110px);left:10px;right:7
   <div class="logo" aria-hidden="true"><svg viewBox="0 0 12 12" shape-rendering="crispEdges"><rect x="2" y="1" width="8" height="2" fill="#15595a"/><rect x="1" y="3" width="10" height="6" fill="#1a9ea0"/><rect x="3" y="5" width="2" height="2" fill="#fff"/><rect x="7" y="5" width="2" height="2" fill="#fff"/><rect x="2" y="9" width="8" height="2" fill="#127e7f"/></svg></div>
   <div class="ttl"><b>GNS AI 사무실</b><small id="hsub">AI 직원들의 실시간 근무 현황</small></div>
   <div class="live" id="live" title="연결 상태"><i></i><span id="liveT">연결 준비 중</span></div>
+  <a class="vbtn" href="grade-live.html" style="text-decoration:none" title="시험장 채점 상황을 실시간으로">📡 채점 현황</a>
   <button type="button" class="vbtn" id="viewBtn" aria-label="화면 바꾸기">📋 2D 목록</button>
  </div>
  <div class="kpis num">
@@ -451,7 +462,52 @@ body.v3d #msg{position:fixed;top:calc(var(--hh,150px) + 110px);left:10px;right:7
 </div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="gns-wallet.js?v=11"></script>
+<aside class="todo" id="todo" aria-label="원장님 오늘 할 일"><h4 id="todoHd"><span>📝</span><b>오늘 할 일</b><span class="cnt" id="todoCnt">0</span><button type="button" class="fold" id="todoFold" aria-label="접기">▲</button></h4><ul id="todoList"></ul><form class="tadd" id="todoAdd"><input id="todoIn" placeholder="할 일 추가" maxlength="120"><button>추가</button></form></aside>
+<script>
+/* 📝 원장님 오늘 할 일 — 원장님 PIN으로 사무실을 열면 왼쪽 위에 뜬다.
+   · 목록: data/office-todo.json (Claude가 채팅에서 받은 할 일을 여기에 넣는다) + 이 기기에서 직접 추가한 것
+   · 체크·삭제·추가는 이 기기(localStorage)에 남는다. 오늘 이전에 못 끝낸 일은 ‘밀린 일’로 계속 보인다. */
+(function(){
+  const LS="gns-office-todo-v1", $=id=>document.getElementById(id), box=$("todo");
+  const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const today=()=>new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
+  function load(){try{return JSON.parse(localStorage.getItem(LS)||"{}")||{}}catch(e){return{}}}
+  function save(st){try{localStorage.setItem(LS,JSON.stringify(st))}catch(e){}}
+  let base=[];
+  function items(){
+    const st=load(),done=st.done||{},hid=st.hid||{},t=today();
+    const all=base.concat(st.mine||[]).filter(x=>x&&x.id&&!hid[x.id]);
+    /* daily:true 인 일은 매일 새로 체크한다 (체크 기록을 날짜별로 따로 둔다) */
+    return all.map(x=>{const id=x.daily?x.id+"|"+t:x.id;return{...x,ckey:id,day:x.daily?t:x.day,done:id in done?!!done[id]:(x.daily?false:!!x.done)}})
+      /* 끝난 일은 그날만 보이고, 못 끝낸 일은 날이 지나도 남는다 */
+      .filter(x=>(x.daily||!x.day||x.day<=t))  /* 날짜가 아직 안 된 일은 그날부터 보인다 */
+      .filter(x=>!x.done||(x.day||t)>=t||(done[x.id+"@"]||"")===t)
+      .sort((a,b)=>(a.done-b.done)||((!!b.daily)-(!!a.daily))||String(a.day||"").localeCompare(String(b.day||"")));
+  }
+  function render(){
+    const list=items(),t=today(),left=list.filter(x=>!x.done).length;
+    $("todoCnt").textContent=left?left+"개 남음":"모두 끝";$("todoCnt").classList.toggle("zero",!left);
+    $("todoList").innerHTML=list.length?list.map(x=>`<li class="${x.done?"done":""}"><input type="checkbox" data-id="${esc(x.ckey)}" ${x.done?"checked":""} aria-label="끝냄"><span>${x.daily?"🔁 ":""}${esc(x.text)}${!x.done&&x.day&&x.day<t?`<small class="old">밀린 일 · ${esc(x.day.slice(5).replace("-","/"))}부터</small>`:""}</span><button type="button" class="del" data-del="${esc(x.id)}" aria-label="지우기">✕</button></li>`).join(""):`<li><span>오늘 할 일이 없어요 🎉</span></li>`;
+  }
+  $("todoList").addEventListener("change",e=>{const id=e.target.dataset.id;if(!id)return;const st=load();st.done=st.done||{};st.done[id]=e.target.checked;st.done[id+"@"]=today();save(st);render()});
+  $("todoList").addEventListener("click",e=>{const id=e.target.dataset.del;if(!id)return;if(!confirm("이 할 일을 목록에서 지울까요?"))return;const st=load();st.hid=st.hid||{};st.hid[id]=1;st.mine=(st.mine||[]).filter(x=>x.id!==id);save(st);render()});
+  $("todoAdd").addEventListener("submit",e=>{e.preventDefault();const v=$("todoIn").value.trim();if(!v)return;const st=load();st.mine=st.mine||[];st.mine.push({id:"me-"+Date.now(),day:today(),text:v,done:false});save(st);$("todoIn").value="";render()});
+  function fold(min){box.classList.toggle("min",min);$("todoFold").textContent=min?"▼":"▲";const st=load();st.min=min;save(st)}
+  $("todoHd").addEventListener("click",e=>{fold(!box.classList.contains("min"))});
+  function place(){const h=document.querySelector("header.top");if(h)box.style.setProperty("--todo-top",(h.getBoundingClientRect().bottom+8)+"px")}
+  async function fetchBase(){try{const r=await fetch("data/office-todo.json?t="+Date.now(),{cache:"no-store"});const j=await r.json();base=Array.isArray(j.items)?j.items:[]}catch(e){}render()}
+  function sync(){
+    const open=!!(window.GNS_OFFICE_GATE_OPEN&&window.GNS_OFFICE_GATE_OPEN());
+    if(open&&!box.classList.contains("on")){box.classList.add("on");fold(!!load().min);place();fetchBase()}
+    if(!open)box.classList.remove("on");
+  }
+  window.addEventListener("resize",place);
+  document.addEventListener("gns:admin-change",()=>setTimeout(sync,50));
+  setInterval(sync,800);setInterval(()=>{if(box.classList.contains("on"))fetchBase()},5*60e3);
+  render();sync();
+})();
+</script>
+<script src="gns-wallet.js?v=12"></script>
 <script>
 (function(){
   const L=window.GNS_LOCK||null, g=document.getElementById('rgate');

@@ -1529,6 +1529,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
   <nav class="gnstabs" id="gnsTabs" aria-label="GNS 바로가기">
     <a class="on" href="world.html" aria-current="page"><i aria-hidden="true">🗺️</i>진도표</a>
     <a href="exam-zone.html"><i aria-hidden="true">📝</i>시험장</a>
+    <a href="trail.html"><i aria-hidden="true">🏔️</i>등산로</a>
     <a href="math-3d.html"><i aria-hidden="true">🏙️</i>3D 맵</a>
     <a href="coin-shop.html"><i aria-hidden="true">🎁</i>코인 상점</a>
   </nav>
@@ -1760,7 +1761,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
   <button class="be-x" id="backExamX" type="button" aria-label="닫기">✕</button>
 </div>
 
-<script src="gns-wallet.js?v=11"></script>
+<script src="gns-wallet.js?v=12"></script>
 <script>
 /* ===== QA — 런타임 오류 수집 (window.__world.errors()) · 화면에는 아무 영향 없음 ===== */
 (function () {
@@ -1900,6 +1901,20 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
          sub: '102단원의 정점 — 명예의 전당', coin: 0, finish: 0 }
   };
   var STAGE_UNITS = { 1: [], 2: [], 3: [], 4: [] };
+  /* 🪙 학년(과목)별 코인표 — 2026-12-11 원장님 기준
+     ‘엄청 열심히 하는 학생’(6년 시뮬레이션의 최상위 꾸준형 · 그 학년 단원을 한 해에 다 끝내는 속도)이
+     한 달에 4,000코인(= 밥 한 끼 1만 원 · 1코인 2.5원)을 모으도록, 학년마다 단원 수에 맞춰 나눴다.
+     (한 해 몫 36,500코인을 단계 통과 80% · 단원 완성 20%로 · 고등 과목은 반 해씩) */
+  var TIER_COIN = {
+    e4: { coin: 970, finish: 610 }, e5: { coin: 860, finish: 560 }, e6: { coin: 1390, finish: 910 },
+    m1: { coin: 910, finish: 610 }, m2: { coin: 910, finish: 560 }, m3: { coin: 1620, finish: 1040 },
+    ch1: { coin: 560, finish: 410 }, ch2: { coin: 730, finish: 520 }, alg: { coin: 810, finish: 610 },
+    cal: { coin: 970, finish: 730 }, prob: { coin: 1820, finish: 910 }, adv: { coin: 970, finish: 610 }
+  };
+  function coinInfoOf(u) {
+    var base = STAGE_INFO[stageOfUnit(u)], t = u && TIER_COIN[u.t];
+    return t ? { no: base.no, tag: base.tag, name: base.name, coin: t.coin, finish: t.finish } : base;
+  }
   function stageOfUnit(u) {
     for (var n = 1; n <= 3; n++) if (STAGE_INFO[n].tiers.indexOf(u.t) >= 0) return n;
     return 3;
@@ -2192,6 +2207,8 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     if (typeof c.atk !== 'number' || c.atk < 1) c.atk = 1;
     if (typeof c.def !== 'number' || c.def < 1) c.def = 1;
     if (typeof c.buffUntil !== 'number') c.buffUntil = 0;
+    /* 🙋 질문 확인 기록 — 하루 3개 상한 (2026-12-12). c.stamps 는 누적, c.stampsDay 가 오늘 */
+    if (!c.stampsDay || typeof c.stampsDay !== 'object') c.stampsDay = { day: '', n: 0 };
     if (typeof c.coinSpent !== 'number') c.coinSpent = 0;
     if (typeof c.coinGained !== 'number') c.coinGained = 0;
     if (!Array.isArray(c.log)) c.log = [];
@@ -2242,14 +2259,24 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     var n = 0;
     UNITS.forEach(function (u) {
       var p = progressOf(st, u), sg = stageOfUnit(u);
-      n += p.pass * STAGE_INFO[sg].coin;
-      if (p.full) n += STAGE_INFO[sg].finish;
+      var ci = coinInfoOf(u);
+      n += p.pass * ci.coin;
+      if (p.full) n += ci.finish;
     });
     return n;
   }
-  function buffActiveOf(st) {
+  /* 🙋 질문 도장의 24시간 코인 +20% 버프는 폐지했다 (2026-12-12 회의 — 확정 경로 밖에서 배율을 올려
+     재응시 파밍 차단을 우회하던 구멍). buffUntil 값은 옛 기록 호환용으로만 남긴다. */
+  function buffActiveOf(st) { return false; }
+  var STAMP_PER_DAY = 3, STAMP_COIN = 30;
+  function dayStamp(d) {
+    d = d || new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function stampsTodayOf(st) {
     var c = combatOf(st, false);
-    return !!(c && c.buffUntil > Date.now());
+    if (!c || !c.stampsDay) return 0;
+    return c.stampsDay.day === dayStamp() ? (+c.stampsDay.n || 0) : 0;
   }
   function lineStatsOf(st) {
     var out = {};
@@ -2275,11 +2302,11 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
        1코인 = 2.5원(문화상품권 5,000원 = 2,000코인) · 성실한 학생 한 달 ≈ 4,000코인 ≈ 밥 한 끼 10,000원
        배율은 누적 진도 전체에 소급되므로 1.2배를 넘지 않게 묶는다 (상한이 없으면 1년 뒤 1.8배까지 불어난다) */
   var COIN_MULT_MAX = 1.2;
-  var COIN_TABLE_VER = 2;         /* 코인표가 바뀌면 올린다 — 지난 진도를 새 표로 다시 쳐서 한꺼번에 주지 않게 */
+  var COIN_TABLE_VER = 3;         /* 3: 학년별 코인표 (2026-12-11) */         /* 코인표가 바뀌면 올린다 — 지난 진도를 새 표로 다시 쳐서 한꺼번에 주지 않게 */
   function coinMultOf(st) {
     var m = baseMultOf(st);
     m += synergySumOf(st);
-    if (buffActiveOf(st)) m += 0.2;
+    /* 질문 도장 +20%는 폐지 — 배율에는 넣지 않는다 (2026-12-12) */
     m += petBuffPct() / 100;      /* 활성 펫(펫 아지트) 코인 버프 */
     return Math.min(COIN_MULT_MAX, m);
   }
@@ -2295,7 +2322,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
   /* 하루 수확량 표시용 — 시험 1회 통과분 기준 */
   function dayYieldOf(st) {
     if (!st) return 0;
-    var info = currentStage === 4 ? STAGE_INFO[3] : STAGE_INFO[currentStage];
+    var info = (st && TIER_COIN[st.grade]) || (currentStage === 4 ? STAGE_INFO[3] : STAGE_INFO[currentStage]);
     return Math.round(info.coin * coinMultOf(st));
   }
   function spendCoins(st, amount, memo) {
@@ -3031,7 +3058,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
   /* 미리보기·클라우드 동기화처럼 실제 코인 차이를 모를 때 쓰는 예상 보상 */
   function cutinUnitReward(st, u) {
     if (!st || !u) return 0;
-    var sg = stageOfUnit(u), info = STAGE_INFO[sg], cnt = stageIdsOf(u).length;
+    var sg = stageOfUnit(u), info = coinInfoOf(u), cnt = stageIdsOf(u).length;
     var p = progressOf(st, u);
     var v = Math.max(0, cnt - p.pass) * info.coin + (p.full ? 0 : info.finish);
     if (!v) v = info.coin * cnt + info.finish;
@@ -4373,7 +4400,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     }
     var t = templeStats(st), rk = RANKS[t.rank], s = statTripleOf(st), c = combatOf(st, true);
     var rec = recommendOf(st, currentStage);
-    var stamps = c.stamps, mod = stamps % 3, buff = buffActiveOf(st);
+    var stamps = c.stamps, today = stampsTodayOf(st);
     var html = '';
     html += '<div class="rank-block"><div class="rank-cap">GRADE · 진행 등급</div>' +
       '<div class="rank-name"><span class="rk-ico">' + rk.ico + '</span>' + rk.n + '</div>' +
@@ -4384,10 +4411,10 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
       statRowHTML('연산력', s.alg, '') +
       statRowHTML('도형력', s.geo, 'geo') +
       statRowHTML('응용력', s.app, 'app') + '</div>';
-    html += '<div class="stamp-card"><div class="st-top">🙋 질문 도장 버프<span class="st-dots">' +
-      [0, 1, 2].map(function (i) { return '<i class="' + (i < mod ? 'on' : '') + '">🙋</i>'; }).join('') + '</span></div>' +
-      '<div class="st-sub">' + (buff ? '24시간 버프 적용 중 · 코인 +20%' : '3개마다 코인 +20% · 누적 ' + stamps + '개') + '</div>' +
-      '<button class="stamp-btn" type="button" data-act="stamp">🙋 질문 도장 +1</button></div>';
+    html += '<div class="stamp-card"><div class="st-top">🙋 질문 확인 (선생님)<span class="st-dots">' +
+      [0, 1, 2].map(function (i) { return '<i class="' + (i < today ? 'on' : '') + '">🙋</i>'; }).join('') + '</span></div>' +
+      '<div class="st-sub">' + (today >= STAMP_PER_DAY ? '오늘 ' + STAMP_PER_DAY + '개 다 확인 · 내일 또' : '오늘 ' + today + '/' + STAMP_PER_DAY + ' · 질문 1건 🪙+' + STAMP_COIN) + '</div>' +
+      '<button class="stamp-btn" type="button" data-act="stamp">🙋 질문 확인 · +' + STAMP_COIN + '코인</button></div>';
     if (currentStage === 4) {
       html += '<div class="today-card"><div class="tc-cap">FINAL SANCTUM · 신전</div>' +
         '<div class="tc-name">' + RANKS[t.rank].n + ' · ' + t.overall + '%</div>' +
@@ -4396,7 +4423,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     } else if (rec) {
       html += '<div class="today-card"><div class="tc-cap">TODAY TARGET · 오늘의 추천 목표</div>' +
         '<div class="tc-name">「' + esc(rec.u.n) + '」</div>' +
-        '<div class="tc-sub">' + esc(GRADE_LABEL[rec.u.t]) + ' · ' + rec.p.pass + '/' + rec.p.total + ' 단계 · 보상 🪙 +' + fmt(STAGE_INFO[currentStage].coin) + '</div>' +
+        '<div class="tc-sub">' + esc(GRADE_LABEL[rec.u.t]) + ' · ' + rec.p.pass + '/' + rec.p.total + ' 단계 · 보상 🪙 +' + fmt(coinInfoOf(rec.u).coin) + '</div>' +
         '<button type="button" data-act="rec">단원 열기 →</button></div>';
     } else if (STAGE_UNITS[currentStage].filter(function (u) { return progressOf(st, u).full; }).length < STAGE_UNITS[currentStage].length) {
       html += '<div class="today-card"><div class="tc-cap">LOCKED · 선수 단원</div>' +
@@ -4467,7 +4494,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
         '<span style="font-family:var(--mono);font-size:9px;color:#FFD88A;border:1px solid rgba(255,200,104,.4);border-radius:5px;padding:2px 6px">🎯 도전 가능</span></div>' +
         '<div class="nt-sub"><span>' + esc(GRADE_LABEL[rec.u.t]) + ' · ' + LINE_NAME[lineKeyOf(rec.u.id)] + '</span>' +
         '<span class="nt-bar"><i style="width:' + Math.round(rec.p.pass / Math.max(1, rec.p.total) * 100) + '%"></i></span>' +
-        '<span>' + rec.p.pass + '/' + rec.p.total + ' 단계</span><span>보상 🪙 +' + fmt(info.coin) + '</span></div>' +
+        '<span>' + rec.p.pass + '/' + rec.p.total + ' 단계</span><span>보상 🪙 +' + fmt(coinInfoOf(rec.u).coin) + '</span></div>' +
         (last ? '<div class="nt-last">최근 기록 · ' + esc(last) + '</div>' : '');
     } else if (done < units.length) {
       el.innerHTML = '<div class="nt-main"><span class="hl">' + info.tag + ' 준비 중</span> — 선수 단원을 먼저 통과하면 열립니다</div>' +
@@ -4513,7 +4540,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     var miss = prereqMissingOf(u, st);
     var lk = lineKeyOf(u.id), col = LINE_COLOR[lk];
     var isTarget = MAP.targetId === u.id;
-    var info = STAGE_INFO[stageOfUnit(u)];
+    var info = coinInfoOf(u);
     head.innerHTML = '<div class="u-ic" style="--uc:' + col + '">' + (GRADE_ICON[u.t] || '📘') + '</div>' +
       '<div><h2 id="uTitle">' + esc(u.n) + '</h2><div class="u-sub">' +
         '<span class="tag">' + esc(GRADE_LABEL[u.t] || '') + '</span><span>' + LINE_NAME[lk] + '</span>' +
@@ -4567,9 +4594,9 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
         '<br>이 단원을 완공하면 후속 <b>' + unlockGainOf(u, st) + '개</b>가 열립니다.' +
         '<button class="btn xs ghost locknote-btn" type="button" id="uUnlockAll" data-unlock-all="1" title="선수 단원 잠금을 전부 해제하면 통과 버튼을 바로 누를 수 있습니다">🔓 전체 잠금 해제</button></div>';
     }
-    html += '<div class="ublk"><h3>🙋 질문 도장</h3><div class="stampbox">' +
+    html += '<div class="ublk"><h3>🙋 질문 확인 (선생님 1탭)</h3><div class="stampbox">' +
       '<div class="stamps" id="stampDots"></div><span id="stampTxt" style="font-size:10.5px;font-weight:700;color:#8FB0C2"></span></div>' +
-      '<div class="btnrow" style="margin-top:9px"><button class="btn primary grow" type="button" id="stampBtn">🙋 질문 도장 찍기</button></div></div>' +
+      '<div class="btnrow" style="margin-top:9px"><button class="btn primary grow" type="button" id="stampBtn">🙋 질문 확인 · +' + STAMP_COIN + '코인</button></div></div>' +
       '<div class="u-foot"><button class="btn ghost" type="button" id="uPrev">← 이전 단원</button>' +
       '<a class="btn gold" href="exam-zone.html" data-exam-unit="' + esc(u.id) + '" style="text-align:center;text-decoration:none">📝 이 단원 시험 보기</a>' +
       '<button class="btn ghost" type="button" id="uNext">다음 단원 →</button></div>';
@@ -4577,9 +4604,9 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     var c = combatOf(st, true);
     var dots = document.getElementById('stampDots');
     if (dots) {
-      var nmod = c.stamps % 3;
-      dots.innerHTML = [0, 1, 2].map(function (i) { return '<i class="' + (i < nmod ? 'on' : '') + '">🙋</i>'; }).join('');
-      document.getElementById('stampTxt').textContent = '누적 ' + c.stamps + '개' + (buffActiveOf(st) ? ' · 버프 24시간 적용 중 ✨' : ' · 3개마다 코인 +20%');
+      var nToday = stampsTodayOf(st);
+      dots.innerHTML = [0, 1, 2].map(function (i) { return '<i class="' + (i < nToday ? 'on' : '') + '">🙋</i>'; }).join('');
+      document.getElementById('stampTxt').textContent = '오늘 ' + nToday + '/' + STAMP_PER_DAY + ' · 누적 ' + c.stamps + '개';
     }
     var sb = document.getElementById('stampBtn');
     if (sb) sb.addEventListener('click', function () { giveStamp(st); openUnitSheet(n); });
@@ -4675,20 +4702,26 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     }).join('');
   }
 
+  /* 🙋 질문 확인 — 학생이 스스로 누르던 버튼을 **선생님이 1탭으로 확인해 주는** 것으로 바꿨다.
+     · 하루 3개 상한 · 질문 1건 = 30코인 · +20% 버프 폐지 (2026-12-12 회의 확정)
+     · PIN 없이 3초: 이 화면(원장실)은 어차피 원장님·선생님이 쓰는 화면이라 한 번 더 묻지 않는다. */
   function giveStamp(st) {
     if (!st) { toast('학생을 먼저 선택해 주세요'); return; }
     var c = combatOf(st, true);
-    c.stamps += 1;
-    var msg = '🙋 질문 도장 +1 (누적 ' + c.stamps + ')';
-    if (c.stamps % 3 === 0) {
-      c.buffUntil = Date.now() + DAY_MS;
-      c.atk = (+c.atk || 1) + 1;
-      msg = '🙋 도장 3개! 24시간 버프 — 코인 +20%';
+    if (!c.stampsDay || c.stampsDay.day !== dayStamp()) c.stampsDay = { day: dayStamp(), n: 0 };
+    if (c.stampsDay.n >= STAMP_PER_DAY) {
+      toast('🙋 오늘 질문 ' + STAMP_PER_DAY + '개를 다 확인했어요 — 내일 또 받아요');
+      paintAll();
+      return;
     }
+    c.stampsDay.n += 1;
+    c.stamps += 1;
+    var msg = '🙋 질문 확인 +1 (오늘 ' + c.stampsDay.n + '/' + STAMP_PER_DAY + ')';
     addLog(st, 'stamp', msg);
+    gainCoins(st, STAMP_COIN, '질문 확인');
     persistStudent();
     paintAll();
-    toast(msg);
+    toast(msg + ' · 🪙 +' + STAMP_COIN + '코인');
     cloudTouch();
   }
 
@@ -4703,7 +4736,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
       '<span>STAGE 2 도약 (중1~3)</span><b>+40 / 통과 · 완공 +60</b>' +
       '<span>STAGE 3 심화 (고등)</span><b>+150 / 통과 · 완공 +220</b>' +
       '<span>기지 배율</span><b>완공 1단원마다 +0.8%</b>' +
-      '<span>질문 도장</span><b>3개마다 24시간 코인 +20%</b>' +
+      '<span>질문 확인</span><b>하루 3개 · 1건 +' + STAMP_COIN + '코인 (선생님 확인)</b>' +
       '</div></div>' +
       '<div class="ublk"><h3>🎁 코인 상점</h3><p class="sh-note" style="margin:0">오른쪽 <b>🎁 GNS 코인 상점</b>에서 단원을 통과해 모은 코인으로 간식·문구·상품권을 바꿉니다. 상품을 신청하면 코인이 바로 차감되고 <b>🎫 교환권</b>이 생기며, 원장님이 확인해 간식을 주면 <b>지급 완료</b>로 바뀝니다. 상품 가격과 지급 처리는 상점의 <b>⚙ 상점 관리</b>(원장님 PIN)에서 합니다.</p></div>' +
       '<div class="ublk"><h3>저장 · 연결</h3><div class="kv">' +
@@ -4711,7 +4744,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
       '<span>학생별 지갑 · 펫 · 챕터</span><b>gns_shared_by_student_v1</b>' +
       '<span>이 화면 지갑</span><b>gns-coins-v1</b>' +
       '<span>클라우드</span><b>' + (cc.url ? (CLOUD.state === 'ok' ? '연결됨 · 동기화됨' : '설정됨') : '미설정') + '</b>' +
-      '</div><p class="sh-note" style="margin:8px 0 0">math-3d.html · exam-zone.html과 같은 저장소를 씁니다. 클라우드는 math-3d.html의 ☁️ 메뉴에서 연결합니다. <a href="math-3d.html">교육과정 3D 열기</a> · <a href="exam-zone.html">시험지 열기</a></p></div>' +
+      '</div><p class="sh-note" style="margin:8px 0 0">학생이 보는 화면은 <a href="trail.html">🏔 수학 등산로(이정표)</a>입니다 — 같은 102단원을 「내 앞 5칸」으로만 보여 줍니다. math-3d.html · exam-zone.html과 같은 저장소를 씁니다. 클라우드는 math-3d.html의 ☁️ 메뉴에서 연결합니다. <a href="math-3d.html">교육과정 3D 열기</a> · <a href="exam-zone.html">시험지 열기</a></p></div>' +
       '<div class="ublk"><h3>🔐 원장님 관리 <em id="admState" style="font-style:normal;font-weight:800;font-size:9.5px;color:' +
         (!LOCK ? '#7E9AAF' : (LOCK.isAdmin() ? '#7AFFCC' : '#FFA24F')) + '">' +
         (!LOCK ? '잠금 없음' : (LOCK.isAdmin() ? '원장 모드' : '학생 모드')) + '</em></h3>' +
@@ -4758,6 +4791,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
       '<div id="admPc" style="margin-top:10px"></div>';
     LOCK.manager(box.querySelector('#admMgr'), {
       toast: toast,
+      units: UNITS,
       onChange: function () {
         loadStudents();
         buildMap();
@@ -5334,7 +5368,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
   /* 방금 통과한 단계의 획득 코인 — 지갑(balanceOf)이 쓰는 계산 그대로 */
   function cutinStepGain(st, u, stepId) {
     if (!st || !u) return 0;
-    var sg = stageOfUnit(u), info = STAGE_INFO[sg];
+    var sg = stageOfUnit(u), info = coinInfoOf(u);
     var p = progressOf(st, u);
     if (!p.cq || !p.cq[stepId]) return 0;
     var base = info.coin + (p.full ? info.finish : 0);
@@ -5370,7 +5404,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     var before = preSnapshotFor(st, u.id, stepId);
     var gain = cutinStepGain(st, u, stepId);
     if (!gain) gain = Math.max(0, Math.round(+p.coins || 0));
-    if (!gain) gain = Math.round(STAGE_INFO[sg].coin * coinMultOf(st));
+    if (!gain) gain = Math.round(coinInfoOf(u).coin * coinMultOf(st));
     if (!focusUnit(u.id, false)) { buildMap(); focusUnit(u.id, false); }
     revealMapPanel();
     var pg = progressOf(st, u);

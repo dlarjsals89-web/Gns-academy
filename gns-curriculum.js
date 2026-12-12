@@ -1,7 +1,9 @@
 /* 자동 생성 — 직접 고치지 마세요. 원본: math-3d.html 의 교육과정 데이터 블록.
    다시 만들기: python3 tools/extract-curriculum.py */
 /* GNS 영어수학 · 2022 개정 수학 교육과정 3D 맵 — curriculum data
-   102 units, 5 domains, 12 tiers (초4 → 확률과 통계 → 수능 밖 심화). No student data anywhere in this file. */
+   102 units, 5 domains, 12 tiers (초4 → 확률과 통계 → 수능 밖 심화). No student data anywhere in this file.
+   2026-12-12: 초5 「다각형」(e56-poly) 삭제 · 확률과 통계 「경우의 수와 이항정리」(p-case) 신설 · 관문(gate) 9개 계산.
+   (머리말의 단원 수가 101로 적혀 있던 것을 실제 배열(102)에 맞춰 고침 — 2026-12-12) */
 const GNS = (function () {
   const DOMAINS = [
     { id: 'alg',  name: '수와 연산·대수', color: '#FBBF24' },
@@ -60,7 +62,6 @@ const GNS = (function () {
     ['e56-decmul',   '소수의 곱셈',               'e5',    'alg',  '소수점 위치의 규칙을 스스로 찾아냅니다.'],
     ['e56-cong',     '합동과 대칭',               'e5',    'geo',  '도형을 겹쳐 보고 뒤집고 돌려 보는 변환 감각을 만듭니다.'],
     ['e56-cuboid',   '직육면체',                  'e5',    'geo',  '면·모서리·꼭짓점으로 입체도형을 설명합니다.'],
-    ['e56-poly',     '다각형',                    'e5',    'geo',  '다각형의 대각선과 각의 성질을 찾아냅니다.'],
     ['e56-area',     '다각형의 둘레와 넓이',      'e5',    'geo',  '넓이 공식을 만들어 쓰는 원리적 사고를 기릅니다.'],
     ['e56-pattern',  '규칙과 대응',               'e5',    'fn',   '두 양 사이의 대응 관계를 식으로 표현합니다.'],
     ['e56-avg',      '평균',                      'e5',    'stat', '자료를 하나의 값으로 요약해 비교하는 방법을 배웁니다.'],
@@ -122,7 +123,7 @@ const GNS = (function () {
     ['h1-quadeq',    '이차방정식(고등)',          'ch1',   'eq',   '판별식과 근과 계수의 관계로 해의 성질을 분석합니다.'],
     ['h1-quadfn',    '이차방정식과 이차함수',     'ch1',   'fn',   '그래프와 x축의 교점으로 방정식의 해를 해석합니다.'],
     ['h1-eqineq',    '여러 가지 방정식과 부등식', 'ch1',   'eq',   '삼차·사차·연립·이차부등식까지 해법을 넓힙니다.'],
-    ['h1-perm',      '순열과 조합',               'ch1',   'stat', '배열과 선택을 세는 공식을 세워 경우의 수를 계산합니다.'],
+    ['h1-perm',      '경우의 수(순열과 조합)',    'ch1',   'stat', '배열과 선택을 세는 공식을 세워 경우의 수를 계산합니다.'],
     ['h1-matrix',    '행렬',                      'ch1',   'alg',  '행렬의 연산과 그 구조를 다루는 새로운 대수 영역입니다.'],
 
   /* ── 공통수학2(하) ─────────────────────────── */
@@ -150,6 +151,7 @@ const GNS = (function () {
     ['c1-intapp',    '정적분의 활용',             'cal',   'fn',   '넓이·속도·거리 등 정적분으로 양을 계산합니다.'],
 
   /* ── 확률과 통계 ───────────────────────────── */
+    ['p-case',       '경우의 수와 이항정리',      'prob',  'stat', '순열·조합·중복순열과 이항정리로 세는 힘을 세웁니다 — 확률분포의 선수입니다.'],
     ['p-prob',       '확률의 뜻과 활용',          'prob',  'stat', '확률의 공리와 덧셈정리로 확률 계산을 체계화합니다.'],
     ['p-cond',       '조건부확률',                'prob',  'stat', '조건이 주어졌을 때의 확률과 독립을 다룹니다.'],
     ['p-dist',       '확률분포',                  'prob',  'stat', '이산·연속 확률변수와 정규분포를 이해합니다.'],
@@ -175,7 +177,7 @@ const GNS = (function () {
     ['e56-fracmul','e56-fracdiv'], ['e56-fracmul','e56-decmul'], ['e34-add','e56-decmul'],
     ['e56-decmul','e56-decdiv'], ['e34-tri','e56-cong'], ['e34-tri','e56-cuboid'],
     ['e56-cuboid','e56-prism'], ['e56-prism','e56-round'], ['e34-circle','e56-round'],
-    ['e34-tri','e56-poly'], ['e56-poly','e56-area'], ['e56-cong','e56-area'],
+    ['e34-tri','e56-area'], ['e56-cong','e56-area'],
     ['e56-area','e56-vol'], ['e56-round','e56-vol'], ['e34-rule','e56-pattern'],
     ['e56-fracop','e56-ratio'], ['e56-pattern','e56-ratio'], ['e56-ratio','e56-prop'],
     ['e34-graph','e56-avg'], ['e56-fracop','e56-prob'], ['e34-graph','e56-line'],
@@ -184,17 +186,20 @@ const GNS = (function () {
     ['m1-expr','m1-lineq'], ['m1-lineq','m1-lineq-app'], ['m1-int','m1-coord'],
     ['m1-coord','m1-prop'], ['e56-prop','m1-prop'], ['e34-angle','m1-basic'],
     ['m1-basic','m1-construct'], ['e56-cong','m1-construct'], ['m1-construct','m1-planefig'],
-    ['e56-poly','m1-planefig'], ['e56-round','m1-solid'], ['e56-vol','m1-solid'],
+    ['e34-polygon','m1-planefig'],   /* 초5 다각형 삭제 → 초4 다각형의 유일한 후속을 중1 평면도형으로 */
+    ['e56-round','m1-solid'], ['e56-vol','m1-solid'],
     ['e56-line','m1-stat'], ['e56-avg','m1-stat'],
 
     ['m1-int','m2-rat'], ['e56-decdiv','m2-rat'], ['m1-expr','m2-poly'], ['m2-rat','m2-poly'],
     ['m1-lineq','m2-ineq'], ['m1-lineq','m2-sys'], ['m1-lineq-app','m2-sys'],
-    ['m1-prop','m2-linfn'], ['m2-poly','m2-linfn'], ['m2-linfn','m2-linfn-eq'], ['m2-sys','m2-linfn-eq'],
+    ['m1-prop','m2-linfn'], ['e56-ratio','m2-linfn'],   /* 비와 비율 → 정비례·반비례 → 일차함수 */
+    ['m2-poly','m2-linfn'], ['m2-linfn','m2-linfn-eq'], ['m2-sys','m2-linfn-eq'],
     ['e56-prob','m2-case'], ['m2-case','m2-prob'], ['m1-planefig','m2-trig'], ['m2-trig','m2-quad'],
     ['m2-trig','m2-sim'], ['e56-ratio','m2-sim'], ['m2-sim','m2-pyth'], ['e56-area','m2-pyth'],
     ['m1-stat','m2-stat'],
 
-    ['m2-pyth','m3-sqrt'], ['m2-rat','m3-sqrt'], ['m2-poly','m3-factor'], ['m3-sqrt','m3-factor'],
+    ['m2-pyth','m3-sqrt'], ['m2-rat','m3-sqrt'], ['m1-prime','m3-sqrt'],   /* 소인수분해 → 제곱근(근호 계산) */
+    ['m2-poly','m3-factor'], ['m1-prime','m3-factor'], ['m3-sqrt','m3-factor'],
     ['m3-factor','m3-quadeq'], ['m2-sys','m3-quadeq'], ['m2-linfn','m3-quadfn'], ['m3-factor','m3-quadfn'],
     ['m2-pyth','m3-sin'], ['m2-sim','m3-sin'], ['m1-planefig','m3-circle'], ['m2-trig','m3-circle'],
     ['m2-stat','m3-stat'], ['m2-prob','m3-stat'],
@@ -204,7 +209,7 @@ const GNS = (function () {
     ['h1-quadeq','h1-quadfn'], ['m3-quadfn','h1-quadfn'], ['h1-quadeq','h1-eqineq'],
     ['m2-ineq','h1-eqineq'], ['h1-factor','h1-eqineq'], ['m2-case','h1-perm'], ['m1-expr','h1-matrix'],
     ['m1-coord','h2-plane'], ['m2-pyth','h2-plane'],
-    ['h2-plane','h2-line'], ['m2-linfn','h2-line'],
+    ['h2-plane','h2-line'], ['m2-linfn','h2-line'], ['m2-linfn-eq','h2-line'],   /* 그래프의 교점 → 직선의 방정식 */
     ['h2-plane','h2-circle'], ['h2-line','h2-circle'], ['m3-circle','h2-circle'],
     ['h2-line','h2-move'], ['h2-circle','h2-move'], ['m3-quadfn','h2-move'],
     ['m1-int','h2-set'],
@@ -215,9 +220,12 @@ const GNS = (function () {
     ['m3-sin','s-trig'], ['h2-func','s-trig'], ['s-trig','s-trigapp'], ['h1-eqineq','s-trigapp'],
     ['h2-func','s-seq'], ['m3-factor','s-seq'], ['s-seq','s-seqsum'], ['h2-set','s-seqsum'],
     ['h2-ratfn','c1-limit'], ['s-expfn','c1-limit'], ['c1-limit','c1-diff'], ['c1-diff','c1-diffapp'],
-    ['h1-eqineq','c1-diffapp'], ['c1-diffapp','c1-int'], ['c1-int','c1-intapp'],
+    ['h1-eqineq','c1-diffapp'], ['h2-line','c1-diffapp'],   /* 직선의 방정식 → 접선(도함수의 활용) */
+    ['c1-diffapp','c1-int'], ['c1-int','c1-intapp'],
     ['m3-quadfn','c1-intapp'], ['e56-area','c1-intapp'],
-    ['m2-prob','p-prob'], ['h1-perm','p-prob'], ['p-prob','p-cond'], ['p-cond','p-dist'],
+    ['m2-case','p-case'], ['h1-perm','p-case'], ['p-case','p-prob'], ['m2-prob','p-prob'], ['h1-perm','p-prob'],
+    ['p-case','p-dist'],   /* 이항정리 → 확률분포(이항분포) */
+    ['p-prob','p-cond'], ['p-cond','p-dist'],
     ['p-dist','p-est'], ['m3-stat','p-est'],
     ['h2-circle','g-conic'], ['h2-move','g-conic'], ['m3-factor','g-conic'],
     ['m3-sin','g-vector'], ['h2-line','g-vector'], ['h2-move','g-vector'],
@@ -368,13 +376,13 @@ const GNS = (function () {
      여기 없는 단원은 모두 3단계(개념·계산력·응용력)입니다. */
   const NO_CALC = [
     /* 초4 */ 'e34-plane', 'e34-angle', 'e34-circle', 'e34-tri', 'e34-graph',
-    /* 초5 */ 'e56-cong', 'e56-cuboid', 'e56-poly', 'e56-avg', 'e56-prob',
+    /* 초5 */ 'e56-cong', 'e56-cuboid', 'e56-avg', 'e56-prob',
     /* 초6 */ 'e56-prism', 'e56-round', 'e56-line',
     /* 중1 */ 'm1-basic', 'm1-construct', 'm1-planefig', 'm1-stat',
     /* 중2 */ 'm2-trig', 'm2-quad', 'm2-sim', 'm2-pyth', 'm2-case', 'm2-prob', 'm2-stat',
     /* 중3 */ 'm3-sin', 'm3-circle', 'm3-stat',
     /* 공통수학1 · 2 */ 'h1-perm', 'h2-set',
-    /* 확률과 통계 */ 'p-prob', 'p-cond', 'p-dist', 'p-est',
+    /* 확률과 통계 */ 'p-case', 'p-prob', 'p-cond', 'p-dist', 'p-est',
     /* 기하 (수능 밖 심화) */ 'g-conic', 'g-vector', 'g-space'
   ];
   const UNIT_NO_CALC = {};
@@ -386,7 +394,106 @@ const GNS = (function () {
     { label: '2028 수능 수학 단원별 출제 비중', note: '지수·로그 4 · 삼각함수 3 · 수열 4 · 극한 2 · 미분 5 · 적분 4문항' }
   ];
 
+
+  /* ── 관문(gate) 9개 · 옆길(side) — 2026-12-12 회의 확정 규칙 ────────────────
+     · 관문 = 학년·과정 층(tier) 9개. 마지막 관문(9)은 대수 · 미적분Ⅰ · 확률과 통계(수능 세 봉우리).
+     · 필수(need) = 그 층에서 '층 밖(곁가지 adv 제외)'으로 이어지는 단원의 **층 안 선수 폐포**.
+       (한 걸음(1-hop)만 쓰면 공통수학1이 3단원으로 열려 너무 느슨해진다 → 폐포 기준으로 확정)
+     · 옆길(side) = 그 층의 나머지 단원. 미뤄도 다음 관문이 열린다.
+     · 곁가지(adv 6단원)는 정상이 아니라 별도 봉우리.
+     같은 규칙의 원본 계산: work/experts/tools/gates.py */
+  const GATE_TIERS = ['e4', 'e5', 'e6', 'm1', 'm2', 'm3', 'ch1', 'ch2', 'alg', 'cal', 'prob'];
+  const GATE_NO = { e4: 1, e5: 2, e6: 3, m1: 4, m2: 5, m3: 6, ch1: 7, ch2: 8, alg: 9, cal: 9, prob: 9 };
+  const GATE_NAME = {
+    e4: '수와 분수의 첫 고개', e5: '분수와 넓이 고개', e6: '비와 입체 고개',
+    m1: '문자의 첫 산장', m2: '함수의 문', m3: '이차와 삼각비 능선',
+    ch1: '고등 첫 문', ch2: '도형과 집합 고개', alg: '수능 세 봉우리', cal: '수능 세 봉우리', prob: '수능 세 봉우리'
+  };
+  const TIER_INDEX = {}, TIER_BY_ID = {};
+  TIERS.forEach(function (t, i) { TIER_INDEX[t.id] = i; TIER_BY_ID[t.id] = t; });
+
+  const UNIT_BY_ID = {}, UNIT_ORDER = [];
+  UNITS.forEach(function (u) {
+    UNIT_BY_ID[u[0]] = { id: u[0], n: u[1], tier: u[2], domain: u[3], desc: u[4],
+      stages: UNIT_NO_CALC[u[0]] ? 2 : 3, tierIndex: TIER_INDEX[u[2]] };
+    UNIT_ORDER.push(u[0]);
+  });
+  const SUC = {}, PRE = {};
+  EDGES.forEach(function (e) {
+    (SUC[e[0]] = SUC[e[0]] || []).push(e[1]);
+    (PRE[e[1]] = PRE[e[1]] || []).push(e[0]);
+  });
+
+  /* 같은 층 선수까지 포함한 층 안 선수 폐포 — math-3d 의 tierIndex < base 필터 버그를 고친 규칙 */
+  function tierClosure(seedIds, tier) {
+    var seen = {}, q = [], h = 0;
+    seedIds.forEach(function (id) { if (!seen[id]) { seen[id] = 1; q.push(id); } });   /* 씨앗도 필수에 든다 */
+    seedIds.forEach(function (id) { (PRE[id] || []).forEach(function (p) { if (!seen[p]) { seen[p] = 1; q.push(p); } }); });
+    while (h < q.length) {
+      var id = q[h++];
+      (PRE[id] || []).forEach(function (p) { if (!seen[p]) { seen[p] = 1; q.push(p); } });
+    }
+    return Object.keys(seen).filter(function (id) { return UNIT_BY_ID[id] && UNIT_BY_ID[id].tier === tier; });
+  }
+
+  const GATES = GATE_TIERS.map(function (tier) {
+    var us = UNIT_ORDER.filter(function (id) { return UNIT_BY_ID[id].tier === tier; });
+    var need;
+    if (tier === 'alg' || tier === 'cal' || tier === 'prob') need = us.slice();
+    else {
+      var seed = us.filter(function (id) {
+        return (SUC[id] || []).some(function (b) { return UNIT_BY_ID[b] && UNIT_BY_ID[b].tier !== tier && UNIT_BY_ID[b].tier !== 'adv'; });
+      });
+      need = tierClosure(seed, tier);
+    }
+    var inNeed = {}; need.forEach(function (id) { inNeed[id] = 1; });
+    var side = us.filter(function (id) { return !inNeed[id]; });
+    var win = function (l) { return l.reduce(function (a, id) { return a + UNIT_BY_ID[id].stages; }, 0); };
+    return {
+      no: GATE_NO[tier], tier: tier, name: GATE_NAME[tier],
+      label: TIER_BY_ID[tier].label, short: TIER_BY_ID[tier].short,
+      units: us.length, windows: win(us),
+      need: need, needUnits: need.length, needWindows: win(need),
+      side: side, sideWindows: win(side)
+    };
+  });
+
+  /* 단원 → 관문 번호(0 = 곁가지) · 옆길 여부 */
+  const GATE_OF = {}, SIDE_OF = {}, GATE_BY_NO = {};
+  GATES.forEach(function (g) {
+    GATE_BY_NO[g.no] = GATE_BY_NO[g.no] || { no: g.no, name: g.name, tiers: [], need: [], side: [] };
+    GATE_BY_NO[g.no].tiers.push(g.tier);
+    g.need.forEach(function (id) { GATE_OF[id] = g.no; GATE_BY_NO[g.no].need.push(id); });
+    g.side.forEach(function (id) { GATE_OF[id] = g.no; SIDE_OF[id] = true; GATE_BY_NO[g.no].side.push(id); });
+  });
+  UNIT_ORDER.forEach(function (id) { if (UNIT_BY_ID[id].tier === 'adv') GATE_OF[id] = 0; });
+
+  const TOTAL = {
+    units: UNIT_ORDER.length,
+    windows: UNIT_ORDER.reduce(function (a, id) { return a + UNIT_BY_ID[id].stages; }, 0),
+    gates: 9,
+    gateUnits: GATES.reduce(function (a, g) { return a + g.units; }, 0),
+    gateWindows: GATES.reduce(function (a, g) { return a + g.windows; }, 0),
+    needUnits: GATES.reduce(function (a, g) { return a + g.needUnits; }, 0),
+    needWindows: GATES.reduce(function (a, g) { return a + g.needWindows; }, 0),
+    sideUnits: GATES.reduce(function (a, g) { return a + g.side.length; }, 0),
+    sideWindows: GATES.reduce(function (a, g) { return a + g.sideWindows; }, 0),
+    advUnits: UNIT_ORDER.filter(function (id) { return UNIT_BY_ID[id].tier === 'adv'; }).length
+  };
+
+  /* 단원 순서(코스) — 관문 → 단원 → 단계. trail 이 '내 앞 5칸'을 이 순서로 그린다 */
+  const STAGE_ORDER = ['concept', 'calc', 'app'];
+  const TILES = [];
+  UNIT_ORDER.forEach(function (id) {
+    var u = UNIT_BY_ID[id];
+    var ids = u.stages === 2 ? ['concept', 'app'] : STAGE_ORDER;
+    ids.forEach(function (s) { TILES.push({ unit: id, stage: s, gate: GATE_OF[id] || 0, tier: u.tier }); });
+  });
+
   return { DOMAINS, TIERS, GOAL, UNITS, EDGES, STORIES, SAMPLE_ACTIVE,
-           EXAM_NEED, NEED, NEED_SOURCES, EXAM_STAGES, NO_CALC, UNIT_NO_CALC };
+           EXAM_NEED, NEED, NEED_SOURCES, EXAM_STAGES, NO_CALC, UNIT_NO_CALC,
+           GATES, GATE_BY_NO, GATE_OF, SIDE_OF, GATE_NAME, GATE_TIERS,
+           UNIT_BY_ID, UNIT_ORDER, SUC, PRE, TIER_INDEX, TIER_BY_ID,
+           TOTAL, TILES, STAGE_ORDER, tierClosure };
 })();
 window.GNS = GNS;

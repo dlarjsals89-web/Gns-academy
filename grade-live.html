@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#15595a">
+<title>GNS 실시간 채점 현황 · 원장님 전용</title>
+<style>
+:root{--t1:#15595a;--t2:#1a9ea0;--bg:#eef6f5;--card:#fff;--bd:#d5e5e3;--tx:#1f3a3f;--mut:#6b8287;
+  --ok:#1f8f55;--okb:#e5f6ec;--warn:#b86a00;--warnb:#fff4dc;--bad:#c0392b;--badb:#fdecea;--blue:#2266c4;--blueb:#e8f0fd}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:"Noto Sans KR",system-ui,-apple-system,sans-serif;font-size:15px}
+header{position:sticky;top:0;z-index:10;background:linear-gradient(180deg,var(--t2),var(--t1));color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:12px;box-shadow:0 2px 10px rgba(10,50,50,.2)}
+header a{color:#fff;text-decoration:none;font-size:22px;line-height:1}
+header h1{margin:0;font-size:18px;flex:1}
+header h1 small{display:block;font-size:11.5px;font-weight:500;opacity:.85}
+.live{display:flex;align-items:center;gap:6px;font-size:12.5px;background:rgba(255,255,255,.15);padding:5px 10px;border-radius:99px}
+.live i{width:9px;height:9px;border-radius:50%;background:#ffd36b}
+.live.on i{background:#5df2a0;box-shadow:0 0 0 0 rgba(93,242,160,.7);animation:ping 1.8s infinite}
+.live.off i{background:#ff7b6b}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgba(93,242,160,.7)}80%,100%{box-shadow:0 0 0 8px rgba(93,242,160,0)}}
+main{max-width:1180px;margin:0 auto;padding:14px 14px 40px}
+.alerts{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.alert{border-radius:12px;padding:10px 14px;font-weight:700;font-size:14px;display:flex;gap:10px;align-items:flex-start;border:1px solid}
+.alert.warn{background:var(--warnb);border-color:#f0cf8a;color:#7a4a00}
+.alert.bad{background:var(--badb);border-color:#efb1a9;color:#8c2b20}
+.alert small{display:block;font-weight:500;opacity:.85;margin-top:2px}
+.dev{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:14px;margin-bottom:14px;box-shadow:0 4px 14px rgba(10,60,60,.06)}
+.dev-h{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}
+.dev-h b{font-size:16px;color:var(--t1);margin-right:4px}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700;padding:4px 10px;border-radius:99px;border:1px solid var(--bd);background:#f6faf9;color:var(--mut)}
+.chip.on{background:var(--okb);border-color:#a8dcbc;color:var(--ok)}
+.chip.off{background:var(--badb);border-color:#efb1a9;color:var(--bad)}
+.chip.warn{background:var(--warnb);border-color:#f0cf8a;color:var(--warn)}
+.chip.blue{background:var(--blueb);border-color:#b5cdf3;color:var(--blue)}
+.ago{margin-left:auto;font-size:12px;color:var(--mut)}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:12px}
+.stat{background:#f6faf9;border:1px solid var(--bd);border-radius:12px;padding:8px 6px;text-align:center}
+.stat b{display:block;font-size:22px;color:var(--t1);font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--mut)}
+.stat.g b{color:var(--ok)}.stat.y b{color:var(--warn)}.stat.r b{color:var(--bad)}
+.slots{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+.slot{border-radius:14px;border:2px solid var(--bd);padding:10px 12px;min-height:118px;background:#fbfdfd;position:relative}
+.slot .sk{font-size:12px;font-weight:800;color:var(--mut)}
+.slot .ss{font-size:17px;font-weight:900;margin:4px 0 2px}
+.slot .sn{font-size:13.5px;font-weight:700}
+.slot .su{font-size:12.5px;color:var(--mut)}
+.slot .sw{font-size:12.5px;margin-top:5px;font-weight:700}
+.slot .sc{position:absolute;right:12px;top:10px;font-size:24px;font-weight:900;font-variant-numeric:tabular-nums}
+.slot.empty{opacity:.6}
+.slot.ready,.slot.wait2{border-color:#b5cdf3;background:var(--blueb)}.slot.ready .ss,.slot.wait2 .ss{color:var(--blue)}
+.slot.grading{border-color:var(--t2);background:#e6f7f7}.slot.grading .ss{color:var(--t1)}
+.slot.grading .ss::after{content:"";display:inline-block;width:12px;height:12px;margin-left:8px;border:2.5px solid var(--t2);border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite;vertical-align:-1px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.slot.graded{border-color:#a8dcbc;background:#f3fbf6}.slot.graded .ss{color:var(--ok)}
+.slot.saved{border-color:#7fcf9d;background:var(--okb)}.slot.saved .ss{color:var(--ok)}
+.slot.hold{border-color:#f0b54a;background:var(--warnb)}.slot.hold .ss,.slot.hold .sw{color:var(--warn)}
+.slot.fail{border-color:#e98b80;background:var(--badb)}.slot.fail .ss,.slot.fail .sw{color:var(--bad)}
+.tl{border-top:1px dashed var(--bd);padding-top:10px}
+.tl h3{margin:0 0 6px;font-size:14px;color:var(--t1)}
+.ev{display:grid;grid-template-columns:70px 28px 1fr;gap:6px;align-items:start;padding:6px 2px;border-bottom:1px solid #eef3f2;font-size:13.5px}
+.ev time{color:var(--mut);font-variant-numeric:tabular-nums;font-size:12.5px;padding-top:1px}
+.ev .ic{text-align:center}
+.ev .tx small{display:block;color:var(--mut);font-size:12px}
+.ev.saved .tx b{color:var(--ok)}.ev.held .tx b,.ev.full .tx b,.ev.ask .tx b{color:var(--warn)}.ev.fail .tx b,.ev.stop .tx b{color:var(--bad)}
+.empty-all{text-align:center;color:var(--mut);padding:40px 10px;background:#fff;border-radius:16px;border:1px dashed var(--bd)}
+.rgate{position:fixed;inset:0;z-index:999;display:none;place-items:center;background:linear-gradient(160deg,#e9f7f6,#fff);padding:20px;text-align:center}
+.rgate.on{display:grid}.rgate .box{max-width:400px}.rgate h2{color:var(--t1);margin:12px 0 6px}.rgate p{color:#55707a}
+.rgate button{margin-top:14px;font:inherit;font-weight:800;font-size:17px;padding:12px 26px;border:0;border-radius:12px;background:var(--t2);color:#fff;cursor:pointer}
+.hbtn{font:inherit;font-size:13px;font-weight:800;border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.12);color:#fff;border-radius:10px;padding:6px 10px;cursor:pointer}
+.hbtn.on{background:#fff;color:var(--t1)}
+.notibar{max-width:1180px;margin:10px auto 0;padding:8px 14px;display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:13.5px;font-weight:700;color:var(--t1)}
+.notibar button{font:inherit;font-size:12.5px;border:1px solid var(--bd);background:#fff;border-radius:8px;padding:4px 10px;cursor:pointer}
+.notibar #notiState{color:var(--mut);font-weight:500}
+/* 🪟 작은 창 */
+body.mini header h1 small,body.mini .hbtn,body.mini .notibar,body.mini .tl,body.mini .stats{display:none}
+body.mini header{padding:8px 10px}body.mini header h1{font-size:15px}
+body.mini main{padding:8px}
+body.mini .dev{padding:10px;margin-bottom:8px}
+body.mini .dev-h .chip:not(.off):not(.warn):not(.blue){display:none}
+body.mini .slots{grid-template-columns:1fr;gap:6px}
+body.mini .slot{min-height:0;padding:7px 10px}
+body.mini .slot .ss{font-size:14px;margin:0}
+body.mini .slot .sc{font-size:18px;top:6px}
+body.mini .slot.empty{display:none}
+body.mini .alert{padding:7px 10px;font-size:13px}
+body.mini .minisum{display:block}
+.minisum{display:none;font-size:13px;font-weight:700;color:var(--t1);margin:0 0 6px}
+@media (max-width:760px){.slots{grid-template-columns:1fr}.stats{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+<div class="rgate on" id="rgate" role="dialog" aria-modal="true"><div class="box">
+  <div style="font-size:54px">📡</div>
+  <h2>실시간 채점 현황 · 원장님 전용</h2>
+  <p>학생 이름과 점수가 보이는 화면이라 원장님 PIN을 넣어야 열려요.</p>
+  <button type="button" id="rgBtn">원장님 PIN으로 열기</button>
+  <p style="margin-top:14px"><a href="exam-zone.html" style="color:#127e7f">시험장으로 돌아가기</a></p>
+</div></div>
+
+<header>
+  <a href="exam-zone.html" aria-label="시험장으로">‹</a>
+  <h1>📡 실시간 채점 현황<small id="hSub">시험장이 지금 무엇을 하고 있는지 3초마다 새로 받아요</small></h1>
+  <button type="button" class="hbtn" id="miniBtn" title="다른 화면 위에 작게 띄워 둡니다">🪟 작은 창</button>
+  <button type="button" class="hbtn" id="notiBtn" title="확인이 필요한 일이 생기면 소리와 함께 알려 줍니다">🔔 알림 켜기</button>
+  <div class="live" id="live"><i></i><span id="liveT">연결 준비 중</span></div>
+</header>
+<div class="notibar" id="notiBar" hidden>
+  <label><input type="checkbox" id="notiSaved"> 저장 완료도 알림</label>
+  <label><input type="checkbox" id="notiSound" checked> 소리</label>
+  <button type="button" id="notiTest">알림 시험</button>
+  <span id="notiState"></span>
+</div>
+<main>
+  <div class="alerts" id="alerts"></div>
+  <div id="devs"><div class="empty-all">시험장 신호를 기다리는 중이에요…</div></div>
+</main>
+
+<script src="gns-wallet.js?v=12"></script>
+<script>
+(function () {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const L = window.GNS_LOCK || null, gate = $("rgate");
+  const MINI = /[?&]mini=1/.test(location.search);
+  if (MINI) document.body.classList.add("mini");
+  let started = false;
+  function open() { gate.classList.remove("on"); if (!started) { started = true; tick(); setInterval(tick, 3000); setInterval(paintAgo, 1000); } }
+  $("rgBtn").onclick = () => { if (!L) { alert("잠금 모듈을 읽지 못했어요. 새로고침해 주세요."); return; } L.require({ sub: "실시간 채점 현황은 원장님만 볼 수 있어요." }, open); };
+  document.addEventListener("gns:admin-change", e => { if (!(e.detail && e.detail.admin)) gate.classList.add("on"); });
+  if (L && L.isAdmin && L.isAdmin()) open();
+  try { if ("serviceWorker" in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register("sw.js").catch(() => { }); } catch (e) { }
+
+  function cfg() {
+    let c = {}; try { c = JSON.parse(localStorage.getItem("gns-cloud-v1") || "{}") || {}; } catch (e) { }
+    let u = String(c.url || "").trim().replace(/\/+$/, "").replace(/\/rest\/v1(\/.*)?$/i, "");
+    if (u && !/^https?:\/\//i.test(u)) u = "https://" + u;
+    return { url: u, key: String(c.key || "").trim() };
+  }
+  function setLive(mode, t) { $("live").className = "live " + mode; $("liveT").textContent = t; }
+
+  const STATE = {
+    empty: ["빈 자리", ""], ready: ["사진 받음", "📥"], wait2: ["2쪽 기다리는 중", "📄"], grading: ["채점 중", "🤖"],
+    graded: ["채점 끝 · 확정 전", "📝"], hold: ["원장님 확인 필요", "⚠️"], saved: ["저장 완료", "✅"], fail: ["채점 실패", "🚨"]
+  };
+  const EV = {
+    recv: ["📥", "스캔 받음"], grading: ["🤖", "채점 시작"], retry: ["🔁", "AI가 붐벼 다시 채점"], done: ["📝", "채점 끝"],
+    saved: ["✅", "저장"], held: ["⚠️", "저장 보류"], fail: ["🚨", "채점 실패"], full: ["⏸️", "자리가 다 참"], split: ["📚", "여러 장 PDF 나눔"], parked: ["📥", "확인함으로"], ask: ["👤", "이름을 못 읽음"], stop: ["⛔", "스캔 감시 멈춤"]
+  };
+  const hm = t => { const d = new Date(+t); const p = x => String(x).padStart(2, "0"); return p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds()); };
+  const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const dayOf = t => new Date(+t + 9 * 3600e3).toISOString().slice(0, 10);
+  let ROWS = [];
+
+  async function tick() {
+    const c = cfg();
+    if (!c.url || !c.key) { setLive("off", "연결 정보 없음"); $("devs").innerHTML = '<div class="empty-all">이 기기에 클라우드 연결 정보가 없어요.<br>시험장의 ⚙ 원장님 설정 → 10초 세팅 코드로 먼저 연결해 주세요.</div>'; return; }
+    try {
+      const r = await fetch(c.url + "/rest/v1/gns_state?select=id,students,updated_at&id=like.gns-remote-cam-board-*", { headers: { apikey: c.key, Authorization: "Bearer " + c.key }, cache: "no-store" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const rows = await r.json();
+      ROWS = (Array.isArray(rows) ? rows : []).map(x => x.students).filter(d => d && d.at && dayOf(d.at) === today())
+        .sort((a, b) => b.at - a.at);
+      setLive("on", "실시간");
+      paint();
+    } catch (e) { setLive("off", "연결 끊김 · 다시 시도 중"); }
+  }
+  function agoText(t) {
+    const s = Math.max(0, Math.round((Date.now() - t) / 1000));
+    return s < 60 ? s + "초 전" : Math.round(s / 60) + "분 전";
+  }
+  function paintAgo() { document.querySelectorAll("[data-ago]").forEach(el => { el.textContent = "마지막 신호 " + agoText(+el.dataset.ago); }); }
+
+  /* ---------- 🔔 알림 — 현황 창이 열려 있는 동안 (닫으면 알림도 멈춤) ---------- */
+  const NK = "gns-live-notify-v1";
+  let NS = (() => { try { return Object.assign({ on: false, saved: false, sound: true }, JSON.parse(localStorage.getItem(NK) || "{}")); } catch (e) { return { on: false, saved: false, sound: true }; } })();
+  function nsSave() { try { localStorage.setItem(NK, JSON.stringify(NS)); } catch (e) { } paintNoti(); }
+  function paintNoti() {
+    const b = $("notiBtn"); if (!b) return;
+    const perm = ("Notification" in window) ? Notification.permission : "none";
+    b.textContent = NS.on ? "🔔 알림 켜짐" : "🔕 알림 켜기"; b.classList.toggle("on", NS.on);
+    $("notiBar").hidden = !NS.on;
+    $("notiSaved").checked = !!NS.saved; $("notiSound").checked = NS.sound !== false;
+    $("notiState").textContent = perm === "granted" ? "기기 알림 허용됨" : perm === "denied" ? "⚠️ 이 브라우저에서 알림이 막혀 있어요 — 소리·화면 표시만 됩니다 (브라우저 설정 → 사이트 권한 → 알림 허용)" : perm === "none" ? "이 브라우저는 기기 알림을 지원하지 않아요 — 소리·화면 표시만 됩니다" : "";
+  }
+  $("notiBtn").onclick = async () => {
+    if (NS.on) { NS.on = false; nsSave(); return; }
+    NS.on = true;
+    try { if ("Notification" in window && Notification.permission === "default") await Notification.requestPermission(); } catch (e) { }
+    unlockAudio(); nsSave();
+    notify("🔔 채점 현황 알림을 켰어요", "확인이 필요한 일이 생기면 바로 알려 드릴게요", "test");
+  };
+  $("notiSaved").onchange = e => { NS.saved = e.target.checked; nsSave(); };
+  $("notiSound").onchange = e => { NS.sound = e.target.checked; nsSave(); };
+  $("notiTest").onclick = () => { unlockAudio(); notify("⚠️ 알림 시험", "1번 자리 · 원장님 확인 필요 — 이렇게 알려 드려요", "test"); };
+  let AC = null;
+  function unlockAudio() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === "suspended") AC.resume(); } catch (e) { } }
+  function beep(kind) {
+    if (NS.sound === false || !AC) return;
+    try {
+      const notes = kind === "saved" ? [880, 1320] : [660, 520, 660];
+      notes.forEach((f, i) => {
+        const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + i * .16;
+        o.frequency.value = f; o.type = "sine"; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.25, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .14);
+        o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + .15);
+      });
+    } catch (e) { }
+  }
+  async function notify(title, body, kind) {
+    beep(kind);
+    flashTitle(title);
+    if (!("Notification" in window) || Notification.permission !== "granted") return;
+    const opt = { body: body, tag: "gns-live-" + Date.now(), icon: "icon-exam-192.png", badge: "icon-exam-192.png", data: { url: "grade-live.html" }, renotify: true };
+    try {
+      const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+      if (reg && reg.showNotification) { await reg.showNotification(title, opt); return; }
+    } catch (e) { }
+    try { const n = new Notification(title, opt); n.onclick = () => { window.focus(); n.close(); }; } catch (e) { }
+  }
+  let titleT = 0;
+  function flashTitle(t) {
+    if (!document.hidden) return;
+    clearInterval(titleT); let on = false, n = 0;
+    titleT = setInterval(() => { document.title = (on = !on) ? t : "GNS 실시간 채점 현황"; if (++n > 20 || !document.hidden) { clearInterval(titleT); document.title = "GNS 실시간 채점 현황"; } }, 900);
+  }
+  const SEEN = new Set(); let primed = false; const STALE_SENT = {};
+  function checkNotify() {
+    const fresh = [];
+    ROWS.forEach(d => {
+      (d.ev || []).forEach(x => { const key = d.dev + "|" + x.at + "|" + x.t + "|" + (x.k || ""); if (!SEEN.has(key)) { SEEN.add(key); if (primed) fresh.push(Object.assign({ dev: d.dev }, x)); } });
+      const stale = d.watching && Date.now() - d.at > 30000;
+      if (stale && !STALE_SENT[d.dev]) { STALE_SENT[d.dev] = 1; if (primed) fresh.push({ t: "lost", dev: d.dev, at: Date.now() }); }
+      if (!stale) STALE_SENT[d.dev] = 0;
+    });
+    primed = true;
+    if (!NS.on || !fresh.length) return;
+    fresh.forEach(x => {
+      const who = [x.name, x.unit && (x.unit + (x.stage ? " " + x.stage : ""))].filter(Boolean).join(" · ");
+      if (x.t === "held") notify("⚠️ 원장님 확인 필요" + (x.k ? " · " + x.k + "번 자리" : ""), (who ? who + " — " : "") + (x.why || "자동 저장 보류"), "warn");
+      else if (x.t === "fail") notify("🚨 채점 실패" + (x.k ? " · " + x.k + "번 자리" : ""), (who ? who + " — " : "") + (x.msg || "다시 채점해 주세요"), "warn");
+      else if (x.t === "full") notify("⏸️ 자리가 다 찼어요", "스캔 " + (x.n || 0) + "장이 기다리는 중 — 앞 시험지를 확정해 주세요", "warn");
+      else if (x.t === "ask") notify("👤 누구 시험지인가요?", "시험지 이름 '" + (x.read || "") + "'을(를) 명단에서 못 찾았어요 — 시험장에서 학생을 골라 주세요 (30초)", "warn");
+      else if (x.t === "stop") notify("⛔ 스캔 감시가 멈췄어요", "시험장에서 ‘▶ 스캔 폴더 바로 시작’을 눌러 주세요", "warn");
+      else if (x.t === "lost") notify("📴 시험장 신호가 끊겼어요", "시험장 화면이 닫혔거나 기기가 잠들었을 수 있어요", "warn");
+      else if (x.t === "saved" && NS.saved) notify("✅ " + (x.score != null ? x.score + "점 저장" : "저장"), who + (x.pass ? " · 통과" : " · 재시험"), "saved");
+    });
+  }
+  paintNoti();
+
+  let PIP = null;
+  /* ---------- 🪟 작은 창 — PC 크롬이면 다른 창 위에 늘 떠 있는 창, 아니면 작은 새 창 ---------- */
+  $("miniBtn").onclick = async () => {
+    const url = "grade-live.html?mini=1";
+    if (window.documentPictureInPicture && documentPictureInPicture.requestWindow) {
+      try {
+        const pip = await documentPictureInPicture.requestWindow({ width: 380, height: 560 });
+        /* 같은 화면을 작게 — 스타일을 옮기고, 새로 그릴 때마다 내용을 복사한다 (PIN 다시 안 물음) */
+        document.querySelectorAll("style").forEach(st => pip.document.head.append(st.cloneNode(true)));
+        pip.document.title = "GNS 채점 현황";
+        pip.document.body.className = "mini";
+        pip.document.body.innerHTML = '<header><h1>📡 채점 현황</h1></header><main><div class="alerts" id="alerts"></div><div id="devs"></div></main>';
+        PIP = pip; pip.addEventListener("pagehide", () => { PIP = null; });
+        paint();
+        return;
+      } catch (e) { }
+    }
+    window.open(url, "gnsLiveMini", "width=380,height=600,menubar=no,toolbar=no,location=no,status=no");
+  };
+
+  function paint() {
+    checkNotify();
+    const alerts = [];
+    if (!ROWS.length) {
+      $("devs").innerHTML = '<div class="empty-all">오늘 시험장 신호가 아직 없어요.<br>시험장 화면을 새로고침하고 스캔 감시를 켜면 여기에 바로 나타나요.</div>';
+      $("alerts").innerHTML = ""; return;
+    }
+    $("devs").innerHTML = ROWS.map(d => {
+      const stale = Date.now() - d.at > 20000;
+      const name = d.seat ? d.seat + "번 좌석 태블릿" : "시험장 (" + esc(d.dev) + ")";
+      if (stale && d.watching) alerts.push(["bad", "📴 " + name + " 신호가 끊겼어요", "시험장 화면이 닫혔거나 기기가 잠들었을 수 있어요. 시험장 화면을 열어 주세요."]);
+      else if (!d.watching) alerts.push(["warn", "⛔ " + name + " · 스캔 감시가 꺼져 있어요", "시험장에서 ‘▶ 스캔 폴더 바로 시작’을 눌러 주세요."]);
+      if (d.full) alerts.push(["warn", "⏸️ 1·2·3번 자리가 다 차서 스캔 " + d.queued + "장이 기다리는 중", "앞 시험지를 확정하거나 사진을 지우면 다시 스캔하지 않아도 이어서 채점해요."]);
+      if ((d.inbox || []).length) alerts.push(["warn", "📥 확인함에 " + d.inbox.length + "장 — 원장님 확인을 기다려요", d.inbox.slice(0, 4).map(x => x.name + " " + (x.unit || "") + (x.score != null ? " " + x.score + "점" : "") + (x.why ? " (" + x.why + ")" : "")).join(" · ")]);
+      (d.slots || []).forEach(s => {
+        if (s.state === "hold") alerts.push(["warn", "⚠️ " + s.k + "번 자리 · " + (s.unit || "") + " — 원장님 확인 필요", s.why || ""]);
+        if (s.state === "fail") alerts.push(["bad", "🚨 " + s.k + "번 자리 · 채점 실패", s.why || "시험장에서 ‘AI 채점 실행’을 다시 눌러 주세요."]);
+      });
+      const chips = [
+        '<span class="chip ' + (d.watching ? "on" : "off") + '">' + (d.watching ? "🖨️ 스캔 감시 중" : "⛔ 스캔 감시 꺼짐") + "</span>",
+        '<span class="chip ' + (d.auto ? "on" : "warn") + '">자동 채점 ' + (d.auto ? "ON" : "OFF") + "</span>",
+        '<span class="chip ' + (d.autoSave ? "on" : "warn") + '">자동 저장 ' + (d.autoSave ? "ON" : "OFF") + "</span>",
+        d.grading ? '<span class="chip blue">🤖 지금 채점 중</span>' : "",
+        d.queued ? '<span class="chip ' + (d.full ? "warn" : "blue") + '">대기 ' + d.queued + "장" + (d.full ? " · 자리 없음" : "") + "</span>" : '<span class="chip">대기 0장</span>'
+      ].join("");
+      const t = d.today || {};
+      /* 보류는 ‘지금 확인을 기다리는 것’만 따로 센다 — 오늘 보류됐다가 이미 확정한 것은 괄호 안에 */
+      const holdNow = (d.slots || []).filter(x => x.state === "hold").length + (d.inbox || []).length;
+      const stats = [["recv", "스캔 받음", ""], ["done", "채점", ""], ["saved", "저장", "g"]]
+        .map(x => '<div class="stat ' + x[2] + '"><b>' + (t[x[0]] || 0) + "</b><span>" + x[1] + "</span></div>").join("") +
+        '<div class="stat ' + (holdNow ? "y" : "") + '"><b>' + holdNow + "</b><span>📥 확인함" + (t.held ? " (오늘 보류 " + t.held + ")" : "") + "</span></div>" +
+        '<div class="stat r"><b>' + (t.fail || 0) + "</b><span>실패</span></div>";
+      const slots = (d.slots || []).map(s => {
+        const st = STATE[s.state] || STATE.empty;
+        return '<div class="slot ' + esc(s.state) + '"><div class="sk">' + s.k + "번 자리</div>" +
+          (s.score != null && s.state !== "empty" ? '<div class="sc">' + s.score + "</div>" : "") +
+          '<div class="ss">' + st[1] + " " + st[0] + "</div>" +
+          (s.state !== "empty" ? '<div class="sn">' + esc(s.name || "") + '</div><div class="su">' + esc((s.unit || "") + (s.stage ? " · " + s.stage : "")) + "</div>" : "") +
+          (s.why ? '<div class="sw">' + esc(s.why) + "</div>" : (s.rev ? '<div class="sw">노란 문항 ' + s.rev + "개</div>" : "")) + "</div>";
+      }).join("");
+      const evs = (d.ev || []).filter(x => dayOf(x.at) === today()).slice().reverse().slice(0, 25).map(x => {
+        const e = EV[x.t] || ["•", x.t];
+        const who = [x.name, x.unit && (x.unit + (x.stage ? " " + x.stage : ""))].filter(Boolean).join(" · ");
+        let detail = "";
+        if (x.t === "recv") detail = (x.k ? x.k + "번 자리 · " : "") + (x.where || "") + (x.file ? " · " + x.file : "");
+        else if (x.t === "done" || x.t === "saved") detail = (x.score != null ? x.score + "점" : "") + (x.t === "saved" ? (x.pass ? " · 통과" : " · 재시험") + (x.auto ? " · 자동 저장" : " · 원장님 확정") : "");
+        else if (x.t === "held") detail = x.why || "";
+        else if (x.t === "fail" || x.t === "retry") detail = (x.tryN ? x.tryN + "번째 · " : "") + (x.msg || "");
+        else if (x.t === "full") detail = "스캔 " + (x.n || 0) + "장 대기";
+        else if (x.t === "parked") detail = (x.score != null ? x.score + "점 · " : "") + (x.why || "");
+        else if (x.t === "split") detail = (x.file || "") + " · " + (x.pages || 0) + "쪽 → 시험지 " + (x.n || 0) + "장";
+        else if (x.t === "ask") detail = "시험지 이름 '" + (x.read || "") + "' — 학생을 골라 주세요";
+        return '<div class="ev ' + esc(x.t) + '"><time>' + hm(x.at) + '</time><span class="ic">' + e[0] + '</span><span class="tx"><b>' + e[1] + "</b>" + (who ? " · " + esc(who) : "") +
+          (detail ? "<small>" + esc(detail) + "</small>" : "") + "</span></div>";
+      }).join("") || '<div class="ev"><time></time><span></span><span class="tx"><small>오늘 기록이 아직 없어요</small></span></div>';
+      const mini = '<div class="minisum">오늘 저장 ' + (t.saved || 0) + " · 보류 " + (t.held || 0) + " · 실패 " + (t.fail || 0) + (d.queued ? " · 대기 " + d.queued + "장" : "") + "</div>";
+      return '<section class="dev">' + mini + '<div class="dev-h"><b>' + name + "</b>" + chips + '<span class="ago" data-ago="' + d.at + '">마지막 신호 ' + agoText(d.at) + "</span></div>" +
+        '<div class="stats">' + stats + "</div>" +
+        '<div class="slots">' + slots + "</div>" +
+        '<div class="tl"><h3>방금 일어난 일</h3>' + evs + "</div></section>";
+    }).join("");
+    if (!document.hidden || !titleT) document.title = (alerts.length ? "(" + alerts.length + ") " : "") + "GNS 실시간 채점 현황";
+    $("alerts").innerHTML = alerts.map(a => '<div class="alert ' + a[0] + '"><div>' + esc(a[1]) + (a[2] ? "<small>" + esc(a[2]) + "</small>" : "") + "</div></div>").join("");
+    if (PIP) { try { PIP.document.getElementById("devs").innerHTML = $("devs").innerHTML; PIP.document.getElementById("alerts").innerHTML = $("alerts").innerHTML; } catch (e) { PIP = null; } }
+  }
+})();
+</script>
+</body>
+</html>

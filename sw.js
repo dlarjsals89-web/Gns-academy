@@ -7,17 +7,21 @@
        - Gemini·Supabase 등 다른 출처 요청은 절대 건드리지 않는다
    · 새로 배포하면 VER 을 올린다 (activate 에서 옛 캐시를 지운다)
    ===================================================================== */
-var VER = 'gns-shell-2026-12-09-1';
+var VER = 'gns-shell-2026-12-12-01';
 var SHELL = [
   'index.html',
   'exam-zone.html',
   'world.html',
   'math-3d.html',
+  'math-mountain.html',
+  'math-train.html',
   'coin-shop.html',
   'report.html',
   'print-room.html',
+  'gns-curriculum.js',
+  'gns-curriculum.js?v=1',
   'gns-wallet.js',
-  'gns-wallet.js?v=11',
+  'gns-wallet.js?v=12',
   'icon-print-192.png',
   'data/answer-keys.json',
   'icon-192.png'
@@ -79,4 +83,14 @@ self.addEventListener('fetch', function (e) {
       }).catch(function () { return hit; });
     })
   );
+});
+
+/* 🔔 실시간 채점 현황 알림을 누르면 현황 창으로 */
+self.addEventListener('notificationclick', function (e) {
+  e.notification.close();
+  var url = (e.notification.data && e.notification.data.url) || 'grade-live.html';
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+    for (var i = 0; i < list.length; i++) { if (/grade-live\.html/.test(list[i].url) && 'focus' in list[i]) return list[i].focus(); }
+    if (self.clients.openWindow) return self.clients.openWindow(url);
+  }));
 });

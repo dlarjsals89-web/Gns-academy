@@ -8,7 +8,8 @@
 <!--
   수학의 산 (2026-12-09) — math-3d.html 과 따로 선 독립 화면
   ─────────────────────────────────────────────────────────────
-  밤 속의 산 하나. 기슭이 초4, 꼭대기가 2028 수능 신전. 집 102채가 102단원이고
+  밤 속의 산 하나. 기슭이 초4, 꼭대기가 2028 수능 신전. 집 하나가 단원 하나이고
+  (집 수는 gns-curriculum.js 의 G.UNITS 에서 센다 — 지금 102채)
   다섯 능선이 다섯 영역이다. 단계 시험을 통과하면 그 집 창에 불이 켜지고,
   한 구간을 다 켜면 그 땅에 색이 돌아온다. 색이 돌아온 경계가 곧 내 진도다.
 
@@ -243,6 +244,12 @@ body.tone-h .say,body.tone-h .cpet,body.tone-h .guest img{animation:none}
              stages: NOCALC[a[0]] ? ['concept', 'app'] : ['concept', 'calc', 'app'] };
   });
   var U = {}; units.forEach(function (u) { U[u.id] = u; });
+  /* 집 수는 데이터에서 센다 (gns-curriculum.js 의 단원이 늘거나 줄어도 문구가 어긋나지 않게) */
+  (function () {
+    var n = units.length, t = '집 ' + n + '채';
+    var mtc = document.getElementById('mt'); if (mtc) mtc.setAttribute('aria-label', '수학의 산: 기슭 초4에서 꼭대기 수능 신전까지, ' + t);
+    var sb = document.getElementById('sub'); if (sb) sb.textContent = '초4 기슭에서 수능 신전까지 · ' + t;
+  })();
   var edges = [];
   G.EDGES.forEach(function (p) { var a = U[p[0]], b = U[p[1]]; if (!a || !b) return; a.post.push(b.id); b.pre.push(a.id); edges.push([a.id, b.id]); });
   var cell = {};
@@ -739,7 +746,7 @@ body.tone-h .say,body.tone-h .cpet,body.tone-h .guest img{animation:none}
       x.beginPath(); x.moveTo(p.x, p.y - L.s * 0.2); x.quadraticCurveTo((p.x + q.x) / 2, Math.min(p.y, q.y) - L.s * (near ? 1.1 : 2.3), q.x, q.y - L.s * 0.2); x.stroke();
       x.restore();
     });
-    /* 집 102채 */
+    /* 집 — 단원마다 하나 */
     units.slice().sort(function (a, b) { return L.pos[a.id].y - L.pos[b.id].y; }).forEach(function (u) { house(x, u, L.pos[u.id], lvl[u.id] || 0, vis[u.id], true, floorsOf(u, lvl)); });
     /* 수능 신전 */
     var s = Math.max(22, L.half * 0.15), ty2 = SY + 2;
