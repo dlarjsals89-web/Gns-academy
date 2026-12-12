@@ -2387,6 +2387,15 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
       return !pu || !progressOf(st, pu).full;
     });
   }
+  /* 학생을 고르면 그 학생 진도에 맞는 판으로 — 지금 하는 단원(진행 중)의 학년, 없으면 등록 학년 */
+  function stageForStudent(st) {
+    if (!st) return 0;
+    var T = null, sts = st.statuses || {};
+    Object.keys(sts).some(function (k) { if (sts[k] === 'active' && UNIT_BY_ID[k]) { T = UNIT_BY_ID[k].t; return true; } return false; });
+    var i = TIER_ORDER.indexOf(T || st.grade);
+    if (i < 0) return 0;
+    return i <= 2 ? 1 : i <= 5 ? 2 : 3;
+  }
   function isLockedOf(u, st) {
     if (!st || unlockAll) return false;
     /* 학생 학년보다 아래 학년 단원은 선수 단원과 상관없이 언제든 시험을 칠 수 있게 열어 둔다 */
@@ -5011,6 +5020,8 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
         if (WL && WL.setActive && stuRaw.selected) WL.setActive(stuRaw.selected);
         saveStudents();
         selNode = null; closeUnitSheet();
+        var sg = stageForStudent(currentStudent());
+        if (sg && sg !== currentStage) { goStage(sg); return; }
         buildMap();
         paintAll();
       }
@@ -5462,7 +5473,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     loadWallet();
     var qs = new URLSearchParams(location.search);
     var s0 = +qs.get('stage');
-    currentStage = (s0 >= 1 && s0 <= 4) ? s0 : 1;
+    currentStage = (s0 >= 1 && s0 <= 4) ? s0 : (stageForStudent(currentStudent()) || 1);
     buildMap();
     paintAll();
     mapRaf = requestAnimationFrame(mapLoop);
@@ -5578,5 +5589,6 @@ document.addEventListener('click',function(ev){
   L.require({sub:'성적표는 원장님만 열 수 있어요.'},function(){location.href=a.href});
 },true);
 </script>
+<script src="gns-nav.js?v=1"></script>
 </body>
 </html>
