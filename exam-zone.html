@@ -893,6 +893,9 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
 .manual-row input{width:78px;min-height:36px;padding:4px 9px;border-radius:9px;border:1.5px solid #C9D2E2;font:inherit;font-weight:800;text-align:center;background:#fff;color:var(--ink)}
 .tag-warn{display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:2px 8px;border-radius:999px;background:#FFF4D6;border:1px solid #E9C86A;color:#7A5A08;font-size:10.5px;font-weight:900}
 .tag-danger{display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:2px 8px;border-radius:999px;background:#FDECEC;border:1px solid #E7A9A2;color:#A33226;font-size:10.5px;font-weight:900}
+.tag-ok{display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:2px 8px;border-radius:999px;background:#E6F4EA;border:1px solid #A9D7B6;color:#1E6B3A;font-size:10.5px;font-weight:900}
+.tag-eq{display:inline-flex;align-items:center;gap:4px;margin:4px 0 2px;padding:2px 8px;border-radius:8px;background:#E6F4EA;border:1px solid #A9D7B6;color:#1E6B3A;font-size:10.5px;font-weight:900}
+.tag-sus{display:inline-flex;align-items:center;gap:4px;margin:4px 0 2px;padding:2px 8px;border-radius:8px;background:#FFF4D6;border:1px solid #E9C86A;color:#7A5A08;font-size:10.5px;font-weight:900}
 /* 🚨 다른 단원 시험지 차단 — 사진이 현재 선택과 다르면 결과 카드 맨 위에 빨간 경고 */
 .wrong-paper{display:flex;flex-direction:column;gap:3px;margin:0 0 10px;padding:11px 13px;border-radius:12px;background:#FDECEC;border:2px solid #D9534F;color:#8E1B14}
 .wrong-paper[hidden]{display:none}
@@ -4193,6 +4196,8 @@ create policy gns_state_rw on public.gns_state
     if (resIncomplete(e, res) && (res.items || []).length < Math.ceil(planCount(keyPlan(e)) * 0.9)) return { ok: false, why: "AI가 문항을 다 읽지 못함(" + (res.items || []).length + "/" + planCount(keyPlan(e)) + ") — 원장님 확인 필요" };
     const nRev = reviewCount(res);
     if (nRev) return { ok: false, why: "자동 검토에서 " + nRev + "문항 확인 필요 (노란 문항 O/X)" };
+    const nSus = suspectCount(res);
+    if (nSus) return { ok: false, why: "AI 오판 의심 " + nSus + "문항 (노란 ⚠ 카드 O/X)" };
     const score = Number(res.score);
     if (!isFinite(score)) return { ok: false, why: "점수 없음" };
     return { ok: true, score: Math.max(0, Math.min(100, Math.round(score))) };
@@ -7524,7 +7529,8 @@ create policy gns_state_rw on public.gns_state
       "",
       "· 학년/단원: " + (u.tierLabel || "") + " " + u.name + " (단원 id: " + e.unit + ")",
       "· 시험 단계: " + st.name + " — " + st.how,
-      "· 위치 표시: items 의 각 문항에 img(그 답이 보이는 사진 순서 1 또는 2)와 box(그 사진에서 학생이 답을 쓴 칸의 위치 [위, 왼쪽, 아래, 오른쪽], 사진 세로·가로를 0~1000으로 본 정수)를 적는다. 선생님이 사진 위에 O·✓ 표시를 그릴 때 쓴다."
+      "· 위치 표시: items 의 각 문항에 img(그 답이 보이는 사진 순서 1 또는 2)와 box(그 사진에서 학생이 답을 쓴 칸의 위치 [위, 왼쪽, 아래, 오른쪽], 사진 세로·가로를 0~1000으로 본 정수)를 적는다. 선생님이 사진 위에 O·✓ 표시를 그릴 때 쓴다.",
+      "· ✍️ 지운 글씨: 학생이 줄을 그어 지운 글씨(취소선)와 지우개로 흐리게 지운 흔적은 완전히 무시하고, 최종적으로 가장 진하게 남긴 답 1개만 읽어 채점한다. 같은 칸에 두 답이 겹쳐 보이면 더 진하고 나중에 쓴 쪽 하나만 쓰고, 지운 숫자를 student_answer 에 섞지 않는다."
     ];
     if (e.stage === "calc") head.push("· 푼 시간: 학생이 시험지(이름 옆·위쪽 여백·맨 아래 등)에 직접 적은 '푼 시간'(예: 4분 32초, 4:32, 272초)이 있으면 time_text 에 적힌 그대로 적는다. 적힌 게 없으면 빈 문자열로 두고 짐작하지 않는다.");
     if (plan) {
@@ -7646,6 +7652,7 @@ create policy gns_state_rw on public.gns_state
       "너는 시험지 판독 조교다. 문제를 풀거나 채점하지 마라. 정답을 추측하지 마라.",
       "학생이 손으로 쓴 '최종 답'만 사진에 보이는 그대로 받아 적어 JSON으로 답한다.",
       "· 숫자·부호(−)·분수(3/4 처럼)·지수(x^2 처럼)·단위를 그대로 옮긴다. 객관식은 학생이 고른 번호만 적는다.",
+      "· ✍️ 지운 글씨: 학생이 줄을 그어 지운 글씨(취소선)나 지우개로 흐리게 지운 흔적은 완전히 무시하고, 최종적으로 가장 진하게 남긴 답 1개만 받아 적는다. 지운 숫자를 섞지 않는다.",
       "· 풀이 과정은 글자를 판독하는 데만 참고한다. 풀이가 맞아 보여도 학생이 쓴 최종 답이 다르면 쓴 그대로 적는다.",
       "· 비어 있으면 빈 문자열, 읽을 수 없으면 \"?\" 로 적고 confidence 를 낮게 준다.",
       "· confidence 는 그 문항 판독을 얼마나 확신하는지 0~1 로 준다."
@@ -7715,6 +7722,227 @@ create policy gns_state_rw on public.gns_state
     res.check = out;
     return out;
   }
+  /* =========================================================
+     🧮 수식 동치 자동 구제기 (2026-12-13)
+     AI가 맞게 적은 답을 ‘표기만 다르다’고 틀리게 매기는 일을 줄인다.
+       · 기호 통일: −(U+2212) → -, ×(✕) → *, ÷ → /, 전각 숫자·부호, 위첨자 x² → x^2
+       · 수치: 3 = 3.0 = +3, 0.5 = 1/2 = 2/4, 1 1/6 = 7/6, -1.5 = -3/2
+       · 식: 1x = x, -1x = -x, 10x/3 = (10/3)x, 2x-3 = -3+2x, x^2+2x+1 = 1+2x+x^2
+       · 무리수·원주율: 2√3 = 2*√3, 3π = 3*π
+     조금이라도 해석이 애매하면 null 을 돌려주고 절대 손대지 않는다(오탐 금지).
+     ========================================================= */
+  const EQ_SUP = { "⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9" };
+  /* 답의 ‘형식’을 강제하는 문제 — 동치로 점수를 올리면 오히려 형식이 틀린 답을 맞게 만든다 */
+  const EQ_FMT = ["기약분수", "소수로", "분수로", "대분수", "가분수", "전개", "인수분해", "순서대로"];
+  function eqFmtForced(prompt) {
+    const s = String(prompt || "");
+    for (let i = 0; i < EQ_FMT.length; i++) if (s.indexOf(EQ_FMT[i]) >= 0) return true;
+    return false;
+  }
+  /* 기호·전각·위첨자·곱셈점·천단위 쉼표·대분수를 한 표기로 모은다 */
+  function eqNorm(v) {
+    let s = String(v == null ? "" : v);
+    s = s.replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+    s = s.replace(/[＋－＝（）]/g, c => ({ "＋": "+", "－": "-", "＝": "=", "（": "(", "）": ")" })[c]);
+    s = s.replace(/[−–—‒―‐‑]/g, "-");
+    s = s.replace(/[×✕✖╳✗]/g, "*");
+    s = s.replace(/[∙⋅・]/g, "·");
+    s = s.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, m => "^" + Array.prototype.map.call(m, c => EQ_SUP[c] || "").join(""));
+    /* 곱셈점 · 는 숫자 사이에서만 곱셈, 나머지는 지운다 */
+    s = s.replace(/(\d)·(\d)/g, "$1*$2").replace(/·/g, "");
+    /* 천단위 쉼표만 지운다 — 목록 쉼표(1, 2, 3)는 남겨 해석 실패로 두고 손대지 않는다 */
+    s = s.replace(/(^|[^\d.])(\d{1,3}(?:,\d{3})+)(?!\d)/g, (m, p, n) => p + n.replace(/,/g, ""));
+    /* 대분수 1 1/6 → 7/6 (정확한 정수 계산으로 바꾼다) */
+    s = s.replace(/(^|[^\d.\/)])(-?)(\d+)\s+(\d+)\s*\/\s*(\d+)/g, (m, pre, sign, w, n, d) => {
+      const W = Number(w), N = Number(n), D = Number(d);
+      if (!D) return m;
+      return pre + (sign ? "-" : "") + (W * D + N) + "/" + D;
+    });
+    return s.replace(/\s+/g, " ").trim();
+  }
+  /* 식 → 다항식(단항식 계수·차수 표) 로 바꾼다. 문법을 벗어나면 null */
+  function eqPoly(str) {
+    const s = eqNorm(str);
+    if (!s) return null;
+    if (/[=<>≠≤≥,？?]/.test(s)) return null;
+    let i = 0;
+    const N = s.length;
+    const bad = () => { throw new Error("eq"); };
+    const skip = () => { while (i < N && s.charAt(i) === " ") i++; };
+    const peek = () => { skip(); return i < N ? s.charAt(i) : ""; };
+    const num = () => {
+      const st = i;
+      while (i < N && /[0-9.]/.test(s.charAt(i))) i++;
+      if (i === st) bad();
+      const v = Number(s.slice(st, i));
+      if (!isFinite(v)) bad();
+      return v;
+    };
+    const mono = (c, vs) => ({ c: c, v: vs || {} });
+    const mulMono = (a, b) => {
+      const v = {};
+      Object.keys(a.v).forEach(k => { v[k] = (v[k] || 0) + a.v[k]; });
+      Object.keys(b.v).forEach(k => { v[k] = (v[k] || 0) + b.v[k]; });
+      return { c: a.c * b.c, v: v };
+    };
+    const expo = () => {
+      if (peek() !== "^") return 1;
+      i++;
+      return num();
+    };
+    const primary = () => {
+      const ch = peek();
+      if (ch === "(") {
+        i++;
+        const p = expr();
+        if (peek() !== ")") bad();
+        i++;
+        if (p.length !== 1) bad();           /* (x+1)² 같은 것은 다루지 않는다 */
+        return { c: p[0].c, v: p[0].v };
+      }
+      if (ch === "√") {
+        i++;
+        const inner = primary();
+        if (Object.keys(inner.v).length) bad();   /* √x 는 다루지 않는다 */
+        return mono(1, { ["√" + String(Math.round(inner.c * 1e9) / 1e9)]: 1 });
+      }
+      if (/[0-9.]/.test(ch)) return mono(num());
+      if (/[a-zA-Zπ]/.test(ch)) { i++; return mono(1, { [ch]: expo() }); }
+      return bad();
+    };
+    const factor = () => {
+      let sign = 1;
+      for (;;) {
+        const ch = peek();
+        if (ch === "-") { sign = -sign; i++; }
+        else if (ch === "+") { i++; }
+        else break;
+      }
+      const m = primary();
+      return sign === 1 ? m : { c: -m.c, v: m.v };
+    };
+    const term = () => {
+      let acc = factor();
+      for (;;) {
+        const ch = peek();
+        if (ch === "*") { i++; acc = mulMono(acc, factor()); }
+        else if (ch === "/") {
+          i++;
+          const d = factor();
+          if (Object.keys(d.v).length || !d.c) bad();   /* 문자로 나누는 식은 다루지 않는다 */
+          acc = mono(acc.c / d.c, acc.v);
+        } else if (ch && /[0-9.(a-zA-Zπ√]/.test(ch)) acc = mulMono(acc, factor());   /* 2x·3π·2√3 같은 붙여쓰기 */
+        else break;
+      }
+      return acc;
+    };
+    function expr() {
+      const out = [];
+      const push = (m, sg) => { out.push(mono(sg * m.c, m.v)); };
+      let sg = 1;
+      if (peek() === "+") i++;
+      else if (peek() === "-") { sg = -1; i++; }
+      push(term(), sg);
+      for (;;) {
+        const ch = peek();
+        if (ch === "+") { i++; push(term(), 1); }
+        else if (ch === "-") { i++; push(term(), -1); }
+        else break;
+      }
+      return out;
+    }
+    try {
+      const poly = expr();
+      if (peek() !== "") return null;
+      const map = {};
+      poly.forEach(m => {
+        const ks = Object.keys(m.v).filter(k => Math.abs(m.v[k]) > 1e-12).sort();
+        const key = ks.map(k => k + (Math.abs(m.v[k] - 1) < 1e-12 ? "" : "^" + m.v[k])).join("*");
+        map[key] = (map[key] || 0) + m.c;
+      });
+      return map;
+    } catch (err) { return null; }
+  }
+  /* 두 답이 같은 값인가 — true(같음) / false(다름) / null(판단하지 않음) */
+  function eqSameAnswer(a, b) {
+    const A = eqPoly(a), B = eqPoly(b);
+    if (!A || !B) return null;
+    const ka = Object.keys(A).filter(k => Math.abs(A[k]) > 1e-12);
+    const kb = Object.keys(B).filter(k => Math.abs(B[k]) > 1e-12);
+    if (ka.length !== kb.length) return false;
+    for (let i = 0; i < ka.length; i++) {
+      const k = ka[i];
+      if (!(k in B)) return false;
+      const tol = 1e-9 * Math.max(1, Math.abs(A[k]), Math.abs(B[k]));
+      if (Math.abs(A[k] - B[k]) > tol) return false;
+    }
+    return true;
+  }
+  /* ‘AI가 잘못 읽었을 것 같은’ 오답 — 점수는 그대로 두고 노란 배지만 단다 */
+  const EQ_LOOK = { "17": 1, "71": 1, "49": 1, "94": 1, "06": 1, "60": 1, "38": 1, "83": 1 };
+  function eqSuspect(sa, ca) {
+    const a = eqNorm(sa).replace(/\s+/g, ""), b = eqNorm(ca).replace(/\s+/g, "");
+    if (!a || !b || a === b) return "";
+    /* ① 부호만 반대 (-3 ↔ 3) */
+    if (a === "-" + b || b === "-" + a) return "부호 반대";
+    /* ② 분수 슬래시 누락·오인 (2/3 ↔ 23 ↔ 213 ↔ 2.3) */
+    const m = /^(\d+)\/(\d+)$/.exec(b);
+    if (m && /^[0-9]+$/.test(a) && a.length >= m[1].length + m[2].length && a.indexOf(m[1]) === 0 && a.slice(-m[2].length) === m[2]) return "분수 슬래시 누락";
+    if (m && a === m[1] + "." + m[2]) return "분수 슬래시를 소수점으로";
+    /* ③ 한 글자만 다른 흔한 숫자 오인 (1↔7, 4↔9, 0↔6, 3↔8) */
+    if (a.length === b.length) {
+      let d = 0, pair = "";
+      for (let i = 0; i < a.length; i++) if (a.charAt(i) !== b.charAt(i)) { d++; pair = a.charAt(i) + b.charAt(i); }
+      if (d === 1 && EQ_LOOK[pair]) return "숫자 오인 의심(" + pair.charAt(0) + "↔" + pair.charAt(1) + ")";
+    }
+    return "";
+  }
+  /* 채점 결과의 점수·맞은 개수·통과를 다시 계산한다 */
+  function recalcRes(e, res) {
+    if (!res || !Array.isArray(res.items)) return;
+    const earned = res.items.reduce((a, b) => a + (Number(b.points) || 0), 0);
+    const total = (res.official && res.official.max) ? res.official.max : res.items.reduce((a, b) => a + (Number(b.max) || 0), 0);
+    if (total > 0) res.score = Math.max(0, Math.min(100, Math.round(earned / total * 100)));
+    if (res.official && res.official.earned != null) res.official.earned = earned;
+    res.correct_count = res.items.filter(x => x.ok).length;
+    res.passed = res.score >= passMark(e);
+    e.score = res.score;
+  }
+  /* 🧮 채점이 끝난 결과에 한 번 돌린다 — 동치 구제 + 오판 의심 배지 */
+  function equivApply(e, res) {
+    const out = { rescued: 0, suspect: 0, notes: [] };
+    if (!res || !Array.isArray(res.items) || res.wrongPaper || res.src !== "ai") return out;
+    const fmtCache = {};
+    res.items.forEach(it => {
+      if (it.essay || it.missing || it.review || it.adjusted || it.reviewed || it.ok || it.equivRescued) return;
+      const sa = String(it.student_answer || "").trim();
+      const ca = String(it.correct_answer || "").trim();
+      if (!sa || !ca || /^[?？]+$/.test(sa) || /^[?？]+$/.test(ca)) return;
+      if (/판독\s*불가/.test(String(it.reason || ""))) return;
+      const pr = String(it.prompt || "");
+      if (fmtCache[pr] == null) fmtCache[pr] = eqFmtForced(pr);
+      if (!fmtCache[pr] && eqSameAnswer(sa, ca) === true) {
+        it.ok = true;
+        it.points = it.max != null ? it.max : it.points;
+        it.equivRescued = true;
+        it.reason = "동치 자동인정: 표기만 다른 같은 값(" + sa + " = " + ca + ")";
+        out.rescued++;
+        out.notes.push((it.label || it.no) + " 동치 인정");
+        return;
+      }
+      if (!it.suspect) {
+        const why = eqSuspect(sa, ca);
+        if (why) { it.suspect = why; out.suspect++; out.notes.push((it.label || it.no) + " " + why); }
+      }
+    });
+    if (out.rescued) recalcRes(e, res);
+    res.equiv = { rescued: out.rescued, suspect: out.suspect, at: Date.now() };
+    return out;
+  }
+  function suspectCount(res) {
+    return res && Array.isArray(res.items) ? res.items.filter(x => x.suspect && !x.ok && !x.adjusted && !x.reviewed).length : 0;
+  }
+
   /* 🗳️ 3번째 판독 — 의심(노란) 문항만 다시 받아 적게 해서, 세 판독 중 두 개가 같은 답으로 정한다 */
   const READ3_SCHEMA = {
     type: "OBJECT",
@@ -7729,6 +7957,7 @@ create policy gns_state_rw on public.gns_state
       "아래 문항만 학생이 답 칸에 손으로 쓴 '최종 답'을 사진에 보이는 그대로, 한 글자씩 천천히 다시 받아 적어 JSON으로 답한다.",
       "· 숫자·부호(−)·분수(3/4)·지수(x^2)·소수점·단위를 그대로 옮긴다. 1과 7, 4와 9, 0과 6, −와 =, 소수점 유무를 특히 조심한다.",
       "· 객관식은 학생이 고른 번호만 적는다. 지우고 다시 쓴 답은 마지막에 남긴 답만 적는다.",
+      "· ✍️ 취소선을 그어 지운 글씨나 지우개 자국은 완전히 무시하고, 가장 진하게 남은 답 1개만 적는다.",
       "· 비어 있으면 빈 문자열, 읽을 수 없으면 \"?\" 로 적는다.",
       "· 다시 읽을 문항 (page=쪽, part=구역, no=번호): " + list.map(it => (it.page || 1) + "쪽 " + (it.part || "") + it.no).join(", ")
     ].join("\n");
@@ -7841,6 +8070,7 @@ create policy gns_state_rw on public.gns_state
     it.points = ok ? (it.max != null ? it.max : it.points) : 0;
     it.review = false;
     it.reviewed = ok ? "o" : "x";
+    it.suspect = "";            /* 원장님이 정했으니 노란 ⚠ 배지는 지운다 */
     const earned = res.items.reduce((a, b) => a + (Number(b.points) || 0), 0);
     const total = (res.official && res.official.max) ? res.official.max : res.items.reduce((a, b) => a + (Number(b.max) || 0), 0);
     if (total > 0) res.score = Math.max(0, Math.min(100, Math.round(earned / total * 100)));
@@ -7884,6 +8114,7 @@ create policy gns_state_rw on public.gns_state
     it.ok = max > 0 && it.points >= max;
     it.adjusted = true;
     it.review = false;
+    it.suspect = "";
     if (/^(정답|오답|부분점수)$/.test(String(it.reason || ""))) it.reason = it.ok ? "정답" : (it.points > 0 ? "부분점수" : "오답");
     const earned = res.items.reduce((a, b) => a + (Number(b.points) || 0), 0);
     const total = (res.official && res.official.max) ? res.official.max : res.items.reduce((a, b) => a + (Number(b.max) || 0), 0);
@@ -8374,6 +8605,8 @@ create policy gns_state_rw on public.gns_state
         if (it.status !== "done" || !it.result) return;
         const res = normalizeResult(it.result, x, "ai", "claude" + (it.model ? " · " + it.model : ""));
         res.via = "rescue";
+        /* 표기만 다른 답 구제 · 오판 의심 배지 — 이 기기 채점과 같은 규칙 */
+        try { equivApply(x, res); } catch (ee) { }
         x.result = res; x.score = res.score; x.src = res.src; x.at = Date.now(); x.confirmed = false;
         x.lastError = ""; x.rescue.done = true;
         toast("🆘 비상 채점 완료 · " + (x.rescue.name || "학생") + " " + res.score + "점 — 원장님 확인만 남았어요");
@@ -8578,6 +8811,13 @@ create policy gns_state_rw on public.gns_state
     }
     /* 그래도 빠진 문항은 노란 칸으로 채워 원장님이 고를 수 있게 */
     if (!err && res) { try { fillMissing(e, res); } catch (ex5) { } }
+    /* 🧮 맨 마지막에 한 번 — 표기만 다른 같은 값은 정답으로 인정(동치), AI가 잘못 읽었을 것 같은 오답은 노란 ⚠ 배지 */
+    if (!err && res && aiReady() && res.src === "ai" && !res.wrongPaper) {
+      try {
+        const eq = equivApply(e, res);
+        if (eq.rescued) toast("🧮 표기만 달랐던 " + eq.rescued + "문항을 정답으로 인정했습니다 · 총점 " + res.score + "점");
+      } catch (ex6) { }
+    }
     stop();
     grading = false;
     if (btn) { btn.disabled = false; btn.textContent = label; btn.style.opacity = ""; btn.removeAttribute("aria-busy"); }
@@ -8766,6 +9006,11 @@ create policy gns_state_rw on public.gns_state
       const nRev = (res.items || []).filter(x => x.review).length;
       const nMiss = (res.items || []).filter(x => x.missing && x.review).length;
       if (nMiss && !e.confirmed) warn.push('<span class="tag-warn">🟡 AI가 ' + nMiss + '문항을 읽지 못했어요 (뒷장 등) — 사진을 보고 노란 문항의 O/X를 눌러 주세요 (원장님 PIN)</span>');
+      /* 🧮 동치 자동인정 · ⚠ 오판 의심 — 원장님이 한눈에 보게 */
+      const nEq = (res.items || []).filter(x => x.equivRescued).length;
+      if (nEq) warn.push('<span class="tag-ok">🧮 표기만 다르던 ' + nEq + '문항을 정답으로 인정했어요</span>');
+      const nSus = suspectCount(res);
+      if (nSus && !e.confirmed) warn.push('<span class="tag-warn">⚠ 확인 필요 의심 문항 ' + nSus + '개 — AI가 잘못 읽었을 수 있어요. 노란 ⚠ 카드의 O/X만 눌러 주세요 (원장님 PIN)</span>');
       if (res.dual && !res.dual.failed && nRev) {
         warn.push('<span class="tag-warn">🔎 AI 두 개의 판독이 ' + nRev + '문항에서 달라요 — 노란 문항만 O/X를 눌러 주세요 (원장님 PIN)</span>');
       } else if (res.dual && res.dual.failed) {
@@ -8783,12 +9028,14 @@ create policy gns_state_rw on public.gns_state
       itemsEl.innerHTML = (res.items || []).map(it => {
         const cls = it.ok ? "ok" : (it.points > 0 ? "half" : "no");
         const mark = it.ok ? "✓" : (it.points > 0 ? "△" : "✕");
-        const rv = it.review && !e.confirmed;
+        const rv = (it.review || it.suspect) && !e.confirmed;
         const idx = res.items.indexOf(it);
         return '<div class="bd-item"' + (rv ? ' style="background:#FFF4D6;border-radius:10px;outline:2px solid #E9C86A"' : "") + '><span class="mark ' + cls + '">' + mark + "</span>" +
           '<span class="txt"><b>' + esc(it.label || it.no) + ". " + esc(it.prompt) + "</b>" +
-          (it.alt != null && (rv || it.reviewed) ? '<span class="ans" style="color:#7A5A08">AI① ' + esc(it.student_answer || "(빈칸)") + " · AI② " + esc(it.alt || "(빈칸)") + (it.reviewed ? " · 원장님 " + (it.reviewed === "o" ? "정답" : "오답") + " 처리" : "") + "</span>" : "") +
-          (rv && it.essay ? '<span class="ans" style="color:#7A5A08">✍️ 글씨가 흐려요 — 아래 ‘점수 고치기’로 점수만 확인해 주세요</span>' : "") +
+          (it.equivRescued ? '<span class="tag-eq">🧮 동치 자동인정</span>' : "") +
+          (it.suspect && !e.confirmed ? '<span class="tag-sus">⚠ AI 오판 의심 · ' + esc(String(it.suspect)) + "</span>" : "") +
+          (it.alt != null && (it.review || it.reviewed) ? '<span class="ans" style="color:#7A5A08">AI① ' + esc(it.student_answer || "(빈칸)") + " · AI② " + esc(it.alt || "(빈칸)") + (it.reviewed ? " · 원장님 " + (it.reviewed === "o" ? "정답" : "오답") + " 처리" : "") + "</span>" : "") +
+          (rv && it.review && it.essay ? '<span class="ans" style="color:#7A5A08">✍️ 글씨가 흐려요 — 아래 ‘점수 고치기’로 점수만 확인해 주세요</span>' : "") +
           (rv && !it.essay ? '<span style="display:flex;gap:6px;margin:6px 0 2px"><button type="button" class="btn btn-ghost" style="min-height:36px;padding:4px 14px" data-rv="' + k + "|" + idx + '|1">O 정답</button><button type="button" class="btn btn-ghost" style="min-height:36px;padding:4px 14px" data-rv="' + k + "|" + idx + '|0">X 오답</button></span>' : "") +
           "<em>" + fmtPts(it.points != null ? it.points : 0) + " / " + (it.max != null ? fmtPts(it.max) : "-") + "점" + (it.steps ? " · " + esc(it.steps) : "") + " · " + esc(it.reason) + (it.adjusted ? " · 원장님 조정" : "") + (it.voted ? " · 🗳️" : "") + "</em>" +
           (it.essay && !e.confirmed && it.max > 0 ? ptButtons(k, idx, it) : "") +
@@ -10940,6 +11187,10 @@ create policy gns_state_rw on public.gns_state
     /* 검증용 — 모델 응답을 그대로 넣어 다른 단원 시험지 차단이 걸리는지 확인한다 */
     paperCheck: (raw, k) => paperMismatchOf(raw || {}, keyPlan(entry(k)), entry(k)),
     normalize: (raw, k) => normalizeResult(raw || {}, entry(k), "ai", "test"),
+    /* 🧪 검증용 — 수식 동치 구제기·오판 의심 판정을 직접 돌려본다 */
+    eq: (a, b) => eqSameAnswer(a, b),
+    eqSuspect: (a, b) => eqSuspect(a, b),
+    equivApply: (k) => { const e = entry(k); return e.result ? equivApply(e, e.result) : null; },
     bench: (score, unitId, stage) => benchOf(score, unitId, stage),
     benchLine: (score, unitId, stage) => benchLineOf(score, unitId, stage),
     entry: k => { const e = entry(k); return { unit: e.unit, stage: e.stage, photo: !!e.photo, photo2: !!e.photo2, thumb: !!e.thumb, score: e.score, timeMs: e.timeMs, confirmed: e.confirmed, src: e.src, result: e.result, lastError: e.lastError || "", partialOnly: !!e._partialOk, shotAt: e.shotAt || 0 }; },
