@@ -6,7 +6,7 @@
        저장: gns-students-v1.selected · gns-active-student-v1 · gns-exam-last-student-v1
        (진도표·3D·상점·펫은 selected/active 를, 시험장은 last 를 먼저 본다)
    · 학생 비밀번호·원장 PIN 잠금은 진도표와 같은 규칙(GNS_LOCK)을 따른다.
-   · 다른 화면으로 갈 때 3D 는 ?student=, 등산로는 ?stu= 를 붙여 그 학생으로 바로 연다.
+   · 다른 화면으로 갈 때 3D 는 ?student= 를 붙여 그 학생으로 바로 연다.
    · 화면 위에 고정돼 있던 머리줄은 이 줄 높이만큼 아래로 내린다.
    ===================================================================== */
 (function () {
@@ -20,7 +20,6 @@
     ['exam-zone.html', '📝', '시험장'],
     ['world.html', '🗺️', '진도표'],
     ['math-3d.html', '🏙️', '3D'],
-    ['trail.html', '🏔️', '등산로'],
     ['print-room.html', '🖨️', '인쇄실'],
     ['coin-shop.html', '🎁', '코인 상점'],
     ['shop-proto.html', '🛒', '108 상점'],
@@ -70,7 +69,6 @@
   function hrefFor(page, id) {
     if (!id) return page;
     if (page === 'math-3d.html') return page + '?student=' + encodeURIComponent(id);
-    if (page === 'trail.html') return page + '?stu=' + encodeURIComponent(id);
     return page;
   }
 
@@ -159,7 +157,6 @@
       var u = new URL(location.href);
       u.searchParams.delete('student'); u.searchParams.delete('stu'); u.searchParams.delete('stage');
       if (id && here === 'math-3d.html') u.searchParams.set('student', id);
-      if (id && here === 'trail.html') u.searchParams.set('stu', id);
       location.href = u.toString();
     }
     var L = window.GNS_LOCK;
