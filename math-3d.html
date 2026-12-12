@@ -3083,6 +3083,10 @@ create policy gns_state_rw on public.gns_state
             <select id="stu-grade"></select>
           </label>
           <label class="stu-f">
+            <span>지금 하는 단원 <i>(과정 · 언제든 바꿀 수 있어요)</i></span>
+            <select id="stu-unit"></select>
+          </label>
+          <label class="stu-f">
             <span>간단 메모 <i>(선택)</i></span>
             <input id="stu-memo" maxlength="40" placeholder="예: 화·목 7시 반">
           </label>
@@ -9967,6 +9971,27 @@ const GNS = (function () {
   var stuGradeSel = document.getElementById('stu-grade');
   var stuMemoInput = document.getElementById('stu-memo');
   var stuAuto = document.getElementById('stu-auto');
+  var stuUnitSel = document.getElementById('stu-unit');
+  /* 📍 지금 하는 단원 — 학년을 고르면 그 학년 단원이 나온다. 저장하면 그 단원이 '진행 중',
+       (자동 완료를 켜면) 같은 학년의 앞 단원은 '완료'가 된다. 등록 뒤 과정을 바꿀 때도 같은 칸을 쓴다. */
+  function fillUnitSel(keepId) {
+    if (!stuUnitSel) return;
+    var gid = stuGradeSel.value;
+    var list = units.filter(function (u) { return u.tier === gid; });
+    stuUnitSel.innerHTML = '<option value="">— 학년 첫 단원부터 —</option>' +
+      list.map(function (u, i) { return '<option value="' + u.id + '">' + (i + 1) + '. ' + esc(u.name) + '</option>'; }).join('');
+    if (keepId && byId[keepId] && byId[keepId].tier === gid) stuUnitSel.value = keepId;
+  }
+  function applyCurrentUnit(st, unitId, auto) {
+    var u = byId[unitId];
+    if (!st || !u) return 0;
+    st.grade = u.tier;
+    var n = 0, list = units.filter(function (x) { return x.tier === u.tier; }), at = list.indexOf(u);
+    units.forEach(function (x) { if (x.id !== u.id && st._live[x.id] === 'active') st._live[x.id] = 'planned'; });
+    if (auto) list.forEach(function (x, i) { if (i < at && st._live[x.id] !== 'done') { st._live[x.id] = 'done'; n++; } });
+    st._live[u.id] = 'active';
+    return n;
+  }
   var stuAutoHint = document.getElementById('stu-auto-hint');
   var stuSaveBtn = document.getElementById('stu-save');
   var stuCancelBtn = document.getElementById('stu-cancel');
@@ -10129,6 +10154,7 @@ const GNS = (function () {
         '<span class="sr-pct">' + examPct(st._live) + '%</span>' +
         '<span class="sr-btns">' +
         '<button type="button" class="sr-btn stu-prog-btn" data-act="progress" data-id="' + st.id + '">진도 등록</button>' +
+        '<button type="button" class="sr-btn" data-act="course" data-id="' + st.id + '">과정 변경</button>' +
         '<button type="button" class="sr-btn" data-act="edit" data-id="' + st.id + '">수정</button>' +
         '<button type="button" class="sr-btn del" data-act="del" data-id="' + st.id + '">삭제</button>' +
         '</span></div>';
@@ -10422,6 +10448,7 @@ const GNS = (function () {
     stuNameInput.value = '';
     stuMemoInput.value = '';
     stuGradeSel.value = 'm1';
+    fillUnitSel();
     stuAuto.checked = true;
     updateAutoHint();
     updatePinBlock();
@@ -10435,6 +10462,8 @@ const GNS = (function () {
     stuCancelBtn.textContent = '수정 취소';
     stuNameInput.value = st.name;
     stuGradeSel.value = st.grade;
+    var curU = units.filter(function (u) { return st._live[u.id] === 'active' && u.tier === st.grade; })[0];
+    fillUnitSel(curU && curU.id);
     stuMemoInput.value = st.memo || '';
     stuAuto.checked = false;
     updateAutoHint();
@@ -10604,7 +10633,7 @@ const GNS = (function () {
     selectStudent(item.dataset.id);
   });
 
-  stuGradeSel.addEventListener('change', updateAutoHint);
+  stuGradeSel.addEventListener('change', function () { updateAutoHint(); fillUnitSel(); });
   stuCancelBtn.addEventListener('click', function () {
     if (editingId) { resetForm(); renderStudentList(); }
     else closeStudentModal();
@@ -10617,6 +10646,12 @@ const GNS = (function () {
     if (!btn) return;
     var act = btn.dataset.act, id = btn.dataset.id, st = findStudent(id);
     if (act === 'edit' && st) { startEdit(st); return; }
+    if (act === 'course' && st) {
+      startEdit(st);
+      stuFormTitle.textContent = st.name + ' · 과정 변경 — 학년과 지금 하는 단원을 고르고 저장';
+      try { stuUnitSel.focus(); stuUnitSel.scrollIntoView({ block: 'center' }); } catch (e) {}
+      return;
+    }
     if (act === 'del' && st) { confirmingId = id; renderStudentList(); return; }
     if (act === 'del-no') { confirmingId = null; renderStudentList(); return; }
     if (act === 'del-ok' && st) {
@@ -10662,6 +10697,8 @@ const GNS = (function () {
       st.memo = memo.slice(0, 40);
       st.avatar = stuAvatarPicked();
       var added = stuAuto.checked ? applyPriorDone(st) : 0;
+      added += applyCurrentUnit(st, stuUnitSel && stuUnitSel.value, stuAuto.checked);
+      if (stuStore.selected === st.id) useStatuses(st._live);
       var finishEdit = function () {
         stuSaveBtn.disabled = false;
         var nm2 = st.name;
@@ -10687,6 +10724,7 @@ const GNS = (function () {
     } else {
       var nu = makeStudent({ name: name, grade: grade, memo: memo, avatar: stuAvatarPicked() });
       var cnt = stuAuto.checked ? applyPriorDone(nu) : 0;
+      cnt += applyCurrentUnit(nu, stuUnitSel && stuUnitSel.value, stuAuto.checked);
       var finishNew = function () {
         stuSaveBtn.disabled = false;
         stuStore.students.push(nu);
