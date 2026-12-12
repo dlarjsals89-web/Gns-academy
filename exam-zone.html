@@ -3089,11 +3089,25 @@ create policy gns_state_rw on public.gns_state
       im.src = src;
     });
   }
-  function markShown(img, e, page) {
-    const src = page === 2 ? (e.photo2 || "") : (e.photo || "");
+  function markShown(img, e, page, k) {
+    let src = page === 2 ? (e.photo2 || "") : (e.photo || "");
+    const two = !!((e.photo || e.hasPhoto || e.thumb) && (e.photo2 || e.hasPhoto2 || e.thumb2));
     const items = (e.result && Array.isArray(e.result.items) ? e.result.items : [])
-      .filter(it => Array.isArray(it.box) && (Number(it.img) === 2 ? 2 : 1) === (e.photo2 && e.photo ? page : 1) && (e.photo ? true : page === 2));
-    if (!src || !items.length) return;
+      .filter(it => Array.isArray(it.box) && (Number(it.img) === 2 ? 2 : 1) === (two ? page : 1) && ((e.photo || e.hasPhoto || e.thumb) ? true : page === 2));
+    if (!items.length) return;
+    /* 확인함에서 다시 열었거나 새로고침한 뒤에는 원본 사진이 메모리에 없다 — 저장소에서 꺼내 앞뒤 모두 표시 */
+    if (!src && k && (page === 2 ? e.hasPhoto2 || e.thumb2 : e.hasPhoto || e.thumb)) {
+      try {
+        photoLoad(storeKey(k), page).then(r => {
+          const d = r && r.data;
+          if (!d) return;
+          if (page === 2) e.photo2 = d; else e.photo = d;
+          img.src = d; markShown(img, e, page);
+        }).catch(() => { });
+      } catch (err) { }
+      return;
+    }
+    if (!src) return;
     const sig = src.length + "|" + src.slice(-40) + "|" + items.map(it => (it.ok ? 1 : 0) + ":" + it.points).join(",");
     const hit = MARK_CACHE.get(sig);
     if (hit) { img.src = hit; return; }
@@ -3119,7 +3133,7 @@ create policy gns_state_rw on public.gns_state
     if (!img) return;
     if (has) {
       img.src = e.photo || e.thumb;
-      markShown(img, e, 1);
+      markShown(img, e, 1, k);
       empty.hidden = true; wrap.hidden = false; if (cap) cap.hidden = false;
       if (meta) {
         const st = STAGE_DEF[e.stage] || {};
@@ -3139,7 +3153,7 @@ create policy gns_state_rw on public.gns_state
     const has2 = !!(e.photo2 || e.thumb2 || e.hasPhoto2);
     if (img2 && body2) {
       img2.src = e.photo2 || e.thumb2 || "";
-      if (has2) markShown(img2, e, 2);
+      if (has2) markShown(img2, e, 2, k);
       body2.hidden = !has2;
       if (meta2) meta2.textContent = has2
         ? "2쪽 · " + (e.photo2 ? "원본 사진" : "이전 세션 미리보기") + (pages > 1 ? " · 정답표 2쪽과 함께 대조" : " · 정답표에 2쪽 없음(1쪽만 대조)")
