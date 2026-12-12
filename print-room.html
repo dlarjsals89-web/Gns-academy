@@ -918,7 +918,9 @@ th{color:var(--t2);font-size:14px}
        gns-remote-cam-printq(태블릿만 씀: 요청) · gns-remote-cam-printack(PC만 씀: 생존 신호·완료) 두 줄.
        쓰는 쪽을 줄마다 하나로 나눠 서로 덮어쓰지 않게 했다.
      ===================================================================== */
-  const PQ_ROW = "gns-remote-cam-printq", PA_ROW = "gns-remote-cam-printack", REMOTE_KEY = "gns-print-remote-v1";
+  /* 2026-12-12 — 줄 이름을 printq2·printack2 로 바꿨다. 새로고침하지 않은 예전 대기 창(같은 요청을 겹쳐 뽑던 판)은
+     새 요청을 아예 못 보게 해서 두 부씩 나오는 일을 끊는다. 새 대기 창이 하나도 없으면 태블릿이 직접 인쇄한다. */
+  const PQ_ROW = "gns-remote-cam-printq2", PA_ROW = "gns-remote-cam-printack2", REMOTE_KEY = "gns-print-remote-v1";
   const JOB_TTL = 10 * 60 * 1000, STATION_ALIVE_MS = 45000;
   function remoteOn() { const d = readLS(REMOTE_KEY); return !!(d && d.on); }
   async function rowGet(id) {
@@ -1063,6 +1065,18 @@ th{color:var(--t2);font-size:14px}
       w.onmessage = stnTick;
     } catch (e) { setInterval(stnTick, 2500); }
     stnTick();
+    /* 🔄 사이트가 새로 고쳐지면 대기 창도 스스로 새로고침 — 예전 화면이 남아 엉뚱하게 뽑는 일이 없게 (10분마다 확인) */
+    let verSig = "";
+    const verCheck = async () => {
+      try {
+        const r = await fetch(location.pathname + "?ver=" + Date.now(), { cache: "no-store" });
+        if (!r.ok) return;
+        const t = await r.text(), sig = t.length + ":" + t.slice(-200);
+        if (!verSig) { verSig = sig; return; }
+        if (sig !== verSig && !STN.busy) location.reload();
+      } catch (e) { }
+    };
+    verCheck(); setInterval(verCheck, 10 * 60 * 1000);
   }
   $("dHome").onclick = goHome;
 
