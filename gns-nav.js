@@ -15,6 +15,8 @@
   window.__GNS_NAV = true;
 
   var H = 38;
+  try { if (here0() === 'exam-zone.html') window.name = 'gns-exam'; else if (!window.name || window.name === 'gns-exam') window.name = 'gns-main'; } catch (e) { }
+  function here0() { return (location.pathname.split('/').pop() || 'index.html').toLowerCase(); }
   var PAGES = [
     ['index.html', '🏠', '학원'],
     ['exam-zone.html', '📝', '시험장'],
@@ -116,6 +118,12 @@
     bar.querySelector('.gt-links').addEventListener('click', function (e) {
       var a = e.target.closest('a[data-page]'); if (!a) return;
       a.href = hrefFor(a.dataset.page, activeId());
+      /* 📝 시험장 창은 따로 하나만 — 자동 채점이 돌고 있는 창을 다른 화면으로 넘기지 않는다
+           · 시험장에서 다른 화면을 누르면 → 다른 창(gns-main)에서 연다
+           · 다른 화면에서 시험장을 누르면 → 이미 열린 시험장 창으로 간다(없으면 새 창) */
+      if (a.dataset.page === here) return;
+      if (here === 'exam-zone.html') { e.preventDefault(); var w = window.open(a.href, 'gns-main'); if (w) try { w.focus(); } catch (er) { } }
+      else if (a.dataset.page === 'exam-zone.html') { e.preventDefault(); var w2 = window.open(a.href, 'gns-exam'); if (w2) try { w2.focus(); } catch (er) { } }
     });
     var btn = bar.querySelector('#gtStuBtn'), menu = bar.querySelector('#gtStuMenu');
     btn.addEventListener('click', function (e) { e.stopPropagation(); if (menu.hidden) openMenu(); else menu.hidden = true; });

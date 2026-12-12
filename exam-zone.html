@@ -4779,6 +4779,7 @@ create policy gns_state_rw on public.gns_state
     SCAN.tries.clear();
     SCAN.lockAlerted = false;
     SCAN.watching = true;
+    scanWakeKeep();
     /* ☑ 자동 채점 — 원장님이 명시적으로 끈 적이 없으면 연결할 때마다 켠다 (스캔 → 바로 채점) */
     const autoOn = scanEnsureAutoOn();
     scanBootShow(false);
@@ -6387,6 +6388,15 @@ create policy gns_state_rw on public.gns_state
       RCAMS.wake = await navigator.wakeLock.request("screen");
       RCAMS.wake.addEventListener("release", () => { RCAMS.wake = null; });
     } catch (e) { RCAMS.wake = null; }
+  }
+
+  /* 💡 스캔 감시 중에는 화면이 꺼지지 않게 (꺼지면 브라우저가 이 창을 재워 자동 채점이 멈춘다) */
+  async function scanWakeKeep() {
+    if (!("wakeLock" in navigator) || SCAN.wake) return;
+    try {
+      SCAN.wake = await navigator.wakeLock.request("screen");
+      SCAN.wake.addEventListener("release", () => { SCAN.wake = null; });
+    } catch (e) { SCAN.wake = null; }
   }
 
   function rcamOpenUI(seat) {
@@ -10060,6 +10070,9 @@ create policy gns_state_rw on public.gns_state
     document.addEventListener("gns:admin-idle-lock", () => deskRefresh());
     window.addEventListener("storage", ev => { if (ev && (ev.key === MAP_EXAM_KEY || ev.key === null)) deskRefresh(); });
     DESK.timer = setInterval(() => { if (isAdmin()) deskRefresh(); }, 4000);
+    /* 이 창은 '시험장 창' — 맨 위 메뉴에서 다른 화면을 눌러도 이 창은 그대로 두고 다른 창에서 연다 (gns-nav.js) */
+    try { window.name = "gns-exam"; } catch (e) { }
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && SCAN.watching) scanWakeKeep(); });
     /* 스캔 감시 중에 실수로 시험존을 닫거나 다른 주소로 넘어가지 않게 한 번 물어본다 */
     window.addEventListener("beforeunload", ev => {
       if (SCAN.watching && isAdmin()) { ev.preventDefault(); ev.returnValue = ""; }
@@ -10993,6 +11006,6 @@ create policy gns_state_rw on public.gns_state
   } catch (e) { }
 })();
 </script>
-<script src="gns-nav.js?v=1"></script>
+<script src="gns-nav.js?v=2"></script>
 </body>
 </html>
