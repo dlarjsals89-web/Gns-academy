@@ -61,10 +61,12 @@
   }
   function nameOf(id) { var s = students().filter(function (x) { return String(x.id) === String(id); })[0]; return s ? s.name : ''; }
   function writeActive(id) {
-    var d = doc();
-    d.selected = id || null;
-    d.exportedAt = new Date().toISOString();
-    lsSet('gns-students-v1', JSON.stringify(d));
+    /* 명부(학생 목록)는 절대 새로 쓰지 않는다 — 고른 학생 표시(selected)만 바꾸고, 저장 시각(exportedAt)도 그대로 둔다.
+       (예전에는 저장 시각을 지금으로 바꿔 이 기기 명부가 '최신'으로 보이게 만들었다 — 2026-12-13 명부 사고) */
+    try {
+      var raw = JSON.parse(lsGet('gns-students-v1') || 'null');
+      if (raw && Array.isArray(raw.students) && raw.students.length) { raw.selected = id || null; lsSet('gns-students-v1', JSON.stringify(raw)); }
+    } catch (e) { }
     lsSet('gns-active-student-v1', id || null);
     lsSet('gns-exam-last-student-v1', id || null);
   }
