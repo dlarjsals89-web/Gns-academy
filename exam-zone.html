@@ -9174,7 +9174,8 @@ create policy gns_state_rw on public.gns_state
     if (!res || !items.length) { box.hidden = true; box.innerHTML = ""; if (weak) weak.innerHTML = ""; return; }
     const nNo = items.filter(it => !it.ok).length, nRv = items.filter(it => (it.review || it.suspect) && !e.confirmed).length;
     const ans = v => { const t = String(v == null ? "" : v).trim(); return t ? esc(t) : '<span class="n">(빈칸)</span>'; };
-    box.innerHTML = '<div class="ci-head">🧮 문항별 답 비교 · ' + items.length + "문항 · " +
+    const nOk = items.length - nNo, scr = Math.round(Number(res.score) || 0);
+    box.innerHTML = '<div class="ci-head">🧮 맞은 ' + nOk + " / " + items.length + "문항 → <b>" + scr + "점</b> <span style=\"font-weight:600;color:#777\">(100점 환산)</span> · " +
       '<span class="ci-x">틀림 ' + nNo + "</span>" + (nRv ? ' · <span style="color:#7A5A08">확인 ' + nRv + "</span>" : "") +
       (res.wrongPaper ? ' · <span class="ci-x">🚨 다른 시험지</span>' : "") + "</div>" +
       '<div class="ci-grid">' + items.map((it, idx) => {
