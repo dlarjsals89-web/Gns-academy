@@ -5231,7 +5231,8 @@ const GNS = (function () {
       return {
         id: String(e.id || ''), unit: e.unit, stage: e.stage,
         score: Math.max(0, Math.min(100, Math.round(+e.score || 0))),
-        at: +e.at || 0, pass: !!e.pass
+        at: +e.at || 0, pass: !!e.pass,
+        edAt: +e.edAt || undefined
       };
     }).slice(-80);
   }
@@ -5262,6 +5263,7 @@ const GNS = (function () {
       pin: pinFrom(raw.pin),
       demo: !!raw.demo,
       rAt: +raw.rAt || 0,
+      cqOff: (raw.cqOff && typeof raw.cqOff === 'object') ? raw.cqOff : undefined,
       startUnit: (typeof raw.startUnit === 'string') ? raw.startUnit : '',
       /* 🎨 캐릭터 — 머리 · 옷 색 · 소품 (gns-wallet.js 의 GNS_AVATAR 와 같은 모양) */
       avatar: normAvatarOf(raw.avatar)
@@ -5301,6 +5303,7 @@ const GNS = (function () {
           pin: st.pin ? { salt: st.pin.salt, hash: st.pin.hash, alg: st.pin.alg || 'sha256', at: st.pin.at } : null,
           demo: !!st.demo,
           rAt: +st.rAt || 0,
+          cqOff: st.cqOff || undefined,
           startUnit: st.startUnit || undefined,
           avatar: normAvatarOf(st.avatar)
         };
@@ -13455,6 +13458,29 @@ const GNS = (function () {
   /* 📋 명부 칸 — 학생 명부(roster.html)에서 고친 값(rAt 이 더 새것)이면 그대로 따른다.
        force: 이 기기에서 바꾼 것이 없을 때(받아오기) 서버 값을 따른다 */
   var ROSTER_KEYS = ['name', 'grade', 'memo', 'pin', 'avatar', 'statuses', 'startUnit', 'rAt'];
+  /* ✏️ 성적표 시험지 검토에서 고친 점수 · 취소된 통과 도장(cqOff) — exam-zone 과 같은 규칙 */
+  function gnsEditMerge(mine, other) {
+    var ox = Array.isArray(other.exams) ? other.exams : [];
+    if (ox.length && Array.isArray(mine.exams)) {
+      var at = {}; mine.exams.forEach(function (x, i) { if (x && x.id) at[x.id] = i; });
+      ox.forEach(function (x) { if (!x || !x.id || at[x.id] == null) return; var i = at[x.id]; if ((+x.edAt || 0) > (+mine.exams[i].edAt || 0)) mine.exams[i] = x; });
+    }
+    var a = mine.cqOff || {}, b = other.cqOff || {};
+    if (Object.keys(b).length) {
+      var m = {}; Object.keys(a).forEach(function (k) { m[k] = a[k]; });
+      Object.keys(b).forEach(function (k) { if (Math.abs(+b[k] || 0) > Math.abs(+m[k] || 0)) m[k] = b[k]; });
+      mine.cqOff = m;
+    }
+  }
+  function gnsCqOff(st) {
+    var off = st && st.cqOff;
+    if (!off || !st.conquest) return;
+    Object.keys(off).forEach(function (k) {
+      if (!(+off[k] > 0)) return;
+      var p = k.split('|'), c = st.conquest[p[0]];
+      if (c && c[p[1]]) { delete c[p[1]]; if (!Object.keys(c).length) delete st.conquest[p[0]]; }
+    });
+  }
   function rosterAdopt(mine, other, force) {
     var a = +mine.rAt || 0, b = +other.rAt || 0;
     if (!(b > a || (force && b >= a))) return;
@@ -13472,6 +13498,7 @@ const GNS = (function () {
       for (var i = 0; i < out.length; i++) if (String(out[i].id) === k) { mine = out[i]; break; }
       if (!mine) return;
       rosterAdopt(mine, s, force);
+      gnsEditMerge(mine, s);
       mine.conquest = mine.conquest || {};
       var cq = (s.conquest && typeof s.conquest === 'object') ? s.conquest : {};
       Object.keys(cq).forEach(function (uid) {
@@ -13479,6 +13506,7 @@ const GNS = (function () {
         Object.keys(cq[uid] || {}).forEach(function (st) { if (cq[uid][st]) a[st] = true; });
       });
       mergeFirst(mine, s);
+      gnsCqOff(mine);
     });
     var base = {};
     Object.keys(cloudStu).forEach(function (k) { base[k] = cloudStu[k]; });
@@ -13500,7 +13528,12 @@ const GNS = (function () {
       var cur = null;
       try { cur = JSON.parse(localStorage.getItem(EXAM_KEY) || 'null'); } catch (e) {}
       var seen = {}, out = [];
-      function push(r) { if (!r || !r.id || seen[r.id]) return; seen[r.id] = 1; out.push(r); }
+      function push(r) {
+        if (!r || !r.id) return;
+        /* ✏️ 성적표에서 고친 기록(edAt)이 더 새것이면 그것으로 */
+        if (seen[r.id]) { var i = seen[r.id] - 1; if ((+r.edAt || 0) > (+out[i].edAt || 0)) out[i] = r; return; }
+        out.push(r); seen[r.id] = out.length;
+      }
       ((cur && Array.isArray(cur.records)) ? cur.records : []).forEach(push);
       doc.exams.records.forEach(push);
       out.sort(function (a, b) { return (+a.at || 0) - (+b.at || 0); });

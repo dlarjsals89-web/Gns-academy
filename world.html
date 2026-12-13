@@ -2569,6 +2569,20 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
             if (cq[uid][k] && !a[k]) { a[k] = true; changed++; }
           });
         });
+        /* ✏️ 성적표에서 고친 점수(edAt) · 취소된 통과 도장(cqOff) */
+        if (Array.isArray(cs.exams) && Array.isArray(mine.exams)) {
+          var exAt = {}; mine.exams.forEach(function (x, i) { if (x && x.id) exAt[x.id] = i; });
+          cs.exams.forEach(function (x) { if (x && x.id && exAt[x.id] != null && (+x.edAt || 0) > (+mine.exams[exAt[x.id]].edAt || 0)) { mine.exams[exAt[x.id]] = x; changed++; } });
+        }
+        if (cs.cqOff && typeof cs.cqOff === 'object') {
+          var off = mine.cqOff = (mine.cqOff && typeof mine.cqOff === 'object') ? mine.cqOff : {};
+          Object.keys(cs.cqOff).forEach(function (k) { if (Math.abs(+cs.cqOff[k] || 0) > Math.abs(+off[k] || 0)) { off[k] = cs.cqOff[k]; changed++; } });
+        }
+        if (mine.cqOff && mine.conquest) Object.keys(mine.cqOff).forEach(function (k) {
+          if (!(+mine.cqOff[k] > 0)) return;
+          var p = k.split('|'), c = mine.conquest[p[0]];
+          if (c && c[p[1]]) { delete c[p[1]]; if (!Object.keys(c).length) delete mine.conquest[p[0]]; changed++; }
+        });
         if (cs.statuses && typeof cs.statuses === 'object') {
           mine.statuses = (mine.statuses && typeof mine.statuses === 'object') ? mine.statuses : {};
           Object.keys(cs.statuses).forEach(function (uid) {
@@ -2635,10 +2649,12 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
       var ex = readJSON(EXAM_KEY);
       if (!ex || !Array.isArray(ex.records)) ex = { version: 1, records: [] };
       var seen = {};
-      ex.records.forEach(function (r) { if (r && r.id) seen[r.id] = 1; });
+      ex.records.forEach(function (r, i) { if (r && r.id) seen[r.id] = i + 1; });
       var added = 0;
       row.exams.records.forEach(function (r) {
-        if (!r || !r.id || seen[r.id]) return;
+        if (!r || !r.id) return;
+        /* ✏️ 성적표에서 고친 기록(edAt)이 더 새것이면 그것으로 */
+        if (seen[r.id]) { var i0 = seen[r.id] - 1; if ((+r.edAt || 0) > (+ex.records[i0].edAt || 0)) { ex.records[i0] = r; added++; } return; }
         if (UNIT_BY_ID[r.unit] || r.demo) { ex.records.push(r); seen[r.id] = 1; added++; }
       });
       if (added) {

@@ -395,7 +395,7 @@ Deno.serve(async (req: Request) => {
   }
 
   /* ---------- 원장님 PC 내려받기 (GNS_STAFF_CODE 필요) ---------- */
-  if (action === "archive-list" || action === "archive-get" || action === "archive-mark") {
+  if (action === "archive-list" || action === "archive-get" || action === "archive-mark" || action === "archive-edit") {
     const code = Deno.env.get("GNS_STAFF_CODE") ?? "";
     if (!code) return out({ error: "NO_STAFF_CODE · Supabase 비밀값 GNS_STAFF_CODE 를 먼저 정해 주세요" }, 503, cors);
     if (String(body.staff_code ?? "") !== code) return out({ error: "원장님 코드가 맞지 않습니다" }, 401, cors);
@@ -412,6 +412,29 @@ Deno.serve(async (req: Request) => {
       const rows = r.ok ? await r.json() : [];
       if (!Array.isArray(rows) || !rows.length) return out({ error: "없는 시험지" }, 404, cors);
       return out({ item: rows[0] }, 200, cors);
+    }
+    /* ✏️ archive-edit: 성적표 시험지 검토에서 원장님이 문항 채점(맞음·부분점수·틀림)과 점수를 고친다 */
+    if (action === "archive-edit") {
+      const id = Number(body.id);
+      if (!Number.isFinite(id)) return out({ error: "id 필요" }, 400, cors);
+      const g = await db(`gns_exam_archive?id=eq.${id}&select=answers,score`);
+      const rows = g.ok ? await g.json() : [];
+      if (!Array.isArray(rows) || !rows.length) return out({ error: "없는 시험지" }, 404, cors);
+      const answers = Array.isArray(rows[0].answers) ? rows[0].answers as Json[] : [];
+      const edits = (Array.isArray(body.edits) ? body.edits : []).slice(0, 80) as Json[];
+      for (const e of edits) {
+        const i = Number(e.i);
+        if (!Number.isInteger(i) || i < 0 || i >= answers.length) continue;
+        const a = answers[i];
+        if (a.ai_ok === undefined) { a.ai_ok = !!a.ok; a.ai_points = a.points ?? null; }
+        a.ok = !!e.ok;
+        if (e.points !== null && e.points !== undefined && Number.isFinite(Number(e.points))) a.points = Math.max(0, Math.min(1000, Number(e.points)));
+        a.ed = true;
+      }
+      const score = Number.isFinite(Number(body.score)) ? Math.max(0, Math.min(1000, Math.round(Number(body.score)))) : rows[0].score;
+      const r = await db(`gns_exam_archive?id=eq.${id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ answers, score }) });
+      if (!r.ok) return out({ error: "저장 실패 " + r.status }, 500, cors);
+      return out({ ok: true, score, answers }, 200, cors);
     }
     // archive-mark: PC로 옮겼다고 표시하고, 학생마다 최근 KEEP_REF 장을 뺀 나머지 사진은 비운다
     const ids = (Array.isArray(body.ids) ? body.ids : []).map(Number).filter(Number.isFinite).slice(0, 500);
