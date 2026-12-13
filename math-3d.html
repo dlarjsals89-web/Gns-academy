@@ -13540,17 +13540,29 @@ const GNS = (function () {
           cloudRefreshUI();
         });
       }
+      var cnt = function (d) { return (d && d.students && Array.isArray(d.students.students)) ? d.students.students.length : 0; };
       if (!dirty && cloudAt > meta.baseAt + 500) {
-        cloudApplyDoc(row, {});
-        cloudSetMeta({ baseAt: cloudAt, baseSig: cloudSig(cloudLocalDoc()), lastSyncAt: new Date().toISOString(), lastError: '' });
+        /* 🛡 받아올 때도 합친다 — 클라우드 명부가 잘못 줄어 있어도 이 기기 학생이 지워지지 않게 (2026-12-13 명부 사고) */
+        cloudApplyDoc(row, { mergeStudents: true });
+        var mergedP = cloudLocalDoc();
         mode = 'pull';
         cloudRefreshUI();
+        if (cnt(mergedP) > cnt({ students: row.students })) {
+          return cloudPush(mergedP).then(function (r) {
+            cloudSetMeta({ baseAt: Date.parse(r.updated_at) || Date.now(), baseSig: cloudSig(mergedP), lastSyncAt: new Date().toISOString(), lastError: '' });
+          });
+        }
+        cloudSetMeta({ baseAt: cloudAt, baseSig: cloudSig(mergedP), lastSyncAt: new Date().toISOString(), lastError: '' });
         return;
       }
       if (dirty) {
-        return cloudPush(local).then(function (r) {
-          cloudSetMeta({ baseAt: Date.parse(r.updated_at) || Date.now(), baseSig: sig, lastSyncAt: new Date().toISOString(), lastError: '' });
+        /* 🛡 올리기 전에 먼저 합친다 — 학생 수가 적은 기기가 클라우드 명부를 덮어써 다른 학생이 사라지던 문제 */
+        cloudApplyDoc(row, { mergeStudents: true });
+        var mergedD = cloudLocalDoc();
+        return cloudPush(mergedD).then(function (r) {
+          cloudSetMeta({ baseAt: Date.parse(r.updated_at) || Date.now(), baseSig: cloudSig(mergedD), lastSyncAt: new Date().toISOString(), lastError: '' });
           mode = 'push';
+          cloudRefreshUI();
         });
       }
       cloudSetMeta({ baseAt: Math.max(cloudAt, meta.baseAt), lastSyncAt: new Date().toISOString(), lastError: '' });
@@ -13771,6 +13783,6 @@ const GNS = (function () {
   window.GNS_FS = { on: function () { return !!fsNow(); }, supported: supported };
 })();
 </script>
-<script src="gns-nav.js?v=2"></script>
+<script src="gns-nav.js?v=3"></script>
 </body>
 </html>
