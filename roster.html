@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1F2A44">
+<title>학생 명부 · GNS</title>
+<style>
+  :root{--ink:#1F2A44;--sub:#5B6478;--line:#E3E6EE;--bg:#F5F6FA;--card:#fff;--acc:#2F6FEB;--warn:#C2410C;--ok:#15803D;--bad:#B42318}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;-webkit-text-size-adjust:100%}
+  main{max-width:860px;margin:0 auto;padding:12px 12px 90px}
+  h1{font-size:20px;margin:6px 0 2px}
+  .lead{color:var(--sub);font-size:13px;margin:0 0 10px}
+  .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
+  .bar input[type=search]{flex:1;min-width:140px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:15px;background:#fff}
+  button,.btn{font:inherit;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:10px;padding:9px 13px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+  button.dan{color:var(--bad);border-color:#F1C4BF}
+  button:disabled{opacity:.5;cursor:default}
+  .state{font-size:12px;padding:6px 10px;border-radius:999px;background:#EEF2FF;color:#3346A8;white-space:nowrap}
+  .state.ok{background:#E8F6EE;color:var(--ok)}
+  .state.err{background:#FDECEC;color:var(--bad)}
+  .state.busy{background:#FFF6E0;color:#8A5A00}
+  .warnbox{background:#FFF4E5;border:1px solid #F5C98B;color:#7A4100;border-radius:12px;padding:10px 12px;font-size:13px;margin:8px 0}
+  .grp{margin:14px 0 4px;font-size:13px;color:var(--sub);font-weight:700}
+  .list{display:flex;flex-direction:column;gap:6px}
+  .row{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer}
+  .row:active{background:#F0F4FF}
+  .row .nm{font-weight:700;font-size:16px;min-width:64px}
+  .row .meta{flex:1;min-width:0;color:var(--sub);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .tag{font-size:11px;padding:2px 7px;border-radius:999px;background:#F1F2F6;color:var(--sub);white-space:nowrap}
+  .row .tag.dup{background:#FFF1E6;color:var(--warn)}
+  .row .tag.chk{background:#FFF8D6;color:#7A5B00}
+  .empty{color:var(--sub);text-align:center;padding:30px 10px;background:#fff;border:1px dashed var(--line);border-radius:12px}
+  /* 편집 시트 */
+  .sheet-bg{position:fixed;inset:0;background:rgba(15,20,35,.45);z-index:80;display:none}
+  .sheet{position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:min(620px,100%);max-height:92vh;overflow:auto;background:#fff;border-radius:16px 16px 0 0;z-index:81;padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:none;box-shadow:0 -8px 30px rgba(0,0,0,.18)}
+  .open .sheet-bg,.open .sheet{display:block}
+  .sheet h2{margin:0 0 10px;font-size:18px;display:flex;align-items:center;gap:8px}
+  .sheet h2 .x{margin-left:auto;padding:4px 10px}
+  .f{display:block;margin:10px 0}
+  .f>span{display:block;font-size:13px;color:var(--sub);margin-bottom:4px}
+  .f input,.f select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:15px;background:#fff;color:var(--ink)}
+  .two{display:grid;grid-template-columns:1fr 1.6fr;gap:8px}
+  .chk{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--sub);margin:4px 0 0}
+  .sec{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+  .sec h3{font-size:14px;margin:0 0 6px}
+  .pinrow{display:flex;gap:8px;flex-wrap:wrap}
+  .pinrow input{flex:1;min-width:120px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:15px}
+  .acts{display:flex;gap:8px;margin-top:16px}
+  .acts .pri{flex:1}
+  .note{font-size:12px;color:var(--sub);margin:6px 0 0}
+  .info{font-size:12px;color:var(--sub);background:#F7F8FB;border-radius:10px;padding:8px 10px;margin-top:8px}
+  #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#1F2A44;color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;z-index:99;opacity:0;transition:opacity .2s;pointer-events:none;max-width:92vw;text-align:center}
+  #toast.on{opacity:1}
+  .lockcover{text-align:center;padding:40px 16px}
+</style>
+</head>
+<body>
+<main id="app">
+  <h1>📋 학생 명부</h1>
+  <p class="lead">학생 등록·수정·삭제는 <b>여기 한 곳</b>에서만 합니다. 저장하면 바로 서버에 올라가고, 시험장·진도표·3D·인쇄실은 이 명부를 그대로 받아 씁니다.</p>
+  <div class="bar">
+    <input type="search" id="q" placeholder="이름 찾기" autocomplete="off">
+    <button class="pri" id="addBtn">＋ 새 학생</button>
+    <span class="state" id="state">불러오는 중…</span>
+  </div>
+  <div id="warn"></div>
+  <div id="list"></div>
+</main>
+
+<div id="sheetWrap">
+  <div class="sheet-bg" id="sheetBg"></div>
+  <form class="sheet" id="sheet" autocomplete="off">
+    <h2><span id="shTitle">새 학생</span><button type="button" class="x" id="shClose">✕</button></h2>
+    <label class="f"><span>이름</span><input id="fName" maxlength="20" placeholder="예: 홍길동" required></label>
+    <div class="two">
+      <label class="f"><span>학년·과정</span><select id="fGrade"></select></label>
+      <label class="f"><span>지금 하는 단원</span><select id="fUnit"></select></label>
+    </div>
+    <label class="chk"><input type="checkbox" id="fAuto" checked> 같은 학년에서 이 단원 앞의 단원은 ‘완료’로 표시</label>
+    <label class="f"><span>메모 <i>(선택)</i></span><input id="fMemo" maxlength="40" placeholder="예: 화·목 7시 반"></label>
+
+    <div class="sec">
+      <h3>🔒 학생 비밀번호 <span class="note" id="pinState"></span></h3>
+      <div class="pinrow">
+        <input id="fPin" type="password" inputmode="numeric" maxlength="4" placeholder="새 4자리 (비우면 그대로)">
+        <button type="button" class="dan" id="pinClear">잠금 풀기</button>
+      </div>
+      <p class="note">학생이 자기 진도를 열 때 쓰는 번호예요. 번호는 암호로 바꿔 저장돼요.</p>
+    </div>
+
+    <div class="sec" id="avSec">
+      <h3>🎨 캐릭터</h3>
+      <div id="avHost"></div>
+    </div>
+
+    <div class="info" id="shInfo"></div>
+    <div class="acts">
+      <button type="button" class="dan" id="delBtn">삭제</button>
+      <button type="submit" class="pri" id="saveBtn">저장</button>
+    </div>
+  </form>
+</div>
+<div id="toast"></div>
+
+<script src="gns-curriculum.js?v=1"></script>
+<script src="gns-wallet.js?v=12"></script>
+<script>
+(function () {
+  'use strict';
+  /* =====================================================================
+     📋 학생 명부 — 학생 등록·수정·삭제의 유일한 장소 (2026-12-13)
+     · 저장할 때마다: 서버(gns_state · gns-main)의 최신 명부를 받아 → 이 수정만 적용 →
+       students 칸만 다시 올린다 (exams 칸은 건드리지 않음).
+     · 고친 학생에는 rAt(명부 수정 시각)을 찍는다. 시험장·3D·진도표는 동기화할 때
+       rAt 이 더 새로운 쪽의 이름·학년·단원·메모·비밀번호·캐릭터를 따른다.
+     · 지운 학생은 students.deleted 에 남겨 다른 기기에서 되살아나지 않게 한다.
+     · 이 기기 명부(gns-students-v1)에만 있는 학생은 지우지 않고 서버에 합쳐 올린다.
+     ===================================================================== */
+  var STU = 'gns-students-v1', DEL = 'gns-deleted-ids-v1', CFG = 'gns-cloud-v1', ROW = 'gns-main';
+  var ROSTER = ['name', 'grade', 'memo', 'pin', 'avatar', 'statuses', 'startUnit', 'rAt'];
+  var $ = function (s) { return document.querySelector(s); };
+  var LOCK = window.GNS_LOCK;
+
+  /* ---------- 교육과정 ---------- */
+  var TIERS = GNS.TIERS.map(function (t) { return { id: t.id, label: t.label }; });
+  var TL = {}; TIERS.forEach(function (t, i) { TL[t.id] = t.label; t.i = i; });
+  var TI = {}; TIERS.forEach(function (t, i) { TI[t.id] = i; });
+  var UNITS = GNS.UNITS.map(function (u) { return { id: u[0], name: u[1], tier: u[2] }; });
+  var UB = {}; UNITS.forEach(function (u) { UB[u.id] = u; });
+  function unitsOf(tier) { return UNITS.filter(function (u) { return u.tier === tier; }); }
+
+  /* ---------- 저장소 ---------- */
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  function parse(s) { try { return JSON.parse(s); } catch (e) { return null; } }
+  function isObj(o) { return o && typeof o === 'object' && !Array.isArray(o); }
+  function localDoc() {
+    var d = parse(lsGet(STU));
+    if (!isObj(d) || !Array.isArray(d.students)) d = { app: 'GNS 수학 교육과정 3D 보드게임 여정 맵 · 학생 진도 백업', version: 4, students: [], selected: null };
+    return d;
+  }
+  function localDel() { var m = parse(lsGet(DEL)); return isObj(m) ? m : {}; }
+  function cfg() {
+    var c = parse(lsGet(CFG)) || {};
+    var url = String(c.url || '').trim().replace(/\s+/g, '').replace(/\/+$/, '').replace(/\/rest\/v1(\/.*)?$/i, '');
+    if (url && !/^https?:\/\//i.test(url)) url = 'https://' + url;
+    return { url: url, key: String(c.key || '').trim() };
+  }
+  function online() { var c = cfg(); return !!(c.url && c.key); }
+  function hdr(key, extra) {
+    var h = { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' };
+    for (var k in (extra || {})) h[k] = extra[k];
+    return h;
+  }
+  function withTimeout(p, ms) {
+    return Promise.race([p, new Promise(function (_, rej) { setTimeout(function () { rej(new Error('서버 응답이 늦어요')); }, ms); })]);
+  }
+  function pull() {
+    var c = cfg();
+    return withTimeout(fetch(c.url + '/rest/v1/gns_state?id=eq.' + ROW + '&select=students,exams,updated_at', { headers: hdr(c.key), cache: 'no-store' }), 15000)
+      .then(function (r) { if (!r.ok) throw new Error('서버 읽기 실패 (' + r.status + ')'); return r.json(); })
+      .then(function (l) { return (Array.isArray(l) && l[0]) ? l[0] : null; });
+  }
+  function push(students) {
+    var c = cfg();
+    return withTimeout(fetch(c.url + '/rest/v1/gns_state?on_conflict=id', {
+      method: 'POST', headers: hdr(c.key, { Prefer: 'resolution=merge-duplicates,return=minimal' }),
+      body: JSON.stringify({ id: ROW, students: students, updated_at: new Date().toISOString() })
+    }), 20000).then(function (r) { if (!r.ok) return r.text().then(function (t) { throw new Error('서버 저장 실패 (' + r.status + ') ' + t.slice(0, 80)); }); });
+  }
+
+  /* ---------- 합치기 ---------- */
+  function adopt(mine, other) {          /* other 의 명부 칸이 더 새것이면 그대로 따른다 */
+    if ((+other.rAt || 0) <= (+mine.rAt || 0)) return false;
+    ROSTER.forEach(function (k) { if (k in other) mine[k] = other[k]; else if (k !== 'statuses') delete mine[k]; });
+    return true;
+  }
+  function unionConquest(a, b) {
+    var cq = isObj(b.conquest) ? b.conquest : {};
+    a.conquest = isObj(a.conquest) ? a.conquest : {};
+    Object.keys(cq).forEach(function (u) {
+      var x = a.conquest[u] || (a.conquest[u] = {});
+      Object.keys(cq[u] || {}).forEach(function (s) { if (cq[u][s]) x[s] = true; });
+    });
+  }
+  /* base(서버) 명부에 extra(이 기기) 학생을 합친다 — 지운 학생은 뺀다 */
+  function mergeInto(base, extra, gone) {
+    var by = {};
+    base.students = (Array.isArray(base.students) ? base.students : []).filter(function (s) { return s && s.id && !gone[String(s.id)]; });
+    base.students.forEach(function (s) { by[String(s.id)] = s; });
+    var added = 0;
+    (extra || []).forEach(function (s) {
+      if (!s || !s.id || !s.name || gone[String(s.id)]) return;
+      var m = by[String(s.id)];
+      if (!m) { base.students.push(JSON.parse(JSON.stringify(s))); by[String(s.id)] = s; added++; return; }
+      adopt(m, s); unionConquest(m, s);
+    });
+    return added;
+  }
+  function goneOf(cloudStu) {
+    var g = localDel();
+    if (cloudStu && isObj(cloudStu.deleted)) Object.keys(cloudStu.deleted).forEach(function (id) { if (!g[id]) g[id] = +cloudStu.deleted[id] || Date.now(); });
+    return g;
+  }
+  /* 서버 명부를 이 기기 명부에 반영 — 진도는 합치고, 명부 칸은 새것을 따른다 */
+  function writeLocal(cloudStu, gone) {
+    var d = localDoc();
+    var by = {};
+    d.students = d.students.filter(function (s) { return s && s.id && !gone[String(s.id)]; });
+    d.students.forEach(function (s) { by[String(s.id)] = s; });
+    (cloudStu.students || []).forEach(function (s) {
+      var m = by[String(s.id)];
+      if (!m) { d.students.push(JSON.parse(JSON.stringify(s))); return; }
+      adopt(m, s); unionConquest(m, s);
+    });
+    d.deleted = gone;
+    if (d.selected && gone[String(d.selected)]) d.selected = d.students[0] ? d.students[0].id : null;
+    lsSet(DEL, JSON.stringify(gone));
+    lsSet(STU, JSON.stringify(d));
+    ['gns-active-student-v1', 'gns-exam-last-student-v1'].forEach(function (k) {
+      var v = String(lsGet(k) || '').replace(/^"|"$/g, '');
+      if (v && gone[v]) { try { localStorage.removeItem(k); } catch (e) { } }
+    });
+  }
+
+  /* ---------- 상태 ---------- */
+  var VIEW = { students: [], exams: [], at: null };
+  function setState(cls, txt) { var s = $('#state'); s.className = 'state ' + cls; s.textContent = txt; }
+  var tt = null;
+  function toast(m) { var t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(function () { t.classList.remove('on'); }, 2600); }
+
+  function load() {
+    if (!online()) {
+      VIEW.students = localDoc().students.filter(function (s) { return s && s.id && s.name && !s.demo; });
+      setState('err', '서버 연결 없음');
+      $('#warn').innerHTML = '<div class="warnbox">이 기기에는 서버 연결 설정이 없어요. 여기서 고친 내용은 <b>이 기기에만</b> 저장돼요. 시험장 ⚙ 설정의 ☁️ 클라우드에서 연결한 기기에서 열어 주세요.</div>';
+      render();
+      return Promise.resolve();
+    }
+    setState('busy', '서버에서 받는 중…');
+    return pull().then(function (row) {
+      var cs = (row && isObj(row.students)) ? row.students : { students: [] };
+      var gone = goneOf(cs);
+      var added = mergeInto(cs, localDoc().students.filter(function (s) { return !s.demo; }), gone);
+      cs.deleted = gone;
+      var p = added ? push(cs).then(function () { toast('이 기기에만 있던 학생 ' + added + '명을 서버 명부에 합쳤어요'); }) : Promise.resolve();
+      return p.then(function () {
+        writeLocal(cs, gone);
+        VIEW.students = cs.students.filter(function (s) { return !s.demo; });
+        VIEW.exams = (row && row.exams && Array.isArray(row.exams.records)) ? row.exams.records : [];
+        VIEW.at = new Date();
+        setState('ok', '서버와 맞춤 · ' + VIEW.at.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }));
+        $('#warn').innerHTML = '';
+        render();
+      });
+    }).catch(function (e) {
+      VIEW.students = localDoc().students.filter(function (s) { return s && s.id && s.name && !s.demo; });
+      setState('err', '서버 오류');
+      $('#warn').innerHTML = '<div class="warnbox">서버에 닿지 않아요 (' + esc(e.message) + '). 지금은 이 기기 명부를 보여 줘요 — 인터넷을 확인하고 새로고침해 주세요. 이 상태에서는 저장하지 않아요.</div>';
+      render();
+    });
+  }
+
+  /* 한 번의 수정: 서버 최신본 받기 → fn 적용 → 올리기 → 이 기기 반영 */
+  var busy = false;
+  function mutate(fn) {
+    if (busy) return Promise.reject(new Error('저장 중이에요'));
+    if (!online()) {
+      var d = localDoc(), g = localDel();
+      fn(d, g);
+      d.deleted = g; lsSet(DEL, JSON.stringify(g)); lsSet(STU, JSON.stringify(d));
+      VIEW.students = d.students.filter(function (s) { return s && s.id && !s.demo; });
+      render();
+      return Promise.resolve();
+    }
+    busy = true; setState('busy', '저장 중…');
+    return pull().then(function (row) {
+      var cs = (row && isObj(row.students)) ? row.students : { app: 'GNS 수학 교육과정 3D 보드게임 여정 맵 · 학생 진도 백업', version: 4, students: [] };
+      var gone = goneOf(cs);
+      mergeInto(cs, localDoc().students.filter(function (s) { return !s.demo; }), gone);
+      fn(cs, gone);
+      cs.students = cs.students.filter(function (s) { return !gone[String(s.id)]; });
+      cs.deleted = gone;
+      cs.exportedAt = new Date().toISOString();
+      return push(cs).then(function () {
+        writeLocal(cs, gone);
+        VIEW.students = cs.students.filter(function (s) { return !s.demo; });
+        if (row && row.exams && Array.isArray(row.exams.records)) VIEW.exams = row.exams.records;
+        setState('ok', '저장됨 · ' + new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }));
+        render();
+      });
+    }).then(function () { busy = false; }, function (e) { busy = false; setState('err', '저장 실패'); throw e; });
+  }
+
+  /* ---------- 목록 ---------- */
+  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function curUnit(s) {
+    var st = isObj(s.statuses) ? s.statuses : {};
+    var a = Object.keys(st).filter(function (k) { return st[k] === 'active' && UB[k]; });
+    if (!a.length && s.startUnit && UB[s.startUnit]) a = [s.startUnit];
+    a.sort(function (x, y) { return (TI[UB[y].tier] || 0) - (TI[UB[x].tier] || 0); });
+    return a[0] ? UB[a[0]] : null;
+  }
+  function examN(id) { var n = 0; VIEW.exams.forEach(function (r) { if (r && String(r.studentId) === String(id)) n++; }); return n; }
+  function render() {
+    var q = String($('#q').value || '').trim();
+    var all = VIEW.students.filter(function (s) { return s && s.id && s.name; });
+    var cnt = {}; all.forEach(function (s) { cnt[s.name] = (cnt[s.name] || 0) + 1; });
+    var l = all.filter(function (s) { return !q || s.name.indexOf(q) >= 0; });
+    l.sort(function (a, b) { return ((TI[a.grade] || 0) - (TI[b.grade] || 0)) || a.name.localeCompare(b.name, 'ko'); });
+    if (!all.length) { $('#list').innerHTML = '<div class="empty">아직 등록된 학생이 없어요 — ＋ 새 학생으로 등록해 주세요.</div>'; return; }
+    var html = '<div class="grp">전체 ' + all.length + '명' + (q ? ' · 찾은 학생 ' + l.length + '명' : '') + '</div>', g = null;
+    l.forEach(function (s) {
+      if (s.grade !== g) { g = s.grade; html += '<div class="grp">' + esc(TL[g] || g || '학년 미정') + '</div><div class="list">'; }
+      var u = curUnit(s);
+      html += '<div class="row" data-id="' + esc(s.id) + '"><span class="nm">' + esc(s.name) + '</span>' +
+        '<span class="meta">' + (u ? esc(u.name) : '단원 미정') + (s.memo ? ' · ' + esc(s.memo) : '') + '</span>' +
+        (s.pin && s.pin.hash ? '<span class="tag">🔒</span>' : '') +
+        (cnt[s.name] > 1 ? '<span class="tag dup">같은 이름 ' + cnt[s.name] + '명</span>' : '') +
+        (/명부 복구/.test(s.memo || '') ? '<span class="tag chk">확인 필요</span>' : '') +
+        '</div>';
+      var next = l[l.indexOf(s) + 1];
+      if (!next || next.grade !== g) html += '</div>';
+    });
+    $('#list').innerHTML = html;
+  }
+  $('#list').addEventListener('click', function (e) {
+    var r = e.target.closest('.row'); if (!r) return;
+    openSheet(r.getAttribute('data-id'));
+  });
+  $('#q').addEventListener('input', render);
+
+  /* ---------- 편집 시트 ---------- */
+  var EDIT = null, AV = null, picker = null, pinClear = false;
+  TIERS.forEach(function (t) { var o = document.createElement('option'); o.value = t.id; o.textContent = t.label; $('#fGrade').appendChild(o); });
+  function fillUnits(keep) {
+    var g = $('#fGrade').value;
+    $('#fUnit').innerHTML = '<option value="">— 학년 첫 단원부터 —</option>' +
+      unitsOf(g).map(function (u, i) { return '<option value="' + u.id + '">' + (i + 1) + '. ' + esc(u.name) + '</option>'; }).join('');
+    if (keep && UB[keep] && UB[keep].tier === g) $('#fUnit').value = keep;
+  }
+  $('#fGrade').addEventListener('change', function () { fillUnits(''); });
+  function find(id) { for (var i = 0; i < VIEW.students.length; i++) if (String(VIEW.students[i].id) === String(id)) return VIEW.students[i]; return null; }
+  function openSheet(id) {
+    var s = id ? find(id) : null;
+    EDIT = s ? s.id : null; pinClear = false;
+    $('#shTitle').textContent = s ? s.name + ' 수정' : '새 학생 등록';
+    $('#fName').value = s ? s.name : '';
+    $('#fGrade').value = s && TL[s.grade] ? s.grade : 'm1';
+    var u = s ? curUnit(s) : null;
+    fillUnits(u ? u.id : '');
+    $('#fAuto').checked = !s;
+    $('#fMemo').value = s ? (s.memo || '') : '';
+    $('#fPin').value = '';
+    $('#pinState').textContent = s && s.pin && s.pin.hash ? '· 지금 잠겨 있음' : '· 없음';
+    $('#pinClear').hidden = !(s && s.pin && s.pin.hash);
+    $('#delBtn').hidden = !s;
+    AV = s && s.avatar ? JSON.parse(JSON.stringify(s.avatar)) : null;
+    var host = $('#avHost');
+    if (window.GNS_AVATAR && GNS_AVATAR.picker) {
+      if (!picker) picker = GNS_AVATAR.picker(host, AV, function (av) { AV = av; });
+      else picker.set(AV || (GNS_AVATAR.norm ? GNS_AVATAR.norm(null) : null));
+    } else $('#avSec').hidden = true;
+    $('#shInfo').innerHTML = s
+      ? '시험 기록 ' + examN(s.id) + '건 · 등록 ' + (s.createdAt ? new Date(+s.createdAt).toLocaleDateString('ko-KR') : '모름') + ' · 번호 ' + esc(String(s.id).slice(-4))
+      : '저장하면 바로 모든 화면 학생 목록에 나와요.';
+    document.body.classList.add('open');
+    if (!s) setTimeout(function () { try { $('#fName').focus(); } catch (e) { } }, 60);
+  }
+  function closeSheet() { document.body.classList.remove('open'); EDIT = null; }
+  $('#shClose').addEventListener('click', closeSheet);
+  $('#sheetBg').addEventListener('click', closeSheet);
+  $('#addBtn').addEventListener('click', function () { openSheet(null); });
+  $('#pinClear').addEventListener('click', function () {
+    pinClear = !pinClear;
+    $('#pinClear').textContent = pinClear ? '잠금 풀기 취소' : '잠금 풀기';
+    $('#pinState').textContent = pinClear ? '· 저장하면 잠금이 풀려요' : '· 지금 잠겨 있음';
+  });
+
+  /* 비밀번호 — math-3d · gns-wallet 과 같은 방식 (gns-pin:salt:번호 → SHA-256) */
+  function randSalt() {
+    var b = new Uint8Array(8), s = '';
+    try { crypto.getRandomValues(b); } catch (e) { for (var i = 0; i < 8; i++) b[i] = Math.floor(Math.random() * 256); }
+    for (var j = 0; j < b.length; j++) s += ('0' + b[j].toString(16)).slice(-2);
+    return s;
+  }
+  function pinRecord(pin) {
+    var salt = randSalt(), text = 'gns-pin:' + salt + ':' + pin;
+    if (!(window.crypto && crypto.subtle && window.TextEncoder)) return Promise.reject(new Error('이 브라우저는 비밀번호 암호화를 못 해요'));
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)).then(function (buf) {
+      var b = new Uint8Array(buf), out = '';
+      for (var i = 0; i < b.length; i++) out += ('0' + b[i].toString(16)).slice(-2);
+      return { salt: salt, hash: out, alg: 'sha256', at: Date.now() };
+    });
+  }
+  /* 지금 하는 단원 → statuses (다른 ‘진행중’은 내리고, 원하면 같은 학년 앞 단원은 완료) */
+  function setCourse(st, grade, unitId, auto) {
+    st.grade = grade;
+    var list = unitsOf(grade);
+    var u = UB[unitId] || list[0];
+    if (!u) return;
+    var map = isObj(st.statuses) ? JSON.parse(JSON.stringify(st.statuses)) : {};
+    Object.keys(map).forEach(function (k) { if (map[k] === 'active') delete map[k]; });
+    if (auto) list.slice(0, list.indexOf(u)).forEach(function (x) { map[x.id] = 'done'; });
+    map[u.id] = 'active';
+    st.statuses = map;
+    st.startUnit = u.id;
+  }
+
+  $('#sheet').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var name = String($('#fName').value || '').trim().slice(0, 20);
+    if (!name) { toast('이름을 넣어 주세요'); return; }
+    var pin = String($('#fPin').value || '').replace(/\D/g, '');
+    if (pin && pin.length !== 4) { toast('비밀번호는 숫자 4자리예요'); return; }
+    var grade = $('#fGrade').value, unit = $('#fUnit').value, auto = $('#fAuto').checked, memo = String($('#fMemo').value || '').trim().slice(0, 40);
+    var id = EDIT, before = id ? find(id) : null;
+    var courseChanged = !before || before.grade !== grade || (unit || '') !== ((curUnit(before) || {}).id || '');
+    $('#saveBtn').disabled = true;
+    (pin ? pinRecord(pin) : Promise.resolve(null)).then(function (rec) {
+      return mutate(function (doc) {
+        var st = null;
+        if (id) doc.students.forEach(function (s) { if (String(s.id) === String(id)) st = s; });
+        if (!st) {
+          st = { id: 'stu-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6), name: name, grade: grade, memo: '',
+            createdAt: Date.now(), statuses: {}, conquest: {}, exams: [], pin: null, demo: false };
+          doc.students.push(st); id = st.id;
+        }
+        st.name = name; st.memo = memo;
+        if (courseChanged || !before) setCourse(st, grade, unit, auto);
+        if (rec) st.pin = rec; else if (pinClear) st.pin = null;
+        if (AV) st.avatar = AV;
+        st.rAt = Date.now();
+      });
+    }).then(function () {
+      toast(name + ' 저장했어요');
+      closeSheet();
+    }).catch(function (err) { toast('저장 못 했어요 · ' + String(err.message || err).slice(0, 60)); })
+      .then(function () { $('#saveBtn').disabled = false; });
+  });
+
+  $('#delBtn').addEventListener('click', function () {
+    var s = EDIT ? find(EDIT) : null; if (!s) return;
+    var n = examN(s.id);
+    if (!confirm('“' + s.name + '” 학생을 명부에서 지울까요?\n시험 기록 ' + n + '건과 진도도 모든 화면에서 사라지고 되돌릴 수 없어요.')) return;
+    var id = s.id, nm = s.name;
+    mutate(function (doc, gone) { gone[String(id)] = Date.now(); }).then(function () {
+      toast(nm + ' 학생을 지웠어요'); closeSheet();
+    }).catch(function (err) { toast('지우지 못했어요 · ' + String(err.message || err).slice(0, 60)); });
+  });
+
+  /* ---------- 시작: 원장 PIN ---------- */
+  function start() { load(); }
+  if (LOCK && LOCK.require) {
+    if (!LOCK.isAdmin()) {
+      $('#list').innerHTML = '<div class="empty lockcover">원장님 화면이에요 · <button class="pri" id="unlock">🔑 원장 PIN 넣기</button></div>';
+      $('#addBtn').disabled = true; setState('', '잠김');
+      var go = function () { LOCK.require({ title: '학생 명부 · 원장 확인' }, function () { $('#addBtn').disabled = false; start(); }); };
+      $('#unlock').addEventListener('click', go);
+      go();
+    } else start();
+  } else start();
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && !busy && !document.body.classList.contains('open') && (!LOCK || LOCK.isAdmin())) load(); });
+})();
+</script>
+<script src="gns-nav.js?v=4"></script>
+</body>
+</html>

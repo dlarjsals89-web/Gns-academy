@@ -23,6 +23,7 @@
     ['world.html', '🗺️', '진도표'],
     ['math-3d.html', '🏙️', '3D'],
     ['print-room.html', '🖨️', '인쇄실'],
+    ['roster.html', '📋', '학생 명부'],
     ['coin-shop.html', '🎁', '코인 상점'],
     ['shop-proto.html', '🛒', '108 상점'],
     ['pet-proto.html', '🐾', '펫'],
