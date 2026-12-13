@@ -119,6 +119,34 @@ input[type=password]{font:inherit;font-size:18px;padding:12px 14px;border:2px so
 #sheet .ap .work{font-size:7.4pt;color:#9bb;margin-top:1.4mm}
 #sheet .fig{margin:1.6mm 0;text-align:center}
 #sheet .fig svg{max-height:38mm}
+
+/* ③ 응용·심화 새 형식(2026-12 · 선택형 12 + 서답 1 + 서술 3 · 100점) — 두 단 배치 */
+#sheet .page.v2 .body{display:flex;flex-direction:column}
+#sheet .v2cols{flex:1;min-height:0;display:flex;font-size:calc(10pt * var(--v2s, 1))}
+#sheet .v2cols .col{flex:1;min-width:0;display:flex;flex-direction:column;padding:0 3.6mm;overflow:hidden}
+#sheet .v2cols .col:first-child{border-right:.3mm solid #9fc9c9;padding-left:0}
+#sheet .v2cols .col:last-child{padding-right:0}
+#sheet .v2cols .it{flex:1 0 auto;position:relative;padding:1.4mm 0 .9mm;border-bottom:.2mm dotted #9bb}
+#sheet .v2cols .it:last-child{border-bottom:0}
+#sheet .v2cols .it.es{flex:0 0 auto}
+#sheet .v2cols .q{font-size:1em;line-height:1.55;word-break:keep-all}
+#sheet .v2cols .q .no{color:#1a9ea0;font-size:1.12em;margin-right:1.3mm}
+#sheet .v2cols .q em{font-style:normal;font-size:.84em;color:#4c6b6b}
+#sheet .v2cols .ch{display:flex;flex-wrap:wrap;gap:.7mm 5mm;margin:1.4mm 0 0;font-size:1em;padding-right:17mm;min-height:9.5mm}
+#sheet .v2cols .ch.long{flex-direction:column;padding-right:0;line-height:1.48;gap:.2mm}
+#sheet .v2cols .ab{display:flex;justify-content:flex-end;align-items:center;gap:1mm;margin-top:-9.5mm}
+#sheet .v2cols .ab.long{margin-top:.6mm}
+#sheet .v2cols .ab small{font-size:7pt;color:#1a9ea0;font-weight:700}
+#sheet .v2cols .box{min-width:14mm;width:14mm;height:9.5mm;margin:0}
+#sheet .v2cols .box.w{min-width:38mm;width:38mm}
+#sheet .v2cols .lines{border:.4mm solid #127e7f;border-radius:1.4mm;margin-top:1.3mm;background:repeating-linear-gradient(#fff 0 8.4mm,#d9eaea 8.4mm 8.6mm)}
+#sheet .v2cols .bogi{border:.3mm solid #111;margin:2.4mm 0 .6mm;padding:1.8mm 2.4mm 1.2mm;font-size:.93em;line-height:1.5;position:relative}
+#sheet .v2cols .bogi b{position:absolute;top:-2.6mm;left:50%;transform:translateX(-50%);background:#fff;padding:0 2mm;font-size:.92em}
+#sheet .v2cols .tb{border-collapse:collapse;margin:1.5mm auto .6mm;font-size:.9em}
+#sheet .v2cols .tb td,#sheet .v2cols .tb th{border:.25mm solid #111;padding:.7mm 2mm;text-align:center;font-weight:400}
+#sheet .v2cols .tb th{background:#eef6f6}
+#sheet .v2cols .fig{text-align:center;margin:.6mm 0 0}
+#sheet .v2cols .fig svg{max-width:100%;height:auto}
 </style>
 </head>
 <body>
@@ -304,6 +332,7 @@ input[type=password]{font:inherit;font-size:18px;padding:12px 14px;border:2px so
       const imgs = [...$("sheet").querySelectorAll("img")].map(im => im.complete ? Promise.resolve() : new Promise(r => { im.onload = im.onerror = r; }));
       await Promise.all(imgs);
       try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (er) { }
+      try { fitV2($("sheet")); } catch (er) { }
       document.title = c;
       setTimeout(() => { window.print(); document.title = "GNS 시험지 인쇄 · 원장님 태블릿"; }, 60);
     } catch (er) {
@@ -318,7 +347,8 @@ input[type=password]{font:inherit;font-size:18px;padding:12px 14px;border:2px so
   const RULE = {
     concept: "답은 <b>번호가 적힌 칸 안에만</b>, 숫자와 기호를 <b>또박또박 크게</b> 쓰세요. 칸 밖에 쓴 답은 채점하지 않아요.",
     calc: "연산은 <b>시간 안에 정확하게</b>. 답은 오른쪽 칸 안에만 쓰고, 분수는 기약분수로, 음수는 부호를 크게 쓰세요.",
-    app: "객관식은 고른 번호(1~5)를 <b>답 칸에 숫자로</b> 쓰세요. 서답형은 답 칸에 답만, 풀이는 왼쪽 빈 곳에 쓰세요."
+    app: "객관식은 고른 번호(1~5)를 <b>답 칸에 숫자로</b> 쓰세요. 서답형은 답 칸에 답만, 풀이는 왼쪽 빈 곳에 쓰세요.",
+    app2: "선택형은 고른 번호를 <b>답 칸에 숫자로</b> 쓰세요. 서술형은 <b>풀이 과정</b>을 쓰지 않으면 점수가 없습니다. 계산은 빈 곳에 하세요."
   };
   function rich(s) {
     s = esc(s);
@@ -390,7 +420,68 @@ input[type=password]{font:inherit;font-size:18px;padding:12px 14px;border:2px so
       return page(ex, side, rg, '<div class="sec">학교 시험·모의고사 변형 ' + rg + '</div><div class="apw">' + blocks + "</div>", side === 1 ? RULE.app : null);
     }).join("");
   }
-  function renderExam(ex) { return ({ concept: renderConcept, calc: renderCalc, app: renderApp }[ex.stage] || renderApp)(ex); }
+
+  /* ③ 응용·심화 새 형식 — 문항에 서술형(type essay)이 있으면 이 배치로 그린다.
+       1쪽 1~9번(왼쪽 5 · 오른쪽 4), 2쪽 10~16번(왼쪽 선택형·서답형 · 오른쪽 서술형).
+       넘치면 글자를 조금씩 줄여 한 쪽 안에 맞춘다(fitV2). */
+  function isV2(ex) { return ex && ex.stage === "app" && (ex.pages || []).some(p => (p.parts || []).some(pt => (pt.items || []).some(it => it.type === "essay"))); }
+  function v2Extras(it) {
+    let h = "";
+    if (it.table) {
+      const t = it.table;
+      h += '<table class="tb">' + ((t.head && t.head.length) ? "<tr>" + t.head.map(c => "<th>" + rich(c) + "</th>").join("") + "</tr>" : "") +
+        (t.rows || []).map(r => "<tr>" + r.map(c => "<td>" + rich(c) + "</td>").join("") + "</tr>").join("") + "</table>";
+    }
+    if (it.box) { const b = it.box; h += '<div class="bogi">' + (b.title ? "<b>" + esc(b.title) + "</b>" : "") + (b.lines || []).map(rich).join("<br>") + "</div>"; }
+    if (it.figure) h += '<div class="fig">' + it.figure + "</div>";
+    return h;
+  }
+  function v2Item(it, sub) {
+    const p = " <em>[" + pts(it.points) + "점]</em>";
+    if (it.type === "mc") {
+      const cs = it.choices || [];
+      const long = cs.some(c => String(c).replace(/\[\[|\]\]|√\{|\}/g, "").length > 11);
+      return '<div class="it"><div class="q"><b class="no">' + it.no + ".</b>" + rich(it.prompt) + p + "</div>" + v2Extras(it) +
+        '<div class="ch' + (long ? " long" : "") + '">' + cs.map((c, k) => "<span>" + CIRC[k] + " " + rich(c) + "</span>").join("") + "</div>" +
+        '<div class="ab' + (long ? " long" : "") + '"><small>답</small><span class="box" data-n="' + it.no + '"></span></div></div>';
+    }
+    if (it.type === "short") {
+      return '<div class="it es"><div class="q"><b class="no">서답형 ' + sub + ".</b>" + rich(it.prompt) + p + "</div>" + v2Extras(it) +
+        '<div class="ab long"><small>답' + (it.unit ? " (" + esc(it.unit) + ")" : "") + '</small><span class="box w" data-n="' + it.no + '"></span></div></div>';
+    }
+    return '<div class="it es"><div class="q"><b class="no">서술형 ' + sub + ".</b>" + rich(it.prompt) + p + "</div>" + v2Extras(it) +
+      '<div class="lines" data-h="' + (it.h || 44) + '" style="height:' + (it.h || 44) + 'mm"></div></div>';
+  }
+  function renderApp2(ex) {
+    let n = 0;
+    return ex.pages.map((pg, i) => {
+      const its = [];
+      (pg.parts || []).forEach(pt => (pt.items || []).forEach(it => its.push(it)));
+      const html = its.map(it => { if (it.type !== "mc") n++; return v2Item(it, n); });
+      const left = Math.min(5, html.length);
+      const side = i + 1, rg = its.length ? its[0].no + "–" + its[its.length - 1].no + "번" : "";
+      const body = '<div class="v2cols"><div class="col">' + html.slice(0, left).join("") + '</div><div class="col">' + html.slice(left).join("") + "</div></div>";
+      return page(ex, side, rg, body, side === 1 ? RULE.app2 : null).replace('<section class="page">', '<section class="page v2">');
+    }).join("");
+  }
+  /* 한 쪽 안에 다 들어가게 — 넘치는 쪽만 글자·서술 칸을 4%씩 줄인다(최대 7번 · 72%까지) */
+  function fitV2(root) {
+    const pages = [...root.querySelectorAll(".page.v2")];
+    if (!pages.length) return;
+    const st = root.style.cssText;
+    root.style.cssText = "display:block;position:absolute;left:-10000px;top:0;visibility:hidden";
+    pages.forEach(pg => {
+      let s = 1;
+      const over = () => [...pg.querySelectorAll(".v2cols .col")].some(c => c.scrollHeight > c.clientHeight + 1);
+      for (let k = 0; k < 7 && over(); k++) {
+        s = Math.round((s - 0.04) * 100) / 100;
+        pg.style.setProperty("--v2s", s);
+        pg.querySelectorAll(".lines[data-h]").forEach(l => { l.style.height = (Number(l.dataset.h) * s) + "mm"; });
+      }
+    });
+    root.style.cssText = st;
+  }
+  function renderExam(ex) { if (isV2(ex)) return renderApp2(ex); return ({ concept: renderConcept, calc: renderCalc, app: renderApp }[ex.stage] || renderApp)(ex); }
   window.__GNS_PRINT__ = { renderExam: renderExam, rich: rich };
 
   if (staff) { $("code").value = ""; openList(); }

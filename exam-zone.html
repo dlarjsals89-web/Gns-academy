@@ -7124,7 +7124,7 @@ create policy gns_state_rw on public.gns_state
   function planItems(plan) {
     const out = [];
     if (!plan) return out;
-    plan.pages.forEach(x => (x.page.parts || []).forEach(p => p.items.forEach(it => out.push({ page: x.slot, part: p.id || "", no: Number(it.no), pts: Number(it.points) || 0, kind: p.kind || "" }))));
+    plan.pages.forEach(x => (x.page.parts || []).forEach(p => p.items.forEach(it => out.push({ page: x.slot, part: p.id || "", no: Number(it.no), pts: Number(it.points) || 0, kind: it.type === "essay" ? "essay" : (p.kind || "") }))));   /* ③ 새 형식은 한 구역 안에 서술형(type essay)이 섞여 있다 — 문항 종류로도 서술형을 알아본다 */
     return out;
   }
   function planCount(plan) { return planItems(plan).length; }
@@ -8919,7 +8919,7 @@ create policy gns_state_rw on public.gns_state
       res.items.push({
         no: no, page: x.slot, part: part, label: (multi ? x.slot + "-" : "") + part + no,
         prompt: String(q.prompt || ("문항 " + no)).slice(0, 120), student_answer: "", correct_answer: "",
-        ok: false, points: 0, max: Number(q.points) || 0, essay: p.kind === "essay", steps: "",
+        ok: false, points: 0, max: Number(q.points) || 0, essay: p.kind === "essay" || q.type === "essay", steps: "",
         reason: "AI가 읽지 못함 — 사진을 보고 O/X를 눌러 주세요", img: x.slot === 2 ? 2 : 1, box: null,
         review: true, missing: true
       });
