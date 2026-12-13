@@ -902,9 +902,10 @@ function liveGrade(){
  return{status:"대기",chip:n?`쉬는 중 · 오늘 ${n}장`:"쉬는 중",note:n?`오늘 ${n}장 채점했어요 — 다음 시험지 사진을 기다려요`:"시험지 사진이 올라오면 바로 채점해요"};
 }
 function livePrint(){
- if(!LIVE.pq&&!LIVE.pa.length)return null;
  const done={};let alive=false,errs=[];
  LIVE.pa.forEach(a=>{if(a.at&&ago(a.at)<45000)alive=true;Object.entries(a.done||{}).forEach(([id,d])=>{done[id]=d})});
+ if(!alive&&LIVE.paOld)return{status:"문제 있음",chip:"인쇄 창 새로고침 필요",note:"원장님 PC의 ‘자동 인쇄 대기’ 창이 예전 판이에요 — 그 창에서 F5(새로고침)를 눌러 주세요. 그 전까지는 태블릿이 직접 인쇄해서 앞뒤가 한 장으로 안 나올 수 있어요"};
+ if(!LIVE.pq&&!LIVE.pa.length)return null;
  const jobs=(LIVE.pq&&Array.isArray(LIVE.pq.jobs)?LIVE.pq.jobs:[]).filter(j=>j&&j.id);
  const pend=jobs.filter(j=>!done[j.id]&&ago(j.at)<10*60e3);
  const today=kday(Date.now()),printed=Object.values(done).filter(d=>!d.err&&d.at&&kday(d.at)===today).length;
@@ -952,7 +953,7 @@ async function loadLive(){
   if(c.url&&c.key){
    const [gl,pr]=await Promise.all([rowsLike("gns-remote-cam-gl-*").catch(()=>null),rowsLike("gns-remote-cam-print*").catch(()=>null)]);
    if(Array.isArray(gl))LIVE.gl=gl.map(x=>x.students||{}).filter(g=>g&&g.dev);
-   if(Array.isArray(pr)){const q=pr.find(x=>x.id==="gns-remote-cam-printq2");LIVE.pq=q?q.students||{}:{jobs:[]};LIVE.pa=pr.filter(x=>/printack2/.test(x.id)).map(x=>x.students||{})}
+   if(Array.isArray(pr)){const q=pr.find(x=>x.id==="gns-remote-cam-printq2");LIVE.pq=q?q.students||{}:{jobs:[]};LIVE.pa=pr.filter(x=>/printack2/.test(x.id)).map(x=>x.students||{});LIVE.paOld=pr.filter(x=>/printack(-|$)/.test(x.id)&&!/printack2/.test(x.id)).some(x=>x.students&&Date.now()-(x.students.at||0)<60000)}
    try{LIVE.rq=await api("/functions/v1/gns-grade",{method:"POST",body:JSON.stringify({action:"rescue-count"})})}catch(e){}
    if(Date.now()-LIVE.exAt>60e3){
     LIVE.exAt=Date.now();
