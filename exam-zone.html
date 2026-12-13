@@ -867,6 +867,12 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
 /* 사진 */
 .photo-frame.short{min-height:180px}
 .photo-wrap img{max-height:430px;object-fit:contain;background:#fff}
+/* 📷 촬영 버튼은 쓰지 않는다 — 시험지는 복합기 스캔으로만 들어온다. 사진만 크게 (2026-12-13) */
+.s1-actions,.p2-btns,.cam-hint{display:none!important}
+.photo-wrap img{max-height:none;width:100%;cursor:zoom-in}
+.p2-body img{max-height:none}
+.photo-zoom{position:fixed;inset:0;z-index:9800;background:rgba(15,20,20,.86);overflow:auto;display:flex;align-items:flex-start;justify-content:center;padding:14px;cursor:zoom-out}
+.photo-zoom img{width:min(1100px,100%);height:auto;background:#fff;border-radius:6px}
 .photo-cap{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:8px}
 .photo-cap .pc-meta{font-size:11.5px;font-weight:700;color:var(--muted)}
 .photo-cap .pc-btns{display:flex;gap:6px}
@@ -1232,7 +1238,7 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
     <div class="brand">
       <div class="logo" aria-hidden="true">GNS</div>
       <div class="brand-text">
-        <h1>자습실 3자리 시험 존 <span class="chip">v2</span> <button type="button" class="top-fold" id="topFold" aria-expanded="true" title="학생·단원·스캔 선택 줄을 접어 시험지를 넓게 봅니다">▲ 선택 화면 접기</button></h1>
+        <h1>자습실 3자리 시험 존 <span class="chip">v2</span> <button type="button" class="top-fold" id="topFold" aria-expanded="true" title="학생·단원·스캔 선택 줄을 접어 시험지를 넓게 봅니다">▲ 선택 화면 접기</button> <button type="button" id="inboxBtn" class="top-fold" title="원장님 확인을 기다리는 시험지 (보류·채점 실패) — 선택 화면을 펼치지 않아도 바로 열 수 있어요" style="color:#8a5a00;border-color:#E9C86A;background:#FFF8E6">📥 확인함 0</button></h1>
         <p class="sub">GNS 영어수학 · 대구 봉무동 · <b id="brandUnit">중2 일차함수와 그래프</b></p>
       </div>
     </div>
@@ -1255,7 +1261,6 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
       <button type="button" class="scan-boot" id="scanBootBtn" hidden title="지난번에 쓰던 스캔 폴더에 한 번에 다시 연결하고 자동 채점을 시작합니다">▶ 스캔 폴더 바로 시작</button>
       <span class="scan-live" id="scanLive" hidden>
         <b id="scanLiveName">🖨️ 스캔 감시중</b>
-        <button type="button" id="inboxBtn" title="원장님 확인을 기다리는 시험지 (보류·채점 실패) — 자리를 막지 않게 따로 모아 둡니다" style="font:inherit;font-weight:800;color:#8a5a00;border:1px solid #E9C86A;border-radius:8px;padding:2px 8px;background:#FFF8E6;cursor:pointer">📥 확인함 0</button>
         <a href="grade-live.html" target="_blank" rel="noopener" title="채점 상황을 다른 창·다른 기기에서 실시간으로 봅니다" style="font-weight:800;color:#127e7f;text-decoration:none;border:1px solid #9fd3d1;border-radius:8px;padding:2px 8px;background:#effafa">📡 실시간 현황</a>
         <label>대상
           <select id="scanTarget" aria-label="스캔을 넣을 부스">
@@ -1309,7 +1314,7 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
     </button>
     <button class="tab" id="tab2" role="tab" data-station="2" aria-selected="false" aria-controls="panel2">
       <span class="tab-num">2</span>
-      <span class="tab-labels"><b>2번 자리</b><span>2단계 계산력 타임어택 · 사진+타이머</span></span>
+      <span class="tab-labels"><b>2번 자리</b><span>2단계 계산력 · 사진+푼 시간</span></span>
       <span class="tab-check" aria-hidden="true">✓</span>
     </button>
     <button class="tab" id="tab3" role="tab" data-station="3" aria-selected="false" aria-controls="panel3">
@@ -1350,8 +1355,8 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
 
     <div class="grid-2">
       <div class="card">
-        <h3><span class="num">1</span>시험지 사진 등록</h3>
-        <p class="hint">시험지 <b>앞면(1쪽)</b>을 먼저 찍고, 이어서 <b>뒷면(2쪽)</b>을 찍어 주세요. 두 장을 한꺼번에 올려도 함께 채점합니다.</p>
+        <h3><span class="num">1</span>시험지 사진 (앞·뒤)</h3>
+        <p class="hint cam-hint">시험지 <b>앞면(1쪽)</b>을 먼저 찍고, 이어서 <b>뒷면(2쪽)</b>을 찍어 주세요. 두 장을 한꺼번에 올려도 함께 채점합니다.</p>
         <div class="s1-actions">
           <button class="btn btn-wood big" type="button" id="fileLbl1" data-cam="1" data-slot="1">📷 1쪽 촬영</button>
           <button class="btn btn-wood big" type="button" id="fileLbl1b" data-cam="1" data-slot="2">📷 2쪽(뒷면) 촬영</button>
@@ -1366,7 +1371,7 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
         <div class="photo-frame">
           <div class="photo-empty" id="photoEmpty1">
             아직 시험지 사진이 없어요.
-            <span>사진을 올리거나 <b>샘플 시험지</b>를 눌러 채점 흐름을 먼저 확인해 보세요.</span>
+            <span>복합기로 스캔하면 여기에 크게 나와요.</span>
           </div>
           <div class="photo-wrap" id="photoWrap1" hidden>
             <img id="photoImg1" alt="1번 자리 시험지 사진">
@@ -1394,6 +1399,11 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
             <span class="p2-meta" id="photoMeta1b"></span>
           </div>
         </div>
+        </div>
+
+      <div class="card">
+        <h3><span class="num">2</span>채점 분석 <span class="grade-src" id="src1"></span></h3>
+        <div class="grade-ctl">
 
         <div class="analyze" id="analyzeBox1" hidden>
           <ol>
@@ -1406,7 +1416,7 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
         <div class="btn-row">
           <button class="btn btn-primary big" id="gradeBtn1" type="button" disabled>✨ AI 채점 실행</button>
         </div>
-        <p class="hint" id="gradeHint1" style="margin-top:8px">사진을 먼저 올리면 채점 버튼이 열려요.</p>
+        <p class="hint" id="gradeHint1" style="margin-top:8px">스캔한 시험지가 들어오면 채점 버튼이 열려요.</p>
         <div class="autounit-row" id="autoUnitRow1">
           <label id="autoUnitWrap1" title="시험지 위쪽에 인쇄된 단원 코드·단원명·단계를 AI가 먼저 읽어, 지금 고른 단원 대신 그 단원·단계로 맞춘 뒤 채점합니다"><input type="checkbox" id="autoUnit1" checked> 🧭 단원 자동 인식</label>
           <span class="au-note">시험지에 인쇄된 단원·단계를 먼저 읽어 자동으로 맞춰요</span>
@@ -1416,10 +1426,7 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
           <input type="number" id="manualScore1" min="0" max="100" step="1" inputmode="numeric" placeholder="점수" aria-label="1번 자리 수동 점수">
           <button class="mini-btn" type="button" id="manualApply1">이 점수로 기록</button>
         </div>
-      </div>
-
-      <div class="card">
-        <h3><span class="num">2</span>채점 결과 <span class="grade-src" id="src1"></span></h3>
+        </div>
         <div class="result-empty" id="empty1">
           <div>
             <span class="big-emoji">🧮</span>
@@ -1471,15 +1478,11 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
     </div>
 
     <div class="grid-2">
-      <div class="card speed-card">
+      <div class="card speed-card" hidden style="display:none">
         <h3 style="width:100%;justify-content:center"><span class="num">1</span>걸린 시간 기록</h3>
         <div class="timer" id="timerText" aria-live="off">00:00.0</div>
-        <div class="time-in" style="display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin:6px 0 4px;font-weight:800">
-          <input type="number" id="timeMin" min="0" max="180" inputmode="numeric" placeholder="분" style="width:84px;font:inherit;font-size:22px;text-align:center;padding:8px;border-radius:10px;border:1px solid #cdbfa8"> 분
-          <input type="number" id="timeSec" min="0" max="59" inputmode="numeric" placeholder="초" style="width:84px;font:inherit;font-size:22px;text-align:center;padding:8px;border-radius:10px;border:1px solid #cdbfa8"> 초
-          <button type="button" class="btn btn-wood" id="timeSave" style="min-height:44px">시간 기록</button>
-        </div>
-        <p style="text-align:center;font-size:12.5px;color:#7a6a55;margin:2px 0 0">시험지에 적힌 시작·끝 시각이나 학생이 잰 시간을 넣어 주세요 · 비워 둬도 점수는 저장됩니다</p>
+        
+        
         <button class="speed-btn" id="speedBtn" type="button" hidden>
           <span class="sb-main" id="speedBtnMain">START</span>
           <span class="sb-sub" id="speedBtnSub">누르면 시작 · 한 번 더 누르면 정지</span>
@@ -1493,7 +1496,7 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
       </div>
 
       <div class="card">
-        <h3><span class="num">2</span>시험지 사진 · 맞은 개수</h3>
+        <h3><span class="num">1</span>시험지 사진 (앞·뒤)</h3>
         <div class="s1-actions">
           <button class="btn btn-wood big" type="button" id="fileLbl2" data-cam="2" data-slot="1">📷 1쪽 촬영</button>
           <button class="btn btn-wood big" type="button" id="fileLbl2b" data-cam="2" data-slot="2">📷 2쪽(뒷면) 촬영</button>
@@ -1505,10 +1508,10 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
         </div>
         <div class="stage-pick" id="stagePick2" role="group" aria-label="시험 단계 선택"></div>
         <div class="key-bar off" id="keyBar2" hidden></div>
-        <div class="photo-frame short">
+        <div class="photo-frame">
           <div class="photo-empty" id="photoEmpty2">
             계산력 시험지 사진이 없어요.
-            <span>사진을 올리면 AI가 채점한 <b>맞은 개수</b>를 읽어 옵니다.</span>
+            <span>복합기로 스캔하면 여기에 크게 나와요.</span>
           </div>
           <div class="photo-wrap" id="photoWrap2" hidden>
             <img id="photoImg2" alt="2번 자리 시험지 사진">
@@ -1537,6 +1540,17 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
           </div>
         </div>
 
+      </div>
+      <div class="card">
+        <h3><span class="num">2</span>채점 분석</h3>
+        <div class="time-box" style="border:1px solid #E3D3B8;background:#FFFBF2;border-radius:12px;padding:10px 12px;margin-bottom:10px">
+          <b style="font-size:14px">⏱ 푼 시간 <span style="font-weight:600;color:#8a7a62;font-size:12.5px">(학생이 시험지에 적은 시간 · 비워 둬도 저장돼요)</span></b>
+          <div class="time-in" style="display:flex;gap:8px;align-items:center;justify-content:flex-start;flex-wrap:wrap;margin:6px 0 4px;font-weight:800">
+          <input type="number" id="timeMin" min="0" max="180" inputmode="numeric" placeholder="분" style="width:84px;font:inherit;font-size:22px;text-align:center;padding:8px;border-radius:10px;border:1px solid #cdbfa8"> 분
+          <input type="number" id="timeSec" min="0" max="59" inputmode="numeric" placeholder="초" style="width:84px;font:inherit;font-size:22px;text-align:center;padding:8px;border-radius:10px;border:1px solid #cdbfa8"> 초
+          <button type="button" class="btn btn-wood" id="timeSave" style="min-height:44px">시간 기록</button>
+        </div>
+        </div>
         <div class="analyze" id="analyzeBox2" hidden>
           <ol>
             <li id="an2-1">답안 번호 · O/X 표시 인식</li>
@@ -1557,7 +1571,7 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
           <button class="btn btn-primary big" id="gradeBtn2" type="button" disabled>✨ AI로 사진 채점</button>
           <button class="btn btn-sky big" id="saveSpeed" type="button">최종 확정 · 하늘 도시 반영</button>
         </div>
-        <p class="hint" id="gradeHint2" style="margin-top:8px">사진을 올리거나 맞은 개수를 직접 넣어 주세요.</p>
+        <p class="hint" id="gradeHint2" style="margin-top:8px">스캔한 시험지가 들어오면 채점하거나, 맞은 개수를 직접 넣어 주세요.</p>
         <div class="autounit-row" id="autoUnitRow2">
           <label id="autoUnitWrap2" title="시험지 위쪽에 인쇄된 단원 코드·단원명·단계를 AI가 먼저 읽어, 지금 고른 단원 대신 그 단원·단계로 맞춘 뒤 채점합니다"><input type="checkbox" id="autoUnit2" checked> 🧭 단원 자동 인식</label>
           <span class="au-note">계산력 시험지면 타이머 없이도 스캔 인식으로 바로 채점해요</span>
@@ -1567,25 +1581,25 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
           <input type="number" id="manualScore2" min="0" max="100" step="1" inputmode="numeric" placeholder="점수" aria-label="2번 자리 수동 점수">
           <button class="mini-btn" type="button" id="manualApply2">이 점수로 기록</button>
         </div>
+    <div class="speed-result" id="speedResult" hidden style="margin-top:14px;border-top:1px dashed var(--line-2);padding-top:12px">
+        <h3>측정 결과 <span class="grade-src" id="src2"></span></h3>
+        <div class="stat-grid">
+          <div class="stat"><div class="k">소요 시간</div><div class="v" id="stTime">—</div></div>
+          <div class="stat"><div class="k">점수 (계산력)</div><div class="v" id="stScore">—</div></div>
+        </div>
+        <div class="rank-line">
+          <span class="rk" id="stRank">—</span>
+          <span id="stRankText">아직 기록이 없습니다.</span>
+        </div>
+        <div class="confirmed-box" style="background:linear-gradient(135deg,#EAF6FF,#DCEEFB);border-color:#C4DFF3;color:#1E6D9F" id="speedConfirmBox" hidden>
+          <span class="ck" style="background:var(--sky)">✓</span>
+          <span id="speedConfirmText"></span>
+        </div>
+        <p class="demo-note" id="note2"></p>
       </div>
+        </div>
     </div>
 
-    <div class="card speed-result" id="speedResult" hidden>
-      <h3><span class="num">3</span>측정 결과 <span class="grade-src" id="src2"></span></h3>
-      <div class="stat-grid">
-        <div class="stat"><div class="k">소요 시간</div><div class="v" id="stTime">—</div></div>
-        <div class="stat"><div class="k">점수 (계산력)</div><div class="v" id="stScore">—</div></div>
-      </div>
-      <div class="rank-line">
-        <span class="rk" id="stRank">—</span>
-        <span id="stRankText">아직 기록이 없습니다.</span>
-      </div>
-      <div class="confirmed-box" style="background:linear-gradient(135deg,#EAF6FF,#DCEEFB);border-color:#C4DFF3;color:#1E6D9F" id="speedConfirmBox" hidden>
-        <span class="ck" style="background:var(--sky)">✓</span>
-        <span id="speedConfirmText"></span>
-      </div>
-      <p class="demo-note" id="note2"></p>
-    </div>
   </section>
 
   <!-- ============================ 3번 자리 ============================ -->
@@ -1604,8 +1618,8 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
 
     <div class="grid-2">
       <div class="card">
-        <h3><span class="num">1</span>응용·심화 시험지 사진</h3>
-        <p class="hint">시험지를 펴서 찍어 주세요. 10문항이 한 장에 들어오면 인식이 가장 정확합니다.</p>
+        <h3><span class="num">1</span>응용·심화 시험지 사진 (앞·뒤)</h3>
+        <p class="hint cam-hint">시험지를 펴서 찍어 주세요. 10문항이 한 장에 들어오면 인식이 가장 정확합니다.</p>
         <div class="s1-actions">
           <button class="btn btn-wood big" type="button" id="fileLbl3" data-cam="3" data-slot="1">📷 1쪽 촬영</button>
           <button class="btn btn-wood big" type="button" id="fileLbl3b" data-cam="3" data-slot="2">📷 2쪽(뒷면) 촬영</button>
@@ -1648,6 +1662,11 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
             <span class="p2-meta" id="photoMeta3b"></span>
           </div>
         </div>
+        </div>
+
+      <div class="card s3-result">
+        <h3><span class="num">2</span>채점 분석 <span class="grade-src" id="src3"></span></h3>
+        <div class="grade-ctl">
 
         <div class="analyze" id="analyzeBox3" hidden>
           <ol>
@@ -1660,7 +1679,7 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
         <div class="btn-row">
           <button class="btn btn-gold big" id="gradeBtn3" type="button" disabled>✨ AI 채점 실행</button>
         </div>
-        <p class="hint" id="gradeHint3" style="margin-top:8px">사진을 먼저 올리면 채점 버튼이 열려요.</p>
+        <p class="hint" id="gradeHint3" style="margin-top:8px">스캔한 시험지가 들어오면 채점 버튼이 열려요.</p>
         <div class="autounit-row" id="autoUnitRow3">
           <label id="autoUnitWrap3" title="시험지 위쪽에 인쇄된 단원 코드·단원명·단계를 AI가 먼저 읽어, 지금 고른 단원 대신 그 단원·단계로 맞춘 뒤 채점합니다"><input type="checkbox" id="autoUnit3" checked> 🧭 단원 자동 인식</label>
           <span class="au-note">시험지에 인쇄된 단원·단계를 먼저 읽어 자동으로 맞춰요</span>
@@ -1670,10 +1689,7 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
           <input type="number" id="manualScore3" min="0" max="100" step="1" inputmode="numeric" placeholder="점수" aria-label="3번 자리 수동 점수">
           <button class="mini-btn" type="button" id="manualApply3">이 점수로 기록</button>
         </div>
-      </div>
-
-      <div class="card s3-result">
-        <h3><span class="num">2</span>즉시 채점 결과 <span class="grade-src" id="src3"></span></h3>
+        </div>
         <div class="result-empty" id="empty3">
           <div>
             <span class="big-emoji">🏆</span>
@@ -3183,7 +3199,7 @@ create policy gns_state_rw on public.gns_state
         hint.textContent = "‘" + (k === 2 ? "AI로 사진 채점" : "AI 채점 실행") + "’을 누르면 " + two + "." + (aiReady() ? "" : " (AI 연결이 없으면 샘플 채점으로 동작합니다)");
         if (pages > 1 && !e.photo2) hint.textContent += " 2쪽(뒷면)은 아직 비어 있어요.";
       } else {
-        hint.textContent = k === 2 ? "사진을 올리거나 맞은 개수를 직접 넣어 주세요." : "사진을 먼저 올리면 채점 버튼이 열려요.";
+        hint.textContent = k === 2 ? "스캔한 시험지가 들어오면 채점하거나, 맞은 개수를 직접 넣어 주세요." : "스캔한 시험지가 들어오면 채점 버튼이 열려요.";
       }
     }
     const sb = $("#sampleBtn" + k);
@@ -4573,7 +4589,11 @@ create policy gns_state_rw on public.gns_state
   }
   function inboxPaint() {
     const n = inboxCount(), b = $("#inboxBtn");
-    if (b) { b.textContent = "📥 확인함 " + n; b.classList.toggle("has", n > 0); b.hidden = false; }
+    if (b) {
+      b.textContent = "📥 확인함 " + n; b.classList.toggle("has", n > 0); b.hidden = false;
+      /* 확인할 시험지가 있으면 눈에 띄게 */
+      b.style.background = n ? "#F6B93B" : "#FFF8E6"; b.style.color = n ? "#3d2600" : "#8a5a00"; b.style.fontWeight = "900";
+    }
     livePushSoon(500);
   }
   function inboxPanel(show) {
@@ -8663,6 +8683,14 @@ create policy gns_state_rw on public.gns_state
   }
   document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("#inboxBtn"); if (b) inboxPanel(true); });
   setTimeout(() => { try { inboxPaint(); } catch (err) {} }, 800);
+  document.addEventListener("click", ev => {
+    const img = ev.target && ev.target.closest && ev.target.closest(".photo-wrap img, .p2-body img");
+    if (img && img.src) {
+      const z = document.createElement("div"); z.className = "photo-zoom";
+      z.innerHTML = '<img alt="시험지 크게 보기">'; z.firstChild.src = img.src;
+      z.addEventListener("click", () => z.remove()); document.body.appendChild(z); return;
+    }
+  });
   function liveSlot(k) {
     try {
       const e = entry(k), st = scanSlotState(k), res = e.result;
@@ -9211,7 +9239,7 @@ create policy gns_state_rw on public.gns_state
     }
     const score = e.result ? e.result.score : e.score;
     const mark = passMark(e);
-    if (k === 2 && !e.timeMs) { toast("타이머로 시간을 먼저 재 주세요 (START → STOP)"); return; }
+    /* ⏱ 시간은 선택 — 학생이 적은 시간(AI가 읽음)이나 원장님 입력이 없어도 확정한다 (2026-12-13) */
     const partial = !!(e.result && e.result.official && e.result.official.partial);
     const lowScore = (score != null && score < mark);
     const ask = "최종 확정(진도·코인 반영)은 원장님 PIN이 필요합니다" + (lowScore ? " (통과 기준 " + mark + "점 미만 — 강제 통과)" : "") + ".";
