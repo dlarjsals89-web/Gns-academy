@@ -37,6 +37,7 @@ th{background:#f3f5fa;font-weight:600}.ok{color:var(--ok);font-weight:700}.no{co
 .ub-h .ub-st{margin-left:auto;font-size:11px;font-weight:800;padding:1px 7px;border-radius:99px}
 .ub-h .ub-st.ok{background:#e3f5e9;color:#1f7a45}.ub-h .ub-st.no{background:#fdeceb;color:#b03a2e}.ub-h .ub-st.mid{background:#fff4dc;color:#8a5a00}
 .ub-row{display:flex;align-items:center;gap:3px;font-size:10px;margin-top:2px;flex-wrap:wrap}
+.ub-gap{font-size:9.5px;color:#999;white-space:nowrap}
 .ub-row .ub-k{width:34px;font-weight:800;color:#555;flex:none}
 .ub-chip{border-radius:5px;padding:0 4px;border:1px solid #ccc;white-space:nowrap}
 .ub-chip.p{background:#e8f6ee;border-color:#9fd1b2;color:#1f6b3d}.ub-chip.f{background:#fdf0ef;border-color:#eab2ab;color:#a33}
@@ -566,8 +567,8 @@ function unitBars(list){
  [0,50,100].forEach(v=>{g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="#eee"/><text x="'+(L-3)+'" y="'+(y(v)+3)+'" font-size="7" text-anchor="end" fill="#999">'+v+'</text>'});
  list.forEach((r,i)=>{const c=STG_COL[r.stage]||"#888",yy=y(r.score);
   g+='<rect x="'+(x(i)-bw/2)+'" y="'+yy+'" width="'+bw+'" height="'+(y(0)-yy)+'" rx="1.5" fill="'+(r.pass?c:"#fff")+'" stroke="'+c+'" stroke-width="1.1"'+(r.pass?'':' stroke-dasharray="2 1.2"')+'/>';
-  g+='<text x="'+x(i)+'" y="'+(yy-2.5)+'" font-size="6.5" text-anchor="middle" fill="'+(r.pass?"#222":"#c0392b")+'" font-weight="'+(r.pass?700:400)+'">'+r.score+'</text>';
-  g+='<text x="'+x(i)+'" y="'+(H-3)+'" font-size="6" text-anchor="middle" fill="#888">'+String(r.date||"").slice(5).replace("-","/")+'</text>'});
+  g+='<text x="'+x(i)+'" y="'+(yy-2.5)+'" font-size="'+(n>10?5:6.5)+'" text-anchor="middle" fill="'+(r.pass?"#222":"#c0392b")+'" font-weight="'+(r.pass?700:400)+'">'+r.score+'</text>';
+  if(!(i%Math.max(1,Math.ceil(n/7)))||i===n-1)g+='<text x="'+x(i)+'" y="'+(H-3)+'" font-size="6" text-anchor="middle" fill="#888">'+String(r.date||"").slice(5).replace("-","/")+'</text>'});
  const pm=80;g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(pm)+'" y2="'+y(pm)+'" stroke="#d33" stroke-dasharray="3 2" stroke-width=".8"/><text x="'+(L-3)+'" y="'+(y(pm)+2.5)+'" font-size="7" text-anchor="end" fill="#d33" font-weight="700">'+pm+'</text>';
  return g+'</svg>'}
 function unitChart(list){
@@ -578,8 +579,8 @@ function unitChart(list){
  const pm=80;g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(pm)+'" y2="'+y(pm)+'" stroke="#d33" stroke-dasharray="3 2" stroke-width=".8"/><text x="'+(L-3)+'" y="'+(y(pm)+2.5)+'" font-size="7" text-anchor="end" fill="#d33" font-weight="700">'+pm+'</text>';
  STG_ORDER.forEach(st=>{const pts=list.map((r,i)=>[i,r]).filter(p=>p[1].stage===st);if(!pts.length)return;
   if(pts.length>1)g+='<polyline fill="none" stroke="'+STG_COL[st]+'" stroke-width="1.4" points="'+pts.map(p=>x(p[0])+","+y(p[1].score)).join(" ")+'"/>';
-  pts.forEach(p=>{g+='<circle cx="'+x(p[0])+'" cy="'+y(p[1].score)+'" r="2.6" fill="'+(p[1].pass?STG_COL[st]:"#fff")+'" stroke="'+STG_COL[st]+'" stroke-width="1.2"/><text x="'+x(p[0])+'" y="'+(y(p[1].score)-4)+'" font-size="6.5" text-anchor="middle" fill="#333">'+p[1].score+'</text>'})});
- list.forEach((r,i)=>{g+='<text x="'+x(i)+'" y="'+(H-3)+'" font-size="6.5" text-anchor="middle" fill="#888">'+String(r.date||"").slice(5).replace("-","/")+'</text>'});
+  pts.forEach(p=>{g+='<circle cx="'+x(p[0])+'" cy="'+y(p[1].score)+'" r="2.6" fill="'+(p[1].pass?STG_COL[st]:"#fff")+'" stroke="'+STG_COL[st]+'" stroke-width="1.2"/><text x="'+x(p[0])+'" y="'+(y(p[1].score)-4)+'" font-size="'+(n>10?5:6.5)+'" text-anchor="middle" fill="#333">'+p[1].score+'</text>'})});
+ const dStep=Math.max(1,Math.ceil(n/7));list.forEach((r,i)=>{if(i%dStep&&i!==n-1)return;g+='<text x="'+x(i)+'" y="'+(H-3)+'" font-size="6.5" text-anchor="middle" fill="#888">'+String(r.date||"").slice(5).replace("-","/")+'</text>'});
  return g+'</svg>'}
 function unitBlocks(rs){
  const byU={},order=[];rs.forEach(r=>{if(!r.unit)return;if(!byU[r.unit]){byU[r.unit]=[];order.push(r.unit)}byU[r.unit].push(r)});
@@ -590,7 +591,8 @@ function unitBlocks(rs){
   const badge=stagesDone>=3||(stagesSeen&&stagesDone===stagesSeen&&stagesDone>=2&&!list.some(r=>r.stage==="calc"))?'<span class="ub-st ok">단원 정복</span>':(stagesDone?'<span class="ub-st mid">'+stagesDone+'/3 통과</span>':'<span class="ub-st no">통과 전</span>');
   const rows=STG_ORDER.map(st=>{const a=list.filter(r=>r.stage===st);if(!a.length)return "";
    const firstPass=a.findIndex(r=>r.pass);
-   const chips=a.map((r,i)=>{const v=verOf(r);return '<span class="ub-chip '+(r.pass?"p":"f")+'" title="'+esc(r.date||"")+'">'+(v?v+"회 ":"")+r.score+'</span>'+(i<a.length-1?"→":"")}).join("");
+   const chip=r=>{const v=verOf(r);return '<span class="ub-chip '+(r.pass?"p":"f")+'" title="'+esc(r.date||"")+'">'+(v?v+"회 ":"")+r.score+'</span>'};
+   const chips=a.length<=5?a.map(chip).join("→"):chip(a[0])+'→<span class="ub-gap">⋯ '+(a.length-3)+'번 더 ⋯</span>→'+a.slice(-2).map(chip).join("→");
    const res=firstPass>=0?'<span class="ub-res p">✅ '+(firstPass+1)+'번째'+(verOf(a[firstPass])?' ('+verOf(a[firstPass])+'회차)':'')+'에 통과</span>':'<span class="ub-res f">⏳ '+a.length+'번 응시 · 통과 전</span>';
    return '<div class="ub-row"><span class="ub-k" style="color:'+STG_COL[st]+'">'+STG_SHORT[st]+'</span>'+chips+' '+res+'</div>'}).join("");
   return '<div class="ub"><div class="ub-h">'+esc(unitName(u))+badge+'</div>'+unitChart(list)+rows+'</div>'}).join("")+'</div>'+
