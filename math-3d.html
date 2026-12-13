@@ -627,6 +627,10 @@ body[data-theme="clinic"] .seg button.on{background:linear-gradient(160deg,#2CB8
 }
 .stu-empty b{color:var(--ink-dim)}
 .stu-form{border-top:1px solid var(--card-line);padding-top:13px}
+/* 📋 등록·수정·과정 변경·삭제는 학생 명부(roster.html) 한 곳에서만 (2026-12-13) */
+#stu-form{display:none!important}
+.sr-btn[data-act=course],.sr-btn[data-act=edit],.sr-btn[data-act=del]{display:none!important}
+.stu-roster-link{display:block;text-align:center;margin:0 0 10px;padding:11px;border-radius:12px;background:#2F6FEB;color:#fff!important;font-weight:700;text-decoration:none}
 .stu-fields{display:grid;grid-template-columns:1fr 122px;gap:8px}
 .stu-f{display:flex;flex-direction:column;gap:4px}
 .stu-f:nth-child(3){grid-column:1 / -1}
@@ -3066,8 +3070,9 @@ create policy gns_state_rw on public.gns_state
 
     <div class="modal-body">
       <div class="stu-block">
+        <a class="stu-roster-link" href="roster.html">📋 학생 명부 열기 — 등록 · 과정 변경 · 삭제</a>
         <h3>등록된 학생 <em id="stu-count">0명</em></h3>
-        <p class="stu-tip">이름을 누르면 그 학생 진도로 바로 전환됩니다 · <b>진도 등록</b>을 누르면 학년 단원마다 개념/계산/응용 도장을 바로 찍을 수 있습니다</p>
+        <p class="stu-tip">이름을 누르면 그 학생 진도로 바로 전환됩니다 · 학생 등록·수정은 위 <b>학생 명부</b>에서 · <b>진도 등록</b>을 누르면 학년 단원마다 개념/계산/응용 도장을 바로 찍을 수 있습니다</p>
         <div class="stu-list" id="stu-list"></div>
       </div>
 
@@ -5256,6 +5261,8 @@ const GNS = (function () {
       first: normFirst(raw.first),
       pin: pinFrom(raw.pin),
       demo: !!raw.demo,
+      rAt: +raw.rAt || 0,
+      startUnit: (typeof raw.startUnit === 'string') ? raw.startUnit : '',
       /* 🎨 캐릭터 — 머리 · 옷 색 · 소품 (gns-wallet.js 의 GNS_AVATAR 와 같은 모양) */
       avatar: normAvatarOf(raw.avatar)
     };
@@ -5293,6 +5300,8 @@ const GNS = (function () {
           first: stampFirst(st),
           pin: st.pin ? { salt: st.pin.salt, hash: st.pin.hash, alg: st.pin.alg || 'sha256', at: st.pin.at } : null,
           demo: !!st.demo,
+          rAt: +st.rAt || 0,
+          startUnit: st.startUnit || undefined,
           avatar: normAvatarOf(st.avatar)
         };
       }),
@@ -13443,7 +13452,15 @@ const GNS = (function () {
     var s = JSON.stringify(doc);
     return s.length + '|' + seedOf(s);
   }
-  function cloudMergeStudents(localStu, cloudStu) {
+  /* 📋 명부 칸 — 학생 명부(roster.html)에서 고친 값(rAt 이 더 새것)이면 그대로 따른다.
+       force: 이 기기에서 바꾼 것이 없을 때(받아오기) 서버 값을 따른다 */
+  var ROSTER_KEYS = ['name', 'grade', 'memo', 'pin', 'avatar', 'statuses', 'startUnit', 'rAt'];
+  function rosterAdopt(mine, other, force) {
+    var a = +mine.rAt || 0, b = +other.rAt || 0;
+    if (!(b > a || (force && b >= a))) return;
+    ROSTER_KEYS.forEach(function (k) { if (k in other) mine[k] = other[k]; else if (k !== 'statuses') delete mine[k]; });
+  }
+  function cloudMergeStudents(localStu, cloudStu, force) {
     var seen = {}, out = [];
     function push(s) { if (!s || !s.id) return; var k = String(s.id); if (seen[k]) return; seen[k] = 1; out.push(s); }
     (Array.isArray(localStu.students) ? localStu.students : []).forEach(push);
@@ -13454,6 +13471,7 @@ const GNS = (function () {
       var mine = null;
       for (var i = 0; i < out.length; i++) if (String(out[i].id) === k) { mine = out[i]; break; }
       if (!mine) return;
+      rosterAdopt(mine, s, force);
       mine.conquest = mine.conquest || {};
       var cq = (s.conquest && typeof s.conquest === 'object') ? s.conquest : {};
       Object.keys(cq).forEach(function (uid) {
@@ -13473,7 +13491,7 @@ const GNS = (function () {
     /* 🗑 지운 학생 표를 합치고, 지운 학생은 되살리지 않는다 */
     var gone = (window.GNS_LOCK && window.GNS_LOCK.reap) ? window.GNS_LOCK.reap(doc && doc.students) : {};
     if (doc && doc.students && Array.isArray(doc.students.students)) {
-      var next = opts.mergeStudents ? cloudMergeStudents(cloudLocalDoc().students, doc.students) : doc.students;
+      var next = opts.mergeStudents ? cloudMergeStudents(cloudLocalDoc().students, doc.students, !!opts.preferCloud) : doc.students;
       if (Array.isArray(next.students)) next.students = next.students.filter(function (s) { return !(s && gone[String(s.id)]); });
       next.deleted = gone;
       try { localStorage.setItem(STU_KEY, JSON.stringify(next)); } catch (e) {}
@@ -13542,8 +13560,9 @@ const GNS = (function () {
       }
       var cnt = function (d) { return (d && d.students && Array.isArray(d.students.students)) ? d.students.students.length : 0; };
       if (!dirty && cloudAt > meta.baseAt + 500) {
-        /* 🛡 받아올 때도 합친다 — 클라우드 명부가 잘못 줄어 있어도 이 기기 학생이 지워지지 않게 (2026-12-13 명부 사고) */
-        cloudApplyDoc(row, { mergeStudents: true });
+        /* 🛡 받아올 때도 합친다 — 클라우드 명부가 잘못 줄어 있어도 이 기기 학생이 지워지지 않게 (2026-12-13 명부 사고)
+             같은 학생은 서버 쪽 이름·학년·단원을 따른다 (이 기기에서 바꾼 것이 없으니까) */
+        cloudApplyDoc(row, { mergeStudents: true, preferCloud: true });
         var mergedP = cloudLocalDoc();
         mode = 'pull';
         cloudRefreshUI();
@@ -13783,6 +13802,6 @@ const GNS = (function () {
   window.GNS_FS = { on: function () { return !!fsNow(); }, supported: supported };
 })();
 </script>
-<script src="gns-nav.js?v=3"></script>
+<script src="gns-nav.js?v=4"></script>
 </body>
 </html>

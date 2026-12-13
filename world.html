@@ -2553,6 +2553,13 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
         if (!cs || !cs.id || gone[String(cs.id)]) return;
         var mine = byId[cs.id];
         if (!mine) { store.students.push(cs); byId[cs.id] = cs; changed++; return; }
+        /* 📋 학생 명부(roster.html)에서 고친 값이 더 새것이면 이름·학년·단원·메모·비밀번호·캐릭터를 따른다 */
+        if ((+cs.rAt || 0) > (+mine.rAt || 0)) {
+          ['name', 'grade', 'memo', 'pin', 'avatar', 'statuses', 'startUnit', 'rAt'].forEach(function (k) {
+            if (k in cs) mine[k] = cs[k]; else if (k !== 'statuses') delete mine[k];
+          });
+          changed++;
+        }
         var cq = (cs.conquest && typeof cs.conquest === 'object') ? cs.conquest : {};
         Object.keys(cq).forEach(function (uid) {
           if (!UNIT_BY_ID[uid]) return;
@@ -4815,16 +4822,9 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
       '<a class="btn ghost grow" href="exam-zone.html" style="text-align:center">⚙ 원장님 설정</a>' +
       '</div>' +
       '<div id="admPc" style="margin-top:10px"></div>';
-    LOCK.manager(box.querySelector('#admMgr'), {
-      toast: toast,
-      units: UNITS,
-      onChange: function () {
-        loadStudents();
-        buildMap();
-        paintAll();
-        paintAdminBlock();
-      }
-    });
+    /* 📋 학생 등록·수정·삭제는 학생 명부(roster.html) 한 곳에서만 (2026-12-13) */
+    var mg = box.querySelector('#admMgr');
+    if (mg) mg.innerHTML = '<a class="btn primary grow" href="roster.html" style="display:block;text-align:center">📋 학생 명부 열기 (등록·과정 변경·삭제)</a>';
     var lb = box.querySelector('#admLockBtn');
     if (lb) lb.addEventListener('click', function () {
       LOCK.lock();
@@ -5588,6 +5588,6 @@ document.addEventListener('click',function(ev){
   L.require({sub:'성적표는 원장님만 열 수 있어요.'},function(){location.href=a.href});
 },true);
 </script>
-<script src="gns-nav.js?v=3"></script>
+<script src="gns-nav.js?v=4"></script>
 </body>
 </html>

@@ -1850,7 +1850,7 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
 
       <div class="set-block">
         <h4>🎓 학생 명부 <span class="set-state" id="stuMgrState"></span></h4>
-        <p>여기서 등록·삭제하면 <b>math-3d.html · world.html</b>과 같은 명부(<b>gns-students-v1</b>)가 함께 바뀝니다. 삭제는 그 학생의 진도·시험 기록·코인까지 지웁니다.</p>
+        <p>학생 등록·과정 변경·삭제는 이제 <b>학생 명부</b> 한 곳에서만 합니다. 저장하면 바로 서버에 올라가 모든 화면이 같은 명부를 씁니다.</p>
         <div id="stuManager" class="gsm"></div>
       </div>
 
@@ -10016,42 +10016,14 @@ create policy gns_state_rw on public.gns_state
     applyCoins(id, Math.max(0, Math.round(Number(v))));
   });
 
+  /* 📋 학생 등록·수정·삭제는 학생 명부(roster.html) 한 곳에서만 — 여기서는 바로가기만 (2026-12-13) */
   const stuMgr = (function () {
     const box = $("#stuManager");
     if (!box) return null;
     const flag = $("#stuMgrState");
-    if (!LOCK || !LOCK.manager) {
-      box.innerHTML = '<p class="gsm-none">잠금·명부 스크립트를 읽지 못해 여기서는 학생을 고칠 수 없습니다 — math-3d.html에서 등록해 주세요.</p>';
-      if (flag) { flag.textContent = "수정 불가"; flag.className = "set-state no"; }
-      return null;
-    }
-    if (flag) { flag.textContent = "원장 전용"; flag.className = "set-state ok"; }
-    return LOCK.manager(box, {
-      toast: toast,
-      units: window.__GNS_UNITS__ || [],
-      onChange: (id, kind) => {
-        loadStudents();
-        paintCoinPanel();
-        if (kind === "add") { switchStudent(id); return; }
-        if (kind === "remove") {
-          Object.keys(zone).forEach(key => { if (key.indexOf(String(id) + "|") === 0) delete zone[key]; });
-          persistZone();
-          /* 🗑 시험 기록(gns-exams-v1)·지운 학생 표까지 함께 정리 — 클라우드 병합으로 되살아나지 않게 */
-          try {
-            const raw = JSON.parse(localStorage.getItem(MAP_EXAM_KEY) || "null");
-            if (raw && Array.isArray(raw.records)) {
-              raw.records = raw.records.filter(r => String((r && r.studentId) || "") !== String(id));
-              localStorage.setItem(MAP_EXAM_KEY, JSON.stringify(raw));
-            }
-          } catch (e) { }
-          markDeleted(id);
-          cloudPushSoon(600);
-        }
-        if (!students.some(s => s.id === currentId)) currentId = students[0] ? students[0].id : null;
-        loadStudents();
-        renderAll();
-      }
-    });
+    if (flag) { flag.textContent = "명부로 옮김"; flag.className = "set-state ok"; }
+    box.innerHTML = '<a href="roster.html" target="gns-main" style="display:block;text-align:center;padding:12px;border-radius:12px;background:#2F6FEB;color:#fff;font-weight:700;text-decoration:none">📋 학생 명부 열기 (등록·과정 변경·삭제)</a>';
+    return null;
   })();
 
   function paintPinBlock() {
@@ -10574,7 +10546,15 @@ create policy gns_state_rw on public.gns_state
     const s = JSON.stringify(doc);
     return s.length + "|" + hashStr(s);
   }
-  function cloudMergeStudents(localStu, cloudStu) {
+  /* 📋 명부 칸 — 학생 명부(roster.html)에서 고친 값(rAt 이 더 새것)이면 그대로 따른다.
+       force: 이 기기에서 바꾼 것이 없을 때(받아오기) 서버 값을 따른다 */
+  const ROSTER_KEYS = ["name", "grade", "memo", "pin", "avatar", "statuses", "startUnit", "rAt"];
+  function rosterAdopt(mine, other, force) {
+    const a = +mine.rAt || 0, b = +other.rAt || 0;
+    if (!(b > a || (force && b >= a))) return;
+    ROSTER_KEYS.forEach(k => { if (k in other) mine[k] = other[k]; else if (k !== "statuses") delete mine[k]; });
+  }
+  function cloudMergeStudents(localStu, cloudStu, force) {
     const seen = {};
     const out = [];
     const push = s => { if (!s || !s.id) return; const k = String(s.id); if (seen[k]) return; seen[k] = 1; out.push(s); };
@@ -10585,6 +10565,7 @@ create policy gns_state_rw on public.gns_state
       if (!seen[k]) { push(s); return; }
       /* 같은 학생이 양쪽에 있으면 단계 통과 도장을 합친다 */
       const mine = out.find(x => String(x.id) === k);
+      rosterAdopt(mine, s, force);
       mine.conquest = mine.conquest || {};
       const cq = (s.conquest && typeof s.conquest === "object") ? s.conquest : {};
       Object.keys(cq).forEach(uid => {
@@ -10607,7 +10588,7 @@ create policy gns_state_rw on public.gns_state
     const gone = delIds();
     const alive = s => s && s.id && !gone[String(s.id)];
     if (doc && doc.students && Array.isArray(doc.students.students)) {
-      const next = opts.mergeStudents ? cloudMergeStudents(cloudLocalDoc().students, doc.students) : doc.students;
+      const next = opts.mergeStudents ? cloudMergeStudents(cloudLocalDoc().students, doc.students, !!opts.preferCloud) : doc.students;
       if (Array.isArray(next.students)) next.students = next.students.filter(alive);
       next.deleted = gone;
       try { localStorage.setItem(MAP_STU_KEY, JSON.stringify(next)); } catch (e) {}
@@ -10666,8 +10647,9 @@ create policy gns_state_rw on public.gns_state
         mode = "merge";
         loadStudents(); renderAll();
       } else if (!dirty && cloudAt > meta.baseAt + 500) {
-        /* 🛡 받아올 때도 합친다 — 클라우드 명부가 잘못 줄어 있어도 이 기기 학생이 지워지지 않게 (2026-12-13 명부 사고) */
-        cloudApplyDoc(row, { mergeStudents: true });
+        /* 🛡 받아올 때도 합친다 — 클라우드 명부가 잘못 줄어 있어도 이 기기 학생이 지워지지 않게 (2026-12-13 명부 사고)
+             같은 학생은 서버 쪽 이름·학년·단원을 따른다 (이 기기에서 바꾼 것이 없으니까) */
+        cloudApplyDoc(row, { mergeStudents: true, preferCloud: true });
         const merged = cloudLocalDoc();
         if (cloudCount(merged) > cloudCount({ students: row.students })) {
           const r = await cloudPush(merged);
@@ -11320,6 +11302,6 @@ create policy gns_state_rw on public.gns_state
   } catch (e) { }
 })();
 </script>
-<script src="gns-nav.js?v=3"></script>
+<script src="gns-nav.js?v=4"></script>
 </body>
 </html>
