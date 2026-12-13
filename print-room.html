@@ -893,7 +893,7 @@ th{color:var(--t2);font-size:14px}
           watchAck(job, alive);
           return;
         }
-        msg("PC 자동 인쇄 창이 꺼져 있어요 — 이 태블릿에서 인쇄합니다", 4500);
+        msg((await oldStationAlive(job)) ? "⚠️ 원장님 PC의 ‘자동 인쇄 대기’ 창이 예전 판이에요 — PC에서 그 창을 새로고침(F5)해 주세요 · 이번 장은 이 태블릿에서 인쇄합니다 (양면은 인쇄 설정에서 ‘양면’을 골라 주세요)" : "PC 자동 인쇄 창이 꺼져 있어요 — 이 태블릿에서 인쇄합니다", 9000);
       }
       await printHere(who, job);
       mark(who, "print", c);
@@ -945,6 +945,12 @@ th{color:var(--t2);font-size:14px}
     return "";
   }
   async function stationAlive(job) { return !!(await aliveRow(job)); }
+  /* 새로고침하지 않은 예전 판 대기 창(printack-*)만 살아 있는지 — 원장님께 새로고침을 알려 드린다 */
+  async function oldStationAlive(job) {
+    const old = "gns-remote-cam-printack", rows = job ? [old + "-" + jobClass(job.u), old] : [old + "-elem", old + "-mid", old];
+    for (const id of rows) { try { const a = await rowGet(id); if (a.at && Date.now() - a.at < STATION_ALIVE_MS) return true; } catch (e) { } }
+    return false;
+  }
   async function queuePush(job) {
     const q = await rowGet(PQ_ROW);
     const jobs = (Array.isArray(q.jobs) ? q.jobs : []).filter(j => j && j.id && Date.now() - (j.at || 0) < JOB_TTL).slice(-30);
