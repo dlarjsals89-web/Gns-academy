@@ -543,6 +543,26 @@ with sync_playwright() as p:
     ok('⑧-L 콘솔 에러 0', not eM, eM[:3])
     cM.close()
 
+    # ── ⑧-M Claude 키가 있으면 두 번째 판독을 Claude가 맡고, 엇갈린 문항은 Gemini 3번째 판독으로 다수결 ──
+    CL = dict(API_SETTINGS); CL["claudeKey"] = "sk-ant-test-0000000000000000"; CL["claudeModel"] = "claude-sonnet-5-5"
+    cN, pN, eN = open_page(CL)
+    mock_grade(pN, GRADE_FULL)
+    hitsN = {"n": 0, "hdr": ""}
+    readN = {"items": [{"no": i + 1, "page": 1, "part": "A", "student_answer": ("999" if i == 2 else ANS[i]), "confidence": 0.9} for i in range(10)]}
+    def hN(route):
+        hitsN["n"] += 1; hitsN["hdr"] = route.request.headers.get("anthropic-dangerous-direct-browser-access", "")
+        route.fulfill(status=200, content_type="application/json", body=json.dumps({"content": [{"type": "text", "text": json.dumps(readN, ensure_ascii=False)}]}, ensure_ascii=False))
+    pN.route("https://api.anthropic.com/**", hN)
+    connect(pN); pN.click('#scanAutoSave'); pN.wait_for_timeout(250)
+    add_file(pN, 'cl-1.jpg', JPG1_B64); add_file(pN, 'cl-2.jpg', JPG2_B64, delta=10)
+    pN.wait_for_function("() => window.__GNS_EXAM__.scan.state().autoSaved >= 1 || !!(window.__GNS_EXAM__.scan.state().lastAutoSave||{}).text", timeout=90000)
+    pN.wait_for_timeout(500)
+    rN = entry(pN, 1)['result']; a3n = [it for it in rN['items'] if it['label'] == '1-A3'][0]
+    ok('⑧-M Claude가 두 번째 판독 (브라우저 직접 호출 헤더)', hitsN["n"] >= 1 and hitsN["hdr"] == "true" and (rN.get('claude') or {}).get('model') == 'claude-sonnet-5-5', (hitsN, rN.get('claude')))
+    ok('⑧-M 엇갈린 문항(1000 vs 999)은 3번째 판독 다수결로 맞음', a3n.get('voted') and a3n['ok'] and a3n.get('alt') == '999', {k: a3n.get(k) for k in ('student_answer', 'alt', 'third', 'ok')})
+    ok('⑧-M 콘솔 에러 0', not eN, eN[:3])
+    cN.close()
+
     browser.close()
 
 fails = [r for r in results if not r[1]]

@@ -1853,6 +1853,21 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
           <input type="checkbox" id="setDual">
           <span><b>AI 두 개로 교차 판독</b> — 두 번째 AI가 학생 답만 따로 받아 적습니다. 두 판독이 다른 문항은 노란색으로 표시되고, 원장님이 O/X를 누르면 그 기록이 학생 글씨 교정에 쌓입니다.</span>
         </div>
+        <div class="set-block" style="margin:10px 0 4px;padding:10px 12px;border:1px dashed #E3B58A;border-radius:12px;background:#FFF8F1">
+          <h4 style="margin:0 0 4px">🟠 Claude 교차 판독 <span class="set-state" id="claudeState"></span></h4>
+          <p style="margin:0 0 6px">키를 넣으면 <b>두 번째 판독을 Claude</b>가 맡습니다 (Gemini가 채점 → Claude가 학생 답을 따로 받아 적어 비교 → 엇갈리면 Gemini 3번째 판독으로 다수결). 키는 이 PC 브라우저에만 저장됩니다.</p>
+          <div class="set-row">
+            <input type="password" id="claudeKeyInput" placeholder="Claude API 키 (sk-ant-…)" autocomplete="off" spellcheck="false">
+            <select id="claudeModelSelect" aria-label="Claude 모델">
+              <option value="claude-sonnet-5-5">Sonnet 5.5 (기본 · 균형)</option>
+              <option value="claude-opus-5-5">Opus 5.5 (가장 정확 · 비쌈)</option>
+              <option value="claude-haiku-5-5">Haiku 5.5 (빠름 · 저렴)</option>
+            </select>
+            <button class="btn btn-ghost" type="button" id="claudeSave">저장</button>
+            <button class="btn btn-ghost" type="button" id="claudeTest">연결 테스트</button>
+            <button class="btn btn-ghost" type="button" id="claudeClear">지우기</button>
+          </div>
+        </div>
         <p class="set-note" id="serverNote"></p>
         <p class="set-note">📁 <a href="archive.html" target="_blank" rel="noopener">시험지 보관함 · 글씨 등록지</a> — 확정한 시험지는 자동으로 쌓이고, 원장님 컴퓨터 폴더로 내려받을 수 있습니다.</p>
         <p class="set-note">예전 모델(<b>gemini-2.5-flash</b>)은 새 API 키에서 404가 나와 <b>gemini-3.5-flash-lite</b>로 바꿨습니다. 저장된 설정도 자동으로 새 모델로 넘어갑니다.</p>
@@ -2379,13 +2394,17 @@ create policy gns_state_rw on public.gns_state
      ========================================================= */
   const DEFAULT_MODEL = "gemini-3.5-flash";
   const MODEL_OPTIONS = ["gemini-3.5-flash", "gemini-3.5-flash-lite"];
+  /* 🟠 Claude 교차 판독 — 두 번째 판독을 다른 회사 AI(Claude)가 맡아 Gemini와 서로 다른 눈으로 본다 */
+  const CLAUDE_MODELS = ["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5"];
   /* server: Supabase 서버 함수(gns-grade)로 채점 — Gemini 키를 태블릿에 두지 않는다
      dual: AI 두 개 교차 판독 — 두 판독이 다른 문항은 원장님 확인으로 넘긴다 */
-  let settings = { apiKey: "", model: DEFAULT_MODEL, sync: true, server: true, dual: true, v2: true, dualV: 2 };
+  let settings = { apiKey: "", claudeKey: "", claudeModel: "claude-sonnet-5-5", model: DEFAULT_MODEL, sync: true, server: true, dual: true, v2: true, dualV: 2 };
   try {
     const raw = JSON.parse(localStorage.getItem(SET_KEY) || "null");
     if (raw && typeof raw === "object") {
       settings.apiKey = String(raw.apiKey || "");
+      settings.claudeKey = String(raw.claudeKey || "");
+      settings.claudeModel = CLAUDE_MODELS.indexOf(raw.claudeModel) >= 0 ? raw.claudeModel : CLAUDE_MODELS[0];
       /* 예전에 저장된 gemini-2.5-flash·2.0-flash는 신규 키에서 404 → 새 기본 모델로 자동 승계 */
       settings.model = MODEL_OPTIONS.indexOf(raw.model) >= 0 ? raw.model : DEFAULT_MODEL;
       /* v2: 채점 정확도를 위해 예전 기본값(flash-lite)은 한 번 flash 로 올린다 */
@@ -7818,11 +7837,46 @@ create policy gns_state_rw on public.gns_state
     }
     return await directGrade(e);
   }
+  /* 🟠 Claude 호출 — 브라우저에서 바로 (키는 이 기기 localStorage) */
+  function claudeReady() { return !!(settings.claudeKey && /^sk-ant-/.test(settings.claudeKey)); }
+  async function claudeCall(imgs, text, maxTok) {
+    const content = (imgs || []).filter(Boolean).map(p => ({ type: "image", source: { type: "base64", media_type: mimeOf(p), data: b64Of(p) } }));
+    content.push({ type: "text", text: text });
+    const r = await fetchTimeout("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-api-key": settings.claudeKey, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
+      body: JSON.stringify({ model: settings.claudeModel || CLAUDE_MODELS[0], max_tokens: maxTok || 8000, temperature: 0, messages: [{ role: "user", content: content }] })
+    }, 90000);
+    let d = null; try { d = await r.json(); } catch (e) { d = null; }
+    if (!r.ok) throw new Error("Claude " + r.status + " " + (((d || {}).error || {}).message || ""));
+    return ((d && d.content) || []).filter(c => c.type === "text").map(c => c.text).join("").trim();
+  }
+  /* 두 번째 판독 — 채점하지 않고 학생이 쓴 답만 받아 적는다 (Gemini 두 번째 판독과 같은 지시문) */
+  async function claudeRead(e) {
+    const imgs = [e.photo, e.photo2].filter(Boolean);
+    if (!imgs.length) return null;
+    const t = await claudeCall(imgs, buildReadPrompt(e) + "\n\n반드시 JSON 객체 하나만 답한다. 형식: {\"items\":[{\"no\":1,\"page\":1,\"part\":\"A\",\"student_answer\":\"...\",\"confidence\":0.9}]}", 8000);
+    const m = t.match(/\{[\s\S]*\}/);
+    if (!m) return null;
+    const j = JSON.parse(m[0]);
+    return Array.isArray(j.items) ? j.items : null;
+  }
+  /* Gemini 채점 결과에 Claude 판독을 붙인다 — 엇갈린 문항은 노란색 → 다수결(3번째 판독)로 */
+  async function claudeCross(e, res) {
+    if (!claudeReady() || !res || !Array.isArray(res.items) || res.src !== "ai" || res.wrongPaper) return false;
+    let items2 = null;
+    try { items2 = await claudeRead(e); } catch (err) { res.claude = { failed: true, msg: String(err && err.message || err).slice(0, 80) }; return false; }
+    if (!items2 || !items2.length) { res.claude = { failed: true, msg: "판독 결과 없음" }; return false; }
+    res.items.forEach(it => { delete it.alt; if (!it.essay) it.review = false; });
+    applySecond(res, items2, settings.claudeModel);
+    res.claude = { model: settings.claudeModel, diff: (res.dual || {}).diff || 0 };
+    return true;
+  }
   async function serverGrade(e) {
     const model = settings.model || DEFAULT_MODEL;
     const j = await fnCall({
       action: "grade", prompt: buildPrompt(e), images: [e.photo, e.photo2].filter(Boolean), model: model,
-      schema: GEMINI_SCHEMA, dual: !!settings.dual, second_prompt: settings.dual ? buildReadPrompt(e) : "",
+      schema: GEMINI_SCHEMA, dual: !!settings.dual && !claudeReady(), second_prompt: (settings.dual && !claudeReady()) ? buildReadPrompt(e) : "",
       student_id: currentId || "", student_name: studentName(), unit_label: unitLabel(e.unit),
       exam_code: verSheet(e) ? examCode(e) : undefined,
       sides: verSheet(e) ? (keyPlan(e) || { pages: [] }).pages.map(x => x.slot) : undefined
@@ -7830,7 +7884,7 @@ create policy gns_state_rw on public.gns_state
     if (!j || !j.primary) throw new Error("서버 응답을 해석하지 못했습니다");
     const res = normalizeResult(j.primary, e, "ai", j.model || model);
     if (j.second && Array.isArray(j.second.items)) applySecond(res, j.second.items, j.second_model);
-    else if (settings.dual) res.dual = { model: "", diff: 0, compared: 0, failed: true };
+    else if (settings.dual && !claudeReady()) res.dual = { model: "", diff: 0, compared: 0, failed: true };
     res.via = "server";
     res.refs = (j.refs_used || 0) + (j.hw_used ? 1 : 0);
     res.hwNotes = j.hw_notes || 0;
@@ -8409,7 +8463,7 @@ create policy gns_state_rw on public.gns_state
     }
     if (!parsed) throw new Error("JSON 해석 실패");
     const out = normalizeResult(parsed, e, "ai", model);
-    if (settings.dual) {
+    if (settings.dual && !claudeReady()) {
       try {
         const m2 = model === "gemini-3.5-flash" ? "gemini-3.5-flash-lite" : "gemini-3.5-flash";
         const r2 = await fetchTimeout("https://generativelanguage.googleapis.com/v1beta/models/" + m2 + ":generateContent?key=" + encodeURIComponent(key), {
@@ -9015,6 +9069,11 @@ create policy gns_state_rw on public.gns_state
       err = ex;
     }
     /* 🔎 자동 검토 ① 답·정답·맞음틀림 앞뒤 맞추기 ② 두 AI 판독 비교 — 의심 문항이 있으면 한 번 더 채점해 나은 쪽을 쓴다 */
+    /* 🟠 Claude 교차 판독 — 키가 있으면 두 번째 판독을 Claude가 맡는다 (실패해도 채점은 그대로 진행) */
+    if (!err && res && claudeReady() && res.src === "ai" && !res.wrongPaper) {
+      if (btn) btn.textContent = "⏳ Claude가 교차 판독 중...";
+      try { await claudeCross(e, res); } catch (exC) {}
+    }
     if (!err && res && aiReady() && res.src === "ai" && !res.wrongPaper) {
       reviewResult(e, res);
       if (reviewCount(res) > 0) {
@@ -9221,7 +9280,7 @@ create policy gns_state_rw on public.gns_state
     const srcEl = $("#src" + k);
     if (srcEl) {
       srcEl.className = "grade-src " + (e.src === "ai" ? "ai" : e.src === "sample" ? "sample" : "");
-      srcEl.textContent = e.src === "ai" ? "AI 채점 · " + (res && res.model ? res.model : "")
+      srcEl.textContent = e.src === "ai" ? "AI 채점 · " + (res && res.model ? res.model : "") + (res && res.claude ? (res.claude.model ? " + 🟠 Claude 교차" : " · Claude 교차 실패") : "")
         : e.src === "sample" ? "샘플 채점" : e.src === "manual" ? "원장님 직접 입력" : "";
     }
     if (!res) return;
@@ -10070,6 +10129,34 @@ create policy gns_state_rw on public.gns_state
     settings.model = $("#modelSelect") ? $("#modelSelect").value : settings.model;
     saveSettings();
     toast("Gemini API 키를 저장했습니다 · 이 브라우저에만 보관됩니다");
+  });
+  function paintClaudeState() {
+    const el = $("#claudeState");
+    if (el) { el.textContent = claudeReady() ? "연결됨 · " + settings.claudeModel : "꺼짐"; el.className = "set-state" + (claudeReady() ? " on" : ""); }
+    const ms = $("#claudeModelSelect"); if (ms) ms.value = settings.claudeModel || CLAUDE_MODELS[0];
+  }
+  paintClaudeState();
+  const claudeSave = $("#claudeSave");
+  if (claudeSave) claudeSave.addEventListener("click", () => needAdmin("Claude 키를 넣으려면 원장님 PIN이 필요합니다.", () => {
+    const v = ($("#claudeKeyInput").value || "").trim();
+    if (v && !/^sk-ant-/.test(v)) { toast("Claude API 키는 sk-ant- 로 시작합니다 — Claude Console에서 만든 키 전체를 붙여넣어 주세요"); return; }
+    if (v) settings.claudeKey = v;
+    settings.claudeModel = ($("#claudeModelSelect") || {}).value || settings.claudeModel;
+    saveSettings(); paintClaudeState();
+    const inp = $("#claudeKeyInput"); if (inp) inp.value = "";
+    toast(settings.claudeKey ? "🟠 Claude 교차 판독을 켰습니다 · " + settings.claudeModel : "Claude 키가 없습니다");
+  }));
+  const claudeClear = $("#claudeClear");
+  if (claudeClear) claudeClear.addEventListener("click", () => needAdmin("Claude 키를 지우려면 원장님 PIN이 필요합니다.", () => {
+    settings.claudeKey = ""; saveSettings(); paintClaudeState(); toast("Claude 키를 지웠습니다 · 교차 판독은 Gemini 두 개로 돌아갑니다");
+  }));
+  const claudeTest = $("#claudeTest");
+  if (claudeTest) claudeTest.addEventListener("click", async () => {
+    if (!claudeReady()) { toast("먼저 Claude 키를 저장해 주세요"); return; }
+    claudeTest.disabled = true;
+    try { const t = await claudeCall([], "연결 확인입니다. JSON {\"ok\":true} 만 답하세요.", 64); toast(/ok/.test(t) ? "🟠 Claude 연결 성공 · " + settings.claudeModel : "응답은 왔지만 형식이 달라요: " + t.slice(0, 40)); }
+    catch (err) { toast("🟠 Claude 연결 실패 · " + String(err && err.message || err).slice(0, 120)); }
+    finally { claudeTest.disabled = false; }
   });
   const keyClear = $("#keyClear");
   if (keyClear) keyClear.addEventListener("click", () => {
