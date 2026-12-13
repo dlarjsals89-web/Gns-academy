@@ -2802,7 +2802,11 @@ create policy gns_state_rw on public.gns_state
     const pass = score >= mark;
     st.conquest = st.conquest || {};
     const c = st.conquest[unitId] || (st.conquest[unitId] = {});
-    if (pass) c[stageId] = true;
+    if (pass) {
+      c[stageId] = true;
+      /* 원장님이 예전에 통과를 취소했던 단계를 다시 통과하면 취소 표시를 되살림으로 바꾼다 */
+      if (st.cqOff && +st.cqOff[unitId + "|" + stageId] > 0) st.cqOff[unitId + "|" + stageId] = -Date.now();
+    }
     const ids = unitStageIds(UNIT[unitId]);
     const lvl = ids.filter(x => c[x]).length;
     if (!Object.keys(c).length) delete st.conquest[unitId];
@@ -10549,6 +10553,30 @@ create policy gns_state_rw on public.gns_state
   /* 📋 명부 칸 — 학생 명부(roster.html)에서 고친 값(rAt 이 더 새것)이면 그대로 따른다.
        force: 이 기기에서 바꾼 것이 없을 때(받아오기) 서버 값을 따른다 */
   const ROSTER_KEYS = ["name", "grade", "memo", "pin", "avatar", "statuses", "startUnit", "rAt"];
+  /* ✏️ 성적표 시험지 검토에서 고친 점수 — 학생 기록(exams)은 edAt 이 새것을 따르고,
+       통과가 취소된 도장은 cqOff {"단원|단계": 시각} 으로 지운다 (다시 통과하면 음수 시각으로 되살림) */
+  function gnsEditMerge(mine, other) {
+    const ox = Array.isArray(other.exams) ? other.exams : [];
+    if (ox.length && Array.isArray(mine.exams)) {
+      const at = {}; mine.exams.forEach((x, i) => { if (x && x.id) at[x.id] = i; });
+      ox.forEach(x => { if (!x || !x.id || at[x.id] == null) return; const i = at[x.id]; if ((+x.edAt || 0) > (+mine.exams[i].edAt || 0)) mine.exams[i] = x; });
+    }
+    const a = mine.cqOff || {}, b = other.cqOff || {};
+    if (Object.keys(b).length) {
+      const m = Object.assign({}, a);
+      Object.keys(b).forEach(k2 => { if (Math.abs(+b[k2] || 0) > Math.abs(+m[k2] || 0)) m[k2] = b[k2]; });
+      mine.cqOff = m;
+    }
+  }
+  function gnsCqOff(st) {
+    const off = st && st.cqOff;
+    if (!off || !st.conquest) return;
+    Object.keys(off).forEach(k2 => {
+      if (!(+off[k2] > 0)) return;
+      const p = k2.split("|"), c = st.conquest[p[0]];
+      if (c && c[p[1]]) { delete c[p[1]]; if (!Object.keys(c).length) delete st.conquest[p[0]]; }
+    });
+  }
   function rosterAdopt(mine, other, force) {
     const a = +mine.rAt || 0, b = +other.rAt || 0;
     if (!(b > a || (force && b >= a))) return;
@@ -10566,6 +10594,7 @@ create policy gns_state_rw on public.gns_state
       /* 같은 학생이 양쪽에 있으면 단계 통과 도장을 합친다 */
       const mine = out.find(x => String(x.id) === k);
       rosterAdopt(mine, s, force);
+      gnsEditMerge(mine, s);
       mine.conquest = mine.conquest || {};
       const cq = (s.conquest && typeof s.conquest === "object") ? s.conquest : {};
       Object.keys(cq).forEach(uid => {
@@ -10573,6 +10602,7 @@ create policy gns_state_rw on public.gns_state
         Object.keys(cq[uid] || {}).forEach(st => { if (cq[uid][st]) a[st] = true; });
       });
       mergeFirst(mine, s);
+      gnsCqOff(mine);
     });
     return Object.assign({}, cloudStu, localStu, { students: out });
   }
@@ -10598,9 +10628,11 @@ create policy gns_state_rw on public.gns_state
       try { cur = JSON.parse(localStorage.getItem(MAP_EXAM_KEY) || "null"); } catch (e) {}
       const seen = {}, out = [];
       const push = r => {
-        if (!r || !r.id || seen[r.id]) return;
+        if (!r || !r.id) return;
+        /* ✏️ 성적표에서 원장님이 고친 기록(edAt)이 더 새것이면 그것으로 바꾼다 */
+        if (seen[r.id]) { const i = seen[r.id] - 1; if ((+r.edAt || 0) > (+out[i].edAt || 0)) out[i] = r; return; }
         if (r.studentId && gone[String(r.studentId)]) return;
-        seen[r.id] = 1; out.push(r);
+        out.push(r); seen[r.id] = out.length;
       };
       ((cur && Array.isArray(cur.records)) ? cur.records : []).forEach(push);
       doc.exams.records.forEach(push);

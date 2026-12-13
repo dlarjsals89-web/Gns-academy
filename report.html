@@ -235,8 +235,11 @@ function liveRecords(){
   const push=r=>{
     if(!r)return;const sid=String(r.studentId||r.sid||"");if(!sid)return;
     const at=+r.at||0;const unit=r.unit||"";const stage=r.stage||"";
-    const k=sid+"|"+unit+"|"+stage+"|"+at;if(seen[k])return;seen[k]=1;
-    out.push({id:"L:"+k,sid:"L:"+sid,date:at?new Date(at).toISOString().slice(0,10):"",
+    const k=sid+"|"+unit+"|"+stage+"|"+at;
+    /* ✏️ 시험지 검토에서 고친 기록(edAt)이 더 새것이면 그것으로 바꾼다 */
+    if(seen[k]){const i=seen[k]-1;if((+r.edAt||0)>(out[i].edAt||0)){out[i].score=Math.round(+r.score||0);out[i].pass=(r.pass!=null?!!r.pass:out[i].score>=PASS);out[i].edAt=+r.edAt||0}return}
+    seen[k]=out.length+1;
+    out.push({edAt:+r.edAt||0,id:"L:"+k,sid:"L:"+sid,date:at?new Date(at).toISOString().slice(0,10):"",
       unit:unit,stage:stage,score:Math.round(+r.score||0),pass:(r.pass!=null?!!r.pass:(+r.score||0)>=PASS),
       timeMs:(r.timeMs!=null?+r.timeMs:null),wrong:r.wrong||[],weak:r.weak_points||[],live:true,at:at,pk:r.pkey||r.code||""});
   };
@@ -384,6 +387,102 @@ function phMark(src,marks){return new Promise(res=>{const img=new Image();img.on
 function phNote(a){const note=String(a.steps||"").trim();if(!note||!/[①②③④⑤]/.test(note))return"";
  const ded=a.points!=null&&a.max!=null?Number(a.max)-Number(a.points):0;
  return((ded>0?"-"+(Math.round(ded*10)/10)+"점 ":"")+note).slice(0,60)}
+/* ============ ✏️ 시험지 검토에서 원장님이 채점 고치기 (2026-12-13) ============
+   · 문항마다 맞음(O)·틀림(X)을 누르고, 서술형은 받은 점수를 직접 넣는다.
+   · [고친 채점 저장] → ① 서버 보관함(archive-edit) ② 서버 성적 기록(gns-main: 점수·통과·진도 도장) ③ 이 기기 기록.
+   · 고친 기록에는 edAt 을 찍어 시험장·진도표·3D가 동기화할 때 고친 값을 따른다.
+     통과가 취소되면 cqOff 로 진도 도장을 지운다 (다시 통과하면 되살아남). */
+function phMax(a){const m=Number(a.max);return a.max!=null&&isFinite(m)&&m>0?m:1}
+function phPts(a){return a.points!=null&&isFinite(Number(a.points))?Number(a.points):(a.ok?phMax(a):0)}
+function phIsEssay(a){return phMax(a)>1||/[①②③④⑤]/.test(String(a.steps||""))}
+function phCalc(it,ed){
+ const ans=it.answers||[];let o=0,n=0,t=0;
+ ans.forEach((a,i)=>{const m=phMax(a);t+=m;o+=phPts(a);const e=ed[i];n+=e?(e.points!=null?e.points:(e.ok?m:0)):phPts(a)});
+ const oPct=t?Math.round(o/t*100):0,nPct=t?Math.round(n/t*100):0,s0=Number(it.score);
+ let score;
+ if(!isFinite(s0)||Math.abs(s0-oPct)<=1)score=nPct;
+ else if(Math.round(o)===s0)score=Math.round(n);
+ else score=Math.max(0,Math.min(100,s0+(nPct-oPct)));
+ return{score,changed:Object.keys(ed).length>0}
+}
+function phEditor(side,it,id){
+ const ans=it.answers,ed={};
+ const t=el("table");t.className="ans";const h=el("thead");h.innerHTML="<tr><th>문항<th>학생 답<th>정답<th>채점 (눌러서 고치기)</tr>";t.append(h);const b=el("tbody");
+ const sum=el("p","","mut"),save=el("button","💾 고친 채점 저장","b");save.disabled=true;
+ const paint=()=>{const c=phCalc(it,ed),n=Object.keys(ed).length;
+  sum.textContent=(n?"고친 문항 "+n+"개 · 점수 "+(it.score!=null?it.score:"—")+"점 → "+c.score+"점"+(c.score>=PASS?" (통과)":" (미통과)"):"AI 채점 "+(it.score!=null?it.score+"점":"")+" · 고칠 문항을 누르세요")+(ans.some(a=>a.ed)?" · ✏️ 원장님이 고친 적 있음":"");
+  save.disabled=!n};
+ ans.forEach((a,i)=>{
+  const m=phMax(a),cell=el("span");cell.style.cssText="display:flex;gap:4px;align-items:center;flex-wrap:wrap";
+  const cur=()=>ed[i]||{ok:!!a.ok,points:a.points!=null?Number(a.points):null};
+  const set=(ok,pt)=>{const same=ok===!!a.ok&&((pt==null&&a.points==null)||Number(pt)===phPts(a));if(same)delete ed[i];else ed[i]={ok:ok,points:pt};draw();paint()};
+  const bo=el("button","O","b"),bx=el("button","X","b");[bo,bx].forEach(x=>x.style.cssText="padding:3px 10px;min-width:34px");
+  bo.onclick=()=>set(true,phIsEssay(a)?m:(a.points!=null?m:null));bx.onclick=()=>set(false,phIsEssay(a)?0:(a.points!=null?0:null));
+  let inp=null;
+  if(phIsEssay(a)){inp=el("input");inp.type="number";inp.min="0";inp.max=String(m);inp.step="0.5";inp.style.cssText="width:58px;padding:3px 4px";
+   inp.oninput=()=>{let v=Number(inp.value);if(!isFinite(v))return;v=Math.max(0,Math.min(m,Math.round(v*2)/2));set(v>=m,v)}}
+  const draw=()=>{const c=cur(),p=c.points!=null?c.points:(c.ok?m:0);
+   bo.className="b"+(c.ok?"":" g");bx.className="b"+(!c.ok&&p===0?"":" g");
+   bo.style.background=c.ok?"#16a34a":"";bo.style.color=c.ok?"#fff":"";bx.style.background=(!c.ok&&p===0)?"#dc2626":"";bx.style.color=(!c.ok&&p===0)?"#fff":"";
+   if(inp&&document.activeElement!==inp)inp.value=String(p);
+   row.style.background=ed[i]?"#fff7d6":""};
+  cell.append(bo,bx);if(inp){cell.append(inp,el("small","/ "+m+"점"))}
+  if(a.steps)cell.append(el("small",String(a.steps),"mut"));
+  const row=tr([String(a.label||a.no||""),a.student_answer||"",a.correct_answer||"",cell]);
+  if(a.ed)row.title="원장님이 고친 문항 (AI: "+(a.ai_ok?"O":"X")+(a.ai_points!=null?" "+a.ai_points+"점":"")+")";
+  draw();b.append(row)});
+ t.append(b);
+ save.onclick=async()=>{
+  const c=phCalc(it,ed),edits=Object.keys(ed).map(k=>({i:+k,ok:ed[k].ok,points:ed[k].points}));
+  setBusy(save,true,"저장 중…");
+  try{
+   const j=await phCall({action:"archive-edit",id:id,edits:edits,score:c.score});
+   it.answers=j.answers||it.answers;it.score=j.score;PH.cache[id]=it;
+   const li=PH.items.find(x=>x.id===id);if(li)li.score=j.score;
+   let msg="✅ 보관함 채점을 고쳤어요 · "+j.score+"점";
+   try{const r=await phSyncRecord(it,j.score);msg+=r?" · 성적·진도표에도 반영 ("+(r.pass?"통과":"미통과")+")":" · ⚠ 성적 기록을 찾지 못해 보관함 점수만 고쳤어요"}catch(e2){msg+=" · ⚠ 성적 기록 반영 실패: "+String(e2.message||e2).slice(0,60)}
+   phSetRev(id,true);phStat(msg,"ok");phRender();phOpen(id);
+  }catch(e){phStat("⚠ 저장 실패 · "+String(e.message||e),"no");setBusy(save,false)}
+ };
+ const bar=el("div");bar.className="row";bar.style.cssText="gap:8px;align-items:center;margin:6px 0 10px";bar.append(save,sum);
+ side.append(bar,t);paint();
+}
+/* 고친 점수를 성적 기록(서버 gns-main · 이 기기)에 반영 — 같은 학생·단원·단계 중 확정 시각이 가장 가까운 기록 */
+function phApplyDoc(stuDoc,exDoc,it,score,now){
+ const sid=String(it.student_id),cAt=Date.parse(it.confirmed_at)||0;let best=null;
+ const cand=[];((exDoc&&exDoc.records)||[]).forEach(r=>{if(r&&String(r.studentId)===sid&&r.unit===it.unit&&r.stage===it.stage)cand.push(r)});
+ const st=((stuDoc&&stuDoc.students)||[]).find(s=>s&&String(s.id)===sid);
+ ((st&&st.exams)||[]).forEach(x=>{if(x&&x.unit===it.unit&&x.stage===it.stage)cand.push(x)});
+ cand.forEach(r=>{const d=Math.abs((+r.at||0)-cAt);if(d<45*60e3&&(!best||d<best.d))best={d:d,at:+r.at||0,mark:+r.passMark||PASS}});
+ if(!best)return null;
+ const pass=score>=best.mark;let hit=0;
+ const fix=r=>{if(r&&(+r.at||0)===best.at&&r.unit===it.unit&&r.stage===it.stage){r.score=score;r.pass=pass;r.edAt=now;r.edBy="report";if(r.correct!=null)r.correct=score;hit++}};
+ ((exDoc&&exDoc.records)||[]).forEach(r=>{if(String(r&&r.studentId)===sid)fix(r)});
+ if(st){(st.exams||[]).forEach(fix);
+  const k=it.unit+"|"+it.stage;st.conquest=st.conquest||{};st.cqOff=st.cqOff||{};
+  const stillPass=((st.exams||[]).some(x=>x&&x.unit===it.unit&&x.stage===it.stage&&x.pass&&(+x.at||0)!==best.at))||((exDoc&&exDoc.records)||[]).some(r=>r&&String(r.studentId)===sid&&r.unit===it.unit&&r.stage===it.stage&&r.pass&&(+r.at||0)!==best.at);
+  if(pass){(st.conquest[it.unit]=st.conquest[it.unit]||{})[it.stage]=true;if(+st.cqOff[k]>0)st.cqOff[k]=-now}
+  else if(!stillPass){const c=st.conquest[it.unit];if(c){delete c[it.stage];if(!Object.keys(c).length)delete st.conquest[it.unit]}st.cqOff[k]=now}
+  st.exams=(st.exams||[]).slice(-80)}
+ return hit?{pass:pass,at:best.at}:null;
+}
+async function phSyncRecord(it,score){
+ const now=Date.now();let res=null;
+ /* ① 서버 */
+ const c=cloudCfgR();
+ if(c.url&&c.key){
+  const r=await fetch(c.url+"/rest/v1/gns_state?id=eq.gns-main&select=students,exams",{headers:{apikey:c.key,Authorization:"Bearer "+c.key},cache:"no-store"});
+  if(!r.ok)throw new Error("서버 읽기 HTTP "+r.status);
+  const row=(await r.json())[0];
+  if(row){res=phApplyDoc(row.students,row.exams,it,score,now);
+   if(res){const p=await fetch(c.url+"/rest/v1/gns_state?on_conflict=id",{method:"POST",headers:{apikey:c.key,Authorization:"Bearer "+c.key,"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({id:"gns-main",students:row.students,exams:row.exams,updated_at:new Date().toISOString()})});
+    if(!p.ok)throw new Error("서버 저장 HTTP "+p.status)}}
+ }
+ /* ② 이 기기 */
+ try{const sd=readLS(STU_KEY),ed=readLS(EXAM_KEY);if(sd||ed){const r2=phApplyDoc(sd||{students:[]},ed||{records:[]},it,score,now);if(r2){if(sd)localStorage.setItem(STU_KEY,JSON.stringify(sd));if(ed)localStorage.setItem(EXAM_KEY,JSON.stringify(ed));res=res||r2}}}catch(e){}
+ try{await pullCloud();reloadLive();render()}catch(e){}
+ return res;
+}
 async function phOpen(id){
  PH.cur=id;phRender();const V=$("phView");V.hidden=false;V.replaceChildren(el("p","시험지 사진을 불러오는 중…","mut"));
  try{
@@ -403,11 +502,9 @@ async function phOpen(id){
    const g=el("img");g.src=src;g.alt=(i+1)+"쪽 사진";a.append(g,el("small",(i+1)+"쪽 · "+(marks.length?(marks.some(phPart)?"⭕ 맞음 · △ 부분점수 · ✔ 틀림 표시 · ":"⭕ 맞음 · ✔ 틀림 표시 · "):"")+"눌러서 크게 보기"));im.append(a)}
   if((it.photo1||it.photo2)&&!allAns.some(a=>Array.isArray(a.box)))im.append(el("small","이 시험지는 문항 위치 정보가 없어 사진에 O·✓ 표시를 못 했습니다 (오늘 이후 AI로 채점한 시험지부터 표시됩니다)","mut"));
   if(!it.photo1&&!it.photo2)im.append(el("p","이 시험지 사진은 원장님 PC 폴더로 옮겨져 서버에는 없습니다.","mut"));
-  const side=el("div");side.append(el("h2","학생 답 · AI 채점"));
+  const side=el("div");side.append(el("h2","학생 답 · 채점 고치기"));
   const ans=Array.isArray(it.answers)?it.answers:[];
-  if(ans.length){const t=el("table");t.className="ans";const h=el("thead");h.innerHTML="<tr><th>문항<th>학생 답<th>정답<th>채점</tr>";t.append(h);const b=el("tbody");
-   ans.forEach(a=>{const pp=phPart(a),pt=a.points!=null&&a.max!=null?" "+a.points+"/"+a.max+"점":"";b.append(tr([String(a.label||a.no||""),a.student_answer||"",a.correct_answer||"",el("span",(a.ok?"O":pp?"△":"X")+pt+(a.steps?" · "+a.steps:""),a.ok?"ok":pp?"notrev":"no")]))});t.append(b);
-   const n=ans.filter(a=>a.ok).length,np=ans.filter(phPart).length;side.append(el("p","맞음 "+n+(np?" · 부분점수 "+np:"")+" / "+ans.length+"문항","mut"),t)}
+  if(ans.length){phEditor(side,it,id)}
   else side.append(el("p","저장된 문항별 답이 없습니다.","mut"));
   pv.append(im,side);V.append(pv);
   V.scrollIntoView({behavior:"smooth",block:"start"});
