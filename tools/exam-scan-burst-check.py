@@ -459,6 +459,90 @@ with sync_playwright() as p:
     ok('⑧-H 콘솔 에러 0', not eI, eI[:3])
     cI.close()
 
+    # ── ⑧-I 채점이 ‘다른 단원 시험지’라고 하면 보류하지 않고 그 단원으로 바꿔 다시 채점 ──
+    cJ, pJ, eJ = open_page(API_SETTINGS)
+    wrongG = json.loads(json.dumps(GRADE_FULL)); wrongG.update({"paper_code": "e34-mul", "paper_title": "곱셈과 나눗셈", "paper_stage": "개념"})
+    rightG = json.loads(json.dumps(GRADE_FULL)); rightG.update({"paper_code": "e34-mul", "paper_title": "곱셈과 나눗셈", "paper_stage": "개념"})
+    hitsJ = {"n": 0}
+    def hJ(route):
+        hitsJ["n"] += 1
+        g = wrongG
+        route.fulfill(status=200, content_type="application/json", body=json.dumps({"candidates": [{"content": {"parts": [{"text": json.dumps(g, ensure_ascii=False)}]}}]}, ensure_ascii=False))
+    pJ.route("https://generativelanguage.googleapis.com/**", hJ)
+    pJ.evaluate("() => { window.__GNS_TEST = { paperId: null }; }")
+    connect(pJ); pJ.click('#scanAutoSave'); pJ.wait_for_timeout(250)
+    add_file(pJ, 'wp-1.jpg', JPG1_B64); add_file(pJ, 'wp-2.jpg', JPG2_B64, delta=10)
+    pJ.wait_for_function("() => window.__GNS_EXAM__.scan.state().grades >= 1 && !!(window.__GNS_EXAM__.scan.state().lastAutoSave||{}).text", timeout=120000)
+    pJ.wait_for_timeout(800)
+    infoJ = pJ.evaluate("""() => { const z = JSON.parse(localStorage.getItem('gns-exam-zone-v2') || localStorage.getItem('gns-exam-zone-v1') || '{}');
+      return { keys: Object.keys(z), unit: localStorage.getItem('gns-exam-unit-v1') }; }""")
+    ok('⑧-I 다른 단원(e34-mul)으로 읽히면 그 단원으로 바꿔 다시 채점', hitsJ["n"] >= 2 and infoJ['unit'] == 'e34-mul', (hitsJ, infoJ))
+    ok('⑧-I 콘솔 에러 0', not eJ, eJ[:3])
+    cJ.close()
+
+    # ── ⑧-J 옮겨 갈 자리에 이미 저장 끝난 시험지가 있어도 보류하지 않고 비운 뒤 채점·저장 ──
+    cK, pK, eK = open_page(API_SETTINGS)
+    mock_grade(pK, GRADE_FULL)
+    pK.evaluate("(v) => { window.__GNS_TEST = { paperId: v }; }", {"unit_code": "초4-01", "unit_title": "네 자리 수", "stage": "개념", "confidence": 0.95})
+    connect(pK); pK.click('#scanAutoSave'); pK.wait_for_timeout(250)
+    add_file(pK, 'db-1.jpg', JPG1_B64); add_file(pK, 'db-2.jpg', JPG2_B64, delta=10)
+    pK.wait_for_function("() => window.__GNS_EXAM__.scan.state().autoSaved >= 1", timeout=90000)
+    pK.wait_for_timeout(600)
+    pK.evaluate("() => window.__GNS_EXAM__.switchUnit('e34-mul')"); pK.wait_for_timeout(600)
+    add_file(pK, 'db2-1.jpg', JPG1_B64, delta=200); add_file(pK, 'db2-2.jpg', JPG2_B64, delta=210)
+    pK.wait_for_function("() => window.__GNS_EXAM__.scan.state().autoSaved >= 2 || /옮기지 못했/.test((window.__GNS_EXAM__.scan.state().lastAutoSave||{}).text||'')", timeout=120000)
+    pK.wait_for_timeout(500)
+    stK = scan_state(pK)
+    ok('⑧-J 자리에 저장 끝난 시험지가 있어도 보류 없이 두 번째도 자동 저장', stK['autoSaved'] >= 2, {k: stK.get(k) for k in ('autoSaved', 'lastAutoSave')})
+    ok('⑧-J 콘솔 에러 0', not eK, eK[:3])
+    cK.close()
+
+    # ── ⑧-K 확인함에서 연 시험지 — 학생을 바꾸면 결과 그대로 따라가고, 단원을 바꾸면 따라가서 다시 채점 ──
+    STU3 = json.loads(json.dumps(STUDENTS))
+    STU3["students"].append({"id": "stu-b", "name": "다른학생", "grade": "e4", "memo": "", "createdAt": 2,
+                             "statuses": {}, "conquest": {}, "exams": [], "pin": None, "demo": False})
+    cL = browser.new_context(viewport={"width": 1440, "height": 900}, locale='ko-KR'); pL = cL.new_page(); eL = []
+    pL.on('pageerror', lambda e: eL.append(str(e)))
+    seed(pL, API_SETTINGS, STU3)
+    pL.add_init_script("try { sessionStorage.setItem('gns-admin-session', String(Date.now())); } catch (e) {}")
+    pL.add_init_script(FAKE_DIR)
+    pL.goto(BASE + '/exam-zone.html', wait_until='networkidle'); pL.wait_for_timeout(700)
+    hitsL = {"n": 0}
+    bL = json.dumps({"candidates": [{"content": {"parts": [{"text": json.dumps(GRADE_FULL, ensure_ascii=False)}]}}]}, ensure_ascii=False)
+    def hL(route):
+        hitsL["n"] += 1; route.fulfill(status=200, content_type="application/json", body=bL)
+    pL.route("https://generativelanguage.googleapis.com/**", hL)
+    pL.evaluate("() => { window.__GNS_TEST = { paperId: null }; }")
+    connect(pL)      # 자동 저장 꺼짐 → 채점 뒤 확인함으로
+    add_file(pL, 'ib-1.jpg', JPG1_B64); add_file(pL, 'ib-2.jpg', JPG2_B64, delta=10)
+    pL.wait_for_function("() => window.__GNS_EXAM__.scan.state().inbox >= 1", timeout=90000)
+    pL.evaluate("() => window.__GNS_EXAM__.scan.inboxOpen(0)"); pL.wait_for_timeout(1200)
+    pL.evaluate("() => window.__GNS_EXAM__.switchStudent('stu-b')"); pL.wait_for_timeout(1500)
+    eb = entry(pL, 1)
+    ok('⑧-K 학생을 바꾸면 시험지·점수가 그 학생 자리로 따라감', eb['photo'] and eb['result'] and eb['result']['score'] == 92, {'photo': bool(eb['photo']), 'score': (eb['result'] or {}).get('score')})
+    n0 = hitsL["n"]
+    pL.evaluate("() => window.__GNS_EXAM__.switchUnit('e34-mul')")
+    pL.wait_for_function("(n) => !!window.__GNS_EXAM__.entry(1).result", arg=n0, timeout=90000); pL.wait_for_timeout(800)
+    eu = entry(pL, 1)
+    ok('⑧-K 단원을 바꾸면 시험지가 따라가고 그 단원으로 다시 채점', eu['photo'] and eu['unit'] == 'e34-mul' and hitsL["n"] > n0, {'photo': bool(eu['photo']), 'unit': eu.get('unit'), 'calls': hitsL["n"] - n0})
+    ok('⑧-K 콘솔 에러 0', not eL, eL[:3])
+    cL.close()
+
+    # ── ⑧-L 앞장·뒷장이 거꾸로 들어오면(1번 사진이 2/2쪽) 바꿔 끼우고 채점·저장 ──
+    cM, pM, eM = open_page(API_SETTINGS)
+    mock_grade(pM, GRADE_FULL)
+    pM.evaluate("""() => { let n = 0; window.__GNS_TEST = { paperId: (e) => { n++; window.__swapCalls = n;
+      return n === 1 ? { unit_code: '초4-01', unit_title: '네 자리 수', stage: '개념', page_side: 2, confidence: 0.9 }
+                     : { unit_code: '초4-01', unit_title: '네 자리 수', stage: '개념', page_side: 1, student_name: '스캔테스트', confidence: 0.95 }; } }; }""")
+    connect(pM); pM.click('#scanAutoSave'); pM.wait_for_timeout(250)
+    add_file(pM, 'sw-1.jpg', JPG2_B64); add_file(pM, 'sw-2.jpg', JPG1_B64, delta=10)
+    pM.wait_for_function("() => window.__GNS_EXAM__.scan.state().autoSaved >= 1 || !!(window.__GNS_EXAM__.scan.state().lastAutoSave||{}).text", timeout=90000)
+    pM.wait_for_timeout(500)
+    sw = pM.evaluate("() => ({ calls: window.__swapCalls, swapped: !!window.__GNS_EXAM__.entry(1).swapped, saved: window.__GNS_EXAM__.scan.state().autoSaved })")
+    ok('⑧-L 거꾸로 들어온 앞·뒷장을 바꿔 끼우고 다시 읽어 자동 저장', sw['calls'] == 2 and sw['swapped'] and sw['saved'] == 1, sw)
+    ok('⑧-L 콘솔 에러 0', not eM, eM[:3])
+    cM.close()
+
     browser.close()
 
 fails = [r for r in results if not r[1]]

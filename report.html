@@ -31,6 +31,14 @@ th{background:#f3f5fa;font-weight:600}.ok{color:var(--ok);font-weight:700}.no{co
 .dt-pass b{color:#2e7d32;margin-right:4px}
 .dt-pass span{display:inline-block;margin-right:9px;white-space:nowrap}
 .dt-pass i{font-style:normal;color:#2e7d32;font-weight:700}
+.pace{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:2px 0 10px;padding:8px 12px;border-radius:10px;background:#F3F6FF;border:1px solid #D6DFFB;font-size:12.5px}
+.pace b{color:#1d3a8a}
+.pace i{font-style:normal;font-weight:800;font-size:15px;color:#1d4ed8}
+.pace small{color:#888}
+.pace .ar{color:#999}
+.pace em{font-style:normal;font-weight:800;margin-left:auto}
+.pace em.up{color:#1E7D45}
+.pace em.down{color:#B3261E}
 .ub-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .ub{border:1px solid #ddd;border-radius:8px;padding:7px 9px;break-inside:avoid;page-break-inside:avoid}
 .ub-h{display:flex;align-items:baseline;gap:6px;font-size:12.5px;font-weight:800;margin-bottom:2px}
@@ -250,12 +258,13 @@ function liveStudents(){
   stuDocs().forEach(doc=>(doc.students||[]).forEach(s=>{if(!s||!s.id||s.demo||seen[s.id])return;seen[s.id]=1;out.push({id:"L:"+s.id,name:s.name||"이름 없음",grade:GRADE_LABEL[s.grade]||s.grade||"",live:true,raw:s})}));
   return out;
 }
+const HIST={};
 function liveRecords(){
   const out=[];const seen={};
   const push=r=>{
     if(!r)return;const sid=String(r.studentId||r.sid||"");if(!sid)return;
     const at=+r.at||0;const unit=r.unit||"";const stage=r.stage||"";
-    const k=sid+"|"+unit+"|"+stage+"|"+at;
+    const k=sid+"|"+unit+"|"+stage+"|"+Math.floor(at/60000);
     /* ✏️ 시험지 검토에서 고친 기록(edAt)이 더 새것이면 그것으로 바꾼다 */
     if(seen[k]){const i=seen[k]-1;if((+r.edAt||0)>(out[i].edAt||0)){out[i].score=Math.round(+r.score||0);out[i].pass=(r.pass!=null?!!r.pass:out[i].score>=PASS);out[i].edAt=+r.edAt||0}return}
     seen[k]=out.length+1;
@@ -265,6 +274,12 @@ function liveRecords(){
   };
   [readLS(EXAM_KEY)||{},CLOUD.exams||{}].forEach(ex=>(ex.records||[]).forEach(r=>{if(r&&!r.demo)push(r)}));
   stuDocs().forEach(stu=>(stu.students||[]).forEach(s=>{(s.exams||[]).forEach(e=>push(Object.assign({studentId:s.id},e)))}));
+  /* 📚 오래된 응시 — 시험장은 최근 80건만 남기므로 단원·단계별 요약(hist)에서 되살린다 */
+  const VNO={concept:"01",calc:"02",app:"03"};
+  stuDocs().forEach(stu=>(stu.students||[]).forEach(s=>{const H=s&&s.hist;if(!H||typeof H!=="object")return;
+    Object.keys(H).forEach(hk=>{const [u,st]=hk.split("|");const h=H[hk]||{};HIST["L:"+s.id+"|"+hk]={w:h.w||{},x:h.x||{}};
+      (h.a||[]).forEach(q=>{if(!Array.isArray(q))return;const v=+q[2]||0;
+        push({studentId:s.id,unit:u,stage:st,score:+q[0]||0,pass:!!q[3],at:(+q[1]||0)*60000,pkey:v&&VNO[st]?u+"-"+VNO[st]+"-v"+String(v).padStart(2,"0"):u+":"+st+":v0",hist:true})})})}));
   out.sort((a,b)=>b.at-a.at);
   /* 같은 학생 · 같은 시험지(코드)는 마지막 것만 (시험장 덮어쓰기와 같은 규칙) */
   const lastPk={};
@@ -611,6 +626,24 @@ function unitBlocks(rs){
 function bars(rs){const w=620,h=150,n=rs.length,bw=Math.min(46,(w-40)/n-8);let s='<svg viewBox="0 0 '+w+' '+(h+34)+'" width="100%" role="img" aria-label="시험별 점수 막대 그래프"><line x1="30" y1="'+h+'" x2="'+w+'" y2="'+h+'" stroke="#999"/>';
  [0,50,100].forEach(v=>{const y=h-v*1.3;s+='<text x="0" y="'+(y+4)+'" font-size="10" fill="#666">'+v+'</text><line x1="30" y1="'+y+'" x2="'+w+'" y2="'+y+'" stroke="#e3e3e3"/>'});
  rs.forEach((r,i)=>{const x=40+i*((w-50)/n),bh=Math.max(1,r.score*1.3);s+='<rect x="'+x+'" y="'+(h-bh)+'" width="'+bw+'" height="'+bh+'" fill="'+(r.pass?"#14284b":"#c4453a")+'"/><text x="'+(x+bw/2)+'" y="'+(h-bh-4)+'" font-size="11" text-anchor="middle">'+(+r.score)+'</text><text x="'+(x+bw/2)+'" y="'+(h+14)+'" font-size="9" text-anchor="middle" fill="#555">'+(r.date||"").slice(5)+'</text>'});return s+"</svg>"}
+/* 🎯 통과까지 걸린 횟수 — 이번 달 vs 지난달 (단원·단계마다 처음 통과한 응시가 몇 번째였는지, 통과한 달 기준 평균) */
+function passPace(sid,B){
+ const all=allRecords().filter(r=>r.sid===sid).sort((a,b)=>(a.at||0)-(b.at||0)||String(a.date).localeCompare(String(b.date)));
+ const g={};all.forEach(r=>{if(!r.unit||!r.stage)return;(g[r.unit+"|"+r.stage]=g[r.unit+"|"+r.stage]||[]).push(r)});
+ const end=(B&&B[0]!=="9")?B:new Date().toISOString().slice(0,10);
+ const ym=String(end).slice(0,7),d=new Date(ym+"-01T00:00:00");d.setMonth(d.getMonth()-1);const pm=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
+ const bucket={};bucket[ym]=[];bucket[pm]=[];
+ Object.keys(g).forEach(k=>{const a=g[k],i=a.findIndex(r=>r.pass);if(i<0)return;const m=String(a[i].date).slice(0,7);if(bucket[m])bucket[m].push(i+1)});
+ const av=l=>l.length?Math.round(l.reduce((x,y)=>x+y,0)/l.length*10)/10:null;
+ const now=av(bucket[ym]),prev=av(bucket[pm]);
+ if(now==null&&prev==null)return null;
+ const mn=m=>Number(m.slice(5))+"월";
+ const box=el("div",null,"pace");
+ let h='<b>🎯 통과까지 걸린 횟수</b>';
+ h+='<span>'+mn(pm)+' 평균 <i>'+(prev==null?"—":prev+"번")+'</i>'+(prev!=null?' <small>('+bucket[pm].length+'개 통과)</small>':'')+'</span><span class="ar">→</span>';
+ h+='<span>'+mn(ym)+' 평균 <i>'+(now==null?"—":now+"번")+'</i>'+(now!=null?' <small>('+bucket[ym].length+'개 통과)</small>':'')+'</span>';
+ if(now!=null&&prev!=null){const df=Math.round((prev-now)*10)/10;h+=df>0?'<em class="up">'+df+'번 더 빨리 통과 👍</em>':df<0?'<em class="down">'+(-df)+'번 더 걸렸어요</em>':'<em>지난달과 같아요</em>'}
+ box.innerHTML=h;return box}
 function report(){
  const sid=$("pS").value,s=findStudent(sid),A=$("pA").value||"0000-00-00",B=$("pB").value||"9999-99-99",sh=$("sheet");sh.replaceChildren();
  if(!s){sh.append(el("p","먼저 학생을 등록하거나 시험장 데이터를 읽어 주세요.","mut"));return}
@@ -631,7 +664,7 @@ function report(){
  stT.append(stB);
  sh.append(el("h3","단계별 성적"),stT);
  /* 📈 단원별 그래프 · 몇 회차 몇 번째에 통과 */
- const ubh=unitBlocks(rs);if(ubh){const ub=el("div");ub.innerHTML=ubh;sh.append(el("h3","단원별 통과 기록"),ub)}
+ const ubh=unitBlocks(rs);if(ubh){const ub=el("div");ub.innerHTML=ubh;sh.append(el("h3","단원별 통과 기록"));const pc2=passPace(sid,B);if(pc2)sh.append(pc2);sh.append(ub)}
  const an=analyze(rs);
  const ab=el("div",null,"an");
  [["통과율",an.rate+"% ("+an.pc+"/"+an.n+")"],["점수 흐름",an.trend?(an.trend.d>0?"▲ ":an.trend.d<0?"▼ ":"")+an.trend.a+" → "+an.trend.b:"기록 부족"],["새로 통과한 단원",an.units+"개"],["연속 통과",an.streak+"회"]].forEach(([k,v])=>{const d=el("div");d.append(el("span",k));const b=el("b",v);if(k==="점수 흐름"&&an.trend)b.className=an.trend.d>=5?"up":an.trend.d<=-5?"down":"";d.append(b);ab.append(d)});
@@ -648,6 +681,7 @@ function report(){
   go.forEach(k=>{const a=grp[k],r0=a[0],last=a[a.length-1];
    const later=rs.find(x=>x.pass&&x.unit===r0.unit&&x.stage===r0.stage&&(x.at||0)>(last.at||0));
    const wc={},kc={};a.forEach(r=>{(r.wrong||[]).forEach(w=>{wc[w]=(wc[w]||0)+1});(r.weak||[]).forEach(w=>{kc[w]=(kc[w]||0)+1})});
+   const hs=HIST[r0.sid+"|"+r0.unit+"|"+r0.stage];if(hs){Object.keys(hs.w||{}).forEach(w=>{kc[w]=Math.max(kc[w]||0,hs.w[w])});Object.keys(hs.x||{}).forEach(w=>{wc[w]=Math.max(wc[w]||0,hs.x[w])})}
    const top=(o,m)=>Object.keys(o).sort((p,q)=>o[q]-o[p]).slice(0,m);
    const wtop=top(wc,4).map(w=>w+(wc[w]>1?"("+wc[w]+")":"")).join(", ")||"—";
    const ktop=top(kc,3).map(w=>w+(kc[w]>1?" ×"+kc[w]:"")).join(" · ")||"기록된 약점 없음";
