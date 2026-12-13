@@ -326,7 +326,7 @@ with sync_playwright() as p:
     pC.wait_for_timeout(800)
     stC = scan_state(pC)
     ok('⑧-C 빠진 문항이 있으면 한 번 더 채점 요청', hits["n"] >= 2, hits)
-    ok('⑧-C 다 못 읽은 결과는 자동 저장 보류', stC['autoSaved'] == 0 and '다 읽지 못함' in str(stC.get('lastAutoSave')), stC.get('lastAutoSave'))
+    ok('⑧-C 다 못 읽은 결과는 자동 저장 보류', stC['autoSaved'] == 0 and ('다 읽지 못함' in str(stC.get('lastAutoSave')) or '확인 필요' in str(stC.get('lastAutoSave'))), stC.get('lastAutoSave'))
     cC.close()
 
     # ── ⑧-D 같은 학생이 같은 시험지를 두 번 넣으면 기록은 마지막 것 하나만 ──

@@ -7070,21 +7070,39 @@ create policy gns_state_rw on public.gns_state
     Object.keys(m).forEach(c => { if (c.indexOf(pre) === 0) out[Number(c.slice(pre.length))] = m[c]; });
     return out;
   }
+  /* 회차 정답표(문항 구성) 받기 — 같은 회차를 이미 받는 중이면 그 받기가 끝날 때까지 함께 기다린다.
+     (예전에는 ‘받는 중’이면 바로 돌아와서, 스캔 채점이 정답표 없이 기본 정답표로 채점되는 일이 있었다)
+     실패하면 한 번 더 시도한다 (서버가 잠깐 잠들어 있던 첫 요청이 늦는 경우) */
   async function loadVerKey(code, k) {
-    if (!code || (VKEYS[code] && (VKEYS[code].sheet || VKEYS[code].loading))) return;
+    if (!code) return;
+    const cur = VKEYS[code];
+    if (cur && cur.sheet) return;
+    if (cur && cur.loading && cur.p) { try { await cur.p; } catch (er) { } return; }
     if (!serverReady()) { VKEYS[code] = { error: "서버 채점이 꺼져 있습니다 (설정 → 서버 채점)" }; renderKeyBar(k); return; }
-    VKEYS[code] = { loading: true };
+    const slot = { loading: true };
+    VKEYS[code] = slot;
     renderKeyBar(k);
-    try {
-      const j = await fnCall({ action: "key-plan", code: code }, 20000);
-      const pl = j && j.plan;
-      if (!pl || !Array.isArray(pl.pages)) throw new Error("문항 구성을 받지 못했습니다");
-      VKEYS[code] = { sheet: { versioned: code, label: pl.label, points: pl.points, minutes: pl.minutes, notes: [], pages: pl.pages.map((p, i) => normPage(p, i + 1)) } };
-    } catch (err) {
-      VKEYS[code] = { error: String(err.message || err).slice(0, 120) };
-    }
-    [1, 2, 3].forEach(x => { try { renderKeyBar(x); } catch (er) { } });
-    try { renderPhoto(k); } catch (er) { }
+    slot.p = (async () => {
+      let lastErr = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const j = await fnCall({ action: "key-plan", code: code }, attempt ? 30000 : 20000);
+          const pl = j && j.plan;
+          if (!pl || !Array.isArray(pl.pages)) throw new Error("문항 구성을 받지 못했습니다");
+          VKEYS[code] = { sheet: { versioned: code, label: pl.label, points: pl.points, minutes: pl.minutes, notes: [], pages: pl.pages.map((p, i) => normPage(p, i + 1)) } };
+          lastErr = null;
+          break;
+        } catch (err) {
+          lastErr = err;
+          if (/NO_KEY/.test(String(err && err.message))) break;      /* 정말 없는 회차면 다시 묻지 않는다 */
+          await new Promise(r => setTimeout(r, 1500));
+        }
+      }
+      if (lastErr) VKEYS[code] = { error: String(lastErr.message || lastErr).slice(0, 120) };
+      [1, 2, 3].forEach(x => { try { renderKeyBar(x); } catch (er) { } });
+      try { renderPhoto(k); } catch (er) { }
+    })();
+    try { await slot.p; } catch (er) { }
   }
   function setVer(k, v) {
     const e = entry(k);
@@ -7614,6 +7632,7 @@ create policy gns_state_rw on public.gns_state
   async function geminiGrade(e) {
     if (e.ver) {
       if (!serverReady()) throw new Error("회차 시험지는 서버 채점에서만 됩니다 — 설정에서 '서버 채점'을 켜 주세요");
+      if (!verSheet(e)) { try { await loadVerKey(examCode(e), 1); } catch (er) { } }   /* 아직이면 받을 때까지 기다렸다가 */
       if (!verSheet(e)) throw new Error("회차 정답표(" + examCode(e) + ")를 아직 불러오지 못했습니다");
       return await serverGrade(e);
     }
