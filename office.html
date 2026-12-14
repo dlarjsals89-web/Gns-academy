@@ -587,6 +587,10 @@ const HERO_OF={"lead":"gauss","exam-e4":"pythagoras","exam-e5":"euclid","exam-e6
  "stock-lead":"bernoulli","stock-retail":"aljabr","stock-beauty":"hypatia","stock-ai":"shannon","stock-health":"curie","stock-semi":"tesla","stock-energy":"faraday",
  "dev-lead":"turing","dev-exam":"ada","dev-site":"edison","auction-lead":"archimedes","auction-search":"galileo","auction-rights":"leibniz","auction-value":"laplace","auction-site":"jangyeongsil",
  "health-lead":"imhotep","health-fit":"joule","health-food":"lavoisier","health-sleep":"kepler","health-check":"roentgen"};
+Object.assign(HERO_OF,{"exam-m1":"euler","exam-m2":"pascal","exam-m3":"fermat","research-omr":"napier","research-ops":"watt","research-pen":"stevin","research-scan":"hooke"});
+/* 얼굴 없는 사람 방지 — 영웅이 안 정해진 사람은 이름(id)으로 정해진 영웅을 늘 같게 붙인다 */
+const SPARE_HEROES=["euler","pascal","fermat","napier","watt","stevin","hooke","riemann","noether","ramanujan","galois","cantor","thales","plato","aristotle","khayyam","fourier","kepler","copernicus","einstein","bohr","mendel","pappus","ptolemy","hipparchus","liuhui","mahavira","briggs","monge","poincare"];
+function autoHero(id){id=String(id||"");let h=0;for(let i=0;i<id.length;i++)h=(h*31+id.charCodeAt(i))>>>0;return SPARE_HEROES[h%SPARE_HEROES.length]}
 const heroName=h=>String(h||"").toLowerCase().replace(/[^a-z0-9_-]/g,"");
 const SEED=[
  ["lead","exam","팀장 클로드","총괄 · 검수","작업 중",0,6,"6개 학년 문제 생성기 제작을 지휘하고 결과를 검수해요",0],
@@ -833,7 +837,7 @@ let OPEN=null;
 async function openDetail(id){
  const r=byId(id);if(!r)return;OPEN=id;const st=stKey(r.status);
  $("dScene").className="scene st-"+st;
- const hn=heroName(r.hero);
+ const hn=heroName(r.hero||HERO_OF[r.id]||autoHero(r.id));
  if(hn){$("dScene").innerHTML=`<img class="hero" alt="" src="assets/heroes-s4/${hn}.png"><div class="bub">${BUB[st]}</div>`;
   const im=$("dScene").querySelector("img"),alts=[`assets/heroes/${hn}.png`,`assets/heroes-base/${hn}.png`];
   im.onerror=()=>{const n=alts.shift();if(n)im.src=n;else{im.remove();$("dScene").insertAdjacentHTML("afterbegin",sprite(r.id))}}}
@@ -1596,7 +1600,7 @@ function makeWorker(r,x,z,parent,th,big,f){
  box(.58,.08,.54,"#2f6f70",0,.48,-.8,g);box(.58,.64,.07,"#2a5f60",0,.87,-1.07,g);box(.06,.42,.06,"#3a4450",0,.24,-.8,g);
  const sm=new THREE.SpriteMaterial({map:SIL,alphaTest:.45,transparent:false});
  const hs=new THREE.Sprite(sm);hs.center.set(.5,0);const hh=1.66*(big?1.12:1);hs.scale.set(hh,hh,1);hs.position.set(0,.26,-.62);g.add(hs);
- heroTex(r.hero,t=>{sm.map=t;sm.needsUpdate=true});
+ heroTex(r.hero||HERO_OF[r.id]||autoHero(r.id),t=>{sm.map=t;sm.needsUpdate=true});
  const lt=ctex(384,150,()=>{});const lmat=new THREE.SpriteMaterial({map:lt,transparent:true,depthWrite:false});
  const lb=new THREE.Sprite(lmat);lb.center.set(.5,0);lb.scale.set(1.35,.53,1);lb.position.set(0,hh+.32,-.62);lb.renderOrder=5;g.add(lb);
  const wk={row:r,st:null,g,hero:hs,label:lb,scr,base:{hy:.26,ly:hh+.32},seed:Math.random()*6,phase:0,bi:f.bi,level:f.level,confettiDone:false,scrMat:scrMat[th.scr]||scrMat.code};
