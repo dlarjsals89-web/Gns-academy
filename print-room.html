@@ -180,6 +180,7 @@ th{color:var(--t2);font-size:14px}
 #sheet .ft b{color:#1a9ea0}
 #sheet .ft .side{font-family:monospace;font-size:9pt;color:#15595a;font-weight:700}
 #sheet .rd{position:relative;display:inline-block}#sheet .rd::after{content:"";position:absolute;left:50%;top:.04em;width:.2em;height:.2em;border-radius:50%;background:currentColor;transform:translateX(-50%)}
+#sheet .lim{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1;margin:0 .6mm}#sheet .lim>i{font-style:normal;font-size:.62em;margin-top:.3mm;white-space:nowrap}#sheet .lim>b{font-weight:400}#sheet .lim>s{text-decoration:none;font-size:.62em;margin-bottom:.2mm;white-space:nowrap}
 #sheet .fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;line-height:1.05;margin:0 .4mm;font-size:.92em}
 #sheet .fr span:first-child{border-bottom:.28mm solid currentColor;padding:0 .6mm}
 #sheet .sq span{border-top:.28mm solid currentColor;padding:0 .4mm}
@@ -1127,6 +1128,10 @@ th{color:var(--t2);font-size:14px}
   function rich(s) {
     s = esc(s);
     s = s.replace(/\[\[(.+?)\/(.+?)\]\]/g, '<span class="fr"><span>$1</span><span>$2</span></span>');
+    /* 극한·합 기호 — lim_{x→2}, ∑_{k=1}^{n} 은 아래(위)에 작게 쌓아 교과서처럼 · 그 밖의 _{…} 는 아래첨자 (2026-12-14) */
+    s = s.replace(/(lim|∑|Σ)_\{([^}]+)\}\^\{([^}]+)\}/g, '<span class="lim"><s>$3</s><b>$1</b><i>$2</i></span>');
+    s = s.replace(/(lim|∑|Σ)_\{([^}]+)\}/g, '<span class="lim"><b>$1</b><i>$2</i></span>');
+    s = s.replace(/_\{([^}]+)\}/g, "<sub>$1</sub>");
     s = s.replace(/(\d)̇/g, '<span class="rd">$1</span>');
     s = s.replace(/√\{(.+?)\}/g, '<span class="sq">√<span>$1</span></span>');
     /* 지수 자리 빈칸 x^( ) — 윗첨자 안에 답 칸이 들어가게 괄호를 살려 둔다 (예전에는 빈칸이 사라졌다) */

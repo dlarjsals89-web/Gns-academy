@@ -51,6 +51,18 @@ def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None):
         fmt = fs if isinstance(ans, (int, F)) else str
     ok = lambda v: (lo is None or v > lo) and (hi is None or v <= hi) if isinstance(v, (int, F)) else True
     seen, opts = {ans}, [ans]
+    num = isinstance(ans, (int, F)) and not keep_order
+    if num:
+        # 정답 번호가 한쪽(②·③)에 몰리지 않게: 정답이 놓일 자리 t(0~4)를 먼저 정하고, 정답보다 작은 오답 t개 · 큰 오답 4−t개를 고른다
+        lows = [w for w in wrong if isinstance(w, (int, F)) and w < ans and ok(w)]
+        highs = [w for w in wrong if isinstance(w, (int, F)) and w > ans and ok(w)]
+        lows = list(dict.fromkeys(lows)); highs = list(dict.fromkeys(highs))
+        t = r.randrange(5)
+        t = max(t, 4 - len(highs)) if len(highs) < 4 - t else t
+        t = min(t, len(lows)) if len(lows) < t else t
+        for w in lows[:t] + highs[:4 - t]:
+            if w not in seen:
+                seen.add(w); opts.append(w)
     for w in wrong:
         if len(opts) == 5:
             break
