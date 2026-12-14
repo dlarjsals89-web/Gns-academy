@@ -149,6 +149,40 @@ def items_of(ex):
     return [it for p in ex["pages"] for pt in p["parts"] for it in pt["items"]]
 
 
+LINT = [(r"(?<![\d.\w])1(?=[a-zA-Zα-ω√(])", "계수 1이 붙음(1x, 1a)"), (r"[+−-]\s*[-−]\s*\d", "부호 겹침(+ −3, − −3)"),
+        (r"[×÷]\s*[-−]\d", "음수 곱·나눗셈에 괄호 없음(× −5)"), (r"(?<![\d.\w])0\s?[a-z](?![a-z])", "0x 같은 0 계수"), (r"\+\s*0(?![\d.])", "+ 0 군더더기"),
+        (r"None|nan\b", "None/nan")]
+# 숫자 뒤 조사: 0(영)·1(일)·3(삼)·6(육)·7(칠)·8(팔)은 받침 → 이/을/과. 로/으로: 1·7·8(ㄹ)은 '로', 0·3·6은 '으로'
+JOSA_BAD = {"가": "013678", "를": "013678", "와": "013678", "로": "036"}
+
+
+def lint(keys):
+    """사람이 읽는 문장(문제·보기·풀이·채점기준)의 흔한 표기 실수 — 경고만 출력(검수팀이 판단). 절대 생성을 멈추지 않는다."""
+    import re
+    hits = {}
+    try:
+        for k in keys:
+            for it in items_of(k):
+                texts = [it.get("prompt", ""), it.get("why", ""), it.get("model", ""), str(it.get("answer", ""))] + [str(c) for c in it.get("choices", [])] + \
+                        [x.get("text", "") for x in it.get("rubric", [])] + list((it.get("box") or {}).get("lines", []))
+                for t in texts:
+                    t = re.sub(r"<svg[\s\S]*?</svg>", "", str(t))
+                    found = [(m, msg) for pat, msg in LINT for m in re.finditer(pat, t)]
+                    for m in re.finditer(r"(\d)\s?(가|를|와|로)(?=[\s,.)?]|$)", t):
+                        if m.group(1) in JOSA_BAD[m.group(2)]:
+                            found.append((m, "숫자 뒤 조사 확인(예: 3가→3이, 0를→0을, 6로→6으로)"))
+                    for m, msg in found:
+                        hits.setdefault((it["no"], msg), []).append(t[max(0, m.start() - 12):m.end() + 6])
+    except Exception as e:   # 점검 도구 오류로 생성이 멈추면 안 된다
+        print("  (표기 점검 건너뜀:", e, ")")
+        return {}
+    if hits:
+        print("  ⚠ 표기 점검(경고) — 검수팀이 확인:")
+        for (no, msg), ex in sorted(hits.items()):
+            print("    %2d번 %s ×%d  예: %s" % (no, msg, len(ex), ex[0].replace("\n", " ")))
+    return hits
+
+
 def run(meta, gens):
     assert len(gens) == 16
     os.makedirs(OUT, exist_ok=True)
@@ -157,6 +191,7 @@ def run(meta, gens):
     for i in range(16):
         ps = {json.dumps([items_of(k)[i].get("prompt"), items_of(k)[i].get("choices")], ensure_ascii=False) for k in keys}
         print("  문항 %2d: 서로 다른 회차 %2d/20" % (i + 1, len(ps)))
+    lint(keys)
     json.dump(keys, open(os.path.join(OUT, meta["unit"] + "-keys.json"), "w"), ensure_ascii=False)
     json.dump([strip(k) for k in keys], open(os.path.join(OUT, meta["unit"] + "-sheets.json"), "w"), ensure_ascii=False)
     print("  저장:", os.path.join(OUT, meta["unit"] + "-keys.json"))
