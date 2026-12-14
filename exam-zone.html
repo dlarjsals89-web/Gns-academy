@@ -1867,6 +1867,7 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
             <button class="btn btn-ghost" type="button" id="claudeTest">연결 테스트</button>
             <button class="btn btn-ghost" type="button" id="claudeClear">지우기</button>
           </div>
+          <p class="set-note" id="claudeNote" style="margin:6px 0 0;font-weight:700;word-break:keep-all"></p>
         </div>
         <p class="set-note" id="serverNote"></p>
         <p class="set-note">📁 <a href="archive.html" target="_blank" rel="noopener">시험지 보관함 · 글씨 등록지</a> — 확정한 시험지는 자동으로 쌓이고, 원장님 컴퓨터 폴더로 내려받을 수 있습니다.</p>
@@ -7853,7 +7854,15 @@ create policy gns_state_rw on public.gns_state
       body: JSON.stringify({ model: settings.claudeModel || CLAUDE_MODELS[0], max_tokens: maxTok || 8000, messages: [{ role: "user", content: content }] })
     }, 90000);
     let d = null; try { d = await r.json(); } catch (e) { d = null; }
-    if (!r.ok) throw new Error("Claude " + r.status + " " + (((d || {}).error || {}).message || ""));
+    if (!r.ok) {
+      const em = String((((d || {}).error || {}).message) || "");
+      const hint = r.status === 401 ? "키가 틀렸거나 지워진 키예요 — Console에서 새로 만든 키 전체를 붙여넣어 주세요"
+        : (r.status === 400 && /credit|balance/i.test(em)) ? "API 크레딧 잔액이 없어요 — claude.ai 설정 › 결제(Billing)에서 Max 크레딧을 이 Console 조직에 연결했는지 확인해 주세요"
+        : r.status === 403 ? "이 키로는 권한이 없어요 — 키를 만든 Console 조직을 확인해 주세요"
+        : r.status === 404 ? "모델을 찾지 못했어요 — 다른 모델로 바꿔 테스트해 보세요"
+        : r.status === 429 ? "사용 한도에 걸렸어요 — 잠시 뒤 다시" : r.status >= 500 ? "Claude 서버가 잠시 불안정해요" : "";
+      throw new Error("Claude " + r.status + (hint ? " · " + hint : "") + (em ? " (" + em.slice(0, 120) + ")" : ""));
+    }
     return ((d && d.content) || []).filter(c => c.type === "text").map(c => c.text).join("").trim();
   }
   /* 두 번째 판독 — 채점하지 않고 학생이 쓴 답만 받아 적는다 (Gemini 두 번째 판독과 같은 지시문) */
@@ -10164,8 +10173,14 @@ create policy gns_state_rw on public.gns_state
   if (claudeTest) claudeTest.addEventListener("click", async () => {
     if (!claudeReady()) { toast("먼저 Claude 키를 저장해 주세요"); return; }
     claudeTest.disabled = true;
-    try { const t = await claudeCall([], "연결 확인입니다. JSON {\"ok\":true} 만 답하세요.", 64); toast(/ok/.test(t) ? "🟠 Claude 연결 성공 · " + settings.claudeModel : "응답은 왔지만 형식이 달라요: " + t.slice(0, 40)); }
-    catch (err) { toast("🟠 Claude 연결 실패 · " + String(err && err.message || err).slice(0, 120)); }
+    const note = $("#claudeNote");
+    try { const t = await claudeCall([], "연결 확인입니다. 한 단어 OK 만 답하세요.", 64);
+      const msg = t ? "✅ Claude 연결 성공 · " + settings.claudeModel : "응답이 비어 있어요";
+      toast("🟠 " + msg); if (note) { note.textContent = msg; note.style.color = "#1E7D45"; } }
+    catch (err) {
+      let m = String(err && err.message || err);
+      if (/Failed to fetch|NetworkError|Load failed|abort/i.test(m)) m = "인터넷 또는 보안 프로그램이 api.anthropic.com 접속을 막았어요 (" + m.slice(0, 60) + ")";
+      toast("🟠 Claude 연결 실패 · " + m.slice(0, 160)); if (note) { note.textContent = "❌ 연결 실패 · " + m; note.style.color = "#B3261E"; } }
     finally { claudeTest.disabled = false; }
   });
   const keyClear = $("#keyClear");
