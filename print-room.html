@@ -1169,8 +1169,8 @@ th{color:var(--t2);font-size:14px}
       if (/(?:\s|&nbsp;){3,}/.test(h)) return h.replace(/(?:\s|&nbsp;){3,}/, " " + bx + " ");
       return h + " " + bx;
     };
-    const rows = a.map(it => '<div class="bl"><span class="n">' + it.no + '.</span><span class="q">' + blank(it) + "</span></div>").join("");
-    const b1 = '<div class="sec">A. 개념 빈칸<span>' + a.length + "문항 × 1점</span></div>" + rows;
+    const rows = a.map(it => '<div class="bl"><span class="n">' + it.no + '.</span><span class="q">' + blank(it) + ' <em style="color:#4c6b6b;font-size:8pt;font-style:normal">[' + pts(it.points) + "점]</em></span></div>").join("");
+    const b1 = '<div class="sec">A. 개념 빈칸<span>' + perLabel(a) + "</span></div>" + rows;
     if (!Number(ex.version)) {
       /* 기본(공식) 시험지 — 2쪽은 백지 정리·서술형·논술로 나뉜 단원이 있고 문항 수도 달라, 남는 높이를 골고루 나눈다 */
       const parts = (p2 && p2.parts) || [];
@@ -1188,7 +1188,7 @@ th{color:var(--t2);font-size:14px}
       let cells = "";
       for (let r = 0; r < half; r++) cols.forEach(c => { const it = c[r]; cells += it ? '<div class="ar"><span class="n">' + it.no + '.</span><span class="e">' + rich(it.label) + '</span><span class="box" data-n="' + it.no + '"></span></div>' : "<div></div>"; });
       const rg = its[0].no + "–" + its[its.length - 1].no + "번";
-      return page(ex, side, "연산 " + rg, '<div class="sec">연산 ' + rg + "<span>" + its.length + '문항 × 1점</span></div><div class="ag">' + cells + "</div>", side === 1 ? RULE.calc : null);
+      return page(ex, side, "연산 " + rg, '<div class="sec">연산 ' + rg + "<span>" + perLabel(its) + '</span></div><div class="ag">' + cells + "</div>", side === 1 ? RULE.calc : null);
     }).join("");
   }
   function renderApp(ex) {
@@ -1267,7 +1267,30 @@ th{color:var(--t2);font-size:14px}
     });
     root.style.cssText = st;
   }
-  function renderExam(ex) { if (isV2(ex)) return renderApp2(ex); return ({ concept: renderConcept, calc: renderCalc, app: renderApp }[ex.stage] || renderApp)(ex); }
+  /* 💯 배점을 100점 기준으로 바꿔 보여 준다 — 학생이 문제마다 실제 점수를 바로 알게 (2026-12-14)
+       0.1점에서 반올림한다. 채점(정답표)은 원래 배점으로 매긴 뒤 100점으로 환산하므로 점수는 똑같다 */
+  function to100(ex) {
+    const all = [];
+    (ex.pages || []).forEach(p => (p.parts || []).forEach(pt => (pt.items || []).forEach(it => all.push(it))));
+    const total = all.reduce((a, it) => a + (Number(it.points) || 0), 0);
+    if (!total || Math.abs(total - 100) < 1e-9) return ex;
+    const c = JSON.parse(JSON.stringify(ex));
+    const its = [];
+    (c.pages || []).forEach(p => (p.parts || []).forEach(pt => (pt.items || []).forEach(it => its.push(it))));
+    /* 배점이 같은 문항은 같은 점수로 보이게 — 0.1점에서 반올림(합계가 100에서 0.1~0.3쯤 어긋날 수 있다) */
+    its.forEach(it => { it.points = Math.round((Number(it.points) || 0) * 1000 / total) / 10; });
+    c.points = 100;
+    return c;
+  }
+  /* 구역 머리말의 '문항 × N점' — 문항 점수가 모두 같으면 그 값, 조금씩 다르면 '약 N점' */
+  function perLabel(list) {
+    const v = list.map(it => Number(it.points) || 0);
+    if (!v.length) return "";
+    const same = v.every(x => x === v[0]);
+    const avg = v.reduce((a, b) => a + b, 0) / v.length;
+    return v.length + "문항 × " + (same ? pts(v[0]) : "약 " + pts(Math.round(avg * 10) / 10)) + "점";
+  }
+  function renderExam(ex) { ex = to100(ex); if (isV2(ex)) return renderApp2(ex); return ({ concept: renderConcept, calc: renderCalc, app: renderApp }[ex.stage] || renderApp)(ex); }
 
   /* ---------- 원장님 설정 ---------- */
   function isOn() { const d = readLS(ON_KEY); return !!(d && d.on); }
