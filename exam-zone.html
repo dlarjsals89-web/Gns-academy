@@ -7718,7 +7718,7 @@ create policy gns_state_rw on public.gns_state
             max: { type: "NUMBER" },
             steps: { type: "STRING", description: "서술형만 — 채점기준 요소별 충족 표시 (예: ①○ ②× ③○). 서술형이 아니면 빈 문자열" },
             reason: { type: "STRING", description: "서술형은 빠진 요소를 짧게 (예: ② 계산 실수로 2점 감점)" },
-            helped: { type: "BOOLEAN", description: "문항 번호 바로 옆에 속을 꽉 칠한 별(★)이 그려져 있으면 true — 원장님이 알려준 문항" },
+            helped: { type: "BOOLEAN", description: "문항 번호 바로 옆에 체크 표시가 세 개(✓✓✓) 나란히 그려져 있으면 true — 원장님이 알려준 문항" },
             img: { type: "INTEGER", description: "이 문항의 학생 답이 보이는 사진 순서 (첫 사진 1, 둘째 사진 2)" },
             box: { type: "ARRAY", items: { type: "INTEGER" }, description: "그 사진에서 학생 답 칸의 위치 [위, 왼쪽, 아래, 오른쪽] — 사진 세로·가로를 각각 0~1000으로 본 정수" }
           },
@@ -7741,7 +7741,7 @@ create policy gns_state_rw on public.gns_state
       "· 학년/단원: " + (u.tierLabel || "") + " " + u.name + " (단원 id: " + e.unit + ")",
       "· 시험 단계: " + st.name + " — " + st.how,
       "· 위치 표시: items 의 각 문항에 img(그 답이 보이는 사진 순서 1 또는 2)와 box(그 사진에서 학생이 답을 쓴 칸의 위치 [위, 왼쪽, 아래, 오른쪽], 사진 세로·가로를 0~1000으로 본 정수)를 적는다. 선생님이 사진 위에 O·✓ 표시를 그릴 때 쓴다.",
-      "· ★ 원장님 도움 표시: 문항 번호 바로 옆(왼쪽 또는 위)에 속을 꽉 칠한 별(★)이 손으로 그려져 있으면, 원장님이 학생에게 풀이를 알려준 문항이다. 그 문항은 helped=true, ok=false, points=0, reason=\"★ 알려준 문항\" 으로 둔다. 답이 맞아 보여도 틀림이다. 속이 빈 별(☆)·동그라미·체크는 도움 표시가 아니다. 별이 없는 문항은 helped=false.",
+      "· ✓✓✓ 원장님 도움 표시: 문항 번호 바로 옆(왼쪽·오른쪽·위 어디든)에 체크 표시(✓)가 세 개 나란히 손으로 그려져 있으면, 원장님이 학생에게 풀이를 알려준 문항이다. 그 문항은 helped=true, ok=false, points=0, reason=\"✓✓✓ 알려준 문항\" 으로 둔다. 답이 맞아 보여도 틀림이다. 체크가 하나·둘뿐이거나 동그라미·별은 도움 표시가 아니다. 표시가 없는 문항은 helped=false.",
       "· ✍️ 지운 글씨: 학생이 줄을 그어 지운 글씨(취소선)와 지우개로 흐리게 지운 흔적은 완전히 무시하고, 최종적으로 가장 진하게 남긴 답 1개만 읽어 채점한다. 같은 칸에 두 답이 겹쳐 보이면 더 진하고 나중에 쓴 쪽 하나만 쓰고, 지운 숫자를 student_answer 에 섞지 않는다."
     ];
     if (e.stage === "calc") head.push("· 걸린 시간: 앞면 맨 위 이름 줄의 '걸린 시간 ( )분 ( )초' 칸에 학생이 적은 숫자를 읽어 time_text 에 'N분 M초' 꼴로 적는다(예: 분 칸 4, 초 칸 32 → '4분 32초', 초 칸이 비면 '4분 0초'). 그 칸이 없는 예전 시험지는 이름 옆·여백에 적은 푼 시간(4분 32초, 4:32, 272초)을 그대로 적는다. 적힌 게 없으면 빈 문자열로 두고 짐작하지 않는다.");
@@ -8295,7 +8295,7 @@ create policy gns_state_rw on public.gns_state
     };
     let diff = 0, compared = 0;
     res.items.forEach(it => {
-      if (it.helped) return;             /* ★ 알려준 문항은 판독 비교 없이 틀림 그대로 */
+      if (it.helped) return;             /* ✓✓✓ 알려준 문항은 판독 비교 없이 틀림 그대로 */
       const b = pick(it);
       if (!b) return;
       compared++;
@@ -8615,7 +8615,7 @@ create policy gns_state_rw on public.gns_state
       if (!isFinite(points)) points = it.ok ? max : 0;
       points = Math.max(0, Math.min(max || 0, points));
       if (keyed && !essay) points = it.ok ? max : 0;
-      /* ★ 원장님이 알려준 문항 — 답이 맞아도 틀림(0점) */
+      /* ✓✓✓ 원장님이 알려준 문항 — 답이 맞아도 틀림(0점) */
       const helped = it.helped === true;
       if (helped) points = 0;
       const okv = helped ? false : (essay ? (max > 0 && points >= max) : !!it.ok);
@@ -8633,7 +8633,7 @@ create policy gns_state_rw on public.gns_state
         max: max,
         essay: essay,
         steps: essay ? String(it.steps || "").slice(0, 80) : "",
-        reason: helped ? "★ 알려준 문항 → 틀림" : String(it.reason || (okv ? "정답" : (points > 0 ? "부분점수" : "오답"))),
+        reason: helped ? "✓✓✓ 알려준 문항 → 틀림" : String(it.reason || (okv ? "정답" : (points > 0 ? "부분점수" : "오답"))),
         img: Number(it.img) === 2 ? 2 : 1,
         box: boxOf(it.box)
       };
