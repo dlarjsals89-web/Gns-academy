@@ -648,6 +648,8 @@ th{color:var(--t2);font-size:14px}
     const have = {};
     LIST.forEach(x => { const u = have[x.unit] || (have[x.unit] = { id: x.unit, tag: x.tag || "", title: x.title || x.unit, grade: x.grade || "", stages: {} }); (u.stages[x.stage] || (u.stages[x.stage] = [])).push(Number(x.version) || 0); });
     Object.values(have).forEach(u => Object.values(u.stages).forEach(v => v.sort((a, b) => a - b)));
+    /* ③ 응용은 학교 시험형(21회~)이 올라온 단원이면 그것만 인쇄한다 — 예전 10문항 형식(1~20회)은 감춘다 */
+    Object.values(have).forEach(u => { const a = u.stages.app; if (a && a.some(v => v > 20)) u.stages.app = a.filter(v => v > 20); });
     const g = st.grade || "", lab = TIER_LABEL[g] || "";
     let out = [];
     const gi = TIER_ORDER.indexOf(g);
