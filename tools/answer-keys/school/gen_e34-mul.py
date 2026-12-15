@@ -4,6 +4,20 @@
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 import re
 
+
+# ---- 정답 번호가 ③에 몰리지 않게 (common.mc 는 정답보다 작은/큰 오답 후보가 모자라면 자리를 가운데로 당긴다) ----
+_mc_common = mc
+
+
+def mc(r, ans, wrong, **kw):
+    """오답 후보 뒤에 '정답 ± 같은 간격' 값을 양쪽으로 보태 준다. 앞의 후보(실수 유형 오답)가 먼저 쓰이고, 모자랄 때만 쓰인다."""
+    wrong = list(wrong)
+    if isinstance(ans, (int, F)) and not isinstance(ans, bool) and not kw.get("keep_order"):
+        nums = [w for w in wrong if isinstance(w, (int, F)) and not isinstance(w, bool) and w != ans]
+        step = min([abs(w - ans) for w in nums] or [1])
+        wrong += [c for k in range(1, 5) for c in (ans - step * k, ans + step * k) if c > 0 or ans <= 0]
+    return _mc_common(r, ans, wrong, **kw)
+
 META = dict(unit="e34-mul", tag="초4-03", title="곱셈과 나눗셈", grade="초4")
 
 
@@ -265,18 +279,15 @@ def s14(r):
 
 
 def s15(r):
+    # (1)의 나눗셈이 4학년 범위 (세 자리 수) ÷ (두 자리 수) 안에 들게: 잘못 곱한 결과가 세 자리 수
     while True:
-        a, b = r.sample(range(12, 69), 2)
-        if a % 10 and b % 10 and a // 10 != a % 10 and b == (a % 10) * 10 + a // 10:
+        b = r.randint(12, 49)                      # 잘못 곱한 수
+        a = (b % 10) * 10 + b // 10                # 바르게 곱해야 할 수(자리를 바꾼 수)
+        n = r.randint(12, 79)
+        if b % 10 and a != b and 100 <= n * b <= 999 and n not in (a, b) and n % 10:
             break
-        b = (a % 10) * 10 + a // 10
-        if a % 10 and b != a:
-            break
-    n = r.randint(102, 900)
     wrongv = n * b
     ans = n * a
-    if wrongv > 99999 or ans > 99999:
-        return s15(r)
     prompt = ("어떤 수에 %s 곱해야 할 것을 잘못하여 두 숫자의 자리를 바꾼 %s 곱했더니 %s 되었습니다. 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n"
               "(1) 어떤 수를 구하시오.\n(2) 바르게 계산한 값을 구하시오.") % (jo(a, "을", "를"), jo(b, "을", "를"), jo(wrongv, "이", "가"))
     return dict(type="essay", prompt=prompt, answer="(1) %d (2) %d" % (n, ans), h=46,

@@ -2,6 +2,52 @@
 """초4-01 네 자리 수 — ③ 응용·심화 학교 시험형(선택 12 + 서답 1 + 서술 3) 20회분.
 모든 정답은 코드로 계산하고, 조건에 맞는 수는 1000~9999 전수 조사로 한 번 더 확인한다."""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
+import re
+
+
+# ---- 정답 번호가 ③에 몰리지 않게 (common.mc 는 정답보다 작은/큰 오답 후보가 모자라면 자리를 가운데로 당긴다) ----
+_mc_common = mc
+
+
+def mc(r, ans, wrong, **kw):
+    """오답 후보 뒤에 '정답 ± 같은 간격' 값을 양쪽으로 보태 준다. 앞의 후보(실수 유형 오답)가 먼저 쓰이고, 모자랄 때만 쓰인다."""
+    pool = kw.pop("pool", None)   # (2라운드) 자리 재조정에 쓸 오답 후보를 문항이 직접 줄 때
+    wrong = list(wrong)
+    if isinstance(ans, (int, F)) and not isinstance(ans, bool) and not kw.get("keep_order"):
+        nums = [w for w in wrong if isinstance(w, (int, F)) and not isinstance(w, bool) and w != ans]
+        step = min([abs(w - ans) for w in nums] or [1])
+        wrong += [c for k in range(1, 5) for c in (ans - step * k, ans + step * k) if c > 0 or ans <= 0]
+    ch, an = _mc_common(r, ans, wrong, **kw)
+    # (2라운드) 정답 번호 고르게: 난수(r)는 더 쓰지 않고, 지금까지 덜 나온 자리에 정답이 오도록 정답보다 작은/큰 오답 개수만 다시 고른다.
+    if isinstance(ans, (int, F)) and not isinstance(ans, bool) and not kw.get("keep_order"):
+        fmt = kw.get("fmt") or fs; lo, hi = kw.get("lo"), kw.get("hi")
+        okv = lambda v: isinstance(v, (int, F)) and not isinstance(v, bool) and (lo is None or v > lo) and (hi is None or v <= hi)
+        cands = pool if pool is not None else wrong
+        lows = list(dict.fromkeys(w for w in cands if okv(w) and w < ans))
+        highs = list(dict.fromkeys(w for w in cands if okv(w) and w > ans))
+        if isinstance(ans, int) and ans < 100:   # 작은 자연수 답: 작은 쪽 오답이 모자라면 1씩 작은 값으로 채움(0·음수 제외)
+            st_ = 5 if ans % 5 == 0 and ans >= 10 else 1      # 15° 옆에 13°, 14°가 끼지 않게 5의 배수 답은 5씩
+            lows += [ans - st_ * k for k in range(1, 5) if ans - st_ * k > 0 and okv(ans - st_ * k) and ans - st_ * k not in lows]
+        feas = [t for t in range(5) if len(lows) >= t and len(highs) >= 4 - t]
+        if feas:
+            fr_, qn = sys._getframe(1), "?"          # 부른 문항 함수 이름(q1~q12) — 문항별로도 고르게
+            while fr_ is not None and not re.fullmatch(r"q\d+", fr_.f_code.co_name):
+                fr_ = fr_.f_back
+            qn = fr_.f_code.co_name if fr_ is not None else "?"
+            qt = _POS_Q.setdefault(qn, [0] * 5)
+            t = min(feas, key=lambda t: (_POS_TALLY[t] + 3 * qt[t], abs(t - (int(an) - 1))))
+            qt[t] += 1
+            opts = sorted(lows[:t] + [ans] + highs[:4 - t])
+            out = [fmt(o) for o in opts]
+            if len(set(out)) == 5:
+                _POS_TALLY[t] += 1
+                return out, str(opts.index(ans) + 1)
+        _POS_TALLY[int(an) - 1] += 1
+    return ch, an
+
+
+_POS_TALLY = [0] * 5
+_POS_Q = {}
 
 META = dict(unit="e34-num", tag="초4-01", title="네 자리 수", grade="초4")
 PLACE = ["천", "백", "십", "일"]
@@ -51,13 +97,15 @@ def q1(r):
     k = r.choice([0, 1, 2])
     ans = d[k] * VAL[k]
     wrong = [d[k] * v for v in VAL if v != VAL[k]] + [d[k] * VAL[k] * 10, d[k] + VAL[k]]
-    ch, a = mc(r, ans, wrong, lo=0)
+    # 보기는 자릿값을 헷갈린 값만(895, 1290 같은 뜻 없는 수가 끼지 않게): 같은 숫자의 다른 자릿값, 다른 숫자의 자릿값, 그 자리부터 읽은 수
+    pool = [d[k] * v for v in VAL if v != VAL[k]] + [d[i] * VAL[i] for i in range(4) if i != k] + [n % (VAL[k] * 10), n - n % VAL[k], d[k] + VAL[k]]
+    ch, a = mc(r, ans, wrong, lo=0, pool=[w for w in dict.fromkeys(pool) if w != ans and w > 0])
     return dict(type="mc", prompt="%d에서 숫자 %s 나타내는 값은 얼마입니까?" % (n, jo(d[k], "이", "가")), choices=ch, answer=a,
                 why="%s %s의 자리 숫자이므로 %s 나타냅니다." % (jo(d[k], "은", "는"), PLACE[k], jo(ans, "을", "를")), topic="자릿값", level="하")
 
 
 def q2(r):
-    a, b, c, e = r.randint(2, 8), r.randint(0, 9), r.randint(11, 19), r.randint(1, 9)
+    a, b, c, e = r.randint(2, 8), r.randint(1, 9), r.randint(11, 19), r.randint(1, 9)      # '100이 0개' 같은 말이 나오지 않게
     ans = 1000 * a + 100 * b + 10 * c + e
     wrong = [1000 * a + 100 * b + 10 * (c % 10) + e, ans - 100, ans + 1000, ans + 100, 1000 * a + 100 * b + c + 10 * e]
     ch, an = mc(r, ans, wrong, lo=999)
@@ -159,7 +207,7 @@ def clue_set(r):
         conds = [
             ("천의 자리 숫자는 %d보다 크고 %d보다 작습니다." % (th - 1, th + 1), lambda d: th - 1 < d[0] < th + 1),
             ("백의 자리 숫자는 천의 자리 숫자보다 %d %s." % (abs(dh), "큽니다" if dh > 0 else "작습니다"), lambda d: d[1] - d[0] == dh),
-            ("일의 자리 숫자는 %d입니다." % o, lambda d: d[3] == o) if r.random() < .5 else
+            ("일의 자리 숫자는 %d입니다." % o, lambda d: d[3] == o) if r.random() < .5 or o == 0 else      # o = 0이면 '−1보다 크고'가 되므로 그대로 알려 준다
             ("일의 자리 숫자는 %d보다 크고 %d보다 작습니다." % (o - 1, o + 1), lambda d: o - 1 < d[3] < o + 1),
             ("각 자리 숫자를 모두 더하면 %d입니다." % s, lambda d: sum(d) == s),
         ]
@@ -186,7 +234,8 @@ def q9(r):
     lst = perms[::-1] if big else perms
     ans = lst[k - 1]
     wrong = [lst[k - 2], lst[k], lst[k + 1], lst[0]] + ([] if big else [sorted(int("".join(map(str, p))) for p in itertools.permutations(cards))[k - 1]])
-    ch, a = mc(r, ans, wrong, lo=0)
+    pool = lst[:k + 5] + wrong            # 보기는 같은 카드로 만든 수만(7541, 9609 같은 만들 수 없는 수가 끼지 않게)
+    ch, a = mc(r, ans, wrong, lo=0, pool=[w for w in dict.fromkeys(pool) if w != ans])
     return dict(type="mc", prompt="숫자 카드 %s 한 번씩만 사용하여 네 자리 수를 만들려고 합니다. 만들 수 있는 수 중에서 %d번째로 %s 수는 얼마입니까?" % (", ".join(map(str, cards[:-1])) + ", " + jo(cards[-1], "을", "를"), k, "큰" if big else "작은"),
                 choices=ch, answer=a, why="%s 수부터 차례로 쓰면 %s, …이므로 %d번째는 %d입니다." % ("큰" if big else "작은", ", ".join(map(str, lst[:k + 1])), k, ans),
                 topic="수 카드로 수 만들기", level="중상")
@@ -256,19 +305,27 @@ def s13(r):
         cards = r.sample(range(0, 10), 5)
         lead = r.choice([c for c in cards if c != 0])
         hi_lim = r.choice([True, False])
+        par = r.choice(["짝수", "홀수"])
+        isp = (lambda m: m % 2 == 0) if par == "짝수" else (lambda m: m % 2 == 1)
         nums = {int("".join(map(str, p))) for p in itertools.permutations(cards, 4) if p[0] != 0}
         if hi_lim:
-            cond = lambda m: lead * 1000 < m < lead * 1000 + 1000
-            txt = "%d보다 크고 %d보다 작은 수" % (lead * 1000, lead * 1000 + 1000)
+            cond = lambda m: lead * 1000 < m < lead * 1000 + 1000 and isp(m)
+            txt = "%d보다 크고 %d보다 작은 %s" % (lead * 1000, lead * 1000 + 1000, par)
         else:
-            cond = lambda m: m > lead * 1000 and m % 2 == 0
-            txt = "%d보다 큰 짝수" % (lead * 1000)
+            cond = lambda m: m > lead * 1000 and isp(m)
+            txt = "%d보다 큰 %s" % (lead * 1000, par)
         sol = sorted(m for m in nums if cond(m))
-        if 4 <= len(sol) <= 40:
+        if 4 <= len(sol) <= 30:
             break
     ans = len(sol)
+    groups = {}
+    for m in sol:
+        groups.setdefault((m // 1000, m % 10), []).append(m)
+    by = ", ".join("%d□□%d %d개" % (k[0], k[1], len(vs)) for k, vs in sorted(groups.items()))
     return dict(type="short", prompt="숫자 카드 %s 중에서 4장을 골라 한 번씩만 사용하여 네 자리 수를 만들려고 합니다. 만들 수 있는 수 중에서 %s는 모두 몇 개인지 구하시오." % (", ".join(map(str, cards)), txt),
-                answer=str(ans), accept=["%d개" % ans], unit="개", why="모두 세어 보면 %d개입니다(전수 조사)." % ans, topic="수 카드로 수 만들기", level="중상")
+                answer=str(ans), accept=["%d개" % ans], unit="개",
+                why="천의 자리와 일의 자리 숫자를 먼저 정하고, 남은 카드 3장 중 2장을 백·십의 자리에 놓는 방법은 3 × 2 = 6가지씩: %s → 모두 %d개." % (by, ans),
+                topic="수 카드로 수 만들기", level="중상")
 
 
 def s14(r):

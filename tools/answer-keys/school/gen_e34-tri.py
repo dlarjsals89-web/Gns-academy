@@ -3,7 +3,52 @@
 범위: 이등변삼각형·정삼각형(변과 각), 예각·직각·둔각삼각형, 수직과 평행·평행선 사이의 거리, 사다리꼴·평행사변형·마름모·직사각형·정사각형의 성질과 관계.
 각을 쓰는 그림은 주어진 각으로 좌표를 계산해 그리고, 그림 위의 각을 다시 재어 assert 한다."""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
+import re
 import math
+import zlib
+
+
+# ---- 정답 번호가 ③에 몰리지 않게 (common.mc 는 정답보다 작은/큰 오답 후보가 모자라면 자리를 가운데로 당긴다) ----
+_mc_common = mc
+
+
+def mc(r, ans, wrong, **kw):
+    """오답 후보 뒤에 '정답 ± 같은 간격' 값을 양쪽으로 보태 준다. 앞의 후보(실수 유형 오답)가 먼저 쓰이고, 모자랄 때만 쓰인다."""
+    wrong = list(wrong)
+    if isinstance(ans, (int, F)) and not isinstance(ans, bool) and not kw.get("keep_order"):
+        nums = [w for w in wrong if isinstance(w, (int, F)) and not isinstance(w, bool) and w != ans]
+        step = min([abs(w - ans) for w in nums] or [1])
+        wrong += [c for k in range(1, 5) for c in (ans - step * k, ans + step * k) if c > 0 or ans <= 0]
+    ch, an = _mc_common(r, ans, wrong, **kw)
+    # (2라운드) 정답 번호 고르게: 난수(r)는 더 쓰지 않고, 지금까지 덜 나온 자리에 정답이 오도록 정답보다 작은/큰 오답 개수만 다시 고른다.
+    if isinstance(ans, (int, F)) and not isinstance(ans, bool) and not kw.get("keep_order"):
+        fmt = kw.get("fmt") or fs; lo, hi = kw.get("lo"), kw.get("hi")
+        okv = lambda v: isinstance(v, (int, F)) and not isinstance(v, bool) and (lo is None or v > lo) and (hi is None or v <= hi)
+        lows = list(dict.fromkeys(w for w in wrong if okv(w) and w < ans))
+        highs = list(dict.fromkeys(w for w in wrong if okv(w) and w > ans))
+        if isinstance(ans, int) and ans < 100:   # 작은 자연수 답: 작은 쪽 오답이 모자라면 1씩 작은 값으로 채움(0·음수 제외)
+            st_ = 5 if ans % 5 == 0 and ans >= 10 else 1      # 15° 옆에 13°, 14°가 끼지 않게 5의 배수 답은 5씩
+            lows += [ans - st_ * k for k in range(1, 5) if ans - st_ * k > 0 and okv(ans - st_ * k) and ans - st_ * k not in lows]
+        feas = [t for t in range(5) if len(lows) >= t and len(highs) >= 4 - t]
+        if feas:
+            fr_, qn = sys._getframe(1), "?"          # 부른 문항 함수 이름(q1~q12) — 문항별로도 고르게
+            while fr_ is not None and not re.fullmatch(r"q\d+", fr_.f_code.co_name):
+                fr_ = fr_.f_back
+            qn = fr_.f_code.co_name if fr_ is not None else "?"
+            qt = _POS_Q.setdefault(qn, [0] * 5)
+            t = min(feas, key=lambda t: (_POS_TALLY[t] + 3 * qt[t], abs(t - (int(an) - 1))))
+            qt[t] += 1
+            opts = sorted(lows[:t] + [ans] + highs[:4 - t])
+            out = [fmt(o) for o in opts]
+            if len(set(out)) == 5:
+                _POS_TALLY[t] += 1
+                return out, str(opts.index(ans) + 1)
+        _POS_TALLY[int(an) - 1] += 1
+    return ch, an
+
+
+_POS_TALLY = [0] * 5
+_POS_Q = {}
 
 META = dict(unit="e34-tri", tag="초4-15", title="삼각형과 사각형", grade="초4")
 DEG = lambda v: "%d°" % v
@@ -42,7 +87,31 @@ def lab_at(V, P, Q, d=17):
     u = (P[0] - V[0], P[1] - V[1]); v = (Q[0] - V[0], Q[1] - V[1])
     nu, nv = math.hypot(*u), math.hypot(*v)
     b = (u[0] / nu + v[0] / nv, u[1] / nu + v[1] / nv); nb = math.hypot(*b) or 1
+    half = math.acos(max(-1, min(1, (u[0] * v[0] + u[1] * v[1]) / (nu * nv)))) / 2
+    if half > 1e-6:                              # 각이 좁으면 글자가 두 변에 겹치지 않게 꼭짓점에서 더 멀리
+        d = max(d, min(12 / math.sin(half) + 2, 0.6 * min(nu, nv)))
     return (V[0] + d * b[0] / nb, V[1] + d * b[1] / nb)
+
+
+def seg_dist(p, a, b):
+    """점 p에서 선분 ab까지의 거리"""
+    vx, vy = b[0] - a[0], b[1] - a[1]
+    t = max(0, min(1, ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / (vx * vx + vy * vy)))
+    return math.hypot(p[0] - a[0] - t * vx, p[1] - a[1] - t * vy)
+
+
+def lab_clear(V, P, Q, segs, d0=16, d1=64):
+    """각 PVQ 안쪽(이등분선 위)에서 선분들과 가장 멀리 떨어진 글자 자리와 그 여유(px)"""
+    u = (P[0] - V[0], P[1] - V[1]); v = (Q[0] - V[0], Q[1] - V[1])
+    nu, nv = math.hypot(*u), math.hypot(*v)
+    b = (u[0] / nu + v[0] / nv, u[1] / nu + v[1] / nv); nb = math.hypot(*b) or 1
+    best = None
+    for d in range(d0, d1, 2):
+        pt = (V[0] + d * b[0] / nb, V[1] + d * b[1] / nb)
+        room = min(seg_dist(pt, a_, b_) for a_, b_ in segs)
+        if best is None or room > best[1]:
+            best = (pt, room)
+    return best
 
 
 def out_at(V, C, d=10):
@@ -146,14 +215,14 @@ def iso_svg(top, labels):
 
 def q5(r):
     if r.random() < 0.5:
-        top = r.randrange(20, 140, 10) if r.random() < 0.5 else r.randrange(30, 150, 4)
+        top = r.randrange(30, 121, 10) if r.random() < 0.5 else r.randrange(34, 120, 4)      # 밑각 30° 이상(그림 글자 자리)
         base = (180 - top) // 2
         assert (180 - top) % 2 == 0
         fig = iso_svg(top, [DEG(top), "㉠", ""])
         ch, an = mcx(r, base, [180 - top, top, 90 - top // 2 + 10, (180 - top) // 3], DEG, 10)
         return dict(type="mc", prompt="그림은 변 ㄱㄴ과 변 ㄱㄷ의 길이가 같은 이등변삼각형입니다. 각 ㄴㄱㄷ이 %s일 때, 각 ㉠의 크기는 몇 도입니까?" % DEG(top), figure=fig,
                     choices=ch, answer=an, why="두 밑각의 크기가 같다: (180 − %d) ÷ 2 = %d°." % (top, base), topic="이등변삼각형의 각", level="중")
-    base = r.randrange(25, 85, 5)
+    base = r.randrange(30, 76, 5)
     top = 180 - 2 * base
     fig = iso_svg(top, ["㉠", DEG(base), ""])
     ch, an = mcx(r, top, [180 - base, 90 - base if base < 90 else 20, base, 2 * base], DEG, 10)
@@ -193,7 +262,7 @@ def q7(r):
         s = r.randint(4, 12)
     e = 4 * s // 3
     ch, an = mcx(r, e, [4 * s, s, 3 * s // 4 if (3 * s) % 4 == 0 else e + 2, 4 * s // 2, e - 1], CM, 1)
-    return dict(type="mc", prompt="한 변의 길이가 %d cm인 마름모와 세 변의 길이의 합이 같은 정삼각형이 있습니다. 이 정삼각형의 한 변은 몇 cm입니까?" % s,
+    return dict(type="mc", prompt="한 변의 길이가 %d cm인 마름모가 있습니다. 이 마름모의 네 변의 길이의 합과 세 변의 길이의 합이 같은 정삼각형의 한 변은 몇 cm입니까?" % s,
                 choices=ch, answer=an, why="마름모는 네 변이 같다: %d × 4 = %d cm, %d ÷ 3 = %d cm." % (s, 4 * s, 4 * s, e), topic="마름모의 변", level="중")
 
 
@@ -241,9 +310,9 @@ def rhombus_pts(x):
 
 
 def q10(r):
-    x = r.randrange(40, 140, 4) if r.random() < 0.5 else r.randrange(50, 131, 10)
+    x = r.randrange(40, 121, 4) if r.random() < 0.5 else r.randrange(50, 121, 10)        # ㉠ = (180 − x) ÷ 2 가 30° 이상
     while x == 90:
-        x = r.randrange(50, 131, 10)
+        x = r.randrange(50, 121, 10)
     A, B, C, D = rhombus_pts(x)
     want = (180 - x) // 2
     assert (180 - x) % 2 == 0 and abs(ang(B, A, D) - want) < 1e-6
@@ -286,8 +355,7 @@ def q11(r):
                 topic="사각형 사이의 관계", level="상")
 
 
-def q12(r):
-    x = r.choice([40, 50, 60, 70, 80, 90, 100, 44, 64, 76, 96, 84])
+def q12_fig(x):
     want = (120 - x) // 2
     assert (120 - x) % 2 == 0
     # 정삼각형 ㄱㄴㄷ: ㄴ(0,0), ㄷ(1,0), ㄱ 위. 마름모 ㄴㄷㄹㅁ은 아래쪽: ㅁ = ㄴ에서 −x 방향
@@ -295,19 +363,66 @@ def q12(r):
     E = polar(B, -x, 1); D = (C[0] + E[0], C[1] + E[1])
     assert abs(ang(B, C, E) - x) < 1e-6 and abs(ang(B, A, E) - (60 + x)) < 1e-6
     assert abs(ang(A, B, E) - want) < 1e-6
-    T = fit([A, B, C, D, E], 200, 125, 14)
+    T = fit([A, B, C, D, E], 230, 165, 16)
     a, b, c, d, e = T(A), T(B), T(C), T(D), T(E)
     body = pg([a, b, c]) + pg([b, c, d, e]) + ln(a, e)
     G = ((b[0] + c[0]) / 2, (b[1] + c[1]) / 2)
     body += "".join(tx(out_at(p, G, 9), n) for p, n in zip((a, b, c, d, e), "ㄱㄴㄷㄹㅁ"))
-    body += tx(lab_at(b, c, e, 18), DEG(x)) + tx(lab_at(a, b, e, 22), "㉠")
-    fig = svg(200, 125, body)
+    segs = [(a, b), (b, c), (c, a), (c, d), (d, e), (e, b), (a, e)]
+    p1, room1 = lab_clear(b, c, e, segs, 16, 36)     # 각 ㄷㄴㅁ 글자 — 꼭짓점 ㄴ 가까이(멀면 어느 각인지 헷갈림)
+    p2, room2 = lab_clear(a, b, e, segs)             # ㉠
+    if room1 < 11 or room2 < 8:                      # 글자가 선에 겹치는 모양이면 다른 각으로
+        return None
+    body += tx(p1, DEG(x)) + tx(p2, "㉠")
+    return svg(230, 165, body)
+
+
+def _q12_old(r):
+    """(1라운드 12번 — 2라운드에서 쓰지 않음. 난수 흐름을 그대로 두려고 q12 가 한 번 불러만 준다)"""
+    while True:
+        x = r.choice([40, 44, 48, 50, 52, 56, 60, 64, 70, 80, 90, 100])
+        fig = q12_fig(x)
+        if fig:
+            break
+    want = (120 - x) // 2
+    assert (120 - x) % 2 == 0
     shape = "정사각형" if x == 90 else "마름모"
     ch, an = mcx(r, want, [180 - 60 - x, (180 - x) // 2, 60 - want if 60 - want > 0 else want + 20, x // 2, 30], DEG, 5)
     return dict(type="mc", prompt="정삼각형 ㄱㄴㄷ의 변 ㄴㄷ에 %s ㄴㄷㄹㅁ을 그림과 같이 붙여 그리고 선분 ㄱㅁ을 그었습니다. 각 ㄷㄴㅁ이 %s일 때, 각 ㉠(각 ㄴㄱㅁ)의 크기는 몇 도입니까?" % (shape, DEG(x)),
                 figure=fig, choices=ch, answer=an,
                 why="ㄴㄱ = ㄴㄷ = ㄴㅁ이므로 삼각형 ㄱㄴㅁ은 이등변삼각형. 각 ㄱㄴㅁ = 60 + %d = %d°, ㉠ = (180 − %d) ÷ 2 = %d°." % (x, 60 + x, 60 + x, want),
                 topic="정삼각형·마름모와 이등변삼각형", level="상")
+
+
+def q12(r):
+    """(2라운드 교체) 평행사변형 + 이등변삼각형.
+    전: 정삼각형에 마름모를 붙이고 'ㄴㄱ = ㄴㅁ → 이등변삼각형' — 16번(최상)과 발상이 똑같아 12번이 16번의 힌트가 됐다.
+    후: 평행사변형의 이웃한 두 각의 합 180° + (ㄱㄴ = ㄱㅁ으로 주어진) 이등변삼각형의 밑각. 16번의 핵심 발상(길이가 같은 변 찾기)은 16번에만 남는다."""
+    old = _q12_old(r)                                  # 난수 흐름 유지(13~16번 값이 바뀌지 않게)
+    rr = random.Random(zlib.crc32((old["prompt"] + "|".join(old["choices"])).encode("utf-8")))
+    g = rr.choice([100, 104, 106, 108, 110, 112, 114, 116, 118, 124, 126, 128, 130])     # 각 ㄴㄱㄹ (120°는 삼각형 ㄱㄴㅁ이 정삼각형이 되어 뺌)
+    b = 180 - g                                        # 각 ㄱㄴㄷ = 각 ㄱㅁㄴ
+    bam, mad = 180 - 2 * b, b                          # 각 ㄴㄱㅁ, 각 ㅁㄱㄹ
+    assert bam > 0 and bam + mad == g and bam != mad
+    name, want, other = rr.choice([("ㅁㄱㄹ", mad, bam), ("ㄴㄱㅁ", bam, mad)])
+    c = math.cos(math.radians(b)); s_ = math.sin(math.radians(b))
+    W = max(2 * c + 0.5, 1.3)
+    A, B, M, C_ = (c, s_), (0.0, 0.0), (2 * c, 0.0), (W, 0.0); D_ = (c + W, s_)
+    assert abs(math.dist(A, B) - math.dist(A, M)) < 1e-9 and 0 < M[0] < C_[0] - 0.3
+    T = fit([A, B, C_, D_], 200, 104, m=18)
+    a_, b_, m_, c_, d_ = T(A), T(B), T(M), T(C_), T(D_)
+    cen = ((a_[0] + c_[0]) / 2, (a_[1] + c_[1]) / 2)
+    body = pg([a_, b_, c_, d_]) + ln(a_, m_)
+    body += tx(out_at(a_, cen), "ㄱ") + tx(out_at(b_, cen), "ㄴ") + tx(out_at(c_, cen), "ㄷ") + tx(out_at(d_, cen), "ㄹ") + tx((m_[0], m_[1] + 11), "ㅁ")
+    fig = svg(200, 104, body)
+    wrong = [w for w in [other, g // 2, g - 90, 90 - b // 2, 180 - g + 10, b // 2] if w > 0 and w != want]
+    ch, an = mcx(rr, want, wrong, DEG, 10)
+    why = ("평행사변형에서 이웃한 두 각의 크기의 합은 180°이므로 각 ㄱㄴㄷ = 180 − %d = %d°. ㄱㄴ = ㄱㅁ이므로 삼각형 ㄱㄴㅁ은 이등변삼각형: 각 ㄱㅁㄴ = %d°, 각 ㄴㄱㅁ = 180 − %d − %d = %d°."
+           % (g, b, b, b, b, bam))
+    if name == "ㅁㄱㄹ":
+        why += " 각 ㅁㄱㄹ = %d − %d = %d°." % (g, bam, mad)
+    return dict(type="mc", prompt="평행사변형 ㄱㄴㄷㄹ의 변 ㄴㄷ 위에 점 ㅁ을 잡아 선분 ㄱㅁ을 그었더니, 선분 ㄱㅁ의 길이가 변 ㄱㄴ의 길이와 같았습니다. 각 ㄴㄱㄹ이 %s일 때, 각 %s의 크기는 몇 도입니까?" % (DEG(g), name),
+                figure=fig, choices=ch, answer=an, why=why, topic="평행사변형과 이등변삼각형", level="상")
 
 
 # ---------------------------------------------------------------- 서답·서술
@@ -359,7 +474,7 @@ def s15(r):
 
 
 def s16(r):
-    y = r.choice([70, 72, 76, 80, 84, 88, 90, 92, 96, 100, 104, 108, 110])
+    y = r.choice([v for v in range(66, 115, 2) if v != 90])       # 90°(정사각형)는 빼고, 짝수 각으로 넓힘
     abe = y - 60; bae = (240 - y) // 2; ead = (120 - y) // 2
     assert (240 - y) % 2 == 0
     # 마름모 ㄱㄴㄷㄹ: ㄴ(0,0), ㄷ(1,0), ㄱ = ㄴ에서 y 방향, ㄹ = ㄱ + (1,0). 정삼각형 ㅁㄴㄷ (ㅁ은 위쪽, 마름모 안)

@@ -5,6 +5,51 @@
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 import re
 
+
+# ---- 정답 번호가 ③에 몰리지 않게 (common.mc 는 정답보다 작은/큰 오답 후보가 모자라면 자리를 가운데로 당긴다) ----
+_mc_common = mc
+
+
+def mc(r, ans, wrong, **kw):
+    """오답 후보 뒤에 '정답 ± 같은 간격' 값을 양쪽으로 보태 준다. 앞의 후보(실수 유형 오답)가 먼저 쓰이고, 모자랄 때만 쓰인다."""
+    pool = kw.pop("pool", None)   # (2라운드) 자리 재조정에 쓸 오답 후보를 문항이 직접 줄 때
+    wrong = list(wrong)
+    if isinstance(ans, (int, F)) and not isinstance(ans, bool) and not kw.get("keep_order"):
+        nums = [w for w in wrong if isinstance(w, (int, F)) and not isinstance(w, bool) and w != ans]
+        step = min([abs(w - ans) for w in nums] or [1])
+        wrong += [c for k in range(1, 5) for c in (ans - step * k, ans + step * k) if c > 0 or ans <= 0]
+    ch, an = _mc_common(r, ans, wrong, **kw)
+    # (2라운드) 정답 번호 고르게: 난수(r)는 더 쓰지 않고, 지금까지 덜 나온 자리에 정답이 오도록 정답보다 작은/큰 오답 개수만 다시 고른다.
+    if isinstance(ans, (int, F)) and not isinstance(ans, bool) and not kw.get("keep_order"):
+        fmt = kw.get("fmt") or fs; lo, hi = kw.get("lo"), kw.get("hi")
+        okv = lambda v: isinstance(v, (int, F)) and not isinstance(v, bool) and (lo is None or v > lo) and (hi is None or v <= hi)
+        cands = pool if pool is not None else wrong
+        lows = list(dict.fromkeys(w for w in cands if okv(w) and w < ans))
+        highs = list(dict.fromkeys(w for w in cands if okv(w) and w > ans))
+        if isinstance(ans, int) and ans < 100:   # 작은 자연수 답: 작은 쪽 오답이 모자라면 1씩 작은 값으로 채움(0·음수 제외)
+            st_ = 5 if ans % 5 == 0 and ans >= 10 else 1      # 15° 옆에 13°, 14°가 끼지 않게 5의 배수 답은 5씩
+            lows += [ans - st_ * k for k in range(1, 5) if ans - st_ * k > 0 and okv(ans - st_ * k) and ans - st_ * k not in lows]
+        feas = [t for t in range(5) if len(lows) >= t and len(highs) >= 4 - t]
+        if feas:
+            fr_, qn = sys._getframe(1), "?"          # 부른 문항 함수 이름(q1~q12) — 문항별로도 고르게
+            while fr_ is not None and not re.fullmatch(r"q\d+", fr_.f_code.co_name):
+                fr_ = fr_.f_back
+            qn = fr_.f_code.co_name if fr_ is not None else "?"
+            qt = _POS_Q.setdefault(qn, [0] * 5)
+            t = min(feas, key=lambda t: (_POS_TALLY[t] + 3 * qt[t], abs(t - (int(an) - 1))))
+            qt[t] += 1
+            opts = sorted(lows[:t] + [ans] + highs[:4 - t])
+            out = [fmt(o) for o in opts]
+            if len(set(out)) == 5:
+                _POS_TALLY[t] += 1
+                return out, str(opts.index(ans) + 1)
+        _POS_TALLY[int(an) - 1] += 1
+    return ch, an
+
+
+_POS_TALLY = [0] * 5
+_POS_Q = {}
+
 META = dict(unit="e34-frac", tag="초4-05", title="분수와 소수", grade="초4")
 
 
@@ -91,7 +136,8 @@ def q1(r):
             break
     ans = F(k, n)
     wrong = [F(n - k, n), F(k, n - k) if k < n - k else F(1, n), F(1, n), F(k, n + 1), F(k + 1, n)]
-    ch, a = mc(r, ans, [w for w in wrong if w < 1], lo=0, hi=1)
+    pool = [F(n - k, n), F(1, n), F(k + 1, n), F(k - 1, n), F(k, n + 1), F(k, n - 1), F(k + 2, n), F(k - 2, n), F(n - 1, n), F(k + 1, n + 1)]
+    ch, a = mc(r, ans, [w for w in wrong if w < 1], lo=0, hi=1, pool=[w for w in pool if 0 < w < 1 and w != ans])
     return dict(type="mc", prompt="전체를 똑같이 %s 나눈 것 중 색칠한 부분은 전체의 얼마입니까?" % J(n, "으로/로"), figure=bar_svg(n, k), choices=ch, answer=a,
                 why="%d칸 중 %d칸이므로 %s입니다." % (n, k, plain(ans)), topic="부분과 전체", level="하")
 
@@ -144,8 +190,8 @@ def q4(r):
 
 
 def q5(r):
-    a = r.randint(3, 8)
-    b = a + r.randint(3, 7)
+    a = r.randint(3, 12)
+    b = a + r.randint(3, 9)
     ans = b - a - 1
     wrong = [b - a, b - a + 1, b - a - 2, b - 1, b - a + 2]
     ch, an = mc(r, ans, wrong, lo=0)
@@ -208,7 +254,8 @@ def q8(r):
     q = r.choice([("10배", F(10)), ("100배", F(100))])
     ans = base * q[1]
     wrong = [given * q[1], base / q[1] if (base / q[1] * 1000).denominator == 1 else ans * 10, base, ans * 10, ans / 10]
-    ch, a = mc(r, ans, [w for w in wrong if (F(w) * 1000).denominator == 1], fmt=ds, lo=0)
+    pool = [ans * 10, ans / 10, ans * 100, ans / 100, ans * 1000, ans / 1000]      # 소수점 자리만 다른 값(27.45 같은 엉뚱한 보기 방지)
+    ch, a = mc(r, ans, [w for w in wrong if (F(w) * 1000).denominator == 1], fmt=ds, lo=0, pool=[w for w in pool if (F(w) * 1000).denominator == 1])
     return dict(type="mc", prompt="어떤 수의 [[1/10]]은 %s입니다. 어떤 수의 %s 얼마입니까?" % (ds(given), J(q[0], "은/는")), choices=ch, answer=a,
                 why="어떤 수는 %s의 10배인 %s이고, 그 %s %s입니다." % (ds(given), ds(base), J(q[0], "은/는"), ds(ans)), topic="소수의 10배, 1/10", level="중")
 
@@ -271,7 +318,9 @@ def q11(r):
                 if v % 10:
                     vals.add(("f10", v))
             elif kind < .55:
-                vals.add(("f100", r.randint(11, 299)))
+                v = r.randint(11, 299)
+                if v % 100:                      # 2[[0/100]] 같은 꼴이 나오지 않게
+                    vals.add(("f100", v))
             else:
                 vals.add(("d", r.randint(11, 299)))
         vals = list(vals)
@@ -294,31 +343,29 @@ def q11(r):
 
 
 def q12(r):
+    """사용하고 남은 양에서 처음 양 거꾸로 구하기 (14번 서술형과 겹치지 않는 유형)"""
     while True:
-        n1, d1 = r.randint(1, 4), r.choice([3, 4, 5, 6])
-        n2, d2 = r.randint(1, 3), r.choice([2, 3, 4, 5])
-        L = d1 * d2 * r.randint(2, 6)
-        if n1 < d1 and n2 < d2 and gcd(n1, d1) == 1 and gcd(n2, d2) == 1 and L <= 120:
+        d = r.choice([3, 4, 5, 6, 7, 8, 9]); n = r.randint(1, d - 1)
+        unit = r.randint(3, 12)
+        L = unit * d
+        if gcd(n, d) == 1 and d - n >= 2 and L <= 96:
             break
-    used1 = L // d1 * n1
-    rest = L - used1
-    if rest % d2:
-        return q12(r)
-    used2 = rest // d2 * n2
-    ans = rest - used2
-    assert ans > 0
-    wrong = [rest, used2, L - L // d2 * n2 - used1 if L - L // d2 * n2 - used1 > 0 else ans + 1, ans + n2, used1]
-    ch, a = mc(r, ans, wrong, lo=0)
-    return dict(type="mc", prompt="리본 %dcm 중에서 %s만큼 사용하고, 남은 리본의 %s만큼 다시 사용하였습니다. 남은 리본은 몇 cm입니까?" % (L, fs(F(n1, d1)), fs(F(n2, d2))),
+    rest = unit * (d - n)
+    ans = L
+    assert F(n, d) * L + rest == L
+    wrong = [rest // (d - n) * n, rest * d, rest + unit, rest * d // n if rest * d % n == 0 else L + unit, rest + n, L - unit, L + d]
+    ch, a = mc(r, ans, [w for w in wrong if w != rest], lo=0)
+    return dict(type="mc", prompt="리본 한 개의 %s만큼을 사용하였더니 %dcm가 남았습니다. 처음 리본의 길이는 몇 cm입니까?" % (fs(F(n, d)), rest),
                 choices=[c + "cm" for c in ch], answer=a,
-                why="처음 사용 %d cm, 남은 %d cm, 다시 사용 %d cm → %d cm." % (used1, rest, used2, ans), topic="분수만큼은 얼마인가(여러 단계)", level="상")
+                why="남은 리본은 전체의 %d/%d이고 %d cm이므로 전체의 1/%d은 %d ÷ %d = %d(cm). 전체는 %d × %d = %d(cm)." % (d - n, d, rest, d, rest, d - n, unit, unit, d, L),
+                topic="분수만큼에서 전체 구하기", level="상")
 
 
 # ------------------------------------------------------------------ 서답·서술
 def s13(r):
     a, b, c = r.randint(1, 8), r.randint(1, 9), r.randint(12, 39)
     tot = F(a) + F(b, 10) + F(c, 100)
-    return dict(type="short", prompt="1이 %d개, 0.1이 %d개, 0.01이 %d개인 수를 소수로 쓰시오." % (a, b, c), answer=ds(tot), accept=[],
+    return dict(type="short", prompt="1이 %d개, 0.1이 %d개, 0.01이 %d개인 수를 소수로 쓰시오." % (a, b, c), answer=ds(tot), accept=["%.2f" % float(tot)] if "%.2f" % float(tot) != ds(tot) else [],
                 why="0.01이 %d개는 %s → %d + %s + %s = %s." % (c, ds(F(c, 100)), a, ds(F(b, 10)), ds(F(c, 100)), ds(tot)), topic="소수 두 자리 수", level="중")
 
 
@@ -374,16 +421,14 @@ def s15(r):
 
 def s16(r):
     for _ in range(500):
-        cards = r.sample(range(0, 10), 4)
+        cards = r.sample(range(1, 10), 4)      # 0이 없어야 4.90 같은 '소수 두 자리 수인가' 시비가 없다
         nums = {}
         for p in itertools.permutations(cards):
-            if p[0] == 0 and False:
-                pass
             v = F(p[0] * 100 + p[1] * 10 + p[2] * 1, 100)  # □.□□ 꼴(일의 자리 1개) — 4장 중 3장 사용
             nums.setdefault(v, p[:3])
         T = r.randint(2, 8)
         dist = sorted(nums, key=lambda v: (abs(v - T), v))
-        if abs(dist[0] - T) != abs(dist[1] - T) and dist[0] != T and min(nums) < T < max(nums):
+        if abs(dist[0] - T) != abs(dist[1] - T) and dist[0] != T and min(nums) < T < max(nums) and T not in cards:   # T가 카드에 없어야 아래·위를 모두 따져야 한다
             break
     else:
         raise AssertionError

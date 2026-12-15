@@ -3,7 +3,51 @@
 범위: 원의 중심·반지름·지름, 지름 = 반지름 × 2, 컴퍼스, 원을 이어 붙이거나 겹쳐 그린 모양에서 길이 구하기.
 그림은 문제의 길이를 비율대로 줄여 좌표로 그린다."""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
+import re
 import math
+
+
+# ---- 정답 번호가 ③에 몰리지 않게 (common.mc 는 정답보다 작은/큰 오답 후보가 모자라면 자리를 가운데로 당긴다) ----
+_mc_common = mc
+
+
+def mc(r, ans, wrong, **kw):
+    """오답 후보 뒤에 '정답 ± 같은 간격' 값을 양쪽으로 보태 준다. 앞의 후보(실수 유형 오답)가 먼저 쓰이고, 모자랄 때만 쓰인다."""
+    wrong = list(wrong)
+    if isinstance(ans, (int, F)) and not isinstance(ans, bool) and not kw.get("keep_order"):
+        nums = [w for w in wrong if isinstance(w, (int, F)) and not isinstance(w, bool) and w != ans]
+        step = min([abs(w - ans) for w in nums] or [1])
+        wrong += [c for k in range(1, 5) for c in (ans - step * k, ans + step * k) if c > 0 or ans <= 0]
+    ch, an = _mc_common(r, ans, wrong, **kw)
+    # (2라운드) 정답 번호 고르게: 난수(r)는 더 쓰지 않고, 지금까지 덜 나온 자리에 정답이 오도록 정답보다 작은/큰 오답 개수만 다시 고른다.
+    if isinstance(ans, (int, F)) and not isinstance(ans, bool) and not kw.get("keep_order"):
+        fmt = kw.get("fmt") or fs; lo, hi = kw.get("lo"), kw.get("hi")
+        okv = lambda v: isinstance(v, (int, F)) and not isinstance(v, bool) and (lo is None or v > lo) and (hi is None or v <= hi)
+        lows = list(dict.fromkeys(w for w in wrong if okv(w) and w < ans))
+        highs = list(dict.fromkeys(w for w in wrong if okv(w) and w > ans))
+        if isinstance(ans, int) and ans < 100:   # 작은 자연수 답: 작은 쪽 오답이 모자라면 1씩 작은 값으로 채움(0·음수 제외)
+            st_ = 5 if ans % 5 == 0 and ans >= 10 else 1      # 15° 옆에 13°, 14°가 끼지 않게 5의 배수 답은 5씩
+            lows += [ans - st_ * k for k in range(1, 5) if ans - st_ * k > 0 and okv(ans - st_ * k) and ans - st_ * k not in lows]
+        feas = [t for t in range(5) if len(lows) >= t and len(highs) >= 4 - t]
+        if feas:
+            fr_, qn = sys._getframe(1), "?"          # 부른 문항 함수 이름(q1~q12) — 문항별로도 고르게
+            while fr_ is not None and not re.fullmatch(r"q\d+", fr_.f_code.co_name):
+                fr_ = fr_.f_back
+            qn = fr_.f_code.co_name if fr_ is not None else "?"
+            qt = _POS_Q.setdefault(qn, [0] * 5)
+            t = min(feas, key=lambda t: (_POS_TALLY[t] + 3 * qt[t], abs(t - (int(an) - 1))))
+            qt[t] += 1
+            opts = sorted(lows[:t] + [ans] + highs[:4 - t])
+            out = [fmt(o) for o in opts]
+            if len(set(out)) == 5:
+                _POS_TALLY[t] += 1
+                return out, str(opts.index(ans) + 1)
+        _POS_TALLY[int(an) - 1] += 1
+    return ch, an
+
+
+_POS_TALLY = [0] * 5
+_POS_Q = {}
 
 META = dict(unit="e34-circle", tag="초4-14", title="원", grade="초4")
 CM = lambda v: "%d cm" % v
@@ -147,13 +191,14 @@ def three_touch_svg(a, b, c, names=("가", "나", "다"), W=200, H=120):
     x = (CA ** 2 - BC ** 2 + AB ** 2) / (2 * AB); y = math.sqrt(max(CA ** 2 - x * x, 0))
     C = (x, y)
     xs = [A[0] - a, B[0] + b, C[0] - c, C[0] + c]; ys = [A[1] - a, C[1] + c, B[1] - b]
-    s = min((W - 10) / (max(xs) - min(xs)), (H - 10) / (max(ys) - min(ys)))
-    T = lambda p: (5 + (p[0] - min(xs)) * s, H - 5 - (p[1] - min(ys)) * s)
+    s = min((W - 36) / (max(xs) - min(xs)), (H - 36) / (max(ys) - min(ys)))
+    T = lambda p: (18 + (p[0] - min(xs)) * s, H - 18 - (p[1] - min(ys)) * s)
     body = ""
     G = T(((A[0] + B[0] + C[0]) / 3, (A[1] + B[1] + C[1]) / 3))
     for P, rr, nm in ((A, a, names[0]), (B, b, names[1]), (C, c, names[2])):
         p = T(P); u = (p[0] - G[0], p[1] - G[1]); n = math.hypot(*u) or 1
-        body += cir(p, rr * s) + dot(p) + tx((p[0] + 10 * u[0] / n, p[1] + 10 * u[1] / n), nm)
+        dd = 11 if rr * s >= 19 else rr * s + 9      # 작은 원은 이름을 원 밖에
+        body += cir(p, rr * s) + dot(p) + tx((p[0] + dd * u[0] / n, p[1] + dd * u[1] / n), nm)
     body += '<polygon points="%s" stroke-width="0.9" stroke-dasharray="3 2"/>' % " ".join("%.1f,%.1f" % T(P) for P in (A, B, C))
     # 맞닿는지 확인(중심 사이 거리 = 반지름의 합)
     d = lambda P, Q: math.hypot(P[0] - Q[0], P[1] - Q[1])
@@ -164,7 +209,7 @@ def three_touch_svg(a, b, c, names=("가", "나", "다"), W=200, H=120):
 def q7(r):
     a, b, c = r.sample(range(2, 10), 3)
     ans = 2 * (a + b + c)
-    fig = three_touch_svg(a, b, c, W=190, H=110)
+    fig = three_touch_svg(a, b, c, W=220, H=140)
     ch, an = mclen(r, ans, [a + b + c, 4 * (a + b + c), 2 * (a + b + c) - min(a, b, c), 3 * (a + b + c)])
     return dict(type="mc", prompt="반지름이 각각 %d cm, %d cm, %d cm인 원 가, 나, 다가 그림과 같이 서로 맞닿아 있습니다. 세 원의 중심을 이은 삼각형의 세 변의 길이의 합은 몇 cm입니까?" % (a, b, c),
                 figure=fig, choices=ch, answer=an,
@@ -201,7 +246,7 @@ def q9(r):
     k = r.randint(3, 7); rr = r.randint(2, 9)
     ans = rr * (k + 1)
     ch, an = mclen(r, ans, [2 * rr * k, rr * k, 2 * rr * (k - 1), rr * (k + 2), rr * (k - 1)])
-    return dict(type="mc", prompt="반지름이 %d cm인 원 %d개를 그림과 같이 원의 중심이 다른 원 위에 오도록 한 줄로 겹쳐 그렸습니다. 양 끝 사이의 길이는 몇 cm입니까?" % (rr, k),
+    return dict(type="mc", prompt="반지름이 %d cm인 원 %d개를 그림과 같이 원의 중심이 이웃한 원 위에 오도록 한 줄로 겹쳐 그렸습니다. 양 끝 사이의 길이는 몇 cm입니까?" % (rr, k),
                 figure=chain_svg(k, min(20, 160 // (k + 1))), choices=ch, answer=an,
                 why=                "양 끝 길이는 반지름 %d개: %d × %d = %d cm." % (k + 1, rr, k + 1, ans), topic="겹쳐 그린 원", level="상")
 
@@ -213,11 +258,12 @@ def q10(r):
             break
     ans = r1 + 2 * r2 + r3
     s = min(200 / (2 * (r1 + r2 + r3)), 32 / max(r1, r2, r3))
-    cy = 10 + max(r1, r2, r3) * s
+    cy = 16 + max(r1, r2, r3) * s
     x1 = 10 + r1 * s; x2 = x1 + (r1 + r2) * s; x3 = x2 + (r2 + r3) * s
     body = cir((x1, cy), r1 * s) + cir((x2, cy), r2 * s) + cir((x3, cy), r3 * s) + ln((x1, cy), (x3, cy), w=0.9)
-    body += dot((x1, cy)) + dot((x3, cy)) + dot((x2, cy)) + tx((x1, cy - 10), "ㄱ") + tx((x3, cy - 10), "ㄷ") + tx((x2, cy - 10), "ㄴ")
-    fig = svg(int(2 * (r1 + r2 + r3) * s + 20), int(2 * max(r1, r2, r3) * s + 20), body)
+    up = lambda rad: 10 if rad * s >= 19 else rad * s + 8       # 작은 원은 이름을 원 위쪽 밖에
+    body += dot((x1, cy)) + dot((x3, cy)) + dot((x2, cy)) + tx((x1, cy - up(r1)), "ㄱ") + tx((x3, cy - up(r3)), "ㄷ") + tx((x2, cy - up(r2)), "ㄴ")
+    fig = svg(int(2 * (r1 + r2 + r3) * s + 20), int(2 * max(r1, r2, r3) * s + 28), body)
     ch, an = mclen(r, ans, [r1 + r2 + r3, 2 * (r1 + r2 + r3), r1 + r2 + r3 + r2 + 1, 2 * (r1 + r3) + r2, r2 * 2])
     return dict(type="mc", prompt="반지름이 %d cm, %d cm, %d cm인 세 원의 중심 ㄱ, ㄴ, ㄷ이 한 직선 위에 있고, 이웃한 두 원은 맞닿아 있습니다. 선분 ㄱㄷ의 길이는 몇 cm입니까?" % (r1, r2, r3),
                 figure=fig, choices=ch, answer=an, why="ㄱㄴ = %d + %d, ㄴㄷ = %d + %d: 합 %d cm (가운데 원은 지름이 들어간다)." % (r1, r2, r2, r3, ans),
@@ -271,7 +317,7 @@ def s13(r):
 
 
 def s14(r):
-    n = r.choice([2, 3, 4, 5]); rr = r.randint(2, 6)
+    n = r.choice([2, 3, 4, 5, 6]); rr = r.randint(2, 9)
     R = n * rr
     prompt = "반지름이 %d cm인 큰 원 안에 크기가 같은 작은 원 %d개를 큰 원의 지름 위에 한 줄로 꼭 맞게 그렸습니다. 작은 원의 반지름은 몇 cm인지 구하시오. (풀이 과정을 쓰시오.)" % (R, n)
     model = "큰 원의 지름은 %d × 2 = %d cm. 작은 원 %d개의 지름의 합이 %d cm이므로 작은 원의 지름은 %d ÷ %d = %d cm, 반지름은 %d ÷ 2 = %d cm." % (R, 2 * R, n, 2 * R, 2 * R, n, 2 * rr, 2 * rr, rr)
@@ -292,7 +338,7 @@ def s15(r):
               "다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n(1) 원 가와 원 나의 중심 사이의 거리는 몇 cm입니까?\n(2) 원 다의 반지름은 몇 cm입니까?") % (a, 2 * b, P)
     model = "(1) 원 나의 반지름은 %d ÷ 2 = %d cm. 중심 사이의 거리 = %d + %d = %d cm. (2) 세 변의 합은 각 반지름을 두 번씩 더한 것: (%d + %d + 다의 반지름) × 2 = %d, %d + %d + 다의 반지름 = %d, 다의 반지름 = %d cm." % (
         2 * b, b, a, b, a + b, a, b, P, a, b, P // 2, c)
-    return dict(type="essay", prompt=prompt, figure=three_touch_svg(a, b, c, W=210, H=115), answer="(1) %d cm (2) %d cm" % (a + b, c), h=36, model=model,
+    return dict(type="essay", prompt=prompt, figure=three_touch_svg(a, b, c, W=230, H=145), answer="(1) %d cm (2) %d cm" % (a + b, c), h=36, model=model,
                 keyPoints=["나의 반지름 %d cm" % b, "(1) %d cm" % (a + b), "세 변의 합 = 반지름의 합 × 2", "(2) %d cm" % c],
                 rubric=[{"text": "원 나의 반지름 %d cm를 구함" % b, "points": 2}, {"text": "(1) %d cm" % (a + b), "points": 2},
                         {"text": "세 변의 합이 세 반지름의 합의 2배임을 이용함(%d ÷ 2 = %d)" % (P, P // 2), "points": 3}, {"text": "(2) %d cm" % c, "points": 3}],
@@ -300,16 +346,22 @@ def s15(r):
 
 
 def s16(r):
-    k = r.randint(3, 8); rr = r.randint(2, 7)
+    k = r.randint(4, 11); rr = r.randint(2, 8)
     W, H = rr * (k + 1), 2 * rr
     P = 2 * (W + H)
-    prompt = ("반지름이 %d cm인 원 여러 개를 원의 중심이 다른 원 위에 오도록 한 줄로 겹쳐 그리고, 원들을 둘러싸도록 꼭 맞게 직사각형을 그렸습니다. "
+    prompt = ("반지름이 %d cm인 원 여러 개를 그림과 같은 규칙으로 원의 중심이 이웃한 원 위에 오도록 한 줄로 겹쳐 그리고, 원들을 둘러싸도록 꼭 맞게 직사각형을 그렸습니다. "
               "직사각형의 네 변의 길이의 합이 %d cm일 때, 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n"
               "(1) 직사각형의 세로와 가로는 각각 몇 cm입니까?\n(2) 그린 원은 모두 몇 개입니까?") % (rr, P)
     model = ("(1) 세로는 원의 지름 %d cm. 가로 + 세로 = %d ÷ 2 = %d cm이므로 가로 = %d − %d = %d cm. "
              "(2) 원이 1개 늘 때마다 가로는 반지름 %d cm씩 늘고, 원이 n개이면 가로는 반지름 (n + 1)개. %d ÷ %d = %d이므로 n + 1 = %d, 원은 %d개.") % (
         H, P, P // 2, P // 2, H, W, rr, W, rr, k + 1, k + 1, k)
-    return dict(type="essay", prompt=prompt, answer="(1) 세로 %d cm, 가로 %d cm (2) %d개" % (H, W, k), h=46, model=model,
+    # 그림: 앞의 원 3개와 마지막 원만 그리고 가운데는 '…' (원의 수가 드러나지 않게)
+    rp = 16
+    xs = [14 + rp, 14 + 2 * rp, 14 + 3 * rp, 14 + 7 * rp]
+    body = "".join(cir((x, 10 + rp), rp) + dot((x, 10 + rp)) for x in xs)
+    body += '<rect x="14" y="10" width="%d" height="%d"/>' % (8 * rp, 2 * rp) + tx((14 + 5 * rp, 10 + rp), "…")
+    fig = svg(8 * rp + 28, 2 * rp + 20, body)
+    return dict(type="essay", prompt=prompt, figure=fig, answer="(1) 세로 %d cm, 가로 %d cm (2) %d개" % (H, W, k), h=46, model=model,
                 keyPoints=["세로 = 지름 %d cm" % H, "가로 %d cm" % W, "가로 = 반지름 × (원의 수 + 1)", "(2) %d개" % k],
                 rubric=[{"text": "세로가 원의 지름 %d cm임을 구함" % H, "points": 3}, {"text": "가로 %d cm를 구함" % W, "points": 4},
                         {"text": "가로가 반지름의 (원의 수 + 1)배임을 찾음", "points": 4}, {"text": "(2) %d개" % k, "points": 3}],

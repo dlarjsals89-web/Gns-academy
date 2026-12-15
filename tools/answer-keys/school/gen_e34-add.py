@@ -5,6 +5,20 @@
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 import re
 
+
+# ---- 정답 번호가 ③에 몰리지 않게 (common.mc 는 정답보다 작은/큰 오답 후보가 모자라면 자리를 가운데로 당긴다) ----
+_mc_common = mc
+
+
+def mc(r, ans, wrong, **kw):
+    """오답 후보 뒤에 '정답 ± 같은 간격' 값을 양쪽으로 보태 준다. 앞의 후보(실수 유형 오답)가 먼저 쓰이고, 모자랄 때만 쓰인다."""
+    wrong = list(wrong)
+    if isinstance(ans, (int, F)) and not isinstance(ans, bool) and not kw.get("keep_order"):
+        nums = [w for w in wrong if isinstance(w, (int, F)) and not isinstance(w, bool) and w != ans]
+        step = min([abs(w - ans) for w in nums] or [1])
+        wrong += [c for k in range(1, 5) for c in (ans - step * k, ans + step * k) if c > 0 or ans <= 0]
+    return _mc_common(r, ans, wrong, **kw)
+
 META = dict(unit="e34-add", tag="초4-07", title="분수·소수의 덧셈과 뺄셈", grade="초4")
 
 
@@ -69,18 +83,14 @@ def mdp(x, d):
 
 
 def mcs(r, ans, wrong, d):
-    """분수 값 보기(분모 d 고정 표기), 작은 값부터"""
-    seen, opts = {ans}, [ans]
-    for w in wrong:
-        if w not in seen and w > 0 and (w * d).denominator == 1 and len(opts) < 5:
-            seen.add(w); opts.append(w)
-    k = 1
-    while len(opts) < 5:
-        for c in (ans + F(k, d), ans - F(k, d)):
-            if c > 0 and c not in seen and len(opts) < 5:
-                seen.add(c); opts.append(c)
-        k += 1
-    opts.sort()
+    """분수 값 보기(분모 d 고정 표기), 작은 값부터. 정답 자리는 ①~⑤에 고르게(문제 내용으로 정해 회차를 다시 만들어도 같음)."""
+    import zlib
+    cands = list(dict.fromkeys(w for w in wrong if w != ans and w > 0 and (w * d).denominator == 1))
+    lows = [c for c in cands if c < ans] + [ans - F(k, d) for k in range(1, 9) if ans - F(k, d) > 0 and ans - F(k, d) not in cands]
+    highs = [c for c in cands if c > ans] + [ans + F(k, d) for k in range(1, 9) if ans + F(k, d) not in cands]
+    t = zlib.crc32(repr((str(ans), d, [str(w) for w in wrong])).encode()) % 5
+    t = min(t, len(lows))
+    opts = sorted(lows[:t] + [ans] + highs[:4 - t])
     sh = [md(o, d) for o in opts]
     assert len(set(sh)) == 5
     return sh, str(opts.index(ans) + 1)
@@ -216,7 +226,7 @@ def q9(r):
     ans = big + small if op == "합" else big - small
     wrong = [nums[-2] + small if op == "합" else nums[-2] - small, big + nums[1] if op == "합" else big - nums[1], ans + F(1, 10), ans - F(1, 100), big]
     ch, a = mc(r, ans, wrong, fmt=ds, lo=0)
-    return dict(type="mc", prompt="숫자 카드 %s 한 번씩 모두 사용하여 □.□□ 꼴의 소수 두 자리 수를 만들려고 합니다. 만들 수 있는 가장 큰 수와 가장 작은 수의 %s 얼마입니까?" % (", ".join(map(str, cards[:2])) + ", " + J(cards[2], "을/를"), J(op, "은/는")),
+    return dict(type="mc", prompt="숫자 카드 %s □.□□의 □ 안에 한 번씩 모두 써넣어 소수를 만들려고 합니다. 만들 수 있는 가장 큰 수와 가장 작은 수의 %s 얼마입니까?" % (", ".join(map(str, cards[:2])) + ", " + J(cards[2], "을/를"), J(op, "은/는")),
                 choices=ch, answer=a, why="가장 큰 수 %s, 가장 작은 수 %s → %s %s %s = %s." % (d2(big), d2(small), d2(big), "+" if op == "합" else "−", d2(small), ds(ans)),
                 topic="수 카드로 만든 소수의 계산", level="상")
 
@@ -243,7 +253,7 @@ def q11(r):
     wrong = [sum(Ls), sum(Ls) - o, sum(Ls) - 3 * o, ans + F(1, 10), ans - F(1, 10)]
     ch, a = mc(r, ans, wrong, fmt=ds, lo=0)
     return dict(type="mc", prompt="길이가 %sm, %sm, %sm인 색 테이프 3장을 %sm씩 겹치게 한 줄로 이어 붙였습니다. 이어 붙인 색 테이프의 전체 길이는 몇 m입니까?" % (ds(Ls[0]), ds(Ls[1]), ds(Ls[2]), ds(o)),
-                choices=[c + "m" for c in ch], answer=a, why="세 장의 합 %s m에서 겹친 2군데 %s m, %s m을 빼면 %s m." % (ds(sum(Ls)), ds(o), ds(o), ds(ans)),
+                choices=[c + "m" for c in ch], answer=a, why="세 장의 합 %s m에서 겹친 2군데 %s m, %s m를 빼면 %s m." % (ds(sum(Ls)), ds(o), ds(o), ds(ans)),
                 topic="이어 붙인 길이", level="상")
 
 
@@ -295,7 +305,7 @@ def s14(r):
                 model="%d − %s = %s(m), %s − %s = %s(m)." % (L, mdp(a, d), mdp(mid, d), mdp(mid, d), mdp(b, d), mdp(ans, d)),
                 keyPoints=["%d − %s = %s" % (L, mdp(a, d), mdp(mid, d)), "답 %s m" % mdp(ans, d)],
                 rubric=[{"text": "남은 끈의 길이를 구하는 식을 세움: %d − %s − %s" % (L, mdp(a, d), mdp(b, d)), "points": 2},
-                        {"text": "처음 사용하고 남은 끈을 바르게 계산함: %d − %s = %s" % (L, mdp(a, d), mdp(mid, d)), "points": 3}, {"text": "남은 끈 %s m" % mdp(ans, d), "points": 3}],
+                        {"text": "중간 계산을 바르게 함: %d − %s = %s (또는 사용한 길이의 합 %s + %s = %s)" % (L, mdp(a, d), mdp(mid, d), mdp(a, d), mdp(b, d), mdp(a + b, d)), "points": 3}, {"text": "남은 끈 %s m" % mdp(ans, d), "points": 3}],
                 topic="대분수의 뺄셈의 활용", level="중상")
 
 

@@ -5,6 +5,20 @@
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 import math
 
+
+# ---- 정답 번호가 ③에 몰리지 않게 (common.mc 는 정답보다 작은/큰 오답 후보가 모자라면 자리를 가운데로 당긴다) ----
+_mc_common = mc
+
+
+def mc(r, ans, wrong, **kw):
+    """오답 후보 뒤에 '정답 ± 같은 간격' 값을 양쪽으로 보태 준다. 앞의 후보(실수 유형 오답)가 먼저 쓰이고, 모자랄 때만 쓰인다."""
+    wrong = list(wrong)
+    if isinstance(ans, (int, F)) and not isinstance(ans, bool) and not kw.get("keep_order"):
+        nums = [w for w in wrong if isinstance(w, (int, F)) and not isinstance(w, bool) and w != ans]
+        step = min([abs(w - ans) for w in nums] or [1])
+        wrong += [c for k in range(1, 5) for c in (ans - step * k, ans + step * k) if c > 0 or ans <= 0]
+    return _mc_common(r, ans, wrong, **kw)
+
 META = dict(unit="e34-plane", tag="초4-12", title="평면도형", grade="초4")
 KO = "ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊ"
 
@@ -138,9 +152,27 @@ def points_fig(n, on_line):
     return svg(260 if on_line else 220, h, body), pts
 
 
+STATE = {}        # 5번과 14번이 같은 점 배치(직선 위/원 위)가 되지 않게 기억
+
+
+def _q5_why(n, on_line, kind, ans):
+    """5번 풀이(2라운드: '직선: 21개'뿐이던 풀이를 세는 방법이 보이게 풀어 씀)"""
+    pair = "두 점을 고르는 방법은 한 점에서 %d개씩 %d점, 같은 것을 두 번씩 세었으므로 %d × %d ÷ 2 = %d(가지)" % (n - 1, n, n, n - 1, comb(n, 2))
+    if kind == "선분":
+        return "두 점을 이으면 선분이 하나씩 생긴다. %s → 선분 %d개." % (pair, ans)
+    if kind == "직선":
+        if on_line:
+            return "점이 모두 한 직선 위에 있으므로 어느 두 점을 지나게 그어도 같은 직선이다 → 1개."
+        return "원 위의 점은 세 점이 한 직선 위에 있지 않으므로 두 점을 고를 때마다 다른 직선이 생긴다. %s → 직선 %d개." % (pair, ans)
+    if on_line:
+        return "반직선은 시작하는 점과 방향이 같으면 같은 반직선이다. 양 끝 점에서 1개씩, 사이의 점 %d개에서 양쪽으로 2개씩: 2 + %d × 2 = %d개." % (n - 2, n - 2, ans)
+    return "반직선은 시작하는 점이 다르면 다른 반직선이다. 한 점에서 다른 점으로 %d개씩 %d점: %d × %d = %d개." % (n - 1, n, n, n - 1, ans)
+
+
 def q5(r):
     on_line = r.random() < 0.4
-    n = r.choice([4, 5]) if on_line else r.choice([4, 5, 6])
+    STATE["q5_on_line"] = on_line
+    n = r.choice([4, 5, 6]) if on_line else r.choice([4, 5, 6, 7])
     kind = r.choice(["선분", "직선"]) if not on_line else r.choice(["선분", "직선", "반직선"])
     fig, pts = points_fig(n, on_line)
     ans = count_lines(pts, kind)
@@ -150,7 +182,7 @@ def q5(r):
     wrong = [comb(n, 2), n * (n - 1), n, 2 * (n - 1), 1, n - 1, comb(n, 2) + 1]
     ch, an = mc(r, ans, wrong, fmt=lambda v: "%d개" % v, lo=0)
     return dict(type="mc", prompt="%s 이 중 두 점을 이용하여 그을 수 있는 %s은 모두 몇 개입니까?" % (where, kind), figure=fig, choices=ch, answer=an,
-                why="%s %s: %d개." % (where, kind, ans) + (" 한 직선 위의 점으로는 직선이 1개뿐이다." if on_line and kind == "직선" else ""),
+                why=_q5_why(n, on_line, kind, ans),
                 topic="선분·직선·반직선의 수", level="중")
 
 
@@ -185,12 +217,12 @@ def q7(r):
 
 def fan_svg(k):
     L = 90
-    ox, oy = 24 - L * math.cos(math.radians(158)), 98
+    ox, oy = 24 - L * math.cos(math.radians(158)), 112      # 위쪽 글자가 잘리지 않게 아래로
     angs = [math.radians(8 + i * (150 / (k - 1))) for i in range(k)]
     body = "".join(ln(ox, oy, ox + L * math.cos(t), oy - L * math.sin(t)) for t in angs)
     body += dot(ox, oy) + tx(ox, oy + 13, "ㅇ")
     body += "".join(tx(ox + (L + 10) * math.cos(t), oy - (L + 10) * math.sin(t) + 4, KO[i]) for i, t in enumerate(angs))
-    return svg(int(ox + L + 24), 112, body)
+    return svg(int(ox + L + 24), 128, body)
 
 
 def tri_fan_svg(b):
@@ -202,7 +234,7 @@ def tri_fan_svg(b):
 
 def q8(r):
     if r.random() < 0.5:
-        k = r.randint(3, 6)
+        k = r.randint(3, 7)
         ans = sum(1 for _ in itertools.combinations(range(k), 2))
         assert ans == comb(k, 2)
         wrong = [k - 1, k, comb(k, 2) + 1, comb(k, 2) - 1, k * (k - 1), comb(k + 1, 2)]
@@ -210,7 +242,7 @@ def q8(r):
         return dict(type="mc", prompt="그림과 같이 점 ㅇ에서 반직선 %d개를 그었습니다. 그림에서 찾을 수 있는 크고 작은 각은 모두 몇 개입니까? (단, 각의 크기는 모두 직각의 2배보다 작습니다.)" % k,
                     figure=fan_svg(k), choices=ch, answer=an, why="두 반직선을 고르면 각이 하나: 작은 각 %d개부터 차례로 %s = %d개." % (k - 1, " + ".join(str(x) for x in range(k - 1, 0, -1)), ans),
                     topic="크고 작은 각 세기", level="중")
-    b = r.randint(3, 6)
+    b = r.randint(3, 7)
     ans = comb(b, 2)
     wrong = [b - 1, b, ans + 1, ans - 1, b * (b - 1), comb(b + 1, 2)]
     ch, an = mc(r, ans, wrong, fmt=lambda v: "%d개" % v, lo=0)
@@ -219,29 +251,89 @@ def q8(r):
                 topic="크고 작은 삼각형 세기", level="중")
 
 
+def dissect(r):
+    """직사각형을 세로 줄 2~3개로 나누고, 줄마다 가로로 다르게 나눈 그림(변의 단위 조각 집합) → (단위 조각들, 나뉜 직사각형 수, 가로, 세로, 돌렸는지)"""
+    while True:
+        W, H = 6, 4
+        xs = [0] + sorted(r.sample(range(1, W), r.choice([1, 2]))) + [W]
+        cuts = [sorted(r.sample(range(1, H), r.choice([0, 1, 1, 2]))) for _ in range(len(xs) - 1)]
+        cells = sum(len(c) + 1 for c in cuts)
+        if 4 <= cells <= 8 and len({tuple(c) for c in cuts}) >= 2 and min(b - a for a, b in zip(xs, xs[1:])) >= 1:
+            break
+    E = set()                                   # 단위 조각 ((x, y), (x + 1, y)) 또는 ((x, y), (x, y + 1))
+    for x in xs:
+        for y in range(H):
+            E.add(((x, y), (x, y + 1)))
+    for y in (0, H):
+        for x in range(W):
+            E.add(((x, y), (x + 1, y)))
+    for (a, b), cs in zip(zip(xs, xs[1:]), cuts):
+        for y in cs:
+            for x in range(a, b):
+                E.add(((x, y), (x + 1, y)))
+    if r.random() < 0.5:                        # 가로·세로를 바꾼 모양
+        E = {((p[1], p[0]), (q[1], q[0])) for p, q in E}
+        W, H = H, W
+    return E, cells, W, H
+
+
+def count_right_angles(E, W, H):
+    """격자점마다 네 방향(동·북·서·남)에 선이 있는지 보고, 이웃한 두 방향에 모두 있으면 직각 1개"""
+    tot = 0
+    for x in range(W + 1):
+        for y in range(H + 1):
+            d = [((x, y), (x + 1, y)) in E, ((x, y), (x, y + 1)) in E, ((x - 1, y), (x, y)) in E, ((x, y - 1), (x, y)) in E]
+            tot += sum(1 for k in range(4) if d[k] and d[(k + 1) % 4])
+    return tot
+
+
 def q9(r):
-    p, q = r.choice([(1, 4), (1, 5), (1, 6), (2, 3), (2, 4), (2, 5), (3, 3), (2, 6)])
-    ans = count_rects(p, q)
-    assert ans == comb(p + 1, 2) * comb(q + 1, 2)
-    sq = count_squares(p, q)
-    wrong = [ans - sq, p * q, sq, ans - p * q, ans + 1, ans - 1]
+    E, cells, W, H = dissect(r)
+    ans = count_right_angles(E, W, H)
+    assert ans == 4 * cells                     # 나뉜 직사각형마다 직각 4개
+    c = 20 if W == 6 else 18
+    body = "".join(ln(12 + a[0] * c, 10 + (H - a[1]) * c, 12 + b[0] * c, 10 + (H - b[1]) * c) for a, b in sorted(E))
+    fig = svg(W * c + 24, H * c + 20, body)
+    wrong = [cells, 4 * cells - 4, 4 * cells + 4, 2 * cells, 4 * cells - 2, 4 * cells + 2, 3 * cells]
     ch, an = mc(r, ans, wrong, fmt=lambda v: "%d개" % v, lo=0)
-    return dict(type="mc", prompt="그림은 크기가 같은 정사각형 %d개를 겹치지 않게 이어 붙인 것입니다. 그림에서 찾을 수 있는 크고 작은 직사각형은 모두 몇 개입니까?" % (p * q),
-                figure=grid_svg(p, q), choices=ch, answer=an,
-                why="정사각형도 직사각형이다. 가로로 고르는 방법 %d가지 × 세로로 고르는 방법 %d가지 = %d개." % (comb(q + 1, 2), comb(p + 1, 2), ans),
-                topic="크고 작은 직사각형 세기", level="상")
+    return dict(type="mc", prompt="그림과 같이 직사각형 1개를 선분으로 나누어 작은 직사각형 여러 개를 만들었습니다. 그림에서 찾을 수 있는 직각은 모두 몇 개입니까?",
+                figure=fig, choices=ch, answer=an,
+                why="작은 직사각형 %d개마다 직각이 4개씩 있고, 서로 겹치는 직각은 없다: %d × 4 = %d개." % (cells, cells, ans),
+                topic="직각 찾기", level="상")
+
+
+def count_rects_in(cells):
+    """칸 집합 안에 온전히 들어가는 크고 작은 직사각형(정사각형 포함)의 수 — 전수 조사"""
+    xs = [c[0] for c in cells]; ys = [c[1] for c in cells]
+    n = 0
+    for x1 in range(min(xs), max(xs) + 1):
+        for x2 in range(x1 + 1, max(xs) + 2):
+            for y1 in range(min(ys), max(ys) + 1):
+                for y2 in range(y1 + 1, max(ys) + 2):
+                    if all((x, y) in cells for x in range(x1, x2) for y in range(y1, y2)):
+                        n += 1
+    return n
 
 
 def q10(r):
-    p, q = r.choice([(2, 3), (2, 4), (2, 5), (3, 3), (3, 4), (3, 5), (2, 6), (4, 4)])
-    ans = count_squares(p, q)
-    wrong = [p * q, ans - 1, ans + 1, count_rects(p, q), p * q + 1, ans + 2]
-    ch, an = mc(r, ans, wrong, fmt=lambda v: "%d개" % v, lo=0)
-    parts = [(s, (p - s + 1) * (q - s + 1)) for s in range(1, min(p, q) + 1)]
-    return dict(type="mc", prompt="그림은 크기가 같은 작은 정사각형 %d개를 겹치지 않게 이어 붙인 것입니다. 그림에서 찾을 수 있는 크고 작은 정사각형은 모두 몇 개입니까?" % (p * q),
-                figure=grid_svg(p, q, cell=20), choices=ch, answer=an,
-                why="작은 정사각형 %s개짜리: %s → 합 %d개." % ("·".join(str(s * s) for s, _ in parts), ", ".join("%d개" % c for _, c in parts), ans),
-                topic="크고 작은 정사각형 세기", level="상")
+    """두 줄로 붙인(윗줄이 더 짧은) 모양에서 크고 작은 직사각형 세기 — 15번(격자)과 다른 모양"""
+    q = r.randint(4, 6); t = r.randint(2, q - 1); o = r.randint(0, q - t)
+    cells = {(x, 0) for x in range(q)} | {(x, 1) for x in range(o, o + t)}
+    if r.random() < 0.5:                         # 위아래를 뒤집은 모양
+        cells = {(x, 1 - y) for x, y in cells}
+    ans = count_rects_in(cells)
+    assert ans == comb(q + 1, 2) + 2 * comb(t + 1, 2)
+    n = q + t
+    c = 22
+    body = "".join('<rect x="%d" y="%d" width="%d" height="%d"/>' % (12 + x * c, 10 + (1 - y) * c, c, c) for x, y in sorted(cells))
+    fig = svg(q * c + 24, 2 * c + 20, body)
+    wrong = [n, comb(q + 1, 2) + comb(t + 1, 2), ans - 1, ans + 1, comb(q + 1, 2), ans + t, ans - t, n + 1]
+    ch, an = mc(r, ans, [w for w in wrong if w != ans], fmt=lambda v: "%d개" % v, lo=0)
+    return dict(type="mc", prompt="그림은 크기가 같은 정사각형 %d개를 겹치지 않게 이어 붙인 것입니다. 그림에서 찾을 수 있는 크고 작은 직사각형은 모두 몇 개입니까? (단, 정사각형도 직사각형입니다.)" % n,
+                figure=fig, choices=ch, answer=an,
+                why="긴 줄(정사각형 %d개)에서 %d개, 짧은 줄(정사각형 %d개)에서 %d개, 두 줄에 걸친 것 %d개: %d + %d + %d = %d개." % (
+                    q, comb(q + 1, 2), t, comb(t + 1, 2), comb(t + 1, 2), comb(q + 1, 2), comb(t + 1, 2), comb(t + 1, 2), ans),
+                topic="크고 작은 직사각형 세기", level="상")
 
 
 def polyomino(r, n):
@@ -327,23 +419,32 @@ def s13(r):
 
 
 def s14(r):
-    n = r.choice([4, 5, 6, 7])
-    fig, pts = points_fig(n, False)
-    seg, ray = count_lines(pts, "선분"), count_lines(pts, "반직선")
-    assert seg == comb(n, 2) and ray == n * (n - 1)
-    ans = seg + ray
-    prompt = "원 위에 점 %d개가 있습니다. 이 중 두 점을 이용하여 그을 수 있는 선분의 수와 반직선의 수의 합을 구하시오. (풀이 과정을 쓰시오.)" % n
-    model = ("선분은 두 점을 고르면 1개: 한 점에서 그을 수 있는 선분 %d개씩 %d점, 두 번씩 세었으므로 %d × %d ÷ 2 = %d개. "
-             "반직선은 시작하는 점이 다르면 다른 반직선이므로 %d × %d = %d개. 합 %d + %d = %d개.") % (n - 1, n, n, n - 1, seg, n, n - 1, ray, seg, ray, ans)
-    return dict(type="essay", prompt=prompt, answer="%d개" % ans, h=40, model=model,
-                keyPoints=["선분 %d개" % seg, "반직선 %d개 (ㄱㄴ과 ㄴㄱ은 다름)" % ray, "합 %d개" % ans],
+    on_line = not STATE.get("q5_on_line", r.random() < 0.5)      # 5번과 다른 배치
+    n = r.choice([4, 5, 6, 7]) if on_line else r.choice([4, 5, 6, 7, 8])
+    fig, pts = points_fig(n, on_line)
+    seg, ray, lin = count_lines(pts, "선분"), count_lines(pts, "반직선"), count_lines(pts, "직선")
+    assert seg == comb(n, 2) and ray == (2 * (n - 1) if on_line else n * (n - 1)) and lin == (1 if on_line else comb(n, 2))
+    where = "한 직선 위에 점 %d개가 있습니다." % n if on_line else "원 위에 점 %d개가 있습니다." % n
+    seg_how = "선분은 두 점을 고르면 1개: 한 점에서 그을 수 있는 선분 %d개씩 %d점, 두 번씩 세었으므로 %d × %d ÷ 2 = %d개. " % (n - 1, n, n, n - 1, seg)
+    if on_line:
+        ray_how = "반직선은 양 끝 점에서 1개씩, 사이의 점 %d개에서 2개씩이므로 2 + %d × 2 = %d개. " % (n - 2, n - 2, ray)
+    else:
+        ray_how = "반직선은 시작하는 점이 다르면 다른 반직선이므로 %d × %d = %d개. " % (n, n - 1, ray)
+    if r.random() < 0.5 or ray == seg:
+        ans = seg + ray; what = "합"; calc = "합 %d + %d = %d개." % (seg, ray, ans)
+    else:
+        ans = abs(ray - seg); what = "차"; calc = "차 %d − %d = %d개." % (max(ray, seg), min(ray, seg), ans)
+    assert ans > 0
+    prompt = "%s 이 중 두 점을 이용하여 그을 수 있는 선분의 수와 반직선의 수의 %s 구하시오. (풀이 과정을 쓰시오.)" % (where, "합을" if what == "합" else "차를")
+    return dict(type="essay", prompt=prompt, figure=fig, answer="%d개" % ans, h=40, model=seg_how + ray_how + calc,
+                keyPoints=["선분 %d개" % seg, "반직선 %d개 (ㄱㄴ과 ㄴㄱ은 다름)" % ray, "%s %d개" % (what, ans)],
                 rubric=[{"text": "선분의 수 %d개를 구함" % seg, "points": 3}, {"text": "반직선의 수 %d개를 구함(반직선 ㄱㄴ과 ㄴㄱ이 다름을 앎)" % ray, "points": 3},
-                        {"text": "합 %d개" % ans, "points": 2}],
+                        {"text": "%s %d개" % (what, ans), "points": 2}],
                 topic="선분과 반직선의 수", level="중상")
 
 
 def s15(r):
-    p, q = r.choice([(2, 3), (2, 4), (3, 3), (3, 4), (2, 5), (3, 5)])
+    p, q = r.choice([(2, 3), (2, 4), (3, 3), (3, 4), (2, 5), (3, 5), (2, 6), (4, 4)])
     sq, rc = count_squares(p, q), count_rects(p, q)
     parts = [(s, (p - s + 1) * (q - s + 1)) for s in range(1, min(p, q) + 1)]
     ans2 = rc - sq

@@ -4,6 +4,20 @@ mm·cm·m·km, 시·분·초(시각과 시간의 덧셈·뺄셈), L·mL, kg·g. 
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 import re
 
+
+# ---- 정답 번호가 ③에 몰리지 않게 (common.mc 는 정답보다 작은/큰 오답 후보가 모자라면 자리를 가운데로 당긴다) ----
+_mc_common = mc
+
+
+def mc(r, ans, wrong, **kw):
+    """오답 후보 뒤에 '정답 ± 같은 간격' 값을 양쪽으로 보태 준다. 앞의 후보(실수 유형 오답)가 먼저 쓰이고, 모자랄 때만 쓰인다."""
+    wrong = list(wrong)
+    if isinstance(ans, (int, F)) and not isinstance(ans, bool) and not kw.get("keep_order"):
+        nums = [w for w in wrong if isinstance(w, (int, F)) and not isinstance(w, bool) and w != ans]
+        step = min([abs(w - ans) for w in nums] or [1])
+        wrong += [c for k in range(1, 5) for c in (ans - step * k, ans + step * k) if c > 0 or ans <= 0]
+    return _mc_common(r, ans, wrong, **kw)
+
 META = dict(unit="e34-meas", tag="초4-09", title="길이·시간·들이와 무게", grade="초4")
 
 
@@ -72,17 +86,20 @@ def clock(s):
         hh = 12
     if m == 0 and c == 0:
         return "%s %d시" % (ap, hh)
-    return "%s %d시 %d분 %d초" % (ap, hh, m, c)
+    # '12분 0초', '0분 5초'처럼 0인 부분은 쓰지 않는다
+    return "%s %d시" % (ap, hh) + (" %d분" % m if m else "") + (" %d초" % c if c else "")
 
 
 def mcs(r, ans, wrong, fmt):
-    """값(정수) 보기를 fmt 로 표기, 작은 값부터"""
-    seen, opts = {ans}, [ans]
-    for w in wrong:
-        if w not in seen and w > 0 and len(opts) < 5:
-            seen.add(w); opts.append(w)
-    assert len(opts) == 5, (ans, wrong)
-    opts.sort()
+    """값(정수) 보기를 fmt 로 표기, 작은 값부터. 정답 자리는 ①~⑤에 고르게(문제 내용으로 정함)."""
+    import zlib
+    cands = list(dict.fromkeys(w for w in wrong if w != ans and w > 0))
+    step = min([abs(w - ans) for w in cands] or [100])
+    lows = [c for c in cands if c < ans] + [ans - step * k for k in range(1, 9) if ans - step * k > 0 and ans - step * k not in cands]
+    highs = [c for c in cands if c > ans] + [ans + step * k for k in range(1, 9) if ans + step * k not in cands]
+    t = zlib.crc32(repr((ans, list(wrong))).encode()) % 5
+    t = min(t, len(lows))
+    opts = sorted(lows[:t] + [ans] + highs[:4 - t])
     sh = [fmt(o) for o in opts]
     assert len(set(sh)) == 5
     return sh, str(opts.index(ans) + 1)
@@ -136,7 +153,7 @@ def q4(r):
     # 받아올림을 하지 않은 실수, 100으로 받아올림한 실수 등
     h1, m1, s1 = st // 3600, st % 3600 // 60, st % 60
     h2, m2, s2 = du // 3600, du % 3600 // 60, du % 60
-    noc = clock((h1 + h2) * 3600) .split(" ")[0] + " %d시 %d분 %d초" % (((h1 + h2) % 12) or 12, (m1 + m2) % 60, (s1 + s2) % 60)
+    noc = clock((h1 + h2) * 3600 + (m1 + m2) % 60 * 60 + (s1 + s2) % 60)
     wrong = [clock(st + du - 60), clock(st + du + 60), clock(st + du - 3600), noc, clock(st + du + 3600)]
     ch, an = shuf(r, ans, wrong)
     return dict(type="mc", prompt="민호는 %s에 책을 읽기 시작하여 %s 동안 읽었습니다. 책 읽기를 마친 시각은 언제입니까?" % (clock(st), hms(du)),
@@ -252,7 +269,7 @@ def q12(r):
     if o % 10 == 0:
         o += 3
     ans = L * n - o * (n - 1)
-    wrong = [L * n, L * n - o * n, L * n - o, ans + 10, ans - 10]
+    wrong = [L * n, L * n - o * n, L * n - o, ans + 10, ans - 10, ans + 20]
     ch, an = mcs(r, ans, wrong, cmm)
     return dict(type="mc", prompt="길이가 %s인 색 테이프 %d장을 %s씩 겹치게 한 줄로 이어 붙였습니다. 이어 붙인 색 테이프의 전체 길이는 얼마입니까?" % (cmm(L), n, cmm(o)),
                 choices=ch, answer=an, why="%d장의 길이 %s에서 겹친 %d군데 %s를 빼면 %s." % (n, cmm(L * n), n - 1, cmm(o * (n - 1)), cmm(ans)), topic="길이의 활용", level="상")
@@ -287,9 +304,9 @@ def s15(r):
     st = r.randint(8, 11) * 3600 + r.randint(10, 55) * 60 + r.randint(10, 55)
     du = r.randint(1, 3) * 3600 + r.randint(10, 55) * 60 + r.randint(10, 55)
     arr = st + du
-    if st % 60 + du % 60 < 60 or arr >= 15 * 3600:
+    if st % 60 + du % 60 <= 60 or arr >= 15 * 3600:
         return s15(r)
-    T = (arr // 3600 + r.randint(1, 2)) * 3600
+    T = (arr // 3600 + r.randint(2, 3)) * 3600        # (2)의 답이 1시간을 넘게(몇 시간 몇 분 몇 초)
     left = T - arr
     prompt = ("기차가 %s에 출발하여 %s 동안 달려서 도착하였습니다. 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n(1) 기차가 도착한 시각을 구하시오.\n(2) 기차가 도착한 시각부터 %s까지는 몇 시간 몇 분 몇 초인지 구하시오."
               % (clock(st), hms(du), clock(T).replace(" 0분 0초", "")))

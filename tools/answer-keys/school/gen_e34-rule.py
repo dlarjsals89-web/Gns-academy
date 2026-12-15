@@ -5,6 +5,20 @@
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 import re
 
+
+# ---- 정답 번호가 ③에 몰리지 않게 (common.mc 는 정답보다 작은/큰 오답 후보가 모자라면 자리를 가운데로 당긴다) ----
+_mc_common = mc
+
+
+def mc(r, ans, wrong, **kw):
+    """오답 후보 뒤에 '정답 ± 같은 간격' 값을 양쪽으로 보태 준다. 앞의 후보(실수 유형 오답)가 먼저 쓰이고, 모자랄 때만 쓰인다."""
+    wrong = list(wrong)
+    if isinstance(ans, (int, F)) and not isinstance(ans, bool) and not kw.get("keep_order"):
+        nums = [w for w in wrong if isinstance(w, (int, F)) and not isinstance(w, bool) and w != ans]
+        step = min([abs(w - ans) for w in nums] or [1])
+        wrong += [c for k in range(1, 5) for c in (ans - step * k, ans + step * k) if c > 0 or ans <= 0]
+    return _mc_common(r, ans, wrong, **kw)
+
 META = dict(unit="e34-rule", tag="초4-11", title="규칙 찾기", grade="초4")
 ORD = ["첫째", "둘째", "셋째", "넷째", "다섯째", "여섯째", "일곱째", "여덟째", "아홉째", "열째", "열한째", "열두째"]
 DAYS = "일월화수목금토"
@@ -57,8 +71,9 @@ def shapes_svg(kind, upto=4):
         assert len(pts) == SHAPES[kind][0](n) and len(set(pts)) == len(pts)
         w = (max(p[0] for p in pts) + 1) * c
         h = (max(p[1] for p in pts) + 1) * c
-        boxes.append((x0, pts, w, h, n))
-        x0 += w + 18
+        slot = max(w, 26)                       # 작은 모양도 '첫째' 글자가 잘리지 않게 자리 폭을 확보
+        boxes.append((x0 + (slot - w) // 2, pts, w, h, n))
+        x0 += slot + 18
         H = max(H, h)
     svg = []
     for x, pts, w, h, n in boxes:
@@ -100,10 +115,11 @@ def sticks(kind, n):
 # ------------------------------------------------------------------ 선택형
 def q1(r):
     s = r.randint(1, 8) * 1000 + r.randint(0, 9) * 100 + r.randint(0, 9) * 10 + r.randint(0, 9)
-    d = r.choice([10, 100, 1000, -10, -100, 110, 101])
-    if s + 6 * d > 9999 or s + 6 * d < 1000:
-        d = -d
-    seq = [s + d * i for i in range(6)]
+    while True:
+        d = r.choice([10, 100, 1000, -10, -100, 110, 101, -1000, -110])
+        seq = [s + d * i for i in range(6)]
+        if 1000 <= min(seq) and max(seq) <= 9999:        # 음수·다섯 자리 수가 나오지 않게
+            break
     k = r.randint(2, 4)
     ans = seq[k]
     show = ", ".join("□" if i == k else str(v) for i, v in enumerate(seq))
@@ -145,9 +161,12 @@ def q3(r):
 def q4(r):
     kind = r.choice(["+", "−", "×"])
     if kind == "+":
-        a, b = r.randint(21, 79), r.randint(12, 49)
-        c = (a // 10 + r.choice([1, 2, -1])) * 10
-        ans = a + b - c
+        while True:
+            a, b = r.randint(21, 79), r.randint(12, 49)
+            c = (a // 10 + r.choice([1, 2, -1])) * 10
+            ans = a + b - c
+            if ans >= 2 and ans != b and c != b:           # □가 0·음수이거나 자리만 바꾼 식이 되지 않게
+                break
         expr = "%d + %d = %d + □" % (a, b, c)
         wrong = [a + b + c - 2 * c + 2 * (a - c), c - a + b if c - a + b > 0 else ans + 10, a + b, ans + 2 * (c - a) if ans + 2 * (c - a) > 0 else ans + 1, ans + 1]
     elif kind == "−":
@@ -158,7 +177,7 @@ def q4(r):
         wrong = [b - (c - a), a - b, ans + 2 * (a - c) if ans + 2 * (a - c) > 0 else ans + 2, ans + 1, ans - 1]
     else:
         a, b = r.choice([(4, 6), (8, 6), (6, 4), (3, 8), (9, 4), (12, 3), (16, 2), (6, 9)])
-        c = r.choice([x for x in (2, 3, 4, 6, 8, 12) if (a * b) % x == 0 and x != a])
+        c = r.choice([x for x in (2, 3, 4, 6, 8, 12) if (a * b) % x == 0 and x not in (a, b)])
         ans = a * b // c
         expr = "%d × %d = %d × □" % (a, b, c)
         wrong = [a * b - c, b, a * b, ans + c, ans - 1]
@@ -167,8 +186,12 @@ def q4(r):
                 why="등호의 양쪽 값이 같아야 하므로 □ = %d." % ans, topic="등호가 있는 식", level="하")
 
 
+STATE = {}        # 5번과 13번이 같은 모양이 되지 않게 기억
+
+
 def q5(r):
     kind = r.choice(list(SHAPES))
+    STATE["q5"] = kind
     k = r.randint(6, 9)
     f = SHAPES[kind][0]
     ans = f(k)
@@ -307,18 +330,58 @@ def q9(r):
                 why="오른쪽으로 %d씩, 아래로 %d씩 커지므로 %d + %d × %d + %d × %d = %d." % (dx, dy, s, dx, tc - 1, dy, tr - 1, ans), topic="수 배열표의 규칙", level="상")
 
 
+def border_svg(kind, upto=3):
+    """색칠한 사각형을 흰 사각형이 한 겹 둘러싼 모양 — kind 'sq': 안쪽 n×n, 'row': 안쪽 1×n"""
+    c, x0, out, boxes, H = 8, 4, [], [], 0
+    for n in range(1, upto + 1):
+        w, h = n + 2, (n + 2 if kind == "sq" else 3)
+        boxes.append((x0, w, h, n)); x0 += w * c + 20; H = max(H, h * c)
+    for x, w, h, n in boxes:
+        for i in range(w):
+            for j in range(h):
+                inner = 1 <= i <= w - 2 and 1 <= j <= h - 2
+                out.append('<rect x="%d" y="%d" width="%d" height="%d" fill="%s" stroke="#000" stroke-width="1"/>' % (x + i * c, 4 + H - h * c + j * c, c, c, "#888" if inner else "#fff"))
+        out.append('<text x="%d" y="%d" font-size="11" text-anchor="middle">%s</text>' % (x + w * c / 2, H + 18, ORD[n - 1]))
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">%s</svg>' % (x0, H + 22, x0, H + 22, "".join(out))
+
+
+def border_counts(kind, n):
+    """(색칠한 사각형 수, 흰 사각형 수) — 칸을 하나하나 세어 확인"""
+    w, h = n + 2, (n + 2 if kind == "sq" else 3)
+    inner = sum(1 for i in range(w) for j in range(h) if 1 <= i <= w - 2 and 1 <= j <= h - 2)
+    return inner, w * h - inner
+
+
 def q10(r):
-    kind = r.choice(["sq", "tri"])
-    M = r.randint(30, 70)
-    n = max(m for m in range(1, 100) if sticks(kind, m) <= M)
-    ans = n
-    name = "정사각형" if kind == "sq" else "삼각형"
-    wrong = [M // 4 if kind == "sq" else M // 3, n + 1, n - 1, M // 3 if kind == "sq" else M // 2, n + 2]
-    ch, a = mc(r, ans, [w for w in wrong if w > 0], lo=0)
-    return dict(type="mc", prompt="그림과 같이 성냥개비로 %s 이어 만들고 있습니다. 성냥개비 %d개로 같은 규칙으로 만들 때, %s 최대 몇 개까지 만들 수 있습니까?" % (J(name, "을/를"), M, J(name, "은/는")),
-                figure=sticks_svg(kind), choices=[c + "개" for c in ch], answer=a,
-                why="%s이 1개 늘 때마다 성냥개비가 %d개씩 늘어 %s %d개에 %d개가 필요합니다. %d개 → %d개 ≤ %d." % (name, 3 if kind == "sq" else 2, name, n, sticks(kind, n), n, sticks(kind, n), M),
-                topic="도형의 배열과 개수", level="상")
+    """색칠한 사각형과 흰 사각형, 두 가지 규칙을 함께 보는 문제 (15번 성냥개비와 다른 유형)"""
+    kind = r.choice(["sq", "sq", "row"])
+    if kind == "sq":
+        k = r.randint(6, 10)
+        ink, wh = border_counts(kind, k)
+        assert ink == k * k and wh == 4 * k + 4
+        ask = r.choice(["흰", "차"])
+        if ask == "흰":
+            ans = wh
+            q = "%s 모양에서 흰 사각형은 몇 개입니까?" % ORD[k - 1]
+            why = "흰 사각형은 8개, 12개, 16개, …로 4개씩 늘어난다: %s는 4 × %d + 4 = %d개." % (ORD[k - 1], k, wh)
+            wrong = [4 * k, ink, (k + 2) * (k + 2), wh - 4, wh + 4, 4 * k + 8]
+        else:
+            ans = ink - wh
+            q = "%s 모양에서 색칠한 사각형은 흰 사각형보다 몇 개 더 많습니까?" % ORD[k - 1]
+            why = "색칠한 사각형 %d × %d = %d개, 흰 사각형 4 × %d + 4 = %d개: %d − %d = %d개." % (k, k, ink, k, wh, ink, wh, ans)
+            wrong = [ink - 4 * k, ink, wh, ans + 4, ans - 4, ink - wh + 8]
+        assert ans > 0
+    else:
+        k = r.randint(8, 15)
+        ink, wh = border_counts(kind, k)
+        assert ink == k and wh == 2 * k + 6
+        ans = wh
+        q = "%s 모양에서 흰 사각형은 몇 개입니까?" % (ORD[k - 1] if k <= 12 else "%d째" % k)
+        why = "흰 사각형은 8개, 10개, 12개, …로 2개씩 늘어난다: 2 × %d + 6 = %d개." % (k, wh)
+        wrong = [2 * k, 3 * (k + 2), 2 * k + 4, wh + 2, wh - 2, 2 * k + 8]
+    ch, a = mc(r, ans, [w for w in wrong if w > 0 and w != ans], lo=0)
+    return dict(type="mc", prompt="규칙에 따라 색칠한 사각형과 흰 사각형을 늘어놓았습니다. " + q, figure=border_svg(kind),
+                choices=[c + "개" for c in ch], answer=a, why=why, topic="도형의 배열과 두 가지 규칙", level="상")
 
 
 def q11(r):
@@ -345,7 +408,7 @@ def q11(r):
     ans = sum(terms)
     ch, a = mc(r, ans, wrong + [ans + m, ans - m], lo=0)
     return dict(type="mc", prompt="계산식의 규칙을 이용하여 다음을 계산하면 얼마입니까?\n%s" % expr, box={"title": "계산식", "lines": shown + ["⋮"]},
-                choices=ch, answer=a, why=why + " = %d" % ans, topic="계산식의 규칙 활용", level="상")
+                choices=ch, answer=a, why=why[:-1] + " = %d." % ans, topic="계산식의 규칙 활용", level="상")
 
 
 def q12(r):
@@ -366,10 +429,10 @@ def q12(r):
 
 # ------------------------------------------------------------------ 서답·서술
 def s13(r):
-    kind = r.choice(list(SHAPES))
+    kind = r.choice([k_ for k_ in SHAPES if k_ != STATE.get("q5")])      # 5번과 다른 모양
     f = SHAPES[kind][0]
     k = r.randint(7, 12)
-    if r.random() < .5:
+    if r.random() < .25:                          # 5번이 '몇 개'를 묻으므로 여기서는 주로 '몇째 모양'(거꾸로)을 묻는다
         ans = f(k)
         prompt = "규칙에 따라 사각형을 늘어놓았습니다. %s 모양에 놓일 사각형은 몇 개인지 구하시오." % ORD[k - 1]
         return dict(type="short", prompt=prompt, figure=shapes_svg(kind), answer=str(ans), accept=["%d개" % ans], unit="개",
@@ -377,7 +440,7 @@ def s13(r):
     N = f(k)
     assert [n for n in range(1, 40) if f(n) == N] == [k]
     prompt = "규칙에 따라 사각형을 늘어놓았습니다. 사각형이 %d개 놓이는 모양은 몇째 모양인지 구하시오." % N
-    return dict(type="short", prompt=prompt, figure=shapes_svg(kind), answer=ORD[k - 1], accept=["%d" % k, "%d째" % k, ORD[k - 1] + " 모양"], unit="째",
+    return dict(type="short", prompt=prompt, figure=shapes_svg(kind), answer=ORD[k - 1], accept=["%d" % k, "%d째" % k, "%d번째" % k, ORD[k - 1] + " 모양", ORD[k - 1][:-1] + " 번째"], unit="째",
                 why="%s, … → 사각형이 %d개인 모양은 %s." % (", ".join(str(f(n)) for n in range(1, 6)), N, ORD[k - 1]), topic="도형의 배열", level="중상")
 
 
@@ -392,7 +455,7 @@ def s14(r):
     return dict(type="essay", prompt=prompt, answer=str(ans), h=40,
                 model="규칙: %s. 따라서 □ = %d (□ 다음 수 %s도 규칙이 맞는다)." % (rule, ans, J(seq[k + 1], "과/와")),
                 keyPoints=["규칙: %s" % rule, "□ = %d" % ans],
-                rubric=[{"text": "규칙(%s)을 바르게 씀" % rule, "points": 4}, {"text": "□ = %d" % ans, "points": 4}],
+                rubric=[{"text": "규칙(%s)을 바르게 씀 — 같은 뜻의 다른 표현(예: 늘어나는 수의 변화를 쓴 것)도 수가 모두 맞으면 인정" % rule, "points": 4}, {"text": "□ = %d" % ans, "points": 4}],
                 topic="수의 배열의 규칙", level="중상")
 
 
@@ -439,8 +502,8 @@ def s16(r):
     assert S == 5 * c
     tgt = max(dates) if ask == "늦은" else min(dates)
     exprs = ", ".join("%s □ %s %d" % (nm, "+" if o > 0 else "−", abs(o)) for nm, o in zip(names, offs))
-    prompt = ("어느 달의 달력에서 %s 묶었더니, 묶은 다섯 날짜의 합이 %d이었습니다. 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n"
-              "(1) 가운데 날짜를 □라 할 때, 나머지 네 날짜를 □를 사용한 식으로 나타내고, 다섯 날짜의 합과 □ 사이의 규칙을 쓰시오.\n(2) 가운데 날짜와 묶은 날짜 중 가장 %s 날짜를 각각 구하시오.") % (desc, S, ask)
+    prompt = ("어느 달의 달력에서 %s 묶었더니, 묶은 다섯 날짜의 합이 %s습니다. 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n"
+              "(1) 가운데 날짜를 □라 할 때, 나머지 네 날짜를 □를 사용한 식으로 나타내고, 다섯 날짜의 합과 □ 사이의 규칙을 쓰시오.\n(2) 가운데 날짜와 묶은 날짜 중 가장 %s 날짜를 각각 구하시오.") % (desc, J(S, "이었/였"), ask)
     return dict(type="essay", prompt=prompt, answer="(1) %s, 합 = □ × 5 (2) 가운데 %d일, 가장 %s 날짜 %d일" % (exprs, c, ask, tgt), h=62,
                 model="(1) %s. 다섯 수를 더하면 더하고 빼는 수가 서로 없어져 합 = □ × 5. (2) □ × 5 = %d → □ = %d. 가장 %s 날짜는 %d일." % (exprs, S, c, ask, tgt),
                 keyPoints=[rel, "합 = 가운데 × 5", "가운데 %d" % c, "가장 %s 날짜 %d" % (ask, tgt)],

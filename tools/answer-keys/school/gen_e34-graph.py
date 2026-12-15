@@ -3,7 +3,51 @@
 범위: 그림그래프(큰 그림·작은 그림) 읽기와 나타내기, 막대그래프(눈금 한 칸의 크기) 읽기·비교·다시 그리기, 자료 정리(합계·빠진 값).
 그래프 그림은 자료 값에서 바로 그린다(막대 길이 = 값 ÷ 눈금 한 칸, 그림 수 = 자릿값)."""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
+import re
 import math
+
+
+# ---- 정답 번호가 ③에 몰리지 않게 (common.mc 는 정답보다 작은/큰 오답 후보가 모자라면 자리를 가운데로 당긴다) ----
+_mc_common = mc
+
+
+def mc(r, ans, wrong, **kw):
+    """오답 후보 뒤에 '정답 ± 같은 간격' 값을 양쪽으로 보태 준다. 앞의 후보(실수 유형 오답)가 먼저 쓰이고, 모자랄 때만 쓰인다."""
+    wrong = list(wrong)
+    if isinstance(ans, (int, F)) and not isinstance(ans, bool) and not kw.get("keep_order"):
+        nums = [w for w in wrong if isinstance(w, (int, F)) and not isinstance(w, bool) and w != ans]
+        step = min([abs(w - ans) for w in nums] or [1])
+        wrong += [c for k in range(1, 5) for c in (ans - step * k, ans + step * k) if c > 0 or ans <= 0]
+    ch, an = _mc_common(r, ans, wrong, **kw)
+    # (2라운드) 정답 번호 고르게: 난수(r)는 더 쓰지 않고, 지금까지 덜 나온 자리에 정답이 오도록 정답보다 작은/큰 오답 개수만 다시 고른다.
+    if isinstance(ans, (int, F)) and not isinstance(ans, bool) and not kw.get("keep_order"):
+        fmt = kw.get("fmt") or fs; lo, hi = kw.get("lo"), kw.get("hi")
+        okv = lambda v: isinstance(v, (int, F)) and not isinstance(v, bool) and (lo is None or v > lo) and (hi is None or v <= hi)
+        lows = list(dict.fromkeys(w for w in wrong if okv(w) and w < ans))
+        highs = list(dict.fromkeys(w for w in wrong if okv(w) and w > ans))
+        if isinstance(ans, int) and ans < 100:   # 작은 자연수 답: 작은 쪽 오답이 모자라면 1씩 작은 값으로 채움(0·음수 제외)
+            st_ = 5 if ans % 5 == 0 and ans >= 10 else 1      # 15° 옆에 13°, 14°가 끼지 않게 5의 배수 답은 5씩
+            lows += [ans - st_ * k for k in range(1, 5) if ans - st_ * k > 0 and okv(ans - st_ * k) and ans - st_ * k not in lows]
+        feas = [t for t in range(5) if len(lows) >= t and len(highs) >= 4 - t]
+        if feas:
+            fr_, qn = sys._getframe(1), "?"          # 부른 문항 함수 이름(q1~q12) — 문항별로도 고르게
+            while fr_ is not None and not re.fullmatch(r"q\d+", fr_.f_code.co_name):
+                fr_ = fr_.f_back
+            qn = fr_.f_code.co_name if fr_ is not None else "?"
+            qt = _POS_Q.setdefault(qn, [0] * 5)
+            t = min(feas, key=lambda t: (_POS_TALLY[t] + 3 * qt[t], abs(t - (int(an) - 1))))
+            qt[t] += 1
+            opts = sorted(lows[:t] + [ans] + highs[:4 - t])
+            out = [fmt(o) for o in opts]
+            if len(set(out)) == 5:
+                _POS_TALLY[t] += 1
+                return out, str(opts.index(ans) + 1)
+        _POS_TALLY[int(an) - 1] += 1
+    return ch, an
+
+
+_POS_TALLY = [0] * 5
+_POS_Q = {}
 
 META = dict(unit="e34-graph", tag="초4-16", title="그림그래프와 막대그래프", grade="초4")
 
@@ -18,6 +62,20 @@ def jo(w, pair):
     c = w[-1]
     has = "가" <= c <= "힣" and (ord(c) - 0xAC00) % 28 != 0
     return w + (pair[1] if has else pair[0])
+
+
+def cnt_of(kind, nm):
+    """'1반의 학생 수' / '사과를 좋아하는 학생 수'"""
+    return "%s의 학생 수" % nm if kind in ("반", "마을") else "%s 좋아하는 학생 수" % jo(nm, "를을")
+
+
+def who(kind, nm):
+    """'1반의 학생' / '사과를 좋아하는 학생'"""
+    return "%s의 학생" % nm if kind in ("반", "마을") else "%s 좋아하는 학생" % jo(nm, "를을")
+
+
+def total_of(kind, n, T, unit):
+    return ("%s %s의 학생 수의 합이 %d%s" % (n, kind, T, unit)) if kind in ("반", "마을") else ("조사한 학생이 모두 %d%s" % (T, unit))
 
 
 def svg(w, h, body):
@@ -69,17 +127,17 @@ def bar_svg(names, vals, k, unit, hide=(), vals2=None):
     """막대그래프: 눈금 한 칸 = k. 0, 5칸, 10칸 … 에 수를 적는다."""
     top = max(vals + (vals2 or []))
     n = 5 * math.ceil((top / k + 1) / 5)
-    assert n <= 15, n
-    ch = min(6.0, 54.0 / n)
-    H0 = 14 + n * ch
+    assert n <= 10, n          # 칸이 너무 잘아지지 않게 값은 9칸 이하로 뽑는다
+    ch = 6.5
+    H0 = 24 + n * ch
     lw = 34; bw = (196 - lw) / len(names)
     body = ""
     for c in range(n + 1):
         y = H0 - c * ch
-        body += ln(lw, y, 232, y, 1.0 if c == 0 else 0.4, "#000" if c == 0 or c % 5 == 0 else "#999")
+        body += ln(lw, y, 232, y, 1.0 if c == 0 else 0.6 if c % 5 == 0 else 0.5, "#000" if c == 0 or c % 5 == 0 else "#777")
         if c % 5 == 0:
             body += tx(lw - 4, y + 4, str(c * k), "end")
-    body += ln(lw, H0, lw, 14 - 2, 1.0) + tx(lw - 18, 12, "(%s)" % unit, "end", 9)
+    body += ln(lw, H0, lw, 24 - 4, 1.0) + tx(lw - 4, 11, "(%s)" % unit, "end", 9)
     for i, nm in enumerate(names):
         cx = lw + 10 + i * bw + bw / 2
         body += tx(cx, H0 + 12, nm.replace(" 마을", ""), size=10)
@@ -128,7 +186,7 @@ def q1(r):
     i = r.randrange(4)
     v = vals[i]
     ch, an = mcn(r, v, [v // 10 + v % 10, (v % 10) * 10 + v // 10 if v % 10 else v + 5, v // 10 * 10, v + 10, v - 1], unit)
-    return dict(type="mc", prompt="%s별 %s를 조사하여 나타낸 그림그래프입니다. %s의 %s는 몇 %s입니까?" % (kind, what, names[i], what, unit),
+    return dict(type="mc", prompt="%s별 %s를 조사하여 나타낸 그림그래프입니다. %s 몇 %s입니까?" % (kind, what, jo(who(kind, names[i]), "는은"), unit),
                 figure=pic_svg(names, vals, 10, 1, unit), choices=ch, answer=an,
                 why="큰 그림 %d개(%d%s), 작은 그림 %d개(%d%s): %d%s." % (v // 10, v // 10 * 10, unit, v % 10, v % 10, unit, v, unit), topic="그림그래프 읽기", level="하")
 
@@ -136,10 +194,10 @@ def q1(r):
 def q2(r):
     kind, names, what, unit = pick(r)
     k = r.choice([2, 2, 5, 4])
-    vals = distinct_vals(r, 4, k * 2, k * 13, k)
+    vals = distinct_vals(r, 4, k * 2, k * 9, k)
     i = r.randrange(4); v = vals[i]
     ch, an = mcn10(r, v, [v // k, v // k * (1 if k != 2 else 5), v + k, v - k], unit, k)
-    return dict(type="mc", prompt="%s별 %s를 조사하여 나타낸 막대그래프입니다. %s의 %s는 몇 %s입니까?" % (kind, what, names[i], what, unit),
+    return dict(type="mc", prompt="%s별 %s를 조사하여 나타낸 막대그래프입니다. %s 몇 %s입니까?" % (kind, what, jo(who(kind, names[i]), "는은"), unit),
                 figure=bar_svg(names, vals, k, unit), choices=ch, answer=an,
                 why="눈금 5칸이 %d%s이므로 한 칸은 %d%s. %s %d칸: %d%s." % (5 * k, unit, k, unit, jo(names[i], "는은"), v // k, v, unit), topic="막대그래프 읽기", level="하")
 
@@ -147,7 +205,7 @@ def q2(r):
 def q3(r):
     kind, names, what, unit = pick(r, 5)
     k = r.choice([2, 5, 4])
-    vals = distinct_vals(r, 5, k, k * 12, k)
+    vals = distinct_vals(r, 5, k, k * 9, k)
     d = max(vals) - min(vals)
     ch, an = mcn10(r, d, [d // k, max(vals), max(vals) + min(vals), d + k, d - k], unit, k)
     return dict(type="mc", prompt="%s별 %s를 나타낸 막대그래프입니다. %s가 가장 많은 것과 가장 적은 것의 차는 몇 %s입니까?" % (kind, what, what, unit),
@@ -174,7 +232,7 @@ def q5(r):
     vals = distinct_vals(r, 4, 11, 46)
     i = r.randrange(4); T = sum(vals)
     ch, an = mcn(r, vals[i], [T - sum(vals) + vals[i] + 10, vals[i] + 1, vals[i] - 10, T // 4, vals[i] + 2], unit)
-    return dict(type="mc", prompt="%s별 %s를 나타낸 그림그래프의 일부가 지워졌습니다. 네 %s의 %s가 모두 %d%s일 때, %s의 %s는 몇 %s입니까?" % (kind, what, kind, what, T, unit, names[i], what, unit),
+    return dict(type="mc", prompt="%s별 %s를 나타낸 그림그래프의 일부가 지워졌습니다. %s일 때, %s 몇 %s입니까?" % (kind, what, total_of(kind, "네", T, unit), jo(who(kind, names[i]), "는은"), unit),
                 figure=pic_svg(names, vals, 10, 1, unit, hide={i}), choices=ch, answer=an,
                 why="나머지는 %s: %d − %d = %d%s." % (" + ".join(str(v) for j, v in enumerate(vals) if j != i), T, T - vals[i], vals[i], unit), topic="그림그래프와 합계", level="중")
 
@@ -183,7 +241,7 @@ def q6(r):
     kind, names, what, unit = pick(r)
     while True:
         k = r.choice([2, 4, 5])
-        vals = distinct_vals(r, 4, k, k * 12, k)
+        vals = distinct_vals(r, 4, k, k * 9, k)
         if max(vals) % min(vals) == 0 and max(vals) // min(vals) >= 2:
             break
     ans = max(vals) // min(vals)
@@ -209,7 +267,7 @@ def q8(r):
         k = r.choice([2, 5, 4]); m = r.choice([10, 10, 1]) if k == 5 else r.choice([1, 4, 8]) if k == 2 else r.choice([2, 8])
         if m == k:
             continue
-        vals = distinct_vals(r, 4, k * 2, k * 12, k)
+        vals = distinct_vals(r, 4, k * 2, k * 9, k)
         i = r.randrange(4)
         if all(v % m == 0 for v in vals) and vals[i] // m <= 30:
             break
@@ -223,7 +281,7 @@ def q8(r):
 def q9(r):
     names = ["1반", "2반", "3반", "4반", "5반"]
     while True:
-        boys = distinct_vals(r, 5, 6, 26, 2); girls = distinct_vals(r, 5, 6, 26, 2)
+        boys = distinct_vals(r, 5, 4, 18, 2); girls = distinct_vals(r, 5, 4, 18, 2)
         diffs = [abs(a - b) for a, b in zip(boys, girls)]
         if diffs.count(max(diffs)) == 1 and max(diffs) >= 6:
             break
@@ -242,16 +300,16 @@ def q10(r):
     while True:
         k = r.choice([2, 5]); t = r.choice([2, 3])
         a = r.randrange(k, k * 5, k); b = a * t
-        others = distinct_vals(r, 2, k * 2, k * 12, k)
+        others = distinct_vals(r, 2, k * 2, k * 9, k)
         vals = [a, b] + others
-        if b <= k * 13 and len(set(vals)) == 4:
+        if b <= k * 9 and len(set(vals)) == 4:
             break
     T = sum(vals)
     order = [0, 1, 2, 3]
     fig = bar_svg(names, vals, k, unit, hide={0, 1})
     ch, an = mcn10(r, b, [a, T - sum(others), (T - sum(others)) // 2, b + k, b - k], unit, k)
-    return dict(type="mc", prompt="%s별 %s를 나타낸 막대그래프에서 %s %s의 막대가 지워졌습니다. 네 %s의 %s는 모두 %d%s이고, %s %s의 %d배입니다. %s 몇 %s입니까?" % (
-        kind, what, jo(names[0], "와과"), names[1], kind, what, T, unit, jo(names[1], "는은"), names[0], t, jo(names[1], "는은"), unit), figure=fig, choices=ch, answer=an,
+    return dict(type="mc", prompt="%s별 %s를 나타낸 막대그래프에서 %s %s의 막대가 지워졌습니다. %s이고, %s %s의 %d배입니다. %s 몇 %s입니까?" % (
+        kind, what, jo(names[0], "와과"), names[1], total_of(kind, "네", T, unit), jo(cnt_of(kind, names[1]), "는은"), cnt_of(kind, names[0]), t, jo(who(kind, names[1]), "는은"), unit), figure=fig, choices=ch, answer=an,
                 why="두 막대의 합 %d − %d − %d = %d%s. %s를 □라 하면 □ × %d = %d, □ = %d, %s = %d%s." % (T, others[0], others[1], a + b, unit, names[0], t + 1, a + b, a, names[1], b, unit),
                 topic="막대그래프의 빠진 값", level="상")
 
@@ -318,20 +376,20 @@ def s15(r):
     kind, names, what, unit = pick(r, 5)
     while True:
         k = r.choice([2, 4]); m = 2 * k if r.random() < 0.5 else k // 2 if k == 4 else 1
-        vals = distinct_vals(r, 5, k * 2, k * 12, k)
+        vals = distinct_vals(r, 5, k * 2, k * 9, k)
         i = r.randrange(5)
         if all(v % m == 0 for v in vals) and vals.index(max(vals)) != i and max(vals) // m <= 30:
             break
     T = sum(vals); top = max(vals); tn = names[vals.index(top)]
-    prompt = ("%s별 %s를 나타낸 막대그래프에서 %s의 막대가 지워졌습니다. 다섯 %s의 %s는 모두 %d%s입니다. 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n"
-              "(1) %s의 %s는 몇 %s입니까?\n(2) 세로 눈금 한 칸의 크기를 %d%s으로 바꾸어 막대그래프를 다시 그리면, 가장 긴 막대는 몇 칸이 됩니까?") % (
-        kind, what, names[i], kind, what, T, unit, names[i], what, unit, m, unit)
+    prompt = ("%s별 %s를 나타낸 막대그래프에서 %s의 막대가 지워졌습니다. %s입니다. 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n"
+              "(1) %s 몇 %s입니까?\n(2) 세로 눈금 한 칸의 크기를 %d%s으로 바꾸어 막대그래프를 다시 그리면, 가장 긴 막대는 몇 칸이 됩니까?") % (
+        kind, what, names[i], total_of(kind, "다섯", T, unit), jo(who(kind, names[i]), "는은"), unit, m, unit)
     model = "(1) 눈금 한 칸은 %d%s. 나머지 네 %s: %s = %d%s, %d − %d = %d%s. (2) 가장 긴 막대는 %s %d%s, %d ÷ %d = %d칸." % (
         k, unit, kind, " + ".join(str(v) for j, v in enumerate(vals) if j != i), T - vals[i], unit, T, T - vals[i], vals[i], unit, tn, top, unit, top, m, top // m)
     return dict(type="essay", prompt=prompt, figure=bar_svg(names, vals, k, unit, hide={i}), answer="(1) %d%s (2) %d칸" % (vals[i], unit, top // m), h=36, model=model,
                 keyPoints=["눈금 한 칸 %d%s" % (k, unit), "(1) %d%s" % (vals[i], unit), "가장 긴 막대 %s %d%s" % (tn, top, unit), "(2) %d칸" % (top // m)],
-                rubric=[{"text": "눈금 한 칸의 크기 %d%s를 알고 나머지 네 %s의 합 %d%s를 구함" % (k, unit, kind, T - vals[i], unit), "points": 3},
-                        {"text": "(1) %d%s" % (vals[i], unit), "points": 2}, {"text": "가장 많은 %s %d%s를 찾음" % (tn, top, unit), "points": 2},
+                rubric=[{"text": "눈금 한 칸의 크기가 %d%s임을 알고 나머지 네 %s의 합 %d%s을 구함" % (k, unit, kind, T - vals[i], unit), "points": 3},
+                        {"text": "(1) %d%s" % (vals[i], unit), "points": 2}, {"text": "가장 많은 %s %d%s을 찾음" % (tn, top, unit), "points": 2},
                         {"text": "(2) %d칸" % (top // m), "points": 3}],
                 topic="막대그래프의 빠진 값과 다시 그리기", level="상")
 
