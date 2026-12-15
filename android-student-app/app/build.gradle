@@ -1,0 +1,86 @@
+plugins {
+    id 'com.android.application'
+}
+
+// ---------------------------------------------------------------------------
+// 서명 키 — 저장소에 절대 올리지 않는다.
+//   · keystore.properties (gitignore) 또는 환경변수에서 읽는다.
+//   · 키 파일 자체도 저장소 밖(downloads/keystore/)에 둔다.
+// ---------------------------------------------------------------------------
+def ksProps = new Properties()
+def ksPropsFile = rootProject.file('keystore.properties')
+if (ksPropsFile.exists()) {
+    ksPropsFile.withInputStream { ksProps.load(it) }
+}
+def ksStore = System.getenv('GNS_KS_FILE') ?: ksProps.getProperty('storeFile', '')
+def ksStorePass = System.getenv('GNS_KS_STORE_PASSWORD') ?: ksProps.getProperty('storePassword', '')
+def ksAlias = System.getenv('GNS_KS_ALIAS') ?: ksProps.getProperty('keyAlias', '')
+def ksKeyPass = System.getenv('GNS_KS_KEY_PASSWORD') ?: ksProps.getProperty('keyPassword', '')
+def hasKeystore = ksStore && rootProject.file(ksStore).exists()
+
+android {
+    namespace 'kr.gnsacademy.student'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId "kr.gnsacademy.student"
+        minSdk 24
+        targetSdk 36
+        versionCode 1
+        versionName "1.0.0"
+    }
+
+    if (hasKeystore) {
+        signingConfigs {
+            release {
+                storeFile rootProject.file(ksStore)
+                storePassword ksStorePass
+                keyAlias ksAlias
+                keyPassword ksKeyPass
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-debug'
+            // 빌드 환경에 ~/.android/debug.keystore 가 없을 때도 돌아가게, 있으면 릴리스 키로 서명한다
+            if (hasKeystore) signingConfig signingConfigs.release
+        }
+        release {
+            minifyEnabled false
+            shrinkResources false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (hasKeystore) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+
+    packagingOptions {
+        resources {
+            excludes += ['META-INF/DEPENDENCIES', 'META-INF/LICENSE', 'META-INF/LICENSE.txt',
+                         'META-INF/NOTICE', 'META-INF/NOTICE.txt', 'META-INF/AL2.0', 'META-INF/LGPL2.1']
+        }
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.7.1'
+    implementation 'androidx.core:core:1.13.1'
+    implementation 'androidx.core:core-splashscreen:1.0.1'
+    implementation 'androidx.work:work-runtime:2.10.5'
+
+    // 알림 판정 로직 검사 (JVM)
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
+}
