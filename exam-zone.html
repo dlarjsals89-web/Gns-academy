@@ -7934,7 +7934,24 @@ create policy gns_state_rw on public.gns_state
     return s;
   }
   /* 값이 같은지 — 1/2 = 0.5 = 2/4, 1 1/6 = 7/6, 3 = 3.0 (단위·공백·쉼표는 빼고 본다) */
+  /* 한글 수 단위 — 1만 = 10000, 3만 5천 = 35000, 2억 3000만 = 230000000 (같은 수로 본다) */
+  function korNum(v) {
+    let t = String(v == null ? "" : v).replace(/[\s,]/g, "").replace(/(개|명|원|점|번|살|권|장|대|마리|자루|병|송이|상자|㎞|km|m|cm|g|kg|L|mL)+$/i, "");
+    if (!/[조억만천백십]/.test(t) || !/^[\d.조억만천백십]+$/.test(t)) return null;
+    const BIG = { "조": 1e12, "억": 1e8, "만": 1e4 }, SMALL = { "천": 1000, "백": 100, "십": 10 };
+    let total = 0, sec = 0, num = "";
+    for (const ch of t) {
+      if (/[\d.]/.test(ch)) { num += ch; continue; }
+      if (SMALL[ch]) { sec += (num === "" ? 1 : Number(num)) * SMALL[ch]; num = ""; continue; }
+      sec += num === "" ? 0 : Number(num); num = "";
+      total += (sec === 0 ? 1 : sec) * BIG[ch]; sec = 0;
+    }
+    total += sec + (num === "" ? 0 : Number(num));
+    return Number.isFinite(total) ? total : null;
+  }
   function numVal(v) {
+    const kn = korNum(v);
+    if (kn != null) return kn;
     const raw = String(v == null ? "" : v).trim().replace(/\s+/g, " ").replace(/,/g, "");
     let m = /^(-?\d+) (\d+)\/(\d+)$/.exec(raw);                       /* 대분수 1 1/6 */
     if (m && Number(m[3])) { const w = Number(m[1]); return w + (w < 0 ? -1 : 1) * Number(m[2]) / Number(m[3]); }
