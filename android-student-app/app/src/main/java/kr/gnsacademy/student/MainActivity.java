@@ -57,6 +57,17 @@ public class MainActivity extends AppCompatActivity {
     private ActivityResultLauncher<Intent> fileLauncher;
     private boolean pageReady = false;
     private String prelude = "";
+    private final android.os.Handler ticker = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable tick = new Runnable() {
+        @Override
+        public void run() {
+            // 앱을 켜 둔 동안에는 1분마다 확인 — 학원에서 채점이 끝나면 바로 알림이 온다
+            if (Prefs.configured(MainActivity.this) && !Prefs.studentId(MainActivity.this).isEmpty()) {
+                new Thread(() -> PassChecker.check(getApplicationContext()), "gns-tick").start();
+            }
+            ticker.postDelayed(this, 60_000L);
+        }
+    };
 
     /* ---------------------------------------------------------------- 페이지에 심는 다리 */
 
@@ -311,6 +322,8 @@ public class MainActivity extends AppCompatActivity {
             PassWorker.runNow(this);
         }
         syncCloudAsync();
+        ticker.removeCallbacks(tick);
+        ticker.postDelayed(tick, 60_000L);
     }
 
     /** 학원 기록을 읽어 두었다가 페이지에 넘긴다 (읽기 전용 — 학생 폰은 학원 기록을 고치지 않는다) */
@@ -330,6 +343,12 @@ public class MainActivity extends AppCompatActivity {
                 runOnUiThread(this::injectPrelude);
             }
         }, "gns-cloud").start();
+    }
+
+    @Override
+    protected void onPause() {
+        ticker.removeCallbacks(tick);
+        super.onPause();
     }
 
     @Override
