@@ -122,8 +122,8 @@ def q8(r):
     x = F(Q - P, P)
     ch, k = pmc(r, x, [F(Q - P, Q) if is_fin(F(Q - P, Q) * 100, 2) else x + F(5, 100), F(Q, P), x + F(10, 100), x / 10])
     item = r.choice(["우유 한 통", "과자 한 봉지", "공책 한 권", "티셔츠 한 장"])
-    return dict(type="mc", prompt="%s의 가격이 작년에는 %d원이었는데 올해는 %d원이 되었습니다. 작년 가격에 대한 오른 가격의 비율은 몇 %%입니까?" % (item, P, Q), choices=ch, answer=k,
-                why="오른 가격 %d원, [[%d/%d]] × 100 = %s (%%)" % (Q - P, Q - P, P, dec(x * 100)), topic="기준량에 대한 비율", level="중")
+    return dict(type="mc", prompt="%s의 가격이 작년에는 %d원이었는데 올해는 %d원이 되었습니다. 올해 가격은 작년 가격보다 몇 %% 올랐습니까? (작년 가격에 대한, 오른 금액의 비율)" % (item, P, Q), choices=ch, answer=k,
+                why="오른 금액 %d원, [[%d/%d]] × 100 = %s (%%)" % (Q - P, Q - P, P, dec(x * 100)), topic="기준량에 대한 비율", level="중")
 
 
 def q9(r):
@@ -234,10 +234,10 @@ def s15(r):
 
 def s16(r):
     while True:
-        P = r.choice(range(10000, 50001, 1000)); p = r.choice(range(10, 41, 5))
-        Q = r.choice(range(10000, 50001, 1000)); q = r.choice(range(5, 31, 5)); cp = r.choice(range(500, 5001, 500))
+        P = r.choice(range(20000, 60001, 1000)); p = r.choice(range(10, 41, 5))
+        Q = r.choice(range(20000, 60001, 1000)); q = r.choice(range(5, 31, 5)); cp = r.choice(range(500, 5001, 500))
         A = F(P * (100 - p), 100); B = F(Q * (100 - q), 100) - cp
-        if P != Q and A.denominator == 1 and B.denominator == 1 and A != B and abs(Q - P) <= 8000 and B > 0:
+        if P != Q and A.denominator == 1 and B.denominator == 1 and A != B and abs(Q - P) <= 5000 and B > 0 and abs(A - B) * 4 <= min(A, B):   # 같은 운동화이므로 정가·판매가가 지나치게 벌어지지 않게(16000원 대 3000원 같은 경우 제외)
             rate = (Q - B) / Q
             if is_fin(rate * 100, 1):
                 break
@@ -254,5 +254,38 @@ def s16(r):
                  ("(2) 실제 할인 금액 %d원" % (Q - B), 3), ("(2) %s" % pct(rate), 3)], h=72, topic="할인율 비교", level="최상")
 
 
+# ---- 정답 번호 쏠림 막기 (2라운드 교차 검토에서 넣음; common.py 는 그대로) ----
+# ① 수 보기: 오답 후보 뒤에 '정답 ± 같은 간격' 값을 양쪽으로 보태 정답이 ①~⑤ 어디에나 놓일 수 있게 한다(앞의 실수 유형 오답이 먼저 쓰인다).
+# ② 문항을 다시 뽑아(같은 r) 단원 전체에서 ①~⑤ 가 고르게 나오게 한다.
+_mc_common = mc
+
+
+def mc(r, ans, wrong, **kw):
+    wrong = list(wrong)
+    if isinstance(ans, (int, F)) and not isinstance(ans, bool) and not kw.get("keep_order"):
+        nums = [w for w in wrong if isinstance(w, (int, F)) and not isinstance(w, bool) and w != ans]
+        step = min([abs(w - ans) for w in nums] or [1])
+        wrong += [c for k in range(1, 5) for c in (ans - step * k, ans + step * k) if c > 0]
+    return _mc_common(r, ans, wrong, **kw)
+
+
+_POS = [0] * 5
+
+
+def _even(f):
+    def g(r):
+        for _try in range(200):
+            it = f(r)
+            if it.get("type") != "mc":
+                return it
+            a = int(it["answer"]) - 1
+            if _POS[a] <= min(_POS) + 1:
+                break
+        _POS[a] += 1
+        return it
+    g.__name__ = f.__name__
+    return g
+
+
 if __name__ == "__main__":
-    run(META, [q1, q2, q3, q4, q5, q6, q7, q8, q9, q10, q11, q12, s13, s14, s15, s16])
+    run(META, [_even(f) for f in [q1, q2, q3, q4, q5, q6, q7, q8, q9, q10, q11, q12, s13, s14, s15, s16]])

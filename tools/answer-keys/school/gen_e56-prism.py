@@ -34,6 +34,13 @@ for _n in range(3, 21):
     assert prism(_n) == brute_prism(_n) and pyramid(_n) == brute_pyr(_n)
 
 
+def leg_min(n, a):
+    """밑면이 한 변 a 인 정n각형인 각뿔이 실제로 만들어지려면 옆면의 모서리가 밑면의 중심~꼭짓점 거리보다 길어야 한다 → 가능한 가장 짧은 자연수 길이"""
+    import math
+    R = a / (2 * math.sin(math.pi / n))
+    return max(a + 1, int(math.floor(R)) + 2)
+
+
 def q1(r):
     n = r.randint(3, 12); what = r.choice(["면", "모서리", "꼭짓점"])
     ans = prism(n)[what]
@@ -109,7 +116,7 @@ def q6(r):
 
 
 def q7(r):
-    n = r.randint(3, 10); a = r.randint(2, 12); b = r.randint(a + 1, a + 12)
+    n = r.randint(3, 10); a = r.randint(2, 12); b = r.randint(leg_min(n, a), leg_min(n, a) + 9)
     ans = n * a + n * b
     ch, k = mc(r, ans, [n * a + b, a + n * b, 2 * n * a + n * b, (n + 1) * (a + b), ans + a], lo=0)
     return dict(type="mc", prompt="밑면이 한 변의 길이가 %d cm인 정%s형이고, 옆면이 모두 합동인 이등변삼각형인 각뿔이 있습니다. 옆면의 모서리의 길이가 %d cm일 때, 이 각뿔의 모든 모서리의 길이의 합은 몇 cm입니까?" % (a, POLY[n], b),
@@ -151,17 +158,17 @@ def net_svg(k, h):
 
 
 def q9(r):
-    k = r.choice([1, 2, 3]); h = r.randint(4, 15)
+    k = r.choice([1, 2, 3]); h = r.randint(4, min(15, 7 * k))   # 가장 좁은 옆면에도 길이 글자가 들어가게
     a, b, c = 3 * k, 4 * k, 5 * k
     kind = r.choice(["모서리", "옆면"])
     if kind == "모서리":
         ans = 2 * (a + b + c) + 3 * h
-        prompt = "오른쪽은 밑면이 직각삼각형인 삼각기둥의 전개도입니다. 이 전개도로 만든 삼각기둥의 모든 모서리의 길이의 합은 몇 cm입니까?"
+        prompt = "다음은 밑면이 직각삼각형인 삼각기둥의 전개도입니다. 이 전개도로 만든 삼각기둥의 모든 모서리의 길이의 합은 몇 cm입니까?"
         wrong = [(a + b + c) + 3 * h, 2 * (a + b + c) + h, 2 * (a + b + c) + 2 * h, 3 * (a + b + c) + 3 * h, ans + h]
         why = "밑면의 모서리 (%d + %d + %d) × 2 = %d, 옆면의 모서리 %d × 3 = %d: %d (cm)" % (a, b, c, 2 * (a + b + c), h, 3 * h, ans)
     else:
         ans = (a + b + c) * h + a * b
-        prompt = "오른쪽은 밑면이 직각삼각형인 삼각기둥의 전개도입니다. 이 전개도의 넓이는 몇 cm^2입니까?"
+        prompt = "다음은 밑면이 직각삼각형인 삼각기둥의 전개도입니다. 이 전개도의 넓이는 몇 cm^2입니까?"
         wrong = [(a + b + c) * h, (a + b + c) * h + a * b // 2, (a + b + c) * h + 2 * a * b, (a + b + c) * h + b * c, ans + h]
         why = "옆면 (%d + %d + %d) × %d = %d, 밑면 2개 %d × %d ÷ 2 × 2 = %d: %d (cm^2)" % (a, b, c, h, (a + b + c) * h, a, b, a * b, ans)
     ch, kk = mc(r, ans, wrong, lo=0)
@@ -208,7 +215,7 @@ def q11(r):
 
 
 def q12(r):
-    n = r.randint(3, 12); a = r.randint(2, 9); b = r.randint(a + 1, 15)
+    n = r.randint(3, 12); a = r.randint(2, 9); b = r.randint(leg_min(n, a), leg_min(n, a) + 7)
     L = n * (a + b)
     what = r.choice(["면", "꼭짓점", "모서리"])
     ans = pyramid(n)[what]
@@ -273,8 +280,11 @@ def s16(r):
     T = (n + 2) + (m + 1)
     sols = [(x, y) for x in range(3, 30) for y in range(3, 60) if 2 * x == y + 1 and (x + 2) + (y + 1) == T]
     assert sols == [(n, m)]
-    a = r.randint(2, 9); h = r.randint(3, 15); b = r.randint(a + 1, 15)
-    Lp = 2 * n * a + n * h; Ly = m * a + m * b
+    while True:
+        a = r.randint(2, 9); h = r.randint(3, 15); b = r.randint(leg_min(m, a), leg_min(m, a) + 6)
+        Lp = 2 * n * a + n * h; Ly = m * a + m * b
+        if Lp != Ly:
+            break
     head = ("밑면이 정다각형인 각기둥 가와 각뿔 나가 있습니다. 가와 나의 꼭짓점의 수는 같고, 가와 나의 면의 수를 더하면 %d입니다. 다음 물음에 답하시오." % T)
     p1 = "각기둥 가와 각뿔 나의 이름을 각각 쓰시오."
     p2 = ("가의 밑면의 한 변은 %d cm, 높이는 %d cm이고, 나의 밑면의 한 변은 %d cm, 옆면의 모서리는 모두 %d cm입니다. 가와 나의 모든 모서리의 길이의 합의 차를 구하시오." % (a, h, a, b))
@@ -287,5 +297,38 @@ def s16(r):
                 topic="각기둥과 각뿔의 구성 요소 활용", level="최상")
 
 
+# ---- 정답 번호 쏠림 막기 (2라운드 교차 검토에서 넣음; common.py 는 그대로) ----
+# ① 수 보기: 오답 후보 뒤에 '정답 ± 같은 간격' 값을 양쪽으로 보태 정답이 ①~⑤ 어디에나 놓일 수 있게 한다(앞의 실수 유형 오답이 먼저 쓰인다).
+# ② 문항을 다시 뽑아(같은 r) 단원 전체에서 ①~⑤ 가 고르게 나오게 한다.
+_mc_common = mc
+
+
+def mc(r, ans, wrong, **kw):
+    wrong = list(wrong)
+    if isinstance(ans, (int, F)) and not isinstance(ans, bool) and not kw.get("keep_order"):
+        nums = [w for w in wrong if isinstance(w, (int, F)) and not isinstance(w, bool) and w != ans]
+        step = min([abs(w - ans) for w in nums] or [1])
+        wrong += [c for k in range(1, 5) for c in (ans - step * k, ans + step * k) if c >= 4]   # 면·꼭짓점이 1~3개인 입체는 없으므로 4 이상만 보탠다
+    return _mc_common(r, ans, wrong, **kw)
+
+
+_POS = [0] * 5
+
+
+def _even(f):
+    def g(r):
+        for _try in range(200):
+            it = f(r)
+            if it.get("type") != "mc":
+                return it
+            a = int(it["answer"]) - 1
+            if _POS[a] <= min(_POS) + 1:
+                break
+        _POS[a] += 1
+        return it
+    g.__name__ = f.__name__
+    return g
+
+
 if __name__ == "__main__":
-    run(META, [q1, q2, q3, q4, q5, q6, q7, q8, q9, q10, q11, q12, s13, s14, s15, s16])
+    run(META, [_even(f) for f in [q1, q2, q3, q4, q5, q6, q7, q8, q9, q10, q11, q12, s13, s14, s15, s16]])

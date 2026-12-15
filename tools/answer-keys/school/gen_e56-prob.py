@@ -16,7 +16,7 @@ def mcp(r, ans, wrong, lo=0, hi=None, fmt=None, step=1):
     pref = [k for k in ks if k <= len(below) and 4 - k <= len(above)]
     k = r.choice(pref if pref and r.random() < .5 else ks)
     pick = (below + fb)[:k] + (above + fa)[:4 - k]
-    ch, a = mc(r, ans, pick, fmt=fmt, lo=lo, hi=hi)
+    ch, a = _mc_common(r, ans, pick, fmt=fmt, lo=lo, hi=hi)   # 아래에서 mc 를 감싸므로 원래 mc 를 부른다
     assert a == str(k + 1)
     return ch, a
 import math
@@ -85,12 +85,15 @@ def spinner_svg(cells, R=52):
         a = math.radians(-90 + 360.0 * i / n)
         g.append('<line x1="%d" y1="%d" x2="%.1f" y2="%.1f" stroke="#000" stroke-width="1"/>' % (cx, cy, cx + R * math.cos(a), cy + R * math.sin(a)))
         m = math.radians(-90 + 360.0 * (i + .5) / n)
-        g.append('<text x="%.1f" y="%.1f" font-size="11" text-anchor="middle">%s</text>' % (cx + R * .68 * math.cos(m), cy + R * .68 * math.sin(m) + 4, cells[i]))
-    g.append('<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="#000" stroke-width="2"/>' % (cx, cy + 10, cx, cy - R * .45))
-    g.append('<polygon points="%d,%.1f %d,%.1f %d,%.1f" fill="#000"/>' % (cx - 4, cy - R * .45 + 6, cx + 4, cy - R * .45 + 6, cx, cy - R * .45 - 3))
+        g.append('<text x="%.1f" y="%.1f" font-size="11" text-anchor="middle">%s</text>' % (cx + R * .74 * math.cos(m), cy + R * .74 * math.sin(m) + 4, cells[i]))
+    # 화살은 칸의 경계선이 아니라 첫 칸의 한가운데를 가리키게 돌려 그린다
+    g.append('<g transform="rotate(%.1f %d %d)">' % (180.0 / n, cx, cy))
+    g.append('<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="#000" stroke-width="2"/>' % (cx, cy + 8, cx, cy - R * .36))
+    g.append('<polygon points="%d,%.1f %d,%.1f %d,%.1f" fill="#000"/>' % (cx - 4, cy - R * .36 + 6, cx + 4, cy - R * .36 + 6, cx, cy - R * .36 - 3))
+    g.append('</g>')
     g.append('<circle cx="%d" cy="%d" r="2.5" fill="#000"/>' % (cx, cy))
     W = 2 * R + 16
-    return '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">%s</svg>' % (W, W, W, W, "".join(g))
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" font-family="sans-serif">%s</svg>' % (W, W, W, W, "".join(g))
 
 
 LEG = "(빨: 빨간색, 파: 파란색, 노: 노란색, 초: 초록색)"
@@ -149,13 +152,14 @@ def q3(r):
             break
     cells = [c for c, k in zip(cols, cnt) for _ in range(k)]
     r.shuffle(cells)
-    kind = r.choice(["높은", "낮은"])
-    best = max(cols, key=lambda c: cells.count(c)) if kind == "높은" else min(cols, key=lambda c: cells.count(c))
+    kind = r.choice(["높은", "낮은", "둘째로 높은"])
+    rank = sorted(cols, key=lambda c: -cells.count(c))
+    best = rank[0] if kind == "높은" else rank[-1] if kind == "낮은" else rank[1]
     names = [COL[c] for c in ["빨", "파", "노", "초"]] + ["보라색"]
     names = names[:5]
-    return dict(type="mc", prompt="오른쪽 회전판을 돌릴 때, 화살이 멈출 가능성이 가장 %s 색은 무엇입니까? %s" % (kind, LEG), figure=spinner_svg(cells),
+    return dict(type="mc", prompt="다음 회전판을 돌릴 때, 회전판에 칠한 색 중에서 화살이 멈출 가능성이 %s 색은 무엇입니까? %s" % ("가장 " + kind if kind != "둘째로 높은" else kind, LEG), figure=spinner_svg(cells),
                 choices=names, answer=str(names.index(COL[best]) + 1),
-                why="칸 수: %s. 칸이 가장 %s 색이 가능성이 가장 %s." % (", ".join("%s %d칸" % (COL[c], cells.count(c)) for c in cols), "많은" if kind == "높은" else "적은", kind), topic="회전판과 가능성", level="하")
+                why="칸 수: %s. 칸이 많을수록 멈출 가능성이 높으므로 답은 %s." % (", ".join("%s %d칸" % (COL[c], cells.count(c)) for c in rank), COL[best]), topic="회전판과 가능성", level="하")
 
 
 def q4(r):
@@ -177,7 +181,7 @@ def q4(r):
     ch = ["%s → %s" % (t, fs(v)) for (t, p), v in zip(pick, vals)]
     assert sum(1 for (t, p), v in zip(pick, vals) if p != v) == 1
     return dict(type="mc", prompt="일이 일어날 가능성을 수로 나타낸 것으로 옳지 않은 것은?", choices=ch, answer=str(bad + 1),
-                why="%s은 '%s'이므로 %s로 나타내야 한다." % (pick[bad][0], word(pick[bad][1]), plain(pick[bad][1])), topic="가능성을 수로 나타내기", level="중")
+                why="%s은 '%s'이므로 %s 나타내야 한다." % (pick[bad][0], word(pick[bad][1]), plain(pick[bad][1]) + ("으로" if pick[bad][1] == 0 else "로")), topic="가능성을 수로 나타내기", level="중")
 
 
 def perm_str(p):
@@ -251,23 +255,28 @@ def q8(r):
     ch, a = mcp(r, x, [b + y, x + 1, x - 1, b - rd if b > rd else x + 2, rd + b + y], lo=0)
     return dict(type="mc", prompt="빨간 구슬 %d개, 파란 구슬 %d개, 노란 구슬 %d개가 들어 있는 주머니가 있습니다. 이 주머니에 빨간 구슬을 몇 개 더 넣어야 구슬 한 개를 꺼낼 때 빨간 구슬일 가능성이 '반반이다'가 됩니까?" % (rd, b, y),
                 choices=[c + "개" for c in ch], answer=a,
-                why="빨간 구슬의 수가 나머지 구슬의 수 %d + %d = %d와 같아야 하므로 %d − %d = %d (개)." % (b, y, b + y, b + y, rd, x), topic="가능성이 반반이 되는 조건", level="중")
+                why="빨간 구슬의 수가 나머지 구슬의 수 %d + %d = %s 같아야 하므로 %d − %d = %d (개)." % (b, y, jo(b + y, "과", "와"), b + y, rd, x), topic="가능성이 반반이 되는 조건", level="중")
 
 
 def q9(r):
     labs = ["가", "나", "다", "라", "마"]
+    kind = r.choice(["높은", "낮은"])
+    A, B, box, act = r.choice([("빨간 공", "흰 공", "주머니", "공 한 개를 꺼낼 때, 빨간 공이 나올"), ("당첨 제비", "꽝 제비", "상자", "제비 한 개를 뽑을 때, 당첨 제비가 나올"),
+                               ("딸기 맛 사탕", "포도 맛 사탕", "봉지", "사탕 한 개를 꺼낼 때, 딸기 맛 사탕이 나올")])
+    pickf = max if kind == "높은" else min
     while True:
         bags = [(r.randint(1, 9), r.randint(1, 9)) for _ in range(5)]
         ps = [F(a, a + b) for a, b in bags]
-        best = max(ps)
-        mostred = max(range(5), key=lambda i: bags[i][0])
-        if ps.count(best) == 1 and len(set(ps)) == 5 and ps.index(best) != mostred and all(p != F(1, 2) for p in ps):
+        best = pickf(ps)
+        naive = pickf(a for a, b in bags)          # 개수만 보고 고르는 오답이 정답이 되지 않게
+        if ps.count(best) == 1 and len(set(ps)) == 5 and bags[ps.index(best)][0] != naive and all(p != F(1, 2) for p in ps) \
+                and math.lcm(*[p.denominator for p in ps]) <= 60:   # 9/17·7/13·5/9 처럼 통분이 지나치게 무거운 비교는 내지 않는다(공통분모 60 이하)
             break
     k = ps.index(best)
-    return dict(type="mc", prompt="빨간 공과 흰 공이 들어 있는 주머니 가~마가 있습니다. 주머니에서 공 한 개를 꺼낼 때, 빨간 공이 나올 가능성이 가장 높은 주머니는 어느 것입니까?",
-                table={"head": ["주머니"] + labs, "rows": [["빨간 공(개)"] + [str(a) for a, b in bags], ["흰 공(개)"] + [str(b) for a, b in bags]]},
+    return dict(type="mc", prompt="%s %s 들어 있는 %s 가~마가 있습니다. %s에서 %s 가능성이 가장 %s %s는 어느 것입니까?" % (jo(A, "과", "와"), jo(B, "이", "가"), box, box, act, kind, box),
+                table={"head": [box] + labs, "rows": [["%s(개)" % A] + [str(a) for a, b in bags], ["%s(개)" % B] + [str(b) for a, b in bags]]},
                 choices=labs, answer=str(k + 1),
-                why="전체 공 중 빨간 공이 차지하는 부분: %s. 가장 큰 것은 %s 주머니." % (", ".join("%s %s" % (l, plain(p)) for l, p in zip(labs, ps)), labs[k]),
+                why="전체 중 %s 차지하는 부분: %s. 가장 %s 것은 %s." % (jo(A, "이", "가"), ", ".join("%s %s" % (l, plain(p)) for l, p in zip(labs, ps)), "큰" if kind == "높은" else "작은", labs[k]),
                 topic="가능성 비교하기", level="상")
 
 
@@ -328,7 +337,7 @@ def q11(r):
 
 
 def q12(r):
-    N = r.choice([10, 12, 14, 16, 18, 20, 22, 24])
+    N = r.choice(range(10, 33, 2))
     kind = r.choice(["가짓수", "최소"])
     sols = [(N // 2, b, N - N // 2 - b) for b in range(0, N + 1) if 0 <= N - N // 2 - b and b > N - N // 2 - b and N - N // 2 - b >= 1]
     for R, B, Y in sols:
@@ -358,7 +367,7 @@ def s13(r):
         if len(rest) >= 2 and p in (0, F(1, 2), 1):
             break
     return dict(type="short", prompt="1부터 %d까지의 수 카드가 한 장씩 있습니다. 이 중 %d의 배수가 아닌 카드를 모두 빼고, 남은 카드 중에서 한 장을 뽑을 때 %s 카드가 나올 가능성을 수로 나타내시오." % (N, m, kind),
-                answer=plain(p), accept=[plain(p), fs(p)],
+                answer=plain(p), accept=[plain(p), fs(p)] + (["0.5", "2/4"] if p == F(1, 2) else []),
                 why="남은 카드 %s 중 %s는 %d장이므로 %s." % (", ".join(map(str, rest)), kind, sum(1 for x in rest if (x % 2 == 0) == (kind == "짝수")), plain(p)), topic="가능성을 수로 나타내기", level="중")
 
 
@@ -369,26 +378,29 @@ def s14(r):
         x = rd - y
         if y >= 0 and 0 < x <= b and b - x >= 1:
             break
-    cells = ["빨"] * rd + ["파"] * b + ["노"] * y
+    cA, cB, cC = r.sample(["빨", "파", "노"], 3)        # cA: 그대로 두는 색, cB: 다시 칠할 색, cC: 늘어나는 색
+    cells = [cA] * rd + [cB] * b + [cC] * y
     r.shuffle(cells)
     after = cells[:]
     k = 0
     for i, c in enumerate(after):
-        if c == "파" and k < x:
-            after[i] = "노"; k += 1
-    assert after.count("노") == after.count("빨")
-    return dict(type="essay", prompt="오른쪽은 %d칸으로 똑같이 나눈 회전판입니다. 파란색 칸 몇 칸을 노란색으로 다시 칠하여, 화살이 노란색에 멈출 가능성과 빨간색에 멈출 가능성이 같게 만들려고 합니다. 파란색 칸을 몇 칸 칠해야 하는지 구하시오. %s%s" % (n, LEG, ESS),
+        if c == cB and k < x:
+            after[i] = cC; k += 1
+    assert after.count(cC) == after.count(cA) and k == x
+    assert [t for t in range(0, b + 1) if y + t == rd] == [x]      # 칠하는 칸 수는 하나뿐
+    nA, nB, nC = COL[cA], COL[cB], COL[cC]
+    return dict(type="essay", prompt="다음은 %d칸으로 똑같이 나눈 회전판입니다. %s 칸 몇 칸을 %s으로 다시 칠하여, 화살이 %s에 멈출 가능성과 %s에 멈출 가능성이 같게 만들려고 합니다. %s 칸을 몇 칸 칠해야 하는지 구하시오. %s%s" % (n, nB, nC, nC, nA, nB, LEG, ESS),
                 figure=spinner_svg(cells, R=44), answer="%d칸" % x, h=36,
-                model="빨간색 %d칸, 파란색 %d칸, 노란색 %d칸이다. 멈출 가능성이 같으려면 칸 수가 같아야 하므로 노란색이 %d칸이 되어야 한다. %d − %d = %d (칸)." % (rd, b, y, rd, rd, y, x),
-                keyPoints=["빨간색 %d칸, 노란색 %d칸" % (rd, y), "칸 수가 같아야 가능성이 같음", "%d칸" % x],
-                rubric=[{"text": "빨간색 %d칸, 노란색 %d칸을 셈" % (rd, y), "points": 3}, {"text": "가능성이 같으려면 칸 수가 같아야 함을 씀", "points": 3},
-                        {"text": "%d칸" % x, "points": 2}],
+                model="%s %d칸, %s %d칸, %s %d칸이다. 멈출 가능성이 같으려면 칸 수가 같아야 하므로 %s이 %d칸이 되어야 한다. %d − %d = %d (칸)." % (nA, rd, nB, b, nC, y, nC, rd, rd, y, x),
+                keyPoints=["%s %d칸, %s %d칸" % (nA, rd, nC, y), "칸 수가 같아야 가능성이 같음", "%d칸" % x],
+                rubric=[{"text": "%s %d칸, %s %d칸을 셈" % (nA, rd, nC, y), "points": 3}, {"text": "가능성이 같으려면 칸 수가 같아야 함을 씀(또는 %s이 %d칸이 되어야 함)" % (nC, rd), "points": 3},
+                        {"text": "답 %d칸" % x, "points": 2}],
                 topic="회전판과 가능성", level="중상")
 
 
 def s15(r):
     while True:
-        rd, b, y = r.randint(1, 14), r.randint(2, 9), r.randint(1, 6)
+        rd, b, y = r.randint(1, 30), r.randint(2, 9), r.randint(1, 6)
         o = b + y
         if rd == o:
             continue
@@ -416,6 +428,7 @@ def s15(r):
 
 def s16(r):
     labs = ["가", "나", "다"]
+    col = r.choice(["빨간색", "파란색", "노란색"]); hi = r.choice([True, False])
     while True:
         sp = []
         for _ in range(3):
@@ -424,22 +437,63 @@ def s16(r):
         a0, n0 = sp[0]
         if len(set(ps)) == 3 and len({n for a, n in sp}) >= 2 and a0 * 2 < n0 and all(p != F(1, 2) for p in ps) and sorted(range(3), key=lambda i: -sp[i][0]) != sorted(range(3), key=lambda i: -ps[i]):
             break
-    order = [labs[i] for i in sorted(range(3), key=lambda i: -ps[i])]
+    order = [labs[i] for i in sorted(range(3), key=lambda i: -ps[i] if hi else ps[i])]
     x = n0 // 2 - a0
     assert F(a0 + x, n0) == F(1, 2)
-    return dict(type="essay", prompt="칸의 크기가 각각 똑같은 회전판 가, 나, 다의 전체 칸 수와 빨간색 칸 수를 나타낸 표입니다. 다음 물음에 답하시오.%s\n"
-                "(1) 화살이 빨간색에 멈출 가능성이 높은 회전판부터 차례로 쓰시오.\n(2) 회전판 가에서 빨간색이 아닌 칸 몇 칸을 빨간색으로 다시 칠하여 빨간색에 멈출 가능성이 '반반이다'가 되게 하려고 합니다. 몇 칸을 칠해야 합니까?" % ESS,
+    it = dict(type="essay", prompt="칸의 크기가 각각 똑같은 회전판 가, 나, 다의 전체 칸 수와 빨간색 칸 수를 나타낸 표입니다. 다음 물음에 답하시오.%s\n"
+                "(1) 화살이 빨간색에 멈출 가능성이 %s 회전판부터 차례로 쓰시오.\n(2) 회전판 가에서 빨간색이 아닌 칸 몇 칸을 빨간색으로 다시 칠하여 빨간색에 멈출 가능성이 '반반이다'가 되게 하려고 합니다. 몇 칸을 칠해야 합니까?" % (ESS, "높은" if hi else "낮은"),
                 table={"head": ["회전판", "가", "나", "다"], "rows": [["전체 칸 수(칸)"] + [str(n) for a, n in sp], ["빨간색 칸 수(칸)"] + [str(a) for a, n in sp]]},
                 answer="(1) %s (2) %d칸" % (", ".join(order), x), h=56,
-                model=("(1) 전체 칸 중 빨간색 칸이 차지하는 부분은 가 %s, 나 %s, 다 %s이다. 통분하여 비교하면 %s의 순서로 가능성이 높다.\n"
+                model=("(1) 전체 칸 중 빨간색 칸이 차지하는 부분은 가 %s, 나 %s, 다 %s이다. 통분하여 비교하면 가능성이 %s 것부터 %s의 순서이다.\n"
                        "(2) '반반이다'가 되려면 빨간색 칸이 전체 %d칸의 반인 %d칸이어야 하므로 %d − %d = %d (칸)을 칠한다.")
-                % (plain(ps[0]), plain(ps[1]), plain(ps[2]), ", ".join(order), n0, n0 // 2, n0 // 2, a0, x),
+                % (plain(ps[0]), plain(ps[1]), plain(ps[2]), "높은" if hi else "낮은", ", ".join(order), n0, n0 // 2, n0 // 2, a0, x),
                 keyPoints=["가 %s, 나 %s, 다 %s" % tuple(plain(p) for p in ps), "(1) %s" % ", ".join(order), "빨간색이 %d칸이어야 함" % (n0 // 2), "(2) %d칸" % x],
                 rubric=[{"text": "각 회전판에서 빨간색이 차지하는 부분을 분수(가 %s, 나 %s, 다 %s)로 나타내어 비교함" % tuple(plain(p) for p in ps), "points": 4},
                         {"text": "(1) %s" % ", ".join(order), "points": 3}, {"text": "빨간색 칸이 전체의 반인 %d칸이어야 함을 앎" % (n0 // 2), "points": 4},
                         {"text": "(2) %d칸" % x, "points": 3}],
                 topic="가능성 비교와 회전판", level="최상")
+    if col != "빨간색":
+        for kk in ("prompt", "answer", "model"):
+            it[kk] = it[kk].replace("빨간색", col)
+        it["table"]["rows"] = [[c.replace("빨간색", col) for c in row] for row in it["table"]["rows"]]
+        it["keyPoints"] = [c.replace("빨간색", col) for c in it["keyPoints"]]
+        for rb in it["rubric"]:
+            rb["text"] = rb["text"].replace("빨간색", col)
+    return it
+
+
+# ---- 정답 번호 쏠림 막기 (2라운드 교차 검토에서 넣음; common.py 는 그대로) ----
+# ① 수 보기: 오답 후보 뒤에 '정답 ± 같은 간격' 값을 양쪽으로 보태 정답이 ①~⑤ 어디에나 놓일 수 있게 한다(앞의 실수 유형 오답이 먼저 쓰인다).
+# ② 문항을 다시 뽑아(같은 r) 단원 전체에서 ①~⑤ 가 고르게 나오게 한다.
+_mc_common = mc
+
+
+def mc(r, ans, wrong, **kw):
+    wrong = list(wrong)
+    if isinstance(ans, (int, F)) and not isinstance(ans, bool) and not kw.get("keep_order"):
+        nums = [w for w in wrong if isinstance(w, (int, F)) and not isinstance(w, bool) and w != ans]
+        step = min([abs(w - ans) for w in nums] or [1])
+        wrong += [c for k in range(1, 5) for c in (ans - step * k, ans + step * k) if c > 0]
+    return _mc_common(r, ans, wrong, **kw)
+
+
+_POS = [0] * 5
+
+
+def _even(f):
+    def g(r):
+        for _try in range(200):
+            it = f(r)
+            if it.get("type") != "mc":
+                return it
+            a = int(it["answer"]) - 1
+            if _POS[a] <= min(_POS) + 1:
+                break
+        _POS[a] += 1
+        return it
+    g.__name__ = f.__name__
+    return g
 
 
 if __name__ == "__main__":
-    run(META, [q1, q2, q3, q4, q5, q6, q7, q8, q9, q10, q11, q12, s13, s14, s15, s16])
+    run(META, [_even(f) for f in [q1, q2, q3, q4, q5, q6, q7, q8, q9, q10, q11, q12, s13, s14, s15, s16]])

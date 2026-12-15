@@ -40,7 +40,7 @@ def q2(r):
     a, b, c = dims(r, 3, 12)
     ans = 2 * (a * b + b * c + c * a)
     ch, k = mc(r, ans, [a * b + b * c + c * a, a * b * c, 6 * a * b if 6 * a * b != ans else ans + 2, 2 * a * b + 4 * b * c, ans + 2 * a * b], lo=0)
-    return dict(type="mc", prompt="오른쪽 직육면체의 겉넓이는 몇 cm^2입니까?", figure=box_svg(a, b, c, "%d cm" % a, "%d cm" % b, "%d cm" % c), choices=ch, answer=k,
+    return dict(type="mc", prompt="다음 직육면체의 겉넓이는 몇 cm^2입니까?", figure=box_svg(a, b, c, "%d cm" % a, "%d cm" % b, "%d cm" % c), choices=ch, answer=k,
                 why="(%d × %d + %d × %d + %d × %d) × 2 = %d (cm^2)" % (a, b, b, c, c, a, ans), topic="직육면체의 겉넓이", level="하")
 
 
@@ -129,7 +129,7 @@ def q8(r):
             break
     ans = F(fa) * fb * fc
     names = {F(1, 2): "[[1/2]]", F(1, 3): "[[1/3]]", F(1, 4): "[[1/4]]", 2: "2배"}
-    tc = "2배로" if fc == 2 else "%s로" % names[fc]
+    tc = "2배로" if fc == 2 else "%s배로" % names[fc]
     ch, k = mc(r, ans, [F(fa + fb) + fc, F(fa) * fb, F(fa) * fb / fc if fc != 2 else ans + 1, ans * 2, ans / 2], fmt=mx, lo=0)
     return dict(type="mc", prompt="어떤 직육면체의 가로를 %d배, 세로를 %d배로 늘이고 높이를 %s 바꾸었습니다. 새로 만든 직육면체의 부피는 처음 부피의 몇 배입니까?" % (fa, fb, tc),
                 choices=ch, answer=k, why="부피는 (가로) × (세로) × (높이)이므로 %d × %d × %s = %s (배)" % (fa, fb, plain(fc), mxp(ans)), topic="부피의 변화", level="중")
@@ -207,12 +207,12 @@ def s13(r):
         e = r.randint(2, 15)
         L = 12 * e
         ans = 6 * e * e
-        return dict(type="short", prompt="모든 모서리의 길이의 합이 %d cm인 정육면체의 겉넓이는 몇 cm^2인지 구하시오." % L, answer=str(ans), accept=["%d cm^2" % ans], unit="cm^2",
+        return dict(type="short", prompt="모든 모서리의 길이의 합이 %d cm인 정육면체의 겉넓이는 몇 cm^2인지 구하시오." % L, answer=str(ans), accept=["%d cm^2" % ans, "%dcm^2" % ans, "%d㎠" % ans], unit="cm^2",
                     why="정육면체의 모서리는 12개이므로 한 모서리는 %d ÷ 12 = %d (cm), 겉넓이는 %d × %d × 6 = %d (cm^2)" % (L, e, e, e, ans), topic="정육면체의 겉넓이", level="중")
     a, b, c = dims(r, 2, 15)
     L = 4 * (a + b + c)
     ans = a * b * c
-    return dict(type="short", prompt="가로가 %d cm, 세로가 %d cm이고, 모든 모서리의 길이의 합이 %d cm인 직육면체의 부피는 몇 cm^3인지 구하시오." % (a, b, L), answer=str(ans), accept=["%d cm^3" % ans], unit="cm^3",
+    return dict(type="short", prompt="가로가 %d cm, 세로가 %d cm이고, 모든 모서리의 길이의 합이 %d cm인 직육면체의 부피는 몇 cm^3인지 구하시오." % (a, b, L), answer=str(ans), accept=["%d cm^3" % ans, "%dcm^3" % ans, "%d㎤" % ans], unit="cm^3",
                 why="가로, 세로, 높이가 4개씩이므로 높이는 %d ÷ 4 − %d − %d = %d (cm), 부피는 %d × %d × %d = %d (cm^3)" % (L, a, b, c, a, b, c, ans), topic="직육면체의 부피", level="중")
 
 
@@ -270,5 +270,38 @@ def s16(r):
                  ("(2) 정육면체들의 겉넓이의 합 %d cm^2" % S1, 3), ("(2) 늘어난 넓이 %d cm^2" % inc, 2)], h=72, topic="잘라 만든 정육면체의 겉넓이", level="최상")
 
 
+# ---- 정답 번호 쏠림 막기 (2라운드 교차 검토에서 넣음; common.py 는 그대로) ----
+# ① 수 보기: 오답 후보 뒤에 '정답 ± 같은 간격' 값을 양쪽으로 보태 정답이 ①~⑤ 어디에나 놓일 수 있게 한다(앞의 실수 유형 오답이 먼저 쓰인다).
+# ② 문항을 다시 뽑아(같은 r) 단원 전체에서 ①~⑤ 가 고르게 나오게 한다.
+_mc_common = mc
+
+
+def mc(r, ans, wrong, **kw):
+    wrong = list(wrong)
+    if isinstance(ans, (int, F)) and not isinstance(ans, bool) and not kw.get("keep_order"):
+        nums = [w for w in wrong if isinstance(w, (int, F)) and not isinstance(w, bool) and w != ans]
+        step = min([abs(w - ans) for w in nums] or [1])
+        wrong += [c for k in range(1, 5) for c in (ans - step * k, ans + step * k) if c > 0]
+    return _mc_common(r, ans, wrong, **kw)
+
+
+_POS = [0] * 5
+
+
+def _even(f):
+    def g(r):
+        for _try in range(200):
+            it = f(r)
+            if it.get("type") != "mc":
+                return it
+            a = int(it["answer"]) - 1
+            if _POS[a] <= min(_POS) + 1:
+                break
+        _POS[a] += 1
+        return it
+    g.__name__ = f.__name__
+    return g
+
+
 if __name__ == "__main__":
-    run(META, [q1, q2, q3, q4, q5, q6, q7, q8, q9, q10, q11, q12, s13, s14, s15, s16])
+    run(META, [_even(f) for f in [q1, q2, q3, q4, q5, q6, q7, q8, q9, q10, q11, q12, s13, s14, s15, s16]])

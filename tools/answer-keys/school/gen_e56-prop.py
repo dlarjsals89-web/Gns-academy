@@ -30,7 +30,7 @@ def q1(r):
     wrong = [w for w in wrong if F(*map(int, w.split(" : "))) != F(a, b)]
     ch, k = smc(r, ans, wrong)
     return dict(type="mc", prompt="비율이 %s 같은 비는?" % jo("%d : %d" % (a, b), "과", "와"), choices=ch, answer=k,
-                why="%d : %d의 전항과 후항에 %d를 곱하면 %s" % (a, b, m, ans), topic="비의 성질", level="하")
+                why="%d : %d의 전항과 후항에 %s 곱하면 %s" % (a, b, jo(str(m), "을", "를"), ans), topic="비의 성질", level="하")
 
 
 def q2(r):
@@ -103,12 +103,12 @@ def q5(r):
 
 def q6(r):
     while True:
-        L = r.randint(2, 9); km = r.randint(20, 120); D = r.randint(50, 600)
+        L = r.randint(2, 9); km = L * r.randint(8, 16); D = r.randint(50, 600)   # 1 L로 8~16 km (현실적인 연비)
         need = F(L * D, km)
         if D != km and D % 10 == 0 and is_fin(need, 1) and need > 1:
             break
     ch, k = mc(r, need, [F(km * D, L) if is_fin(F(km * D, L), 1) else need + 2, need + 1, need - 1 if need > 1 else need + 3, F(L * km, D) if is_fin(F(L * km, D), 2) else need * 2, need * 10], fmt=dec, lo=0)
-    return dict(type="mc", prompt="휘발유 %d L로 %d km를 가는 자동차가 있습니다. 이 자동차가 같은 빠르기로 %d km를 가려면 휘발유는 몇 L 필요합니까?" % (L, km, D), choices=ch, answer=k,
+    return dict(type="mc", prompt="휘발유 %d L로 %d km를 가는 자동차가 있습니다. 이 자동차가 %d km를 가려면 휘발유는 몇 L 필요합니까?" % (L, km, D), choices=ch, answer=k,
                 why="%d : %d = □ : %d → %d × □ = %d × %d, □ = %s" % (L, km, D, km, L, D, dec(need)), topic="비례식의 활용", level="중")
 
 
@@ -168,7 +168,7 @@ def q11(r):
     while True:
         a, b = r.randint(1, 7), r.randint(1, 7); c, d = r.randint(1, 7), r.randint(1, 7)
         N = r.randint(20, 200)
-        if gcd(a, b) != 1 or gcd(c, d) != 1 or F(a, b) <= F(c, d):
+        if gcd(a, b) != 1 or gcd(c, d) != 1 or F(a, b) <= F(c, d) or a == b or c == d:
             continue
         if N % (a + b) or N % (c + d):
             continue
@@ -189,7 +189,7 @@ def q12(r):
         if gcd(a, b) != 1 or gcd(c, d) != 1 or b * c - a * d <= 0:
             continue
         kk = F(m * d, b * c - a * d)
-        if kk.denominator == 1 and 1 <= kk <= 20:
+        if kk.denominator == 1 and 2 <= kk <= 20:
             break
     kk = int(kk); A, B = a * kk, b * kk
     assert F(A + m, B) == F(c, d)
@@ -204,11 +204,11 @@ def q12(r):
 def s13(r):
     while True:
         a, b = r.randint(2, 9), r.randint(1, 9); W = r.randint(100, 900)
-        if a != b and gcd(a, b) == 1 and (W * b) % a == 0 and W % 10 == 0:
+        if a > b and gcd(a, b) == 1 and (W * b) % a == 0 and W % 10 == 0:   # 밀가루가 설탕보다 많게(2 : 9 같은 반죽은 없다)
             break
     ans = W * b // a
     return dict(type="short", prompt="밀가루와 설탕을 %s 섞어 빵 반죽을 만들려고 합니다. 밀가루를 %d g 넣는다면 설탕은 몇 g 넣어야 하는지 구하시오." % (jo("%d : %d" % (a, b), "으로", "로"), W),
-                answer=str(ans), accept=["%d g" % ans], unit="g", why="%d : %d = %d : □ → %d × □ = %d × %d, □ = %d" % (a, b, W, a, b, W, ans), topic="비례식의 활용", level="중")
+                answer=str(ans), accept=["%d g" % ans, "%dg" % ans], unit="g", why="%d : %d = %d : □ → %d × □ = %d × %d, □ = %d" % (a, b, W, a, b, W, ans), topic="비례식의 활용", level="중")
 
 
 def s14(r):
@@ -259,7 +259,7 @@ def s16(r):
         fee = r.choice(range(10000, 100001, 10000)); P = r.choice(range(100000, 1000001, 10000))
         t = simp(A, B)
         rest = P - fee
-        if A != B and rest > 0 and rest % (t[0] + t[1]) == 0 and max(t) <= 12 and t[0] != t[1]:
+        if A != B and rest > 0 and rest % ((t[0] + t[1]) * 1000) == 0 and max(t) <= 12 and t[0] != t[1]:
             break
     ga = rest * t[0] // (t[0] + t[1]); na0 = rest - ga; na = na0 + fee
     head = ("가는 %d원, 나는 %d원을 내어 함께 가게를 차렸습니다. 한 달 동안 얻은 이익 %d원 중에서 가게를 운영한 나가 수고비로 %d원을 먼저 받고, 나머지는 낸 돈의 비로 나누어 가지기로 했습니다. 다음 물음에 답하시오."
@@ -273,5 +273,38 @@ def s16(r):
                 [("(1) %d : %d" % t, 3), ("(2) 나머지 이익 %d원" % rest, 3), ("(2) 가 %d원" % ga, 4), ("(2) 나 %d원 (수고비 포함)" % na, 4)], h=72, topic="비례배분의 활용(이익 나누기)", level="최상")
 
 
+# ---- 정답 번호 쏠림 막기 (2라운드 교차 검토에서 넣음; common.py 는 그대로) ----
+# ① 수 보기: 오답 후보 뒤에 '정답 ± 같은 간격' 값을 양쪽으로 보태 정답이 ①~⑤ 어디에나 놓일 수 있게 한다(앞의 실수 유형 오답이 먼저 쓰인다).
+# ② 문항을 다시 뽑아(같은 r) 단원 전체에서 ①~⑤ 가 고르게 나오게 한다.
+_mc_common = mc
+
+
+def mc(r, ans, wrong, **kw):
+    wrong = list(wrong)
+    if isinstance(ans, int) and not isinstance(ans, bool) and not kw.get("keep_order"):   # 분수·소수 답에는 보태지 않는다(47/78 같은 어색한 보기가 생김)
+        nums = [w for w in wrong if isinstance(w, (int, F)) and not isinstance(w, bool) and w != ans]
+        step = min([abs(w - ans) for w in nums] or [1])
+        wrong += [c for k in range(1, 5) for c in (ans - step * k, ans + step * k) if c > 0]
+    return _mc_common(r, ans, wrong, **kw)
+
+
+_POS = [0] * 5
+
+
+def _even(f):
+    def g(r):
+        for _try in range(200):
+            it = f(r)
+            if it.get("type") != "mc":
+                return it
+            a = int(it["answer"]) - 1
+            if _POS[a] <= min(_POS) + 1:
+                break
+        _POS[a] += 1
+        return it
+    g.__name__ = f.__name__
+    return g
+
+
 if __name__ == "__main__":
-    run(META, [q1, q2, q3, q4, q5, q6, q7, q8, q9, q10, q11, q12, s13, s14, s15, s16])
+    run(META, [_even(f) for f in [q1, q2, q3, q4, q5, q6, q7, q8, q9, q10, q11, q12, s13, s14, s15, s16]])

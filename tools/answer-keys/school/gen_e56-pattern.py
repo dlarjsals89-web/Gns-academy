@@ -15,11 +15,12 @@ def mcp(r, ans, wrong, lo=0, hi=None, fmt=None, step=1):
     pref = [k for k in ks if k <= len(below) and 4 - k <= len(above)]
     k = r.choice(pref if pref and r.random() < .5 else ks)
     pick = (below + fb)[:k] + (above + fa)[:4 - k]
-    ch, a = mc(r, ans, pick, fmt=fmt, lo=lo, hi=hi)
+    ch, a = _mc_common(r, ans, pick, fmt=fmt, lo=lo, hi=hi)   # 아래에서 mc 를 감싸므로 원래 mc 를 부른다
     assert a == str(k + 1)
     return ch, a
 import math
 
+_K4 = None
 META = dict(unit="e56-pattern", tag="초5-11", title="규칙과 대응", grade="초5")
 ESS = " (풀이 과정을 쓰시오.)"
 ORD = ["첫째", "둘째", "셋째", "넷째"]
@@ -71,7 +72,7 @@ def pattern_svg(kind, upto=3, sc=None):
         g.append('<text x="%.1f" y="%.1f" font-size="10" text-anchor="middle">%s</text>' % (x + wd / 2, 6 + (y1 - min(ys)) * sc + 14, ORD[n - 1]))
         x += wd + 18
     H = 6 + (max(p[1] for s in segs_of(kind, 1) for p in s) - min(p[1] for s in segs_of(kind, 1) for p in s)) * sc + 20
-    return '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">%s</svg>' % (x, H, x, H, "".join(g))
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" font-family="sans-serif">%s</svg>' % (x, H, x, H, "".join(g))
 
 
 def strip_svg(upto=4, sc=18):
@@ -87,7 +88,7 @@ def strip_svg(upto=4, sc=18):
         g.append('<text x="%.1f" y="%.1f" font-size="10" text-anchor="middle">%s</text>' % (x + wd / 2, 6 + h * sc + 14, ORD[n - 1]))
         x += wd + 14
     H = 6 + h * sc + 20
-    return '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">%s</svg>' % (x, H, x, H, "".join(g))
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" font-family="sans-serif">%s</svg>' % (x, H, x, H, "".join(g))
 
 
 def strip_perim(n):
@@ -149,7 +150,7 @@ def q1(r):
     opts = [ans] + bad[:4]
     r.shuffle(opts)
     return dict(type="mc", prompt="표를 보고 ○와 △ 사이의 대응 관계를 식으로 바르게 나타낸 것은?", table=tbl("○", "△", xs, ys), choices=opts, answer=str(opts.index(ans) + 1),
-                why="표의 모든 칸에서 %s가 성립한다." % ans, topic="대응 관계를 식으로 나타내기", level="하")
+                why="표의 모든 칸이 식 %s에 맞는다." % ans, topic="대응 관계를 식으로 나타내기", level="하")
 
 
 def q2(r):
@@ -180,31 +181,30 @@ def q3(r):
 
 
 def q4(r):
-    kind = r.choice(["사각형", "삼각형", "육각형"])
+    global _K4
+    kind = _K4 = r.choice(["삼각형", "육각형"])   # 사각형은 10번(정사각형 이어 붙이기)과 그림이 똑같아져서 뺐다
     a, b = RULE[kind]
     N = r.randint(8, 30)
     ans = a * N + b
     assert len(segs_of(kind, N)) == ans
     full = {"사각형": 4, "삼각형": 3, "육각형": 6}[kind]
     ch, an = mcp(r, ans, [full * N, a * N, a * N + b + a, (a + 1) * N, full * N - 1], lo=0)
-    return dict(type="mc", prompt="오른쪽과 같이 막대로 %s을 이어 만들고 있습니다. 같은 규칙으로 %s을 %d개 만들 때 필요한 막대는 몇 개입니까?" % (kind, kind, N),
+    return dict(type="mc", prompt="다음 그림과 같이 막대로 %s을 이어 만들고 있습니다. 같은 규칙으로 %s을 %d개 만들 때 필요한 막대는 몇 개입니까?" % (kind, kind, N),
                 figure=pattern_svg(kind), choices=ch, answer=an,
                 why="%s이 1개씩 늘 때 막대는 %d개씩 늘어난다: (%s의 수) × %d + %d = %d × %d + %d = %d (개)." % (kind, a, kind, a, b, N, a, b, ans), topic="도형의 배열과 대응", level="중")
 
 
 def q5(r):
-    while True:
-        per = r.choice([(2, 2), (4, 2), (2, 4), (3, 2)])           # 탁자 1개 늘 때 늘어나는 의자, 양 끝 의자
-        a, b = per
-        N = r.randint(8, 20)
-        if True:
-            break
+    # 15번(서술형)이 탁자·의자 소재라서, 5번은 같은 표가 겹치지 않게 저금 소재로 한다(2라운드 교차 검토).
+    a = r.choice([500, 1000, 1500, 2000])              # 매주 저금하는 돈
+    b = r.choice([1000, 2000, 3000, 5000])             # 처음부터 있던 돈
+    N = r.randint(8, 20)
     xs = [1, 2, 3, 4]; ys = [a * x + b for x in xs]
     ans = a * N + b
-    ch, an = mcp(r, ans, [(a + b) * N, a * N, ans + a, ans - b, ys[0] * N], lo=0)
-    return dict(type="mc", prompt="탁자를 한 줄로 이어 붙이고 둘레에 의자를 놓았습니다. 탁자의 수와 의자의 수 사이의 대응 관계가 다음 표와 같을 때, 탁자를 %d개 이어 붙이면 의자는 몇 개 놓을 수 있습니까?" % N,
-                table=tbl("탁자의 수(개)", "의자의 수(개)", xs, ys), choices=ch, answer=an,
-                why="(의자의 수) = (탁자의 수) × %d + %d. %d × %d + %d = %d (개)." % (a, b, N, a, b, ans), topic="생활 속 대응 관계", level="중")
+    ch, an = mcp(r, ans, [ys[0] * N, a * N, ans + a, ans - a, ans + b], lo=0, step=a, fmt=lambda v: "%d원" % v)
+    return dict(type="mc", prompt="돈이 조금 들어 있는 저금통에 매주 같은 금액씩 저금하고 있습니다. 저금한 주 수와 저금통에 있는 돈 사이의 대응 관계가 다음 표와 같을 때, %d주 동안 저금하면 저금통에 있는 돈은 얼마가 됩니까?" % N,
+                table=tbl("저금한 주 수(주)", "저금통의 돈(원)", xs, ys), choices=ch, answer=an,
+                why="1주마다 %d원씩 늘어나고 처음에 %d원이 있었다: (저금통의 돈) = (주 수) × %d + %d. %d × %d + %d = %d (원)." % (a, b, a, b, N, a, b, ans), topic="생활 속 대응 관계", level="중")
 
 
 def q6(r):
@@ -243,10 +243,10 @@ def q7(r):
 
 def q8(r):
     P = r.randint(5, 15); m = r.randint(3, 9)
-    obj = r.choice(["통나무", "긴 철근", "색 테이프"])
+    obj = r.choice(["통나무를", "긴 철근을", "긴 나무 막대를"])
     ans = (P - 1) * m
     ch, an = mcp(r, ans, [P * m, (P + 1) * m, ans + 1, P + m, (P - 2) * m], lo=0)
-    return dict(type="mc", prompt="%s를 한 번 자르는 데 %d분이 걸립니다. 쉬지 않고 잘라서 %d도막을 만들려면 모두 몇 분이 걸립니까?" % (obj, m, P), choices=ch, answer=an,
+    return dict(type="mc", prompt="%s 한 번 자르는 데 %d분이 걸립니다. 쉬지 않고 잘라서 %d도막을 만들려면 모두 몇 분이 걸립니까?" % (obj, m, P), choices=ch, answer=an,
                 why="도막의 수 = 자른 횟수 + 1이므로 %d번 자른다: %d × %d = %d (분)." % (P - 1, P - 1, m, ans), topic="자른 횟수와 도막의 수", level="중")
 
 
@@ -291,20 +291,20 @@ def q10(r):
     sols = [m for m in range(1, 200) if 2 * s * (m + 1) == P]
     assert sols == [n]
     ch, an = mcp(r, n, [P // (4 * s) if P % (4 * s) == 0 else n + 2, P // (2 * s), n + 1, n - 1, P // s - 2], lo=0)
-    return dict(type="mc", prompt="한 변이 %d cm인 정사각형을 오른쪽과 같이 한 줄로 겹치지 않게 이어 붙여 직사각형을 만들고 있습니다. 만든 직사각형의 둘레가 %d cm일 때, 이어 붙인 정사각형은 몇 개입니까?" % (s, P),
+    return dict(type="mc", prompt="한 변이 %d cm인 정사각형을 다음 그림과 같이 한 줄로 겹치지 않게 이어 붙여 직사각형을 만들고 있습니다. 만든 직사각형의 둘레가 %d cm일 때, 이어 붙인 정사각형은 몇 개입니까?" % (s, P),
                 figure=pattern_svg("사각형", 3, sc=17), choices=ch, answer=an,
                 why="정사각형이 ○개이면 둘레는 (○ × %d + %d) × 2 = (○ + 1) × %d. (○ + 1) × %d = %d, ○ = %d." % (s, s, 2 * s, 2 * s, P, n), topic="도형의 배열과 대응", level="상")
 
 
 def q11(r):
-    kind = r.choice(["육각형", "삼각형", "사각형"])
+    kind = r.choice([k for k in ["육각형", "삼각형"] if k != _K4])   # 4번(막대)·10번(정사각형 그림)과 다른 모양
     a, b = RULE[kind]
     n = r.randint(10, 40)
     M = a * n + b
     assert len(segs_of(kind, n)) == M
     full = {"사각형": 4, "삼각형": 3, "육각형": 6}[kind]
     ch, an = mcp(r, n, [M // full if M % full == 0 else n + 1, M // a, n + 1, n - 1, (M + b) // a if (M + b) % a == 0 else n + 2], lo=0)
-    return dict(type="mc", prompt="오른쪽과 같이 막대로 %s을 이어 만들고 있습니다. 막대 %d개를 모두 사용하여 같은 규칙으로 만들면 %s은 몇 개가 됩니까?" % (kind, M, kind),
+    return dict(type="mc", prompt="다음 그림과 같이 막대로 %s을 이어 만들고 있습니다. 막대 %d개를 모두 사용하여 같은 규칙으로 만들면 %s은 몇 개가 됩니까?" % (kind, M, kind),
                 figure=pattern_svg(kind), choices=ch, answer=an,
                 why="(막대의 수) = (%s의 수) × %d + %d. ○ × %d + %d = %d이므로 ○ = %d." % (kind, a, b, a, b, M, n), topic="도형의 배열과 대응", level="상")
 
@@ -320,7 +320,7 @@ def q12(r):
     assert a * t == b + c * t
     q = "몇 분 후에 두 물통의 물의 양이 같아집니까?" if kind == "분" else "두 물통의 물의 양이 처음으로 같아질 때 물통 하나에 든 물은 몇 L입니까?"
     wrong = [b // a if b % a == 0 else t + 1, b // c if b % c == 0 else t + 2, t + 1, t - 1, b] if kind == "분" else [b, c * t, a * (t + 1), b + a * t, ans - a]
-    ch, an = mcp(r, ans, wrong, lo=0)
+    ch, an = mcp(r, ans, wrong, lo=0, fmt=(lambda v: "%d분 후" % v) if kind == "분" else (lambda v: "%d L" % v))
     return dict(type="mc", prompt="빈 물통 ㉮에는 1분에 %d L씩, 물이 %d L 들어 있는 물통 ㉯에는 1분에 %d L씩 동시에 물을 넣기 시작했습니다. %s" % (a, b, c, q), choices=ch, answer=an,
                 why="○분 후 ㉮: ○ × %d, ㉯: %d + ○ × %d. 1분마다 차이가 %d L씩 줄어 %d ÷ %d = %d분 후 같아진다(그때 %d L)." % (a, b, c, a - c, b, a - c, t, a * t),
                 topic="두 양의 대응 관계 비교", level="상")
@@ -337,19 +337,23 @@ def s13(r):
 
 
 def s14(r):
-    kind = r.choice(["사각형", "삼각형", "육각형"])
-    a, b = RULE[kind]
-    n = r.randint(12, 45)
-    M = a * n + b
-    assert len(segs_of(kind, n)) == M
-    return dict(type="essay", prompt="오른쪽과 같이 막대로 %s을 이어 만들고 있습니다. 막대 %d개를 모두 사용하여 같은 규칙으로 만들면 %s은 몇 개가 되는지 구하시오.%s" % (kind, M, kind, ESS),
-                figure=pattern_svg(kind, 3, sc={"사각형": 16, "삼각형": 18, "육각형": 10}[kind]), answer="%d개" % n, h=38,
-                model="%s이 1개일 때 막대 %d개, %s이 1개 늘 때마다 막대는 %d개씩 늘어난다. %s의 수를 ○, 막대의 수를 △라 하면 △ = ○ × %d + %d. ○ × %d + %d = %d, ○ × %d = %d, ○ = %d (개)." % (kind, a + b, kind, a, kind, a, b, a, b, M, a, M - b, n),
-                keyPoints=["막대가 %d개씩 늘어남" % a, "△ = ○ × %d + %d" % (a, b), "%d개" % n],
-                rubric=[{"text": "%s이 1개 늘 때 막대가 %d개씩 늘어남을 찾음" % (kind, a), "points": 3},
-                        {"text": "대응 관계를 식 △ = ○ × %d + %d (또는 같은 뜻의 식)으로 나타냄" % (a, b), "points": 3},
-                        {"text": "%s %d개" % (kind, n), "points": 2}],
-                topic="도형의 배열과 대응", level="중상")
+    """색 테이프를 겹쳐 이어 붙이기 — 4·11번(막대 배열)과 겹치지 않는 유형"""
+    L = r.choice([10, 12, 15, 18, 20, 24, 25, 30]); c = r.randint(2, 5); n = r.randint(12, 40)
+    d = L - c
+    T = d * n + c
+    # 검산: 한 장씩 실제로 이어 붙여 본다
+    tot, cnt = L, 1
+    while tot < T:
+        tot += L - c; cnt += 1
+    assert tot == T and cnt == n and T == n * L - (n - 1) * c
+    return dict(type="essay", prompt="길이가 %d cm인 색 테이프를 %d cm씩 겹치게 한 줄로 이어 붙이고 있습니다. 이어 붙인 전체 길이가 %d cm가 되었다면 색 테이프를 몇 장 이어 붙인 것인지 구하시오.%s" % (L, c, T, ESS),
+                answer="%d장" % n, h=40,
+                model="색 테이프가 1장일 때 %d cm, 2장일 때 %d cm, 3장일 때 %d cm로 1장 늘 때마다 %d − %d = %d (cm)씩 늘어난다. 색 테이프의 수를 ○, 전체 길이를 △ cm라 하면 △ = ○ × %d + %d. ○ × %d + %d = %d, ○ × %d = %d, ○ = %d (장)." % (L, 2 * L - c, 3 * L - 2 * c, L, c, d, d, c, d, c, T, d, T - c, n),
+                keyPoints=["1장 늘 때 %d cm씩 늘어남" % d, "△ = ○ × %d + %d" % (d, c), "%d장" % n],
+                rubric=[{"text": "색 테이프가 1장 늘 때 전체 길이가 %d cm씩 늘어남(또는 겹친 곳이 (장수 − 1)군데임)을 찾음 — 표나 그림으로 찾아도 인정" % d, "points": 3},
+                        {"text": "대응 관계를 식 △ = ○ × %d + %d (또는 %d × ○ − %d × (○ − 1) 등 같은 뜻의 식)으로 나타내거나 %d cm가 될 때까지 바르게 계산함" % (d, c, L, c, T), "points": 3},
+                        {"text": "답 %d장" % n, "points": 2}],
+                topic="겹쳐 이어 붙이기와 대응", level="중상")
 
 
 def s15(r):
@@ -368,10 +372,10 @@ def s15(r):
 
 
 def s16(r):
-    s = r.randint(2, 9); N1 = r.choice([10, 12, 15, 20]); n2 = r.randint(14, 40)
+    s = r.randint(2, 9); N1 = r.choice([10, 12, 15, 20]); n2 = r.choice([x for x in range(14, 41) if x != N1])
     P1, P2 = (N1 + 2) * s, (n2 + 2) * s
     assert strip_perim(N1) == N1 + 2 and strip_perim(n2) == n2 + 2
-    return dict(type="essay", prompt="한 변이 %d cm인 정삼각형을 오른쪽과 같이 한 줄로 이어 붙이고 있습니다. 다음 물음에 답하시오.%s\n"
+    return dict(type="essay", prompt="한 변이 %d cm인 정삼각형을 다음 그림과 같이 한 줄로 이어 붙이고 있습니다. 다음 물음에 답하시오.%s\n"
                 "(1) 정삼각형의 수를 ○, 만든 도형의 둘레를 △ cm라 할 때, ○와 △ 사이의 대응 관계를 식으로 나타내고, 정삼각형을 %d개 이어 붙였을 때의 둘레를 구하시오.\n"
                 "(2) 만든 도형의 둘레가 %d cm일 때, 이어 붙인 정삼각형은 몇 개입니까?" % (s, ESS, N1, P2),
                 figure=strip_svg(4, 20), answer="(1) △ = (○ + 2) × %d, %d cm (2) %d개" % (s, P1, n2), h=60,
@@ -384,5 +388,39 @@ def s16(r):
                 topic="도형의 배열과 대응", level="최상")
 
 
+# ---- 정답 번호 쏠림 막기 (2라운드 교차 검토에서 넣음; common.py 는 그대로) ----
+# ① 수 보기: 오답 후보 뒤에 '정답 ± 같은 간격' 값을 양쪽으로 보태 정답이 ①~⑤ 어디에나 놓일 수 있게 한다(앞의 실수 유형 오답이 먼저 쓰인다).
+# ② 문항을 다시 뽑아(같은 r) 단원 전체에서 ①~⑤ 가 고르게 나오게 한다.
+_mc_common = mc
+
+
+def mc(r, ans, wrong, **kw):
+    wrong = list(wrong)
+    if isinstance(ans, (int, F)) and not isinstance(ans, bool) and not kw.get("keep_order"):
+        nums = [w for w in wrong if isinstance(w, (int, F)) and not isinstance(w, bool) and w != ans]
+        step = min([abs(w - ans) for w in nums] or [1])
+        wrong += [c for k in range(1, 5) for c in (ans - step * k, ans + step * k) if c > 0]
+    return _mc_common(r, ans, wrong, **kw)
+
+
+mc = _mc_common   # 이 단원은 mcp()가 이미 양쪽 오답을 채우고, 7번(시각)은 12시를 보기로 쓸 수 없어 보태지 않는다
+_POS = [0] * 5
+
+
+def _even(f):
+    def g(r):
+        for _try in range(200):
+            it = f(r)
+            if it.get("type") != "mc":
+                return it
+            a = int(it["answer"]) - 1
+            if _POS[a] <= min(_POS) + 1:
+                break
+        _POS[a] += 1
+        return it
+    g.__name__ = f.__name__
+    return g
+
+
 if __name__ == "__main__":
-    run(META, [q1, q2, q3, q4, q5, q6, q7, q8, q9, q10, q11, q12, s13, s14, s15, s16])
+    run(META, [_even(f) for f in [q1, q2, q3, q4, q5, q6, q7, q8, q9, q10, q11, q12, s13, s14, s15, s16]])

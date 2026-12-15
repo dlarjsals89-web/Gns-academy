@@ -43,6 +43,27 @@ def q2(r):
                    "곱셈·나눗셈이 섞인 식", "하")
 
 
+def order_value(vals, ops, i, order):
+    """order 순서대로 (그 기호 양옆의 덩어리를 묶어) 계산한 값 — 괄호(i번 기호)를 무시한 순서면 다른 값이 나온다"""
+    grp = [[k, k, float(vals[k])] for k in range(len(vals))]   # [왼쪽 끝, 오른쪽 끝, 값]
+    for k in order:
+        a = next(g for g in grp if g[1] == k); b = next(g for g in grp if g[0] == k + 1)
+        x, y = a[2], b[2]
+        v = x + y if ops[k] == "+" else x - y if ops[k] == "−" else x * y if ops[k] == "×" else x / y
+        grp = [g for g in grp if g is not a and g is not b] + [[a[0], b[1], v]]
+    return grp[0][2]
+
+
+def order_valid(ops, i, order, canon):
+    """order 가 수학적으로도 맞는 계산 순서인가(임의의 수로 계산해 기준 순서와 값이 같은지) — 그런 순서는 오답 보기로 쓰지 않는다"""
+    rr = random.Random(7)
+    for _ in range(4):
+        vals = [rr.uniform(1.5, 9.5) for _ in range(len(ops) + 1)]
+        if abs(order_value(vals, ops, i, order) - order_value(vals, ops, i, canon)) > 1e-7:
+            return False
+    return True
+
+
 def q3(r):
     """계산 순서 — 연산 기호에 ㉠~㉤를 붙이고 순서를 고른다"""
     M = "㉠㉡㉢㉣㉤"
@@ -76,7 +97,8 @@ def q3(r):
         cand += [list(p) for p in perms[:30]]
         fmt = lambda o: " → ".join(M[k] for k in o)
         ans = fmt(order)
-        wrong = [fmt(c) for c in cand if c != order]
+        assert abs(order_value(nums, ops, i, order) - v) < 1e-7
+        wrong = [fmt(c) for c in cand if c != order and not order_valid(ops, i, c, order)]   # 값이 같아지는 다른 순서는 보기에서 뺀다
         ch, a = shuffled(r, ans, wrong)
         return dict(type="mc", prompt="다음 식을 계산하는 순서를 바르게 나타낸 것은?\n" + build(True),
                     choices=ch, answer=a, why="괄호 안 → 곱셈·나눗셈(앞에서부터) → 덧셈·뺄셈(앞에서부터): %s. 값은 %d." % (ans, v),
@@ -269,7 +291,7 @@ def q11(r):
 def q12(r):
     """버스 대여료 나누어 내기 — (a + b × n) ÷ n"""
     while True:
-        n = r.choice([4, 5, 6, 8, 10, 12, 15, 20])
+        n = r.choice([8, 10, 12, 15, 16, 20, 24, 25, 30])
         a = r.randrange(40000, 160001, 10000)
         b = r.randrange(1000, 6001, 500)
         if a % n == 0 and (a // n) % 100 == 0:
@@ -294,23 +316,23 @@ def s13(r):
                 why="괄호 안 → 곱셈·나눗셈(앞에서부터) → 덧셈·뺄셈(앞에서부터) 순서로 계산하면 %d." % v, topic="혼합 계산", level="중")
 
 
-STORIES = [("색종이", "장", "한 묶음에 {a}장씩 {b}묶음 있습니다. 이것을 {c}명이 똑같이 나누어 가진 후 한 사람이 {d}장씩 사용했습니다", "한 사람에게 남은 색종이는 몇 장"),
-           ("구슬", "개", "한 상자에 {a}개씩 {b}상자 있습니다. 이것을 {c}명이 똑같이 나누어 가진 후 한 사람이 {d}개씩 동생에게 주었습니다", "한 사람에게 남은 구슬은 몇 개"),
-           ("사탕", "개", "한 봉지에 {a}개씩 {b}봉지 있습니다. 이것을 {c}모둠이 똑같이 나누어 가진 후 한 모둠이 {d}개씩 먹었습니다", "한 모둠에 남은 사탕은 몇 개")]
+STORIES = [("색종이", "장", "색종이가 한 묶음에 {a}장씩 {b}묶음 있습니다. 이것을 {c}명이 똑같이 나누어 가진 후 한 사람이 {d}장씩 사용했습니다", "한 사람에게 남은 색종이는 몇 장"),
+           ("구슬", "개", "구슬이 한 상자에 {a}개씩 {b}상자 있습니다. 이것을 {c}명이 똑같이 나누어 가진 후 한 사람이 {d}개씩 동생에게 주었습니다", "한 사람에게 남은 구슬은 몇 개"),
+           ("사탕", "개", "사탕이 한 봉지에 {a}개씩 {b}봉지 있습니다. 이것을 {c}모둠이 똑같이 나누어 가진 후 모둠마다 {d}개씩 먹었습니다", "한 모둠에 남은 사탕은 몇 개")]
 
 
 def s14(r):
     name, u, story, ask = r.choice(STORIES)
     while True:
         a, b, c = r.randint(12, 30), r.randint(3, 8), r.randint(3, 9)
-        if (a * b) % c == 0 and a % c != 0:
+        if (a * b) % c == 0 and a % c != 0 and b % c != 0 and a * b // c >= 8:
             d = r.randint(3, a * b // c - 3)
             break
     s = "%d × %d ÷ %d − %d" % (a, b, c, d)
     ans = ev(s)
     assert ans == a * b // c - d and ans > 0
     prompt = (story.format(a=a, b=b, c=c, d=d) + ". " + ask + "인지 하나의 식으로 나타내어 답을 구하시오. (풀이 과정을 쓰시오.)")
-    model = "전체 %s: %d × %d = %d(%s), 한 사람(모둠)의 몫: %d ÷ %d = %d(%s), 남은 %s: %d − %d = %d(%s). 하나의 식: %s = %d" % (
+    model = "전체 %s: %d × %d = %d(%s), 똑같이 나눈 몫: %d ÷ %d = %d(%s), 남은 %s: %d − %d = %d(%s). 하나의 식: %s = %d" % (
         name, a, b, a * b, u, a * b, c, a * b // c, u, name, a * b // c, d, ans, u, s, ans)
     return dict(type="essay", prompt=prompt, answer="%s = %d, %d%s" % (s, ans, ans, u), h=48, model=model,
                 keyPoints=["하나의 식 " + s, "계산 순서", "답 %d%s" % (ans, u)],
@@ -338,9 +360,9 @@ def s15(r):
     model = "(1) 어떤 수를 □라 하면 %s, □ = %d. (2) %s = %d." % (eqw.format(a=a, b=b, c=c), x, mkr(x, a, b), ans)
     return dict(type="essay", prompt=prompt, answer="(1) %d (2) %d" % (x, ans), h=56, model=model,
                 keyPoints=["잘못 계산한 식 " + eqw.format(a=a, b=b, c=c), "어떤 수 %d" % x, "바른 식 " + mkr(x, a, b), "답 %d" % ans],
-                rubric=[{"text": "잘못 계산한 식 %s 을 세움" % eqw.format(a=a, b=b, c=c), "points": 3},
+                rubric=[{"text": "잘못 계산한 식을 세움: %s" % eqw.format(a=a, b=b, c=c), "points": 3},
                         {"text": "(1) 어떤 수 %d" % x, "points": 3},
-                        {"text": "바른 식 %s 을 세움" % mkr(x, a, b), "points": 2},
+                        {"text": "바르게 계산하는 식을 세움: %s" % mkr(x, a, b), "points": 2},
                         {"text": "(2) %d" % ans, "points": 2}],
                 topic="잘못 계산한 식", level="상")
 
@@ -367,7 +389,10 @@ def s16(r):
     prompt = ("수 카드 %s □ 안에 한 번씩 모두 넣어 다음 식을 만들려고 합니다. 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n%s\n"
               "(1) 계산 결과가 가장 클 때의 식을 쓰고, 그 값을 구하시오.\n(2) 계산 결과가 가장 작을 때의 식을 쓰고, 그 값을 구하시오. (단, 계산 중에 0보다 작은 수가 나오면 안 됩니다.)") % (
         jo(", ".join(map(str, cards)), "를"), shape)
-    model = "(1) 큰 수끼리 곱하거나 더해지게, 빼는 수는 작게 놓는다. %s = %d. (2) 반대로 놓는다. %s = %d." % (em, mx, en, mn)
+    top = sorted(vals, reverse=True)[:3]; bot = sorted(vals)[:3]
+    cmp_ = lambda vs: ", ".join("%s = %d" % (vals[x][0], x) for x in vs)
+    model = ("(1) 곱해지는 수는 크게, 빼는 수는 작게 놓은 경우들을 비교한다: %s → 가장 큰 값은 %s = %d. "
+             "(2) 곱해지는 수(또는 괄호 안의 차)는 작게 놓은 경우들을 비교한다: %s → 가장 작은 값은 %s = %d." % (cmp_(top), em, mx, cmp_(bot), en, mn))
     if len(vals[mx]) > 1 or len(vals[mn]) > 1:
         model += " (값이 같은 다른 식도 정답으로 인정)"
     return dict(type="essay", prompt=prompt, answer="(1) %s = %d (2) %s = %d" % (em, mx, en, mn), h=64, model=model,
@@ -379,6 +404,40 @@ def s16(r):
                 topic="수 카드로 식 만들기", level="최상")
 
 
+# ---- 정답 번호 쏠림 막기 (2라운드 교차 검토에서 넣음; common.py 는 그대로) ----
+# ① 수 보기: 오답 후보 뒤에 '정답 ± 같은 간격' 값을 양쪽으로 보태 정답이 ①~⑤ 어디에나 놓일 수 있게 한다(앞의 실수 유형 오답이 먼저 쓰인다).
+# ② 문항을 다시 뽑아(같은 r) 단원 전체에서 ①~⑤ 가 고르게 나오게 한다.
+_mc_common = mc
+
+
+def mc(r, ans, wrong, **kw):
+    wrong = list(wrong)
+    if isinstance(ans, (int, F)) and not isinstance(ans, bool) and not kw.get("keep_order"):
+        nums = [w for w in wrong if isinstance(w, (int, F)) and not isinstance(w, bool) and w != ans]
+        step = min([abs(w - ans) for w in nums] or [1])
+        wrong += [c for k in range(1, 5) for c in (ans - step * k, ans + step * k) if c > 0]
+    return _mc_common(r, ans, wrong, **kw)
+
+
+_POS = [0] * 5
+
+
+def _even(f):
+    def g(r):
+        for _try in range(200):
+            it = f(r)
+            if it.get("type") != "mc":
+                return it
+            a = int(it["answer"]) - 1
+            if _POS[a] <= min(_POS) + 1:
+                break
+        _POS[a] += 1
+        return it
+    g.__name__ = f.__name__
+    return g
+
+
+
 GEN = [q1, q2, q3, q4, q5, q6, q7, q8, q9, q10, q11, q12, s13, s14, s15, s16]
 if __name__ == "__main__":
-    run(META, GEN)
+    run(META, [_even(f) for f in GEN])

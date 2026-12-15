@@ -15,7 +15,7 @@ def mcp(r, ans, wrong, lo=0, hi=None, fmt=None, step=1):
     pref = [k for k in ks if k <= len(below) and 4 - k <= len(above)]
     k = r.choice(pref if pref and r.random() < .5 else ks)
     pick = (below + fb)[:k] + (above + fa)[:4 - k]
-    ch, a = mc(r, ans, pick, fmt=fmt, lo=lo, hi=hi)
+    ch, a = _mc_common(r, ans, pick, fmt=fmt, lo=lo, hi=hi)   # 아래에서 mc 를 감싸므로 원래 mc 를 부른다
     assert a == str(k + 1)
     return ch, a
 import math
@@ -26,6 +26,14 @@ HANG = "ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ"
 NAME = {3: "삼각형", 4: "사각형", 5: "오각형", 6: "육각형", 7: "칠각형", 8: "팔각형", 9: "구각형", 10: "십각형", 11: "십일각형",
         12: "십이각형", 13: "십삼각형", 14: "십사각형", 15: "십오각형", 16: "십육각형", 17: "십칠각형", 18: "십팔각형", 19: "십구각형", 20: "이십각형"}
 NICE = [5, 6, 8, 9, 10, 12]                 # 한 각의 크기가 자연수(도)인 정다각형
+
+
+def jn(x, a, b):
+    """수 뒤 조사: jn(77, '을', '를') → '77을' / jn(3, '으로', '로') → '3으로'"""
+    d = str(x)[-1]
+    if a == "으로":
+        return "%s%s" % (x, "으로" if d in "036" else "로")
+    return "%s%s" % (x, a if d in "013678" else b)
 
 
 def diag(n): return n * (n - 3) // 2
@@ -46,7 +54,7 @@ def brute_diag(n):
 
 
 def svg(W, H, body):
-    return '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">%s</svg>' % (W, H, W, H, body)
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" font-family="sans-serif">%s</svg>' % (W, H, W, H, body)
 
 
 def poly(pts, extra=""):
@@ -86,15 +94,23 @@ def q1(r):
 
 
 def q2(r):
-    n = r.randint(5, 20)
-    ans = diag(n); assert ans == brute_diag(n)
-    ch, a = mcp(r, ans, [n * (n - 3), n * (n - 2) // 2, n - 3, n * (n - 1) // 2, ans - n], lo=0)
-    return dict(type="mc", prompt="%s의 대각선은 모두 몇 개입니까?" % NAME[n], choices=ch, answer=a,
-                why="한 꼭짓점에서 %d − 3 = %d개씩, 꼭짓점 %d개에서 세면 같은 대각선을 두 번 세므로 %d × %d ÷ 2 = %d (개)." % (n, n - 3, n, n, n - 3, ans), topic="대각선의 수", level="하")
+    if r.random() < .5:
+        n = r.randint(5, 12)
+        ans = diag(n); assert ans == brute_diag(n)
+        ch, a = mcp(r, ans, [n * (n - 3), n * (n - 2) // 2, n - 3, n * (n - 1) // 2, ans - n], lo=0)
+        return dict(type="mc", prompt="%s의 대각선은 모두 몇 개입니까?" % NAME[n], choices=ch, answer=a,
+                    why="한 꼭짓점에서 %d − 3 = %d개씩, 꼭짓점 %d개에서 세면 같은 대각선을 두 번 세므로 %d × %d ÷ 2 = %d (개)." % (n, n - 3, n, n, n - 3, ans), topic="대각선의 수", level="하")
+    n, m = sorted(r.sample(range(4, 11), 2))
+    kind = r.choice(["합", "차"])
+    ans = diag(n) + diag(m) if kind == "합" else diag(m) - diag(n)
+    assert diag(n) == brute_diag(n) and diag(m) == brute_diag(m) and ans > 0
+    ch, a = mcp(r, ans, [(n - 3) + (m - 3) if kind == "합" else m - n, diag(m), diag(n), ans + 2, ans - 2, 2 * ans], lo=0, fmt=lambda x: "%d개" % x)
+    return dict(type="mc", prompt="%s의 대각선의 수와 %s의 대각선의 수의 %s 몇 개입니까?" % (NAME[n], NAME[m], "합은" if kind == "합" else "차는"), choices=ch, answer=a,
+                why="%s: %d × %d ÷ 2 = %d (개), %s: %d × %d ÷ 2 = %d (개). %s %d개." % (NAME[n], n, n - 3, diag(n), NAME[m], m, m - 3, diag(m), "합은" if kind == "합" else "차는", ans), topic="대각선의 수", level="하")
 
 
 def q3(r):
-    k = r.randint(2, 12); n = k + 3
+    k = r.randint(2, 9); n = k + 3
     ans = diag(n)
     ch, a = mcp(r, ans, [k * (k + 3), diag(k + 2), diag(k + 4), k * (k + 2) // 2 if k % 2 == 0 else k * (k + 1) // 2, n * k], lo=0)
     return dict(type="mc", prompt="한 꼭짓점에서 그을 수 있는 대각선이 %d개인 다각형이 있습니다. 이 다각형의 대각선은 모두 몇 개입니까?" % k, choices=ch, answer=a,
@@ -119,7 +135,7 @@ def q4(r):
     opts = sorted([key] + others[:4], key=SETS.index)
     return dict(type="mc", prompt="옳은 것을 <보기>에서 모두 고른 것은?", box={"title": "보기", "lines": ["ㄱ. " + lines[0], "ㄴ. " + lines[1], "ㄷ. " + lines[2]]},
                 choices=opts, answer=str(opts.index(key) + 1),
-                why="마름모: 대각선 수직, 직사각형: 대각선 길이 같음, 평행사변형: 서로 반으로 나눔. 오각형 대각선 5개, 육각형 9개, 사각형 2개, 칠각형 한 꼭짓점에서 4개.",
+                why="옳은 것: %s. (마름모: 대각선이 수직, 길이는 다를 수 있음 / 직사각형: 대각선 길이 같음, 수직은 아닐 수 있음 / 평행사변형: 서로 반으로 나눔 / 대각선 수 — 사각형 2개, 오각형 5개, 육각형 9개, 칠각형 한 꼭짓점에서 4개 / 정다각형은 변의 길이와 각의 크기가 모두 같아야 함)" % key,
                 topic="다각형과 대각선의 성질", level="중")
 
 
@@ -144,14 +160,14 @@ def q6(r):
     wrong = [f(360 // n, 360 // m) if kind == "합" else 360 // n - 360 // m, f(tot(n), tot(m)), f(180 * (n - 3) // n if 180 * (n - 3) % n == 0 else 1, inner(m)),
              ans + 10, ans - 10, ans + 20]
     ch, a = mcp(r, ans, [w for w in wrong if w > 0], lo=0, fmt=lambda x: "%d°" % x)
-    return dict(type="mc", prompt="정%s의 한 각의 크기와 정%s의 한 각의 크기의 %s는 몇 도입니까? (단, 다각형은 한 꼭짓점에서 대각선을 그어 삼각형으로 나눌 수 있습니다.)" % (NAME[n], NAME[m], "합" if kind == "합" else "차"),
+    return dict(type="mc", prompt="정%s의 한 각의 크기와 정%s의 한 각의 크기의 %s 몇 도입니까? (단, 다각형은 한 꼭짓점에서 대각선을 그어 삼각형으로 나눌 수 있습니다.)" % (NAME[n], NAME[m], "합은" if kind == "합" else "차는"),
                 choices=ch, answer=a,
                 why="정%s: 삼각형 %d개 → %d°, 한 각 %d°. 정%s: 삼각형 %d개 → %d°, 한 각 %d°. 답 %d°." % (NAME[n], n - 2, tot(n), inner(n), NAME[m], m - 2, tot(m), inner(m), ans),
                 topic="정다각형의 한 각", level="중")
 
 
 def q7(r):
-    n = r.randint(5, 14)
+    n = r.randint(5, 12)        # 대각선 수를 차례로 세어(2, 5, 9, 14, …) 찾을 수 있는 범위까지만
     D = diag(n)
     kind = r.choice(["한 꼭짓점", "변"])
     ans = n - 3 if kind == "한 꼭짓점" else n
@@ -159,7 +175,7 @@ def q7(r):
     ch, a = mcp(r, ans, wrong, lo=0)
     q = "한 꼭짓점에서 그을 수 있는 대각선은 몇 개입니까?" if kind == "한 꼭짓점" else "변은 몇 개입니까?"
     return dict(type="mc", prompt="대각선이 모두 %d개인 다각형이 있습니다. 이 다각형의 %s" % (D, q), choices=ch, answer=a,
-                why="변의 수 × (변의 수 − 3) ÷ 2 = %d를 만족하는 수를 찾으면 %d이므로 %s. 답 %d." % (D, n, NAME[n], ans), topic="대각선의 수", level="중")
+                why="대각선의 수를 차례로 구하면 %s → 대각선이 %d개인 다각형은 %s(변 %d개, 한 꼭짓점에서 %d개). 답 %d." % (", ".join("%s %d개" % (NAME[x], diag(x)) for x in range(4, n + 1)), D, NAME[n], n, n - 3, ans), topic="대각선의 수", level="중")
 
 
 def q8(r):
@@ -182,7 +198,7 @@ def q8(r):
 def q9(r):
     while True:
         a = r.randint(4, 16); d = 2 * r.randint(4, 12)
-        if a < d - 1 and math.sqrt(d * d - a * a) >= 3:
+        if a < d - 1 and 0.6 <= a / math.sqrt(d * d - a * a) <= 2.5:   # 너무 길쭉한 직사각형(4 × 21.6 등)은 그림에서 ㅇ이 대각선과 겹친다
             break
     h = math.sqrt(d * d - a * a)
     k = min(150.0 / a, 80.0 / h)
@@ -195,7 +211,7 @@ def q9(r):
     ans = a + d
     assert abs(math.dist(O, B) / k - d / 2) < 1e-6 and abs(math.dist(B, C) / k - a) < 1e-6
     ch, an = mcp(r, ans, [a + d // 2, 2 * a + d, a + 2 * d, d, 2 * (a + d)], lo=0)
-    return dict(type="mc", prompt="오른쪽 직사각형 ㄱㄴㄷㄹ에서 변 ㄴㄷ의 길이는 %d cm, 대각선 ㄱㄷ의 길이는 %d cm입니다. 두 대각선이 만나는 점을 ㅇ이라 할 때, 삼각형 ㅇㄴㄷ의 세 변의 길이의 합은 몇 cm입니까?" % (a, d),
+    return dict(type="mc", prompt="다음 직사각형 ㄱㄴㄷㄹ에서 변 ㄴㄷ의 길이는 %d cm, 대각선 ㄱㄷ의 길이는 %d cm입니다. 두 대각선이 만나는 점을 ㅇ이라 할 때, 삼각형 ㅇㄴㄷ의 세 변의 길이의 합은 몇 cm입니까?" % (a, d),
                 figure=fig, choices=ch, answer=an,
                 why="직사각형의 두 대각선은 길이가 같고 서로를 반으로 나누므로 선분 ㅇㄴ = 선분 ㅇㄷ = %d ÷ 2 = %d (cm). %d + %d + %d = %d (cm)." % (d, d // 2, d // 2, d // 2, a, ans),
                 topic="사각형의 대각선의 성질", level="중상")
@@ -241,25 +257,25 @@ def q10(r):
     fig, P, A, B = two_poly_svg(n, m)
     assert abs(ang(A, P, B) - g) < 1e-6, (n, m, ang(A, P, B), g)
     ch, a = mcp(r, g, [inner(n) + inner(m) - 180, 180 - g, 360 // n + 360 // m, g + 10, g - 18, abs(inner(n) - inner(m))], lo=0, fmt=lambda x: "%d°" % x)
-    return dict(type="mc", prompt="오른쪽 그림은 정%s과 정%s의 한 변을 맞닿게 붙여 놓은 것입니다. 각 ㄱㄴㄷ의 크기는 몇 도입니까?" % (NAME[n], NAME[m]),
+    return dict(type="mc", prompt="다음 그림은 정%s과 정%s의 한 변을 맞닿게 붙여 놓은 것입니다. 각 ㄱㄴㄷ의 크기는 몇 도입니까?" % (NAME[n], NAME[m]),
                 figure=fig, choices=ch, answer=a,
                 why="정%s의 한 각 %d°, 정%s의 한 각 %d°. 한 점을 둘러싼 각은 360°이므로 360° − %d° − %d° = %d°." % (NAME[n], inner(n), NAME[m], inner(m), inner(n), inner(m), g),
                 topic="정다각형의 각", level="상")
 
 
 def q11(r):
-    k = r.randint(1, 6); n = 2 * k + 3
+    k = r.randint(2, 4); n = 2 * k + 3        # 칠·구·십일각형(표를 만들어 찾을 수 있는 범위). k = 1(오각형)은 보기가 1·2개처럼 어색해져 뺐다
     assert diag(n) == k * n
     kind = r.choice(["변", "한 꼭짓점"])
     ans = n if kind == "변" else n - 3
     ch, a = mcp(r, ans, [k + 3, 2 * k, 2 * k + 3, k * n, 2 * k + 1, k], lo=0)
     q = "변은 몇 개입니까?" if kind == "변" else "한 꼭짓점에서 그을 수 있는 대각선은 몇 개입니까?"
-    return dict(type="mc", prompt="대각선의 수가 변의 수의 %d배인 다각형이 있습니다. 이 다각형의 %s" % (k, q), choices=ch, answer=a,
-                why="대각선의 수 = 변의 수 × (변의 수 − 3) ÷ 2 이므로 (변의 수 − 3) ÷ 2 = %d, 변의 수 = %d. 답 %d." % (k, n, ans), topic="대각선의 수", level="상")
+    return dict(type="mc", prompt=("대각선의 수가 변의 수의 %d배인 다각형이 있습니다. 이 다각형의 %s" % (k, q)) if k > 1 else ("대각선의 수와 변의 수가 같은 다각형이 있습니다. 이 다각형의 %s" % q), choices=ch, answer=a,
+                why="변의 수와 대각선의 수를 표로 정리하면 %s → %s의 대각선이 %d개로 변의 수(%d)의 %d배. (대각선의 수 = 변의 수 × (변의 수 − 3) ÷ 2 이므로 (변의 수 − 3) ÷ 2 = %d) 답 %d." % (", ".join("%s %d개" % (NAME[x], diag(x)) for x in range(4, n + 1)), NAME[n], diag(n), n, k, k, ans), topic="대각선의 수", level="상")
 
 
 def q12(r):
-    n = r.randint(5, 18)
+    n = r.randint(5, 12)
     T = n + diag(n)
     assert T == n * (n - 1) // 2
     sols = [x for x in range(3, 40) if x + diag(x) == T]
@@ -275,7 +291,7 @@ def s13(r):
     n = r.randint(5, 12); s = r.randint(3, 14)
     D = diag(n)
     return dict(type="short", prompt="대각선이 모두 %d개인 정다각형이 있습니다. 이 정다각형의 한 변의 길이가 %d cm일 때, 모든 변의 길이의 합은 몇 cm인지 구하시오." % (D, s),
-                answer=str(n * s), accept=[str(n * s), "%dcm" % (n * s)], unit="cm",
+                answer=str(n * s), accept=[str(n * s), "%dcm" % (n * s), "%d cm" % (n * s)], unit="cm",
                 why="대각선이 %d개인 다각형은 %s이므로 %d × %d = %d (cm)." % (D, NAME[n], s, n, n * s), topic="대각선과 둘레", level="중")
 
 
@@ -286,20 +302,22 @@ def s14(r):
                 answer="%d cm" % s, h=40,
                 model="다각형은 한 꼭짓점에서 대각선을 그어 (변의 수 − 2)개의 삼각형으로 나눌 수 있다. %d ÷ 180 = %d이므로 삼각형이 %d개, 변의 수는 %d개(정%s)이다. 한 변은 %d ÷ %d = %d (cm)." % (S, n - 2, n - 2, n, NAME[n], P, n, s),
                 keyPoints=["삼각형 %d개" % (n - 2), "정%s" % NAME[n], "%d cm" % s],
-                rubric=[{"text": "%d ÷ 180 = %d로 삼각형의 수를 구함" % (S, n - 2), "points": 3}, {"text": "변의 수가 %d개(정%s)임을 구함" % (n, NAME[n]), "points": 3},
+                rubric=[{"text": "%d ÷ 180 = %s 삼각형의 수를 구함" % (S, jn(n - 2, "으로", "로")), "points": 3}, {"text": "변의 수가 %d개(정%s)임을 구함" % (n, NAME[n]), "points": 3},
                         {"text": "한 변의 길이 %d cm" % s, "points": 2}],
                 topic="다각형의 각의 합", level="중상")
 
 
 def s15(r):
-    n = r.choice(NICE)
+    n = r.choice(NICE + [15, 18])
     cond = r.choice(["한", "전체"])
+    if n > 12:
+        cond = "한"             # 십오·십팔각형은 대각선 수(90·135개)에서 거꾸로 찾기 어려우므로 '한 꼭짓점에서 긋는 수'로만 준다
     if cond == "한":
         c, q1t, a1, w1 = "한 꼭짓점에서 그을 수 있는 대각선이 %d개인 정다각형" % (n - 3), "대각선은 모두 몇 개입니까?", diag(n), "대각선 %d개" % diag(n)
         m1 = "한 꼭짓점에서 대각선이 %d개이므로 변의 수는 %d + 3 = %d, 정%s. 대각선은 %d × %d ÷ 2 = %d (개)." % (n - 3, n - 3, n, NAME[n], n, n - 3, diag(n))
     else:
         c, q1t, a1, w1 = "대각선이 모두 %d개인 정다각형" % diag(n), "한 꼭짓점에서 그을 수 있는 대각선은 몇 개입니까?", n - 3, "%d개" % (n - 3)
-        m1 = "변의 수 × (변의 수 − 3) ÷ 2 = %d인 수는 %d이므로 정%s. 한 꼭짓점에서 %d − 3 = %d (개)." % (diag(n), n, NAME[n], n, n - 3)
+        m1 = "대각선의 수를 차례로 구하면 %s이므로 정%s(변의 수 × (변의 수 − 3) ÷ 2 = %d). 한 꼭짓점에서 %d − 3 = %d (개)." % (", ".join("%s %d개" % (NAME[x], diag(x)) for x in range(4, n + 1)), NAME[n], diag(n), n, n - 3)
     return dict(type="essay", prompt="%s이 있습니다. 다음 물음에 답하시오.%s\n(1) 이 정다각형의 %s\n(2) 이 정다각형의 한 각의 크기는 몇 도입니까?" % (c, ESS, q1t),
                 answer="(1) %d개 (2) %d°" % (a1, inner(n)), h=50,
                 model="(1) %s (2) 삼각형 %d개로 나뉘므로 모든 각의 합은 180° × %d = %d°, 한 각은 %d° ÷ %d = %d°." % (m1, n - 2, n - 2, tot(n), tot(n), n, inner(n)),
@@ -311,7 +329,7 @@ def s15(r):
 
 def s16(r):
     n = r.choice([5, 6, 9, 10, 12])
-    kind = r.randrange(2)
+    kind = r.randrange(3) if n in (5, 6) else r.randrange(2)
     I = inner(n); base = (180 - I) // 2
     assert (180 - I) % 2 == 0
     ans = I - base
@@ -319,6 +337,7 @@ def s16(r):
     pts = regular(n, 75, 70, 54)
     L = HANG[:n]
     body = poly(pts) + "".join(outlab(pts, 75, 70, i, L[i]) for i in range(n))
+    tri = "삼각형 %s%s%s" % (L[0], L[1], L[2])
     if kind == 0:
         body += line(pts[0], pts[2])
         # 그림에서 재어 확인
@@ -327,11 +346,37 @@ def s16(r):
         tri = "삼각형 %s%s%s" % (L[0], L[1], L[2]); ang1 = "각 %s%s%s" % (L[1], L[0], L[2])
     else:
         body += line(pts[0], pts[2])
-        assert abs(ang(pts[0], pts[2], pts[3]) - ans) < 1e-6 and abs(ang(pts[1], pts[2], pts[0]) - base) < 1e-6
+        assert kind == 2 or abs(ang(pts[0], pts[2], pts[3]) - ans) < 1e-6 and abs(ang(pts[1], pts[2], pts[0]) - base) < 1e-6
         target = "각 %s%s%s" % (L[0], L[2], L[3]); seg = "선분 %s%s" % (L[0], L[2])
         tri = "삼각형 %s%s%s" % (L[0], L[1], L[2]); ang1 = "각 %s%s%s" % (L[1], L[2], L[0])
     fig = svg(150, 140, body)
-    return dict(type="essay", prompt=("오른쪽 그림과 같이 정%s에 %s을 그었습니다. 다음 물음에 답하시오.%s\n(1) 정%s의 한 각의 크기는 몇 도입니까?\n(2) %s의 크기는 몇 도입니까?")
+    if kind == 2:
+        # 두 대각선 ㄱㄷ, ㄴㄹ이 만나는 점 X — 각 ㄱXㄴ = 2 × (밑각)
+        body += line(pts[1], pts[3])
+        (x1, y1), (x2, y2), (x3, y3), (x4, y4) = pts[0], pts[2], pts[1], pts[3]
+        den = (x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4)
+        tt = ((x1 - x3) * (y3 - y4) - (y1 - y3) * (x3 - x4)) / den
+        X = (x1 + tt * (x2 - x1), y1 + tt * (y2 - y1))
+        Lx = HANG[n]
+        ans = 2 * base
+        assert abs(ang(pts[0], X, pts[1]) - ans) < 1e-6 and abs(ang(pts[1], X, pts[2]) - (180 - 2 * base)) < 1e-6 and abs(ang(pts[2], pts[1], pts[3]) - base) < 1e-6
+        body += text((X[0] - 12, X[1] - 1), Lx)
+        fig = svg(150, 140, body)
+        target = "각 %s%s%s" % (L[0], Lx, L[1]); tri2 = "삼각형 %s%s%s" % (L[1], L[2], L[3]); small = "삼각형 %s%s%s" % (Lx, L[1], L[2])
+        a2 = "각 %s%s%s" % (L[1], L[2], L[0]); a3 = "각 %s%s%s" % (L[2], L[1], L[3]); a4 = "각 %s%s%s" % (L[1], Lx, L[2])
+        return dict(type="essay", prompt=("다음 그림과 같이 정%s에 선분 %s%s과 선분 %s%s을 그어 두 선분이 만나는 점을 %s이라 하였습니다. 다음 물음에 답하시오.%s\n(1) 정%s의 한 각의 크기는 몇 도입니까?\n(2) %s의 크기는 몇 도입니까?")
+                    % (NAME[n], L[0], L[2], L[1], L[3], Lx, ESS, NAME[n], target),
+                    figure=fig, answer="(1) %d° (2) %d°" % (I, ans), h=56,
+                    model=("(1) 정%s은 삼각형 %d개로 나뉘므로 모든 각의 합은 180° × %d = %d°, 한 각은 %d° ÷ %d = %d°.\n"
+                           "(2) %s과 %s은 모두 두 변의 길이가 같은 이등변삼각형이므로 %s = %s = (180° − %d°) ÷ 2 = %d°. %s에서 %s = 180° − %d° − %d° = %d°. 따라서 %s = 180° − %d° = %d°.")
+                    % (NAME[n], n - 2, n - 2, tot(n), tot(n), n, I, tri, tri2, a2, a3, I, base, small, a4, base, base, 180 - 2 * base, target, 180 - 2 * base, ans),
+                    keyPoints=["모든 각의 합 %d°" % tot(n), "(1) %d°" % I, "%s = %s = %d°" % (a2, a3, base), "(2) %d°" % ans],
+                    rubric=[{"text": "모든 각의 크기의 합 %d°를 구함" % tot(n), "points": 3}, {"text": "(1) 한 각 %d°" % I, "points": 3},
+                            {"text": "이등변삼각형임을 이용하여 %s = %s = %d°를 구함" % (a2, a3, base), "points": 3},
+                            {"text": "%s = %d° (또는 삼각형의 바깥쪽 각으로 %d° + %d°)를 구함" % (a4, 180 - 2 * base, base, base), "points": 2},
+                            {"text": "(2) %d°" % ans, "points": 3}],
+                    topic="정다각형과 이등변삼각형", level="최상")
+    return dict(type="essay", prompt=("다음 그림과 같이 정%s에 %s을 그었습니다. 다음 물음에 답하시오.%s\n(1) 정%s의 한 각의 크기는 몇 도입니까?\n(2) %s의 크기는 몇 도입니까?")
                 % (NAME[n], seg, ESS, NAME[n], target),
                 figure=fig, answer="(1) %d° (2) %d°" % (I, ans), h=56,
                 model=("(1) 정%s은 삼각형 %d개로 나뉘므로 모든 각의 합은 180° × %d = %d°, 한 각은 %d° ÷ %d = %d°.\n"
@@ -344,5 +389,38 @@ def s16(r):
                 topic="정다각형과 이등변삼각형", level="최상")
 
 
+# ---- 정답 번호 쏠림 막기 (2라운드 교차 검토에서 넣음; common.py 는 그대로) ----
+# ① 수 보기: 오답 후보 뒤에 '정답 ± 같은 간격' 값을 양쪽으로 보태 정답이 ①~⑤ 어디에나 놓일 수 있게 한다(앞의 실수 유형 오답이 먼저 쓰인다).
+# ② 문항을 다시 뽑아(같은 r) 단원 전체에서 ①~⑤ 가 고르게 나오게 한다.
+_mc_common = mc
+
+
+def mc(r, ans, wrong, **kw):
+    wrong = list(wrong)
+    if isinstance(ans, (int, F)) and not isinstance(ans, bool) and not kw.get("keep_order"):
+        nums = [w for w in wrong if isinstance(w, (int, F)) and not isinstance(w, bool) and w != ans]
+        step = min([abs(w - ans) for w in nums] or [1])
+        wrong += [c for k in range(1, 5) for c in (ans - step * k, ans + step * k) if c > 0]
+    return _mc_common(r, ans, wrong, **kw)
+
+
+_POS = [0] * 5
+
+
+def _even(f):
+    def g(r):
+        for _try in range(200):
+            it = f(r)
+            if it.get("type") != "mc":
+                return it
+            a = int(it["answer"]) - 1
+            if _POS[a] <= min(_POS) + 1:
+                break
+        _POS[a] += 1
+        return it
+    g.__name__ = f.__name__
+    return g
+
+
 if __name__ == "__main__":
-    run(META, [q1, q2, q3, q4, q5, q6, q7, q8, q9, q10, q11, q12, s13, s14, s15, s16])
+    run(META, [_even(f) for f in [q1, q2, q3, q4, q5, q6, q7, q8, q9, q10, q11, q12, s13, s14, s15, s16]])

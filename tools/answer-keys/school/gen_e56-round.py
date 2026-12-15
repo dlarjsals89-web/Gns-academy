@@ -10,21 +10,33 @@ TRIP = [(3, 4, 5), (6, 8, 10), (5, 12, 13), (9, 12, 15), (8, 15, 17), (12, 16, 2
 
 
 def cone_svg(rr, h, l, show):
-    """밑면 반지름 rr, 높이 h, 모선 l 원뿔 — show: 보이는 길이 라벨 목록"""
-    s = 100.0 / max(2 * rr, h)
+    """밑면 반지름 rr, 높이 h, 모선 l 원뿔(길이 비율 그대로) — show: 보이는 길이 라벨 목록.
+    글자가 선과 겹치지 않게 높이는 오른쪽 바깥 치수선, 반지름은 밑면 아래 치수선에 적는다."""
+    s = min(130.0 / (2 * rr), 96.0 / h)
     R, H = rr * s, h * s
-    cx, base = 50 + R, 12 + H
-    ry = max(6, R * 0.28)
-    body = '<ellipse cx="%.1f" cy="%.1f" rx="%.1f" ry="%.1f" fill="none" stroke="#000"/>' % (cx, base, R, ry)
+    cx, base = 46 + R, 10 + H
+    ry = max(5, min(R * 0.26, 14))
+    thin = lambda x1, y1, x2, y2: '<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#000" stroke-width="0.6"/>' % (x1, y1, x2, y2)
+    # 밑면: 뒤쪽 반은 점선, 앞쪽 반은 실선
+    body = '<path d="M%.1f %.1f A%.1f %.1f 0 0 1 %.1f %.1f" fill="none" stroke="#000" stroke-dasharray="3,2"/>' % (cx - R, base, R, ry, cx + R, base)
+    body += '<path d="M%.1f %.1f A%.1f %.1f 0 0 0 %.1f %.1f" fill="none" stroke="#000"/>' % (cx - R, base, R, ry, cx + R, base)
     body += ln(cx - R, base, cx, base - H) + ln(cx + R, base, cx, base - H)
     body += ln(cx, base - H, cx, base, dash=True) + ln(cx, base, cx + R, base, dash=True)
+    wid = cx + R + 10
     if "h" in show:
-        body += txt(cx + 3, base - H * 0.35, "%d cm" % h, "start")
+        x = cx + R + 12
+        body += thin(x, base - H, x, base) + thin(x - 3, base - H, x + 3, base - H) + thin(x - 3, base, x + 3, base)
+        body += txt(x + 5, base - H / 2 + 4, "%d cm" % h, "start")
+        wid = x + 44
+    hgt = base + ry + 6
     if "r" in show:
-        body += txt(cx + R / 2, base - 3, "%d cm" % rr)
+        y = base + ry + 7
+        body += thin(cx, y, cx + R, y) + thin(cx, y - 3, cx, y + 3) + thin(cx + R, y - 3, cx + R, y + 3)
+        body += txt(cx + R / 2, y + 13, "%d cm" % rr)
+        hgt = y + 18
     if "l" in show:
         body += txt(cx - R / 2 - 6, base - H / 2, "%d cm" % l, "end")
-    return svg(int(cx + R + 10), int(base + ry + 6), body)
+    return svg(int(wid), int(hgt), body)
 
 
 def q1(r):
@@ -45,7 +57,7 @@ def q2(r):
     ask = r.choice(["모선의 길이", "높이", "밑면의 지름"])
     ans = {"모선의 길이": c, "높이": h, "밑면의 지름": 2 * rr}[ask]
     ch, k = mc(r, ans, [c, h, rr, 2 * rr, 2 * c, c + rr], lo=0)
-    return dict(type="mc", prompt="오른쪽 원뿔에서 %s 몇 cm입니까?" % jo(ask, "은", "는"), figure=cone_svg(rr, h, c, "hrl"), choices=ch, answer=k,
+    return dict(type="mc", prompt="다음 원뿔에서 %s 몇 cm입니까?" % jo(ask, "은", "는"), figure=cone_svg(rr, h, c, "hrl"), choices=ch, answer=k,
                 why="원뿔의 꼭짓점과 밑면의 원 위의 한 점을 이은 선분이 모선(%d cm), 꼭짓점에서 밑면에 수직인 선분이 높이(%d cm), 밑면의 반지름 %d cm" % (c, h, rr),
                 topic="원뿔의 모선·높이·반지름", level="하")
 
@@ -191,7 +203,7 @@ def s13(r):
     rr = r.randint(2, 15); h = r.randint(3, 25)
     ans = 2 * (2 * rr * PI + h)
     return dict(type="short", prompt="밑면의 반지름이 %d cm, 높이가 %d cm인 원기둥의 전개도에서 옆면의 둘레는 몇 cm인지 구하시오. %s" % (rr, h, PIT),
-                answer=dec(ans), accept=[dec(ans) + " cm"], unit="cm", why="옆면의 가로 %s cm, 세로 %d cm: (%s + %d) × 2 = %s (cm)" % (dec(2 * rr * PI), h, dec(2 * rr * PI), h, dec(ans)),
+                answer=dec(ans), accept=[dec(ans) + " cm", dec(ans) + "cm"], unit="cm", why="옆면의 가로 %s cm, 세로 %d cm: (%s + %d) × 2 = %s (cm)" % (dec(2 * rr * PI), h, dec(2 * rr * PI), h, dec(ans)),
                 topic="원기둥 전개도의 옆면", level="중")
 
 
@@ -238,5 +250,38 @@ def s16(r):
                  ("(2) 나눗셈 %d ÷ %s 하고 몫을 올려야 함을 앎" % (A, jo(dec(per), "을", "를")), 4), ("(2) %d바퀴" % need, 4)], h=72, topic="원기둥 롤러의 활용", level="최상")
 
 
+# ---- 정답 번호 쏠림 막기 (2라운드 교차 검토에서 넣음; common.py 는 그대로) ----
+# ① 수 보기: 오답 후보 뒤에 '정답 ± 같은 간격' 값을 양쪽으로 보태 정답이 ①~⑤ 어디에나 놓일 수 있게 한다(앞의 실수 유형 오답이 먼저 쓰인다).
+# ② 문항을 다시 뽑아(같은 r) 단원 전체에서 ①~⑤ 가 고르게 나오게 한다.
+_mc_common = mc
+
+
+def mc(r, ans, wrong, **kw):
+    wrong = list(wrong)
+    if isinstance(ans, (int, F)) and not isinstance(ans, bool) and not kw.get("keep_order"):
+        nums = [w for w in wrong if isinstance(w, (int, F)) and not isinstance(w, bool) and w != ans]
+        step = min([abs(w - ans) for w in nums] or [1])
+        wrong += [c for k in range(1, 5) for c in (ans - step * k, ans + step * k) if c > 0]
+    return _mc_common(r, ans, wrong, **kw)
+
+
+_POS = [0] * 5
+
+
+def _even(f):
+    def g(r):
+        for _try in range(200):
+            it = f(r)
+            if it.get("type") != "mc":
+                return it
+            a = int(it["answer"]) - 1
+            if _POS[a] <= min(_POS) + 1:
+                break
+        _POS[a] += 1
+        return it
+    g.__name__ = f.__name__
+    return g
+
+
 if __name__ == "__main__":
-    run(META, [q1, q2, q3, q4, q5, q6, q7, q8, q9, q10, q11, q12, s13, s14, s15, s16])
+    run(META, [_even(f) for f in [q1, q2, q3, q4, q5, q6, q7, q8, q9, q10, q11, q12, s13, s14, s15, s16]])
