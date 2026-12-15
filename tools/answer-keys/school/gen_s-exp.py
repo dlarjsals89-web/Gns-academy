@@ -3,6 +3,77 @@
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 import math
 
+# ---- 정답 번호 고르게 (2층 검수팀 H, 12/15) ------------------------------------------------------------------
+# common.mc 는 정답보다 작은/큰 오답 후보가 모자라면 정답 자리를 가운데로 당겨 ②·③에 몰린다.
+# 여기서는 정답 자리(①~⑤)를 먼저 정하고 — 지금까지 가장 덜 쓰인 자리부터 — 그 자리에 맞게
+# 정답보다 작은 오답·큰 오답을 고른다. 출제자가 준 실수 유형 오답을 먼저 쓰고, 모자란 쪽만 정답 근처 값(같은 간격)으로 채운다.
+# 양수 정답에 0·음수 채움값은 넣지 않고, lo/hi 범위도 지킨다. 최종 검사(서로 다른 5개·정답 하나)는 common.mc 가 한다.
+_mc_common = mc
+_SLOT_USE = [0, 0, 0, 0, 0]
+
+
+def _pick_slot(r, feasible):
+    m = min(_SLOT_USE[t] for t in feasible)
+    t = r.choice([t for t in feasible if _SLOT_USE[t] == m])
+    _SLOT_USE[t] += 1
+    return t
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None):
+    isnum = lambda v: isinstance(v, (int, F)) and not isinstance(v, bool)
+    if not isnum(ans) or keep_order:
+        if keep_order:
+            return _mc_common(r, ans, wrong, fmt=fmt, keep_order=True, lo=lo, hi=hi)
+        # 문자열 보기: 순서에 뜻이 없으므로 정답 자리를 고르게 정하고 오답은 준 순서대로 둔다
+        f = fmt or str
+        others = []
+        for w in wrong:
+            if w != ans and w not in others and len(others) < 4:
+                others.append(w)
+        assert len(others) == 4, ("보기가 5개가 안 됨", ans, wrong)
+        t = _pick_slot(r, range(5))
+        opts = others[:t] + [ans] + others[t:]
+        shown = [f(o) for o in opts]
+        assert len(set(shown)) == 5
+        return shown, str(t + 1)
+    ok = lambda v: v != ans and (lo is None or v > lo) and (hi is None or v <= hi)
+    norm = lambda v: int(v) if isinstance(v, F) and v.denominator == 1 and isinstance(ans, int) else v
+    f = fmt or fs
+    given = []
+    for w in wrong:
+        if isnum(w) and ok(w) and norm(w) not in given:
+            given.append(norm(w))
+    intonly = isinstance(ans, int) or F(ans).denominator == 1
+    if intonly:
+        diffs = [abs(w - ans) for w in given if F(w).denominator == 1]
+        step = min(diffs) if diffs else 1
+        if step > max(3, abs(ans)):       # 오답이 정답에서 아주 멀리만 있으면 1 간격으로
+            step = 1
+    else:
+        step = F(1, F(ans).denominator)
+    def fill(side, have):
+        out, k = list(have), 1
+        while len(out) < 4 and k <= 40:
+            c = norm(ans + side * k * step)
+            k += 1
+            if not ok(c) or c in out or c in given:
+                continue
+            if ans > 0 and c <= 0:          # 양수 정답에 0·음수 채움값 금지
+                continue
+            if f(c) in [f(x) for x in out] or f(c) == f(ans):
+                continue
+            out.append(c)
+        return out[:4]
+    lows = fill(-1, [w for w in given if w < ans])
+    highs = fill(1, [w for w in given if w > ans])
+    feasible = [t for t in range(5) if t <= len(lows) and 4 - t <= len(highs)]
+    if not feasible:
+        return _mc_common(r, ans, wrong, fmt=fmt, lo=lo, hi=hi)
+    t = _pick_slot(r, feasible)
+    return _mc_common(r, ans, lows[:t] + highs[:4 - t], fmt=fmt, lo=lo, hi=hi)
+# ------------------------------------------------------------------------------------------------------------
+
+
 META = dict(unit="s-exp", tag="대수-01", title="지수와 로그", grade="대수")
 
 M = "−"
@@ -130,7 +201,7 @@ def q2(r):
     ch, a = mc(r, ans, wrong, fmt=num, lo=0)
     prompt = "%s %s %s의 값은?" % (pw(b1, F(n1, m1)), op, pw(b2, F(n2, m2)))
     return dict(type="mc", prompt=prompt, choices=ch, answer=a,
-                why="%d = %d^%d, %d = %d^%d로 바꾸면 %s %s %s = %s." % (b1, k1, m1, b2, k2, m2, pw(k1, n1), op, pw(k2, n2), plain(ans)),
+                why="%d = %d^%d, %d = %d^%d으로 바꾸면 %s %s %s = %s." % (b1, k1, m1, b2, k2, m2, pw(k1, n1), op, pw(k2, n2), plain(ans)),
                 topic="유리수 지수", level="하")
 
 
@@ -170,10 +241,9 @@ def q4(r):
     ch, an = mc(r, cnt, [w1, w2, w3, cnt - 1, cnt + 2], fmt=str, lo=0)
     base = "x %s %d" % ("−" if a > 0 else "+", abs(a)) if a else "x"
     arg = poly([-1, al + be, -al * be])
-    prompt = "%s(%s)의 값이 존재하도록 하는 정수 x의 개수는?" % ("log₍" + base.replace(" ", "").replace("x", "ₓ").replace("−", "₋").replace("+", "₊").translate(SUBD) + "₎", arg)
+    prompt = "log_{%s}(%s)의 값이 존재하도록 하는 정수 x의 개수는?" % (base, arg)
     return dict(type="mc", prompt=prompt, choices=ch, answer=an,
-                why="밑: x %s > 0, x %s ≠ 1, 진수: %s > 0 → %d < x < %d. 조건을 모두 만족시키는 정수는 %d개." % (
-                    ("− %d" % a) if a > 0 else ("+ %d" % -a) if a < 0 else "", ("− %d" % a) if a > 0 else ("+ %d" % -a) if a < 0 else "", arg, al, be, cnt),
+                why="밑: %s > 0, %s ≠ 1, 진수: %s > 0 → %d < x < %d. 조건을 모두 만족시키는 정수는 %d개." % (base, base, arg, al, be, cnt),
                 topic="로그의 밑과 진수의 조건", level="하")
 
 
@@ -431,7 +501,7 @@ def q12(r):
     assert ans == sum(1 for a, b in pairs if ok2(a, b))
     noeq = sum(1 for a, b in pairs if ok(a, b) and a != b)
     ch, an = mc(r, ans, [noeq, ans + 1, ans - 1, ans + 2, ans - 2], fmt=str, lo=0)
-    prompt = "2 ≤ a ≤ %d, 2 ≤ b ≤ %d인 두 자연수 a, b에 대하여 %s가 %s가 되도록 하는 순서쌍 (a, b)의 개수는?" % (A, B, lg("a", "b").replace("loga", "logₐ"), kind)
+    prompt = "2 ≤ a ≤ %d, 2 ≤ b ≤ %d인 두 자연수 a, b에 대하여 %s가 %s가 되도록 하는 순서쌍 (a, b)의 개수는?" % (A, B, "log_{a} b", kind)
     why = ("b = a^k (k는 자연수) 꼴" if kind == "자연수" else "a = c^p, b = c^q (같은 c의 거듭제곱) 꼴") + "인 순서쌍을 센다: %d개." % ans
     return dict(type="mc", prompt=prompt, choices=ch, answer=an, why=why, topic="로그의 값이 정수·유리수일 조건", level="상")
 
@@ -462,7 +532,7 @@ def s13(r):
     cond = "%s + %s = %s" % ("[[%d/x]]" % mm, "[[%d/y]]" % nn, fs(s))
     return dict(type="short", prompt="두 실수 x, y에 대하여 %s = %s = k, %s일 때, 양수 k의 값을 구하시오." % ("%d^x" % p, "%d^y" % q, cond),
                 answer=str(c), accept=[str(c)],
-                why="x = %s, y = %s이므로 [[1/x]] = %s, [[1/y]] = %s. %s → logₖ %d = %s → k = %d." % (lg(p, "k"), lg(q, "k"), "logₖ %d" % p, "logₖ %d" % q, cond, base, plain(s), c),
+                why="x = %s, y = %s이므로 [[1/x]] = %s, [[1/y]] = %s. %s → log_{k} %d = %s → k = %d." % (lg(p, "k"), lg(q, "k"), "log_{k} %d" % p, "log_{k} %d" % q, cond, base, plain(s), c),
                 topic="로그의 정의와 성질", level="중")
 
 
@@ -477,12 +547,12 @@ def s14(r):
     u = (p + math.sqrt(p * p - 4 * q)) / 2; v = (p - math.sqrt(p * p - 4 * q)) / 2
     assert abs(v / u + u / v - float(ans)) < 1e-9
     eq = "x^2 %s %sx %s %d = 0" % ("−" if p > 0 else "+", "" if abs(p) == 1 else abs(p), "+" if q > 0 else "−", abs(q))
-    prompt = "이차방정식 %s의 두 근이 %s, %s일 때, logₘ n + logₙ m의 값을 구하시오. (풀이 과정을 쓰시오.)" % (eq, lg(2, "m"), lg(2, "n"))
-    model = ("근과 계수의 관계에서 log₂ m + log₂ n = %d, log₂ m × log₂ n = %d. 밑변환 공식으로 logₘ n + logₙ m = [[log₂ n/log₂ m]] + [[log₂ m/log₂ n]] "
-             "= [[(log₂ m + log₂ n)^2 − 2 log₂ m × log₂ n/log₂ m × log₂ n]] = [[%d − %s/%d]] = %s.") % (p, q, p * p, ("(%d)" % (2 * q)) if q < 0 else str(2 * q), q, plain(ans))
+    prompt = "이차방정식 %s의 두 근이 %s, %s일 때, log_{m} n + log_{n} m의 값을 구하시오. (풀이 과정을 쓰시오.)" % (eq, lg(2, "m"), lg(2, "n"))
+    model = ("근과 계수의 관계에서 log₂ m + log₂ n = %d, log₂ m × log₂ n = %d. 밑변환 공식으로 log_{m} n + log_{n} m = [[log₂ n/log₂ m]] + [[log₂ m/log₂ n]] "
+             "= [[(log₂ m + log₂ n)^2 − 2 log₂ m × log₂ n/log₂ m × log₂ n]] = [[%d − %s/%s]] = %s.") % (p, q, p * p, ("(%s)" % num(2 * q)) if q < 0 else str(2 * q), num(q), num(ans).replace("[[", "").replace("]]", ""))
     return dict(type="essay", prompt=prompt, answer=plain(ans), h=48, model=model,
                 keyPoints=["두 근의 합 %d, 곱 %d" % (p, q), "밑변환", "답 %s" % plain(ans)],
-                rubric=[{"text": "근과 계수의 관계로 log₂ m + log₂ n = %d, log₂ m × log₂ n = %d 를 구함" % (p, q), "points": 3},
+                rubric=[{"text": "근과 계수의 관계로 두 근의 합 log₂ m + log₂ n = %d, 두 근의 곱 log₂ m × log₂ n = %d임을 구함" % (p, q), "points": 3},
                         {"text": "밑변환하여 [[(log₂ m)^2 + (log₂ n)^2/log₂ m × log₂ n]] 꼴로 나타냄", "points": 3},
                         {"text": "답 %s" % plain(ans), "points": 2}],
                 topic="이차방정식과 로그", level="중상")
@@ -518,21 +588,21 @@ def s15(r):
         c, c, c, logc, dec(inc), dec(Lb), L1, dec(D / 10), k2, dec(D / 10 - k2), c2, c2)
     return dict(type="essay", prompt=prompt, answer=ans, h=60, model=model,
                 keyPoints=["(1) 10 log %d" % c, dec(inc), "(2) log [[I₂/I₁]] = %s" % dec(D / 10), "%d배" % c2],
-                rubric=[{"text": "(1) 커진 양을 10 log %d 로 나타냄" % c, "points": 3}, {"text": "(1) %s dB" % dec(inc), "points": 2},
-                        {"text": "(2) 10 log [[I₂/I₁]] = %s 를 세움" % dec(D), "points": 2}, {"text": "(2) log [[I₂/I₁]] = %s 에서 %d배" % (dec(D / 10), c2), "points": 3}],
+                rubric=[{"text": "(1) 커진 양이 10 log %d임을 식으로 나타냄" % c, "points": 3}, {"text": "(1) %s dB" % dec(inc), "points": 2},
+                        {"text": "(2) 식 10 log [[I₂/I₁]] = %s 세움" % dec(D), "points": 2}, {"text": "(2) log [[I₂/I₁]] = %s 에서 %d배" % (dec(D / 10), c2), "points": 3}],
                 topic="상용로그의 활용", level="상")
 
 
 def s16(r):
     kind = r.choice(["같다", "합이 1"])
-    n = r.choice([0, 1, 2])
+    n = r.choice([0, 1, 2, 3])
     if kind == "같다":
-        k = r.choice([3, 4, 5]); d = k - 1
+        k = r.choice([3, 4, 5, 6, 7]); d = k - 1
         al = [F(j, d) for j in range(0, d)]
         cond_txt = "log x의 소수 부분과 log x^%d의 소수 부분이 같다" % k
         deriv = "log x^%d − log x = %d log x가 정수이므로 %dα가 정수" % (k, d, d)
     else:
-        k = r.choice([2, 3, 4]); d = k + 1
+        k = r.choice([2, 3, 4, 5, 6]); d = k + 1
         al = [F(j, d) for j in range(1, d)]
         cond_txt = "log x의 소수 부분과 log x^%d의 소수 부분의 합이 1이다" % k
         deriv = "log x + log x^%d = %d log x가 정수이고 α ≠ 0이므로 %dα가 정수" % (k, d, d)
@@ -549,19 +619,28 @@ def s16(r):
     S = sum(logs)
     ex = "10^%d" % S if S.denominator == 1 else "10^([[%d/%d]])" % (S.numerator, S.denominator)
     exp_plain = "10^%d" % S if S.denominator == 1 else "10^(%d/%d)" % (S.numerator, S.denominator)
+    # 같은 값의 다른 표기(2라운드 추가): 10^2 = 100, 10^(1/2) = √10, 10^(3/2) = 10√10 — 채점 AI가 이것도 정답으로 보게 한다
+    alts = []
+    if S.denominator == 1 and S <= 4:
+        alts.append(str(10 ** int(S)))
+    elif S.denominator == 2 and S.numerator // 2 <= 2:
+        h = S.numerator // 2
+        alts.append(("" if h == 0 else str(10 ** h)) + "√{10}")
+    same = (" (= %s)" % alts[0]) if alts else ""
     lo = "1" if n == 0 else "10^%d" % n if n > 1 else "10"
-    prompt = ("%s ≤ x < 10^%d인 실수 x에 대하여 %s. 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n"
-              "(1) log x의 값을 모두 구하시오.\n(2) 조건을 만족시키는 모든 x의 값의 곱을 구하시오.") % (lo, n + 1, cond_txt)
+    hi = "10" if n == 0 else "10^%d" % (n + 1)
+    prompt = ("%s ≤ x < %s인 실수 x에 대하여 %s. 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n"
+              "(1) log x의 값을 모두 구하시오.\n(2) 조건을 만족시키는 모든 x의 값의 곱을 구하시오.") % (lo, hi, cond_txt)
     lst = ", ".join(plain(v) for v in logs)
     model = ("(1) log x = %d + α (0 ≤ α < 1)로 놓으면 %s이다. 0 ≤ α < 1에서 α = %s이므로 log x = %s. "
              "(2) 모든 x의 곱을 P라 하면 log P = %s = %s이므로 P = %s.") % (n, deriv, ", ".join(plain(a) for a in al), lst, " + ".join(plain(v) for v in logs), plain(S), exp_plain)
-    return dict(type="essay", prompt=prompt, answer="(1) log x = %s (2) %s" % (lst, exp_plain), accept=[ex], h=72, model=model,
+    return dict(type="essay", prompt=prompt, answer="(1) log x = %s (2) %s%s" % (lst, exp_plain, same), accept=[ex] + alts, h=72, model=model,
                 keyPoints=["log x = %d + α" % n, deriv, "(1) %s" % lst, "(2) %s" % exp_plain],
                 rubric=[{"text": "log x = %d + α (0 ≤ α < 1)로 놓음" % n, "points": 2},
                         {"text": "조건에서 %s임을 보임" % deriv, "points": 3},
-                        {"text": "(1) log x = %s 를 모두 구함" % lst, "points": 3},
-                        {"text": "(2) 곱의 상용로그가 log x 값들의 합 %s 임을 이용" % plain(S), "points": 3},
-                        {"text": "(2) %s" % exp_plain, "points": 3}],
+                        {"text": "(1) log x의 값을 모두 구함 (log x = %s)" % lst, "points": 3},
+                        {"text": "(2) 곱의 상용로그가 log x의 값들의 합(= %s)임을 이용" % plain(S), "points": 3},
+                        {"text": "(2) %s%s — 값이 같으면 거듭제곱근 꼴 등 다른 표기도 인정" % (exp_plain, same), "points": 3}],
                 topic="상용로그의 정수 부분과 소수 부분", level="최상")
 
 

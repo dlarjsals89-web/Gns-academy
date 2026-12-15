@@ -3,6 +3,77 @@
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 import math
 
+# ---- 정답 번호 고르게 (2층 검수팀 H, 12/15) ------------------------------------------------------------------
+# common.mc 는 정답보다 작은/큰 오답 후보가 모자라면 정답 자리를 가운데로 당겨 ②·③에 몰린다.
+# 여기서는 정답 자리(①~⑤)를 먼저 정하고 — 지금까지 가장 덜 쓰인 자리부터 — 그 자리에 맞게
+# 정답보다 작은 오답·큰 오답을 고른다. 출제자가 준 실수 유형 오답을 먼저 쓰고, 모자란 쪽만 정답 근처 값(같은 간격)으로 채운다.
+# 양수 정답에 0·음수 채움값은 넣지 않고, lo/hi 범위도 지킨다. 최종 검사(서로 다른 5개·정답 하나)는 common.mc 가 한다.
+_mc_common = mc
+_SLOT_USE = [0, 0, 0, 0, 0]
+
+
+def _pick_slot(r, feasible):
+    m = min(_SLOT_USE[t] for t in feasible)
+    t = r.choice([t for t in feasible if _SLOT_USE[t] == m])
+    _SLOT_USE[t] += 1
+    return t
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None):
+    isnum = lambda v: isinstance(v, (int, F)) and not isinstance(v, bool)
+    if not isnum(ans) or keep_order:
+        if keep_order:
+            return _mc_common(r, ans, wrong, fmt=fmt, keep_order=True, lo=lo, hi=hi)
+        # 문자열 보기: 순서에 뜻이 없으므로 정답 자리를 고르게 정하고 오답은 준 순서대로 둔다
+        f = fmt or str
+        others = []
+        for w in wrong:
+            if w != ans and w not in others and len(others) < 4:
+                others.append(w)
+        assert len(others) == 4, ("보기가 5개가 안 됨", ans, wrong)
+        t = _pick_slot(r, range(5))
+        opts = others[:t] + [ans] + others[t:]
+        shown = [f(o) for o in opts]
+        assert len(set(shown)) == 5
+        return shown, str(t + 1)
+    ok = lambda v: v != ans and (lo is None or v > lo) and (hi is None or v <= hi)
+    norm = lambda v: int(v) if isinstance(v, F) and v.denominator == 1 and isinstance(ans, int) else v
+    f = fmt or fs
+    given = []
+    for w in wrong:
+        if isnum(w) and ok(w) and norm(w) not in given:
+            given.append(norm(w))
+    intonly = isinstance(ans, int) or F(ans).denominator == 1
+    if intonly:
+        diffs = [abs(w - ans) for w in given if F(w).denominator == 1]
+        step = min(diffs) if diffs else 1
+        if step > max(3, abs(ans)):       # 오답이 정답에서 아주 멀리만 있으면 1 간격으로
+            step = 1
+    else:
+        step = F(1, F(ans).denominator)
+    def fill(side, have):
+        out, k = list(have), 1
+        while len(out) < 4 and k <= 40:
+            c = norm(ans + side * k * step)
+            k += 1
+            if not ok(c) or c in out or c in given:
+                continue
+            if ans > 0 and c <= 0:          # 양수 정답에 0·음수 채움값 금지
+                continue
+            if f(c) in [f(x) for x in out] or f(c) == f(ans):
+                continue
+            out.append(c)
+        return out[:4]
+    lows = fill(-1, [w for w in given if w < ans])
+    highs = fill(1, [w for w in given if w > ans])
+    feasible = [t for t in range(5) if t <= len(lows) and 4 - t <= len(highs)]
+    if not feasible:
+        return _mc_common(r, ans, wrong, fmt=fmt, lo=lo, hi=hi)
+    t = _pick_slot(r, feasible)
+    return _mc_common(r, ans, lows[:t] + highs[:4 - t], fmt=fmt, lo=lo, hi=hi)
+# ------------------------------------------------------------------------------------------------------------
+
+
 META = dict(unit="s-trig", tag="대수-03", title="삼각함수", grade="대수")
 
 M = "−"
@@ -90,7 +161,8 @@ def q1(r):
         opts = trues + [bad]
         if len(set(opts)) == 5 and (bad - al) % 360 != 0 and all((t - al) % 360 == 0 for t in trues):
             break
-    ch, an = mc(r, bad, trues, fmt=lambda v: num(v) + "°")
+    # 오답 4개가 모두 '동경이 일치하는 각'이어야 하므로 채움값을 쓰는 mc() 대신 common.mc 를 그대로 쓴다
+    ch, an = _mc_common(r, bad, trues, fmt=lambda v: num(v) + "°")
     return dict(type="mc", prompt="다음 중 %d°와 동경이 일치하지 않는 각은?" % al, choices=ch, answer=an,
                 why="%d° + 360° × n (n은 정수) 꼴이 아닌 것: %s°." % (al, num(bad)), topic="일반각", level="하")
 
@@ -151,7 +223,7 @@ def q4(r):
     opts = [QN[1], QN[2], QN[3], QN[4], "제1사분면 또는 제3사분면" if qd in (2, 4) else "제2사분면 또는 제4사분면"]
     prompt = "%s %s 0, %s %s 0을 동시에 만족시키는 θ는 제몇사분면의 각인가?" % (e1, ">" if s1 > 0 else "<", e2, ">" if s2 > 0 else "<")
     return dict(type="mc", prompt=prompt, choices=opts, answer=str(qd),
-                why="사분면별 부호(sin, cos, tan): 1(+, +, +), 2(+, −, −), 3(−, −, +), 4(−, +, −). 두 조건을 모두 만족시키는 것은 %s." % QN[qd],
+                why="사분면별 부호(sin, cos, tan): 제1사분면(+, +, +), 제2사분면(+, −, −), 제3사분면(−, −, +), 제4사분면(−, +, −). 두 조건을 모두 만족시키는 것은 %s." % QN[qd],
                 topic="삼각함수의 부호", level="하")
 
 
@@ -421,7 +493,7 @@ def s13(r):
     th = {1: th, 2: math.pi - th, 3: math.pi + th, 4: 2 * math.pi - th}[qd]
     assert math.isclose(1 / (1 + math.sin(th)) + 1 / (1 - math.sin(th)), float(c)) and math.isclose(math.tan(th), float(tan))
     prompt = "%s인 θ에 대하여 [[1/1 + sinθ]] + [[1/1 − sinθ]] = %s일 때, tanθ의 값을 구하시오." % (rng, fs(c))
-    return dict(type="short", prompt=prompt, answer=plain(tan), accept=[num(tan), plain(tan)],
+    return dict(type="short", prompt=prompt, answer=plain(tan), accept=[num(tan), plain(tan)] + ([str(float(tan)), str(float(tan)).replace("-", M)] if F(tan).denominator in (2, 4) else []),
                 why="통분하면 [[2/cos^2 θ]] = %s → cos^2 θ = %s, tan^2 θ = [[1/cos^2 θ]] − 1 = %s. %s이므로 tanθ = %s." % (plain(c), plain(2 / c), plain(t * t), QN[qd], plain(tan)),
                 topic="삼각함수 사이의 관계", level="중")
 
@@ -490,19 +562,22 @@ def s16(r):
     part = sum(vals[:rem]) if rem else F(0)
     per = sum(vals[:T])
     assert per == T * c and ans == q * per + part
+    par = lambda x: "(%s)" % num(x) if x < 0 else num(x)
+    split = "%d = %d × %d" % (N, T, q) + ("" if rem == 0 else " + %d" % rem)
+    calc = "%d × %s" % (q, par(per)) + ("" if rem == 0 or part == 0 else " + %s" % par(part))
     bpi = "[[%dπ/%d]]" % (b.numerator, b.denominator) if b.numerator > 1 else "[[π/%d]]" % b.denominator
     prompt = ("함수 f(x) = a %s bπx + c의 최댓값이 %s, 최솟값이 %s이고 주기가 %d이다. 다음 물음에 답하시오. (단, a > 0, b > 0) (풀이 과정을 쓰시오.)\n"
               "(1) 상수 a, b, c의 값을 구하시오.\n(2) f(1) + f(2) + f(3) + ⋯ + f(%d)의 값을 구하시오.") % (fn, num(Mv), num(mv), T, N)
     fstr = "%s %s %sx%s" % (str(a) if a > 1 else "", fn, bpi, cst(c))
     first = ", ".join("f(%d) = %s" % (j, plain(vals[j - 1])) for j in range(1, T + 1))
     model = ("(1) a = [[(%s) − (%s)/2]] = %d, c = [[(%s) + (%s)/2]] = %d, 주기 [[2π/bπ]] = %d에서 b = %s. f(x) = %s. "
-             "(2) 주기가 %d이므로 %s이고 한 주기의 합은 %s. %d = %d × %d + %d이므로 합은 %d × %s + %s = %s.") % (
-        num(Mv), num(mv), a, num(Mv), num(mv), c, T, plain(b), fstr.strip(), T, first, plain(per), N, T, q, rem, q, plain(per), plain(part), plain(ans))
+             "(2) 주기가 %d이므로 %s이고 한 주기의 합은 %s. %s이므로 합은 %s = %s.") % (
+        num(Mv), num(mv), a, num(Mv), num(mv), c, T, plain(b), fstr.strip(), T, first, num(per), split, calc, num(ans))
     return dict(type="essay", prompt=prompt, answer="(1) a = %d, b = %s, c = %d (2) %s" % (a, plain(b), c, plain(ans)), h=72, model=model,
                 keyPoints=["a = %d, b = %s, c = %d" % (a, plain(b), c), "주기 %d마다 같은 값" % T, "한 주기 합 %s" % plain(per), "답 %s" % plain(ans)],
                 rubric=[{"text": "(1) a = %d" % a, "points": 2}, {"text": "(1) b = %s" % plain(b), "points": 2}, {"text": "(1) c = %d" % c, "points": 2},
-                        {"text": "(2) f(1)부터 f(%d)까지 한 주기의 값과 그 합 %s 을 구함" % (T, plain(per)), "points": 3},
-                        {"text": "(2) %d = %d × %d + %d 로 주기성을 이용함" % (N, T, q, rem), "points": 3},
+                        {"text": "(2) f(1)부터 f(%d)까지 한 주기의 값을 구하고 그 합이 %s임을 보임" % (T, num(per)), "points": 3},
+                        {"text": "(2) 주기성을 이용함 (%s)" % split, "points": 3},
                         {"text": "(2) 답 %s" % plain(ans), "points": 2}],
                 topic="삼각함수의 주기성과 함숫값의 합", level="최상")
 

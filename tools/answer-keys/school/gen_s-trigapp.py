@@ -4,6 +4,77 @@
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 import math
 
+# ---- 정답 번호 고르게 (2층 검수팀 H, 12/15) ------------------------------------------------------------------
+# common.mc 는 정답보다 작은/큰 오답 후보가 모자라면 정답 자리를 가운데로 당겨 ②·③에 몰린다.
+# 여기서는 정답 자리(①~⑤)를 먼저 정하고 — 지금까지 가장 덜 쓰인 자리부터 — 그 자리에 맞게
+# 정답보다 작은 오답·큰 오답을 고른다. 출제자가 준 실수 유형 오답을 먼저 쓰고, 모자란 쪽만 정답 근처 값(같은 간격)으로 채운다.
+# 양수 정답에 0·음수 채움값은 넣지 않고, lo/hi 범위도 지킨다. 최종 검사(서로 다른 5개·정답 하나)는 common.mc 가 한다.
+_mc_common = mc
+_SLOT_USE = [0, 0, 0, 0, 0]
+
+
+def _pick_slot(r, feasible):
+    m = min(_SLOT_USE[t] for t in feasible)
+    t = r.choice([t for t in feasible if _SLOT_USE[t] == m])
+    _SLOT_USE[t] += 1
+    return t
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None):
+    isnum = lambda v: isinstance(v, (int, F)) and not isinstance(v, bool)
+    if not isnum(ans) or keep_order:
+        if keep_order:
+            return _mc_common(r, ans, wrong, fmt=fmt, keep_order=True, lo=lo, hi=hi)
+        # 문자열 보기: 순서에 뜻이 없으므로 정답 자리를 고르게 정하고 오답은 준 순서대로 둔다
+        f = fmt or str
+        others = []
+        for w in wrong:
+            if w != ans and w not in others and len(others) < 4:
+                others.append(w)
+        assert len(others) == 4, ("보기가 5개가 안 됨", ans, wrong)
+        t = _pick_slot(r, range(5))
+        opts = others[:t] + [ans] + others[t:]
+        shown = [f(o) for o in opts]
+        assert len(set(shown)) == 5
+        return shown, str(t + 1)
+    ok = lambda v: v != ans and (lo is None or v > lo) and (hi is None or v <= hi)
+    norm = lambda v: int(v) if isinstance(v, F) and v.denominator == 1 and isinstance(ans, int) else v
+    f = fmt or fs
+    given = []
+    for w in wrong:
+        if isnum(w) and ok(w) and norm(w) not in given:
+            given.append(norm(w))
+    intonly = isinstance(ans, int) or F(ans).denominator == 1
+    if intonly:
+        diffs = [abs(w - ans) for w in given if F(w).denominator == 1]
+        step = min(diffs) if diffs else 1
+        if step > max(3, abs(ans)):       # 오답이 정답에서 아주 멀리만 있으면 1 간격으로
+            step = 1
+    else:
+        step = F(1, F(ans).denominator)
+    def fill(side, have):
+        out, k = list(have), 1
+        while len(out) < 4 and k <= 40:
+            c = norm(ans + side * k * step)
+            k += 1
+            if not ok(c) or c in out or c in given:
+                continue
+            if ans > 0 and c <= 0:          # 양수 정답에 0·음수 채움값 금지
+                continue
+            if f(c) in [f(x) for x in out] or f(c) == f(ans):
+                continue
+            out.append(c)
+        return out[:4]
+    lows = fill(-1, [w for w in given if w < ans])
+    highs = fill(1, [w for w in given if w > ans])
+    feasible = [t for t in range(5) if t <= len(lows) and 4 - t <= len(highs)]
+    if not feasible:
+        return _mc_common(r, ans, wrong, fmt=fmt, lo=lo, hi=hi)
+    t = _pick_slot(r, feasible)
+    return _mc_common(r, ans, lows[:t] + highs[:4 - t], fmt=fmt, lo=lo, hi=hi)
+# ------------------------------------------------------------------------------------------------------------
+
+
 META = dict(unit="s-trigapp", tag="대수-04", title="삼각함수의 활용", grade="대수")
 
 M = "−"
@@ -111,28 +182,34 @@ def pis(c):
 
 def pplain(c):
     c = F(c)
+    if c == 0:
+        return "0"
     p, q = abs(c.numerator), c.denominator
     top = "π" if p == 1 else "%dπ" % p
     return ("-" if c < 0 else "") + (top if q == 1 else "%s/%d" % (top, q))
 
 
 def mcR(r, ans, wrong):
-    """Rad 보기: 양수만, 서로 다른 5개"""
-    seen, opts = {ans}, [ans]
+    """Rad 보기: 양수만, 서로 다른 5개. 정답 자리를 먼저 고르게 정하고(_pick_slot) 그에 맞게 작은 오답·큰 오답을 고른다.
+    출제자가 준 오답을 먼저 쓰고, 모자란 쪽만 정답의 간단한 배수(같은 근호)로 채운다."""
+    given = []
     for w in wrong:
-        if len(opts) == 5:
-            break
-        if w not in seen and float(w) > 0:
-            seen.add(w); opts.append(w)
-    k = 1
-    while len(opts) < 5:
-        for c in (Rad(ans.c + k, ans.s), Rad(ans.c * (k + 1), ans.s)):
-            if len(opts) < 5 and c not in seen and float(c) > 0:
-                seen.add(c); opts.append(c)
-        k += 1
+        if w != ans and w not in given and float(w) > 0:
+            given.append(w)
+    def fill(have, factors):
+        out = list(have)
+        for fct in factors:
+            c = Rad(ans.c * fct, ans.s)
+            if len(out) < 4 and c != ans and c not in out and c not in given and float(c) > 0:
+                out.append(c)
+        return out[:4]
+    lows = fill([w for w in given if float(w) < float(ans)], [F(1, 2), F(2, 3), F(3, 4), F(1, 3), F(1, 4), F(1, 6)])
+    highs = fill([w for w in given if float(w) > float(ans)], [F(2), F(3, 2), F(3), F(4), F(5, 2), F(6)])
+    t = _pick_slot(r, [t for t in range(5) if t <= len(lows) and 4 - t <= len(highs)])
+    opts = [ans] + lows[:t] + highs[:4 - t]
     opts.sort(key=float)
     shown = [o.show() for o in opts]
-    assert len(set(shown)) == 5 and opts.count(ans) == 1
+    assert len(set(shown)) == 5 and opts.count(ans) == 1 and len({round(float(o), 9) for o in opts}) == 5
     return shown, str(opts.index(ans) + 1)
 
 
@@ -349,22 +426,33 @@ def q8(r):
 def q9(r):
     kind = r.choice(["sin", "cos"])
     a = r.choice([-4, -3, -2, -1, 1, 2, 3, 4])
-    # cos^2 x + a sin x + b = 0 → b = s^2 − a s − 1 (s = sin x, −1 ≤ s ≤ 1)
-    g = lambda s: s * s - a * s - 1
-    v = F(a, 2)
-    lo = g(v) if abs(v) <= 1 else min(g(F(-1)), g(F(1)))
-    hi = max(g(F(-1)), g(F(1)))
+    same = r.choice([False, False, True])    # True: sin^2 x + a sin x + k = 0 처럼 같은 삼각함수의 이차식(치환만으로 풀림)
+    if same:
+        # t^2 + a t + k = 0 → k = −t^2 − a t (t = sin x 또는 cos x, −1 ≤ t ≤ 1)
+        g = lambda s: -s * s - a * s
+        v = F(-a, 2)
+        hi = g(v) if abs(v) <= 1 else max(g(F(-1)), g(F(1)))
+        lo = min(g(F(-1)), g(F(1)))
+        naive = [b for b in range(-20, 21) if lo <= b <= max(g(F(-1)), g(F(1)))]
+    else:
+        # cos^2 x + a sin x + k = 0 → k = s^2 − a s − 1 (s = sin x, −1 ≤ s ≤ 1)
+        g = lambda s: s * s - a * s - 1
+        v = F(a, 2)
+        lo = g(v) if abs(v) <= 1 else min(g(F(-1)), g(F(1)))
+        hi = max(g(F(-1)), g(F(1)))
+        naive = [b for b in range(-20, 21) if min(g(F(-1)), g(F(1))) <= b <= hi]
     ints = [b for b in range(-20, 21) if lo <= b <= hi]
     ans = len(ints)
     ss = [g(F(i, 1000)) for i in range(-1000, 1001)]
     assert min(ss) == lo and max(ss) == hi
-    endp = [b for b in range(-20, 21) if min(g(F(-1)), g(F(1))) <= b <= hi]
-    ch, an = mc(r, ans, [len(endp), ans + 1, ans - 1, ans + 2, len([b for b in range(-20, 21) if lo < b < hi])], fmt=str, lo=0)
+    ch, an = mc(r, ans, [len(naive), ans + 1, ans - 1, ans + 2, len([b for b in range(-20, 21) if lo < b < hi])], fmt=str, lo=0)
     sq, lin = ("cos", "sin") if kind == "sin" else ("sin", "cos")
+    if same:
+        sq = lin
     prompt = "x에 대한 방정식 %s^2 x %s %s x + k = 0이 실근을 갖도록 하는 정수 k의 개수는?" % (sq, "+" if a > 0 else "−", (str(abs(a)) if abs(a) != 1 else "") + lin)
     return dict(type="mc", prompt=prompt, choices=ch, answer=an,
-                why="%s x = t (−1 ≤ t ≤ 1)로 놓으면 k = t^2 %s %st − 1. 이 함수의 범위는 %s ≤ k ≤ %s이므로 정수 k는 %d개." % (
-                    lin, "−" if a > 0 else "+", str(abs(a)) if abs(a) != 1 else "", plain(lo), plain(hi), ans),
+                why="%s x = t (−1 ≤ t ≤ 1)로 놓으면 k = %s. 이 함수의 범위는 %s ≤ k ≤ %s이므로 정수 k는 %d개." % (
+                    lin, ("−t^2 %s %st" % ("−" if a > 0 else "+", str(abs(a)) if abs(a) != 1 else "")) if same else ("t^2 %s %st − 1" % ("−" if a > 0 else "+", str(abs(a)) if abs(a) != 1 else "")), num(lo), num(hi), ans),
                 topic="삼각방정식의 실근 조건", level="상")
 
 
@@ -382,22 +470,68 @@ for _p in range(2, 10):
                 CYC.append((_p, _q, _r, _s, cb, ac2))
 
 
+def bisector_svg(b, c, A):
+    """삼각형 ABC (AB = c, AC = b, ∠BAC = A°) 와 각 A의 이등분선 AD. 변 BC를 가로로, A를 위에 그린다."""
+    h = math.radians(A / 2)
+    raw = {"A": (0.0, 0.0), "B": (-c * math.sin(h), c * math.cos(h)), "C": (b * math.sin(h), b * math.cos(h))}
+    raw["D"] = (0.0, 2 * b * c * math.cos(h) / (b + c))
+    rot = -math.atan2(raw["C"][1] - raw["B"][1], raw["C"][0] - raw["B"][0])       # BC가 가로가 되게 돌린다
+    pts = {k: (x * math.cos(rot) - y * math.sin(rot), x * math.sin(rot) + y * math.cos(rot)) for k, (x, y) in raw.items()}
+    xs = [q[0] for q in pts.values()]; ys = [q[1] for q in pts.values()]
+    sc = min(170 / (max(xs) - min(xs)), 80 / (max(ys) - min(ys)))
+    W = 230; H = int((max(ys) - min(ys)) * sc + 40)
+    ox = (W - (max(xs) - min(xs)) * sc) / 2 - min(xs) * sc
+    P = {k: (ox + x * sc, 18 + (y - min(ys)) * sc) for k, (x, y) in pts.items()}
+    ln = lambda u, w, extra="": '<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#000"%s/>' % (P[u][0], P[u][1], P[w][0], P[w][1], extra)
+    s = ['<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" font-size="11">' % (W, H, W, H),
+         ln("A", "B"), ln("B", "C"), ln("C", "A"), ln("A", "D", ' stroke-width=".8"')]
+    ang = lambda k: math.atan2(P[k][1] - P["A"][1], P[k][0] - P["A"][0])
+    rr = 15
+    for a0, a1 in ((ang("B"), ang("D")), (ang("D"), ang("C"))):      # 같은 크기의 각 표시(작은 호 + 점)
+        x0, y0 = P["A"][0] + rr * math.cos(a0), P["A"][1] + rr * math.sin(a0)
+        x1, y1 = P["A"][0] + rr * math.cos(a1), P["A"][1] + rr * math.sin(a1)
+        s.append('<path d="M%.1f %.1f A%d %d 0 0 0 %.1f %.1f" fill="none" stroke="#000" stroke-width=".7"/>' % (x0, y0, rr, rr, x1, y1))
+        am = (a0 + a1) / 2
+        s.append('<circle cx="%.1f" cy="%.1f" r="1.1" fill="#000"/>' % (P["A"][0] + (rr - 5) * math.cos(am), P["A"][1] + (rr - 5) * math.sin(am)))
+    s.append('<text x="%.1f" y="%.1f" text-anchor="middle">A</text>' % (P["A"][0], P["A"][1] - 5))
+    s.append('<text x="%.1f" y="%.1f" text-anchor="end">B</text>' % (P["B"][0] - 4, P["B"][1] + 5))
+    s.append('<text x="%.1f" y="%.1f">C</text>' % (P["C"][0] + 4, P["C"][1] + 5))
+    s.append('<text x="%.1f" y="%.1f" text-anchor="middle">D</text>' % (P["D"][0], P["D"][1] + 13))
+    for k, val_, sg in (("B", c, -1), ("C", b, 1)):                    # 변의 길이: AB, AC의 중점 바깥쪽(위쪽)
+        mx, my = (P["A"][0] + P[k][0]) / 2, (P["A"][1] + P[k][1]) / 2
+        dx, dy = P[k][0] - P["A"][0], P[k][1] - P["A"][1]; L = math.hypot(dx, dy)
+        nx, ny = (dy / L, -dx / L) if sg > 0 else (-dy / L, dx / L)   # 삼각형 바깥쪽 법선
+        s.append('<text x="%.1f" y="%.1f" text-anchor="middle">%d</text>' % (mx + 9 * nx, my + 9 * ny + 4, val_))
+    s.append("</svg>")
+    return "".join(s)
+
+
 def q10(r):
-    p, q, s_, t, cb, ac2 = r.choice(CYC)
-    AC = sqrtR(ac2)
-    # 다른 방법: 삼각형 ACD 쪽 코사인법칙(cos D = −cos B)
-    assert s_ * s_ + t * t + 2 * s_ * t * cb == ac2
-    # 좌표로 검산: 외접원 위에 실제로 놓아 본다
-    B = math.acos(float(cb))
-    R = math.sqrt(float(ac2)) / (2 * math.sin(B))
-    assert cyclic_ok((p, q, s_, t), R), (p, q, s_, t)
-    wrong = [sqrtR(p * p + q * q), sqrtR(s_ * s_ + t * t), sqrtR(p * p + q * q + 2 * p * q * cb) if p * p + q * q + 2 * p * q * cb > 0 else Rad(p + q), sqrtR(abs(p * p + q * q - s_ * s_ - t * t)) if p * p + q * q != s_ * s_ + t * t else Rad(p), Rad(p + q - 1)]
-    ch, an = mcR(r, AC, wrong)
-    prompt = "원에 내접하는 사각형 ABCD에서 AB = %d, BC = %d, CD = %d, DA = %d일 때, 선분 AC의 길이는?" % (p, q, s_, t)
-    return dict(type="mc", prompt=prompt, choices=ch, answer=an,
-                why="B + D = 180°이므로 cos D = −cos B. 삼각형 ABC, ACD에서 AC^2 = %d − %d cos B = %d + %d cos B → cos B = %s, AC^2 = %s, AC = %s." % (
-                    p * p + q * q, 2 * p * q, s_ * s_ + t * t, 2 * s_ * t, plain(cb), plain(ac2), AC.plain()),
-                topic="원에 내접하는 사각형과 코사인법칙(모의고사 변형)", level="상")
+    """각의 이등분선의 길이 — 넓이를 두 가지로 (그림)"""
+    while True:
+        A = r.choice([60, 90, 120])
+        b, c = r.sample(range(2, 13), 2)          # AC = b, AB = c
+        base = F(b * c, b + c)
+        if base.denominator > 7 or max(b, c) > 2.5 * min(b, c):     # 너무 길쭉한 삼각형은 그림이 어색하다
+            continue
+        co = {60: Rad(1, 3), 90: Rad(1, 2), 120: Rad(1)}[A]      # 2cos(A/2)
+        AD = Rad(base) * co
+        wrong = [w for w in [Rad(base), Rad(base, 3), Rad(base, 2), Rad(2 * base) * co, Rad(base / 2) * co, Rad(F(b + c, 2)), sqrtR(b * c), Rad(F(b + c, 4), 3)] if w != AD]
+        if len(set(wrong)) >= 4:
+            break
+    # 좌표로 검산: A(0,0), 이등분선을 y축으로 놓으면 D는 직선 BC와 y축의 교점
+    h = math.radians(A / 2)
+    Bx, By, Cx, Cy = -c * math.sin(h), c * math.cos(h), b * math.sin(h), b * math.cos(h)
+    t = -Bx / (Cx - Bx)
+    assert math.isclose(By + t * (Cy - By), float(AD))
+    # 넓이로 검산
+    assert math.isclose(0.5 * c * float(AD) * math.sin(h) + 0.5 * b * float(AD) * math.sin(h), 0.5 * b * c * math.sin(2 * h))
+    ch, an = mcR(r, AD, wrong)
+    prompt = "그림과 같이 AB = %d, AC = %d, ∠BAC = %d°인 삼각형 ABC에서 ∠BAC의 이등분선이 변 BC와 만나는 점을 D라 할 때, 선분 AD의 길이는?" % (c, b, A)
+    return dict(type="mc", prompt=prompt, figure=bisector_svg(b, c, A), choices=ch, answer=an,
+                why="삼각형 ABD와 삼각형 ACD의 넓이의 합이 삼각형 ABC의 넓이와 같다. AD = x라 하면 [[1/2]] × %d × x × sin %d° + [[1/2]] × %d × x × sin %d° = [[1/2]] × %d × %d × sin %d° → x = %s." % (
+                    c, A // 2, b, A // 2, c, b, A, AD.plain()),
+                topic="삼각형의 넓이와 각의 이등분선(모의고사 변형·그림)", level="상")
 
 
 def q11(r):

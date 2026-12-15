@@ -179,8 +179,8 @@ def q3(r):
     for k in vals:
         assert near(vals[k], fn[k], 1e-12)
     ans = vals[key]
-    wrong = [v for k, v in vals.items() if k != key] + [-ans, sa * sb + ca * cb]
-    ch, an = mc(r, ans, wrong)
+    wrong = [v for k, v in vals.items() if k != key] + [-ans, sa * sb + ca * cb, sa * cb, ca * sb, sa * sb, ca * cb, -sa * cb, -ca * sb]
+    ch, an = mc(r, ans, wrong, lo=-1, hi=1)      # 사인·코사인 값이므로 −1 과 1 사이의 보기만 (2라운드: −126/65 같은 보기가 나오던 것)
     prompt = "sin α = %s, cos β = %s일 때, %s의 값은? (단, 0 < α < [[π/2]], %s)" % (fs(sa), fs(cb), key, "[[π/2]] < β < π" if obt else "0 < β < [[π/2]]")
     return dict(type="mc", prompt=prompt, choices=ch, answer=an,
                 why="cos α = %s, sin β = %s. 덧셈정리로 %s = %s." % (plain(ca), plain(sb), key, plain(ans)), topic="삼각함수의 덧셈정리", level="하")
@@ -194,7 +194,7 @@ def q4(r):
         wrong = [F(b, a), F(a * a, b * b), F(a), F(1, b), 1]
     elif kind == 1:
         txt, ans, g = "[[1 − cos %dx/x^2]]" % a, F(a * a, 2), lambda x: (2 * math.sin(a * x / 2) ** 2) / (x * x)
-        wrong = [F(a, 2), F(a * a), F(a * a, 4), 0, F(1, 2)]
+        wrong = [F(a, 2), F(a * a), F(a * a, 4), 0, F(1, 2), F(3 * a * a, 2), 2 * a * a, F(a * a, 2) + a]
     else:
         txt, ans, g = "[[x sin %dx/1 − cos %dx]]" % (a, b), F(2 * a, b * b), lambda x: x * math.sin(a * x) / (2 * math.sin(b * x / 2) ** 2)
         wrong = [F(a, b * b), F(a, b), F(2 * a, b), F(a * 2, b * b * 2) * 4, F(b * b, 2 * a)]
@@ -294,21 +294,31 @@ def q8(r):
                 topic="음함수의 미분법", level="중")
 
 
+SETS = ["ㄱ", "ㄴ", "ㄷ", "ㄱ, ㄴ", "ㄱ, ㄷ", "ㄴ, ㄷ", "ㄱ, ㄴ, ㄷ"]
+
+
 def q9(r):
-    a, b = r.choice([1, 2, 3, -1, -2]), r.choice([1, 2, 3])
-    if r.random() < 0.5:
-        f = lambda x: math.exp(a * x) * math.sin(b * x)
-        f1, f2 = b, 2 * a * b
-        txt = "%s sin %s" % (ex(a), "x" if b == 1 else "%dx" % b)
-    else:
-        f = lambda x: math.exp(a * x) * math.cos(b * x)
-        f1, f2 = a, a * a - b * b
-        txt = "%s cos %s" % (ex(a), "x" if b == 1 else "%dx" % b)
-    ans = F(f1 + f2)
-    assert near(d1(f, 0), f1, 1e-7) and near(d2(f, 0), f2, 1e-4)
-    ch, an = mc(r, ans, [F(f2), F(f1), F(f1 - f2), F(f1 + a * a + b * b), F(f1 + 2 * f2), F(f1 + a * b)])
-    return dict(type="mc", prompt="함수 f(x) = %s에 대하여 f'(0) + f''(0)의 값은?" % txt, choices=ch, answer=an,
-                why="f'(0) = %d, f''(0) = %d이므로 %d." % (f1, f2, f1 + f2), topic="이계도함수", level="중상")
+    """<보기> ㄱㄴㄷ — f(x) = (x + c)e^(ax) 의 도함수·이계도함수 (모의고사형)"""
+    a, c = r.choice([1, 2, 3, -1, -2]), r.randint(-2, 3)
+    truth = r.choice([(1, 0, 0), (1, 1, 0), (1, 0, 1), (0, 1, 1), (1, 1, 1), (0, 1, 0), (0, 0, 1)])
+    f = lambda x: (x + c) * math.exp(a * x)
+    f1, f2, root = a * c + 1, a * a * c + 2 * a, -c - F(2, a)
+    assert near(d1(f, 0), f1, 1e-6) and near(d2(f, 0), f2, 1e-4) and abs(d2(f, float(root))) < 1e-4
+    w1, w2, wroot = a * c, a * a * c + a, -c - F(1, a)
+    assert w1 != f1 and w2 != f2 and wroot != root and abs(d2(f, float(wroot))) > 1e-3
+    nm = lambda v: fs(v).replace("-", M)
+    lines = ["ㄱ. f'(0) = %s이다." % nm(f1 if truth[0] else w1), "ㄴ. f''(0) = %s이다." % nm(f2 if truth[1] else w2),
+             "ㄷ. 방정식 f''(x) = 0의 해는 x = %s이다." % nm(root if truth[2] else wroot)]
+    key = ", ".join("ㄱㄴㄷ"[k] for k, t in enumerate(truth) if t)
+    others = [x for x in SETS if x != key]
+    r.shuffle(others)
+    opts = sorted([key] + others[:4], key=SETS.index)
+    fx = ("x" if c == 0 else "(%s)" % lin(1, c)) + ex(a)
+    return dict(type="mc", prompt="함수 f(x) = %s에 대하여 옳은 것만을 <보기>에서 있는 대로 고른 것은?" % fx,
+                box={"title": "보기", "lines": lines}, choices=opts, answer=str(opts.index(key) + 1),
+                why="f'(x) = (%s)%s, f''(x) = (%s)%s이므로 f'(0) = %s, f''(0) = %s, f''(x) = 0의 해는 x = %s." % (
+                    lin(a, a * c + 1), ex(a), lin(a * a, a * a * c + 2 * a), ex(a), nm(f1), nm(f2), plain(root)),
+                topic="곱의 미분법과 이계도함수(<보기>)", level="중상")
 
 
 def q10(r):
@@ -363,7 +373,7 @@ def q11(r):
                 choices=ch, answer=an, why="극한값은 (%d + %d)f'(1)이고 f'(1) = %d이므로 %d." % (a, b, fp, ans), topic="미분계수와 극한", level="상")
 
 
-def q12(r):
+def q12_cubic(r):
     while True:
         a, b, m = r.randint(1, 5), r.randint(-3, 3), r.choice([1, 2, -1])
         k = m ** 3 + a * m + b
@@ -385,6 +395,39 @@ def q12(r):
                 % (co(a, "x"), sg(b, str(abs(b))) if b else "", k), choices=ch, answer=an,
                 why="f(%d) = %d이므로 g(%d) = %d, g'(%d) = [[1/f'(%d)]] = [[1/%d]]. h'(%d) = g(%d) + %s·g'(%d) = %s." % (m, k, k, m, k, m, D, k, k, str(k) if k > 0 else "(%d)" % k, k, plain(ans)),
                 topic="역함수의 미분법", level="상")
+
+
+def q12_cond(r):
+    """(가)(나) 조건을 만족시키는 함수의 역함수 — 미분계수의 정의 + 역함수의 미분법 (모의고사형)"""
+    x0, p, d = r.choice([1, 2, 3]), r.choice([1, 2, 3, 4, 5]), r.choice([2, 3, 4, 5, 6])
+    kind = r.choice(["x^2g", "g/x", "xg"])
+    if kind == "x^2g":
+        ans, htxt = 2 * p * x0 + F(p * p, d), "x^2g(x)"
+        wrong = [2 * p * x0 + p * p * d, F(p * p, d), 2 * p * x0 + F(1, d), 2 * p * x0 + F(p, d), 2 * x0 * x0 + F(x0 * x0, d)]
+        calc = "h'(x) = 2xg(x) + x^2g'(x)"
+    elif kind == "g/x":
+        ans, htxt = (F(p, d) - x0) / (p * p), "[[g(x)/x]]"
+        wrong = [(F(p, d) + x0) / (p * p), (x0 - F(p, d)) / (p * p), (F(p) * d - x0) / (p * p), F(1, d * p), (F(p, d) - x0) / p]
+        calc = "h'(x) = [[xg'(x) − g(x)/x^2]]"
+    else:
+        ans, htxt = x0 + F(p, d), "xg(x)"
+        wrong = [x0 + p * d, F(p, d), x0 + F(1, d), p + F(x0, d), x0 - F(p, d)]
+        calc = "h'(x) = g(x) + xg'(x)"
+    # 조건을 만족시키는 실제 함수 f(x) = d(x − x0) + p 로 검산
+    g = lambda y: x0 + (y - p) / d
+    hh = {"x^2g": lambda y: y * y * g(y), "g/x": lambda y: g(y) / y, "xg": lambda y: y * g(y)}[kind]
+    assert near(d1(hh, p, 1e-5), ans, 1e-6)
+    ch, an = mc(r, ans, wrong)
+    # (가)(나)는 상자(box)에 넣지 않는다: 인쇄 화면 상자 안에서는 lim 기호가 상자 제목 자리로 올라가 버린다(.bogi b 규칙)
+    return dict(type="mc", prompt="실수 전체의 집합에서 미분가능한 함수 f(x)가 다음 조건을 만족시킨다.\n(가) 모든 실수 x에 대하여 f'(x) > 0이다.\n(나) lim_{x→%d} [[f(x) − %d/x − %d]] = %d\n함수 f(x)의 역함수를 g(x)라 할 때, 함수 h(x) = %s에 대하여 h'(%d)의 값은?" % (x0, p, x0, d, htxt, p),
+                choices=ch, answer=an,
+                why="(나)에서 f(%d) = %d, f'(%d) = %d이므로 g(%d) = %d, g'(%d) = [[1/%d]]. %s에 x = %d%s 대입하면 %s." % (
+                    x0, p, x0, d, p, x0, p, d, calc, p, "을" if str(p)[-1] in "0136" else "를", plain(ans)),
+                topic="역함수의 미분법((가)(나) 조건)", level="상")
+
+
+def q12(r):
+    return q12_cond(r) if r.random() < 0.5 else q12_cubic(r)
 
 
 # ------------------------------------------------------------------ 서답·서술

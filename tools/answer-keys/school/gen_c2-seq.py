@@ -15,6 +15,77 @@ def mc(r, ans, wrong, **kw):
         wrong = list(wrong) + [int(w) if isinstance(ans, int) and w.denominator == 1 else w for w in pad]
     return _mc(r, ans, wrong, **kw)
 
+# ---- 정답 번호 고르게 (2층 검수팀 H, 12/15) ------------------------------------------------------------------
+# common.mc 는 정답보다 작은/큰 오답 후보가 모자라면 정답 자리를 가운데로 당겨 ②·③에 몰린다.
+# 여기서는 정답 자리(①~⑤)를 먼저 정하고 — 지금까지 가장 덜 쓰인 자리부터 — 그 자리에 맞게
+# 정답보다 작은 오답·큰 오답을 고른다. 출제자가 준 실수 유형 오답을 먼저 쓰고, 모자란 쪽만 정답 근처 값(같은 간격)으로 채운다.
+# 양수 정답에 0·음수 채움값은 넣지 않고, lo/hi 범위도 지킨다. 최종 검사(서로 다른 5개·정답 하나)는 common.mc 가 한다.
+_mc_common = _mc      # common.mc 원본(위의 예비 오답 감싸개는 더 쓰지 않는다 — 개수 문제에 음수·분수 보기가 섞이던 원인)
+_SLOT_USE = [0, 0, 0, 0, 0]
+
+
+def _pick_slot(r, feasible):
+    m = min(_SLOT_USE[t] for t in feasible)
+    t = r.choice([t for t in feasible if _SLOT_USE[t] == m])
+    _SLOT_USE[t] += 1
+    return t
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None):
+    isnum = lambda v: isinstance(v, (int, F)) and not isinstance(v, bool)
+    if not isnum(ans) or keep_order:
+        if keep_order:
+            return _mc_common(r, ans, wrong, fmt=fmt, keep_order=True, lo=lo, hi=hi)
+        # 문자열 보기: 순서에 뜻이 없으므로 정답 자리를 고르게 정하고 오답은 준 순서대로 둔다
+        f = fmt or str
+        others = []
+        for w in wrong:
+            if w != ans and w not in others and len(others) < 4:
+                others.append(w)
+        assert len(others) == 4, ("보기가 5개가 안 됨", ans, wrong)
+        t = _pick_slot(r, range(5))
+        opts = others[:t] + [ans] + others[t:]
+        shown = [f(o) for o in opts]
+        assert len(set(shown)) == 5
+        return shown, str(t + 1)
+    ok = lambda v: v != ans and (lo is None or v > lo) and (hi is None or v <= hi)
+    norm = lambda v: int(v) if isinstance(v, F) and v.denominator == 1 and isinstance(ans, int) else v
+    f = fmt or fs
+    given = []
+    for w in wrong:
+        if isnum(w) and ok(w) and norm(w) not in given:
+            given.append(norm(w))
+    intonly = isinstance(ans, int) or F(ans).denominator == 1
+    if intonly:
+        diffs = [abs(w - ans) for w in given if F(w).denominator == 1]
+        step = min(diffs) if diffs else 1
+        if step > max(3, abs(ans)):       # 오답이 정답에서 아주 멀리만 있으면 1 간격으로
+            step = 1
+    else:
+        step = F(1, F(ans).denominator)
+    def fill(side, have):
+        out, k = list(have), 1
+        while len(out) < 4 and k <= 40:
+            c = norm(ans + side * k * step)
+            k += 1
+            if not ok(c) or c in out or c in given:
+                continue
+            if ans > 0 and c <= 0:          # 양수 정답에 0·음수 채움값 금지
+                continue
+            if f(c) in [f(x) for x in out] or f(c) == f(ans):
+                continue
+            out.append(c)
+        return out[:4]
+    lows = fill(-1, [w for w in given if w < ans])
+    highs = fill(1, [w for w in given if w > ans])
+    feasible = [t for t in range(5) if t <= len(lows) and 4 - t <= len(highs)]
+    if not feasible:
+        return _mc_common(r, ans, wrong, fmt=fmt, lo=lo, hi=hi)
+    t = _pick_slot(r, feasible)
+    return _mc_common(r, ans, lows[:t] + highs[:4 - t], fmt=fmt, lo=lo, hi=hi)
+# ------------------------------------------------------------------------------------------------------------
+
+
 META = dict(unit="c2-seq", tag="기하미적2-04", title="수열의 극한", grade="기하·미적분2")
 M = "−"
 LIM = "lim_{n→∞} "
@@ -157,19 +228,41 @@ def q6(r):
                 topic="극한의 성질", level="중")
 
 
+SETS = ["ㄱ", "ㄴ", "ㄷ", "ㄱ, ㄴ", "ㄱ, ㄷ", "ㄴ, ㄷ", "ㄱ, ㄴ, ㄷ"]
+A_, B_ = "{a_{n}}", "{b_{n}}"
+SER = lambda c: "급수 %s_{1} + %s_{2} + %s_{3} + ⋯" % (c, c, c)
+# ※ 인쇄 화면의 <보기> 상자 안에서는 lim_{…}·∑_{…} 기호가 상자 제목 자리로 튀어 올라간다(print-room.html 의 .bogi b 규칙) → 상자 안 문장은 기호 없이 말로 쓴다.
+BOGI_T = ["%s 가 수렴하면 수열 %s은 0으로 수렴한다." % (SER("a"), A_),
+          "수열 %s이 0으로 수렴하지 않으면 %s 는 발산한다." % (A_, SER("a")),
+          "두 수열 %s, %s이 모두 수렴하면 수열 {a_{n} + b_{n}}도 수렴한다." % (A_, B_),
+          "수열 %s이 수렴하면 수열 {a_{n+1} − a_{n}}은 0으로 수렴한다." % A_,
+          "두 수열 %s, {a_{n} + b_{n}}이 모두 수렴하면 수열 %s도 수렴한다." % (A_, B_),
+          "수열 %s이 수렴하면 수열 {a_{n}^2}도 수렴한다." % A_]
+BOGI_F = ["수열 %s이 0으로 수렴하면 %s 는 수렴한다." % (A_, SER("a")),                             # 반례: a_n = 1/n, √(n+1) − √n
+          "수열 {a_{n} + b_{n}}이 수렴하면 두 수열 %s, %s은 모두 수렴한다." % (A_, B_),               # 반례: a_n = n, b_n = −n
+          "수열 {a_{n}b_{n}}이 수렴하면 두 수열 %s, %s 중 적어도 하나는 수렴한다." % (A_, B_),        # 반례: a_n = b_n = (−1)^n
+          "수열 {a_{n}^2}이 수렴하면 수열 %s도 수렴한다." % A_,                                        # 반례: a_n = (−1)^n
+          "두 수열 %s, %s이 모두 발산하면 수열 {a_{n} + b_{n}}도 발산한다." % (A_, B_),               # 반례: a_n = n, b_n = −n
+          "두 수열 %s, %s이 수렴하고 모든 자연수 n에 대하여 a_{n} < b_{n}이면 수열 %s의 극한값은 수열 %s의 극한값보다 작다." % (A_, B_, A_, B_)]   # 반례: a_n = 0, b_n = 1/n
+
+
 def q7(r):
-    a, g, c = r.choice([0, 1, 2]), r.choice([1, 2, 3]), r.choice([1, 2, 3, 4, 6])
-    ans = F(c, g) * sum(F(1, a + j) for j in range(1, g + 1))
-    N = 40
-    direct = sum(F(c, (n + a) * (n + a + g)) for n in range(1, N + 1))
-    assert direct == F(c, g) * (sum(F(1, a + j) for j in range(1, g + 1)) - sum(F(1, N + a + j) for j in range(1, g + 1)))
-    first = F(c, g) * F(1, a + 1)
-    ch, a2 = mc(r, ans, [ans * g, first, F(c, g), ans / g if g > 1 else ans * 2, F(c, (a + 1) * (a + 1 + g))])
-    d1 = "n" if a == 0 else "n + %d" % a
-    den = "%s(n + %d)" % ("n" if a == 0 else "(%s)" % d1, a + g)
-    return dict(type="mc", prompt="급수 %s[[%d/%s]]의 합은?" % (SUM, c, den), choices=ch, answer=a2,
-                why="[[%d/%s]] = %s([[1/%s]] − [[1/n + %d]])로 나누어 소거하면 %s." % (c, den, "" if c == g else fs(F(c, g)), d1, a + g, plain(ans)),
-                topic="급수의 합(부분분수)", level="중")
+    """<보기> ㄱㄴㄷ — 수열·급수의 수렴과 발산 (모의고사형)"""
+    truth = r.choice([(1, 0, 0), (1, 1, 0), (1, 0, 1), (0, 1, 1), (1, 1, 1), (0, 1, 0), (0, 0, 1)])
+    while True:
+        tp, fp = r.sample(BOGI_T, 3), r.sample(BOGI_F, 3)
+        lines = [(tp if t else fp)[k] for k, t in enumerate(truth)]
+        if not (BOGI_T[5] in lines and BOGI_F[3] in lines) and not (BOGI_T[0] in lines and BOGI_F[0] in lines) and not (BOGI_T[2] in lines and BOGI_F[1] in lines):
+            break
+    key = ", ".join("ㄱㄴㄷ"[k] for k, t in enumerate(truth) if t)
+    others = [x for x in SETS if x != key]
+    r.shuffle(others)
+    opts = sorted([key] + others[:4], key=SETS.index)
+    return dict(type="mc", prompt="두 수열 {a_{n}}, {b_{n}}에 대하여 옳은 것만을 <보기>에서 있는 대로 고른 것은?",
+                box={"title": "보기", "lines": ["ㄱ. " + lines[0], "ㄴ. " + lines[1], "ㄷ. " + lines[2]]},
+                choices=opts, answer=str(opts.index(key) + 1),
+                why="수렴하는 수열·급수의 성질로 참인 것을 확인하고, 거짓인 것은 반례를 든다(a_{n} = [[1/n]], a_{n} = (−1)^n, a_{n} = n과 b_{n} = −n 등).",
+                topic="수열과 급수의 수렴·발산(<보기>)", level="중")
 
 
 def q8(r):
@@ -279,6 +372,13 @@ def q12(r):
 
 
 # ------------------------------------------------------------------ 서답·서술
+_DECK13 = [(rt, F(a)) for rt in (F(1, 2), F(1, 3), F(2, 3), F(1, 4), F(3, 4), F(2, 5), F(3, 5), F(1, 5)) for a in range(2, 13)
+           if (a * (1 + rt)).denominator == 1 and (a / (1 - rt)).denominator <= 4]
+random.Random("c2-seq-deck13").shuffle(_DECK13)
+_DECK15 = [(p, q) for p in range(1, 5) for q in range(-3, 8) if p + q > 0]
+random.Random("c2-seq-deck15").shuffle(_DECK15)
+
+
 def s13(r):
     while True:
         rt = r.choice([F(1, 2), F(1, 3), F(2, 3), F(1, 4), F(3, 4), F(2, 5), F(3, 5), F(1, 5)])
@@ -286,6 +386,8 @@ def s13(r):
         P, Q = a * (1 + rt), a / (1 - rt)
         if P.denominator == 1 and Q.denominator <= 4:
             break
+    rt, a = _DECK13.pop()                    # 20회가 서로 다르게: 가능한 구성을 섞어 한 장씩(위의 뽑기는 난수 흐름 유지용. 2라운드)
+    P, Q = a * (1 + rt), a / (1 - rt)
     r2 = 1 - P / Q
     sols = [x for x in (F(k, d) for d in range(1, 40) for k in range(1, d)) if x * x == r2]
     assert sols and sols[0] == rt
@@ -322,6 +424,7 @@ def s15(r):
         p, q = r.randint(1, 4), r.randint(-3, 7)
         if p + q > 0:
             break
+    p, q = _DECK15.pop()
     d, a1 = 2 * p, p + q
     def a(n): return 2 * p * n + q - p
     for n in range(1, 30):

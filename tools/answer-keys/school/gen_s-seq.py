@@ -4,35 +4,47 @@
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 
 
+_SLOT_USE = [0, 0, 0, 0, 0]
+
+
 def mcb(r, ans, wrong, fmt=None, lo=None, hi=None, keep_order=False):
-    """mc() 앞에서 정답 위치가 한쪽(늘 ②, 늘 ④ 등)으로 몰리지 않게 정답보다 작은/큰 오답 수를 고르게 맞춘다.
-    오답은 주어진 후보(학생 실수)를 먼저 쓰고, 모자라면 정답 근처 값으로 채운다. 최종 검사는 common.mc() 가 한다."""
+    """mc() 앞에서 정답 자리(①~⑤)를 먼저 정한다 — 지금까지 가장 덜 쓰인 자리부터 — 그리고 그 자리에 맞게 정답보다 작은/큰 오답을 고른다.
+    오답은 주어진 후보(학생 실수)를 먼저 쓰고, 모자란 쪽만 정답 근처 값(후보와 같은 간격)으로 채운다. 양수 정답에 0·음수 채움 금지.
+    최종 검사(서로 다른 5개·정답 하나)는 common.mc() 가 한다."""
     ok = lambda v: v != ans and (lo is None or v > lo) and (hi is None or v <= hi)
     cands = []
     for w in wrong:
-        if isinstance(w, (int, F)) and ok(w) and w not in cands:
-            cands.append(int(w) if isinstance(w, F) and w.denominator == 1 else w)
-    step = F(1, F(ans).denominator) if isinstance(ans, F) and F(ans).denominator > 1 else 1
-    pos = r.randint(1, 5)
-    for _ in range(5):
-        below = [w for w in cands if w < ans][:pos - 1]
-        above = [w for w in cands if w > ans][:5 - pos]
-        k = 1
-        while len(below) < pos - 1 and k < 60:
-            c = ans - k * step
-            if ok(c) and c not in below and c not in cands:
-                below.append(c)
+        if isinstance(w, (int, F)) and ok(w):
+            w = int(w) if isinstance(w, F) and w.denominator == 1 else w
+            if w not in cands:
+                cands.append(w)
+    if isinstance(ans, F) and F(ans).denominator > 1:
+        step = F(1, F(ans).denominator)
+    else:
+        diffs = [abs(w - ans) for w in cands if F(w).denominator == 1]
+        step = min(diffs) if diffs else 1
+        if step > max(3, abs(ans) // 4):
+            step = 1
+    def fill(side, have):
+        out, k = list(have), 1
+        while len(out) < 4 and k <= 60:
+            c = ans + side * k * step
             k += 1
-        k = 1
-        while len(above) < 5 - pos and k < 60:
-            c = ans + k * step
-            if ok(c) and c not in above and c not in cands:
-                above.append(c)
-            k += 1
-        if len(below) == pos - 1 and len(above) == 5 - pos:
-            return mc(r, ans, below + above, fmt=fmt, lo=lo, hi=hi)
-        pos = pos + 1 if len(below) < pos - 1 else pos - 1
-    return mc(r, ans, wrong, fmt=fmt, lo=lo, hi=hi)
+            if not ok(c) or c in out or c in cands or (ans > 0 and c <= 0):
+                continue
+            out.append(c)
+        return out[:4]
+    below = fill(-1, [w for w in cands if w < ans])
+    above = fill(1, [w for w in cands if w > ans])
+    feas = [t for t in range(5) if t <= len(below) and 4 - t <= len(above)]
+    if not feas:
+        return mc(r, ans, wrong, fmt=fmt, lo=lo, hi=hi)
+    m = min(_SLOT_USE[t] for t in feas)
+    t = r.choice([x for x in feas if _SLOT_USE[x] == m])
+    _SLOT_USE[t] += 1
+    ch, an = mc(r, ans, below[:t] + above[:4 - t], fmt=fmt, lo=lo, hi=hi)
+    assert an == str(t + 1)
+    return ch, an
 
 META = dict(unit="s-seq", tag="대수-05", title="등차수열과 등비수열", grade="대수")
 
@@ -102,7 +114,7 @@ def q2(r):
         if abs(G(k)) <= 3000:
             break
     ans = G(k)
-    ch, an = mcb(r, ans, [-ans, G(k - 1), G(k + 1), G(j) * q ** (k - j - 1), a1 * abs(q) ** (k - 1)])
+    ch, an = mcb(r, ans, [-ans, G(k - 1), G(k + 1), -G(k - 1), -G(k + 1), G(k - 2), -G(k - 2), G(k + 2), -G(k + 2), G(k - 3), -G(k - 3), G(k + 3), -G(k + 3)])
     return dict(type="mc", prompt="공비가 실수인 등비수열 {a_{n}}에서 %s = %d, %s = %d일 때, %s의 값은?" % (a_(i), G(i), a_(j), G(j), a_(k)),
                 choices=ch, answer=an,
                 why="r^3 = %d ÷ (%d) = %d이고 r는 실수이므로 r = %d. %s = %s × r^(%d) = %d." % (G(j), G(i), q ** 3, q, a_(k), a_(j), k - j, ans),
@@ -171,22 +183,71 @@ def q6(r):
                 topic="수열의 합과 일반항", level="중")
 
 
+SETS = ["ㄱ", "ㄴ", "ㄷ", "ㄱ, ㄴ", "ㄱ, ㄷ", "ㄴ, ㄷ", "ㄱ, ㄴ, ㄷ"]
+
+
+def set_choices(r, key):
+    """<보기> ㄱㄴㄷ 문항의 보기 5개(늘 쓰는 순서)와 정답 번호 — 정답 자리가 한 번호로 몰리지 않게 덜 쓰인 자리부터."""
+    ki = SETS.index(key)
+    feas = [t for t in range(5) if t <= ki and 4 - t <= len(SETS) - 1 - ki]
+    m = min(_SLOT_USE[t] for t in feas)
+    t = r.choice([x for x in feas if _SLOT_USE[x] == m])
+    _SLOT_USE[t] += 1
+    opts = sorted(r.sample(SETS[:ki], t)) + [key] + sorted(r.sample(SETS[ki + 1:], 4 - t))
+    opts.sort(key=SETS.index)
+    assert opts.index(key) == t and len(set(opts)) == 5
+    return opts, str(t + 1)
+
+
 def q7(r):
-    """등차수열 합의 최댓값"""
+    """<보기> ㄱㄴㄷ — S_p = S_q 인 등차수열(첫째항 양수)의 항의 부호·합의 최대·합이 0 (모의고사형)
+    2a_{1} + (p + q − 1)d = 0 이므로 조건을 만족시키는 수열은 모두 한 수열의 양수 배 → 참·거짓이 수열에 따라 달라지지 않는다."""
     while True:
-        a1, d = r.randint(25, 60), -r.choice([2, 3, 4, 5])
-        terms = [a1 + i * d for i in range(60)]
-        if 0 not in terms:
+        p = r.randint(3, 8); q = p + r.randint(2, 9); s = p + q
+        if s > 22:
+            continue
+        d = -2; a1 = s - 1                       # 대표 수열(검사용): 2a1 + (s − 1)d = 0
+        A = lambda n: a1 + (n - 1) * d
+        Sx = lambda n: sum(A(t) for t in range(1, n + 1))
+        assert Sx(p) == Sx(q) and a1 > 0
+        best = max(Sx(n) for n in range(1, 60))
+        argmax = [n for n in range(1, 60) if Sx(n) == best]
+        posmax = max(n for n in range(1, 60) if Sx(n) > 0)
+        if s % 2:                               # 가운데 항이 0
+            m = (s + 1) // 2
+            assert A(m) == 0 and argmax == [m - 1, m]
+            g1 = [("%s = 0" % a_(m), A(m) == 0), ("%s = 0" % a_(m + 1), A(m + 1) == 0), ("%s > 0" % a_(m - 1), A(m - 1) > 0), ("%s < 0" % a_(m - 1), A(m - 1) < 0)]
+            g2 = [("%s = %s" % (S(m - 1), S(m)), Sx(m - 1) == Sx(m)), ("%s > %s" % (S(m), S(m + 1)), Sx(m) > Sx(m + 1)),
+                  ("%s < %s" % (S(m), S(m + 1)), Sx(m) < Sx(m + 1)), ("%s < %s" % (S(m - 1), S(m)), Sx(m - 1) < Sx(m))]
+            note = "%s − %s = %s + ⋯ + %s = 0에서 %s + %s = 0, 곧 %s = 0. 첫째항이 양수이므로 공차는 음수이고 S_{n}은 n = %d, %d일 때 최대(%s = %s)." % (S(q), S(p), a_(p + 1), a_(q), a_(p + 1), a_(q), a_(m), m - 1, m, S(m - 1), S(m))
+        else:
+            h = s // 2
+            assert A(h) + A(h + 1) == 0 and argmax == [h]
+            g1 = [("%s + %s = 0" % (a_(h), a_(h + 1)), A(h) + A(h + 1) == 0), ("%s > 0" % a_(h), A(h) > 0), ("%s = 0" % a_(h), A(h) == 0), ("%s > 0" % a_(h + 1), A(h + 1) > 0)]
+            g2 = [("S_{n}의 값이 최대가 되도록 하는 자연수 n의 값은 %d이다." % h, argmax == [h]),
+                  ("S_{n}의 값이 최대가 되도록 하는 자연수 n의 값은 %d이다." % (h + 1), argmax == [h + 1]),
+                  ("%s > %s" % (S(h), S(h + 1)), Sx(h) > Sx(h + 1)), ("%s < %s" % (S(h - 1), S(h + 1)), Sx(h - 1) < Sx(h + 1))]
+            note = "%s − %s = %s + ⋯ + %s = 0에서 %s + %s = 0. 첫째항이 양수이므로 공차는 음수이고 %s > 0 > %s, 따라서 n = %d일 때만 최대." % (S(q), S(p), a_(p + 1), a_(q), a_(h), a_(h + 1), a_(h), a_(h + 1), h)
+        g3 = [("%s = 0" % S(s), Sx(s) == 0), ("%s = 0" % S(s - 1), Sx(s - 1) == 0), ("%s < 0" % S(s + 1), Sx(s + 1) < 0),
+              ("S_{n} > 0을 만족시키는 자연수 n의 최댓값은 %d이다." % (s - 1), posmax == s - 1),
+              ("S_{n} > 0을 만족시키는 자연수 n의 최댓값은 %d이다." % s, posmax == s)]
+        pick = [r.choice(g1), r.choice(g2), r.choice(g3)]
+        key = [nm for nm, (_, tf) in zip("ㄱㄴㄷ", pick) if tf]
+        if key:
             break
-    sums = [sum(terms[:n]) for n in range(1, 60)]
-    ans = max(sums)
-    n0 = sums.index(ans) + 1
-    assert sums.count(ans) == 1
-    ch, an = mcb(r, ans, [sums[n0], sums[n0 - 2], ans + terms[n0], ans + a1, ans - abs(d)])
-    return dict(type="mc", prompt="첫째항이 %d, 공차가 %d인 등차수열 {a_{n}}의 첫째항부터 제n항까지의 합을 S_{n}이라 할 때, S_{n}의 최댓값은?" % (a1, d),
-                choices=ch, answer=an,
-                why="a_{n} = %d %s(n − 1) > 0인 n은 %d까지이므로 최댓값은 %s = %d." % (a1, sgn(d), n0, S(n0), ans),
-                topic="등차수열의 합의 최대", level="중")
+    # 다른 수열(양수 배)로도 참·거짓이 같은지 다시 확인
+    for mul in (F(1, 2), 3):
+        B = lambda n: mul * (a1 + (n - 1) * d)
+        SB = lambda n: sum(B(t) for t in range(1, n + 1))
+        assert SB(p) == SB(q) and max(n for n in range(1, 60) if SB(n) > 0) == posmax and [n for n in range(1, 60) if SB(n) == max(SB(t) for t in range(1, 60))] == argmax
+    key = ", ".join(key)
+    ch, an = set_choices(r, key)
+    lines = ["%s. %s" % (nm, st) for nm, (st, _) in zip("ㄱㄴㄷ", pick)]
+    tf = " ".join("%s %s" % (nm, "참" if t else "거짓") for nm, (_, t) in zip("ㄱㄴㄷ", pick))
+    return dict(type="mc", prompt="첫째항이 양수인 등차수열 {a_{n}}의 첫째항부터 제n항까지의 합을 S_{n}이라 하자. %s = %s일 때, <보기>에서 옳은 것만을 있는 대로 고른 것은?" % (S(p), S(q)),
+                box={"title": "보기", "lines": lines}, choices=ch, answer=an,
+                why="%s 또 %s = [[%d(a_{1} + %s)/2]] = [[%d(%s + %s)/2]] = 0이고 n < %d이면 S_{n} > 0, n > %d이면 S_{n} < 0. → %s" % (note, S(s), s, a_(s), s, a_(p + 1), a_(q), s, s, tf),
+                topic="등차수열의 합의 성질(보기)", level="중")
 
 
 def q8(r):
@@ -200,7 +261,7 @@ def q8(r):
         if A != 0 and abs(ans) <= 6000:
             break
     assert A != 0 and ans * A == B * B
-    ch, an = mcb(r, ans, [2 * B - A, B * q, B * q ** (g - 1), B + (B - A), -ans])
+    ch, an = mcb(r, ans, [2 * B - A, B * q, B * q ** (g - 1), B + (B - A), -ans, ans + A, ans - A, ans + B, ans - B, ans + 2 * A, ans - 2 * A])
     nm = lambda s: " + ".join(a_(s + t) for t in range(g))
     return dict(type="mc", prompt="등비수열 {a_{n}}에 대하여 %s = %d, %s = %d일 때, %s의 값은?" % (nm(1), A, nm(1 + g), B, nm(1 + 2 * g)),
                 choices=ch, answer=an,
@@ -209,35 +270,78 @@ def q8(r):
 
 
 def q9(r):
-    """a_{3} + a_{7}, a_{2}a_{8} → 항 (등차, 공차 양수)"""
+    """(가)(나) 조건 — |a_p| = |a_q| (공차 양수 → a_p = −a_q → 가운데 항 0), S_n = K → 항 (모의고사형)"""
     while True:
-        m, d = r.randint(-6, 10), r.randint(1, 5)
-        P = (m - 3 * d) * (m + 3 * d)
-        if P != 0:
-            break
-    k = r.randint(9, 15)
-    sols = [dd for dd in range(1, 50) if m * m - 9 * dd * dd == P]
-    assert sols == [d]
-    ans = m + (k - 5) * d
-    ch, an = mcb(r, ans, [m + (k - 5) * (-d), m + (k - 4) * d, m + (k - 6) * d, 2 * m + (k - 5) * d, ans + m])
-    return dict(type="mc", prompt="공차가 양수인 등차수열 {a_{n}}에 대하여 a_{3} + a_{7} = %d, a_{2} × a_{8} = %d일 때, %s의 값은?" % (2 * m, P, a_(k)),
+        p = r.randint(2, 5); q = p + r.choice([2, 4, 6]); m = (p + q) // 2
+        d = r.choice([1, 2, 3, 4, 5, 6])
+        n = r.randint(m + 2, 2 * m + 4)
+        k = r.randint(q + 1, q + 6)
+        if n == 2 * m - 1 or k == n:
+            continue
+        break
+    A = lambda t: (t - m) * d
+    K = sum(A(t) for t in range(1, n + 1))
+    assert K != 0 and abs(A(p)) == abs(A(q))
+    # 전수 확인: a_p = ±a_q, 공차 양수, S_n = K 를 만족시키는 (a_1, d) — 유리수 격자에서 하나뿐
+    sols = set()
+    for d2 in range(1, 61):
+        dd = F(d2, 4)
+        for sg in (1, -1):
+            # a_1 + (p − 1)dd = sg(a_1 + (q − 1)dd)
+            if sg == 1:
+                continue                         # (p − 1)dd = (q − 1)dd → dd = 0 뿐(모순)
+            x = -F(p + q - 2, 2) * dd
+            if n * x + F(n * (n - 1), 2) * dd == K:
+                sols.add((x, dd))
+    assert sols == {(F(A(1)), F(d))}, sols
+    ans = A(k)
+    ch, an = mcb(r, ans, [(k - m - 1) * d, (k - m + 1) * d, (k - 1) * d, k * d, (k - p) * d, (k - q) * d, ans + d * 2, ans - 2 * d], lo=0)
+    return dict(type="mc", prompt="공차가 양수인 등차수열 {a_{n}}의 첫째항부터 제n항까지의 합을 S_{n}이라 하자. 수열 {a_{n}}이 다음 조건을 만족시킬 때, %s의 값은?" % a_(k),
+                box={"title": "", "lines": ["(가) |%s| = |%s|" % (a_(p), a_(q)), "(나) %s = %s" % (S(n), str(K).replace("-", "−"))]},
                 choices=ch, answer=an,
-                why="a_{5} = %d이고 a_{2} = %d − 3d, a_{8} = %d + 3d이므로 %d − 9d^2 = %d, d = %d. %s = a_{5} + %dd = %d." % (m, m, m, m * m, P, d, a_(k), k - 5, ans),
-                topic="등차수열의 성질", level="상")
+                why="공차가 양수이므로 %s < %s이고, (가)에서 %s = −%s, 곧 %s + %s = 0이므로 %s = 0. a_{n} = (n − %d)d이므로 (나)에서 %s = %s = %sd = %s, d = %d. %s = %dd = %d." % (
+                    a_(p), a_(q), a_(p), a_(q), a_(p), a_(q), a_(m), m, S(n), "[[%d(a_{1} + %s)/2]]" % (n, a_(n)), str(K // d).replace("-", "−"), str(K).replace("-", "−"), d, a_(k), k - m, ans),
+                topic="조건을 만족시키는 등차수열", level="상")
 
 
 def q10(r):
-    """S_{m}, S_{2m} → S_{3m}"""
+    """S_{m}, S_{2m} → S_{3m}  /  (가)(나) 조건을 만족시키는 등비수열 (모의고사형)"""
+    if r.random() < 0.5:
+        return q10_geo(r)
     a1, d, m = r.randint(-10, 12), r.choice([-3, -2, -1, 1, 2, 3, 4]), r.choice([4, 5, 6, 8, 10])
     Sx = lambda n: n * (2 * a1 + (n - 1) * d) // 2
     X, Y = Sx(m), Sx(2 * m)
     ans = Sx(3 * m)
     assert ans == 3 * (Y - X)
-    ch, an = mcb(r, ans, [2 * Y - X, X + Y, 3 * Y - 2 * X, 3 * X, Y + (Y - X) + d])
+    ch, an = mcb(r, ans, [2 * Y - X, X + Y, 3 * Y - 2 * X, 3 * X, Y + (Y - X) + d, 3 * Y - 3 * X + m * m * d, 3 * Y - 3 * X - m * m * d, 2 * Y - X + m * m * d])
     return dict(type="mc", prompt="등차수열 {a_{n}}의 첫째항부터 제n항까지의 합을 S_{n}이라 하자. %s = %d, %s = %d일 때, %s의 값은?" % (S(m), X, S(2 * m), Y, S(3 * m)),
                 choices=ch, answer=an,
                 why="%s, %s − %s, %s − %s도 등차수열(공차 %d^2d)을 이루므로 %s = 3(%s − %s) = %d." % (S(m), S(2 * m), S(m), S(3 * m), S(2 * m), m, S(3 * m), S(2 * m), S(m), ans),
                 topic="등차수열의 합의 성질", level="상")
+
+
+def q10_geo(r):
+    """(가) a_i × a_j = c × a_{i+j−1} → a_1 = c, (나) a_u + a_{u+2} = N → 공비 → 항"""
+    while True:
+        c, q = r.choice([2, 3, 4, 5, 6]), r.choice([2, 3])
+        i = r.randint(2, 4); j = r.randint(i + 1, i + 3)
+        u = r.choice([1, 2, 3]); t = r.randint(4, 7)
+        G = lambda n: c * q ** (n - 1)
+        if G(t) <= 2000 and t not in (u, u + 2):
+            break
+    N = G(u) + G(u + 2)
+    assert G(i) * G(j) == c * G(i + j - 1)
+    # 전수 확인: 양수 공비 x 에 대해 c x^(u−1)(1 + x^2) 는 증가 → 해가 하나. 유리수 격자로도 확인.
+    sols = [F(a, b) for a in range(1, 40) for b in range(1, 13) if gcd(a, b) == 1 and c * F(a, b) ** (u - 1) * (1 + F(a, b) ** 2) == N]
+    assert sols == [F(q)], sols
+    ans = G(t)
+    ch, an = mcb(r, ans, [G(t - 1), G(t + 1), q ** (t - 1), c * c * q ** (t - 1), q ** t, G(t) + G(u), G(t) - G(u), G(t) + G(t - 1), G(t) - G(t - 2), G(t) + G(t - 2), c * q ** (t - 2) * (q + 1)], lo=0)
+    return dict(type="mc", prompt="모든 항이 양수인 등비수열 {a_{n}}이 다음 조건을 만족시킬 때, %s의 값은?" % a_(t),
+                box={"title": "", "lines": ["(가) %s × %s = %d%s" % (a_(i), a_(j), c, a_(i + j - 1)), "(나) %s + %s = %d" % (a_(u), a_(u + 2), N)]},
+                choices=ch, answer=an,
+                why="공비를 r라 하면 (가)에서 a_{1}^2 r^(%d) = %da_{1}r^(%d)이므로 a_{1} = %d. (나)에서 %s(1 + r^2) = %d, r > 0이므로 r = %d. %s = %d × %d^(%d) = %d." % (
+                    i + j - 2, c, i + j - 2, c, ("%d" % c if u == 1 else "%dr" % c if u == 2 else "%dr^2" % c), N, q, a_(t), c, q, t - 1, ans),
+                topic="조건을 만족시키는 등비수열", level="상")
 
 
 def q11(r):
@@ -267,7 +371,7 @@ def q12(r):
     ans = sum(abs(A(t)) for t in range(1, n + 1))
     plainsum = sum(A(t) for t in range(1, n + 1))
     neg = sum(-A(t) for t in range(1, n + 1) if A(t) < 0)
-    ch, an = mcb(r, ans, [plainsum, abs(plainsum), ans - 2 * abs(A(1)), plainsum + neg, ans + abs(A(1))])
+    ch, an = mcb(r, ans, [plainsum, abs(plainsum), ans - 2 * abs(A(1)), plainsum + neg, ans + abs(A(1)), ans + d, ans - d, ans + 2 * d, ans - 2 * d, ans + 2 * neg], lo=0)
     terms = " + ".join("|%s|" % a_(t) for t in (1, 2, 3)) + " + ⋯ + |%s|" % a_(n)
     return dict(type="mc", prompt="등차수열 {a_{n}}에서 %s = %d, %s = %d일 때, %s의 값은?" % (a_(i), A(i), a_(j), A(j), terms),
                 choices=ch, answer=an,
@@ -279,9 +383,9 @@ def q12(r):
 def s13(r):
     """세 양수 등비수열: 합과 곱 → 제곱의 합"""
     while True:
-        s = r.choice([1, 2, 3, 4]); m, k = r.sample(range(1, 6), 2)
+        s = r.choice([1, 2, 3, 4, 5]); m, k = r.sample(range(1, 7), 2)
         x, y, z = s * m * m, s * m * k, s * k * k
-        if x + y + z <= 100:
+        if x + y + z <= 130:
             break
     Sm, P = x + y + z, x * y * z
     ans = x * x + y * y + z * z

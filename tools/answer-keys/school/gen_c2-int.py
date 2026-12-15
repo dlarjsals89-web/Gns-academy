@@ -21,6 +21,77 @@ def ro(t):
     """식 t 뒤의 조사 '로/으로': 끝 숫자가 0·3·6이면 '으로'"""
     return "으로" if t and t[-1] in "036" else "로"
 
+# ---- 정답 번호 고르게 (2층 검수팀 H, 12/15) ------------------------------------------------------------------
+# common.mc 는 정답보다 작은/큰 오답 후보가 모자라면 정답 자리를 가운데로 당겨 ②·③에 몰린다.
+# 여기서는 정답 자리(①~⑤)를 먼저 정하고 — 지금까지 가장 덜 쓰인 자리부터 — 그 자리에 맞게
+# 정답보다 작은 오답·큰 오답을 고른다. 출제자가 준 실수 유형 오답을 먼저 쓰고, 모자란 쪽만 정답 근처 값(같은 간격)으로 채운다.
+# 양수 정답에 0·음수 채움값은 넣지 않고, lo/hi 범위도 지킨다. 최종 검사(서로 다른 5개·정답 하나)는 common.mc 가 한다.
+_mc_common = _mc      # common.mc 원본(위의 예비 오답 감싸개는 더 쓰지 않는다 — 개수 문제에 음수·분수 보기가 섞이던 원인)
+_SLOT_USE = [0, 0, 0, 0, 0]
+
+
+def _pick_slot(r, feasible):
+    m = min(_SLOT_USE[t] for t in feasible)
+    t = r.choice([t for t in feasible if _SLOT_USE[t] == m])
+    _SLOT_USE[t] += 1
+    return t
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None):
+    isnum = lambda v: isinstance(v, (int, F)) and not isinstance(v, bool)
+    if not isnum(ans) or keep_order:
+        if keep_order:
+            return _mc_common(r, ans, wrong, fmt=fmt, keep_order=True, lo=lo, hi=hi)
+        # 문자열 보기: 순서에 뜻이 없으므로 정답 자리를 고르게 정하고 오답은 준 순서대로 둔다
+        f = fmt or str
+        others = []
+        for w in wrong:
+            if w != ans and w not in others and len(others) < 4:
+                others.append(w)
+        assert len(others) == 4, ("보기가 5개가 안 됨", ans, wrong)
+        t = _pick_slot(r, range(5))
+        opts = others[:t] + [ans] + others[t:]
+        shown = [f(o) for o in opts]
+        assert len(set(shown)) == 5
+        return shown, str(t + 1)
+    ok = lambda v: v != ans and (lo is None or v > lo) and (hi is None or v <= hi)
+    norm = lambda v: int(v) if isinstance(v, F) and v.denominator == 1 and isinstance(ans, int) else v
+    f = fmt or fs
+    given = []
+    for w in wrong:
+        if isnum(w) and ok(w) and norm(w) not in given:
+            given.append(norm(w))
+    intonly = isinstance(ans, int) or F(ans).denominator == 1
+    if intonly:
+        diffs = [abs(w - ans) for w in given if F(w).denominator == 1]
+        step = min(diffs) if diffs else 1
+        if step > max(3, abs(ans)):       # 오답이 정답에서 아주 멀리만 있으면 1 간격으로
+            step = 1
+    else:
+        step = F(1, F(ans).denominator)
+    def fill(side, have):
+        out, k = list(have), 1
+        while len(out) < 4 and k <= 40:
+            c = norm(ans + side * k * step)
+            k += 1
+            if not ok(c) or c in out or c in given:
+                continue
+            if ans > 0 and c <= 0:          # 양수 정답에 0·음수 채움값 금지
+                continue
+            if f(c) in [f(x) for x in out] or f(c) == f(ans):
+                continue
+            out.append(c)
+        return out[:4]
+    lows = fill(-1, [w for w in given if w < ans])
+    highs = fill(1, [w for w in given if w > ans])
+    feasible = [t for t in range(5) if t <= len(lows) and 4 - t <= len(highs)]
+    if not feasible:
+        return _mc_common(r, ans, wrong, fmt=fmt, lo=lo, hi=hi)
+    t = _pick_slot(r, feasible)
+    return _mc_common(r, ans, lows[:t] + highs[:4 - t], fmt=fmt, lo=lo, hi=hi)
+# ------------------------------------------------------------------------------------------------------------
+
+
 META = dict(unit="c2-int", tag="기하미적2-06", title="여러 가지 적분법", grade="기하·미적분2")
 M = "−"
 VAL = {"": 1.0}
@@ -86,10 +157,11 @@ def mcE(r, ans, wrongs):
             cands.append(w)
     lows = [w for w in cands if w.val() < ans.val()]
     highs = [w for w in cands if w.val() > ans.val()]
-    t = r.randrange(5)
-    if len(highs) < 4 - t:
-        t = 4 - len(highs)
-    t = min(t, len(lows))
+    feas = [t for t in range(5) if t <= len(lows) and 4 - t <= len(highs)]
+    if feas:
+        t = _pick_slot(r, feas)        # 지금까지 덜 쓰인 정답 자리부터
+    else:
+        t = min(max(r.randrange(5), 4 - len(highs)), len(lows))
     opts = [ans] + lows[:t] + highs[:4 - t]
     for w in cands:
         if len(opts) < 5 and w not in opts:
@@ -153,8 +225,8 @@ def q1(r):
              Ex((E2, F(1, 2)), (E, a + b), ("", -a - b - F(1, 2))), Ex((E2, F(1, 2)), (E, a), ("", b - a + F(1, 2)))]
     ch, an = mcE(r, ans, wrong)
     return dict(type="mc", prompt="∫_{1}^{e} [[%s/x]] dx의 값은?" % poly([(1, 2), (a, 1), (b, 0)]), choices=ch, answer=an,
-                why="[[%s/x]] = %s로 나누어 적분: [[[1/2]]x^2%s + %d ln x]_{1}^(e) = %s." % (poly([(1, 2), (a, 1), (b, 0)]), poly([(1, 1), (a, 0)]) + " + [[%d/x]]" % b,
-                                                                              sg(a, co(abs(a), "x")) if a else "", b, str(ans)),
+                why="[[%s/x]] = %s로 나누어 적분: [[[1/2]]x^2%s + %sln x]_{1}^(e) = %s." % (poly([(1, 2), (a, 1), (b, 0)]), poly([(1, 1), (a, 0)]) + " + [[%d/x]]" % b,
+                                                                              sg(a, co(abs(a), "x")) if a else "", "" if b == 1 else "%d " % b, str(ans)),
                 topic="분수함수의 적분", level="하")
 
 
@@ -306,7 +378,7 @@ def q9(r):
                 topic="치환적분과 함수의 정적분", level="중상")
 
 
-def q10(r):
+def q10_parts2(r):
     while True:
         a, b = r.randint(-3, 3), r.randint(-2, 3)
         ans = Ex((E, 1 + b), ("", -(2 - a + b)))
@@ -316,9 +388,42 @@ def q10(r):
     wrong = [Ex((E, 1 + a + b), ("", -b)), Ex((E, 1 + b), ("", 2 - a + b)), Ex((E, 1 + a + b), ("", -(1 + a + b))), Ex((E, 1 + b), ("", -(a + b))),
              Ex((E, b - 1), ("", -(2 - a + b))), Ex((E, 1 + b), ("", -(2 + a + b)))]
     ch, an = mcE(r, ans, wrong)
-    return dict(type="mc", prompt="∫_{0}^{1} (%s)e^x dx의 값은?" % poly([(1, 2), (a, 1), (b, 0)]), choices=ch, answer=an,
+    return dict(type="mc", prompt="∫_{0}^{1} %se^x dx의 값은?" % ("x^2" if a == 0 and b == 0 else "(%s)" % poly([(1, 2), (a, 1), (b, 0)])), choices=ch, answer=an,
                 why="부분적분을 두 번 하면 ∫(%s)e^x dx = (%s)e^x + C. 0부터 1까지: %s." % (poly([(1, 2), (a, 1), (b, 0)]), poly([(1, 2), (a - 2, 1), (2 - a + b, 0)]), str(ans)),
                 topic="부분적분법(두 번)", level="중상")
+
+
+def q10_cond(r):
+    """(가)(나) 조건을 만족시키는 함수 — 부분적분 (모의고사형)"""
+    while True:
+        p, q = r.choice([1, 2, 3, 4]), r.choice([-2, -1, 0, 1, 2, 3])
+        c0, c1, B = r.randint(-3, 5), r.randint(-3, 6), r.randint(-4, 8)
+        ans = (p + q) * c1 - q * c0 - p * B
+        if c0 != c1 and p + q != 0 and ans != 0:
+            break
+    # 조건을 만족시키는 실제 함수 두 개(이차·삼차)로 검산: f(0) = c0, f(1) = c1, ∫_0^1 f = B
+    for extra in (0.0, 5.0):
+        # f(x) = c0 + (c1 − c0)x + k x(1 − x) + extra·x(1 − x)(1 − 2x)  (마지막 항은 세 조건에 영향을 주지 않는다)
+        k = 6 * (B - (c0 + c1) / 2)
+        df = lambda x: (c1 - c0) + k * (1 - 2 * x) + extra * (1 - 6 * x + 6 * x * x)
+        ff = lambda x: c0 + (c1 - c0) * x + k * x * (1 - x) + extra * x * (1 - x) * (1 - 2 * x)
+        assert near(ff(0), c0) and near(ff(1), c1) and near(simpson(ff, 0, 1), B, 1e-9)
+        assert near(simpson(lambda x: (p * x + q) * df(x), 0, 1), ans, 1e-8)
+    wrong = [(p + q) * c1 - q * c0 + p * B, (p + q) * c1 - p * B, (p + q) * c1 - q * c0 - B, p * c1 - p * B, (p + q) * c1 + q * c0 - p * B, (p + q) * (c1 - c0) - p * B]
+    ch, an = mc(r, ans, wrong)
+    lin_ = poly([(p, 1), (q, 0)])
+    lin_s = lin_ if q == 0 else "(%s)" % lin_
+    # (가)(나)는 상자(box)에 넣지 않는다: 인쇄 화면 상자 안에서는 ∫ 기호가 상자 제목 자리로 올라가 버린다(.bogi b 규칙)
+    return dict(type="mc", prompt="실수 전체의 집합에서 미분가능하고 도함수가 연속인 함수 f(x)가 다음 조건을 만족시킨다.\n(가) f(0) = %s, f(1) = %s\n(나) ∫_{0}^{1} f(x) dx = %s\n이때 ∫_{0}^{1} %sf'(x) dx의 값은?" % (
+                    str(c0).replace("-", M), str(c1).replace("-", M), str(B).replace("-", M), lin_s),
+                choices=ch, answer=an,
+                why="u = %s, v' = f'(x)로 부분적분하면 [%sf(x)]_{0}^(1) − %s∫_{0}^{1} f(x) dx = %s." % (
+                    lin_, lin_s, "" if p == 1 else p, ("%d" % ans).replace("-", M)),
+                topic="부분적분법((가)(나) 조건)", level="상")
+
+
+def q10(r):
+    return q10_cond(r) if r.random() < 0.6 else q10_parts2(r)
 
 
 def q11(r):
@@ -332,7 +437,8 @@ def q11(r):
              Ex(("", F(c * (k ** a - 1), a))), Ex((L, F(-c, a)), ("", F(c * k ** a, a * a))), Ex((L, F(c, a)), ("", F(-c * (k ** a - 1), a * a)))]
     ch, an = mcE(r, ans, wrong)
     gt = ("%se^t" % ("" if c == 1 else c)) if a == 1 else ("%se^(2t)" % ("" if c == 1 else c))
-    return dict(type="mc", prompt="함수 f(x) = ∫_{0}^{x} (x − t)%s dt에 대하여 f(ln %d)의 값은?" % (gt, k), choices=ch, answer=an,
+    gt1 = "e^t" if a == 1 else "e^(2t)"
+    return dict(type="mc", prompt="함수 f(x) = ∫_{0}^{x} %s(x − t)%s dt에 대하여 f(ln %d)의 값은?" % ("" if c == 1 else c, gt1, k), choices=ch, answer=an,
                 why="f(x) = x∫_{0}^{x}%s dt − ∫_{0}^{x}t·%s dt로 나누어 계산하면 f(x) = %s(%s − 1 − %sx), f(ln %d) = %s."
                 % (gt, gt, "" if c == a * a else fs(F(c, a * a)), "e^x" if a == 1 else "e^(%dx)" % a, "" if a == 1 else a, k, str(ans)), topic="정적분으로 정의된 함수", level="상")
 
@@ -356,13 +462,21 @@ def q12(r):
 
 
 # ------------------------------------------------------------------ 서답·서술
+# 13·16번: 20회가 서로 다르게 — 가능한 구성을 섞어 한 장씩 뽑는다(무작위 뽑기는 겹쳐서 14/20, 10/20 이었다. 2라운드)
+_DECK13 = [(k, n, c) for k in (1, 2, 3) for n in (1, 2, 3) for c in (1, 2, 3, 6) if not (k == 1 and n == 1 and c == 1)]
+random.Random("c2-int-deck13").shuffle(_DECK13)
+_DECK16 = [(a, b) for a in (1, 2, 3, -1, -2, -3, F(1, 2), F(-1, 2)) for b in (1, 2, 3)]
+random.Random("c2-int-deck16").shuffle(_DECK16)
+
+
 def s13(r):
-    k, n, c = r.choice([1, 2, 3]), r.choice([1, 2, 3]), r.choice([1, 2, 3, 6])
+    r.choice([1, 2, 3]), r.choice([1, 2, 3]), r.choice([1, 2, 3, 6])     # (난수 흐름 유지용 — 뒤 문항이 바뀌지 않게)
+    k, n, c = _DECK13.pop()
     ans = F(c * k ** (n + 1), n + 1)
     assert near(simpson(lambda x: c * math.log(x) ** n / x, 1, math.e ** k, 4000), ans)
     up = "e" if k == 1 else "e^%d" % k
     lnp = "ln x" if n == 1 else "(ln x)^%d" % n
-    return dict(type="short", prompt="∫_{1}^{%s} [[%s%s/x]] dx의 값을 구하시오." % (up, "" if c == 1 else c, lnp), answer=plain(ans), accept=[fs(ans)],
+    return dict(type="short", prompt="∫_{1}^{%s} [[%s%s/x]] dx의 값을 구하시오." % (up, "" if c == 1 else c, lnp), answer=plain(ans), accept=[fs(ans)] + ([plain(ans), str(float(ans))] if ans.denominator in (2, 4) else []),
                 why="ln x = t로 치환하면 [[1/x]]dx = dt, ∫_{0}^{%d} %st^%d dt = %s." % (k, "" if c == 1 else c, n, plain(ans)), topic="치환적분법(로그)", level="중")
 
 
@@ -438,7 +552,8 @@ def s15(r):
 
 
 def s16(r):
-    a, b = r.choice([1, 2, 3, -1, -2, -3, F(1, 2), F(-1, 2)]), r.choice([1, 2])
+    r.choice([1, 2, 3, -1, -2, -3, F(1, 2), F(-1, 2)]), r.choice([1, 2])
+    a, b = _DECK16.pop()
     a = F(a)
     ap = "π" if a == 1 else (M + "π" if a == -1 else ("%sπ" % (str(a.numerator).replace("-", M)) if a.denominator == 1 else ("%sπ/%d" % ("" if a.numerator == 1 else M, a.denominator))))
     Es = sym("e^(%s)" % ap, math.exp(float(a) * math.pi))
