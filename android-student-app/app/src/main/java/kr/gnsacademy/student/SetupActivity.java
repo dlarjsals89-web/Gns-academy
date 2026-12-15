@@ -156,21 +156,22 @@ public class SetupActivity extends AppCompatActivity {
 
     /* ------------------------------------------------------------ 저장 */
 
-    private void save() {
+    /** 화면에 적힌 값을 그대로 저장한다. 하나라도 비어 있으면 false. */
+    private boolean persist() {
         String url = CloudClient.norm(urlInput.getText().toString());
         String key = keyInput.getText().toString().trim();
         if (url.isEmpty()) {
             urlInput.setError("주소를 넣어 주세요");
-            return;
+            return false;
         }
         if (key.isEmpty()) {
             keyInput.setError("anon 키를 넣어 주세요");
-            return;
+            return false;
         }
         if (pickedId.isEmpty() && pickedName.isEmpty()) {
             Toast.makeText(this, "내 이름을 먼저 골라 주세요", Toast.LENGTH_SHORT).show();
             pickStudent();
-            return;
+            return false;
         }
 
         boolean studentChanged = !pickedId.equals(Prefs.studentId(this));
@@ -182,11 +183,15 @@ public class SetupActivity extends AppCompatActivity {
             Prefs.setLastAt(this, 0L);   // 학생이 바뀌면 기준점을 다시 잡는다
             Prefs.setLastCheck(this, 0L, "");
         }
-
         PassWorker.schedule(this);
+        paintStatus();
+        return true;
+    }
+
+    private void save() {
+        if (!persist()) return;
         PassWorker.runNow(this);
         Toast.makeText(this, "저장했습니다. 시험 통과를 확인할게요!", Toast.LENGTH_SHORT).show();
-        paintStatus();
         resultText.setText("저장 완료 · " + (pickedName.isEmpty() ? pickedId : pickedName));
         finish();
     }
@@ -204,10 +209,7 @@ public class SetupActivity extends AppCompatActivity {
     }
 
     private void checkNow() {
-        if (!Prefs.configured(this)) {
-            Toast.makeText(this, "주소와 키를 먼저 저장해 주세요", Toast.LENGTH_SHORT).show();
-            return;
-        }
+        if (!persist()) return;   // 화면에 적힌 값으로 바로 확인한다
         resultText.setText("확인 중…");
         new Thread(() -> {
             PassChecker.Result r = PassChecker.check(this);

@@ -73,12 +73,18 @@ cd android-student-app
 #   app/build/outputs/apk/release/app-release.apk      ← 직접 설치·테스트용
 ```
 
-검사:
+검사 (총 13개):
 
 ```bash
-./gradlew testDebugUnitTest          # 알림 판정 규칙 6개
-python3 tools/test_bridge.py         # 실제 world.html 에 진도가 더해지는지
+./gradlew testDebugUnitTest          # 알림 판정 6 · 화면이 뜨는지 2 · 알림 끝까지 5
+python3 tools/test_bridge.py         # 실제 world.html 에 진도가 더해지는지 8가지
 ```
+
+* `ScreenTest` — 설정·메인 화면이 실제로 만들어지는지 (테마·레이아웃·리소스 확인, Robolectric)
+* `NotificationFlowTest` — 가짜 Supabase 응답 → 알림까지. 제목 `🎉 통과닷!`, 본문 `「일차방정식」 계산력 합격! · 92점`
+* 이 작업 환경은 Robolectric 이 쓰는 android-all jar 를 직접 받을 수 없어(429) 미리 받아 둔 폴더를 씁니다:
+  `ROBOLECTRIC_DEPS_DIR=/path/to/robo-deps ./gradlew testDebugUnitTest`
+  (일반 PC 에서는 그냥 `./gradlew test` 로 자동 다운로드됩니다)
 
 ## 4. 서명 키 ⚠️
 

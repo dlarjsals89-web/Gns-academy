@@ -61,6 +61,12 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+        }
+    }
+
     lint {
         abortOnError false
         checkReleaseBuilds false
@@ -74,6 +80,21 @@ android {
     }
 }
 
+// 이 환경은 user.home 이 '?' 로 잡혀 있어 테스트 JVM 이 홈 폴더를 못 찾는다
+tasks.withType(Test).configureEach {
+    systemProperty 'user.home', (System.getenv('HOME') ?: rootProject.projectDir.absolutePath)
+    // Robolectric 은 android-all jar 를 직접 내려받는데, 이 환경은 받을 수 없어 미리 받아 둔 폴더를 쓴다
+    // /tmp 이 막혀 있어 테스트용 임시 폴더를 따로 쓴다
+    def testTmp = new File(rootProject.projectDir, 'build/testtmp')
+    testTmp.mkdirs()
+    jvmArgs "-Djava.io.tmpdir=${testTmp.absolutePath}"
+    def roboDeps = System.getenv('ROBOLECTRIC_DEPS_DIR')
+    if (roboDeps) {
+        systemProperty 'robolectric.offline', 'true'
+        systemProperty 'robolectric.dependency.dir', roboDeps
+    }
+}
+
 dependencies {
     implementation 'androidx.appcompat:appcompat:1.7.1'
     implementation 'androidx.core:core:1.13.1'
@@ -83,4 +104,6 @@ dependencies {
     // 알림 판정 로직 검사 (JVM)
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20240303'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
+    testImplementation 'androidx.test:core:1.6.1'
 }
