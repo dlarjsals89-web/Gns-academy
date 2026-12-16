@@ -127,7 +127,7 @@ def q2(r):
     return dict(type="mc", prompt=txt, choices=ch, answer=a, why=why, topic="곱의 법칙(약수의 개수)", level="하")
 
 
-def q3(r):
+def q3_old(r):          # (ₙC₂ = 66 꼴 방정식 — 모의고사형 <보기> 문항으로 바꿈)
     kind = r.choice(["P2", "C2", "P3C2", "C3"])
     n = r.randint(5, 12)
     if kind == "P2":
@@ -168,7 +168,7 @@ def q4(r):
     else:
         ans = sum(1 for p in paths for q in paths if not (p & q))
         assert ans == a * b * ((a - 1) * (b - 1) + c) + c * (a * b + c - 1)
-        txt = "A지점에서 C지점으로 갔다가 다시 A지점으로 돌아오는 방법의 수는? (단, 같은 지점을 두 번 지나지 않고, 갈 때 지난 길은 돌아올 때 지나지 않는다.)"
+        txt = "A지점에서 C지점으로 갔다가 다시 A지점으로 돌아오는 방법의 수는? (단, 가는 동안과 돌아오는 동안 각각 같은 지점을 두 번 지나지 않고, 갈 때 지난 길은 돌아올 때 다시 지나지 않는다. B지점은 갈 때와 돌아올 때 모두 거쳐도 된다.)"
         tot = a * b + c
         wrong = [tot * tot, tot * (tot - 1), a * b * (a - 1) * (b - 1) + c * (c - 1), ans + a * b, ans - c]
         why = "갈 때 B를 거치면(%d가지) 돌아올 때 %d × %d + %d = %d가지, 갈 때 바로 가면(%d가지) 돌아올 때 %d + %d = %d가지. %d × %d + %d × %d = %d." % (
@@ -256,7 +256,7 @@ def q8(r):
         if kind == "대각선":
             cnt = sum(1 for a, b in combinations(pts, 2) if (b - a) % n not in (1, n - 1))
             assert cnt == n * (n - 3) // 2
-            txt = "%d각형의 대각선의 개수는?" % n
+            txt = "%s각형의 대각선의 개수는?" % {6: "육", 7: "칠", 8: "팔", 9: "구", 10: "십", 11: "십일", 12: "십이"}[n]
             wrong = [comb(n, 2), n * (n - 3), n * (n - 2) // 2, cnt + n, cnt - 1]
             why = "꼭짓점 2개를 잇는 선분 %s = %d에서 변 %d개를 빼면 %d." % (nC(n, 2), comb(n, 2), n, cnt)
         else:
@@ -305,9 +305,26 @@ def q9(r):
     cnt = len(good)
     naive = len([x for x in [100 * a + 10 * b + c for a, b, c in permutations(digs, 3)] if (x % 2 == 0 if kind == "짝수" else True)]) if kind == "짝수" else len(nums)
     wrong = [naive, cnt + top, cnt - top, P(top + 1, 3) // 2, cnt + 2]
+    if kind == "3의 배수":
+        sets = [c for c in combinations(digs, 3) if sum(c) % 3 == 0]
+        z, nz = [c for c in sets if 0 in c], [c for c in sets if 0 not in c]
+        assert cnt == 4 * len(z) + 6 * len(nz)
+        how = "각 자리 숫자의 합이 3의 배수가 되는 세 숫자의 묶음을 찾는다. 0이 들어 있는 묶음 %s은 묶음마다 2 × 2 × 1 = 4개(백의 자리에 0이 올 수 없음), 0이 없는 묶음 %s은 묶음마다 3! = 6개. 4 × %d + 6 × %d = %d개." % (
+            ", ".join("{%s}" % ", ".join(map(str, c)) for c in z), ", ".join("{%s}" % ", ".join(map(str, c)) for c in nz), len(z), len(nz), cnt)
+    elif kind == "이상":
+        hs = sorted({x // 100 for x in good})
+        parts = ["백의 자리가 %d인 수 %d개" % (h_, sum(1 for x in good if x // 100 == h_)) for h_ in hs]
+        h0 = th // 100
+        how = "백의 자리가 %d보다 크면 십·일의 자리는 남은 %d장 중 2장을 차례로 놓아 %d개씩이고, 백의 자리가 %d이면 십의 자리부터 %d 이상이 되는 것만 센다. %s. 모두 %d개." % (
+            h0, top, top * (top - 1), h0, th, ", ".join(parts), cnt)
+    else:
+        ends = sorted({x % 10 for x in good})
+        parts = ["일의 자리가 %d인 수 %d개" % (e_, sum(1 for x in good if x % 10 == e_)) for e_ in ends]
+        how = "일의 자리 숫자로 경우를 나눈다. 일의 자리가 0이면 백·십의 자리는 %d × %d = %d개, 0이 아니면 백의 자리에 0이 올 수 없으므로 %d × %d = %d개. %s. 모두 %d개." % (
+            top, top - 1, top * (top - 1), top - 1, top - 1, (top - 1) ** 2, ", ".join(parts), cnt)
     ch, a = mcb(r, cnt, wrong, lo=0)
     return dict(type="mc", prompt="%d부터 %d까지의 정수가 하나씩 적힌 %d장의 카드 중에서 서로 다른 3장을 뽑아 세 자리의 자연수를 만들 때, %s의 개수는?" % (0, top, top + 1, t),
-                choices=ch, answer=a, why="백의 자리에 0이 올 수 없음에 주의하여 경우를 나누어 세면 %d개." % cnt, topic="자연수 만들기", level="상")
+                choices=ch, answer=a, why=how, topic="자연수 만들기", level="상")
 
 
 def q10(r):
@@ -334,18 +351,38 @@ def q11(r):
             tgt = "".join(r.sample(word, 5))
         ans = perms.index(tgt) + 1
         wrong = [ans - 1, ans + 1, ans - 24, ans + 24, ans - 6, ans + 6]
+        rest, parts, tot_ = list(word), [], 0
+        for i_, ch_ in enumerate(tgt[:4]):
+            sm_ = sum(1 for x in rest if x < ch_)
+            if sm_:
+                parts.append("%s%s 자리에 %s보다 앞선 글자가 오는 것 %d × %d! = %d개" % ("앞의 %d글자가 %s이고 " % (i_, tgt[:i_]) if i_ else "", ["첫째", "둘째", "셋째", "넷째"][i_], ch_, sm_, 4 - i_, sm_ * factorial(4 - i_)))
+                tot_ += sm_ * factorial(4 - i_)
+            rest.remove(ch_)
+        assert tot_ + 1 == ans
+        how = "%s보다 앞에 오는 것을 센다. %s. 모두 %d개가 앞에 있으므로 %d번째." % (tgt, ", ".join(parts), tot_, ans)
         ch, a = mcb(r, ans, wrong, lo=0)
         return dict(type="mc", prompt="%s의 5개의 문자를 모두 한 번씩 사용하여 일렬로 나열할 때, 사전식으로 배열하면 %s는 몇 번째에 오는가?" % (", ".join(word), tgt),
-                    choices=ch, answer=a, why="앞 글자부터 %s보다 앞에 오는 것의 개수를 4!, 3!, 2!, 1! 단위로 센다. %d번째." % (tgt, ans), topic="사전식 배열", level="상")
+                    choices=ch, answer=a, why=how, topic="사전식 배열", level="상")
     digs = sorted(r.sample(range(1, 10), 5))
     nums = sorted(int("".join(map(str, p))) for p in permutations(digs))
     k = r.randint(30, 100)
     ans = nums[k - 1]
     wrong = nums[max(0, k - 7):k - 1] + nums[k:k + 6]
     wrong = [nums[k - 2], nums[k], nums[k - 7] if k >= 7 else nums[k + 6], nums[k + 5]] + wrong
+    rest, kk, parts, pre = list(digs), k, [], ""
+    for i_ in range(4):
+        f_ = factorial(4 - i_)
+        idx = (kk - 1) // f_
+        parts.append("%s%s 자리가 %s인 수는 각각 %d개씩이므로 %d번째는 %s 자리가 %d" % ("앞이 %s일 때 " % pre if pre else "", ["만의", "천의", "백의", "십의"][i_], ", ".join(map(str, rest[:idx + 1])), f_, kk, ["만의", "천의", "백의", "십의"][i_], rest[idx]))
+        kk -= idx * f_
+        pre += str(rest.pop(idx))
+        if i_ < 3:
+            parts[-1] += " (그 안에서 %d번째)" % kk
+    assert int(pre + str(rest[0])) == ans
+    how = ". ".join(parts) + ". 따라서 %d번째 수는 %d." % (k, ans)
     ch, a = mcb(r, ans, wrong, lo=0)
     return dict(type="mc", prompt="%s의 5개의 숫자를 모두 한 번씩 사용하여 만든 다섯 자리의 자연수를 작은 수부터 차례로 나열할 때, %d번째 수는?" % (", ".join(map(str, digs)), k),
-                choices=ch, answer=a, why="만의 자리가 정해지면 4! = 24개씩. 차례로 세면 %d번째 수는 %d." % (k, ans), topic="사전식 배열", level="상")
+                choices=ch, answer=a, why=how, topic="사전식 배열", level="상")
 
 
 def q12(r):
@@ -357,15 +394,74 @@ def q12(r):
         ans = nc
         txt = "어느 두 수도 연속하지 않도록 택하는 방법의 수는?"
         wrong = [comb(n - 1, 3), comb(n - 3, 3), comb(n, 3) - (n - 2), comb(n - 2, 2), ans + 1]
-        why = "택하는 세 수 사이에 빈 수가 적어도 하나씩 있어야 하므로 %s = %d." % (nC(n - 2, 3), ans)
+        why = "택하지 않는 %d개의 수를 한 줄로 놓고, 그 사이와 양 끝 %d곳 중 서로 다른 3곳에 택하는 수를 하나씩 넣으면 어느 두 수도 연속하지 않는다. %s = %d." % (n - 3, n - 2, nC(n - 2, 3), ans)
     else:
         ans = comb(n, 3) - nc
         txt = "연속한 두 수가 적어도 한 쌍 포함되도록 택하는 방법의 수는?"
         wrong = [n - 1, (n - 1) * (n - 2), comb(n, 3) - comb(n - 1, 3), (n - 2) + (n - 1) * (n - 3), ans + 1]
-        why = "전체 %s = %d에서 어느 두 수도 연속하지 않는 %s = %d를 빼면 %d." % (nC(n, 3), comb(n, 3), nC(n - 2, 3), nc, ans)
+        why = "전체 %s = %d에서 어느 두 수도 연속하지 않는 경우를 뺀다. 택하지 않는 %d개의 수 사이와 양 끝 %d곳 중 3곳에 택하는 수를 넣으면 되므로 %s = %d. %d − %d = %d." % (nC(n, 3), comb(n, 3), n - 3, n - 2, nC(n - 2, 3), nc, comb(n, 3), nc, ans)
     ch, a = mcb(r, ans, wrong, lo=0)
     return dict(type="mc", prompt="1부터 %d까지의 자연수 중에서 서로 다른 세 수를 택할 때, %s" % (n, txt), choices=ch, answer=a, why=why,
                 topic="조합의 활용(연속하지 않는 수)", level="상", src="모의고사 변형")
+
+
+
+# ------------------------------------------------------------------ 모의고사형(검수 G팀 보강): <보기> ㄱㄴㄷ
+SETS7 = ["ㄱ", "ㄴ", "ㄷ", "ㄱ, ㄴ", "ㄱ, ㄷ", "ㄴ, ㄷ", "ㄱ, ㄴ, ㄷ"]
+PAT7 = [(1, 0, 0), (0, 1, 0), (0, 0, 1), (1, 1, 0), (1, 0, 1), (0, 1, 1), (1, 1, 1)]
+
+
+def bogi3(r, sts):
+    truth = [bool(t) for _, t in sts]
+    assert len(sts) == 3 and any(truth)
+    key = ", ".join("ㄱㄴㄷ"[i] for i in range(3) if truth[i])
+    others = [s for s in SETS7 if s != key]
+    r.shuffle(others)
+    opts = sorted([key] + others[:4], key=SETS7.index)
+    return {"title": "보기", "lines": ["%s. %s" % ("ㄱㄴㄷ"[i], t) for i, (t, _) in enumerate(sts)]}, opts, str(opts.index(key) + 1), key
+
+
+def q3(r):
+    """<보기> ㄱㄴㄷ — 순열·조합의 수의 계산과 성질 (참·거짓은 모두 값을 직접 계산해 판정)"""
+    truth = r.choice(PAT7)
+    # ㄱ: ₙPᵣ 과 ₙCᵣ 의 관계
+    n1, r1 = r.randint(5, 9), r.choice([2, 3])
+    k1 = factorial(r1) if truth[0] else r.choice([r1, factorial(r1) * 2, r1 + 1] if r1 == 3 else [r1 + 1, 2 * r1, r1 + 2])
+    s1 = "%s = %d × %s" % (nP(n1, r1), k1, nC(n1, r1))
+    t1 = (P(n1, r1) == k1 * comb(n1, r1))
+    # ㄴ: ₙCᵣ = ₙCₙ₋ᵣ
+    n2 = r.randint(6, 11); r2 = r.randint(2, n2 // 2 - 1) if n2 // 2 - 1 >= 2 else 2
+    other = n2 - r2 if truth[1] else r.choice([x for x in (r2 + 1, n2 - r2 - 1, n2 - r2 + 1) if 0 < x < n2 and comb(n2, x) != comb(n2, r2)])
+    s2 = "%s = %s" % (nC(n2, r2), nC(n2, other))
+    t2 = (comb(n2, r2) == comb(n2, other))
+    # ㄷ: ₙCᵣ₋₁ + ₙCᵣ = ₙ₊₁Cᵣ
+    n3 = r.randint(5, 9); r3 = r.randint(2, n3 - 2)
+    if truth[2]:
+        rhs = (n3 + 1, r3)
+    else:
+        rhs = r.choice([c for c in ((n3 + 1, r3 - 1), (n3 + 1, r3 + 1), (n3 + 2, r3), (n3, r3 + 1)) if comb(*c) != comb(n3, r3 - 1) + comb(n3, r3)])
+    s3 = "%s + %s = %s" % (nC(n3, r3 - 1), nC(n3, r3), nC(*rhs))
+    t3 = (comb(n3, r3 - 1) + comb(n3, r3) == comb(*rhs))
+    assert (t1, t2, t3) == tuple(bool(x) for x in truth)
+    box, opts, an, key = bogi3(r, [(s1, t1), (s2, t2), (s3, t3)])
+    return dict(type="mc", prompt="옳은 것만을 <보기>에서 있는 대로 고른 것은?", box=box, choices=opts, answer=an,
+                why="ㄱ. %s = %d, %s = %d이므로 %s = %d × %s. ㄴ. %s = %d, %s = %d. ㄷ. %s + %s = %d + %d = %d, %s = %d. 옳은 것: %s." % (
+                    nP(n1, r1), P(n1, r1), nC(n1, r1), comb(n1, r1), nP(n1, r1), factorial(r1), nC(n1, r1),
+                    nC(n2, r2), comb(n2, r2), nC(n2, other), comb(n2, other),
+                    nC(n3, r3 - 1), nC(n3, r3), comb(n3, r3 - 1), comb(n3, r3), comb(n3, r3 - 1) + comb(n3, r3), nC(*rhs), comb(*rhs), key),
+                topic="순열과 조합의 수의 성질 · 모의고사형 <보기>", level="중")
+
+
+_SEQ = {}
+
+
+def cycle(name, variants):
+    """회차마다 서로 다른 변형이 나오도록 차례로 돌린다(생성기는 21~40회를 차례로 만든다). 변형 순서는 고정된 난수로 섞는다."""
+    lst = list(variants)
+    random.Random("h1-perm-" + name).shuffle(lst)
+    i = _SEQ.get(name, 0)
+    _SEQ[name] = i + 1
+    return lst[i % len(lst)]
 
 
 # ------------------------------------------------------------------ 서답·서술
@@ -395,8 +491,8 @@ def s13(r):
 
 
 def s14(r):
-    c = r.randint(3, 5)
-    kind = r.choice(["양끝", "이웃", "양끝안", "이웃안"])
+    r.randint(3, 5); r.choice(["양끝", "이웃", "양끝안", "이웃안"])          # (난수 소비량 유지)
+    kind, c = cycle("s14", [(k_, c_) for k_ in ("양끝", "이웃", "양끝안", "이웃안", "사이2") for c_ in (3, 4, 5, 6)])
     people = ["부", "모", "X", "Y"] + ["k%d" % i for i in range(c - 2)]
     adj = lambda p, a, b: abs(p.index(a) - p.index(b)) == 1
     if kind == "양끝":
@@ -414,6 +510,14 @@ def s14(r):
         steps = [("부모를 양 끝에 세우는 방법 2가지", 3), ("가운데 자녀 %d명: %d! − %d! × 2! = %d가지 (이웃하는 경우를 뺌)" % (c, c, c - 1, mid), 3), ("답 %d" % cnt, 2)]
         model = "부모를 양 끝에 세우는 방법 2가지. 가운데 자녀 %d명을 세우는 %d! = %d가지 중 X, Y가 이웃하는 %d! × 2 = %d가지를 빼면 %d가지. 2 × %d = %d." % (
             c, c, factorial(c), c - 1, 2 * factorial(c - 1), mid, mid, cnt)
+    elif kind == "사이2":
+        cnt = sum(1 for p in permutations(people) if abs(p.index("부") - p.index("모")) == 3)
+        assert cnt == 2 * P(c, 2) * factorial(c - 1)
+        cond = "부모 사이에 자녀가 정확히 2명 서도록"
+        steps = [("부모 사이에 설 자녀 2명을 뽑아 세우는 방법 %s = %d가지" % (nP(c, 2), P(c, 2)), 3), ("부모의 자리를 바꾸는 방법 2가지, (부·자녀 2명·모) 묶음과 나머지 자녀 %d명을 나열하는 방법 %d! = %d가지" % (c - 2, c - 1, factorial(c - 1)), 3),
+                 ("곱의 법칙으로 %d × 2 × %d = %d" % (P(c, 2), factorial(c - 1), cnt), 2)]
+        model = "부모 사이에 설 자녀 2명을 뽑아 차례로 세우는 방법 %s = %d가지, 부모가 자리를 바꾸는 방법 2가지. 이 4명을 한 묶음으로 보고 나머지 자녀 %d명과 함께 나열하면 %d! = %d가지. %d × 2 × %d = %d." % (
+            nP(c, 2), P(c, 2), c - 2, c - 1, factorial(c - 1), P(c, 2), factorial(c - 1), cnt)
     elif kind == "이웃":
         cnt = sum(1 for p in permutations(people) if adj(p, "부", "모") and adj(p, "X", "Y"))
         assert cnt == 2 * 2 * factorial(c)
@@ -429,13 +533,15 @@ def s14(r):
         cond = "부모는 서로 이웃하고, 자녀 중 X와 Y는 서로 이웃하지 않도록"
         steps = [("부모가 이웃하는 경우 %d! × 2 = %d" % (c + 1, a1), 3), ("그중 X, Y도 이웃하는 경우 %d! × 2 × 2 = %d" % (c, a2), 3), ("%d − %d = %d" % (a1, a2, cnt), 2)]
         model = "부모를 한 묶음으로 보면 %d개를 나열하므로 %d! × 2 = %d. 이 중 X, Y도 이웃하는 경우는 %d! × 2 × 2 = %d. 따라서 %d − %d = %d." % (c + 1, c + 1, a1, c, a2, a1, a2, cnt)
-    prompt = "부모와 X, Y를 포함한 자녀 %d명, 모두 %d명이 일렬로 설 때, %s 서는 방법의 수를 구하시오. (풀이 과정을 쓰시오.)" % (c, c + 2, cond)
+    prompt = ("부모와 X, Y를 포함한 자녀 %d명, 모두 %d명이 일렬로 설 때, %s 서는 방법의 수를 구하시오. (풀이 과정을 쓰시오.)" % (c, c + 2, cond)) if kind != "사이2" else \
+             ("부모와 자녀 %d명, 모두 %d명이 일렬로 설 때, %s 서는 방법의 수를 구하시오. (풀이 과정을 쓰시오.)" % (c, c + 2, cond))
     return dict(type="essay", prompt=prompt, answer=str(cnt), h=44, model=model, keyPoints=[t for t, _ in steps],
                 rubric=[{"text": t, "points": p} for t, p in steps], topic="조건이 있는 순열", level="중상")
 
 
 def s15(r):
-    m, w, k = r.choice([(m, w, k) for m in (4, 5, 6) for w in (3, 4, 5) for k in (3, 4) if k <= w])
+    r.choice(range(15))                                                           # (난수 소비량 유지)
+    m, w, k = cycle("s15", [(m_, w_, k_) for m_ in (4, 5, 6, 7) for w_ in (3, 4, 5) for k_ in (3, 4) if k_ <= w_])
     n = m + w
     people = ["B%d" % i for i in range(m)] + ["G%d" % i for i in range(w)]
     sels = [c for c in combinations(people, k) if {x[0] for x in c} == {"B", "G"}]
@@ -454,8 +560,7 @@ def s15(r):
                 topic="조합의 활용(여사건)", level="상")
 
 
-def s16(r):
-    n = r.randint(7, 16)
+def s16_side(n):
     sides = {frozenset((i, (i + 1) % n)) for i in range(n)}
     share = lambda t: sum(1 for e in combinations(t, 2) if frozenset(e) in sides)
     tris = list(combinations(range(n), 3))
@@ -472,6 +577,80 @@ def s16(r):
                 rubric=[{"text": "(1) 두 변을 공유하는 삼각형 %d개" % two, "points": 3}, {"text": "(1) 한 변만 공유하는 삼각형 %d × %d = %d개(이웃한 꼭짓점 제외 이유 포함)" % (n, n - 4, one), "points": 4},
                         {"text": "(2) 전체 삼각형 %s = %d" % (nC(n, 3), comb(n, 3)), "points": 3}, {"text": "(2) %d − %d − %d = %d" % (comb(n, 3), two, one, zero), "points": 4}],
                 topic="조합과 도형(변을 공유하지 않는 삼각형)", level="최상")
+
+
+
+def _arcs(t, n):
+    i, jj, k = sorted(t)
+    return (jj - i, k - jj, n - (k - i))
+
+
+def s16_angle(n):
+    """정n각형(n 짝수)의 꼭짓점으로 만든 직각삼각형·둔각삼각형 — 호의 길이로 판정하고 좌표(내적)로 한 번 더 확인"""
+    import math
+    tris = list(combinations(range(n), 3))
+    right = sum(1 for t in tris if max(_arcs(t, n)) * 2 == n)
+    obt = sum(1 for t in tris if max(_arcs(t, n)) * 2 > n)
+    pts = [(math.cos(2 * math.pi * i / n), math.sin(2 * math.pi * i / n)) for i in range(n)]
+    def kind(t):
+        m = 1
+        for a in range(3):
+            p, q, s = pts[t[a]], pts[t[(a + 1) % 3]], pts[t[(a + 2) % 3]]
+            dot = (q[0] - p[0]) * (s[0] - p[0]) + (q[1] - p[1]) * (s[1] - p[1])
+            m = min(m, 0 if abs(dot) < 1e-9 else (1 if dot > 0 else -1))
+        return m
+    assert right == sum(1 for t in tris if kind(t) == 0) and obt == sum(1 for t in tris if kind(t) == -1)
+    h = n // 2
+    assert right == h * (n - 2) and obt == n * comb(h - 1, 2)
+    prompt = ("정%d각형의 꼭짓점 중 3개를 꼭짓점으로 하는 삼각형에 대하여 다음 물음에 답하시오. (단, 정%d각형의 꼭짓점은 모두 한 원 위에 있고, 원에서 지름에 대한 원주각의 크기는 90°이다.) (풀이 과정을 쓰시오.)\n"
+              "(1) 직각삼각형의 개수를 구하시오.\n(2) 둔각삼각형의 개수를 구하시오.") % (n, n)
+    return dict(type="essay", prompt=prompt, answer="(1) %d개 (2) %d개" % (right, obt), h=72,
+                model="(1) 직각삼각형은 원의 지름을 한 변으로 한다. 지름이 되는 대각선은 %d개이고, 각 지름마다 나머지 꼭짓점 %d개 중 하나를 고르므로 %d × %d = %d개. "
+                      "(2) 둔각인 꼭짓점 P를 정하고(%d가지), P에서 한쪽으로 x칸, 반대쪽으로 y칸 떨어진 꼭짓점을 나머지 두 꼭짓점으로 잡으면 ∠P가 둔각일 조건은 x + y < %d (P의 맞은편 호가 반원보다 김). "
+                      "x + y ≤ %d인 자연수의 순서쌍 (x, y)는 %s = %d개. 둔각은 한 삼각형에 하나뿐이므로 %d × %d = %d개."
+                      % (h, n - 2, h, n - 2, right, n, h, h - 1, nC(h - 1, 2), comb(h - 1, 2), n, comb(h - 1, 2), obt),
+                keyPoints=["직각삼각형 ↔ 지름이 한 변", "(1) %d × %d = %d" % (h, n - 2, right), "둔각의 맞은편 호가 반원보다 김", "(2) %d × %d = %d" % (n, comb(h - 1, 2), obt)],
+                rubric=[{"text": "(1) 직각삼각형은 지름(마주 보는 두 꼭짓점을 이은 대각선)을 한 변으로 함을 이용", "points": 3},
+                        {"text": "(1) 지름 %d개 × 나머지 꼭짓점 %d개 = %d개" % (h, n - 2, right), "points": 3},
+                        {"text": "(2) 둔각삼각형이 되는 조건(세 꼭짓점이 지름의 한쪽에 몰려 있음 / 둔각의 맞은편 호가 반원보다 김)을 찾음 — 그림이나 표로 직접 센 풀이도 인정", "points": 4},
+                        {"text": "(2) 둔각삼각형 %d개 (전체 %s = %d에서 직각·예각삼각형을 빼서 구해도 인정)" % (obt, nC(n, 3), comb(n, 3)), "points": 4}],
+                topic="조합과 도형(직각삼각형·둔각삼각형의 개수)", level="최상")
+
+
+def s16_isos(n):
+    """정n각형(n은 3의 배수)의 꼭짓점으로 만든 정삼각형·이등변삼각형"""
+    tris = list(combinations(range(n), 3))
+    ch = lambda a: min(a, n - a)                       # 현의 길이는 호의 칸 수(짧은 쪽)로 정해진다
+    def lens(t):
+        a, b, c = _arcs(t, n)
+        return sorted([ch(a), ch(b), ch(c)])
+    equi = sum(1 for t in tris if len(set(lens(t))) == 1)
+    isos = sum(1 for t in tris if len(set(lens(t))) <= 2)
+    half = (n - 1) // 2
+    assert equi == n // 3 and isos == n * half - 2 * (n // 3)
+    prompt = ("정%d각형의 꼭짓점 중 3개를 꼭짓점으로 하는 삼각형에 대하여 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n"
+              "(1) 정삼각형의 개수를 구하시오.\n(2) 이등변삼각형의 개수를 구하시오. (단, 정삼각형도 이등변삼각형으로 센다.)") % n
+    return dict(type="essay", prompt=prompt, answer="(1) %d개 (2) %d개" % (equi, isos), h=72,
+                model="(1) 정삼각형은 꼭짓점을 %d칸씩 건너뛰어 잡을 때 생기므로 %d ÷ 3 = %d개. "
+                      "(2) 꼭지각의 꼭짓점 P를 정하면(%d가지) P에서 양쪽으로 같은 칸 수만큼 떨어진 두 꼭짓점을 고르는 방법이 %d가지이므로 %d × %d = %d. "
+                      "이때 정삼각형은 세 꼭짓점에서 한 번씩 모두 3번 세어졌으므로 2번씩 빼면 %d − 2 × %d = %d개."
+                      % (n // 3, n, equi, n, half, n, half, n * half, n * half, equi, isos),
+                keyPoints=["(1) %d개" % equi, "꼭지각의 꼭짓점 %d가지 × %d가지 = %d" % (n, half, n * half), "정삼각형 중복 2 × %d 빼기" % equi, "(2) %d개" % isos],
+                rubric=[{"text": "(1) 정삼각형 %d개 (꼭짓점을 %d칸씩 건너뜀)" % (equi, n // 3), "points": 3},
+                        {"text": "(2) 꼭지각의 꼭짓점을 정하고 대칭인 두 꼭짓점을 고르는 방법 %d × %d = %d" % (n, half, n * half), "points": 4},
+                        {"text": "(2) 정삼각형이 3번씩 세어짐을 알고 중복을 뺌 (2 × %d)" % equi, "points": 4},
+                        {"text": "(2) 이등변삼각형 %d개 — 그림으로 빠짐없이 센 풀이도 답이 맞으면 인정" % isos, "points": 3}],
+                topic="조합과 도형(정삼각형·이등변삼각형의 개수)", level="최상")
+
+
+def s16(r):
+    r.randint(7, 16)                                                              # (난수 소비량 유지)
+    kind, n = cycle("s16", [("변", n_) for n_ in range(7, 17)] + [("각", n_) for n_ in (8, 10, 12, 14, 16)] + [("이등변", n_) for n_ in (6, 9, 12, 15, 18)])
+    if kind == "각":
+        return s16_angle(n)
+    if kind == "이등변":
+        return s16_isos(n)
+    return s16_side(n)
 
 
 

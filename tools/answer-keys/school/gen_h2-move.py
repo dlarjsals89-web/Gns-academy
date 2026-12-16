@@ -5,6 +5,90 @@
 import os, sys, math; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 from t13_h2util import *
 
+# ---- (검수 2라운드) 정답 번호 쏠림 방지: 정답 자리 t(0~4)를 먼저 고르고, 정답보다 작은 오답 t개·큰 오답 4−t개만 넘긴다. ----
+# 오답은 문항이 준 후보(실수 유형)를 먼저 쓰고, 모자랄 때만 '정답 ± 같은 간격' 값을 보탠다(pad=False 면 보태지 않음).
+# 보탠 값은 padok(v) 를 통과해야 한다 — 기본: 후보가 모두 정수면 정수, 후보가 모두 양수면 양수(개수·길이에 0·음수 금지).
+_mc_common = mc
+
+
+def _zpos(r):
+    """정답 자리(0~4): 회차마다 0~4를 섞은 묶음에서 차례로 꺼낸다 → 한 회차 안에서도, 20회 전체로도 ①~⑤가 고르게 나온다."""
+    r = getattr(r, "_zsrc", r)          # 문항 안에서 따로 만든 난수(random.Random(...))는 회차의 난수 묶음을 같이 쓴다
+    deck = getattr(r, "_zdeck", None)
+    if not deck:
+        deck = [0, 1, 2, 3, 4]
+        r.shuffle(deck)
+        r._zdeck = deck
+    return deck.pop()
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None, pad=True, padok=None, step=None):
+    isnum = lambda v: isinstance(v, (int, F)) and not isinstance(v, bool)
+    wrong = list(wrong)
+    if not isnum(ans) or keep_order:
+        return _mc_common(r, ans, wrong, fmt=fmt, keep_order=keep_order, lo=lo, hi=hi)
+    rng = lambda v: (lo is None or v > lo) and (hi is None or v <= hi)
+    given = list(dict.fromkeys(w for w in wrong if isnum(w) and w != ans and rng(w)))
+    lows, highs = [w for w in given if w < ans], [w for w in given if w > ans]
+    if pad:
+        allint = all(F(w).denominator == 1 for w in given + [ans])
+        allpos = ans > 0 and all(w > 0 for w in given)
+        nonneg = ans >= 0 and all(w >= 0 for w in given)
+        if step is None:
+            step = min([abs(w - ans) for w in given] or [1])
+            if allint:
+                step = max(1, int(step))
+        for k in range(1, 9):
+            for c in (ans - step * k, ans + step * k):
+                if allint:
+                    c = int(c)
+                if c in lows or c in highs or not rng(c):
+                    continue
+                if padok is not None:
+                    if not padok(c):
+                        continue
+                elif (allpos and c <= 0) or (nonneg and c < 0):
+                    continue
+                (lows if c < ans else highs).append(c)
+    t = _zpos(r)
+    t = max(4 - len(highs), min(t, len(lows)))
+    assert 0 <= t <= len(lows) and 4 - t <= len(highs), ("오답 후보 부족", ans, wrong)
+    return _mc_common(r, ans, lows[:t] + highs[:4 - t], fmt=fmt, lo=lo, hi=hi)
+
+
+def mc_pos(r, ans, wrong, fmt=str):
+    """문자열(식·문장) 보기: 정답을 r 로 고른 자리에 둔다. 오답은 준 순서대로 4개."""
+    opts = []
+    for w in wrong:
+        if w != ans and w not in opts and len(opts) < 4:
+            opts.append(w)
+    assert len(opts) == 4, ("보기 부족", ans, wrong)
+    opts.insert(_zpos(r), ans)
+    shown = [fmt(o) for o in opts]
+    assert len(set(shown)) == 5
+    return shown, str(opts.index(ans) + 1)
+
+
+def pick_sets(r, key, allsets):
+    """<보기> 조합 보기(ㄱ / ㄴ / ㄱ, ㄴ …): 순서는 관례대로 두되, 정답 자리가 고르게 되도록 함께 실을 오답 4개를 고른다."""
+    i = allsets.index(key)
+    before, after = allsets[:i], allsets[i + 1:]
+    t = _zpos(r)
+    t = max(4 - len(after), min(t, len(before)))
+    opts = sorted(r.sample(before, t) + [key] + r.sample(after, 4 - t), key=allsets.index)
+    return opts, str(opts.index(key) + 1)
+
+
+_mcb_t13 = globals().get("mcb")
+
+
+def mcb(r, ans, wrong, fmt=None, lo=None, hi=None):
+    """t13_h2util.mcb 대신: 수 보기는 위 mc()(자리 묶음)로, 좌표 같은 보기는 원래 mcb 로."""
+    if isinstance(ans, (int, F)) and not isinstance(ans, bool):
+        return mc(r, ans, wrong, fmt=fmt, lo=lo, hi=hi)
+    return _mcb_t13(r, ans, wrong, fmt=fmt, lo=lo, hi=hi)
+
+
 META = dict(unit="h2-move", tag="공수2-04", title="도형의 이동", grade="공통수학2")
 NZ = [-4, -3, -2, -1, 1, 2, 3, 4]
 NRM = [(3, 4), (4, 3), (3, -4), (4, -3), (5, 12), (12, 5)]
@@ -80,7 +164,7 @@ def q4(r):
                 choices=ch, answer=an, why="중심 (%d, %d)가 (%d, %d)로 옮겨지므로 m = %d, n = %d, m + n = %d." % (h, k, p, q, m, n, ans), topic="원의 평행이동", level="중")
 
 
-def q5(r):
+def q5_old(r):          # (평행이동과 직선 — 모의고사형 보강으로 5번에서 빠짐. 3번이 같은 내용)
     for _ in range(5000):
         A = (r.randint(-4, 4), r.randint(-4, 4)); B = (r.randint(-4, 4), r.randint(-4, 4))
         m, n = B[0] - A[0], B[1] - A[1]
@@ -102,7 +186,7 @@ def q5(r):
                 topic="평행이동과 직선", level="중")
 
 
-def q6(r):
+def q6_old(r):          # (원의 대칭·평행이동 → 직선 위의 중심 — 모의고사형 보강으로 뺌)
     while True:
         a, b, rad, m = r.randint(-4, 4), r.randint(-4, 4), r.randint(1, 4), r.choice(NZ); s = r.choice([1, 2, 3, -1, -2])
         cx, cy = b + m, a                                  # y = x 대칭 → (b, a) → x축 방향 m → (b + m, a)
@@ -149,8 +233,8 @@ def q7(r):
                 why="대칭이동한 직선 %s에 (a, %d) 대입: a = %d." % (Lstr(a2, b2, c2, "p"), q, t), topic="직선의 대칭이동", level="중")
 
 
-def q8(r):
-    """원을 x축·y축·원점·y = x 중 하나에 대하여 대칭이동한 후 평행이동 → 일반형의 A + B + C"""
+def q8_old(r):
+    """(모의고사형 보강으로 8번에서 빠짐) 원을 x축·y축·원점·y = x 중 하나에 대하여 대칭이동한 후 평행이동 → 일반형의 A + B + C"""
     names = list(TR)
     while True:
         h, k, rad = r.randint(-4, 4), r.randint(-4, 4), r.randint(1, 4); T = r.choice(names); m, n = r.choice(NZ), r.choice(NZ)
@@ -278,6 +362,112 @@ def q12(r):
                 why="C'의 중심 (%d, %d), 반지름 %d. 두 원의 반지름이 같으므로 공통현은 두 중심을 이은 선분의 수직이등분선이고, 중심과 공통현 사이의 거리는 %s. 현의 길이 2√(%d − %s) = %s."
                 % (c2[0], c2[1], rad, sqp(F(D2, 4)), rad * rad, plain(F(D2, 4)), sqp(ans)),
                 topic="대칭이동과 공통인 현", level="상")
+
+
+
+# ------------------------------------------------------------------ 모의고사형(검수 G팀 보강): (가)(나) 조건, <보기> ㄱㄴㄷ
+SETS7 = ["ㄱ", "ㄴ", "ㄷ", "ㄱ, ㄴ", "ㄱ, ㄷ", "ㄴ, ㄷ", "ㄱ, ㄴ, ㄷ"]
+PAT7 = [(1, 0, 0), (0, 1, 0), (0, 0, 1), (1, 1, 0), (1, 0, 1), (0, 1, 1), (1, 1, 1)]
+
+
+def bogi3(r, sts):
+    truth = [bool(t) for _, t in sts]
+    assert len(sts) == 3 and any(truth)
+    key = ", ".join("ㄱㄴㄷ"[i] for i in range(3) if truth[i])
+    opts, an = pick_sets(r, key, SETS7)
+    return {"title": "보기", "lines": ["%s. %s" % ("ㄱㄴㄷ"[i], t) for i, (t, _) in enumerate(sts)]}, opts, an, key
+
+
+def q5(r):
+    """(가)(나) — 평행이동해도 자기 자신과 일치하는 직선 + 직선 y = x 대칭"""
+    _r0 = r
+    r = random.Random("h2-move-5|" + q5_old(r)["prompt"])        # 옛 5번과 같은 만큼 난수를 쓰고 따로 난수를 만든다(다른 문항이 서버본과 달라지지 않게)
+    r._zsrc = _r0
+    while True:
+        a, b = r.choice([1, 2, 3, 4, -1, -2, -3, -4]), r.choice([1, 2, 3, 4, 6, -2, -3, -4, -6])
+        m = F(b, a)
+        p, q = r.randint(-5, 5), r.randint(-5, 5)
+        n = p - m * q                                  # y = x 대칭한 직선 x = my + n 이 (p, q)를 지남
+        if m.denominator == 1 and m not in (1, -1) and n != 0 and q != 0 and abs(n) <= 12 and m + n != 0:
+            break
+    m, n = int(m), int(n)
+    # 확인 ①: l 위의 점을 평행이동해도 l 위   ②: l 위의 점을 y = x 대칭하면 (p, q)와 한 직선(대칭한 직선) 위
+    for x in (-2, 0, 3):
+        y = m * x + n
+        assert (y + b) == m * (x + a) + n
+    assert p == m * q + n
+    # (가)에서 기울기, (나)에서 y절편이 하나로 정해진다
+    sols = [(mm, nn) for mm in range(-12, 13) for nn in range(-40, 41) if mm * a == b and p == mm * q + nn]
+    assert sols == [(m, n)]
+    kind = r.choice(["m + n", "mn"])
+    ans = m + n if kind == "m + n" else m * n
+    n2 = q - m * p                                      # 대칭하지 않고 (p, q)를 그대로 대입한 실수
+    wr = [m + n2 if kind == "m + n" else m * n2, -ans, n, ans + 1, ans - 1, ans + 2]
+    ch, an = mcb(r, ans, wr)
+    return dict(type="mc", prompt="직선 l: y = mx + n이 다음 조건을 만족시킬 때, %s의 값은? (단, m, n은 상수이다.)" % kind,
+                box={"title": "", "lines": ["(가) 직선 l을 x축의 방향으로 %d만큼, y축의 방향으로 %d만큼 평행이동한 직선은 직선 l과 일치한다." % (a, b),
+                                            "(나) 직선 l을 직선 y = x에 대하여 대칭이동한 직선은 점 (%d, %d)를 지난다." % (p, q)]},
+                choices=ch, answer=an,
+                why="(가) y − %d = m(x − %d) + n이 y = mx + n과 같으므로 %d = %s, m = %d. (나) 대칭이동한 직선 x = my + n에 (%d, %d)를 대입하면 %d = %d×%d + n, n = %d."
+                    % (b, a, b, lin([(a, "m")], None, "p"), m, p, q, p, m, q, n),
+                topic="직선의 평행이동과 대칭이동 · 모의고사형 (가)(나)", level="중")
+
+
+def q6(r):
+    """<보기> ㄱㄴㄷ — 원의 대칭이동·평행이동과 위치 관계"""
+    _r0 = r
+    r = random.Random("h2-move-6|" + q6_old(r)["prompt"])        # (위 5번과 같은 이유)
+    r._zsrc = _r0
+    truth = r.choice(PAT7)
+    for _ in range(100000):
+        a, b, rad = r.choice(NZ), r.choice(NZ), r.randint(1, 4)
+        mv = r.choice([-6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6])
+        T = r.choice(["x축", "y축", "원점"])
+        touch = abs(a + mv) == rad                              # x축 방향 mv 평행이동한 원이 y축에 접하는가
+        c2 = TR[T]((a, b)); D2 = dist2((a, b), c2)
+        meet = D2 <= 4 * rad * rad                              # 대칭이동한 원과 만나는가(반지름이 같으므로 중심 거리 ≤ 2r)
+        if abs(a) != abs(b) and touch == bool(truth[1]) and (not meet) == bool(truth[2]) and D2 != 4 * rad * rad:
+            break
+    else:
+        raise AssertionError("q6")
+    s1 = "원 C를 직선 y = x에 대하여 대칭이동한 원의 중심의 좌표는 (%d, %d)이다." % ((b, a) if truth[0] else r.choice([(-a, -b), (-b, -a), (a, -b)]))
+    s2 = "원 C를 x축의 방향으로 %d만큼 평행이동한 원은 y축에 접한다." % mv
+    s3 = "원 C를 %s에 대하여 대칭이동한 원은 원 C와 만나지 않는다." % T
+    # 수치로 한 번 더: 대칭이동한 원과의 교점 유무(중심 사이 거리와 반지름의 합 비교), y축과의 접함(판별식)
+    assert ((a + mv) ** 2 - rad * rad == 0) == touch
+    assert (math.sqrt(float(D2)) > 2 * rad + 1e-9) == (not meet)
+    box, opts, an, key = bogi3(r, [(s1, truth[0]), (s2, touch), (s3, not meet)])
+    return dict(type="mc", prompt="원 C: %s에 대하여 옳은 것만을 <보기>에서 있는 대로 고른 것은?" % circ_eq(a, b, rad * rad), box=box, choices=opts, answer=an,
+                why="중심 (%d, %d), 반지름 %d. ㄱ. 직선 y = x 대칭이면 중심 (%d, %d). ㄴ. 평행이동한 원의 중심 (%d, %d), y축까지의 거리 %d (반지름 %d). ㄷ. %s 대칭한 원의 중심 (%d, %d), 두 중심 사이의 거리 %s, 반지름의 합 %d. 옳은 것: %s."
+                    % (a, b, rad, b, a, a + mv, b, abs(a + mv), rad, T, c2[0], c2[1], sqp(D2), 2 * rad, key),
+                topic="원의 이동과 위치 관계 · 모의고사형 <보기>", level="중")
+
+
+def q8(r):
+    """(가)(나) — 점의 대칭이동으로 생기는 삼각형"""
+    _r0 = r
+    r = random.Random("h2-move-8|" + q8_old(r)["prompt"])        # (위 5번과 같은 이유)
+    r._zsrc = _r0
+    while True:
+        d, b = r.randint(1, 6), r.randint(1, 7)
+        a = b + d
+        S = b * d
+        # (가) AC = d√2, (나) 넓이 b(a − b) = S, 0 < b < a 를 만족시키는 (a, b)가 하나뿐인지 전수 확인
+        sols = [(x, y) for x in range(1, 60) for y in range(1, x) if 2 * (x - y) ** 2 == 2 * d * d and y * (x - y) == S]
+        if sols == [(a, b)] and S >= 2:
+            break
+    A, B, C = (a, b), (a, -b), (b, a)
+    assert dist2(A, C) == 2 * d * d and F(area2(A, B, C), 2) == S
+    kind = r.choice(["a + b", "ab"])
+    ans = a + b if kind == "a + b" else a * b
+    wr = [d + S, a - b, 2 * S, a * a + b * b, ans + 1, ans - 1, ans + 2]
+    ch, an = mcb(r, ans, wr, lo=0)
+    return dict(type="mc", prompt="0 < b < a인 두 실수 a, b에 대하여 점 A(a, b)를 x축에 대하여 대칭이동한 점을 B, 직선 y = x에 대하여 대칭이동한 점을 C라 하자. 세 점 A, B, C가 다음 조건을 만족시킬 때, %s의 값은?" % kind,
+                box={"title": "", "lines": ["(가) 선분 AC의 길이는 %s이다." % sqf(2 * d * d), "(나) 삼각형 ABC의 넓이는 %d이다." % S]},
+                choices=ch, answer=an,
+                why="B(a, −b), C(b, a). (가) AC = √2(a − b) = %s에서 a − b = %d. (나) AB = 2b를 밑변으로 보면 높이는 a − b이므로 넓이 b(a − b) = %d, b = %d. a = %d."
+                    % (sqp(2 * d * d), d, S, b, a),
+                topic="점의 대칭이동과 도형 · 모의고사형 (가)(나)", level="중상")
 
 
 # ------------------------------------------------------------------ 서답·서술

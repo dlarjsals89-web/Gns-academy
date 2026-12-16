@@ -85,8 +85,8 @@ def q4(r):
     wr = [cnt - 2, cnt - 1, cnt + 1, cnt + 2, be - al + 3]
     ch, an = mcb(r, cnt, wr, lo=0)
     return dict(type="mc", prompt="방정식 %s이 원을 나타내지 않도록 하는 정수 k의 개수는?" % eq, choices=ch, answer=an,
-                why="(x − k)^2 + (y %s %d)^2 = k^2 − %dk + %d. 원이 아니려면 (k − %d)(k − %d) ≤ 0, %d ≤ k ≤ %d: %d개."
-                % ("+" if b > 0 else "-", abs(b), c, b * b - d, al, be, al, be, cnt) if True else "", topic="원이 되기 위한 조건", level="중")
+                why="(x − k)^2 + (y %s %d)^2 = %s. 우변이 0 이하이면 원이 아니므로 %s ≤ 0, %d ≤ k ≤ %d: 정수 %d개."
+                % ("+" if b > 0 else "-", abs(b), lin([(1, "k^2"), (-c, "k"), (al * be, "")], None, "p"), lin([(1, "k^2"), (-c, "k"), (al * be, "")], None, "p"), al, be, cnt), topic="원이 되기 위한 조건", level="중")
 
 
 def q5(r):
@@ -163,7 +163,7 @@ def q8(r):
                 why="중심 (%d, %d)와 직선 사이의 거리 %d, 반지름 %d. AB = 2√(%d − %d) = %s." % (h, k, d, rad, rad * rad, d * d, sqp(ch2)), topic="현의 길이", level="중")
 
 
-def q9(r):
+def q9_old(r):          # (접선의 길이 — 모의고사형 보강으로 9번에서 빠짐. 접선은 6·7·15번에서 다룬다)
     while True:
         h, k, rad = r.randint(-4, 4), r.randint(-4, 4), r.randint(1, 4)
         p, q = r.randint(-6, 6), r.randint(-6, 6)
@@ -205,7 +205,7 @@ def q10(r):
                 topic="두 원의 공통현", level="상")
 
 
-def q11(r):
+def q11_old(r):         # (거리의 최대·최소 — 새 9번 ㄷ과 12번에서 다룬다)
     while True:
         h, k, rad = r.randint(-4, 4), r.randint(-4, 4), r.randint(1, 4); a, b = r.choice(NRM)
         n = isqrt(a * a + b * b); c = r.randint(-30, 30)
@@ -248,6 +248,98 @@ def q12(r):
                 topic="원 위의 점과 넓이의 최대", level="상")
 
 
+
+# ------------------------------------------------------------------ 모의고사형(검수 G팀 보강): <보기> ㄱㄴㄷ, (가)(나) 조건
+SETS7 = ["ㄱ", "ㄴ", "ㄷ", "ㄱ, ㄴ", "ㄱ, ㄷ", "ㄴ, ㄷ", "ㄱ, ㄴ, ㄷ"]
+PAT7 = [(1, 0, 0), (0, 1, 0), (0, 0, 1), (1, 1, 0), (1, 0, 1), (0, 1, 1), (1, 1, 1)]
+
+
+def bogi3(r, sts):
+    """sts: [(문장, 참?)] 3개 → (box, 보기 5개, 정답 번호, 정답 묶음)"""
+    truth = [bool(t) for _, t in sts]
+    assert len(sts) == 3 and any(truth)
+    key = ", ".join("ㄱㄴㄷ"[i] for i in range(3) if truth[i])
+    others = [s for s in SETS7 if s != key]
+    r.shuffle(others)
+    opts = sorted([key] + others[:4], key=SETS7.index)
+    return {"title": "보기", "lines": ["%s. %s" % ("ㄱㄴㄷ"[i], t) for i, (t, _) in enumerate(sts)]}, opts, str(opts.index(key) + 1), key
+
+
+def q9(r):
+    """<보기> ㄱㄴㄷ — 중심·반지름 / 좌표축과의 위치 관계 / 원 위의 점과 직선 사이의 거리의 최댓값"""
+    r = random.Random("h2-circle-9|" + q9_old(r)["prompt"])     # 옛 9번과 같은 만큼 난수를 쓰고(다른 문항이 서버본과 달라지지 않게) 따로 난수를 만든다
+    REL = ["서로 다른 두 점에서 만난다", "한 점에서 만난다(접한다)", "만나지 않는다"]
+    while True:
+        h, k, rad = r.choice(NZ), r.choice(NZ), r.randint(2, 5); a, b = r.choice(NRM)
+        n = isqrt(a * a + b * b); c = r.randint(-30, 30)
+        d = F(abs(a * h + b * k + c), n)
+        if c != 0 and d.denominator == 1 and 0 < d <= 9 and h * h + k * k != rad * rad:
+            break
+    d = int(d)
+    eq, (A, B, C) = gen_circ(h, k, rad * rad)
+    assert (-A / 2, -B / 2) == (h, k) and A * A / 4 + B * B / 4 - C == rad * rad
+    truth = r.choice(PAT7)
+    # ㄱ 중심과 반지름
+    if truth[0]:
+        s1 = "원 C의 중심의 좌표는 (%d, %d)이고, 반지름의 길이는 %d이다." % (h, k, rad)
+    else:
+        s1 = r.choice(["원 C의 중심의 좌표는 (%d, %d)이고, 반지름의 길이는 %d이다." % (h, k, rad * rad),
+                       "원 C의 중심의 좌표는 (%d, %d)이고, 반지름의 길이는 %d이다." % (-h, -k, rad)])
+    # ㄴ 좌표축과의 위치 관계 (실제로 교점의 개수를 세어 판정)
+    axis = r.choice(["x", "y"])
+    dist_axis = abs(k) if axis == "x" else abs(h)
+    D4 = rad * rad - dist_axis ** 2                     # y = 0(또는 x = 0)을 대입한 이차방정식의 판별식/4
+    real = 0 if D4 > 0 else 1 if D4 == 0 else 2
+    cnt = len({(h + s * math.sqrt(D4)) for s in (1, -1)}) if D4 >= 0 else 0
+    assert cnt == [2, 1, 0][real]
+    s2 = "원 C는 %s축과 %s." % (axis, REL[real] if truth[1] else REL[r.choice([i for i in range(3) if i != real])])
+    # ㄷ 원 위의 점과 직선 사이의 거리의 최댓값 = (중심과 직선 사이의 거리) + (반지름)
+    M = d + rad
+    ds = [abs(a * (h + rad * math.cos(t)) + b * (k + rad * math.sin(t)) + c) / n for t in [i * 2 * math.pi / 3600 for i in range(3600)]]
+    assert abs(max(ds) - M) < 1e-4
+    fM = r.choice([v for v in (d, abs(d - rad), d + 2 * rad, d + rad * rad) if v != M and v > 0])
+    s3 = "원 C 위의 점과 직선 %s 사이의 거리의 최댓값은 %d이다." % (Lstr(a, b, c), M if truth[2] else fM)
+    box, opts, an, key = bogi3(r, [(s1, truth[0]), (s2, truth[1]), (s3, truth[2])])
+    return dict(type="mc", prompt="원 C: %s에 대하여 옳은 것만을 <보기>에서 있는 대로 고른 것은?" % eq, box=box, choices=opts, answer=an,
+                why="%s에서 중심 (%d, %d), 반지름 %d. 중심과 %s축 사이의 거리 %d이므로 %s축과 %s. 중심과 직선 사이의 거리 %d, 거리의 최댓값 %d + %d = %d. 옳은 것: %s."
+                    % (circ_eq(h, k, rad * rad, "p"), h, k, rad, axis, dist_axis, axis, REL[real], d, d, rad, M, key),
+                topic="원의 방정식과 위치 관계 · 모의고사형 <보기>", level="중상")
+
+
+Q11_PAIRS = [(1, 9), (2, 8), (4, 16), (1, 25), (3, 27), (2, 18), (9, 25), (4, 36), (8, 18), (1, 4), (4, 9), (9, 16), (1, 16), (3, 12), (2, 32), (6, 24), (4, 25), (5, 20)]
+
+
+def q11(r):
+    """(가)(나) 조건을 만족시키는 원 — 축 위의 두 점을 지나고 다른 축에 접하는 원"""
+    r = random.Random("h2-circle-11|" + q11_old(r)["prompt"])   # (위 9번과 같은 이유)
+    p, q = r.choice(Q11_PAIRS)
+    swap = r.random() < 0.5                        # True: y축 위의 두 점을 지나고 x축에 접함
+    u = F(p + q, 2); v = isqrt(p * q); rad = u     # 두 점이 놓인 축 방향 좌표 u, 다른 좌표 v
+    assert v * v == p * q and (p - u) ** 2 + v * v == rad * rad == (q - u) ** 2 + v * v     # 두 점을 지남
+    cen = (v, u) if swap else (u, v)
+    assert (cen[1] if swap else cen[0]) == rad                                                 # 접하는 축까지의 거리 = 반지름
+    # 조건을 만족시키는 원이 제1사분면에서 하나뿐인지: 중심 (u, t) (t > 0), 반지름 u → t^2 = u^2 − ((q − p)/2)^2
+    ts = [t for t in [F(i, 2) for i in range(1, 200)] if (p - u) ** 2 + t * t == u * u]
+    assert ts == [F(v)]
+    kind = r.choice(["a + b + r", "ab"])
+    ans = cen[0] + cen[1] + rad if kind == "a + b + r" else cen[0] * cen[1]
+    half = F(q - p, 2)
+    if kind == "a + b + r":
+        wr = [u + half + half, u + v + half, u + half + u, 2 * u + F(p * q), ans + 1, ans - 1]
+    else:
+        wr = [u * half, F(p * q), u * u, half * v, ans + 1, ans - 2]
+    ch, an = mcb(r, ans, wr, lo=0)
+    if swap:
+        ga = "원 C는 y축 위의 두 점 A(0, %d), B(0, %d)를 지난다." % (p, q); na = "원 C는 x축에 접한다."
+    else:
+        ga = "원 C는 x축 위의 두 점 A(%d, 0), B(%d, 0)을 지난다." % (p, q); na = "원 C는 y축에 접한다."
+    return dict(type="mc", prompt="중심이 제1사분면 위에 있는 원 C가 다음 조건을 만족시킨다. 원 C의 중심의 좌표를 (a, b), 반지름의 길이를 r라 할 때, %s의 값은?" % kind,
+                box={"title": "", "lines": ["(가) " + ga, "(나) " + na]}, choices=ch, answer=an,
+                why="중심은 선분 AB의 수직이등분선 위에 있으므로 중심의 %s좌표는 %s이고, %s축에 접하므로 r = %s. 중심에서 A까지의 거리가 r: %s + t^2 = %s에서 t = %d (제1사분면). 중심 (%s, %s), r = %s."
+                    % ("y" if swap else "x", plain(u), "x" if swap else "y", plain(u), plain(half * half), plain(u * u), v, plain(cen[0]), plain(cen[1]), plain(rad)),
+                topic="조건을 만족시키는 원 · 모의고사형 (가)(나)", level="상")
+
+
 # ------------------------------------------------------------------ 서답·서술
 def s13(r):
     while True:
@@ -265,9 +357,9 @@ def s13(r):
     for t in roots:
         assert t > 0 and abs((X - sg[0] * t) ** 2 + (Y - sg[1] * t) ** 2 - t * t) < 1e-9
     ans = 2 * (p + q) if kind == "합" else p * p + q * q
-    return dict(type="short", prompt="점 (%d, %d)를 지나고 x축과 y축에 동시에 접하는 원은 두 개이다. 두 원의 반지름의 길이의 %s을 구하시오." % (X, Y, kind),
+    return dict(type="short", prompt="다음 조건을 만족시키는 원은 두 개이다. 두 원의 반지름의 길이의 %s을 구하시오.\n(가) 점 (%d, %d)를 지난다.\n(나) x축과 y축에 동시에 접한다." % (kind, X, Y),
                 answer=str(ans), accept=[], why="중심 (%s, %s), 반지름 r: r^2 − %dr + %d = 0의 두 근의 %s = %d." % ("r" if sg[0] > 0 else "−r", "r" if sg[1] > 0 else "−r", 2 * (p + q), p * p + q * q, kind, ans),
-                topic="두 축에 접하는 원", level="중")
+                topic="두 축에 접하는 원 · 모의고사형 (가)(나)", level="중")
 
 
 def s14(r):

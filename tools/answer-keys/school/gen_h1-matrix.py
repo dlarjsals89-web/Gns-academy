@@ -197,7 +197,7 @@ def q2(r):
     val = {"xy": lambda u, v: u * v, "x − y": lambda u, v: u - v, "x^2 + y^2": lambda u, v: u * u + v * v}[ask]
     ans = val(x, y)
     wrong = [val(y, x), val(-x, y), val(x, -y), ans + 2, ans - 2, x + y]
-    ch, a = mcb(r, ans, wrong)
+    ch, a = mcb(r, ans, wrong, lo=0 if ask == "x^2 + y^2" else None)
     return dict(type="mc", prompt="두 행렬이 서로 같을 때, 실수 x, y에 대하여 %s의 값은?" % ask, figure=mats_svg([L, "=", R]), choices=ch, answer=a,
                 why="대응하는 성분이 같으므로 %s = %d, %s = %d. 연립하면 x = %d, y = %d. %s = %d." % (lin2(a1, b1), a1 * x + b1 * y, lin2(a2, b2), a2 * x + b2 * y, x, y, ask, ans),
                 topic="서로 같은 행렬", level="하")
@@ -216,7 +216,7 @@ def q3(r):
         ans = C[i][jj]; txt = "(%d, %d) 성분은?" % (i + 1, jj + 1)
         wrong = [madd(A, B, k, -l)[i][jj], madd(A, B, l, k)[i][jj], C[jj][i], C[1 - i][jj], k * A[i][jj] - l * B[i][jj] + 1]
     ch, a = mcb(r, ans, wrong)
-    expr = "%sA %s %sB" % ("" if k == 1 else ("−" if k == -1 else str(k)), "+" if l > 0 else "−", "" if abs(l) == 1 else str(abs(l)))
+    expr = "%sA %s %sB" % ("" if k == 1 else ("−" if k == -1 else str(k).replace("-", "−")), "+" if l > 0 else "−", "" if abs(l) == 1 else str(abs(l)))
     return dict(type="mc", prompt="두 행렬 A, B에 대하여 행렬 %s의 %s" % (expr, txt), figure=mats_svg(["A =", A, "  B =", B]), choices=ch, answer=a,
                 why="%s = %s." % (expr, mtxt(C)), topic="행렬의 덧셈·뺄셈과 실수배", level="하")
 
@@ -311,7 +311,8 @@ def q6(r):
     show = [o.replace("²", "^2") for o in opts]
     desc = ", ".join("%s는 %d × %d 행렬" % (k, *dims[k]) for k in "ABC")
     return dict(type="mc", prompt="세 행렬 A, B, C에 대하여 %s일 때, 다음 중 %s 것은?" % (desc, "곱이 정의되는" if mode == "정의됨" else "곱이 정의되지 않는"),
-                choices=show, answer=str(opts.index(key) + 1), why="앞 행렬의 열의 개수와 뒤 행렬의 행의 개수가 같아야 곱이 정의된다.", topic="행렬의 곱이 정의될 조건", level="하")
+                choices=show, answer=str(opts.index(key) + 1), why="앞 행렬의 열의 개수와 뒤 행렬의 행의 개수가 같아야 곱이 정의된다(X^2은 X가 정사각행렬일 때만). 보기 가운데 %s만 %s." % (
+                    key.replace("²", "^2"), "곱이 정의된다" if mode == "정의됨" else "곱이 정의되지 않는다"), topic="행렬의 곱이 정의될 조건", level="하")
 
 
 def q7(r):
@@ -378,11 +379,11 @@ def q9(r):
             continue
         s1 = r.choice(["합", "성분"])
         if s1 == "합":
-            v = tot(mmul(A, B)); t1 = "행렬 AB의 모든 성분의 합은 %d이다." % v
-            f1 = "행렬 AB의 모든 성분의 합은 %d이다." % tot(mmul(B, A)) if tot(mmul(B, A)) != v else "행렬 AB의 모든 성분의 합은 %d이다." % (v + 1)
+            v = tot(mmul(A, B)); t1 = "행렬 AB의 모든 성분의 합은 %s이다." % str(v).replace("-", "−")
+            f1 = "행렬 AB의 모든 성분의 합은 %s이다." % str(tot(mmul(B, A)) if tot(mmul(B, A)) != v else v + 1).replace("-", "−")
         else:
-            v = mmul(A, A)[0][1]; t1 = "행렬 A^2의 (1, 2) 성분은 %d이다." % v
-            f1 = "행렬 A^2의 (1, 2) 성분은 %d이다." % (v + A[0][1] if A[0][1] else v + 1)
+            v = mmul(A, A)[0][1]; t1 = "행렬 A^2의 (1, 2) 성분은 %s이다." % str(v).replace("-", "−")
+            f1 = "행렬 A^2의 (1, 2) 성분은 %s이다." % str(v + A[0][1] if A[0][1] else v + 1).replace("-", "−")
         s2, test2 = r.choice(COMM)
         tr, dt = A[0][0] + A[1][1], A[0][0] * A[1][1] - A[0][1] * A[1][0]
         lhs = mmul(A, A)
@@ -390,7 +391,7 @@ def q9(r):
         truth = r.choice([(1, 0, 0), (1, 1, 0), (1, 0, 1), (0, 1, 1), (1, 1, 1), (0, 1, 0), (0, 0, 1)])
         st1 = t1 if truth[0] else f1
         pq = cands[0] if truth[2] else r.choice([c for c in cands[1:] if madd(A, E2(), c[0], c[1]) != lhs] or [cands[3]])
-        st3 = "A^2 = %s" % ("%sA" % ("" if pq[0] == 1 else ("−" if pq[0] == -1 else str(pq[0]))) if pq[0] else "") + \
+        st3 = "A^2 = %s" % ("%sA" % ("" if pq[0] == 1 else ("−" if pq[0] == -1 else str(pq[0]).replace("-", "−"))) if pq[0] else "") + \
               ("" if pq[1] == 0 else ((" + " if pq[1] > 0 else " − ") if pq[0] else ("" if pq[1] > 0 else "−")) + ("" if abs(pq[1]) == 1 else str(abs(pq[1]))) + "E")
         if st3 == "A^2 = ":
             continue
@@ -403,7 +404,11 @@ def q9(r):
     opts = sorted([key] + others[:4], key=SETS.index)
     return dict(type="mc", prompt="두 행렬 A, B에 대하여 옳은 것만을 <보기>에서 있는 대로 고른 것은? (단, E는 단위행렬이다.)", figure=mats_svg(["A =", A, "  B =", B]),
                 box={"title": "보기", "lines": ["ㄱ. " + st1, "ㄴ. " + s2, "ㄷ. " + st3]}, choices=opts, answer=str(opts.index(key) + 1),
-                why="AB = %s, BA = %s, A^2 = %s를 직접 계산하여 확인한다." % (mtxt(mmul(A, B)), mtxt(mmul(B, A)), mtxt(lhs)), topic="행렬의 곱셈의 성질", level="상")
+                why="AB = %s, BA = %s, A^2 = %s. ㄱ. %s ㄴ. %s ㄷ. %s 따라서 옳은 것은 %s." % (
+                    mtxt(mmul(A, B)), mtxt(mmul(B, A)), mtxt(lhs), "옳다." if truth[0] else "옳지 않다(계산한 값과 다르다).",
+                    "AB = BA이므로 성립한다." if truth[1] else "AB ≠ BA이므로 성립하지 않는다(곱셈의 교환법칙이 성립해야 하는 등식).",
+                    "성분을 비교하면 성립한다." if truth[2] else "우변을 계산하면 %s이 되어 A^2과 다르다." % mtxt(madd(A, E2(), pq[0], pq[1])), key),
+                topic="행렬의 곱셈의 성질", level="상")
 
 
 def q10(r):
@@ -439,8 +444,8 @@ def q11(r):
     sols = [(a, b) for a in range(-12, 13) for b in range(-12, 13) if mpow([[a, p], [q, b]], 2) == [[c, 0], [0, c]]]
     assert sols and all((a * b if ask == "ab" else a * a + b * b) == ans for a, b in sols)
     wrong = [s * s, c, -c, p * q, -p * q, 2 * c, ans - 1]
-    ch, k = mcb(r, ans, wrong)
-    return dict(type="mc", prompt="행렬 A가 A^2 = %sE를 만족시킬 때, 실수 a, b에 대하여 %s의 값은? (단, E는 단위행렬이다.)" % ("" if c == 1 else ("−" if c == -1 else str(c)), ask),
+    ch, k = mcb(r, ans, wrong, lo=0 if ask == "a^2 + b^2" else None)
+    return dict(type="mc", prompt="행렬 A가 A^2 = %sE를 만족시킬 때, 실수 a, b에 대하여 %s의 값은? (단, E는 단위행렬이다.)" % ("" if c == 1 else ("−" if c == -1 else str(c).replace("-", "−")), ask),
                 figure=mats_svg(["A =", [["a", p], [q, "b"]]]), choices=ch, answer=k,
                 why="A^2 = (%s, %s(a + b); %s(a + b), %s). (1, 2) 성분에서 a + b = 0, (1, 1) 성분에서 a^2 = %d. b = −a이므로 %s = %d." % (
                     lc([(1, "a^2")], p * q), "" if p == 1 else ("−" if p == -1 else str(p)), "" if q == 1 else ("−" if q == -1 else str(q)), lc([(1, "b^2")], p * q), s * s, ask, ans),
@@ -482,9 +487,9 @@ def q12(r):
         ans = tot(An)
         wrong = [tot(mpow(A, n % per + 1)), tot(mpow(A, (n - 1) % per)), -ans, ans + 2, tot(A) * n % 7]
         txt = "행렬 A^%d의 모든 성분의 합은?" % n
-        why = "A^%d = E이므로 A^%d = A^%d = %s. 모든 성분의 합 %d." % (per, n, n % per, mtxt(An), ans)
+        why = "A^2, A^3, …을 계산하면 A^%d = E(단위행렬)이므로 %d = %d × %d%s에서 A^%d = %s = %s. 모든 성분의 합 %d." % (per, n, per, n // per, " + %d" % (n % per) if n % per else "", n, "A^%d" % (n % per) if n % per else "E", mtxt(An), ans)
     ch, k = mcb(r, ans, wrong, lo=0 if kind == "개수" else None)
-    return dict(type="mc", prompt="행렬 A에 대하여 %s (단, E는 단위행렬이다.)" % txt, figure=mats_svg(["A =", A]), choices=ch, answer=k, why=why,
+    return dict(type="mc", prompt="행렬 A에 대하여 %s%s" % (txt, " (단, E는 단위행렬이다.)" if kind == "개수" else ""), figure=mats_svg(["A =", A]), choices=ch, answer=k, why=why,
                 topic="행렬의 거듭제곱(주기)", level="상", src="모의고사 변형")
 
 
@@ -547,32 +552,70 @@ def s15(r):
 
 
 def s16(r):
+    """최상: A^2 − σA + E = O (σ = ±1) 를 만족시키는 정수 성분 찾기(경우 나누기) → A^3 = ∓E → 거듭제곱의 합(주기로 묶기)"""
     while True:
-        A = rnd(r, -2, 3)
-        p, q, rr, s = A[0][0], A[0][1], A[1][0], A[1][1]
-        al, be = r.choice([1, 2, -1, -2]), r.randint(-2, 3)
-        if q != 0 and rr != 0 and p != s:
+        sg = r.choice([1, -1])
+        x = r.choice([1, 2, 3, 4] if sg == 1 else [0, 1, 2, 3])
+        y = sg - x
+        pq = x * y - 1
+        p = r.choice([d for d in range(-13, 14) if d != 0 and pq % d == 0])
+        q = pq // p
+        if abs(p) != 1 or abs(q) <= 3 or r.random() < 0.3:
             break
-    B = madd(A, E2(), al, be)
-    x, u, y, v = B[0][0], B[0][1], B[1][0], B[1][1]
-    # 확인: B 의 (1,2), (2,2) 성분이 주어졌을 때 AB = BA 를 만족시키는 (x, y) 는 하나뿐
-    sols = [(X, Y) for X in range(-40, 41) for Y in range(-40, 41) if mmul(A, [[X, u], [Y, v]]) == mmul([[X, u], [Y, v]], A)]
-    assert sols == [(x, y)]
-    S = madd(A, B)
-    S2 = mmul(S, S)
-    ans = tot(S2)
-    prompt = ("두 행렬 A, B에 대하여 AB = BA가 성립한다. 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n(1) 실수 x, y의 값을 구하시오.\n(2) 행렬 (A + B)^2의 모든 성분의 합을 구하시오.")
-    ab = "AB = (%s, %d; %s, %d)" % (lc([(p, "x"), (q, "y")]), p * u + q * v, lc([(rr, "x"), (s, "y")]), rr * u + s * v)
-    ba = "BA = (%s, %s; %s, %s)" % (lc([(p, "x")], u * rr), lc([(q, "x")], u * s), lc([(p, "y")], v * rr), lc([(q, "y")], v * s))
-    model = ("(1) %s, %s. 성분을 비교하면 (1, 2) 성분에서 %d = %s, (2, 1) 성분에서 %s = %s. 이를 풀면 x = %d, y = %d. "
-             "(2) A + B = %s, (A + B)^2 = %s이므로 모든 성분의 합은 %d.") % (
-        ab, ba, p * u + q * v, lc([(q, "x")], u * s), lc([(rr, "x"), (s, "y")]), lc([(p, "y")], v * rr), x, y, mtxt(S), mtxt(S2), ans)
-    return dict(type="essay", prompt=prompt, figure=mats_svg(["A =", A, "  B =", [["x", u], ["y", v]]]), answer="(1) x = %d, y = %d (2) %d" % (x, y, ans), h=72, model=model,
-                keyPoints=["AB, BA 계산", "성분 비교", "x = %d, y = %d" % (x, y), "A + B = %s" % mtxt(S), "(A + B)^2 = %s" % mtxt(S2), "합 %d" % ans],
-                rubric=[{"text": "(1) AB, BA를 각각 x, y로 나타냄", "points": 3}, {"text": "(1) 대응하는 성분을 비교해 x, y에 대한 식을 세움", "points": 3},
-                        {"text": "(1) x = %d, y = %d" % (x, y), "points": 3}, {"text": "(2) A + B = %s" % mtxt(S), "points": 2},
-                        {"text": "(2) (A + B)^2 = %s, 모든 성분의 합 %d" % (mtxt(S2), ans), "points": 3}],
-                topic="AB = BA 조건과 행렬의 연산", level="최상")
+    A = [[x, p], [q, y]]
+    O = [[0, 0], [0, 0]]
+    assert madd(madd(mmul(A, A), A, 1, -sg), E2()) == O
+    # 확인: x > y 인 정수 해는 하나뿐
+    sols = [(X, Y) for X in range(-40, 41) for Y in range(-40, 41) if X > Y and madd(madd(mmul([[X, p], [q, Y]], [[X, p], [q, Y]]), [[X, p], [q, Y]], 1, -sg), E2()) == O]
+    assert sols == [(x, y)], sols
+    A3 = mpow(A, 3)
+    assert A3 == msc(E2(), -sg)
+    per = 6 if sg == 1 else 3
+    assert mpow(A, per) == E2()
+    blk = O
+    for m in range(1, per + 1):
+        blk = madd(blk, mpow(A, m))
+    assert blk == O
+    rem = r.choice([1, 2, 4] if sg == 1 else [1, 2])
+    N = per * r.randint(4, 15) + rem
+    S = O
+    for m in range(1, N + 1):
+        S = madd(S, mpow(A, m))
+    Sr = O
+    for m in range(1, rem + 1):
+        Sr = madd(Sr, mpow(A, m))
+    assert S == Sr
+    ans = tot(S)
+    eq = "A^2 − A + E = O" if sg == 1 else "A^2 + A + E = O"
+    prompt = ("행렬 A가 %s를 만족시킨다. 다음 물음에 답하시오. (단, x, y는 x > y인 정수이고, E는 단위행렬, O는 영행렬이다.) (풀이 과정을 쓰시오.)\n"
+              "(1) x, y의 값을 구하시오.\n(2) 행렬 A^3을 구하고, 행렬 A + A^2 + A^3 + ⋯ + A^%d의 모든 성분의 합을 구하시오.") % (eq, N)
+    sm = lambda v: str(v).replace("-", "−")
+    quad = "x^2 %s x %s = 0" % ("−" if sg == 1 else "+", ("+ %d" % (pq + 1)) if pq + 1 > 0 else "− %d" % -(pq + 1)) if pq + 1 else "x^2 %s x = 0" % ("−" if sg == 1 else "+")
+    a3 = "−E" if sg == 1 else "E"
+    if sg == 1:
+        how3 = "A^2 = A − E이므로 A^3 = A^2·A = A^2 − A = (A − E) − A = −E"
+        cyc = "A^4 = −A, A^5 = −A^2, A^6 = E이므로 A + A^2 + ⋯ + A^6 = O이고, 여섯 개씩 묶으면 합이 O이다"
+    else:
+        how3 = "A^2 = −A − E이므로 A^3 = A^2·A = −A^2 − A = (A + E) − A = E"
+        cyc = "A + A^2 + A^3 = A + (−A − E) + E = O이므로 세 개씩 묶으면 합이 O이다"
+    left = " + ".join(["A", "A^2", "A^3", "A^4"][:rem])
+    cf = lambda k: "" if k == 1 else ("−" if k == -1 else sm(k))
+    c0 = ("+ %d" % pq) if pq > 0 else "− %d" % -pq
+    model = ("(1) A^2 = (x^2 %s, %s(x + y); %s(x + y), y^2 %s)이다. %s의 (1, 2) 성분은 %s(x + y) %s = 0이므로 x + y = %s. "
+             "(1, 1) 성분에서 %s, 곧 x = %s 또는 x = %s. y = %s − x이고 x > y이므로 x = %s, y = %s. "
+             "(2) %s. %s. %d = %d × %d + %d이므로 구하는 행렬은 %s = %s이고, 모든 성분의 합은 %s.") % (
+        c0, cf(p), cf(q), c0, eq, cf(p), ("− " if sg * p > 0 else "+ ") + sm(abs(p)), sm(sg), quad, sm(x), sm(y), "1" if sg == 1 else "−1", sm(x), sm(y),
+        how3, cyc, N, per, N // per, rem, left, mtxt(S).replace("-", "−"), sm(ans))
+    return dict(type="essay", prompt=prompt, figure=mats_svg(["A =", [["x", p], [q, "y"]]]),
+                answer="(1) x = %s, y = %s (2) A^3 = %s, 모든 성분의 합 %s" % (sm(x), sm(y), a3, sm(ans)), h=72, model=model,
+                keyPoints=["x + y = %s" % sm(sg), "x = %s, y = %s" % (sm(x), sm(y)), "A^3 = %s" % a3, "%d개씩 묶으면 합이 O" % per, "합 %s" % sm(ans)],
+                rubric=[{"text": "(1) A^2을 계산해 %s의 성분을 비교하고 x + y의 값(%s)을 얻음" % (eq, sm(sg)), "points": 3},
+                        {"text": "(1) x에 대한 이차방정식을 풀고 x > y 조건으로 x = %s, y = %s (x, y를 직접 대입해 찾아도 인정)" % (sm(x), sm(y)), "points": 3},
+                        {"text": "(2) A^3 = %s (주어진 식을 이용하거나 직접 곱해서 구함)" % a3, "points": 3},
+                        {"text": "(2) 거듭제곱이 되풀이됨을 이용해 %d개씩 묶으면 합이 영행렬임을 보임(또는 A^n을 차례로 구해 규칙을 씀)" % per, "points": 3},
+                        {"text": "(2) 모든 성분의 합 %s" % sm(ans), "points": 2}],
+                topic="행렬의 거듭제곱(관계식·주기)", level="최상", src="모의고사 변형")
+
 
 
 

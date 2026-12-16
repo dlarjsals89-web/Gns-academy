@@ -3,6 +3,79 @@
 모든 정답은 코드로 계산하고, 가능한 곳은 전수 조사(부분집합·진리값 표·격자 점검)로 한 번 더 확인한다."""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 
+# ---- (검수 2라운드) 정답 번호 쏠림 방지: 정답 자리 t(0~4)를 먼저 고르고, 정답보다 작은 오답 t개·큰 오답 4−t개만 넘긴다. ----
+# 오답은 문항이 준 후보(실수 유형)를 먼저 쓰고, 모자랄 때만 '정답 ± 같은 간격' 값을 보탠다(pad=False 면 보태지 않음).
+# 보탠 값은 padok(v) 를 통과해야 한다 — 기본: 후보가 모두 정수면 정수, 후보가 모두 양수면 양수(개수·길이에 0·음수 금지).
+_mc_common = mc
+
+
+def _zpos(r):
+    """정답 자리(0~4): 회차마다 0~4를 섞은 묶음에서 차례로 꺼낸다 → 한 회차 안에서도, 20회 전체로도 ①~⑤가 고르게 나온다."""
+    deck = getattr(r, "_zdeck", None)
+    if not deck:
+        deck = [0, 1, 2, 3, 4]
+        r.shuffle(deck)
+        r._zdeck = deck
+    return deck.pop()
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None, pad=True, padok=None, step=None):
+    isnum = lambda v: isinstance(v, (int, F)) and not isinstance(v, bool)
+    wrong = list(wrong)
+    if not isnum(ans) or keep_order:
+        return _mc_common(r, ans, wrong, fmt=fmt, keep_order=keep_order, lo=lo, hi=hi)
+    rng = lambda v: (lo is None or v > lo) and (hi is None or v <= hi)
+    given = list(dict.fromkeys(w for w in wrong if isnum(w) and w != ans and rng(w)))
+    lows, highs = [w for w in given if w < ans], [w for w in given if w > ans]
+    if pad:
+        allint = all(F(w).denominator == 1 for w in given + [ans])
+        allpos = ans > 0 and all(w > 0 for w in given)
+        nonneg = ans >= 0 and all(w >= 0 for w in given)
+        if step is None:
+            step = min([abs(w - ans) for w in given] or [1])
+            if allint:
+                step = max(1, int(step))
+        for k in range(1, 9):
+            for c in (ans - step * k, ans + step * k):
+                if allint:
+                    c = int(c)
+                if c in lows or c in highs or not rng(c):
+                    continue
+                if padok is not None:
+                    if not padok(c):
+                        continue
+                elif (allpos and c <= 0) or (nonneg and c < 0):
+                    continue
+                (lows if c < ans else highs).append(c)
+    t = _zpos(r)
+    t = max(4 - len(highs), min(t, len(lows)))
+    assert 0 <= t <= len(lows) and 4 - t <= len(highs), ("오답 후보 부족", ans, wrong)
+    return _mc_common(r, ans, lows[:t] + highs[:4 - t], fmt=fmt, lo=lo, hi=hi)
+
+
+def mc_pos(r, ans, wrong, fmt=str):
+    """문자열(식·문장) 보기: 정답을 r 로 고른 자리에 둔다. 오답은 준 순서대로 4개."""
+    opts = []
+    for w in wrong:
+        if w != ans and w not in opts and len(opts) < 4:
+            opts.append(w)
+    assert len(opts) == 4, ("보기 부족", ans, wrong)
+    opts.insert(_zpos(r), ans)
+    shown = [fmt(o) for o in opts]
+    assert len(set(shown)) == 5
+    return shown, str(opts.index(ans) + 1)
+
+
+def pick_sets(r, key, allsets):
+    """<보기> 조합 보기(ㄱ / ㄴ / ㄱ, ㄴ …): 순서는 관례대로 두되, 정답 자리가 고르게 되도록 함께 실을 오답 4개를 고른다."""
+    i = allsets.index(key)
+    before, after = allsets[:i], allsets[i + 1:]
+    t = _zpos(r)
+    t = max(4 - len(after), min(t, len(before)))
+    opts = sorted(r.sample(before, t) + [key] + r.sample(after, 4 - t), key=allsets.index)
+    return opts, str(opts.index(key) + 1)
+
+
 META = dict(unit="h2-set", tag="공수2-05", title="집합과 명제", grade="공통수학2")
 M = "−"
 
@@ -73,7 +146,7 @@ def q1(r):
     tr += r.sample([t for t in T if t not in tr], 2)
     bad = r.choice(Fa_trap)
     opts = tr[:]
-    k = r.randrange(5)
+    k = _zpos(r)
     opts.insert(k, bad)
     assert sum(1 for o in opts if not st[o]) == 1 and len(set(opts)) == 5
     Ad = "{" + ", ".join(disp(o) for o in sorted(A, key=lambda o: (not isinstance(o, int), str(o) if not isinstance(o, int) else "%03d" % o))) + "}"
@@ -212,7 +285,7 @@ def q5(r):
     bad = [t for t, v in pool if v != want]
     key = r.choice(good)
     opts = r.sample(bad, 4)
-    k = r.randrange(5)
+    k = _zpos(r)
     opts.insert(k, key)
     return dict(type="mc", prompt="다음 명제 중 %s인 것은? (단, x, y는 실수이고, 약수와 배수에 대한 명제에서 x는 자연수이다.)" % ("참" if want else "거짓"),
                 choices=opts, answer=str(k + 1), why="‘%s’는 %s이다. 나머지는 %s." % (key, "참" if want else "거짓 (반례가 있음)", "반례가 있어 거짓이다" if want else "참이다"),
@@ -251,12 +324,12 @@ def q6(r):
     bads = [x for x in P if x[5] != target]
     key = r.choice(goods)
     opts = r.sample(bads, 4)
-    k = r.randrange(5)
+    k = _zpos(r)
     opts.insert(k, key)
     texts = ["p: %s,  q: %s" % (o[0], o[1]) for o in opts]
     assert len(set(texts)) == 5
     return dict(type="mc", prompt="두 조건 p, q에 대하여 p가 q이기 위한 %s 것은? (단, x, y는 실수이다.)" % name, choices=texts, answer=str(k + 1),
-                why="p ⟹ q, q ⟹ p가 각각 참인지 따진다. ‘%s’ 쪽이 답." % texts[k], topic="충분조건과 필요조건", level="중")
+                why="p ⟹ q, q ⟹ p가 각각 참인지 따진다. " + " ".join("%s [%s]은 %s." % ("①②③④⑤"[i], texts[i].replace(",  ", ", "), {"suff": "p ⟹ q만 참 → 충분조건", "nec": "q ⟹ p만 참 → 필요조건", "both": "둘 다 참 → 필요충분조건", "none": "둘 다 거짓 → 아무 조건도 아님"}[o[5]]) for i, o in enumerate(opts)) + " 따라서 답은 %s." % "①②③④⑤"[k], topic="충분조건과 필요조건", level="중")
 
 
 def q7(r):
@@ -309,8 +382,8 @@ def q8(r):
         if new and len(invalid) >= 4:
             break
     key = r.choice(new)
-    opts = [key] + r.sample(invalid, 4)
-    r.shuffle(opts)
+    opts = r.sample(invalid, 4)
+    opts.insert(_zpos(r), key)
     texts = ["%s → %s" % (lit(c[0]), lit(c[1])) for c in opts]
     assert len(set(texts)) == 5 and sum(1 for c in opts if c in valid) == 1
     gt = ", ".join("‘%s → %s’" % (lit(c[0]), lit(c[1])) for c in g)
@@ -393,7 +466,9 @@ def q12(r):
         txt = txt.replace("%d을(를)" % d, "%d%s" % (d, "을" if bat else "를")).replace("%d은(는)" % d, "%d%s" % (d, "은" if bat else "는"))
     return dict(type="mc", prompt="집합 A = {%s}의 부분집합 중에서 %s 부분집합을 모두 택하여, 각 부분집합의 모든 원소의 합을 구하였다. 이 값들을 모두 더한 값은?" % (", ".join(map(str, U)), txt),
                 choices=ch, answer=an,
-                why="이런 부분집합은 %d개이고, 각 원소가 몇 개의 부분집합에 들어가는지 세어 더한다: %d." % (len(fam), ans),
+                why="이런 부분집합은 %d개이다. %d%s 모든 부분집합에 들어 있어 %d번, 넣어도 되고 빼도 되는 나머지 원소(합 %d)는 각각 절반인 %d번씩 더해진다. %d × %d + %d × %d = %d." % (
+                    len(fam), m, "은" if m in (1, 3, 6) else "는", len(fam), sum(x for x in U if x != m and (kind == "포함" or x != l)), len(fam) // 2,
+                    m, len(fam), sum(x for x in U if x != m and (kind == "포함" or x != l)), len(fam) // 2, ans),
                 topic="부분집합과 원소의 합 · 모의고사 변형", level="상")
 
 

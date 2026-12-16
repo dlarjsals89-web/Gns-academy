@@ -3,6 +3,79 @@
 모든 정답은 코드로 계산하고, 함수의 개수·일대일대응 조건·합성 방정식의 해는 전수 조사/정확한 분수 계산으로 한 번 더 확인한다."""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 
+# ---- (검수 2라운드) 정답 번호 쏠림 방지: 정답 자리 t(0~4)를 먼저 고르고, 정답보다 작은 오답 t개·큰 오답 4−t개만 넘긴다. ----
+# 오답은 문항이 준 후보(실수 유형)를 먼저 쓰고, 모자랄 때만 '정답 ± 같은 간격' 값을 보탠다(pad=False 면 보태지 않음).
+# 보탠 값은 padok(v) 를 통과해야 한다 — 기본: 후보가 모두 정수면 정수, 후보가 모두 양수면 양수(개수·길이에 0·음수 금지).
+_mc_common = mc
+
+
+def _zpos(r):
+    """정답 자리(0~4): 회차마다 0~4를 섞은 묶음에서 차례로 꺼낸다 → 한 회차 안에서도, 20회 전체로도 ①~⑤가 고르게 나온다."""
+    deck = getattr(r, "_zdeck", None)
+    if not deck:
+        deck = [0, 1, 2, 3, 4]
+        r.shuffle(deck)
+        r._zdeck = deck
+    return deck.pop()
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None, pad=True, padok=None, step=None):
+    isnum = lambda v: isinstance(v, (int, F)) and not isinstance(v, bool)
+    wrong = list(wrong)
+    if not isnum(ans) or keep_order:
+        return _mc_common(r, ans, wrong, fmt=fmt, keep_order=keep_order, lo=lo, hi=hi)
+    rng = lambda v: (lo is None or v > lo) and (hi is None or v <= hi)
+    given = list(dict.fromkeys(w for w in wrong if isnum(w) and w != ans and rng(w)))
+    lows, highs = [w for w in given if w < ans], [w for w in given if w > ans]
+    if pad:
+        allint = all(F(w).denominator == 1 for w in given + [ans])
+        allpos = ans > 0 and all(w > 0 for w in given)
+        nonneg = ans >= 0 and all(w >= 0 for w in given)
+        if step is None:
+            step = min([abs(w - ans) for w in given] or [1])
+            if allint:
+                step = max(1, int(step))
+        for k in range(1, 9):
+            for c in (ans - step * k, ans + step * k):
+                if allint:
+                    c = int(c)
+                if c in lows or c in highs or not rng(c):
+                    continue
+                if padok is not None:
+                    if not padok(c):
+                        continue
+                elif (allpos and c <= 0) or (nonneg and c < 0):
+                    continue
+                (lows if c < ans else highs).append(c)
+    t = _zpos(r)
+    t = max(4 - len(highs), min(t, len(lows)))
+    assert 0 <= t <= len(lows) and 4 - t <= len(highs), ("오답 후보 부족", ans, wrong)
+    return _mc_common(r, ans, lows[:t] + highs[:4 - t], fmt=fmt, lo=lo, hi=hi)
+
+
+def mc_pos(r, ans, wrong, fmt=str):
+    """문자열(식·문장) 보기: 정답을 r 로 고른 자리에 둔다. 오답은 준 순서대로 4개."""
+    opts = []
+    for w in wrong:
+        if w != ans and w not in opts and len(opts) < 4:
+            opts.append(w)
+    assert len(opts) == 4, ("보기 부족", ans, wrong)
+    opts.insert(_zpos(r), ans)
+    shown = [fmt(o) for o in opts]
+    assert len(set(shown)) == 5
+    return shown, str(opts.index(ans) + 1)
+
+
+def pick_sets(r, key, allsets):
+    """<보기> 조합 보기(ㄱ / ㄴ / ㄱ, ㄴ …): 순서는 관례대로 두되, 정답 자리가 고르게 되도록 함께 실을 오답 4개를 고른다."""
+    i = allsets.index(key)
+    before, after = allsets[:i], allsets[i + 1:]
+    t = _zpos(r)
+    t = max(4 - len(after), min(t, len(before)))
+    opts = sorted(r.sample(before, t) + [key] + r.sample(after, 4 - t), key=allsets.index)
+    return opts, str(opts.index(key) + 1)
+
+
 META = dict(unit="h2-func", tag="공수2-06", title="함수", grade="공통수학2")
 M = "−"
 
@@ -60,7 +133,7 @@ def q1(r):
             break
     opts = r.sample(good, 4)
     key = r.choice(bad)
-    k = r.randrange(5)
+    k = _zpos(r)
     opts.insert(k, key)
     f = dict(RULES)[key]
     out = [x for x in X if f(x) not in Y][0]
@@ -164,10 +237,21 @@ def q6(r):
     idx = [v[0] for v in V].index(name)
     if ref.get(idx) is not None:
         assert ref[idx] == ans
+    od, ev = (n + 1) // 2, n // 2
+    how6 = [
+        "f(1), f(2), f(3)이 서로 달라야 하므로 Y의 원소 %d개 중 3개를 골라 차례로 대응시킨다. %d × %d × %d = %d." % (n, n, n - 1, n - 2, ans),
+        "Y에서 서로 다른 3개를 고르면 작은 수부터 f(1), f(2), f(3)으로 정해진다. %d개 중 3개를 고르는 조합의 수 %d." % (n, ans),
+        "함숫값이 모두 다른 경우(3개를 골라 크기순) %d가지, 두 개만 같은 경우(2개를 고르고 f(1) = f(2) < f(3) 또는 f(1) < f(2) = f(3)) %d × 2 = %d가지, 모두 같은 경우 %d가지. %d + %d + %d = %d." % (
+            comb(n, 3), comb(n, 2), 2 * comb(n, 2), n, comb(n, 3), 2 * comb(n, 2), n, ans),
+        "치역이 될 두 원소를 고르는 방법 %d가지. X의 세 원소를 그 두 원소에 대응시키는 2^3 = 8가지 중 한 원소로만 가는 2가지를 빼면 6가지. %d × 6 = %d." % (comb(n, 2), comb(n, 2), ans),
+        "일대일함수는 %d × %d × %d = %d개이고, 이 가운데 f(1) < f(3)인 것과 f(1) > f(3)인 것이 같은 수만큼 있으므로 %d ÷ 2 = %d." % (n, n - 1, n - 2, n * (n - 1) * (n - 2), n * (n - 1) * (n - 2), ans),
+        "Y에 홀수 %d개, 짝수 %d개. 합이 홀수이려면 함숫값이 (홀, 홀, 홀)이거나 홀수가 하나뿐이어야 한다. %d^3 + 3 × %d × %d^2 = %d + %d = %d." % (od, ev, od, od, ev, od ** 3, 3 * od * ev * ev, ans)][idx]
+    assert idx != 5 or ans == od ** 3 + 3 * od * ev * ev
+    assert idx != 2 or ans == comb(n, 3) + 2 * comb(n, 2) + n
     wrong = [n ** 3, n * (n - 1) * (n - 2), comb(n, 3), comb(n + 2, 3), comb(n, 2) * 6, ans * 2, ans + n]
     ch, an = mc(r, ans, wrong, lo=0)
     return dict(type="mc", prompt="두 집합 X = {1, 2, 3}, Y = {%s}에 대하여 X에서 Y로의 함수 f 중에서 %s의 개수는?" % (", ".join(map(str, Y)), name),
-                choices=ch, answer=an, why="조건에 맞는 함수를 세면 %d개이다." % ans, topic="함수의 개수", level="중")
+                choices=ch, answer=an, why=how6, topic="함수의 개수", level="중")
 
 
 def q7(r):
@@ -251,8 +335,8 @@ def q9(r):
     assert finv(m) == [t1] and finv(t1) == [t2]
     ans = t2
     ch, an = mc(r, ans, [2 * p - t2, t1, 2 * p - t1, ans + 1, f(m) if f(m) < 60 else ans + 3])
-    return dict(type="mc", prompt="두 집합 X = {x | x ≥ %s}, Y = {y | y ≥ %s}에 대하여 X에서 Y로의 함수 f(x) = %s의 역함수를 g(x)라 할 때, (g∘g)(%d)의 값은?" % (num(p), num(lo_), pf([(1, "x^2"), (-2 * p, "x"), (q, "")]), m),
-                choices=ch, answer=an, why="g(%d) = k이면 f(k) = %d (k ≥ %s)에서 k = %d. 다시 f(k) = %d에서 k = %d." % (m, m, num(p), t1, t1, t2),
+    return dict(type="mc", prompt="두 집합 X = {x | x ≥ %s}, Y = {y | y ≥ %s}에 대하여 X에서 Y로의 함수 f(x) = %s의 역함수를 g(x)라 할 때, (g∘g)(%s)의 값은?" % (num(p), num(lo_), pf([(1, "x^2"), (-2 * p, "x"), (q, "")]), num(m)),
+                choices=ch, answer=an, why="g(%s) = k라 하면 f(k) = %s (k ≥ %s)에서 k = %s. 다시 g(%s) = l이라 하면 f(l) = %s (l ≥ %s)에서 l = %s. 따라서 (g∘g)(%s) = %s." % (num(m), num(m), num(p), num(t1), num(t1), num(t1), num(p), num(t2), num(m), num(t2)),
                 topic="역함수 구하기 (정의역 주의)", level="중상")
 
 
@@ -371,10 +455,41 @@ def q12(r):
         ans = sum(1 for f in allf if cond(f))
         if ans >= 2:
             break
+    vi = [v_[0] for v_ in V].index(name)
+    inv = lambda m_: sum(comb(m_, 2 * j) * (factorial(2 * j) // (2 ** j * factorial(j))) for j in range(m_ // 2 + 1))   # (f∘f)(x) = x 인 함수의 개수
+    pairs = lambda j: factorial(2 * j) // (2 ** j * factorial(j))                                                              # 2j개를 둘씩 짝짓는 방법
+    if vi == 0:
+        parts = ["서로 바뀌는 쌍이 %d개: %d가지" % (j, comb(n, 2 * j) * pairs(j)) for j in range(n // 2 + 1)]
+        assert ans == inv(n)
+        how12 = "f(f(x)) = x이면 각 원소는 자기 자신으로 가거나(f(a) = a) 다른 원소와 서로 바뀐다(f(a) = b, f(b) = a). %s. 모두 %d개." % (", ".join(parts), ans)
+    elif vi == 1:
+        parts = ["치역의 원소가 %d개: %d × %d^%d = %d" % (k_, comb(n, k_), k_, n - k_, comb(n, k_) * k_ ** (n - k_)) for k_ in range(1, n + 1)]
+        assert ans == sum(comb(n, k_) * k_ ** (n - k_) for k_ in range(1, n + 1))
+        how12 = "f(f(x)) = f(x)이면 치역의 원소 y는 모두 f(y) = y이다. 치역이 될 원소를 고르고, 나머지 원소는 치역의 원소 중 하나로 보낸다. %s. 모두 %d개." % (", ".join(parts), ans)
+    elif vi == 2:
+        assert ans == inv(n) - inv(n - 1)
+        how12 = "f(f(x)) = x인 함수는 각 원소가 자기 자신으로 가거나 둘씩 서로 바뀌는 함수로 %d개. 이 중 f(1) = 1인 것은 나머지 %d개의 원소로 만드는 %d개. %d − %d = %d." % (inv(n), n - 1, inv(n - 1), inv(n), inv(n - 1), ans)
+    elif vi == 3:
+        how12 = "f(1)이 될 수 있는 값은 %d가지. f(1) = k일 때 f(k) = 1인 경우와 f(k) ≠ 1인 경우로 나누어 수형도로 세면 f(1)의 값 하나마다 %d가지. %d × %d = %d." % (n - 1, ans // (n - 1), n - 1, ans // (n - 1), ans)
+        assert ans % (n - 1) == 0
+    elif vi == 4:
+        c3 = comb(n, 3) * 2
+        assert ans == 1 + c3
+        how12 = "f(f(f(x))) = x이면 f는 일대일대응이고, 각 원소는 자기 자신으로 가거나 세 원소가 a → b → c → a로 돈다(둘이 서로 바뀌면 세 번 합성해 제자리로 오지 않는다). 모두 제자리 1가지, 세 원소가 도는 경우 %d × 2 = %d가지(도는 방향 2가지). 1 + %d = %d." % (comb(n, 3), c3, c3, ans)
+    elif vi == 5:
+        assert ans == n * pairs((n - 1) // 2)
+        how12 = "f(f(x)) = x이면 각 원소는 제자리이거나 둘씩 서로 바뀐다. 제자리인 원소 하나를 고르는 방법 %d가지, 나머지 %d개를 둘씩 짝짓는 방법 %d가지. %d × %d = %d." % (n, n - 1, pairs((n - 1) // 2), n, pairs((n - 1) // 2), ans)
+    else:
+        parts = ["k = %d: %d × %d^%d = %d" % (k_, comb(n - 1, k_ - 1), k_ - 1, n - k_, comb(n - 1, k_ - 1) * (k_ - 1) ** (n - k_)) for k_ in range(2, n + 1)]
+        tot_ = sum(comb(n - 1, k_ - 1) * (k_ - 1) ** (n - k_) for k_ in range(2, n + 1))
+        assert ans == n * tot_
+        how12 = ("(f∘f)(x) = c(상수)라 하면 f(f(f(c))) = f(c)이고 왼쪽은 (f∘f)(f(c)) = c이므로 f(c) = c이다. 또 모든 x에 대해 f(f(x)) = c이므로 f(x)는 'f의 값이 c인 원소'여야 한다. "
+                 "f의 값이 c인 원소가 c를 포함해 k개일 때(나머지 k − 1개를 고름), 그 밖의 %d − k개는 c가 아닌 k − 1개 중 하나로 간다. %s, 합 %d. c를 고르는 방법 %d가지를 곱하면 %d × %d = %d.") % (
+            n, ", ".join(parts), tot_, n, n, tot_, ans)
     perm = factorial(n)
     ch, an = mc(r, ans, [perm, ans + n, ans - 2, ans * 2, n ** 2, 2 ** n], lo=0)
     return dict(type="mc", prompt="집합 X = {%s}에 대하여 X에서 X로의 함수 f 중에서 다음 조건을 만족시키는 함수의 개수는?\n(조건) %s이다." % (", ".join(map(str, X)), name),
-                choices=ch, answer=an, why="조건을 만족시키는 함수를 빠짐없이 세면 %d개이다." % ans, topic="함수의 개수 · 모의고사 변형", level="상")
+                choices=ch, answer=an, why=how12, topic="함수의 개수 · 모의고사 변형", level="상")
 
 
 # ------------------------------------------------------------------ 서답·서술

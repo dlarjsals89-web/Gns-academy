@@ -249,7 +249,9 @@ def q7(r):
              "ㄷ. %d ≤ x ≤ %d에서 f(x)의 최솟값은 %s이다." % (l, u, fs(v))]
     return dict(type="mc", prompt="이차함수 f(x) = %s에 대하여 옳은 것만을 <보기>에서 있는 대로 고른 것은?" % poly([1, -2 * p, q]),
                 box={"title": "보기", "lines": lines}, choices=opts, answer=str(opts.index(key) + 1),
-                why="ㄱ D/4 = %d, ㄴ %s = 0의 판별식 %d, ㄷ 최솟값 %s." % (D1, poly([1, -(2 * p + m), q - n]), D2, plain(mn)),
+                why="ㄱ. f(x) = 0의 판별식 D/4 = %d이므로 그래프는 %s. ㄴ. f(x) = %s에서 %s = 0의 판별식이 %d이므로 교점은 %s개. ㄷ. f(x) = %s이고 꼭짓점의 x좌표 %d%s 최솟값은 %s. 따라서 옳은 것은 %s." % (
+                    D1, rel_x(D1), poly([m, n]), poly([1, -(2 * p + m), q - n]), D2, t2[0], sqform(1, p, q - p * p), p,
+                    "이(가) 범위 안에 있으므로" if l <= p <= u else "이(가) 범위 밖에 있으므로 범위의 끝에서", plain(mn), key),
                 topic="이차함수의 그래프의 성질", level="중")
 
 
@@ -318,8 +320,8 @@ def q10(r):
     wrong = [F(n * d), F(n * abs(m), 2) if m else F(n, 2), F(d, 2), F(n * d, 4), F(n * n * d, 2)]
     ch, k = mcb(r, ans, wrong)
     return dict(type="mc", prompt="이차함수 y = x^2의 그래프와 직선 y = %s 만나는 두 점을 A, B라 할 때, 삼각형 OAB의 넓이는? (단, O는 원점이다.)" % j(poly([m, n]), "이가"),
-                choices=ch, answer=k, why="x^2 − %sx − %d = 0의 두 근 α, β에서 (β − α)^2 = (α + β)^2 − 4αβ = %d, β − α = %d. 직선의 y절편이 %d이므로 넓이 ½ × %d × %d = %s." % (
-                    "(%d)" % m, n, d * d, d, n, n, d, plain(ans)), topic="이차함수의 그래프와 직선(근과 계수의 관계)", level="상", src="모의고사 변형")
+                choices=ch, answer=k, why="%s = 0의 두 근 α, β에서 (β − α)^2 = (α + β)^2 − 4αβ = %d, β − α = %d. 직선의 y절편이 %d이므로 넓이 [[1/2]] × %d × %d = %s." % (
+                    poly([1, -m, -n]), d * d, d, n, n, d, plain(ans)), topic="이차함수의 그래프와 직선(근과 계수의 관계)", level="상", src="모의고사 변형")
 
 
 def q11(r):

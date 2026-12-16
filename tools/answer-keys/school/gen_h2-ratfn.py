@@ -4,6 +4,79 @@
 import math
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 
+# ---- (검수 2라운드) 정답 번호 쏠림 방지: 정답 자리 t(0~4)를 먼저 고르고, 정답보다 작은 오답 t개·큰 오답 4−t개만 넘긴다. ----
+# 오답은 문항이 준 후보(실수 유형)를 먼저 쓰고, 모자랄 때만 '정답 ± 같은 간격' 값을 보탠다(pad=False 면 보태지 않음).
+# 보탠 값은 padok(v) 를 통과해야 한다 — 기본: 후보가 모두 정수면 정수, 후보가 모두 양수면 양수(개수·길이에 0·음수 금지).
+_mc_common = mc
+
+
+def _zpos(r):
+    """정답 자리(0~4): 회차마다 0~4를 섞은 묶음에서 차례로 꺼낸다 → 한 회차 안에서도, 20회 전체로도 ①~⑤가 고르게 나온다."""
+    deck = getattr(r, "_zdeck", None)
+    if not deck:
+        deck = [0, 1, 2, 3, 4]
+        r.shuffle(deck)
+        r._zdeck = deck
+    return deck.pop()
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None, pad=True, padok=None, step=None):
+    isnum = lambda v: isinstance(v, (int, F)) and not isinstance(v, bool)
+    wrong = list(wrong)
+    if not isnum(ans) or keep_order:
+        return _mc_common(r, ans, wrong, fmt=fmt, keep_order=keep_order, lo=lo, hi=hi)
+    rng = lambda v: (lo is None or v > lo) and (hi is None or v <= hi)
+    given = list(dict.fromkeys(w for w in wrong if isnum(w) and w != ans and rng(w)))
+    lows, highs = [w for w in given if w < ans], [w for w in given if w > ans]
+    if pad:
+        allint = all(F(w).denominator == 1 for w in given + [ans])
+        allpos = ans > 0 and all(w > 0 for w in given)
+        nonneg = ans >= 0 and all(w >= 0 for w in given)
+        if step is None:
+            step = min([abs(w - ans) for w in given] or [1])
+            if allint:
+                step = max(1, int(step))
+        for k in range(1, 9):
+            for c in (ans - step * k, ans + step * k):
+                if allint:
+                    c = int(c)
+                if c in lows or c in highs or not rng(c):
+                    continue
+                if padok is not None:
+                    if not padok(c):
+                        continue
+                elif (allpos and c <= 0) or (nonneg and c < 0):
+                    continue
+                (lows if c < ans else highs).append(c)
+    t = _zpos(r)
+    t = max(4 - len(highs), min(t, len(lows)))
+    assert 0 <= t <= len(lows) and 4 - t <= len(highs), ("오답 후보 부족", ans, wrong)
+    return _mc_common(r, ans, lows[:t] + highs[:4 - t], fmt=fmt, lo=lo, hi=hi)
+
+
+def mc_pos(r, ans, wrong, fmt=str):
+    """문자열(식·문장) 보기: 정답을 r 로 고른 자리에 둔다. 오답은 준 순서대로 4개."""
+    opts = []
+    for w in wrong:
+        if w != ans and w not in opts and len(opts) < 4:
+            opts.append(w)
+    assert len(opts) == 4, ("보기 부족", ans, wrong)
+    opts.insert(_zpos(r), ans)
+    shown = [fmt(o) for o in opts]
+    assert len(set(shown)) == 5
+    return shown, str(opts.index(ans) + 1)
+
+
+def pick_sets(r, key, allsets):
+    """<보기> 조합 보기(ㄱ / ㄴ / ㄱ, ㄴ …): 순서는 관례대로 두되, 정답 자리가 고르게 되도록 함께 실을 오답 4개를 고른다."""
+    i = allsets.index(key)
+    before, after = allsets[:i], allsets[i + 1:]
+    t = _zpos(r)
+    t = max(4 - len(after), min(t, len(before)))
+    opts = sorted(r.sample(before, t) + [key] + r.sample(after, 4 - t), key=allsets.index)
+    return opts, str(opts.index(key) + 1)
+
+
 META = dict(unit="h2-ratfn", tag="공수2-07", title="유리함수와 무리함수", grade="공통수학2")
 M = "−"
 
@@ -231,13 +304,13 @@ def q7(r):
     else:
         raise AssertionError("q7 보기 고르기 실패")
     key = ", ".join("ㄱㄴㄷ"[i] for i, t in enumerate(truth) if t)
-    others = [s for s in SETS if s != key]
-    r.shuffle(others)
-    opts = sorted([key] + others[:4], key=SETS.index)
+    opts, an7 = pick_sets(r, key, SETS)
     return dict(type="mc", prompt="유리함수 y = %s에 대하여 옳은 것만을 <보기>에서 있는 대로 고른 것은?" % rat(a, b, c),
                 box={"title": "보기", "lines": ["%s. %s" % ("ㄱㄴㄷ"[i], t) for i, (t, _) in enumerate(pick)]},
-                choices=opts, answer=str(opts.index(key) + 1),
-                why="y = %s%s로 바꾸어 판단한다. 지나는 사분면: %s." % (kfr(K, pf([(1, "x"), (c, "")])), plus(a), ", ".join("제%d" % x for x in sorted(Q))),
+                choices=opts, answer=an7,
+                why="y = %s%s이므로 점근선은 x = %s, y = %s이고 그래프는 점 (%s, %s)에 대하여 대칭이며, y = %s의 그래프를 평행이동한 것이다(x > %s에서 %s). 지나는 사분면은 %s. 따라서 %s 옳은 것은 %s." % (
+                    kfr(K, pf([(1, "x"), (c, "")])), plus(a), num(-c), num(a), num(-c), num(a), ("[[%d/x]]" % K if K > 0 else "−[[%d/x]]" % -K), num(-c), "감소" if K > 0 else "증가",
+                    ", ".join("제%d" % x for x in sorted(Q)) + "사분면", ", ".join("%s은 %s" % ("ㄱㄴㄷ"[i], "옳고" if t else "옳지 않고") for i, t in enumerate(truth)) + ",", key),
                 topic="유리함수의 그래프의 성질", level="중")
 
 

@@ -4,6 +4,79 @@ import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); 
 from poly11 import *
 from math import sqrt
 
+# ---- (검수 2라운드) 정답 번호 쏠림 방지: 정답 자리 t(0~4)를 먼저 고르고, 정답보다 작은 오답 t개·큰 오답 4−t개만 넘긴다. ----
+# 오답은 문항이 준 후보(실수 유형)를 먼저 쓰고, 모자랄 때만 '정답 ± 같은 간격' 값을 보탠다(pad=False 면 보태지 않음).
+# 보탠 값은 padok(v) 를 통과해야 한다 — 기본: 후보가 모두 정수면 정수, 후보가 모두 양수면 양수(개수·길이에 0·음수 금지).
+_mc_common = mc
+
+
+def _zpos(r):
+    """정답 자리(0~4): 회차마다 0~4를 섞은 묶음에서 차례로 꺼낸다 → 한 회차 안에서도, 20회 전체로도 ①~⑤가 고르게 나온다."""
+    deck = getattr(r, "_zdeck", None)
+    if not deck:
+        deck = [0, 1, 2, 3, 4]
+        r.shuffle(deck)
+        r._zdeck = deck
+    return deck.pop()
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None, pad=True, padok=None, step=None):
+    isnum = lambda v: isinstance(v, (int, F)) and not isinstance(v, bool)
+    wrong = list(wrong)
+    if not isnum(ans) or keep_order:
+        return _mc_common(r, ans, wrong, fmt=fmt, keep_order=keep_order, lo=lo, hi=hi)
+    rng = lambda v: (lo is None or v > lo) and (hi is None or v <= hi)
+    given = list(dict.fromkeys(w for w in wrong if isnum(w) and w != ans and rng(w)))
+    lows, highs = [w for w in given if w < ans], [w for w in given if w > ans]
+    if pad:
+        allint = all(F(w).denominator == 1 for w in given + [ans])
+        allpos = ans > 0 and all(w > 0 for w in given)
+        nonneg = ans >= 0 and all(w >= 0 for w in given)
+        if step is None:
+            step = min([abs(w - ans) for w in given] or [1])
+            if allint:
+                step = max(1, int(step))
+        for k in range(1, 9):
+            for c in (ans - step * k, ans + step * k):
+                if allint:
+                    c = int(c)
+                if c in lows or c in highs or not rng(c):
+                    continue
+                if padok is not None:
+                    if not padok(c):
+                        continue
+                elif (allpos and c <= 0) or (nonneg and c < 0):
+                    continue
+                (lows if c < ans else highs).append(c)
+    t = _zpos(r)
+    t = max(4 - len(highs), min(t, len(lows)))
+    assert 0 <= t <= len(lows) and 4 - t <= len(highs), ("오답 후보 부족", ans, wrong)
+    return _mc_common(r, ans, lows[:t] + highs[:4 - t], fmt=fmt, lo=lo, hi=hi)
+
+
+def mc_pos(r, ans, wrong, fmt=str):
+    """문자열(식·문장) 보기: 정답을 r 로 고른 자리에 둔다. 오답은 준 순서대로 4개."""
+    opts = []
+    for w in wrong:
+        if w != ans and w not in opts and len(opts) < 4:
+            opts.append(w)
+    assert len(opts) == 4, ("보기 부족", ans, wrong)
+    opts.insert(_zpos(r), ans)
+    shown = [fmt(o) for o in opts]
+    assert len(set(shown)) == 5
+    return shown, str(opts.index(ans) + 1)
+
+
+def pick_sets(r, key, allsets):
+    """<보기> 조합 보기(ㄱ / ㄴ / ㄱ, ㄴ …): 순서는 관례대로 두되, 정답 자리가 고르게 되도록 함께 실을 오답 4개를 고른다."""
+    i = allsets.index(key)
+    before, after = allsets[:i], allsets[i + 1:]
+    t = _zpos(r)
+    t = max(4 - len(after), min(t, len(before)))
+    opts = sorted(r.sample(before, t) + [key] + r.sample(after, 4 - t), key=allsets.index)
+    return opts, str(opts.index(key) + 1)
+
+
 META = dict(unit="h1-poly", tag="공수1-01", title="다항식의 연산", grade="공통수학1")
 XY = ("x", "y")
 
@@ -30,7 +103,7 @@ def q1(r):
         if len(ans.t) >= 3 and len(set(shown)) >= 5:
             break
     ex = ("%dA" % p if p > 1 else "A") + " − " + ("%dB" % q if q > 1 else "B")
-    ch, a = mc(r, shown[0], shown[1:])
+    ch, a = mc_pos(r, shown[0], shown[1:])
     return dict(type="mc", prompt="두 다항식 A = %s, B = %s에 대하여 %s를 계산하면?" % (pstr(A, XY), pstr(B, XY), ex), choices=ch, answer=a,
                 why="%s = %s" % (ex, shown[0]), topic="다항식의 덧셈과 뺄셈", level="하")
 
@@ -68,9 +141,9 @@ def q3(r):
         if len(P.t) == 4 and len({ans} | set(wrong)) >= 5:
             break
     ch, an = mc(r, ans, wrong)
-    return dict(type="mc", prompt="다항식 %s를 %s로 나누었을 때의 몫을 Q(x), 나머지를 R(x)라 할 때, Q(%d) + R(%d)의 값은?" % (pstr(P), pstr(D), k, k),
+    return dict(type="mc", prompt="다항식 %s를 %s로 나누었을 때의 몫을 Q(x), 나머지를 R(x)라 할 때, Q(%s) + R(%s)의 값은?" % (pstr(P), pstr(D), num(k), num(k)),
                 choices=ch, answer=an,
-                why="몫 Q(x) = %s, 나머지 R(x) = %s이므로 Q(%d) + R(%d) = %d." % (pstr(Q), pstr(R), k, k, ans), topic="다항식의 나눗셈", level="하")
+                why="몫 Q(x) = %s, 나머지 R(x) = %s이므로 Q(%s) + R(%s) = %s." % (pstr(Q), pstr(R), num(k), num(k), num(ans)), topic="다항식의 나눗셈", level="하")
 
 
 def q4(r):
@@ -88,6 +161,8 @@ def q4(r):
     else:
         ans, ex, wrong = s * s - 4 * p, "(x − y)^2", [s * s - 2 * p, s * s + 4 * p, s * s - p, s * s + 2 * p, s * s]
         how = "(x + y)^2 − 4xy"
+    if kind != "3":
+        wrong = [w for w in wrong if w > 0]
     ch, a = mc(r, ans, wrong)
     return dict(type="mc", prompt="두 실수 x, y에 대하여 x + y = %d, xy = %s일 때, %s의 값은?" % (s, num(p), ex), choices=ch, answer=a,
                 why="%s = %s = %d." % (ex, how, ans), topic="곱셈 공식의 변형", level="하")
@@ -119,6 +194,8 @@ def q5(r):
             ans, ex, wrong = k ** 3 - 3 * k, "x^3 + [[1/x^3]]", [k ** 3 + 3 * k, k ** 3, k ** 3 - k, k ** 3 - 3]
             assert abs(x ** 3 + 1 / x ** 3 - ans) < 1e-9
             how = "(x + [[1/x]])^3 − 3(x + [[1/x]])"
+    if kind[1] == "2":
+        wrong = [w for w in wrong if w > 0]
     ch, a = mc(r, ans, wrong)
     return dict(type="mc", prompt="0이 아닌 실수 x에 대하여 %s일 때, %s의 값은?" % (cond, ex), choices=ch, answer=a,
                 why="%s = %s = %d." % (ex, how, ans), topic="곱셈 공식의 변형", level="중")
@@ -161,6 +238,7 @@ def q7(r):
         assert ans == 2 * s * s - 2 * t
         wrong = [s * s - 2 * t, 2 * s * s - t, 2 * s * s + 2 * t, 2 * s * s - 4 * t, s * s + 2 * t]
         how = "2(a^2 + b^2 + c^2) + 2(ab + bc + ca) = 2(a + b + c)^2 − 2(ab + bc + ca)"
+    wrong = [w for w in wrong if w > 0]
     ch, an = mc(r, ans, wrong)
     return dict(type="mc", prompt="세 실수 a, b, c에 대하여 a + b + c = %d, ab + bc + ca = %s일 때, %s의 값은?" % (s, num(t), ex), choices=ch, answer=an,
                 why="%s = %s = %d." % (ex, how, ans), topic="곱셈 공식의 변형", level="중")
@@ -194,9 +272,11 @@ def q8(r):
         truth = r.choice([(1, 0, 0), (0, 1, 0), (0, 0, 1), (1, 1, 0), (1, 0, 1), (0, 1, 1), (1, 1, 1)])
         kinds = r.sample(range(7), 3)
         lines = []
+        shown_true = []
         ok = True
         for t, k in zip(truth, kinds):
             ls, P = tmpl(k)
+            shown_true.append((ls, P))
             if t:
                 Q = P
             else:
@@ -211,11 +291,10 @@ def q8(r):
         if ok:
             break
     key = ", ".join(IDS[i] for i, t in enumerate(truth) if t)
-    others = [s for s in SETS if s != key]
-    r.shuffle(others)
-    opts = sorted([key] + others[:4], key=SETS.index)
+    opts, an = pick_sets(r, key, SETS)
+    fix = ["%s. %s (%s)" % (IDS[i], "옳다" if t else "옳지 않다", "%s = %s" % (ls, pstr(P, XY))) for i, (t, (ls, P)) in enumerate(zip(truth, shown_true))]
     return dict(type="mc", prompt="옳은 것만을 <보기>에서 있는 대로 고른 것은?", box={"title": "보기", "lines": [IDS[i] + ". " + l for i, l in enumerate(lines)]},
-                choices=opts, answer=str(opts.index(key) + 1), why="각 식을 곱셈 공식으로 전개하여 비교한다. 옳은 것: " + key, topic="곱셈 공식", level="중")
+                choices=opts, answer=an, why="곱셈 공식으로 전개하여 비교한다. " + " ".join(fix) + " 따라서 옳은 것은 " + key + ".", topic="곱셈 공식", level="중")
 
 
 def q9(r):
@@ -242,7 +321,7 @@ def q10(r):
         ans, ex = t ** 3 - 3 * t, "x^3 + [[1/x^3]]"
         assert abs(x ** 3 + x ** -3 - ans) < 1e-6 and abs(x * x + x ** -2 - m) < 1e-9
         cond, why = "x > 0", "x + [[1/x]] > 0이므로 (x + [[1/x]])^2 = %d + 2 = %d에서 x + [[1/x]] = %d. %s = %d^3 − 3×%d = %d." % (m, t * t, t, ex, t, t, ans)
-        wrong = [t ** 3 - t, t ** 3 + 3 * t, m * t, -ans, t ** 3]
+        wrong = [t ** 3 - t, t ** 3 + 3 * t, m * t, t ** 3 - 2 * t, t ** 3]
     else:
         t = r.randint(1, 8)
         m = t * t + 2
@@ -250,7 +329,7 @@ def q10(r):
         ans, ex = t ** 3 + 3 * t, "x^3 − [[1/x^3]]"
         assert x > 1 and abs(x ** 3 - x ** -3 - ans) < 1e-6 and abs(x * x + x ** -2 - m) < 1e-9
         cond, why = "x > 1", "x > 1이면 x − [[1/x]] > 0이고 (x − [[1/x]])^2 = %d − 2 = %d에서 x − [[1/x]] = %d. %s = %d^3 + 3×%d = %d." % (m, t * t, t, ex, t, t, ans)
-        wrong = [t ** 3 - 3 * t, t ** 3 + t, m * t, -ans, t ** 3]
+        wrong = [t ** 3 - 3 * t, t ** 3 + t, m * t, t ** 3 + 2 * t, t ** 3]
     ch, a = mc(r, ans, wrong)
     return dict(type="mc", prompt="%s인 실수 x에 대하여 x^2 + [[1/x^2]] = %d일 때, %s의 값은?" % (cond, m, ex), choices=ch, answer=a, why=why,
                 topic="곱셈 공식의 변형", level="상", src="모의 변형")
@@ -324,7 +403,7 @@ def s14(r):
     prompt = "다항식 P(x)를 %s로 나누었을 때의 몫이 %s, 나머지가 %s이다. P(x)를 %s로 나누었을 때의 몫과 나머지를 구하시오. (풀이 과정을 쓰시오.)" % (pstr(D1), pstr(Q1), pstr(R1), pstr(D2))
     ans = "몫 %s, 나머지 %s" % (pstr(Q2), num(rv))
     return dict(type="essay", prompt=prompt, answer=ans, h=46,
-                model="P(x) = (%s)(%s) + (%s) = %s. 이것을 %s로 나누면 몫은 %s, 나머지는 %s이다. (확인: P(%d) = %s)" % (pstr(D1), pstr(Q1), pstr(R1), pstr(P), pstr(D2), pstr(Q2), num(rv), h, num(rv)),
+                model="P(x) = (%s)(%s) + (%s) = %s. 이것을 %s로 나누면 몫은 %s, 나머지는 %s이다. (확인: P(%s) = %s)" % (pstr(D1), pstr(Q1), pstr(R1), pstr(P), pstr(D2), pstr(Q2), num(rv), num(h), num(rv)),
                 keyPoints=["P(x) = %s" % pstr(P), "몫 %s" % pstr(Q2), "나머지 %s" % num(rv)],
                 rubric=[{"text": "P(x)를 전개하여 구함 (P(x) = %s)" % pstr(P), "points": 3}, {"text": "몫 %s" % pstr(Q2), "points": 3}, {"text": "나머지 %s" % num(rv), "points": 2}],
                 topic="다항식의 나눗셈", level="중상")
@@ -348,25 +427,34 @@ def s15(r):
 
 
 def s16(r):
+    """최상: 세 수의 합·제곱의 합·세제곱의 합 → ab+bc+ca, abc → 네제곱의 합 (곱셈 공식을 ab, bc, ca 에 한 번 더 적용)"""
     while True:
-        a, b, c = r.sample([-4, -3, -2, -1, 1, 2, 3, 4, 5, 6], 3)
-        s, q, m = a + b + c, a * a + b * b + c * c, a * b * c
-        t = a * b + b * c + c * a
-        if s > 0 and t != 0 and (s * s - q) % 2 == 0:
+        a, b, c = r.sample([-3, -2, -1, 1, 2, 3, 4, 5], 3)
+        s, q, u = a + b + c, a * a + b * b + c * c, a ** 3 + b ** 3 + c ** 3
+        t, m = a * b + b * c + c * a, a * b * c
+        if s > 0 and t != 0 and u > 0 and s != 1:
             break
-    assert t == (s * s - q) // 2
-    cube = a ** 3 + b ** 3 + c ** 3
-    assert cube == 3 * m + s * (q - t)
-    prompt = ("세 실수 a, b, c에 대하여 a + b + c = %d, a^2 + b^2 + c^2 = %d, abc = %s일 때, 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n"
-              "(1) ab + bc + ca의 값을 구하시오.\n(2) a^3 + b^3 + c^3의 값을 구하시오.") % (s, q, num(m))
-    return dict(type="essay", prompt=prompt, answer="(1) %s (2) %s" % (pnum(t), pnum(cube)), h=70,
-                model="(1) (a + b + c)^2 = a^2 + b^2 + c^2 + 2(ab + bc + ca)에서 %d = %d + 2(ab + bc + ca), ab + bc + ca = %s. "
-                      "(2) a^3 + b^3 + c^3 − 3abc = (a + b + c)(a^2 + b^2 + c^2 − ab − bc − ca)이므로 a^3 + b^3 + c^3 = 3×%s + %d×(%d − %s) = %s." % (s * s, q, num(t), par(m), s, q, par(t), num(cube)),
-                keyPoints=["(a+b+c)^2 전개", "(1) %s" % num(t), "a^3+b^3+c^3−3abc 인수분해 공식", "(2) %s" % num(cube)],
-                rubric=[{"text": "(a + b + c)^2 = a^2 + b^2 + c^2 + 2(ab + bc + ca) 를 이용", "points": 2}, {"text": "(1) ab + bc + ca = %s" % num(t), "points": 2},
-                        {"text": "a^3 + b^3 + c^3 − 3abc = (a + b + c)(a^2 + b^2 + c^2 − ab − bc − ca) 를 씀", "points": 4},
-                        {"text": "값을 대입하여 계산함", "points": 3}, {"text": "(2) %s" % num(cube), "points": 3}],
-                topic="곱셈 공식의 변형", level="최상")
+    assert 2 * t == s * s - q and 3 * m == u - s * (q - t)
+    w = t * t - 2 * m * s                     # a^2b^2 + b^2c^2 + c^2a^2
+    assert w == (a * b) ** 2 + (b * c) ** 2 + (c * a) ** 2
+    four = q * q - 2 * w
+    assert four == a ** 4 + b ** 4 + c ** 4
+    prompt = ("세 실수 a, b, c가 a + b + c = %d, a^2 + b^2 + c^2 = %d, a^3 + b^3 + c^3 = %d을 만족시킬 때, 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n"
+              "(1) ab + bc + ca의 값과 abc의 값을 각각 구하시오.\n(2) a^4 + b^4 + c^4의 값을 구하시오.") % (s, q, u)
+    prompt = prompt.replace("%d을 만족" % u, "%d%s 만족" % (u, "을" if str(u)[-1] in "013678" else "를"))
+    return dict(type="essay", prompt=prompt, answer="(1) ab + bc + ca = %s, abc = %s (2) %s" % (num(t), num(m), num(four)), h=70,
+                model="(1) (a + b + c)^2 = a^2 + b^2 + c^2 + 2(ab + bc + ca)에서 %d = %d + 2(ab + bc + ca)이므로 ab + bc + ca = %s. "
+                      "a^3 + b^3 + c^3 − 3abc = (a + b + c)(a^2 + b^2 + c^2 − ab − bc − ca)에서 %d − 3abc = %d×(%d − %s) = %s이므로 abc = %s. "
+                      "(2) (ab + bc + ca)^2 = a^2b^2 + b^2c^2 + c^2a^2 + 2abc(a + b + c)이므로 a^2b^2 + b^2c^2 + c^2a^2 = %s^2 − 2×%s×%d = %s. "
+                      "따라서 a^4 + b^4 + c^4 = (a^2 + b^2 + c^2)^2 − 2(a^2b^2 + b^2c^2 + c^2a^2) = %d^2 − 2×%s = %s."
+                      % (s * s, q, num(t), u, s, q, par(t), num(s * (q - t)), num(m), par(t), par(m), s, num(w), q, par(w), num(four)),
+                keyPoints=["(a+b+c)^2 전개로 ab+bc+ca = %s" % num(t), "a^3+b^3+c^3−3abc 공식으로 abc = %s" % num(m),
+                           "a^2b^2+b^2c^2+c^2a^2 = %s" % num(w), "(2) %s" % num(four)],
+                rubric=[{"text": "(a + b + c)^2 = a^2 + b^2 + c^2 + 2(ab + bc + ca) 를 이용해 ab + bc + ca의 값을 구함 (값: %s)" % num(t), "points": 3},
+                        {"text": "a^3 + b^3 + c^3 − 3abc = (a + b + c)(a^2 + b^2 + c^2 − ab − bc − ca) 를 이용해 abc의 값을 구함 (값: %s)" % num(m), "points": 4},
+                        {"text": "a^2b^2 + b^2c^2 + c^2a^2 = (ab + bc + ca)^2 − 2abc(a + b + c)의 값을 구함 (값: %s, 다른 방법으로 같은 값을 구해도 인정)" % num(w), "points": 4},
+                        {"text": "(2) a^4 + b^4 + c^4 = %s" % num(four), "points": 3}],
+                topic="곱셈 공식의 변형", level="최상", src="모의 변형")
 
 
 if __name__ == "__main__":

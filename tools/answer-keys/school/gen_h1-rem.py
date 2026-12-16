@@ -3,6 +3,79 @@
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 from poly11 import *
 
+# ---- (검수 2라운드) 정답 번호 쏠림 방지: 정답 자리 t(0~4)를 먼저 고르고, 정답보다 작은 오답 t개·큰 오답 4−t개만 넘긴다. ----
+# 오답은 문항이 준 후보(실수 유형)를 먼저 쓰고, 모자랄 때만 '정답 ± 같은 간격' 값을 보탠다(pad=False 면 보태지 않음).
+# 보탠 값은 padok(v) 를 통과해야 한다 — 기본: 후보가 모두 정수면 정수, 후보가 모두 양수면 양수(개수·길이에 0·음수 금지).
+_mc_common = mc
+
+
+def _zpos(r):
+    """정답 자리(0~4): 회차마다 0~4를 섞은 묶음에서 차례로 꺼낸다 → 한 회차 안에서도, 20회 전체로도 ①~⑤가 고르게 나온다."""
+    deck = getattr(r, "_zdeck", None)
+    if not deck:
+        deck = [0, 1, 2, 3, 4]
+        r.shuffle(deck)
+        r._zdeck = deck
+    return deck.pop()
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None, pad=True, padok=None, step=None):
+    isnum = lambda v: isinstance(v, (int, F)) and not isinstance(v, bool)
+    wrong = list(wrong)
+    if not isnum(ans) or keep_order:
+        return _mc_common(r, ans, wrong, fmt=fmt, keep_order=keep_order, lo=lo, hi=hi)
+    rng = lambda v: (lo is None or v > lo) and (hi is None or v <= hi)
+    given = list(dict.fromkeys(w for w in wrong if isnum(w) and w != ans and rng(w)))
+    lows, highs = [w for w in given if w < ans], [w for w in given if w > ans]
+    if pad:
+        allint = all(F(w).denominator == 1 for w in given + [ans])
+        allpos = ans > 0 and all(w > 0 for w in given)
+        nonneg = ans >= 0 and all(w >= 0 for w in given)
+        if step is None:
+            step = min([abs(w - ans) for w in given] or [1])
+            if allint:
+                step = max(1, int(step))
+        for k in range(1, 9):
+            for c in (ans - step * k, ans + step * k):
+                if allint:
+                    c = int(c)
+                if c in lows or c in highs or not rng(c):
+                    continue
+                if padok is not None:
+                    if not padok(c):
+                        continue
+                elif (allpos and c <= 0) or (nonneg and c < 0):
+                    continue
+                (lows if c < ans else highs).append(c)
+    t = _zpos(r)
+    t = max(4 - len(highs), min(t, len(lows)))
+    assert 0 <= t <= len(lows) and 4 - t <= len(highs), ("오답 후보 부족", ans, wrong)
+    return _mc_common(r, ans, lows[:t] + highs[:4 - t], fmt=fmt, lo=lo, hi=hi)
+
+
+def mc_pos(r, ans, wrong, fmt=str):
+    """문자열(식·문장) 보기: 정답을 r 로 고른 자리에 둔다. 오답은 준 순서대로 4개."""
+    opts = []
+    for w in wrong:
+        if w != ans and w not in opts and len(opts) < 4:
+            opts.append(w)
+    assert len(opts) == 4, ("보기 부족", ans, wrong)
+    opts.insert(_zpos(r), ans)
+    shown = [fmt(o) for o in opts]
+    assert len(set(shown)) == 5
+    return shown, str(opts.index(ans) + 1)
+
+
+def pick_sets(r, key, allsets):
+    """<보기> 조합 보기(ㄱ / ㄴ / ㄱ, ㄴ …): 순서는 관례대로 두되, 정답 자리가 고르게 되도록 함께 실을 오답 4개를 고른다."""
+    i = allsets.index(key)
+    before, after = allsets[:i], allsets[i + 1:]
+    t = _zpos(r)
+    t = max(4 - len(after), min(t, len(before)))
+    opts = sorted(r.sample(before, t) + [key] + r.sample(after, 4 - t), key=allsets.index)
+    return opts, str(opts.index(key) + 1)
+
+
 META = dict(unit="h1-rem", tag="공수1-02", title="항등식과 나머지정리", grade="공통수학1")
 NZ = [-4, -3, -2, -1, 1, 2, 3, 4]
 
@@ -48,7 +121,7 @@ def q1(r):
     t = "(x %s %d)" % ("−" if k > 0 else "+", abs(k))
     ch, an = mc(r, ans, wrong)
     return dict(type="mc", prompt="등식 %s = a%s^2 + b%s + c가 x에 대한 항등식일 때, 상수 a, b, c에 대하여 %s의 값은?" % (pstr(f), t, t, "a + b + c" if kind == "합" else "abc"),
-                choices=ch, answer=an, why="양변을 비교하면 a = %d, b = %d, c = %d." % (a, b, c), topic="항등식과 미정계수", level="하")
+                choices=ch, answer=an, why="우변을 전개해 계수를 비교하거나 %s = t로 놓고 x = t %s를 대입하면 a = %s, b = %s, c = %s. %s = %s." % (t[1:-1], "+ %d" % k if k > 0 else "− %d" % -k, num(a), num(b), num(c), "a + b + c" if kind == "합" else "abc", num(ans)), topic="항등식과 미정계수", level="하")
 
 
 def q2(r):
@@ -81,7 +154,7 @@ def q3(r):
     ch, an = mc(r, a, wrong)
     shown = "x^3" + mono(F(b), (2,), ("x",), False) + " + ax" + sgn(c)
     return dict(type="mc", prompt="다항식 %s가 %s로 나누어떨어질 때, 상수 a의 값은?" % (shown, xm(k)), choices=ch, answer=an,
-                why="인수정리에 의해 f(%d) = 0. %s이므로 a = %d." % (k, "%d + %d + %da + %d = 0" % (k ** 3, b * k * k, k, c), a), topic="인수정리", level="하")
+                why="인수정리에 의해 f(%s) = 0. %s = 0이므로 a = %s." % (num(k), pstr(Poly({(1,): k, (0,): k ** 3 + b * k * k + c}), ("a",)), num(a)), topic="인수정리", level="하")
 
 
 def q4(r):
@@ -155,8 +228,8 @@ def q6(r):
             break
     inner = pstr(lin(m, d))
     ch, an = mc(r, ans, wrong)
-    return dict(type="mc", prompt="다항식 f(x)를 %s로 나누었을 때의 나머지가 %d일 때, 다항식 (%s)f(%s)를 %s로 나누었을 때의 나머지는?" % (xm(a), rr, pstr(g), inner, xm(e)),
-                choices=ch, answer=an, why="x = %d을 대입하면 (%d)×f(%d) = %d×%d = %d." % (e, int(g(e)), a, int(g(e)), rr, ans), topic="나머지정리", level="중")
+    return dict(type="mc", prompt="다항식 f(x)를 %s로 나누었을 때의 나머지가 %s일 때, 다항식 (%s)f(%s)를 %s로 나누었을 때의 나머지는?" % (xm(a), num(rr), pstr(g), inner, xm(e)),
+                choices=ch, answer=an, why="x = %s을 대입하면 %s×f(%s) = %s×%s = %s." % (num(e), par(g(e)), num(a), par(g(e)), par(rr), num(ans)), topic="나머지정리", level="중")
 
 
 def q7(r):
@@ -175,11 +248,11 @@ def q7(r):
             break
     ch, an = mc(r, ans, wrong)
     return dict(type="mc", prompt="다항식 f(x)를 %s로 나누었을 때의 나머지가 %s일 때, f(%s)를 %s로 나누었을 때의 나머지는?" % (pstr(D), linstr(p, q), linstr(1, h), xm(t)),
-                choices=ch, answer=an, why="f(x) = (%s)Q(x) + %s이므로 f(%d) = %d. 구하는 나머지는 f(%d + %d) = f(%d) = %d." % (pstr(D), linstr(p, q), c, ans, t, h, c, ans),
+                choices=ch, answer=an, why="f(x) = (%s)Q(x)%s이므로 f(%s) = %s. 구하는 나머지는 f(%s%s) = f(%s) = %s." % (pstr(D), plus(lin(p, q)), num(c), num(ans), num(t), sgn(h), num(c), num(ans)),
                 topic="나머지정리", level="중")
 
 
-def q8(r):
+def q8_old(r):          # (몫을 다시 나누는 나머지 — 모의고사형 보강으로 8번에서 빠짐. 6·7번이 같은 계열)
     while True:
         a, b = r.sample([-3, -2, -1, 1, 2, 3, 4], 2)
         r1, r2 = r.choice([-5, -3, -2, 1, 2, 4, 6]), r.choice([-4, -3, -1, 2, 3, 5])
@@ -194,7 +267,7 @@ def q8(r):
     assert f(a) == r1 and f(b) == ans
     ch, an = mc(r, ans, wrong)
     return dict(type="mc", prompt="다항식 f(x)를 %s로 나누었을 때의 몫을 Q(x), 나머지를 %d라 하자. Q(x)를 %s로 나누었을 때의 나머지가 %d일 때, f(x)를 %s로 나누었을 때의 나머지는?" % (xm(a), r1, xm(b), r2, xm(b)),
-                choices=ch, answer=an, why="f(x) = (%s)Q(x) + %d에서 f(%d) = (%d)×Q(%d) + %d = %d×%d + %d = %d." % (xm(a), r1, b, b - a, b, r1, b - a, r2, r1, ans), topic="나머지정리", level="중")
+                choices=ch, answer=an, why="f(x) = (%s)Q(x)%s에서 f(%s) = %s×Q(%s)%s = %s×%s%s = %s." % (xm(a), sgn(r1), num(b), par(b - a), num(b), sgn(r1), par(b - a), par(r2), sgn(r1), num(ans)), topic="나머지정리", level="중")
 
 
 def q9(r):
@@ -216,7 +289,7 @@ def q9(r):
         if p != 0 and len({ans} | set(wrong)) >= 5:
             break
     ch, an = mc(r, ans, wrong)
-    return dict(type="mc", prompt="다항식 %s를 %s로 나누었을 때의 나머지를 R(x)라 할 때, R(%d)의 값은?" % (pstr(f), pstr(D), k), choices=ch, answer=an,
+    return dict(type="mc", prompt="다항식 %s를 %s로 나누었을 때의 나머지를 R(x)라 할 때, R(%s)의 값은?" % (pstr(f), pstr(D), num(k)), choices=ch, answer=an,
                 why="R(x) = ax + b로 놓고 %s을 대입하면 R(x) = %s, R(%d) = %d." % ("x = 1, x = −1" if kind == "x2-1" else "x = 0, x = 1", pstr(R), k, ans),
                 topic="나머지정리의 활용", level="중상")
 
@@ -233,10 +306,10 @@ def q10(r):
         wrong = [p * d + q, int((d - a) * (d - b) * (d - c)), ans + 2 * (p * d + q), -ans, ans - q, ans + 6]
         if len({ans} | set(wrong)) >= 5:
             break
-    cond = "f(%d) = %s, f(%d) = %s, f(%d) = %s" % (a, num(p * a + q), b, num(p * b + q), c, num(p * c + q))
+    cond = "f(%s) = %s, f(%s) = %s, f(%s) = %s" % (num(a), num(p * a + q), num(b), num(p * b + q), num(c), num(p * c + q))
     ch, an = mc(r, ans, wrong)
     return dict(type="mc", prompt="최고차항의 계수가 1인 삼차다항식 f(x)가 %s를 만족시킬 때, f(x)를 %s로 나누었을 때의 나머지는?" % (cond, xm(d)), choices=ch, answer=an,
-                why="g(x) = f(x) − (%s)라 하면 g(%d) = g(%d) = g(%d) = 0이므로 f(x) = (%s)(%s)(%s) + %s. f(%d) = %d." % (linstr(p, q), a, b, c, xm(a), xm(b), xm(c), linstr(p, q), d, ans),
+                why="g(x) = f(x) − (%s)라 하면 g(%s) = g(%s) = g(%s) = 0이므로 f(x) = (%s)(%s)(%s)%s. f(%s) = %s." % (linstr(p, q), num(a), num(b), num(c), xm(a), xm(b), xm(c), plus(lin(p, q)), num(d), num(ans)),
                 topic="인수정리의 활용", level="상", src="모의 변형")
 
 
@@ -256,10 +329,8 @@ def q11(r):
         wrong = [int(f(1)), int(f(-1)), int((f(1) + f(-1))), int(f(1) - f(-1)), -ans, int(cs.get(0, 0))]
         if f(1) != f(-1) and ans != 0 and len({ans} | set(wrong)) >= 5 and abs(ans) < 5000:
             break
-    if kind == "even":
-        ex = "a₀ + a₂ + a₄ + … + a%s" % sub(N if N % 2 == 0 else N - 1)
-    else:
-        ex = "a₁ + a₃ + a₅ + … + a%s" % sub(N if N % 2 == 1 else N - 1)
+    idx = [i for i in range(N + 1) if i % 2 == (0 if kind == "even" else 1)]
+    ex = " + ".join("a%s" % sub(i) for i in idx) if len(idx) <= 4 else " + ".join("a%s" % sub(i) for i in idx[:3]) + " + … + a%s" % sub(idx[-1])
     ch, an = mc(r, ans, wrong)
     return dict(type="mc", prompt="등식 (%s)^%d = a₀ + a₁x + a₂x^2 + … + a%sx^%d이 x에 대한 항등식일 때, %s의 값은?" % (pstr(g), n, sub(N), N, ex),
                 choices=ch, answer=an, why="x = 1을 대입하면 %d, x = −1을 대입하면 %d. %s." % (int(f(1)), int(f(-1)), "두 식을 더하여 2로 나누면 %d" % ans if kind == "even" else "두 식을 빼서 2로 나누면 %d" % ans),
@@ -296,8 +367,44 @@ def q12(r):
             break
     ch, an = mc(r, ans, wrong)
     return dict(type="mc", prompt="다항식 %s가 (x − 1)^2으로 나누어떨어질 때, 상수 a, b에 대하여 %s의 값은?" % (ex, ask), choices=ch, answer=an,
-                why="f(1) = 0에서 식 하나, f(x)를 x − 1로 나눈 몫도 x − 1로 나누어떨어져야 하므로 몫에 x = 1을 대입하여 식 하나. a = %d, b = %d." % (a, b),
+                why=("f(1) = 0에서 1 + a + b = 0, b = −a − 1. 대입하면 f(x) = (x^%d − 1) + a(x − 1) = (x − 1)(x^%d + x^%d + … + x + 1 + a)이고, 이 몫도 x − 1로 나누어떨어져야 하므로 x = 1을 대입하여 %d + a = 0. a = %s, b = %s이므로 %s = %s." % (n, n - 1, n - 2, n, num(a), num(b), ask, num(ans))
+                     if kind == "A" else
+                     "f(1) = 0에서 a + b + 1 = 0, b = −a − 1. 대입하면 f(x) = ax^%d(x − 1) − (x^%d − 1) = (x − 1){ax^%d − (x^%d + x^%d + … + x + 1)}이고, 이 몫도 x − 1로 나누어떨어져야 하므로 x = 1을 대입하여 a − %d = 0. a = %s, b = %s이므로 %s = %s." % (n, n, n, n - 1, n - 2, n, num(a), num(b), ask, num(ans))),
                 topic="인수정리의 활용", level="상", src="모의 변형")
+
+
+
+# ------------------------------------------------------------------ 모의고사형(검수 G팀 보강): (가)(나) 조건
+def q8(r):
+    """(가)(나) — 나머지가 같은 두 일차식 → f(x) = k(x − a)(x − b) + r"""
+    while True:
+        a, b = sorted(r.sample([-3, -2, -1, 1, 2, 3, 4], 2))
+        rr = r.choice([-5, -4, -3, -2, 2, 3, 4, 5, 6])
+        k = r.choice([-3, -2, 2, 3, 4])
+        c = r.choice([x for x in range(-3, 6) if x not in (a, b)])
+        e = r.choice([x for x in range(-4, 7) if x not in (a, b, c)])
+        f = Poly.from_coeffs([1, -a]) * Poly.from_coeffs([1, -b]) * k + rr
+        d, ans = int(f(c)), int(f(e))
+        wrong = [int((e - a) * (e - b) + rr), int(k * (e - a) * (e - b)), ans - 2 * rr, d, -ans, ans + k]
+        if abs(d) <= 60 and abs(ans) <= 99 and len({ans} | set(wrong)) >= 5 and d != rr:
+            break
+    # 조건을 만족시키는 이차식이 하나뿐인지: 세 점 (a, r), (b, r), (c, d)를 지나는 이차식을 연립방정식으로 다시 구한다
+    rows = [[F(x * x), F(x), F(1), F(y)] for x, y in ((a, rr), (b, rr), (c, d))]
+    for i in range(3):
+        piv = next(jj for jj in range(i, 3) if rows[jj][i] != 0); rows[i], rows[piv] = rows[piv], rows[i]
+        rows[i] = [v / rows[i][i] for v in rows[i]]
+        for jj in range(3):
+            if jj != i:
+                rows[jj] = [vj - rows[jj][i] * vi for vj, vi in zip(rows[jj], rows[i])]
+    assert Poly.from_coeffs([rows[0][3], rows[1][3], rows[2][3]]) == f
+    ch, an = mc(r, ans, wrong)
+    return dict(type="mc", prompt="이차식 f(x)가 다음 조건을 만족시킬 때, f(x)를 %s로 나누었을 때의 나머지는?" % xm(e),
+                box={"title": "", "lines": ["(가) f(x)를 %s로 나누었을 때의 나머지와 %s로 나누었을 때의 나머지는 모두 %s이다." % (xm(a), xm(b), num(rr)),
+                                            "(나) f(x)를 %s로 나누었을 때의 나머지는 %s이다." % (xm(c), num(d))]},
+                choices=ch, answer=an,
+                why="(가)에서 f(%s) = f(%s) = %s이므로 f(x) − %s는 (%s)(%s)로 나누어떨어진다. f(x) = k(%s)(%s)%s로 놓고 (나) f(%s) = %s를 대입하면 k = %s. 구하는 나머지는 f(%s) = %s."
+                    % (num(a), num(b), num(rr), par(rr), xm(a), xm(b), xm(a), xm(b), sgn(rr), num(c), num(d), num(k), num(e), num(ans)),
+                topic="인수정리와 조건을 만족시키는 다항식 · 모의고사형 (가)(나)", level="중상", src="모의 변형")
 
 
 # ------------------------------------------------------------------ 서답·서술
@@ -330,13 +437,14 @@ def s14(r):
     # 확인용 f
     f = D * Poly.from_coeffs([1, 1]) + lin(p, q)
     assert f(a) == r1 and f(b) == r2 and f.divmod(D)[1] == lin(p, q)
-    prompt = "다항식 f(x)를 %s로 나누었을 때의 나머지는 %d이고, %s로 나누었을 때의 나머지는 %d이다. f(x)를 %s로 나누었을 때의 나머지를 구하시오. (풀이 과정을 쓰시오.)" % (xm(a), r1, xm(b), r2, pstr(D))
+    prompt = "다항식 f(x)를 %s로 나누었을 때의 나머지는 %s이고, %s로 나누었을 때의 나머지는 %s이다. f(x)를 %s로 나누었을 때의 나머지를 구하시오. (풀이 과정을 쓰시오.)" % (xm(a), num(r1), xm(b), num(r2), pstr(D))
     R = linstr(p, q)
+    AB = lambda t: pstr(Poly({(1, 0): t, (0, 1): 1}, 2), ("a", "b"))
     return dict(type="essay", prompt=prompt, answer=R, h=46,
-                model="f(x) = (%s)Q(x) + ax + b로 놓는다. 나머지정리에서 f(%d) = %d, f(%d) = %d이므로 %da + b = %d, %da + b = %d. 연립하면 a = %d, b = %d. 나머지는 %s." % (pstr(D), a, r1, b, r2, a, r1, b, r2, p, q, R),
-                keyPoints=["f(x) = (%s)Q(x) + ax + b" % pstr(D), "f(%d) = %d, f(%d) = %d" % (a, r1, b, r2), "나머지 %s" % R],
-                rubric=[{"text": "나머지를 ax + b로 놓고 f(x) = (%s)Q(x) + ax + b 로 나타냄" % pstr(D), "points": 2},
-                        {"text": "나머지정리로 %da + b = %d, %da + b = %d 을 세움" % (a, r1, b, r2), "points": 3},
+                model="f(x) = (%s)Q(x) + ax + b로 놓는다. 나머지정리에서 f(%s) = %s, f(%s) = %s이므로 %s = %s, %s = %s. 연립하면 a = %s, b = %s. 나머지는 %s." % (pstr(D), num(a), num(r1), num(b), num(r2), AB(a), num(r1), AB(b), num(r2), num(p), num(q), R),
+                keyPoints=["f(x) = (%s)Q(x) + ax + b" % pstr(D), "f(%s) = %s, f(%s) = %s" % (num(a), num(r1), num(b), num(r2)), "나머지 %s" % R],
+                rubric=[{"text": "나머지를 ax + b로 놓고 f(x) = (%s)Q(x) + ax + b로 나타냄" % pstr(D), "points": 2},
+                        {"text": "나머지정리로 %s = %s, %s = %s를 세움 (그래프·표를 이용해 두 점 (%s, %s), (%s, %s)를 지나는 직선으로 구해도 인정)" % (AB(a), num(r1), AB(b), num(r2), num(a), num(r1), num(b), num(r2)), "points": 3},
                         {"text": "나머지 %s" % R, "points": 3}],
                 topic="나머지정리", level="중상")
 
@@ -381,16 +489,16 @@ def s16(r):
     f = D3 * Poly.from_coeffs([1, 2]) + R
     assert f.divmod(D2)[1] == Rm and f(b) == rb and f.divmod(D3)[1] == R
     sq = "(x %s %d)^2" % ("−" if a > 0 else "+", abs(a))
-    prompt = ("다항식 f(x)를 %s으로 나누었을 때의 나머지는 %s이고, %s로 나누었을 때의 나머지는 %d이다. f(x)를 %s(%s)로 나누었을 때의 나머지를 R(x)라 할 때, 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n"
-              "(1) R(x)를 %s으로 나누었을 때의 나머지를 구하시오.\n(2) R(x)를 구하시오.") % (sq, pstr(Rm), xm(b), rb, sq, xm(b), sq)
+    prompt = ("다항식 f(x)를 %s으로 나누었을 때의 나머지는 %s이고, %s로 나누었을 때의 나머지는 %s이다. f(x)를 %s(%s)로 나누었을 때의 나머지를 R(x)라 할 때, 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n"
+              "(1) R(x)를 %s으로 나누었을 때의 나머지를 구하시오.\n(2) R(x)를 구하시오.") % (sq, pstr(Rm), xm(b), num(rb), sq, xm(b), sq)
     return dict(type="essay", prompt=prompt, answer="(1) %s (2) R(x) = %s" % (pstr(Rm), pstr(R)), h=72,
                 model="f(x) = %s(%s)Q(x) + R(x)이고 R(x)는 이차 이하. (1) %s(%s)Q(x)는 %s으로 나누어떨어지므로 f(x)와 R(x)를 %s으로 나눈 나머지는 같다: %s. "
-                      "(2) R(x) = k%s + %s로 놓으면 f(%d) = R(%d) = %d에서 %dk + %s = %d, k = %d. R(x) = %d%s + %s = %s." % (sq, xm(b), sq, xm(b), sq, sq, pstr(Rm), sq, pstr(Rm), b, b, rb, (b - a) ** 2, num(m * b + n), rb, p, p, sq, pstr(Rm), pstr(R)),
-                keyPoints=["f(x)와 R(x)를 %s으로 나눈 나머지가 같음" % sq, "(1) %s" % pstr(Rm), "R(x) = k%s + %s" % (sq, pstr(Rm)), "R(%d) = %d → k = %d" % (b, rb, p), "(2) %s" % pstr(R)],
-                rubric=[{"text": "f(x) = %s(%s)Q(x) + R(x) 로 나타냄" % (sq, xm(b)), "points": 2},
-                        {"text": "(1) R(x)를 %s으로 나눈 나머지가 %s 임을 설명" % (sq, pstr(Rm)), "points": 4},
-                        {"text": "R(x) = k%s + %s 로 놓음" % (sq, pstr(Rm)), "points": 3},
-                        {"text": "f(%d) = %d 을 이용해 k = %d" % (b, rb, p), "points": 3}, {"text": "(2) R(x) = %s" % pstr(R), "points": 2}],
+                      "(2) R(x) = k%s%s로 놓으면 f(%s) = R(%s) = %s에서 %sk = %s. R(x) = %s%s%s = %s." % (sq, xm(b), sq, xm(b), sq, sq, pstr(Rm), sq, plus(Rm), num(b), num(b), num(rb), ("%s = %s, " % (pstr(Poly({(1,): (b - a) ** 2, (0,): m * b + n}), ("k",)), num(rb))) if ((b - a) ** 2, m * b + n) != (1, 0) else "", num(p), {1: "", -1: "−"}.get(p, num(p)), sq, plus(Rm), pstr(R)),
+                keyPoints=["f(x)와 R(x)를 %s으로 나눈 나머지가 같음" % sq, "(1) %s" % pstr(Rm), "R(x) = k%s%s" % (sq, plus(Rm)), "R(%s) = %s → k = %s" % (num(b), num(rb), num(p)), "(2) %s" % pstr(R)],
+                rubric=[{"text": "f(x) = %s(%s)Q(x) + R(x)로 나타냄" % (sq, xm(b)), "points": 2},
+                        {"text": "(1) R(x)를 %s으로 나눈 나머지가 %s임을 설명" % (sq, pstr(Rm)), "points": 4},
+                        {"text": "R(x) = k%s%s로 놓음" % (sq, plus(Rm)), "points": 3},
+                        {"text": "f(%s) = %s를 이용해 k = %s" % (num(b), num(rb), num(p)), "points": 3}, {"text": "(2) R(x) = %s" % pstr(R), "points": 2}],
                 topic="나머지정리의 활용", level="최상")
 
 
