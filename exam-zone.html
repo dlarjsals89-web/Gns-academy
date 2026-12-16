@@ -5039,7 +5039,7 @@ create policy gns_state_rw on public.gns_state
               if (h > SW * 0.16) break;
               if (Math.abs(a.x0 - b.x0) > SW * 0.012 || Math.abs(a.x1 - b.x1) > SW * 0.012) continue;
               const x0 = (a.x0 + b.x0) / 2, x1 = (a.x1 + b.x1) / 2;
-              if (vfrac(Math.round(x0), a.y, b.y) < 0.75 || vfrac(Math.round(x1), a.y, b.y) < 0.75) continue;
+              if (vfrac(Math.round(x0), a.y, b.y) < 0.6 || vfrac(Math.round(x1), a.y, b.y) < 0.6) continue;
               rects.push({ x0: x0, x1: x1, y0: a.y, y1: b.y });
               break;
             }
@@ -5055,6 +5055,21 @@ create policy gns_state_rw on public.gns_state
           const cols = [];
           ok.forEach(r => { const c = cols.find(c2 => Math.abs(c2.x - r.x0) < mw * 0.5); if (c) { c.list.push(r); } else cols.push({ x: r.x0, list: [r] }); });
           cols.sort((p, q) => p.x - q.x);
+          /* 빨간 펜 동그라미 등으로 한두 칸을 못 찾았으면 — 같은 단의 칸 간격으로 빈자리를 채운다 */
+          cols.forEach(c => {
+            const L = c.list.sort((p, q) => p.y0 - q.y0);
+            if (L.length < 3) return;
+            const dif = []; for (let i = 1; i < L.length; i++) dif.push(L[i].y0 - L[i - 1].y0);
+            const d = med(dif);
+            if (!(d > mh)) return;
+            const add = [];
+            for (let i = 1; i < L.length; i++) {
+              const k = Math.round((L[i].y0 - L[i - 1].y0) / d);
+              if (k >= 2 && k <= 4 && Math.abs((L[i].y0 - L[i - 1].y0) - k * d) < d * 0.25)
+                for (let t = 1; t < k; t++) add.push({ x0: L[i - 1].x0, x1: L[i - 1].x1, y0: L[i - 1].y0 + d * t, y1: L[i - 1].y1 + d * t, guess: true });
+            }
+            c.list = L.concat(add);
+          });
           const out = [];
           cols.forEach(c => c.list.sort((p, q) => p.y0 - q.y0).forEach(r => out.push([
             Math.round(r.y0 / SH * 1000), Math.round(r.x0 / SW * 1000), Math.round(r.y1 / SH * 1000), Math.round(r.x1 / SW * 1000)])));
@@ -5091,6 +5106,8 @@ create policy gns_state_rw on public.gns_state
     }
     if (!done && !two && found[1].length === res.items.length) { put(res.items, found[1], 1); done = true; }
     if (placed) persistZone();
+    IR.boxNote = "답 칸 자동 찾기: " + pages.map(n => n + "쪽 " + found[n].length + "칸").join(" · ") + " / 문항 " + res.items.length + (placed ? " → " + placed + "문항 붙임" : " → 수가 안 맞아 못 붙임");
+    const nb = $("#irNoBox"); if (nb && !placed) nb.textContent = "· " + IR.boxNote;
     return placed > 0;
   }
   async function irPage(n) {
