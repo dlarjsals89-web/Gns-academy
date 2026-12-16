@@ -6505,7 +6505,8 @@ const GNS = (function () {
     });
     var m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3();
     if (stones.length) {
-      var sInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1.16, 0.16, 6), M(P.stone2), stones.length);
+      var stoneMat = new THREE.MeshStandardMaterial({ color: P.stone2, roughness: 0.95, metalness: 0, flatShading: true, emissive: P.accent || P.glow, emissiveIntensity: 0.10 });
+      var sInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1.16, 0.16, 6), stoneMat, stones.length);
       stones.forEach(function (s, k) {
         p.set(s.x, T.heightAt(s.x, s.z) + 0.09, s.z);
         q.setFromEuler(e.set(0, s.rot, 0)); sc.set(s.s, 1, s.s);
@@ -6665,14 +6666,14 @@ const GNS = (function () {
      함께 흔들리며 떠오르고, 심화 별관은 성채 곁가지로 비커 놓았다. */
   var LAYOUT = {
     land: {
-      e4: [-430, 30, 120], e5: [-190, 5, 140], e6: [60, 20, 110], m1: [320, 95, 60],
-      m2: [480, 165, -20], m3: [330, 240, -120], ch1: [120, 275, -190], ch2: [-160, 295, -215],
-      alg: [-380, 310, -150], cal: [-280, 410, 40], prob: [0, 480, 30], adv: [300, 430, -80]
+      e4: [-470, 30, 90], e5: [-210, 0, 115], e6: [60, 20, 85], m1: [330, 95, 40],
+      m2: [490, 160, -40], m3: [350, 220, -115], ch1: [120, 250, -150], ch2: [-170, 270, -150],
+      alg: [-400, 295, -100], cal: [-320, 385, 25], prob: [-20, 445, 15], adv: [285, 400, -60]
     },
     port: {
-      e4: [-140, 45, 45], e5: [140, 0, 55], e6: [140, 190, 35], m1: [-140, 145, 10],
-      m2: [-140, 335, -20], m3: [140, 290, -45], ch1: [140, 480, -30], ch2: [-140, 435, -15],
-      alg: [-140, 625, 15], cal: [140, 580, 40], prob: [140, 770, 10], adv: [-140, 725, -45]
+      e4: [-140, 40, 30], e5: [140, 0, 40], e6: [140, 162, 25], m1: [-140, 122, 5],
+      m2: [-140, 284, -20], m3: [140, 244, -35], ch1: [140, 406, -25], ch2: [-140, 366, -10],
+      alg: [-140, 528, 10], cal: [140, 488, 30], prob: [140, 650, 5], adv: [-140, 610, -35]
     }
   };
   var layoutMode = 'land';
@@ -6772,12 +6773,12 @@ const GNS = (function () {
       for (var k = 1; k <= cnt; k++) {
         var t = k / (cnt + 1);
         var off = ((i + k) % 2 === 0 ? 1 : -1) * (2.2 + (k % 2) * 1.6);
-        var col = new THREE.Color(A.color).lerp(new THREE.Color(B.color), t).lerp(stone, 0.55);
+        var col = new THREE.Color(A.color).lerp(new THREE.Color(B.color), t).lerp(stone, 0.35);
         pts.push({
           x: ax + (bx - ax) * t + nx * off,
           z: az + (bz - az) * t + nz * off,
-          y: ay + (by - ay) * t + Math.sin(t * Math.PI) * 4.2,
-          s: 1.7 + ((i + k) % 3) * 0.55,
+          y: ay + (by - ay) * t + Math.sin(t * Math.PI) * 5.6,
+          s: 2.2 + ((i + k) % 3) * 0.6,
           rot: (i * 1.9 + k * 0.8) % TAU,
           c: col
         });
