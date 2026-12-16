@@ -4,6 +4,51 @@
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 from t7lib import *
 
+
+# ---- 정답 번호가 ②·③에 몰리지 않게: 정답 자리(①~⑤)를 먼저 고르고, 정답보다 작은/큰 오답을 그 수만큼 고른다 ----
+# (common.mc 는 작은/큰 오답 후보가 모자라면 정답을 가운데로 당긴다. 여기서는 실수 유형 오답을 먼저 쓰고, 모자랄 때만 '정답 ± 같은 간격' 값을 보탠다.)
+_mc_common = mc
+POS_W = (1.00, 1.00, 1.00, 1.00, 1.00)          # 자리별 가중치(단원 전체가 15~25%에 들도록 조정)
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None):
+    num = lambda v: isinstance(v, (int, F)) and not isinstance(v, bool)
+    if not num(ans) or keep_order:
+        if keep_order:
+            return _mc_common(r, ans, wrong, fmt=fmt, keep_order=True, lo=lo, hi=hi)
+        opts = [ans]
+        for w in wrong:
+            if w not in opts and len(opts) < 5:
+                opts.append(w)
+        assert len(opts) == 5, ("보기가 5개가 안 됨", ans, wrong)
+        r.shuffle(opts)
+        f = fmt or str
+        shown = [f(o) for o in opts]
+        assert len(set(shown)) == 5
+        return shown, str(opts.index(ans) + 1)
+    ok = lambda v: num(v) and v != ans and (lo is None or v > lo) and (hi is None or v <= hi) and (v > 0 or ans <= 0)
+    f = fmt or fs
+    given, seen = [], {f(ans)}
+    for w in wrong:
+        if ok(w) and f(w) not in seen:
+            seen.add(f(w)); given.append(w)
+    step = min([abs(w - ans) for w in given] or [1])
+    if isinstance(ans, int) and F(step).denominator != 1:
+        step = 1
+    fill = []
+    for k in range(1, 9):
+        for c in (ans - step * k, ans + step * k):
+            if isinstance(ans, int) and F(c).denominator == 1:
+                c = int(c)
+            if ok(c) and f(c) not in seen:
+                seen.add(f(c)); fill.append(c)
+    pool = given + fill
+    below = [c for c in pool if c < ans]; above = [c for c in pool if c > ans]
+    ts = [t for t in range(5) if len(below) >= t and len(above) >= 4 - t]
+    assert ts, ("보기를 만들 수 없음", ans, wrong)
+    t = r.choices(ts, weights=[POS_W[x] for x in ts])[0]
+    return _mc_common(r, ans, below[:t] + above[:4 - t], fmt=fmt, lo=lo, hi=hi)
+
 META = dict(unit="m1-planefig", tag="중1-11", title="평면도형의 성질", grade="중1")
 D = lambda v: "%d°" % v
 NM = {3: "삼", 4: "사", 5: "오", 6: "육", 7: "칠", 8: "팔", 9: "구", 10: "십", 11: "십일", 12: "십이", 13: "십삼", 14: "십사", 15: "십오", 16: "십육", 18: "십팔", 20: "이십"}
@@ -100,9 +145,9 @@ def q4(r):
     A = inter(B, (math.cos(math.radians(be)), -math.sin(math.radians(be))), C, (-math.cos(math.radians(gm)), -math.sin(math.radians(gm))))
     Dd = (150, 0)
     assert near(angle_at(A, B, C), al) and near(angle_at(B, A, C), be) and near(angle_at(C, A, Dd), al + be)
-    body = poly([A, B, C]) + ln(C, Dd) + arc_mark(A, B, C, 14, ex(k1, c1), 30, size=9) + arc_mark(B, A, C, 14, D(be), 26, size=9) \
+    body = poly([A, B, C]) + ln(C, Dd) + arc_mark(A, B, C, 14) + tx(((A[0] * 0.45 + B[0] * 0.55 + A[0] * 0.45 + C[0] * 0.55) / 2, A[1] * 0.45 + 3), ex(k1, c1), 9) + arc_mark(B, A, C, 14, D(be), 26, size=9) \
         + arc_mark(C, A, Dd, 14, ex(k2, c2), 34, size=9) + tx((A[0], A[1] - 9), "A", 10) + tx((B[0] - 6, 8), "B", 10) + tx((C[0], 10), "C", 10) + tx((Dd[0], 10), "D", 10)
-    fig = fit([A, B, C, Dd, (Dd[0] + 20, 0)], body, pad=12, maxw=210, maxh=105)
+    fig = fit([A, B, C, Dd, (Dd[0] + 20, 0), (0, 8), (A[0], A[1] - 8), (-6, 0)], body, pad=12, maxw=210, maxh=115)
     wrong = [F(c2 - c1 - be, k1 - k2) if (c2 - c1 - be) % (k1 - k2) == 0 and F(c2 - c1 - be, k1 - k2) != x else x + 3, F(180 - be - c1 - c2, k1 + k2) if (180 - be - c1 - c2) % (k1 + k2) == 0 else x + 7, x - 5, x + 5, x + 10]
     wrong = [w for w in wrong if F(w) > 0]
     ch, a = mc(r, x, wrong, lo=0)
@@ -115,12 +160,19 @@ def q5(r):
     n = r.randint(6, 15)
     a, b = n - 3, n - 2
     S = a + b
-    ans = dg(n)
-    wrong = [dg(n + 1), dg(n - 1), n * (n - 3), S * (S - 3) // 2 if S > 3 else ans + 5, ans + n]
-    ch, an = mc(r, ans, wrong, lo=0)
-    return dict(type="mc", prompt="어떤 다각형의 한 꼭짓점에서 그을 수 있는 대각선의 개수를 a, 이때 생기는 삼각형의 개수를 b라 하자. a + b = %d일 때, 이 다각형의 대각선의 개수는?" % S,
-                choices=ch, answer=an, why="n각형이면 a = n − 3, b = n − 2이므로 2n − 5 = %d, n = %d. 대각선 %d × %d ÷ 2 = %d개." % (S, n, n, n - 3, ans),
-                topic="다각형의 대각선", level="중")
+    head = "어떤 다각형의 한 꼭짓점에서 그을 수 있는 대각선의 개수를 a, 이때 생기는 삼각형의 개수를 b라 하자. a + b = %d일 때, " % S
+    if r.random() < 0.5:
+        ans = dg(n)
+        wrong = [dg(n + 1), dg(n - 1), n * (n - 3), S * (S - 3) // 2 if S > 3 else ans + 5, ans + n]
+        ch, an = mc(r, ans, wrong, lo=0)
+        return dict(type="mc", prompt=head + "이 다각형의 대각선의 개수는?",
+                    choices=ch, answer=an, why="n각형이면 a = n − 3, b = n − 2이므로 2n − 5 = %d, n = %d. 대각선 %d × %d ÷ 2 = %d개." % (S, n, n, n - 3, ans),
+                    topic="다각형의 대각선", level="중")
+    ans = 180 * (n - 2)
+    ch, an = mc(r, ans, [180 * (n - 3), 180 * (n - 1), 180 * n, 180 * (S - 2), 180 * (n - 4)], fmt=D, lo=0)
+    return dict(type="mc", prompt=head + "이 다각형의 내각의 크기의 합은?",
+                choices=ch, answer=an, why="n각형이면 a = n − 3, b = n − 2이므로 2n − 5 = %d, n = %d. 내각의 크기의 합 180° × (%d − 2) = %d°." % (S, n, n, ans),
+                topic="다각형의 대각선과 내각", level="중")
 
 
 def q6(r):
@@ -139,9 +191,11 @@ def q6(r):
 
 
 CIR_T = ["한 원에서 중심각의 크기가 같은 두 부채꼴의 호의 길이는 같다.", "한 원에서 부채꼴의 넓이는 중심각의 크기에 정비례한다.",
-         "한 원에서 길이가 같은 두 현에 대한 중심각의 크기는 같다.", "반원은 부채꼴이면서 활꼴이다.", "한 원에서 가장 긴 현은 지름이다."]
+         "한 원에서 길이가 같은 두 현에 대한 중심각의 크기는 같다.", "반원은 부채꼴이면서 활꼴이다.", "한 원에서 가장 긴 현은 지름이다.",
+         "한 원에서 부채꼴의 호의 길이는 중심각의 크기에 정비례한다.", "한 원에서 크기가 같은 두 중심각에 대한 현의 길이는 같다.", "원의 중심을 지나는 현은 그 원의 지름이다."]
 CIR_F = ["한 원에서 현의 길이는 중심각의 크기에 정비례한다.", "한 원에서 중심각의 크기가 2배가 되면 현의 길이도 2배가 된다.",
-         "부채꼴의 넓이는 반지름의 길이에 정비례한다.", "현과 호로 이루어진 도형을 부채꼴이라 한다.", "한 원에서 부채꼴의 호의 길이는 반지름의 길이와 항상 같다."]
+         "부채꼴의 넓이는 반지름의 길이에 정비례한다.", "현과 호로 이루어진 도형을 부채꼴이라 한다.", "한 원에서 부채꼴의 호의 길이는 반지름의 길이와 항상 같다.",
+         "한 원에서 호의 길이가 2배가 되면 그 호에 대한 현의 길이도 2배가 된다.", "두 반지름과 호로 이루어진 도형을 활꼴이라 한다.", "한 원에서 부채꼴의 넓이는 현의 길이에 정비례한다."]
 
 
 def q7(r):
@@ -161,8 +215,8 @@ def q8(r):
     else:
         ans = 180 * (n - 2); wh = "내각의 크기의 합"; wrong = [180 * n, 180 * (n - 1), 180 * (n - 3), 360 * n // 2 + 180, 360]
     ch, a = mc(r, ans, wrong, fmt=(D if kind != "대각선" else None) or fs, lo=0)
-    return dict(type="mc", prompt="한 내각의 크기와 한 외각의 크기의 비가 %d : %d인 정다각형의 %s는?" % (p, q, wh), choices=ch, answer=a,
-                why="한 외각 = 180° × [[%d/%d]] = %s°이므로 정%s각형(n = 360 ÷ %s = %d). 정답 %s." % (q, p + q, plain(F(180 * q, p + q)), NM[n], plain(F(180 * q, p + q)), n, plain(ans)),
+    return dict(type="mc", prompt="한 내각의 크기와 한 외각의 크기의 비가 %d : %d인 정다각형의 %s%s?" % (p, q, wh, "는" if kind == "대각선" else "은"), choices=ch, answer=a,
+                why="한 외각 = 180° × [[%d/%d]] = %s°이므로 정%s각형(n = 360 ÷ %s = %d). 정답 %s%s." % (q, p + q, plain(F(180 * q, p + q)), NM[n], plain(F(180 * q, p + q)), n, plain(ans), "개" if kind == "대각선" else "°"),
                 topic="정다각형의 내각과 외각", level="중")
 
 
@@ -234,9 +288,9 @@ def q11(r):
         R, rr = r.sample(range(3, 13), 2)
         if R < rr:
             R, rr = rr, R
-        th = r.choice([30, 45, 60, 72, 90, 120, 135, 150])
+        th = r.choice([60, 72, 90, 120, 135, 150])
         co = F((R + rr) * th, 180)
-        if co.denominator <= 3:
+        if co.denominator <= 3 and rr * 20 >= R * 9:          # 안쪽 반지름이 너무 작으면 각 표시가 색칠한 부분과 겹친다
             break
     k = 2 * (R - rr)
     ans = (co, k)
@@ -270,7 +324,7 @@ def q12(r):
     body = '<path d="M%.1f,0 A%d,%d 0 0,1 %.1f,0" fill="none" stroke="#000"/>' % (A[0], R, R, B[0]) + ln(A, B) + ln(A, C) + ln(O, Dd) \
         + arc_mark(O, B, Dd, 12, D(a), 24, size=9) + tx((A[0] - 8, 4), "A", 10) + tx((B[0] + 8, 4), "B", 10) + tx((0, 9), "O", 10) \
         + lab(C, O, "C", 9) + lab(Dd, O, "D", 9)
-    fig = fit([A, B, (0, -R), (0, 12)], body, pad=12, maxw=170, maxh=100)
+    fig = fit([A, B, (0, -R), (0, 12), (A[0] - 10, 0), (B[0] + 10, 0), (C[0], C[1] - 8), (Dd[0] + 8, Dd[1] - 8)], body, pad=12, maxw=180, maxh=110)
     wrong = [F(L * (180 - a), a), F(L * 2 * a, a) if F(L * 2 * a, a) != ans else ans + 2, F(L * (180 - 2 * a), 2 * a), ans + L, L * 2 if L * 2 != ans else ans + 1]
     ch, an = mc(r, ans, wrong, lo=0)
     return dict(type="mc", prompt="오른쪽 그림과 같이 선분 AB를 지름으로 하는 반원 O에서 AC // OD이고 ∠BOD = %d°이다. 호 BD의 길이가 %d cm일 때, 호 AC의 길이는? (단위: cm)" % (a, L),
@@ -284,7 +338,13 @@ def s13(r):
     n = r.choice([n for n in range(5, 25) if 360 % n == 0])
     e = 360 // n
     ans = dg(n)
-    pr = ("한 외각의 크기가 %d°인 정다각형의 대각선의 개수를 구하시오." % e) if r.random() < 0.5 else ("한 내각의 크기가 %d°인 정다각형의 대각선의 개수를 구하시오." % (180 - e))
+    kind = r.randrange(4)
+    if kind >= 2 and n <= 12:
+        what, val = ("외각", e) if kind == 2 else ("내각", 180 - e)
+        return dict(type="short", prompt="대각선의 개수가 %d인 정다각형의 한 %s의 크기를 구하시오." % (ans, what), answer=str(val), accept=[str(val), "%d°" % val, "%d도" % val], unit="°",
+                    why="n(n − 3) ÷ 2 = %d에서 n = %d이므로 정%s각형. 한 외각 360° ÷ %d = %d°%s." % (ans, n, NM[n], n, e, "" if kind == 2 else ", 한 내각 180° − %d° = %d°" % (e, val)),
+                    topic="정다각형의 대각선과 내각·외각", level="중")
+    pr = ("한 외각의 크기가 %d°인 정다각형의 대각선의 개수를 구하시오." % e) if kind % 2 == 0 else ("한 내각의 크기가 %d°인 정다각형의 대각선의 개수를 구하시오." % (180 - e))
     return dict(type="short", prompt=pr, answer=str(ans), accept=[str(ans), "%d개" % ans], unit="개",
                 why="360° ÷ %d° = %d이므로 정%s각형. 대각선 %d × %d ÷ 2 = %d개." % (e, n, NM.get(n, str(n)), n, n - 3, ans), topic="정다각형의 외각과 대각선", level="중")
 
@@ -293,7 +353,7 @@ def s14(r):
     while True:
         rr = r.randint(3, 12); th = r.choice([30, 40, 45, 60, 72, 80, 90, 100, 120, 135, 144, 150])
         arc = F(rr * th, 180)
-        if arc.denominator == 1:
+        if arc.denominator <= 2:
             break
     area = F(rr * rr * th, 360)
     assert area == F(1, 2) * rr * arc
@@ -307,7 +367,7 @@ def s14(r):
 
 
 def s15(r):
-    n = r.randint(7, 16)
+    n = r.choice([7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20])
     S = 180 * (n - 2)
     ans2 = dg(n)
     cond = r.choice(["내각의 크기의 합이 %d°인 다각형" % S, "내각의 크기의 합과 외각의 크기의 합을 더하면 %d°인 다각형" % (S + 360)])
@@ -322,28 +382,39 @@ def s15(r):
 
 
 def s16(r):
-    a = r.choice([2, 4, 6, 8, 10, 12])
-    kind = r.choice(["leaf", "semi"])
+    a = r.choice([2, 4, 6, 8, 10, 12, 14, 16])
+    kind = r.choice(["leaf", "semi", "arb"])
     s = 90
     if kind == "leaf":
         per = (F(a), 0); area = (F(a * a, 2), -a * a)
         A, B, C, Dd = (0, 0), (0, s), (s, s), (s, 0)
         body = poly([A, B, C, Dd]) + '<path d="M0,0 A%d,%d 0 0,0 %d,%d A%d,%d 0 0,0 0,0 Z" fill="#ccc" stroke="#000"/>' % (s, s, s, s, s, s) \
             + tx((-8, -6), "A", 10) + tx((-8, s + 8), "B", 10) + tx((s + 8, s + 8), "C", 10) + tx((s + 8, -6), "D", 10) + tx((s / 2, s + 11), "%d cm" % a, 10)
-        fig = fit([A, B, C, Dd, (0, s + 14)], body, pad=12, maxw=120, maxh=110)
-        desc = "한 변의 길이가 %d cm인 정사각형 ABCD에서 점 B, D를 각각 중심으로 하고 반지름이 정사각형의 한 변인 두 사분원을 그렸다" % a
+        fig = fit([A, B, C, Dd, (0, s + 16), (-12, -10), (s + 12, 0)], body, pad=10, maxw=125, maxh=120)
+        desc = "한 변의 길이가 %d cm인 정사각형 ABCD에서 점 B, D를 각각 중심으로 하고 반지름이 정사각형의 한 변인 두 사분원을 그린 것이다" % a
         mper = "색칠한 부분의 둘레는 두 사분원의 호의 길이의 합: 2 × (2π × %d × [[1/4]]) = %s (cm)." % (a, pcp(*per))
         marea = "색칠한 부분의 넓이 = (사분원 넓이) × 2 − (정사각형 넓이) = 2 × (π × %d^2 × [[1/4]]) − %d^2 = %s (cm^2)." % (a, a, pcp(*area))
         rb = [{"text": "둘레가 두 호의 길이의 합임을 앎", "points": 2}, {"text": "(1) 둘레 %s cm" % pcp(*per), "points": 3},
               {"text": "넓이 = 사분원 2개 − 정사각형 으로 식을 세움", "points": 5}, {"text": "(2) 넓이 %s cm^2" % pcp(*area), "points": 4}]
+    elif kind == "arb":
+        per = (F(2 * a), 0); area = (F(a * a, 4), 0)
+        h_ = s / 2
+        body = '<path d="M%d,0 A%d,%d 0 0,1 %d,0 A%g,%g 0 0,0 0,0 A%g,%g 0 0,0 %d,0 Z" fill="#ccc" stroke="#000"/>' % (-s, s, s, s, h_, h_, h_, h_, -s) \
+            + ln((-s, 0), (s, 0), w=0.7) + tx((-s - 8, 4), "A", 10) + tx((s + 8, 4), "B", 10) + tx((0, 11), "O", 10) + tx((s / 2, 12), "%d cm" % a, 10)
+        fig = fit([(-s - 10, 0), (s + 10, 0), (0, -s), (0, 16)], body, pad=10, maxw=170, maxh=110)
+        desc = "선분 AB를 지름으로 하는 반원 안에 선분 AO, OB를 각각 지름으로 하는 두 반원을 그린 것이다. 점 O는 선분 AB의 중점이고 OB = %d cm이다" % a
+        mper = "둘레 = 큰 반원의 호 π × %d = %s + 작은 반원의 호 2개 2 × (π × %d × [[1/2]]) = %s 이므로 %s (cm)." % (a, pi_p(a), a, pi_p(a), pcp(*per))
+        marea = "넓이 = (큰 반원 넓이) − (작은 반원 넓이) × 2 = π × %d^2 × [[1/2]] − 2 × (π × %d^2 × [[1/2]]) = %s − %s = %s (cm^2)." % (a, a // 2, pi_p(F(a * a, 2)), pi_p(F(a * a, 4)), pcp(*area))
+        rb = [{"text": "둘레가 큰 반원의 호 + 작은 반원의 호 2개임을 앎", "points": 2}, {"text": "(1) 둘레 %s cm" % pcp(*per), "points": 3},
+              {"text": "넓이 = 큰 반원 − 작은 반원 2개 로 식을 세움", "points": 5}, {"text": "(2) 넓이 %s cm^2" % pcp(*area), "points": 4}]
     else:
         per = (F(2 * a), 2 * a); area = (F(a * a, 2), 0)
         O = (0, s)
         body = '<path d="M0,0 A%d,%d 0 0,1 %d,%d L0,%d Z" fill="#ccc" stroke="#000"/>' % (s, s, s, s, s) \
             + '<path d="M0,%d A%g,%g 0 0,0 0,0" fill="#fff" stroke="#000"/>' % (s, s / 2, s / 2) \
             + tx((-8, s + 6), "O", 10) + tx((-8, -4), "A", 10) + tx((s + 8, s + 4), "B", 10) + tx((s / 2, s + 11), "%d cm" % (2 * a), 10)
-        fig = fit([(0, 0), (s, s), (0, s + 14), (-14, 0)], body, pad=12, maxw=120, maxh=110)
-        desc = "반지름의 길이가 %d cm이고 중심각의 크기가 90°인 부채꼴 AOB에서 반지름 OA를 지름으로 하는 반원을 그렸다" % (2 * a)
+        fig = fit([(0, 0), (s, s), (0, s + 16), (-14, -8), (s + 12, 0)], body, pad=10, maxw=125, maxh=120)
+        desc = "반지름의 길이가 %d cm이고 중심각의 크기가 90°인 부채꼴 AOB에서 반지름 OA를 지름으로 하는 반원을 그린 것이다" % (2 * a)
         mper = "둘레 = 부채꼴의 호 2π × %d × [[1/4]] = %s + 반원의 호 π × %d = %s + 선분 OB %d = %s (cm)." % (2 * a, pi_p(a), a, pi_p(a), 2 * a, pcp(*per))
         marea = "넓이 = (부채꼴 넓이) − (반원 넓이) = π × %d^2 × [[1/4]] − π × %d^2 × [[1/2]] = %s − %s = %s (cm^2)." % (2 * a, a, pi_p(a * a), pi_p(F(a * a, 2)), pcp(*area))
         rb = [{"text": "둘레가 부채꼴의 호 + 반원의 호 + 반지름 한 개임을 앎", "points": 2}, {"text": "(1) 둘레 %s cm" % pcp(*per), "points": 3},

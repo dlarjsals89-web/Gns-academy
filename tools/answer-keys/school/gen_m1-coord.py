@@ -8,6 +8,15 @@ _JO = {"을(를)": ("을", "를"), "이(가)": ("이", "가"), "은(는)": ("은
 
 def _bat(s):
     """앞말의 받침: (받침 있음, ㄹ 받침)"""
+    t = s.rstrip()
+    if t.endswith(")"):                      # '조건(음수의 개수가 짝수)을'처럼 괄호 바로 앞이 한글이면 그 낱말의 받침을 따른다
+        d = 0
+        for i in range(len(t) - 1, -1, -1):
+            d += {")": 1, "(": -1}.get(t[i], 0)
+            if d == 0:
+                break
+        if d == 0 and i > 0 and "가" <= t[i - 1] <= "힣":
+            s = t[:i]
     s = s.rstrip(" )")
     if _re.search(r"[\d ](cm|km|mm)(\^[23])?$", s) or s.endswith("%"):
         return (False, False)
@@ -190,9 +199,12 @@ def graph_svg(series, xmax, ymax, xt, yt, xl, yl, W=230, H=130):
     g = ['<line x1="%g" y1="%g" x2="%g" y2="%g" stroke="#000"/>' % (ox, Y(0), X(xmax) + 10, Y(0)),
          '<line x1="%g" y1="%g" x2="%g" y2="%g" stroke="#000"/>' % (ox, Y(0), ox, oy - 4)]
     t = lambda x, y, s_, a="middle": '<text x="%g" y="%g" font-size="10" text-anchor="%s">%s</text>' % (x, y, a, s_)
-    for v in xt:
+    last = -99
+    for v in sorted(xt):
         g.append('<line x1="%g" y1="%g" x2="%g" y2="%g" stroke="#999" stroke-dasharray="2,2" stroke-width="0.7"/>' % (X(v), Y(0), X(v), oy))
-        g.append(t(X(v), Y(0) + 11, str(v)))
+        low = X(v) - last < 15 and last > -99           # 이웃 눈금 숫자가 붙으면(예: 23, 25) 한 줄 아래에 적는다
+        g.append(t(X(v), Y(0) + (20 if low else 11), str(v)))
+        last = -99 if low else X(v)
     for v in yt:
         g.append('<line x1="%g" y1="%g" x2="%g" y2="%g" stroke="#999" stroke-dasharray="2,2" stroke-width="0.7"/>' % (ox, Y(v), X(xmax), Y(v)))
         g.append(t(ox - 3, Y(v) + 3, str(v), "end"))
@@ -228,7 +240,7 @@ def q1(r):
     ans = {"a + b": a + b, "a - b": a - b, "ab": a * b}[ask]
     w = [{"a + b": a - b, "a - b": a + b, "ab": a + b}[ask], ans + 2 * p, -ans, ans + 1, ans - 1]
     ch, an = nmc(r, ans, w)
-    return dict(type="mc", prompt="두 순서쌍 (a %s %d, %db), (%d, b %s %d)가 서로 같을 때, %s의 값은?" % ("-" if p > 0 else "+", abs(p), q, s1, "+" if c > 0 else "-", abs(c), ask),
+    return dict(type="mc", prompt="두 순서쌍 (a %s %d, %db), (%d, b %s %d)이(가) 서로 같을 때, %s의 값은?" % ("-" if p > 0 else "+", abs(p), q, s1, "+" if c > 0 else "-", abs(c), ask),
                 choices=ch, answer=an, why="a %s %d = %d에서 a = %d, %db = b %s %d에서 b = %d. %s = %d." % ("-" if p > 0 else "+", abs(p), s1, a, q, "+" if c > 0 else "-", abs(c), b, ask, ans),
                 topic="순서쌍", level="하")
 
@@ -236,7 +248,7 @@ def q1(r):
 def q2(r):
     while True:
         P = [(r.randint(-4, 4), r.randint(-4, 4)) for _ in range(5)]
-        if len(set(P)) == 5 and all(x != y and x != -y and x and y for x, y in P):
+        if len(set(P)) == 5 and all(x != y and x != -y and x and y for x, y in P) and not set(P) & {(3, -1), (-4, -1), (-1, 4), (-1, -4)}:      # 이름표가 눈금 숫자와 겹치는 자리 제외
             break
     kind = r.choice(["옳게", "옳지 않게"])
     names = "ABCDE"
@@ -305,7 +317,7 @@ def q4(r):
         wl = [pt((P[1], P[0])), pt((-P[0], P[1])), pt((P[0], -P[1])), pt((P[0] + 1, P[1])), pt((P[0], P[1] + 1)), pt((0, P[0] + P[1]))]
         ch, an = strmc(r, ans, wl)
         q_ = "이 점의 좌표는?"
-    return dict(type="mc", prompt="점 (%s, %s)가 %s 위의 점일 때, %s" % (ex(p, q), ex(m, n), axis, q_), choices=ch, answer=an,
+    return dict(type="mc", prompt="점 (%s, %s)이(가) %s 위의 점일 때, %s" % (ex(p, q), ex(m, n), axis, q_), choices=ch, answer=an,
                 why="%s 위의 점은 %s좌표가 0이므로 %s = 0, a = %d. 점의 좌표는 %s." % (axis, "y" if axis == "x축" else "x", ex(m, n) if axis == "x축" else ex(p, q), a, pt(P)),
                 topic="좌표축 위의 점", level="하")
 
@@ -331,7 +343,7 @@ def q5(r):
     w = [wa + wb, -ans, ans + 1, ans - 1, ans + 2]
     w = [v for v in w if F(v).denominator == 1]
     ch, an = nmc(r, ans, w)
-    return dict(type="mc", prompt="두 점 A(%s, %d), B(%d, %s)가 %s에 대하여 대칭일 때, a + b의 값은?" % (ex(p, q, "a"), y0, T[0], ex(m, n, "b"), kind),
+    return dict(type="mc", prompt="두 점 A(%s, %d), B(%d, %s)이(가) %s에 대하여 대칭일 때, a + b의 값은?" % (ex(p, q, "a"), y0, T[0], ex(m, n, "b"), kind),
                 choices=ch, answer=an,
                 why="%s에 대하여 대칭인 점은 %s. %s = %d에서 a = %d, %s = %d에서 b = %d, a + b = %d." % (kind, {"x축": "y좌표의 부호만", "y축": "x좌표의 부호만", "원점": "x, y좌표의 부호가 모두"}[kind] + " 바뀐다",
                                                                                          ex(p, q, "a"), x0, a, ex(m, n, "b"), T[1], b, ans), topic="대칭인 점의 좌표", level="중")
@@ -446,7 +458,7 @@ def q10(r):
     w = [S * 2, S + 1, S - 1, area([(a, b), (-a, b), c]), area([(a, b), (a, -b), c])]
     ch, an = nmc(r, S, w, lo=0)
     return dict(type="mc", prompt="두 점 A(%s, %d), B(%d, n)은 원점에 대하여 대칭이다. 점 C%s에 대하여 삼각형 ABC의 넓이는?" % (ex, b, -a, pt(c)),
-                choices=ch, answer=an, why="원점 대칭이므로 %s = %d, n = %d. A%s, B%s, C%s로 넓이를 구하면 %s." % (ex, a, -b, pt((a, b)), pt((-a, -b)), pt(c), plain(S)),
+                choices=ch, answer=an, why="원점 대칭이므로 %s = %d, n = %d. A%s, B%s, C%s(으)로 넓이를 구하면 %s." % (ex, a, -b, pt((a, b)), pt((-a, -b)), pt(c), plain(S)),
                 topic="대칭인 점과 도형의 넓이", level="상")
 
 
@@ -532,7 +544,7 @@ def s14(r):
     S = area([(x0, y0), B, (0, 0)])
     def ex(c, d, v):
         return (v if c == 1 else "%d%s" % (c, v)) + (" + %d" % d if d > 0 else " - %d" % -d)
-    prompt = ("두 점 A(%s, %d), B(%d, %s)가 %s에 대하여 대칭일 때, 다음을 구하시오. (풀이 과정을 쓰시오.)\n상수 a, b의 값과 원점 O에 대하여 삼각형 AOB의 넓이"
+    prompt = ("두 점 A(%s, %d), B(%d, %s)이(가) %s에 대하여 대칭일 때, 상수 a, b의 값과 삼각형 AOB의 넓이를 각각 구하시오. (단, 점 O는 원점이다.) (풀이 과정을 쓰시오.)"
               % (ex(p, q, "a"), y0, B[0], ex(m, n, "b"), kind))
     return dict(type="essay", prompt=prompt, answer="a = %d, b = %d, 넓이 %s" % (a, b, plain(S)), h=48,
                 model="%s에 대하여 대칭이면 %s. %s = %d에서 a = %d, %s = %d에서 b = %d. A%s, B%s이므로 삼각형 AOB의 넓이는 [[1/2]] × %d × %d = %s."

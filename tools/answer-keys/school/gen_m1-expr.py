@@ -7,6 +7,15 @@ _JO = {"을(를)": ("을", "를"), "이(가)": ("이", "가"), "은(는)": ("은
 
 def _bat(s):
     """앞말의 받침: (받침 있음, ㄹ 받침)"""
+    t = s.rstrip()
+    if t.endswith(")"):                      # '조건(음수의 개수가 짝수)을'처럼 괄호 바로 앞이 한글이면 그 낱말의 받침을 따른다
+        d = 0
+        for i in range(len(t) - 1, -1, -1):
+            d += {")": 1, "(": -1}.get(t[i], 0)
+            if d == 0:
+                break
+        if d == 0 and i > 0 and "가" <= t[i - 1] <= "힣":
+            s = t[:i]
     s = s.rstrip(" )")
     if _re.search(r"[\d ](cm|km|mm)(\^[23])?$", s) or s.endswith("%"):
         return (False, False)
@@ -290,7 +299,7 @@ def q7(r):
     wm = (k2 - wrong_in[0], -wrong_in[1]); wt = (k1 - wm[0], -wm[1])
     w = [f(*wt), f(k1 - k2 + k3 - m, m * n), f(tot[0], -tot[1]), f(-tot[0], tot[1]), ans + 1]
     ch, an = nmc(r, ans, w)
-    return dict(type="mc", prompt="%s을(를) 간단히 하였더니 ax + b가 되었다. 이때 %s의 값은? (단, a, b는 상수)" % (expr, kind.replace("-", "−") if kind != "ab" else "ab"),
+    return dict(type="mc", prompt="%s을(를) 간단히 하였더니 ax + b가 되었다. 이때 %s의 값은? (단, a, b는 상수)" % (expr, kind),
                 choices=ch, answer=an, why="소괄호 → 중괄호 → 대괄호 순으로 풀면 %s이므로 a = %d, b = %d, %s = %d." % (plin(*tot), tot[0], tot[1], kind, ans),
                 topic="괄호가 있는 일차식의 계산", level="중")
 

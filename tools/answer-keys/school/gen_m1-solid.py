@@ -3,6 +3,51 @@
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 from t7lib import *
 
+
+# ---- 정답 번호가 ②·③에 몰리지 않게: 정답 자리(①~⑤)를 먼저 고르고, 정답보다 작은/큰 오답을 그 수만큼 고른다 ----
+# (common.mc 는 작은/큰 오답 후보가 모자라면 정답을 가운데로 당긴다. 여기서는 실수 유형 오답을 먼저 쓰고, 모자랄 때만 '정답 ± 같은 간격' 값을 보탠다.)
+_mc_common = mc
+POS_W = (1.08, 0.84, 1.18, 0.81, 1.33)          # 자리별 가중치(단원 전체가 15~25%에 들도록 조정)
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None):
+    num = lambda v: isinstance(v, (int, F)) and not isinstance(v, bool)
+    if not num(ans) or keep_order:
+        if keep_order:
+            return _mc_common(r, ans, wrong, fmt=fmt, keep_order=True, lo=lo, hi=hi)
+        opts = [ans]
+        for w in wrong:
+            if w not in opts and len(opts) < 5:
+                opts.append(w)
+        assert len(opts) == 5, ("보기가 5개가 안 됨", ans, wrong)
+        r.shuffle(opts)
+        f = fmt or str
+        shown = [f(o) for o in opts]
+        assert len(set(shown)) == 5
+        return shown, str(opts.index(ans) + 1)
+    ok = lambda v: num(v) and v != ans and (lo is None or v > lo) and (hi is None or v <= hi) and (v > 0 or ans <= 0)
+    f = fmt or fs
+    given, seen = [], {f(ans)}
+    for w in wrong:
+        if ok(w) and f(w) not in seen:
+            seen.add(f(w)); given.append(w)
+    step = min([abs(w - ans) for w in given] or [1])
+    if isinstance(ans, int) and F(step).denominator != 1:
+        step = 1
+    fill = []
+    for k in range(1, 9):
+        for c in (ans - step * k, ans + step * k):
+            if isinstance(ans, int) and F(c).denominator == 1:
+                c = int(c)
+            if ok(c) and f(c) not in seen:
+                seen.add(f(c)); fill.append(c)
+    pool = given + fill
+    below = [c for c in pool if c < ans]; above = [c for c in pool if c > ans]
+    ts = [t for t in range(5) if len(below) >= t and len(above) >= 4 - t]
+    assert ts, ("보기를 만들 수 없음", ans, wrong)
+    t = r.choices(ts, weights=[POS_W[x] for x in ts])[0]
+    return _mc_common(r, ans, below[:t] + above[:4 - t], fmt=fmt, lo=lo, hi=hi)
+
 META = dict(unit="m1-solid", tag="중1-08", title="입체도형의 성질", grade="중1")
 
 NM = {3: "삼", 4: "사", 5: "오", 6: "육", 7: "칠", 8: "팔", 9: "구", 10: "십"}
@@ -55,7 +100,7 @@ def q2(r):
         ans = r.choice(ROT); wrong = r.sample(POLY, 4)
         pr = "다음 입체도형 중 다면체가 아닌 것은?"
     ch, a = pick(r, ans, wrong)
-    return dict(type="mc", prompt=pr, choices=ch, answer=a, why="%s는 평면도형을 한 직선을 축으로 회전시켜 만든 회전체이고, 나머지는 다각형인 면으로만 둘러싸인 다면체이다." % ans,
+    return dict(type="mc", prompt=pr, choices=ch, answer=a, why="%s%s 평면도형을 한 직선을 축으로 회전시켜 만든 회전체이고, 나머지는 다각형인 면으로만 둘러싸인 다면체이다." % (ans, "은" if ans in ("원기둥", "원뿔") else "는"),
                 topic="다면체와 회전체", level="하")
 
 
@@ -95,7 +140,7 @@ def q4(r):
         wrong = [rr * rr + 2 * rr * h, 2 * rr * h, 2 * rr * rr + rr * h, rr * rr * h, 2 * rr * rr + 2 * rr * h * 2]
         why = "2 × π × %d^2 + 2π × %d × %d = %dπ" % (rr, rr, h, ans)
     ch, a = pmc(r, ans, wrong)
-    return dict(type="mc", prompt="밑면의 반지름의 길이가 %d cm, 높이가 %d cm인 원기둥의 %s은? (단위: %s)" % (rr, h, what, un),
+    return dict(type="mc", prompt="밑면의 반지름의 길이가 %d cm, 높이가 %d cm인 원기둥의 %s는? (단위: %s)" % (rr, h, what, un),
                 choices=ch, answer=a, why=why, topic="원기둥의 겉넓이와 부피", level="하")
 
 
@@ -119,18 +164,25 @@ def rot_fig(kind, a, b, c=0):
         P = [(0, 0), (X(a), 0), (0, Y(b))]
     elif kind == "trap":
         P = [(0, 0), (X(a), 0), (X(c), Y(b)), (0, Y(b))]
+    elif kind == "house":                       # 축 쪽 높이 b, 바깥쪽 높이 c (원기둥 위에 원뿔)
+        P = [(0, 0), (X(a), 0), (X(a), Y(c)), (0, Y(b))]
     else:
         P = [(X(c), 0), (X(c + a), 0), (X(c + a), Y(b)), (X(c), Y(b))]
-    body = [poly(P, fill="#eee"), ln((0, 12), (0, Y(b) - 12), dash=True, w=0.9), tx((-8, 10), "l", 11, italic=True)]
+    bl = tx((X(a) / 2, 10), "%d cm" % a, 10) if X(a) >= 44 else tx((5, 10), "%d cm" % a, 10, anchor="start")      # 좁은 도형: 회전축 점선과 겹치지 않게
+    body = [poly(P, fill="#eee"), ln((0, 12), (0, Y(b) - 12), dash=True, w=0.9), tx((-7, Y(b) - 9), "l", 11, italic=True)]
+    if kind == "house":
+        body += [bl, tx((X(a) + 20, Y(c) / 2), "%d cm" % c, 10), tx((-24, Y(b) / 2), "%d cm" % b, 10), right_mark((0, 0), (10, 0), (0, -10), 6),
+                 right_mark((X(a), 0), (0, 0), (X(a), -10), 6)]
+        return fit(P + [(-40, 0), (X(a) + 40, 0), (0, Y(b) - 22), (0, 18)], "".join(body), pad=6, maxw=170, maxh=110)
     if kind == "hollow":
-        body += [tx(((X(c) + X(c + a)) / 2, 10), "%d cm" % a, 10), tx((X(c) / 2, 10), "%d cm" % c, 10), ln((0, 4), (X(c), 4), w=0.5),
+        body += [tx(((X(c) + X(c + a)) / 2, 10), "%d cm" % a, 10), tx((X(c) / 2, 25), "%d cm" % c, 10), ln((0, 4), (X(c), 4), w=0.5), ln((X(c) / 2, 6), (X(c) / 2, 15), w=0.4),   # 축과의 간격 글자는 한 줄 아래(가로 길이 글자와 붙지 않게)
                  tx((X(c + a) + 20, Y(b) / 2), "%d cm" % b, 10)]
     else:
-        body += [tx((X(a) / 2, 10), "%d cm" % a, 10), tx((X(a) + 20, Y(b) / 2), "%d cm" % b, 10) if kind == "rect" else tx((-24, Y(b) / 2), "%d cm" % b, 10)]
+        body += [bl, tx((X(a) + 20, Y(b) / 2), "%d cm" % b, 10) if kind == "rect" else tx((-24, Y(b) / 2), "%d cm" % b, 10)]
         if kind == "trap":
             body.append(tx((max(X(c) / 2, 16), Y(b) - 8), "%d cm" % c, 10))
         body.append(right_mark((0, 0), (10, 0), (0, -10), 6))
-    return fit(P + [(-36, 0), (X(a + c) + 40, 0), (0, Y(b) - 22), (0, 18)], "".join(body), pad=6, maxw=170, maxh=110)
+    return fit(P + [(-36, 0), (X(a + c) + 40, 0), (0, Y(b) - 22), (0, 30 if kind == "hollow" else 18)], "".join(body), pad=6, maxw=170, maxh=110)
 
 
 def q6(r):
@@ -146,16 +198,27 @@ def q6(r):
 
 
 def q7(r):
-    if r.random() < 0.5:
-        rr = r.randint(2, 7)
+    kind = r.choice(["반구 겉넓이", "구 부피", "구 겉넓이", "반구 부피"])
+    if kind == "반구 겉넓이":
+        rr = r.randint(2, 9)
         ans = 3 * rr * rr; wrong = [2 * rr * rr, 4 * rr * rr, rr * rr, 5 * rr * rr, F(2 * rr ** 3, 3)]
         pr = "반지름의 길이가 %d cm인 반구의 겉넓이는? (단위: cm^2)" % rr
         why = "곡면 [[1/2]] × 4π × %d^2 = %dπ, 밑면 %dπ. 합 %dπ." % (rr, 2 * rr * rr, rr * rr, ans)
-    else:
-        rr = r.choice([3, 6, 3, 6, 9, 2, 4])
+    elif kind == "구 부피":
+        rr = r.choice([2, 3, 4, 5, 6, 9])
         ans = F(4 * rr ** 3, 3); wrong = [F(4 * rr ** 3), F(4 * rr * rr), F(2 * rr ** 3, 3), F(rr ** 3), F(8 * rr ** 3, 3)]
         pr = "반지름의 길이가 %d cm인 구의 부피는? (단위: cm^3)" % rr
         why = "[[4/3]]π × %d^3 = %s" % (rr, pi_p(ans))
+    elif kind == "구 겉넓이":
+        d = r.choice([4, 6, 8, 10, 12, 14, 16, 18]); rr = d // 2
+        ans = 4 * rr * rr; wrong = [4 * d * d, 2 * rr * rr, rr * rr, 3 * rr * rr, F(4 * rr ** 3, 3), d * d * 2]
+        pr = "지름의 길이가 %d cm인 구의 겉넓이는? (단위: cm^2)" % d
+        why = "반지름이 %d cm이므로 4π × %d^2 = %dπ." % (rr, rr, ans)
+    else:
+        rr = r.choice([3, 6, 9, 2, 4, 5])
+        ans = F(2 * rr ** 3, 3); wrong = [F(4 * rr ** 3, 3), F(2 * rr ** 3), F(rr ** 3, 3), F(2 * rr * rr), F(rr ** 3)]
+        pr = "반지름의 길이가 %d cm인 반구의 부피는? (단위: cm^3)" % rr
+        why = "[[1/2]] × [[4/3]]π × %d^3 = %s" % (rr, pi_p(ans))
     ch, a = pmc(r, ans, wrong)
     return dict(type="mc", prompt=pr, choices=ch, answer=a, why=why, topic="구의 겉넓이와 부피", level="중")
 
@@ -209,8 +272,8 @@ def q10(r):
             '<path d="M%.1f,%.1f A%.1f,%.1f 0 0,0 %.1f,%.1f" fill="none" stroke="#000"/>' % (-R, -H, R, e, R, -H),
             '<path d="M%.1f,%.1f A%.1f,%.1f 0 0,1 %.1f,%.1f" fill="none" stroke="#000" stroke-dasharray="3,2"/>' % (-R, -H, R, e, R, -H),
             '<path d="M%.1f,%.1f A%.1f,%.1f 0 0,1 %.1f,%.1f" fill="none" stroke="#000"/>' % (-R, -H, R, R, R, -H),
-            ln((0, 0), (R, 0), dash=True, w=0.6), tx((R / 2, 8), "%d cm" % rr, 10), tx((R + 20, -H / 2), "%d cm" % h, 10)]
-    fig = fit([(-R, 0), (R + 34, 0), (0, -H - R), (0, 12)], "".join(body), pad=6, maxw=150, maxh=120)
+            ln((0, 0), (R, 0), dash=True, w=0.6), tx((R / 2, e + 10), "%d cm" % rr, 10), tx((R + 20, -H / 2), "%d cm" % h, 10)]
+    fig = fit([(-R, 0), (R + 34, 0), (0, -H - R), (0, e + 16)], "".join(body), pad=6, maxw=150, maxh=125)
     ch, a = pmc(r, ans, wrong)
     return dict(type="mc", prompt="오른쪽 그림은 밑면의 반지름의 길이가 %d cm, 높이가 %d cm인 원기둥 위에 반지름의 길이가 %d cm인 반구를 붙여 만든 입체도형이다. 이 입체도형의 겉넓이는? (단위: cm^2)" % (rr, h, rr),
                 figure=fig, choices=ch, answer=a,
@@ -220,18 +283,17 @@ def q10(r):
 
 def q11(r):
     if r.random() < 0.5:
+        # 직각사다리꼴(평행한 두 변이 세로) → 원기둥 위에 원뿔을 올린 회전체 (중1 범위: 닮음 없이 구한다)
         while True:
-            a, c, h = r.randint(3, 8), r.randint(1, 6), r.randint(3, 9)
-            if c < a:
+            a, h1, h2 = r.randint(2, 6), r.randint(2, 7), r.randint(2, 6)
+            if (a * a * h2) % 3 == 0:
                 break
-        # 원뿔대 = 큰 원뿔 − 작은 원뿔 (닮음 없이: 큰 원뿔 높이 H, H : (H − h) = a : c)
-        H = F(a * h, a - c)
-        ans = F(a * a, 3) * H - F(c * c, 3) * (H - h)
-        assert ans == F(h * (a * a + a * c + c * c), 3)
-        wrong = [F(a * a, 3) * H, F(h * (a * a + c * c), 2), F(h * (a * a + c * c), 3), a * a * h - c * c * h, F(h * (a * a + a * c + c * c))]
-        fig = rot_fig("trap", a, h, c)
+        ans = F(a * a * h1) + F(a * a * h2, 3)
+        wrong = [F(a * a * (h1 + h2)), F(a * a * (h1 + h2), 3), F(a * a * h1) + F(a * a * h2), F(a * a * h1, 3) + F(a * a * h2), F(a * (h1 + h1 + h2), 1), F(a * a * h1) + F(a * a * h2, 2)]
+        fig = rot_fig("house", a, h1 + h2, h1)
         pr = "오른쪽 그림과 같은 사다리꼴을 직선 l을 회전축으로 하여 1회전 시킬 때 생기는 회전체의 부피는? (단위: cm^3)"
-        why = "원뿔대. 큰 원뿔(반지름 %d, 높이 %s)에서 작은 원뿔(반지름 %d, 높이 %s)을 빼면 %s." % (a, plain(H), c, plain(H - h), pi_p(ans))
+        why = "원기둥(반지름 %d, 높이 %d) 위에 원뿔(반지름 %d, 높이 %d − %d = %d)을 올린 모양: π × %d^2 × %d + [[1/3]] × π × %d^2 × %d = %s + %s = %s." % (
+            a, h1, a, h1 + h2, h1, h2, a, h1, a, h2, pi_p(a * a * h1), pi_p(F(a * a * h2, 3)), pi_p(ans))
     else:
         a, c, h = r.randint(2, 5), r.randint(1, 4), r.randint(3, 9)
         R = a + c
@@ -261,15 +323,21 @@ def q12(r):
 
 # ------------------------------------------------------------------ 서답·서술
 def s13(r):
-    if r.random() < 0.5:
-        rr = r.choice([3, 6, 9, 3, 6])
-        ans = F(4 * rr ** 3, 3); pr = "반지름의 길이가 %d cm인 구의 부피를 구하시오." % rr; un = "cm^3"
-        why = "[[4/3]]π × %d^3 = %s" % (rr, pi_p(ans))
+    kind = r.choice(["원뿔", "원뿔", "구", "반구"])
+    if kind == "구":
+        rr = r.choice([3, 6, 9])
+        ans = F(4 * rr ** 3, 3); pr = "겉넓이가 %dπ cm^2인 구의 부피를 구하시오." % (4 * rr * rr)
+        why = "4πr^2 = %dπ에서 r = %d. 부피 [[4/3]]π × %d^3 = %s" % (4 * rr * rr, rr, rr, pi_p(ans))
+    elif kind == "반구":
+        rr = r.choice([3, 6, 9])
+        ans = F(2 * rr ** 3, 3); pr = "지름의 길이가 %d cm인 반구의 부피를 구하시오." % (2 * rr)
+        why = "반지름 %d cm. [[1/2]] × [[4/3]]π × %d^3 = %s" % (rr, rr, pi_p(ans))
     else:
-        rr, h = r.randint(2, 7), r.choice([3, 6, 9, 12])
-        ans = F(rr * rr * h, 3); pr = "밑면의 반지름의 길이가 %d cm, 높이가 %d cm인 원뿔의 부피를 구하시오." % (rr, h); un = "cm^3"
+        rr, h = r.randint(2, 9), r.choice([3, 6, 9, 12, 15])
+        ans = F(rr * rr * h, 3); pr = "밑면의 반지름의 길이가 %d cm, 높이가 %d cm인 원뿔의 부피를 구하시오." % (rr, h)
         why = "[[1/3]] × π × %d^2 × %d = %s" % (rr, h, pi_p(ans))
-    return dict(type="short", prompt=pr, answer=pi_p(ans), accept=[pi_p(ans), pi_p(ans) + " cm^3"], unit="cm³", why=why, topic="구·원뿔의 부피", level="중")
+    assert ans.denominator == 1
+    return dict(type="short", prompt=pr, answer=pi_p(ans), accept=[pi_p(ans), pi_p(ans) + " cm^3", pi_p(ans) + " cm³", pi_p(ans) + "cm^3", pi_p(ans) + "cm³"], unit="cm³", why=why, topic="구·원뿔의 부피", level="중")
 
 
 def s14(r):
@@ -281,8 +349,8 @@ def s14(r):
     ans = rr * rr + rr * l
     pr = "모선의 길이가 %d cm인 원뿔의 전개도에서 옆면인 부채꼴의 중심각의 크기가 %d°일 때, 이 원뿔의 겉넓이를 구하시오. (풀이 과정을 쓰시오.)" % (l, ang)
     return dict(type="essay", prompt=pr, answer="%dπ cm^2" % ans, h=42,
-                model="밑면의 반지름을 r라 하면 부채꼴의 호의 길이와 밑면의 둘레가 같으므로 2π × %d × [[%d/360]] = 2πr, r = %d. 겉넓이 = π × %d^2 + π × %d × %d = %dπ + %dπ = %dπ (cm^2)." % (
-                    l, ang, rr, rr, rr, l, rr * rr, rr * l, ans),
+                model="밑면의 반지름을 r라 하면 부채꼴의 호의 길이와 밑면의 둘레가 같으므로 2π × %d × [[%d/360]] = 2πr, r = %d. 겉넓이 = π × %d^2 + π × %d × %d = %s + %s = %dπ (cm^2)." % (
+                    l, ang, rr, rr, rr, l, pi_p(rr * rr), pi_p(rr * l), ans),
                 keyPoints=["호의 길이 = 밑면의 둘레", "r = %d" % rr, "%dπ" % ans],
                 rubric=[{"text": "부채꼴의 호의 길이와 밑면의 둘레가 같음을 이용한 식", "points": 3}, {"text": "밑면의 반지름 %d cm" % rr, "points": 2},
                         {"text": "겉넓이 %dπ cm^2" % ans, "points": 3}],
@@ -292,7 +360,7 @@ def s14(r):
 def s15(r):
     while True:
         a, b = r.randint(2, 9), r.randint(2, 9)
-        if a != b and (a * a * b) % 3 == 0:
+        if a != b and (a * a * b) % 3 == 0 and 20 * min(a, b) >= 9 * max(a, b):
             break
     V1 = F(a * a * b, 3); V2 = F(b * b * a, 3)
     g = gcd(a, b)
@@ -302,8 +370,8 @@ def s15(r):
           "(1) 변 AC를 회전축으로 하여 1회전 시킬 때 생기는 회전체의 부피를 구하시오.\n(2) (1)의 부피와, 변 BC를 회전축으로 하여 1회전 시킬 때 생기는 회전체의 부피의 비를 가장 간단한 자연수의 비로 나타내시오.") % (a, b)
     s = min(80 / a, 70 / b)
     C, B, A = (0, 0), (a * s, 0), (0, -b * s)
-    fig = fit([C, B, A, (-22, 0)], poly([C, B, A], fill="#eee") + right_mark(C, B, A, 6) + lab(C, (B[0] / 2, A[1] / 2), "C") + lab(B, (B[0] / 3, A[1] / 3), "B") + lab(A, (B[0] / 3, A[1] / 3), "A")
-              + tx((B[0] / 2, 10), "%d cm" % a, 10) + tx((-16, A[1] / 2), "%d cm" % b, 10), pad=22, maxw=160, maxh=100)
+    fig = fit([C, B, A, (-22, 0)], poly([C, B, A], fill="#eee") + right_mark(C, B, A, 6) + tx((-8, 7), "C", 11) + tx((B[0] + 9, 3), "B", 11) + tx((0, A[1] - 9), "A", 11)
+              + tx((B[0] / 2, 11), "%d cm" % a, 10) + tx((-18, A[1] / 2), "%d cm" % b, 10), pad=22, maxw=160, maxh=105)
     return dict(type="essay", prompt=pr, figure=fig, answer="(1) %s cm^3 (2) %d : %d" % (pi_p(V1), ra, rb), h=50,
                 model="(1) 밑면의 반지름 %d, 높이 %d인 원뿔: [[1/3]] × π × %d^2 × %d = %s. (2) BC를 축으로 하면 반지름 %d, 높이 %d인 원뿔: [[1/3]] × π × %d^2 × %d = %s. 부피의 비 %s : %s = %d : %d." % (
                     a, b, a, b, pi_p(V1), b, a, b, a, pi_p(V2), pi_p(V1), pi_p(V2), ra, rb),

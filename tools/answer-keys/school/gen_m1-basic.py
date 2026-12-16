@@ -4,6 +4,51 @@
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 from t7lib import *
 
+
+# ---- 정답 번호가 ②·③에 몰리지 않게: 정답 자리(①~⑤)를 먼저 고르고, 정답보다 작은/큰 오답을 그 수만큼 고른다 ----
+# (common.mc 는 작은/큰 오답 후보가 모자라면 정답을 가운데로 당긴다. 여기서는 실수 유형 오답을 먼저 쓰고, 모자랄 때만 '정답 ± 같은 간격' 값을 보탠다.)
+_mc_common = mc
+POS_W = (1.00, 1.00, 1.00, 1.00, 1.00)          # 자리별 가중치(단원 전체가 15~25%에 들도록 조정)
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None):
+    num = lambda v: isinstance(v, (int, F)) and not isinstance(v, bool)
+    if not num(ans) or keep_order:
+        if keep_order:
+            return _mc_common(r, ans, wrong, fmt=fmt, keep_order=True, lo=lo, hi=hi)
+        opts = [ans]
+        for w in wrong:
+            if w not in opts and len(opts) < 5:
+                opts.append(w)
+        assert len(opts) == 5, ("보기가 5개가 안 됨", ans, wrong)
+        r.shuffle(opts)
+        f = fmt or str
+        shown = [f(o) for o in opts]
+        assert len(set(shown)) == 5
+        return shown, str(opts.index(ans) + 1)
+    ok = lambda v: num(v) and v != ans and (lo is None or v > lo) and (hi is None or v <= hi) and (v > 0 or ans <= 0)
+    f = fmt or fs
+    given, seen = [], {f(ans)}
+    for w in wrong:
+        if ok(w) and f(w) not in seen:
+            seen.add(f(w)); given.append(w)
+    step = min([abs(w - ans) for w in given] or [1])
+    if isinstance(ans, int) and F(step).denominator != 1:
+        step = 1
+    fill = []
+    for k in range(1, 9):
+        for c in (ans - step * k, ans + step * k):
+            if isinstance(ans, int) and F(c).denominator == 1:
+                c = int(c)
+            if ok(c) and f(c) not in seen:
+                seen.add(f(c)); fill.append(c)
+    pool = given + fill
+    below = [c for c in pool if c < ans]; above = [c for c in pool if c > ans]
+    ts = [t for t in range(5) if len(below) >= t and len(above) >= 4 - t]
+    assert ts, ("보기를 만들 수 없음", ans, wrong)
+    t = r.choices(ts, weights=[POS_W[x] for x in ts])[0]
+    return _mc_common(r, ans, below[:t] + above[:4 - t], fmt=fmt, lo=lo, hi=hi)
+
 META = dict(unit="m1-basic", tag="중1-09", title="기본도형", grade="중1")
 D = lambda v: "%d°" % v
 
@@ -20,6 +65,26 @@ def ex(k, c, v="x"):
     return "(%s %s %d)°" % (t, "+" if c > 0 else "−", abs(c))
 
 
+def wedge_label(O, a1, a2, text, size=10, rmin=18):
+    """두 반직선(수학 각 a1 < a2, 도) 사이에 글자가 선에 닿지 않는 가장 가까운 자리를 찾아 적는다 → (svg, 글자 상자 꼭짓점들)"""
+    m = (a1 + a2) / 2
+    w = len(text) * size * 0.5 + 3; h = size * 0.95
+    def clear(q):
+        d = math.hypot(q[0] - O[0], q[1] - O[1])
+        ang = math.degrees(math.atan2(-(q[1] - O[1]), q[0] - O[0]))
+        da = (ang - m + 180) % 360 - 180
+        half = (a2 - a1) / 2
+        if abs(da) >= half:
+            return False
+        return d * math.sin(math.radians(half - abs(da))) >= 2.5          # 가까운 쪽 선까지의 거리
+    for rho in range(rmin, 140, 2):
+        c = pol(O, rho, m)
+        cs = [(c[0] - w / 2, c[1] - h / 2), (c[0] + w / 2, c[1] - h / 2), (c[0] - w / 2, c[1] + h / 2), (c[0] + w / 2, c[1] + h / 2)]
+        if all(clear(q) for q in cs):
+            return tx(c, text, size), cs, rho
+    raise AssertionError("각 라벨 자리를 못 찾음")
+
+
 # ------------------------------------------------------------------ 입체 (위치 관계)
 def proj(p):
     x, y, z = p
@@ -28,9 +93,9 @@ def proj(p):
 
 CUBOID = dict(V={"A": (0, 0, 1), "B": (1.6, 0, 1), "C": (1.6, 1, 1), "D": (0, 1, 1), "E": (0, 0, 0), "F": (1.6, 0, 0), "G": (1.6, 1, 0), "H": (0, 1, 0)},
               E=["AB", "BC", "CD", "DA", "EF", "FG", "GH", "HE", "AE", "BF", "CG", "DH"], hidden="H",
-              faces=["ABCD", "EFGH", "ABFE", "BCGF", "CDHG", "DAEH"])
+              faces=["ABCD", "EFGH", "ABFE", "BCGF", "CDHG", "DAEH"], off={"B": (9, 8), "H": (-9, -5)})
 TRI = dict(V={"A": (0, 0, 1.3), "B": (1.5, 0, 1.3), "C": (0.5, 1.1, 1.3), "D": (0, 0, 0), "E": (1.5, 0, 0), "F": (0.5, 1.1, 0)},
-           E=["AB", "BC", "CA", "DE", "EF", "FD", "AD", "BE", "CF"], hidden="F", faces=["ABC", "DEF", "ABED", "BCFE", "CADF"])
+           E=["AB", "BC", "CA", "DE", "EF", "FD", "AD", "BE", "CF"], hidden="F", faces=["ABC", "DEF", "ABED", "BCFE", "CADF"], off={"F": (9, -6)})
 
 
 def sub(a, b): return tuple(x - y for x, y in zip(a, b))
@@ -67,7 +132,8 @@ def solid_svg(S, scale=55):
     P = {k: (proj(v)[0] * scale, proj(v)[1] * scale) for k, v in S["V"].items()}
     cx_ = sum(p[0] for p in P.values()) / len(P); cy_ = sum(p[1] for p in P.values()) / len(P)
     b = [ln(P[e[0]], P[e[1]], dash=S["hidden"] in e, w=1.0) for e in S["E"]]
-    b += [lab(p, (cx_, cy_), k, 9, 10) for k, p in P.items()]
+    off = S.get("off", {})
+    b += [tx((p[0] + off[k][0], p[1] + off[k][1]), k, 10) if k in off else lab(p, (cx_, cy_), k, 9, 10) for k, p in P.items()]
     return fit(list(P.values()), "".join(b), pad=14, maxw=150, maxh=105)
 
 
@@ -107,23 +173,23 @@ def q2(r):
             break
     wrong = [ans * 2, ans / 2, ans + k, F(k) * lg / lt, ans - k, ans + 2]
     ch, a = mc(r, ans, wrong, lo=0)
-    return dict(type="mc", prompt="선분 AB 위의 점 M은 선분 AB의 중점이고, 점 N은 선분 MB의 중점이다. %s = %d cm일 때, %s의 길이는? (단위: cm)" % (g, k, t),
+    return dict(type="mc", prompt="선분 AB 위의 점 M은 선분 AB의 중점이고, 점 N은 선분 MB의 중점이다. 선분 %s의 길이가 %d cm일 때, 선분 %s의 길이는? (단위: cm)" % (g, k, t),
                 choices=ch, answer=a, why="AB = 1로 보면 AM = MB = [[1/2]], MN = NB = [[1/4]], AN = [[3/4]]. %s : %s = %s : %s이므로 %s = %s." % (g, t, plain(lg), plain(lt), t, plain(ans)),
                 topic="선분의 중점", level="하")
 
 
 def cross_fig(th, l1, l2, opp=True):
     """두 직선이 O에서 만나 각 th(도)를 이루는 그림. l1: 각 th 자리 라벨, l2: 맞꼭지각(opp) 또는 이웃한 각 자리 라벨"""
-    O = (0, 0); R = 60
+    O = (0, 0)
+    t1, c1, r1 = wedge_label(O, 0, th, l1, 10)
+    t2, c2, r2 = wedge_label(O, 180, 180 + th, l2, 10) if opp else wedge_label(O, th, 180, l2, 10)
+    R = max(60, r1 + 14, r2 + 14)
     P1, P2 = pol(O, R, 0), pol(O, R, th)
     Q1, Q2 = pol(O, R, 180), pol(O, R, 180 + th)
-    b = [ln(Q1, P1), ln(Q2, P2), arc_mark(O, P1, P2, 14, l1, 30)]
+    b = [ln(Q1, P1), ln(Q2, P2), arc_mark(O, P1, P2, 12), t1, t2]
     assert near(angle_at(O, P1, P2), th)
-    if opp:
-        b.append(arc_mark(O, Q1, Q2, 14, l2, 30))
-    else:
-        b.append(arc_mark(O, P2, Q1, 14, l2, 30))
-    return fit([P1, P2, Q1, Q2], "".join(b), pad=10, maxw=190, maxh=118)
+    b.append(arc_mark(O, Q1, Q2, 12) if opp else arc_mark(O, P2, Q1, 12))
+    return fit([P1, P2, Q1, Q2] + c1 + c2, "".join(b), pad=8, maxw=200, maxh=125)
 
 
 def q3(r):
@@ -183,7 +249,7 @@ def zig1(a0, a1, ask):
 def q5(r):
     while True:
         a0, a1 = r.randint(25, 70), r.randint(110, 155)
-        if 60 <= a0 + 180 - a1 <= 150:
+        if 60 <= a0 + 180 - a1 <= 150 and a0 != 180 - a1:      # 두 각이 같으면 ∠x 가 주어진 각과 같아져 그림만 보고 맞힐 수 있음
             break
     ask = r.choice(["p", "p", "s", "t"])
     (aS, aP, aT), fig = zig1(a0, a1, ask)
@@ -237,7 +303,7 @@ def rays_fig(angs, names, labels, perp=None):
         b.append(arc_mark(O, P[i], P[j], 12 + 3 * (i % 2), s, 28 + (6 if len(s) > 4 else 0), size=9))
     if perp is not None:
         b.append(right_mark(O, P[perp[0]], P[perp[1]], 7))
-    return fit(P + [(0, 14)], "".join(b), pad=12, maxw=190, maxh=100)
+    return fit(P + [(0, 14)], "".join(b), pad=18, maxw=200, maxh=112)
 
 
 def q8(r):
@@ -310,14 +376,17 @@ def q10(r):
         if abs(c1) <= 40 and abs(c2) <= 40 and c1 != 0:
             break
     angs = [0, al, al + be, 180, 180 + al, 180 + al + be]
-    O = (0, 0); R = 62
+    O = (0, 0)
+    t1, cs1, r1 = wedge_label(O, 0, al, ex(k1, c1), 9)
+    t2, cs2, r2 = wedge_label(O, 180 + al, 180 + al + be, D(be), 9, rmin=24)
+    t3, cs3, r3 = wedge_label(O, al + be, 180, ex(k2, c2), 9)
+    R = max(62, r1 + 14, r3 + 14)
     P = [pol(O, R, a) for a in angs]
     b = [ln(P[0], P[3]), ln(P[1], P[4]), ln(P[2], P[5]),
-         arc_mark(O, P[0], P[1], 13, ex(k1, c1), 32, size=9), arc_mark(O, P[4], P[5], 13, D(be), 27, size=9),
-         arc_mark(O, P[2], P[3], 16, ex(k2, c2), 34, size=9)]
+         arc_mark(O, P[0], P[1], 12), arc_mark(O, P[4], P[5], 12), arc_mark(O, P[2], P[3], 15), t1, t2, t3]
     for i, j, v in [(0, 1, al), (4, 5, be), (2, 3, ga)]:
         assert near(angle_at(O, P[i], P[j]), v)
-    fig = fit(P, "".join(b), pad=10, maxw=200, maxh=125)
+    fig = fit(P + cs1 + cs2 + cs3, "".join(b), pad=8, maxw=210, maxh=130)
     ans = x
     wrong = [F(180 - c1 - c2, k1 + k2) if (180 - c1 - c2) % (k1 + k2) == 0 and F(180 - c1 - c2, k1 + k2) != x else x + 4,
              F(180 - be - c1 - c2 - be, k1 + k2) if (180 - 2 * be - c1 - c2) % (k1 + k2) == 0 else x + 8, x - 4, x + 6, x - 6]
@@ -404,7 +473,7 @@ def s13(r):
         ans = pos[t[1]] - pos[t[0]]
         if ans.denominator == 1 and pos["B"].denominator == 1:
             break
-    return dict(type="short", prompt="선분 AC 위에 AB : BC = %d : %d가 되도록 점 B를 잡고, 선분 AB의 중점을 M, 선분 BC의 중점을 N이라 하자. AC = %d cm일 때, %s의 길이를 구하시오." % (p, q, L, t),
+    return dict(type="short", prompt="선분 AC 위에 AB : BC = %d : %d%s 되도록 점 B를 잡고, 선분 AB의 중점을 M, 선분 BC의 중점을 N이라 하자. AC = %d cm일 때, 선분 %s의 길이를 구하시오." % (p, q, "이" if q in (1, 3) else "가", L, t),
                 answer=str(int(ans)), accept=[str(int(ans)), "%d cm" % ans], unit="cm",
                 why="AB = %s, BC = %s, AM = MB = %s, BN = NC = %s. %s = %s." % (plain(pos["B"]), plain(L - pos["B"]), plain(pos["M"]), plain(pos["N"] - pos["B"]), t, plain(ans)),
                 topic="선분의 중점", level="중")
@@ -413,7 +482,7 @@ def s13(r):
 def s14(r):
     while True:
         a, b = r.randint(30, 75), r.randint(80, 150)
-        if 25 <= b - a <= 100:
+        if 36 <= b - a <= 100:
             break
     B0, C0 = (0, 0), (90, 0)
     A0 = inter(B0, (math.cos(math.radians(a)), -math.sin(math.radians(a))), C0, (math.cos(math.radians(b)), -math.sin(math.radians(b))))
@@ -426,11 +495,11 @@ def s14(r):
     assert near(angle_at(A, Dp, B), a) and near(angle_at(C, Fp, A), b) and H > 20
     x = round(angle_at(A, B, C)); assert x == b - a
     body = [ln(Dp, Ep), ln((Dp[0], H), Fp), tx((Ep[0] + 7, 0), "l", 11, italic=True), tx((Fp[0] + 7, H), "m", 11, italic=True),
-            poly([A, B, C]), arc_mark(A, Dp, B, 12, D(a), 26, size=9), arc_mark(C, Fp, A, 11, D(b), 25, size=9), arc_mark(A, B, C, 15, "x", 24),
+            poly([A, B, C]), arc_mark(A, Dp, B, 12, D(a), 26, size=9), arc_mark(C, Fp, A, 11, D(b), 25, size=9), arc_mark(A, B, C, 15, "x", 27),
             tx((A[0], -9), "A", 10), tx((B[0] - 4, H + 10), "B", 10), tx((C[0] - 2, H + 10), "C", 10), tx((Dp[0] + 4, -9), "D", 10), tx((Fp[0] - 4, H + 10), "E", 10)]
-    fig = fit([Dp, Ep, (Dp[0], H + 8), Fp, (Ep[0] + 12, 0)], "".join(body), pad=12, maxw=210, maxh=105)
+    fig = fit([Dp, Ep, (Dp[0], H + 12), Fp, (Ep[0] + 12, 0), (Fp[0] + 12, H), (Dp[0], -12)], "".join(body), pad=10, maxw=210, maxh=115)
     pr = "오른쪽 그림에서 l // m이고 점 A는 직선 l 위에, 두 점 B, C는 직선 m 위에 있다. ∠DAB = %d°, ∠ACE = %d°일 때, ∠x = ∠BAC의 크기를 구하시오. (풀이 과정을 쓰시오.)" % (a, b)
-    return dict(type="essay", prompt=pr, figure=fig, answer="%d°" % x, h=40,
+    return dict(type="essay", prompt=pr, figure=fig, answer="%d°" % x, h=34,
                 model="l // m이므로 엇각의 크기가 같아 ∠ABC = ∠DAB = %d°. ∠ACB = 180° − %d° = %d°. 삼각형 ABC에서 ∠x = 180° − (%d° + %d°) = %d°." % (a, b, 180 - b, a, 180 - b, x),
                 keyPoints=["∠ABC = %d° (엇각)" % a, "∠ACB = %d°" % (180 - b), "∠x = %d°" % x],
                 rubric=[{"text": "엇각을 이용해 ∠ABC = %d°" % a, "points": 3}, {"text": "∠ACB = %d° (또는 삼각형의 외각 이용)" % (180 - b), "points": 3},
@@ -447,7 +516,7 @@ def s15(r):
     fig = rays_fig(angs, ["A", "C", "D", "E", "B"], [], perp=(2, 4))
     pr = ("오른쪽 그림에서 세 점 A, O, B는 한 직선 위에 있고 OD ⊥ AB이다. ∠AOC = %s∠COD, ∠DOE = %s∠EOB일 때, 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n"
           "(1) ∠COD의 크기를 구하시오.\n(2) ∠COE의 크기를 구하시오.") % ("" if p == 1 else p, "" if q == 1 else q)
-    return dict(type="essay", prompt=pr, figure=fig, answer="(1) %d° (2) %d°" % (cod, ans2), h=48,
+    return dict(type="essay", prompt=pr, figure=fig, answer="(1) %d° (2) %d°" % (cod, ans2), h=40,
                 model="(1) ∠AOD = 90°이고 ∠AOC + ∠COD = %d∠COD = 90°이므로 ∠COD = %d°. (2) ∠DOB = 90°에서 ∠DOE + ∠EOB = %d∠EOB = 90°, ∠EOB = %d°, ∠DOE = %d°. ∠COE = %d° + %d° = %d°." % (
                     p + 1, cod, q + 1, eob, doe, cod, doe, ans2),
                 keyPoints=["∠AOD = 90°", "(1) %d°" % cod, "∠DOE = %d°" % doe, "(2) %d°" % ans2],
@@ -478,13 +547,13 @@ def s16(r):
     x0 = min(A[0], Dd[0]) - 30
     body = [ln((x0, 0), (B[0] + 10, 0)), ln((x0, H), (C[0] + 10, H)), tx((B[0] + 17, 0), "l", 11, italic=True), tx((C[0] + 17, H), "m", 11, italic=True),
             poly([A, P, Dd], close=False), poly([A, Q, Dd], close=False, dash=True), dot(P, 1.8), dot(Q, 1.8),
-            arc_mark(A, B, P, 16, D(a), 30, size=9), arc_mark(Dd, C, P, 16, D(b), 30, size=9),
+            arc_mark(A, B, P, 16), arc_mark(Dd, C, P, 16),          # 각의 크기는 문장에만 적는다(이등분선과 글자가 겹치지 않게)
             tx((A[0] - 3, -9), "A", 10), tx((B[0], -9), "B", 10), tx((Dd[0] - 3, H + 10), "D", 10), tx((C[0], H + 10), "C", 10),
             tx((P[0] - 10, P[1]), "P", 10), tx((Q[0] + 9, Q[1]), "Q", 10)]
-    fig = fit([(x0, -6), (B[0] + 20, 0), (x0, H + 8), (C[0] + 20, H), P, Q], "".join(body), pad=12, maxw=210, maxh=115)
+    fig = fit([(x0, -12), (B[0] + 22, 0), (x0, H + 12), (C[0] + 22, H), P, Q], "".join(body), pad=10, maxw=210, maxh=120)
     pr = ("오른쪽 그림에서 l // m이고 ∠BAP = %d°, ∠CDP = %d°이다. 반직선 AQ는 ∠BAP의 이등분선, 반직선 DQ는 ∠CDP의 이등분선일 때, 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n"
           "(1) ∠APD의 크기를 구하시오.\n(2) ∠AQD의 크기를 구하시오.") % (a, b)
-    return dict(type="essay", prompt=pr, figure=fig, answer="(1) %d° (2) %d°" % (a + b, (a + b) // 2), h=60,
+    return dict(type="essay", prompt=pr, figure=fig, answer="(1) %d° (2) %d°" % (a + b, (a + b) // 2), h=50,
                 model="(1) 점 P를 지나고 l에 평행한 직선을 그으면 엇각의 크기가 같으므로 ∠APD = ∠BAP + ∠CDP = %d° + %d° = %d°. "
                       "(2) ∠BAQ = %d°, ∠CDQ = %d°이고, 점 Q를 지나고 l에 평행한 직선을 그으면 같은 방법으로 ∠AQD = %d° + %d° = %d°." % (a, b, a + b, a // 2, b // 2, a // 2, b // 2, (a + b) // 2),
                 keyPoints=["P를 지나는 평행선(보조선)", "(1) %d°" % (a + b), "∠BAQ = %d°, ∠CDQ = %d°" % (a // 2, b // 2), "(2) %d°" % ((a + b) // 2)],

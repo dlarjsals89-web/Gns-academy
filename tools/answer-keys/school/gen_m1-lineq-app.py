@@ -8,6 +8,15 @@ _JO = {"을(를)": ("을", "를"), "이(가)": ("이", "가"), "은(는)": ("은
 
 def _bat(s):
     """앞말의 받침: (받침 있음, ㄹ 받침)"""
+    t = s.rstrip()
+    if t.endswith(")"):                      # '조건(음수의 개수가 짝수)을'처럼 괄호 바로 앞이 한글이면 그 낱말의 받침을 따른다
+        d = 0
+        for i in range(len(t) - 1, -1, -1):
+            d += {")": 1, "(": -1}.get(t[i], 0)
+            if d == 0:
+                break
+        if d == 0 and i > 0 and "가" <= t[i - 1] <= "힣":
+            s = t[:i]
     s = s.rstrip(" )")
     if _re.search(r"[\d ](cm|km|mm)(\^[23])?$", s) or s.endswith("%"):
         return (False, False)
@@ -84,7 +93,7 @@ def J(g):
     return w
 
 
-def nmc(r, ans, wrong, fmt=None, lo=None, hi=None):
+def nmc(r, ans, wrong, fmt=None, lo=None, hi=None, step=None):
     """수 보기: 정답 위치(①~⑤)가 회차마다 고르게 바뀌도록 정답보다 작은/큰 오답 수를 정해 고른다."""
     ok = lambda v: v != ans and (lo is None or v > lo) and (hi is None or v <= hi)
     given = []
@@ -92,7 +101,8 @@ def nmc(r, ans, wrong, fmt=None, lo=None, hi=None):
         if ok(w) and w not in given:
             given.append(w)
     r.shuffle(given)
-    step = F(1, F(ans).denominator) if F(ans).denominator > 1 else 1
+    if step is None:
+        step = F(1, F(ans).denominator) if F(ans).denominator > 1 else 1
     near = []
     for k in range(1, 12):
         for c in (ans + k * step, ans - k * step):
@@ -112,6 +122,11 @@ def nmc(r, ans, wrong, fmt=None, lo=None, hi=None):
 META = dict(unit="m1-lineq-app", tag="중1-05", title="일차방정식의 활용", grade="중1")
 
 
+def kx(k, v="x"):
+    """계수 붙인 항: 1 → x, -1 → -x"""
+    return v if k == 1 else "-" + v if k == -1 else "%d%s" % (k, v)
+
+
 def only(cands, cond):
     """조건을 만족하는 후보가 정확히 하나인지 전수 조사"""
     s = [c for c in cands if cond(c)]
@@ -125,7 +140,7 @@ def unit_mc(r, ans, wrong, u, lo=0):
         st = 100 if ans >= 500 else 10 if ans >= 40 else 0
         if st:
             wrong = wrong + [ans + st, ans - st, ans + 2 * st, ans - 2 * st]
-    ch, a = nmc(r, ans, wrong, lo=lo)
+    ch, a = nmc(r, ans, wrong, lo=lo, step=st if F(ans).denominator == 1 and st else None)   # 보탤 오답도 같은 간격(7500원 → 7501원 같은 보기 방지)
     return [c + u for c in ch], a
 
 
@@ -142,7 +157,7 @@ def q1(r):
     w = [F(b + d * c, a + d), F(b - c, a - d), x + 1, x - 1, F(b + c, a - d)]
     ch, an = unit_mc(r, x, w, "")
     return dict(type="mc", prompt="어떤 수의 %d배에서 %d을(를) 뺀 수는 어떤 수에 %d을(를) 더한 수의 %d배와 같다. 어떤 수는?" % (a, b, c, d), choices=ch, answer=an,
-                why="어떤 수를 x라 하면 %dx - %d = %d(x + %d), %dx = %d, x = %d." % (a, b, d, c, a - d, b + d * c, x), topic="어떤 수 구하기", level="하")
+                why="어떤 수를 x라 하면 %dx - %d = %d(x + %d), %s = %d%s." % (a, b, d, c, kx(a - d), b + d * c, "" if a - d == 1 else ", x = %d" % x), topic="어떤 수 구하기", level="하")
 
 
 def q2(r):
@@ -181,7 +196,7 @@ def q3(r):
     w = [F(A - k * B, k + 1), x + 1, x - 1, F(A, k) - B, x + 2]
     ch, an = unit_mc(r, x, w, "년 후")
     return dict(type="mc", prompt="현재 아버지의 나이는 %d세이고 아들의 나이는 %d세이다. 아버지의 나이가 아들의 나이의 %d배가 되는 것은 몇 년 후인가?" % (A, B, k),
-                choices=ch, answer=an, why="x년 후라 하면 %d + x = %d(%d + x), %dx = %d, x = %d." % (A, k, B, k - 1, A - k * B, x), topic="나이에 대한 문제", level="하")
+                choices=ch, answer=an, why="x년 후라 하면 %d + x = %d(%d + x), %s = %d%s." % (A, k, B, kx(k - 1), A - k * B, "" if k == 2 else ", x = %d" % x), topic="나이에 대한 문제", level="하")
 
 
 def q4(r):
@@ -450,21 +465,23 @@ def s16(r):
         if a < b:
             a, b = b, a
         L = r.choice([600, 720, 800, 900, 1000, 1200, 1500, 1800, 2000])
-        t1 = F(L, a + b); t2 = F(2 * L, a - b)
+        k2 = r.choice([1, 2])                      # 같은 방향: 처음 / 두 번째 만남
+        t1 = F(L, a + b); t2 = F(k2 * L, a - b)
         if t1.denominator == 1 and t2.denominator == 1 and t2 <= 200:
             break
     t1, t2 = int(t1), int(t2)
     assert only(range(1, 500), lambda t: a * t + b * t == L) == t1
     meets = [t for t in range(1, 500) if (a * t - b * t) % L == 0]
-    assert meets[1] == t2
+    assert meets[k2 - 1] == t2
+    nth = "처음으로" if k2 == 1 else "두 번째로"
     prompt = ("둘레의 길이가 %d m인 호수의 둘레를 A는 분속 %d m로, B는 분속 %d m로 걷는다. 두 사람이 같은 지점에서 동시에 출발할 때, 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n"
-              "(1) 서로 반대 방향으로 걸을 때, 두 사람이 처음으로 만나는 것은 출발한 지 몇 분 후인지 구하시오.\n(2) 같은 방향으로 걸을 때, 두 사람이 두 번째로 만나는 것은 출발한 지 몇 분 후인지 구하시오.") % (L, a, b)
+              "(1) 서로 반대 방향으로 걸을 때, 두 사람이 처음으로 만나는 것은 출발한 지 몇 분 후인지 구하시오.\n(2) 같은 방향으로 걸을 때, 두 사람이 %s 만나는 것은 출발한 지 몇 분 후인지 구하시오.") % (L, a, b, nth)
     return dict(type="essay", prompt=prompt, answer="(1) %d분 후 (2) %d분 후" % (t1, t2), h=72,
-                model="(1) x분 후에 처음 만난다고 하면 두 사람이 걸은 거리의 합이 둘레와 같으므로 %dx + %dx = %d, x = %d. (2) 같은 방향이면 A가 B보다 한 바퀴 더 걸을 때마다 만나므로, 두 번째로 만날 때는 두 바퀴(%d m) 더 걷는다. %dx - %dx = %d, x = %d."
-                      % (a, b, L, t1, 2 * L, a, b, 2 * L, t2),
-                keyPoints=["(걸은 거리의 합) = 둘레", "%d분 후" % t1, "(걸은 거리의 차) = 둘레의 2배", "%d분 후" % t2],
+                model="(1) x분 후에 처음 만난다고 하면 두 사람이 걸은 거리의 합이 둘레와 같으므로 %dx + %dx = %d, x = %d. (2) 같은 방향이면 A가 B보다 한 바퀴 더 걸을 때마다 만나므로, %s 만날 때는 A가 %s(%d m) 더 걷는다. %dx - %dx = %d, x = %d."
+                      % (a, b, L, t1, nth, "한 바퀴" if k2 == 1 else "두 바퀴", k2 * L, a, b, k2 * L, t2),
+                keyPoints=["(걸은 거리의 합) = 둘레", "%d분 후" % t1, "(걸은 거리의 차) = 둘레%s" % ("" if k2 == 1 else "의 2배"), "%d분 후" % t2],
                 rubric=[{"text": "반대 방향: 걸은 거리의 합 = %d m로 방정식을 세움" % L, "points": 4}, {"text": "(1) %d분 후" % t1, "points": 3},
-                        {"text": "같은 방향 두 번째 만남: 거리의 차 = %d m로 방정식을 세움" % (2 * L), "points": 4}, {"text": "(2) %d분 후" % t2, "points": 3}],
+                        {"text": "같은 방향 %s 만남: 거리의 차 = %d m로 방정식을 세움" % (nth.rstrip("로").rstrip("으"), k2 * L), "points": 4}, {"text": "(2) %d분 후" % t2, "points": 3}],
                 topic="거리·속력·시간(호수 둘레)", level="최상")
 
 

@@ -4,6 +4,51 @@
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 from t7lib import *
 
+
+# ---- 정답 번호가 ②·③에 몰리지 않게: 정답 자리(①~⑤)를 먼저 고르고, 정답보다 작은/큰 오답을 그 수만큼 고른다 ----
+# (common.mc 는 작은/큰 오답 후보가 모자라면 정답을 가운데로 당긴다. 여기서는 실수 유형 오답을 먼저 쓰고, 모자랄 때만 '정답 ± 같은 간격' 값을 보탠다.)
+_mc_common = mc
+POS_W = (1.00, 1.00, 1.00, 1.00, 1.00)          # 자리별 가중치(단원 전체가 15~25%에 들도록 조정)
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None):
+    num = lambda v: isinstance(v, (int, F)) and not isinstance(v, bool)
+    if not num(ans) or keep_order:
+        if keep_order:
+            return _mc_common(r, ans, wrong, fmt=fmt, keep_order=True, lo=lo, hi=hi)
+        opts = [ans]
+        for w in wrong:
+            if w not in opts and len(opts) < 5:
+                opts.append(w)
+        assert len(opts) == 5, ("보기가 5개가 안 됨", ans, wrong)
+        r.shuffle(opts)
+        f = fmt or str
+        shown = [f(o) for o in opts]
+        assert len(set(shown)) == 5
+        return shown, str(opts.index(ans) + 1)
+    ok = lambda v: num(v) and v != ans and (lo is None or v > lo) and (hi is None or v <= hi) and (v > 0 or ans <= 0)
+    f = fmt or fs
+    given, seen = [], {f(ans)}
+    for w in wrong:
+        if ok(w) and f(w) not in seen:
+            seen.add(f(w)); given.append(w)
+    step = min([abs(w - ans) for w in given] or [1])
+    if isinstance(ans, int) and F(step).denominator != 1:
+        step = 1
+    fill = []
+    for k in range(1, 9):
+        for c in (ans - step * k, ans + step * k):
+            if isinstance(ans, int) and F(c).denominator == 1:
+                c = int(c)
+            if ok(c) and f(c) not in seen:
+                seen.add(f(c)); fill.append(c)
+    pool = given + fill
+    below = [c for c in pool if c < ans]; above = [c for c in pool if c > ans]
+    ts = [t for t in range(5) if len(below) >= t and len(above) >= 4 - t]
+    assert ts, ("보기를 만들 수 없음", ans, wrong)
+    t = r.choices(ts, weights=[POS_W[x] for x in ts])[0]
+    return _mc_common(r, ans, below[:t] + above[:4 - t], fmt=fmt, lo=lo, hi=hi)
+
 META = dict(unit="m1-construct", tag="중1-10", title="작도와 합동", grade="중1")
 D = lambda v: "%d°" % v
 
@@ -28,12 +73,40 @@ def labels(pts, names, size=10):
     return "".join(lab(p, (cx_, cy_), n, 9, size) for p, n in zip(pts, names))
 
 
+def wedge_label(O, a1, a2, text, size=10, rmin=18):
+    """두 반직선(수학 각 a1 < a2, 도) 사이에 글자가 선에 닿지 않는 가장 가까운 자리를 찾아 적는다 → (svg, 글자 상자 꼭짓점들)"""
+    m = (a1 + a2) / 2
+    w = len(text) * size * 0.5 + 3; h = size * 0.95
+    def clear(q):
+        d = math.hypot(q[0] - O[0], q[1] - O[1])
+        ang = math.degrees(math.atan2(-(q[1] - O[1]), q[0] - O[0]))
+        da = (ang - m + 180) % 360 - 180
+        half = (a2 - a1) / 2
+        return abs(da) < half and d * math.sin(math.radians(half - abs(da))) >= 2.5
+    for rho in range(rmin, 140, 2):
+        c = pol(O, rho, m)
+        cs = [(c[0] - w / 2, c[1] - h / 2), (c[0] + w / 2, c[1] - h / 2), (c[0] - w / 2, c[1] + h / 2), (c[0] + w / 2, c[1] + h / 2)]
+        if all(clear(q) for q in cs):
+            return tx(c, text, size), cs
+    raise AssertionError("각 라벨 자리를 못 찾음")
+
+
+def ang_label(V, P1, P2, text, size=9, rad=14):
+    """∠P1 V P2 에 호와 크기(선에 닿지 않는 자리)를 표시"""
+    d1, d2 = deg((P1[0] - V[0], P1[1] - V[1])), deg((P2[0] - V[0], P2[1] - V[1]))
+    lo, hi = min(d1, d2), max(d1, d2)
+    if hi - lo > 180:
+        lo, hi = hi, lo + 360
+    t, cs = wedge_label(V, lo, hi, text, size, rmin=rad + 6)
+    return arc_mark(V, P1, P2, rad) + t
+
+
 # ------------------------------------------------------------------ 선택형
 TOOL_T = ["작도할 때에는 눈금 없는 자와 컴퍼스만을 사용한다.", "두 점을 잇는 선분은 눈금 없는 자로 긋는다.",
           "원을 그릴 때에는 컴퍼스를 사용한다.", "선분의 길이를 옮길 때에는 컴퍼스를 사용한다.",
           "선분을 연장할 때에는 눈금 없는 자를 사용한다."]
-TOOL_F = ["선분의 길이를 잴 때에는 자의 눈금을 사용한다.", "각의 크기를 옮길 때에는 각도기를 사용한다.",
-          "선분을 연장할 때에는 컴퍼스를 사용한다.", "두 선분의 길이는 자의 눈금으로 비교한다.",
+TOOL_F = ["작도에서 선분의 길이를 옮길 때에는 자의 눈금을 사용한다.", "작도에서 크기가 같은 각을 그릴 때에는 각도기를 사용한다.",
+          "선분을 연장할 때에는 컴퍼스를 사용한다.", "작도에서 두 선분의 길이는 자의 눈금으로 비교한다.",
           "작도할 때에는 눈금 있는 자를 사용해도 된다."]
 
 
@@ -220,8 +293,8 @@ def q8(r):
     val = {"DFB": angle_at(Fp, Dd, B), "BFC": angle_at(Fp, B, C), "AEC": angle_at(E, A, C), "APB": angle_at(P, A, B)}[tgt]
     ans = round(val)
     assert ans == {"DFB": 90 + a, "BFC": 90 - a, "AEC": 90 + a, "APB": 90}[tgt]
-    body = poly([A, B, C, Dd]) + ln(A, E) + ln(B, Fp) + arc_mark(A, B, E, 16, D(a), 28, size=9) + labels([A, B, C, Dd], "ABCD") \
-        + tx((E[0], E[1] + 10), "E", 10) + tx((Fp[0] + 9, Fp[1]), "F", 10) + tx((P[0] - 2, P[1] - 9), "P", 10)
+    body = poly([A, B, C, Dd]) + ln(A, E) + ln(B, Fp) + ang_label(A, B, E, D(a), 9, 16) + labels([A, B, C, Dd], "ABCD") \
+        + tx((E[0], E[1] + 10), "E", 10) + tx((Fp[0] + 9, Fp[1]), "F", 10) + tx((P[0] - 10, P[1] + 1), "P", 10)
     fig = fit([A, B, C, Dd, (0, 112)], body, pad=12, maxw=150, maxh=110)
     wrong = [180 - ans, 90 - a if ans != 90 - a else 90 + a, a, 2 * a, ans + 10, 90]
     ch, an = mc(r, ans, wrong, fmt=D, lo=0, hi=179)
@@ -266,9 +339,9 @@ def q10(r):
     val = {"AEC": angle_at(E, A, C), "CDE": angle_at(Dd, C, E), "CED": angle_at(E, C, Dd), "ADC": angle_at(Dd, A, C)}[tgt]
     ans = round(val)
     assert near(val, ans) and ans == {"AEC": 120 - a, "CDE": a, "CED": 60 - a, "ADC": 60 + a}[tgt]
-    body = poly([A, B, C]) + poly([A, Dd, E]) + ln(C, E) + arc_mark(A, B, Dd, 16, D(a), 30, size=9) \
+    body = poly([A, B, C]) + poly([A, Dd, E]) + ln(C, E) + ang_label(A, B, Dd, D(a), 9, 16) \
         + labels([A, B, C], "ABC") + tx((Dd[0], Dd[1] + 10), "D", 10) + tx((E[0] + 9, E[1]), "E", 10)
-    fig = fit([A, B, C, Dd, E], body, pad=12, maxw=170, maxh=110)
+    fig = fit([A, B, C, Dd, E, (Dd[0], Dd[1] + 8), (E[0] + 8, E[1])], body, pad=12, maxw=175, maxh=118)
     wrong = [a, 60 - a, 120 - a, 60 + a, 180 - ans, ans + 10]
     ch, an = mc(r, ans, wrong, fmt=D, lo=0, hi=179)
     return dict(type="mc", prompt="오른쪽 그림과 같이 정삼각형 ABC의 변 BC 위에 점 D를 잡고, 선분 AD를 한 변으로 하는 정삼각형 ADE를 그렸다. ∠BAD = %d°일 때, ∠%s의 크기는?" % (a, tgt),
@@ -348,7 +421,7 @@ def s14(r):
 
 
 def s15(r):
-    s = r.choice([6, 8, 10, 12])
+    s = r.choice([6, 8, 10, 12, 14, 16])
     k = r.randint(1, s // 2 - 1) if r.random() < 0.5 else r.randint(s // 2 + 1, s - 1)
     S = 100.0 / s
     A, B, C, Dd = (0, 0), (0, s * S), (s * S, s * S), (s * S, 0)
@@ -378,7 +451,8 @@ def s15(r):
 
 
 def s16(r):
-    a = r.randint(12, 45)
+    a = r.randint(20, 38)
+    given_e = r.random() < 0.5            # 주어지는 각: ∠CAD 또는 ∠CEB
     s1 = 70.0
     s2 = s1 * math.sin(math.radians(a)) / math.sin(math.radians(60 - a))
     if s2 > 160 or s2 < 25:
@@ -390,7 +464,18 @@ def s16(r):
     bpd = round(angle_at(P, B, Dd)); assert bpd == 120 and near(angle_at(P, B, Dd), 120)
     body = poly([A, B, C]) + poly([E, C, Dd]) + ln(A, Dd) + ln(B, E) + labels([A, B, C], "ABC") + tx((Dd[0] + 6, Dd[1] + 8), "D", 10) \
         + tx((E[0] + 4, E[1] - 9), "E", 10) + tx((P[0], P[1] - 10), "P", 10) + dot(P, 1.6)
-    fig = fit([A, B, Dd, E], body, pad=12, maxw=200, maxh=105)
+    fig = fit([A, B, Dd, E, (Dd[0] + 8, Dd[1] + 8), (E[0], E[1] - 8)], body, pad=12, maxw=200, maxh=110)
+    assert near(angle_at(E, C, B), 60 - a) and near(angle_at(Dd, A, C), 60 - a)
+    if given_e:
+        pr = ("오른쪽 그림과 같이 선분 BD 위의 점 C에 대하여 선분 BC, CD를 각각 한 변으로 하는 정삼각형 ABC, ECD를 그렸다. 선분 AD와 BE의 교점을 P라 하고 ∠CEB = %d°일 때, 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n"
+              "(1) △ACD ≡ △BCE임을 합동 조건을 들어 설명하시오.\n(2) ∠ADC와 ∠BPD의 크기를 각각 구하시오.") % (60 - a)
+        return dict(type="essay", prompt=pr, figure=fig, answer="(1) SAS 합동 (2) ∠ADC = %d°, ∠BPD = 120°" % (60 - a), h=62,
+                    model="(1) AC = BC, CD = CE, ∠ACD = ∠BCE = 180° − 60° = 120°이므로 △ACD ≡ △BCE (SAS 합동). "
+                          "(2) ∠ADC = ∠BEC = %d°. ∠CBE = 180° − 120° − %d° = %d°이므로 삼각형 PBD에서 ∠BPD = 180° − (%d° + %d°) = 120°." % (60 - a, 60 - a, a, a, 60 - a),
+                    keyPoints=["AC = BC, CD = CE", "∠ACD = ∠BCE = 120°", "SAS", "∠ADC = %d°" % (60 - a), "∠BPD = 120°"],
+                    rubric=[{"text": "AC = BC, CD = CE", "points": 2}, {"text": "∠ACD = ∠BCE = 120°", "points": 3}, {"text": "(1) SAS 합동", "points": 2},
+                            {"text": "∠ADC = ∠BEC = %d°" % (60 - a), "points": 3}, {"text": "(2) ∠BPD = 120° (삼각형 PBD의 내각 이용)", "points": 4}],
+                    topic="정삼각형과 합동", level="최상")
     pr = ("오른쪽 그림과 같이 선분 BD 위의 점 C에 대하여 선분 BC, CD를 각각 한 변으로 하는 정삼각형 ABC, ECD를 그렸다. 선분 AD와 BE의 교점을 P라 하고 ∠CAD = %d°일 때, 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n"
           "(1) △ACD ≡ △BCE임을 합동 조건을 들어 설명하시오.\n(2) ∠CBE와 ∠BPD의 크기를 각각 구하시오.") % a
     return dict(type="essay", prompt=pr, figure=fig, answer="(1) SAS 합동 (2) ∠CBE = %d°, ∠BPD = 120°" % a, h=62,

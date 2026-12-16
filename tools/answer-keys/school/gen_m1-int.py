@@ -7,6 +7,15 @@ _JO = {"을(를)": ("을", "를"), "이(가)": ("이", "가"), "은(는)": ("은
 
 def _bat(s):
     """앞말의 받침: (받침 있음, ㄹ 받침)"""
+    t = s.rstrip()
+    if t.endswith(")"):                      # '조건(음수의 개수가 짝수)을'처럼 괄호 바로 앞이 한글이면 그 낱말의 받침을 따른다
+        d = 0
+        for i in range(len(t) - 1, -1, -1):
+            d += {")": 1, "(": -1}.get(t[i], 0)
+            if d == 0:
+                break
+        if d == 0 and i > 0 and "가" <= t[i - 1] <= "힣":
+            s = t[:i]
     s = s.rstrip(" )")
     if _re.search(r"[\d ](cm|km|mm)(\^[23])?$", s) or s.endswith("%"):
         return (False, False)
@@ -59,8 +68,8 @@ def _flat(s):
     """교사용 풀이·채점기준에는 [[a/b]] 대신 a/b"""
     def f(m):
         a, b = m.group(1), m.group(2)
-        a = "(%s)" % a if _re.search(r"[ +−-]", a.lstrip("-")) else a
-        b = "(%s)" % b if _re.search(r"[ +−-]", b) else b
+        a = "(%s)" % a if _re.search(r"[ +-]", a.lstrip("-")) else a
+        b = "(%s)" % b if _re.search(r"[ +-]", b) else b
         return a + "/" + b
     return _re.sub(r"\[\[([^/\]]+)/([^\]]+)\]\]", f, s)
 
@@ -295,7 +304,7 @@ def q6(r):
     expr = "%s - {%s + (%s - %s) × %s} ÷ %s" % (N(A), "(-%d)^%d" % (p, n), N(C), N(D), N(E), N(G))
     ch, an = nmc(r, val, [lr, -val, F(A) + F(inner, G), val + 2, val - 2])
     return dict(type="mc", prompt="다음을 계산하면?\n%s" % expr, choices=ch, answer=an,
-                why="(-%d)^%d = %d, 소괄호 → 중괄호 순으로 계산: { } = %d, %d ÷ %s = %s, %s − (%s) = %s." % (p, n, B, inner, inner, N(G), plain(F(inner, G)), N(A), plain(F(inner, G)), plain(val)),
+                why="(-%d)^%d = %d, 소괄호 → 중괄호 순으로 계산: { } = %d, %d ÷ %s = %s, %s - (%s) = %s." % (p, n, B, inner, inner, N(G), plain(F(inner, G)), N(A), plain(F(inner, G)), plain(val)),
                 topic="혼합 계산", level="중")
 
 
@@ -347,8 +356,8 @@ def q9(r):
     while True:
         m, n = r.sample(range(2, 10), 2)
         cn = r.choice(list(conds))
-        ask = r.choice(["a − b", "a + b", "b − a"])
-        f = {"a − b": lambda a, b: a - b, "a + b": lambda a, b: a + b, "b − a": lambda a, b: b - a}[ask]
+        ask = r.choice(["a - b", "a + b", "b - a"])
+        f = {"a - b": lambda a, b: a - b, "a + b": lambda a, b: a + b, "b - a": lambda a, b: b - a}[ask]
         pairs = [(a, b) for a in (m, -m) for b in (n, -n) if conds[cn](a, b)]
         vals = sorted(set(f(a, b) for a, b in pairs))
         if len(vals) >= 2:
@@ -366,10 +375,10 @@ def q10(r):
     samp = [F(x, 2) for x in range(-10, 11) if x]
     conds = [("a > 0, b < 0, |a| > |b|", lambda a, b: a > 0 > b and abs(a) > abs(b)), ("a > 0, b < 0, |a| < |b|", lambda a, b: a > 0 > b and abs(a) < abs(b)),
              ("a < 0, b > 0, |a| > |b|", lambda a, b: a < 0 < b and abs(a) > abs(b)), ("a < 0, b < 0, a < b", lambda a, b: a < b < 0)]
-    stm = [("a + b > 0", lambda a, b: a + b > 0), ("a + b < 0", lambda a, b: a + b < 0), ("a − b > 0", lambda a, b: a - b > 0),
+    stm = [("a + b > 0", lambda a, b: a + b > 0), ("a + b < 0", lambda a, b: a + b < 0), ("a - b > 0", lambda a, b: a - b > 0),
            ("a × b < 0", lambda a, b: a * b < 0), ("a × b > 0", lambda a, b: a * b > 0), ("a ÷ b < -1", lambda a, b: a / b < -1),
-           ("a^2 > b^2", lambda a, b: a * a > b * b), ("-a < b", lambda a, b: -a < b), ("|a| − |b| < 0", lambda a, b: abs(a) - abs(b) < 0),
-           ("b − a < 0", lambda a, b: b - a < 0), ("a ÷ b > 0", lambda a, b: a / b > 0)]
+           ("a^2 > b^2", lambda a, b: a * a > b * b), ("-a < b", lambda a, b: -a < b), ("|a| - |b| < 0", lambda a, b: abs(a) - abs(b) < 0),
+           ("b - a < 0", lambda a, b: b - a < 0), ("a ÷ b > 0", lambda a, b: a / b > 0)]
     while True:
         cs, cf = r.choice(conds)
         prs = [(a, b) for a in samp for b in samp if cf(a, b)]
@@ -387,8 +396,8 @@ def q10(r):
                 topic="부호와 절댓값의 판단", level="상")
 
 
-OPS = [("a × b − (a − b)", lambda a, b: a * b - (a - b)), ("(a − b) × b", lambda a, b: (a - b) * b), ("a × b + a + b", lambda a, b: a * b + a + b),
-       ("a^2 − a × b", lambda a, b: a * a - a * b), ("(a + b) × a − b", lambda a, b: (a + b) * a - b)]
+OPS = [("a × b - (a - b)", lambda a, b: a * b - (a - b)), ("(a - b) × b", lambda a, b: (a - b) * b), ("a × b + a + b", lambda a, b: a * b + a + b),
+       ("a^2 - a × b", lambda a, b: a * a - a * b), ("(a + b) × a - b", lambda a, b: (a + b) * a - b)]
 
 
 def q11(r):
@@ -407,10 +416,10 @@ def q11(r):
 
 
 def q12(r):
-    pool = [("a × b < 0", lambda a, b, c: a * b < 0), ("a × b > 0", lambda a, b, c: a * b > 0), ("a − b > 0", lambda a, b, c: a - b > 0),
-            ("a − b < 0", lambda a, b, c: a - b < 0), ("b ÷ c < 0", lambda a, b, c: F(b, c) < 0), ("b ÷ c > 0", lambda a, b, c: F(b, c) > 0),
+    pool = [("a × b < 0", lambda a, b, c: a * b < 0), ("a × b > 0", lambda a, b, c: a * b > 0), ("a - b > 0", lambda a, b, c: a - b > 0),
+            ("a - b < 0", lambda a, b, c: a - b < 0), ("b ÷ c < 0", lambda a, b, c: F(b, c) < 0), ("b ÷ c > 0", lambda a, b, c: F(b, c) > 0),
             ("a + c < 0", lambda a, b, c: a + c < 0), ("a + c > 0", lambda a, b, c: a + c > 0), ("a × c > 0", lambda a, b, c: a * c > 0),
-            ("b − c < 0", lambda a, b, c: b - c < 0)]
+            ("b - c < 0", lambda a, b, c: b - c < 0)]
     mags = [1, 2, 3]
     signs = list(itertools.product([1, -1], repeat=3))
     while True:
@@ -448,17 +457,17 @@ def s14(r):
         if x.denominator > 1 and y.denominator > 1 and x != y:
             break
     kind = r.choice(["빼야", "더해야"])
-    if kind == "빼야":                               # 어떤 수 − x 를 □ + x 로 잘못 → y
+    if kind == "빼야":                               # 어떤 수 - x 를 □ + x 로 잘못 → y
         orig = y - x; right = orig - x; wrong_op = "더했더니"
     else:
         orig = y + x; right = orig + x; wrong_op = "뺐더니"
     prompt = "어떤 수에 %s을(를) %s 할 것을 잘못하여 %s %s이(가) 되었다. 바르게 계산한 답을 구하시오. (풀이 과정을 쓰시오.)" % (P(x), "빼야" if kind == "빼야" else "더해야", wrong_op, fs(y))
     prompt = prompt.replace("어떤 수에 %s을(를) 빼야" % P(x), "어떤 수에서 %s을(를) 빼야" % P(x))
     if kind == "빼야":
-        m1 = "어떤 수를 □라 하면 □ + %s = %s, □ = %s − %s = %s." % (P(x), fs(y), fs(y), P(x), plain(orig))
-        m2 = "바르게 계산하면 %s − %s = %s." % (N(orig), P(x), plain(right))
+        m1 = "어떤 수를 □라 하면 □ + %s = %s, □ = %s - %s = %s." % (P(x), fs(y), fs(y), P(x), plain(orig))
+        m2 = "바르게 계산하면 %s - %s = %s." % (N(orig), P(x), plain(right))
     else:
-        m1 = "어떤 수를 □라 하면 □ − %s = %s, □ = %s + %s = %s." % (P(x), fs(y), fs(y), P(x), plain(orig))
+        m1 = "어떤 수를 □라 하면 □ - %s = %s, □ = %s + %s = %s." % (P(x), fs(y), fs(y), P(x), plain(orig))
         m2 = "바르게 계산하면 %s + %s = %s." % (N(orig), P(x), plain(right))
     return dict(type="essay", prompt=prompt, answer=plain(right), h=48, model=m1 + " " + m2,
                 keyPoints=["어떤 수 %s" % plain(orig), "바른 계산 %s" % plain(right)],
@@ -481,7 +490,7 @@ def s15(r):
     prompt = ("A, B 두 사람이 가위바위보를 하여 이기면 %d점을 얻고, 지면 %d점을 잃는 놀이를 하였다. 두 사람 모두 %d점에서 시작하여 %d번 가위바위보를 하였고, "
               "비긴 경우는 없었으며 A가 %d번 이겼다. 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n(1) A의 점수를 구하시오.\n(2) A의 점수에서 B의 점수를 뺀 값을 구하시오.") % (a, b, base, n, w)
     return dict(type="essay", prompt=prompt, answer="(1) %d점 (2) %d" % (A, d), h=60,
-                model="(1) A는 %d번 이기고 %d번 졌으므로 %d + (+%d) × %d + (-%d) × %d = %d(점). (2) B는 %d번 이기고 %d번 졌으므로 %d + (+%d) × %d + (-%d) × %d = %d(점). %s − %s = %d."
+                model="(1) A는 %d번 이기고 %d번 졌으므로 %d + (+%d) × %d + (-%d) × %d = %d(점). (2) B는 %d번 이기고 %d번 졌으므로 %d + (+%d) × %d + (-%d) × %d = %d(점). %s - %s = %d."
                       % (w, n - w, base, a, w, b, n - w, A, n - w, w, base, a, n - w, b, w, B, N(A), N(B), d),
                 keyPoints=["A: %d승 %d패" % (w, n - w), "A의 점수 %d" % A, "B의 점수 %d" % B, "차 %d" % d],
                 rubric=[{"text": "A의 점수를 구하는 식 (+%d) × %d + (-%d) × %d" % (a, w, b, n - w), "points": 3}, {"text": "(1) A의 점수 %d점" % A, "points": 2},

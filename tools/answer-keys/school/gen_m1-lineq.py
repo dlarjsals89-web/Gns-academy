@@ -7,6 +7,15 @@ _JO = {"을(를)": ("을", "를"), "이(가)": ("이", "가"), "은(는)": ("은
 
 def _bat(s):
     """앞말의 받침: (받침 있음, ㄹ 받침)"""
+    t = s.rstrip()
+    if t.endswith(")"):                      # '조건(음수의 개수가 짝수)을'처럼 괄호 바로 앞이 한글이면 그 낱말의 받침을 따른다
+        d = 0
+        for i in range(len(t) - 1, -1, -1):
+            d += {")": 1, "(": -1}.get(t[i], 0)
+            if d == 0:
+                break
+        if d == 0 and i > 0 and "가" <= t[i - 1] <= "힣":
+            s = t[:i]
     s = s.rstrip(" )")
     if _re.search(r"[\d ](cm|km|mm)(\^[23])?$", s) or s.endswith("%"):
         return (False, False)
@@ -155,6 +164,11 @@ def dlin(a, b, v="x"):
     return s
 
 
+def km(k, inner):
+    """k(식) — k = 1이면 (식), -1이면 -(식)"""
+    return "(%s)" % inner if k == 1 else "-(%s)" % inner if k == -1 else "%d(%s)" % (k, inner)
+
+
 def sgn(n):
     return ("+ %s" % fs(n)) if n > 0 else ("- %s" % fs(-n))
 
@@ -236,7 +250,7 @@ def q3(r):
     w = [-x0, F(d + b, a - c), F(d - b, a + c) if a + c else x0 + 3, F(b - d, a - c) * -1 + 1, x0 + 1]
     ch, an = nmc(r, F(x0), w)
     return dict(type="mc", prompt="일차방정식 %s = %s의 해는?" % (lin(a, b), lin(c, d)), choices=["x = " + c_ for c_ in ch], answer=an,
-                why="x항은 좌변, 상수항은 우변으로 이항하면 %dx = %d, x = %d." % (a - c, d - b, x0), topic="일차방정식의 풀이", level="하")
+                why="x항은 좌변, 상수항은 우변으로 이항하면 %s = %d%s." % (coef(a - c), d - b, "" if a - c == 1 else ", x = %d" % x0), topic="일차방정식의 풀이", level="하")
 
 
 def q4(r):
@@ -278,7 +292,7 @@ def q5(r):
     w = [F(f - wrongL[1], wrongL[0]), -x0, F(f + L[1], L[0]), x0 + 2, x0 - 1]
     ch, an = nmc(r, F(x0), w)
     return dict(type="mc", prompt="일차방정식 %d(%s) - %d(%s) = %d의 해는?" % (a, lin(1, -b), c, lin(d, e), f), choices=["x = " + t for t in ch], answer=an,
-                why="괄호를 풀면 %s = %d, 정리하면 %dx = %d, x = %d." % (lin(*L), f, L[0], f - L[1], x0), topic="괄호가 있는 일차방정식", level="중")
+                why="괄호를 풀면 %s = %d, 정리하면 %s = %d%s." % (lin(*L), f, coef(L[0]), f - L[1], "" if L[0] == 1 else ", x = %d" % x0), topic="괄호가 있는 일차방정식", level="중")
 
 
 def q6(r):
@@ -293,7 +307,7 @@ def q6(r):
     w = [F(d * 10 - b, (a - c) * 10), -x0, x0 * 10, F(d - b, (a - c) * 10), x0 + 1]
     ch, an = nmc(r, F(x0), w)
     return dict(type="mc", prompt="일차방정식 %s = %s의 해는?" % (dlin(a, b), dlin(c, d)), choices=["x = " + t for t in ch], answer=an,
-                why="양변에 10을 곱하면 %s = %s, %dx = %d, x = %d." % (lin(a * 10, b * 10), lin(c * 10, d * 10), (a - c) * 10, (d - b) * 10, x0),
+                why="양변에 10을 곱하면 %s = %s, %s = %d%s." % (lin(a * 10, b * 10), lin(c * 10, d * 10), coef((a - c) * 10), (d - b) * 10, "" if (a - c) * 10 == 1 else ", x = %d" % x0),
                 topic="계수가 소수인 일차방정식", level="중")
 
 
@@ -319,7 +333,7 @@ def q7(r):
     w = [wx, -x0, x0 + 2, x0 - 2, F(x0, 2) if x0 % 2 else x0 * 2]
     ch, an = nmc(r, F(x0), w)
     return dict(type="mc", prompt="일차방정식 %s의 해는?" % expr, choices=["x = " + t for t in ch], answer=an,
-                why="양변에 %d을(를) 곱하면 %d(%s) %s %d(%s) = %d, 정리하면 x = %d." % (m, m // p, lin(a1, b1), sign, m // q, lin(a2, b2), m * rhs, x0),
+                why="양변에 %d을(를) 곱하면 %s %s %s = %d, 정리하면 x = %d." % (m, km(m // p, lin(a1, b1)), sign, km(m // q, lin(a2, b2)), m * rhs, x0),
                 topic="계수가 분수인 일차방정식", level="중")
 
 
@@ -339,7 +353,7 @@ def q8(r):
     ch, an = nmc(r, F(a), w)
     nd = "%d(x - a)" % n if n > 0 else "-%d(x - a)" % -n
     return dict(type="mc", prompt="x에 대한 일차방정식 ax %s = %s %s의 해가 x = %d일 때, 상수 a의 값은?" % (sgn(m), nd, sgn(p), k), choices=ch, answer=an,
-                why="x = %d을(를) 대입하면 %da %s = %s %s, 정리하면 %da = %d, a = %d." % (k, k, sgn(m), "%d(%d - a)" % (n, k), sgn(p), k + n, (k + n) * a, a),
+                why="x = %d을(를) 대입하면 %s %s = %s %s, 정리하면 %s = %d%s." % (k, coef(k, "a"), sgn(m), "%d(%d - a)" % (n, k), sgn(p), coef(k + n, "a"), (k + n) * a, "" if k + n == 1 else ", a = %d" % a),
                 topic="해가 주어진 방정식", level="중")
 
 
@@ -417,7 +431,7 @@ def q12(r):
         g = rhs - F(f1, 10) * s
         if e1 == f1 or g == 0 or (g * 10).denominator != 1 or abs(g) >= 10:
             continue
-        k = r.choice([2, 3, -1, -2])
+        k = r.choice([2, 3, 2, -2])
         X = k * s
         p, q, a = r.choice([2, 3, 4, 5]), r.choice([1, 2, 3]), r.choice([-4, -3, -2, -1, 1, 2, 3, 4])
         if p == q:
@@ -429,11 +443,11 @@ def q12(r):
     sols = [t for t in range(-80, 81) if p * X + t == q * (X - t) + rr]
     assert sols == [a]
     e1s = "0.%d(%s) = %s" % (e1, lin(1, -e2), dlin(F(f1, 10), g))
-    e2s = "%sx + a = %s(x - a) %s" % ("" if p == 1 else p, "" if q == 1 else q, sgn(rr))
+    e2s = "%sx + a = %s %s" % ("" if p == 1 else p, "x - a" if q == 1 else "%d(x - a)" % q, sgn(rr))
     w = [-a, a + 1, a - 1, F(p * s - q * s - rr, -1 - q), 2 * a]
     ch, an = nmc(r, F(a), w)
     return dict(type="mc", prompt="x에 대한 일차방정식 %s의 해가 일차방정식 %s의 해의 %d배일 때, 상수 a의 값은?" % (e2s, e1s, k), choices=ch, answer=an,
-                why="%s의 양변에 10을 곱해 풀면 x = %d. 따라서 첫 방정식의 해는 x = %d. 대입하면 %d + a = %d(%d - a) %s, a = %d." % (e1s, s, X, p * X, q, X, sgn(rr), a),
+                why="%s의 양변에 10을 곱해 풀면 x = %d. 따라서 첫 방정식의 해는 x = %d. 대입하면 %d + a = %s %s, a = %d." % (e1s, s, X, p * X, "%d - a" % X if q == 1 else "%d(%d - a)" % (q, X), sgn(rr), a),
                 topic="해의 관계를 이용한 상수 구하기", level="상")
 
 
@@ -447,7 +461,7 @@ def s13(r):
         if num % m:
             continue
         de = num // m
-        if be and de and n * al != m * ga and x0:
+        if be and de and n * al != m * ga and x0 and al * x0 + be != 0 and ga * x0 + de != 0:
             break
     assert F(m * de - n * be, n * al - m * ga) == x0
     return dict(type="short", prompt="비례식 (%s) : %d = (%s) : %d를 만족시키는 x의 값을 구하시오." % (lin(al, be), m, lin(ga, de), n),
@@ -476,8 +490,8 @@ def s14(r):
     L = p * q // gcd(p, q)
     prompt = "x에 대한 두 일차방정식\n%s,   %s\n의 해가 서로 같을 때, 상수 a의 값을 구하시오. (풀이 과정을 쓰시오.)" % (e1, e2)
     return dict(type="essay", prompt=prompt, answer="a = %d" % a, h=48,
-                model="첫 번째 방정식의 양변에 %d을(를) 곱하면 %d(%s) - %d(%s) = %d, 정리하면 x = %d. 두 번째 방정식에 x = %d을(를) 대입하면 %da %s = %d(%d - a), %da = %d, a = %d."
-                      % (L, L // p, lin(1, b1), L // q, lin(1, b2), L * rhs, s, s, s, sgn(-m), n, s, s + n, n * s + m, a),
+                model="첫 번째 방정식의 양변에 %d을(를) 곱하면 %s - %s = %d, 정리하면 x = %d. 두 번째 방정식에 x = %d을(를) 대입하면 %s %s = %s, %s = %d%s."
+                      % (L, km(L // p, lin(1, b1)), km(L // q, lin(1, b2)), L * rhs, s, s, coef(s, "a"), sgn(-m), ("%d - a" % s if n == 1 else km(n, "%d - a" % s)), coef(s + n, "a"), n * s + m, "" if s + n == 1 else ", a = %d" % a),
                 keyPoints=["분모의 최소공배수 %d을(를) 곱함" % L, "x = %d" % s, "a = %d" % a],
                 rubric=[{"text": "첫 번째 방정식의 계수를 정수로 고쳐 정리함", "points": 2}, {"text": "해 x = %d을(를) 구함" % s, "points": 3},
                         {"text": "x = %d을(를) 대입하여 a = %d을(를) 구함" % (s, a), "points": 3}],
@@ -508,8 +522,8 @@ def s15(r):
     prompt = ("다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n(1) 일차방정식 %s를 푸시오.\n(2) (1)의 해가 x에 대한 일차방정식 ax %s = %d - x의 해보다 %s. 상수 a의 값을 구하시오."
               % (e1, sgn(u), v, rel))
     return dict(type="essay", prompt=prompt, answer="(1) x = %d (2) a = %d" % (s, A), h=60,
-                model="(1) 양변에 10을 곱하면 %d(%s) = %s, %s = %d%s. (2) 두 번째 방정식의 해는 %d %s %d = %d이므로 x = %d을(를) 대입하면 %da %s = %d - (%d), %da = %d, a = %d."
-                      % (a * 10, lin(1, -e), lin(c * 10, d * 10), coef((a - c) * 10), (d - b) * 10, "" if (a - c) * 10 == 1 else ", x = %d" % s, s, "-" if dlt > 0 else "+", abs(dlt), t, t, t, sgn(u), v, t, t, v - t - u, A),
+                model="(1) 양변에 10을 곱하면 %d(%s) = %s, %s = %d%s. (2) 두 번째 방정식의 해는 %d %s %d = %d이므로 x = %d을(를) 대입하면 %s %s = %d - %s, %s = %d%s."
+                      % (a * 10, lin(1, -e), lin(c * 10, d * 10), coef((a - c) * 10), (d - b) * 10, "" if (a - c) * 10 == 1 else ", x = %d" % s, s, "-" if dlt > 0 else "+", abs(dlt), t, t, coef(t, "a"), sgn(u), v, ("(%d)" % t if t < 0 else str(t)), coef(t, "a"), v - t - u, "" if t == 1 else ", a = %d" % A),
                 keyPoints=["양변에 10을 곱함", "x = %d" % s, "두 번째 방정식의 해 x = %d" % t, "a = %d" % A],
                 rubric=[{"text": "양변에 10을 곱하여 계수를 정수로 고침", "points": 2}, {"text": "(1) x = %d" % s, "points": 3},
                         {"text": "두 번째 방정식의 해가 x = %d임을 앎" % t, "points": 2}, {"text": "(2) a = %d" % A, "points": 3}],
@@ -535,12 +549,15 @@ def s16(r):
     assert opn(k * x, m) == opn(x + u, vv)
     rule = "a ◇ b = ab %s %s" % ("- a" if p == 1 else "- %da" % p, ("+ b" if q == 1 else "- b" if q == -1 else ("+ %db" % q if q > 0 else "- %db" % -q)))
     left = "%s ◇ %d" % ("%dx" % k if k > 0 else "(%dx)" % k, m)
+    kx = "(%dx)" % k if k < 0 else "%dx" % k
+    par = lambda n_: "(%d)" % n_ if n_ < 0 else str(n_)
+    tb = lambda b_: ("+ " if q > 0 else "- ") + ("" if abs(q) == 1 else "%d × " % abs(q)) + par(b_)      # ± q × b
     right = "(%s) ◇ %s" % (lin(1, u), "(%d)" % vv if vv < 0 else str(vv))
     prompt = ("두 수 a, b에 대하여 %s라 할 때, 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n(1) %s를 x에 대한 일차식으로 간단히 나타내시오.\n(2) %s = %s를 만족시키는 x의 값을 구하시오."
               % (rule, left, left, right))
     return dict(type="essay", prompt=prompt, answer="(1) %s (2) x = %d" % (lin(*Lf), x), h=72,
-                model="(1) %s = %s × %d - %d × %s + %d × %d = %s. (2) %s = (%s) × (%d) - %d(%s) + %d × (%d) = %s. %s = %s에서 %s = %d%s."
-                      % (left, "(%dx)" % k if k < 0 else "%dx" % k, m, p, "(%dx)" % k if k < 0 else "%dx" % k, q, m, lin(*Lf), right, lin(1, u), vv, p, lin(1, u), q, vv, lin(*Rf), lin(*Lf), lin(*Rf), coef(Lf[0] - Rf[0]), Rf[1] - Lf[1], "" if Lf[0] - Rf[0] == 1 else ", x = %d" % x),
+                model="(1) %s = %s × %d - %s%s %s = %s. (2) %s = (%s) × %s - %s %s = %s. %s = %s에서 %s = %d%s."
+                      % (left, kx, m, "" if p == 1 else "%d × " % p, kx, tb(m), lin(*Lf), right, lin(1, u), par(vv), km(p, lin(1, u)), tb(vv), lin(*Rf), lin(*Lf), lin(*Rf), coef(Lf[0] - Rf[0]), Rf[1] - Lf[1], "" if Lf[0] - Rf[0] == 1 else ", x = %d" % x),
                 keyPoints=["(1) %s" % lin(*Lf), "우변 %s" % lin(*Rf), "x = %d" % x],
                 rubric=[{"text": "약속에 맞게 %s의 식을 세움" % left, "points": 3}, {"text": "(1) %s" % lin(*Lf), "points": 3},
                         {"text": "%s = %s" % (right, lin(*Rf)), "points": 3}, {"text": "일차방정식 %s = %s를 세워 풂" % (lin(*Lf), lin(*Rf)), "points": 3},

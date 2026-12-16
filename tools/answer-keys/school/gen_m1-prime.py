@@ -8,6 +8,15 @@ _JO = {"을(를)": ("을", "를"), "이(가)": ("이", "가"), "은(는)": ("은
 
 def _bat(s):
     """앞말의 받침: (받침 있음, ㄹ 받침)"""
+    t = s.rstrip()
+    if t.endswith(")"):                      # '조건(음수의 개수가 짝수)을'처럼 괄호 바로 앞이 한글이면 그 낱말의 받침을 따른다
+        d = 0
+        for i in range(len(t) - 1, -1, -1):
+            d += {")": 1, "(": -1}.get(t[i], 0)
+            if d == 0:
+                break
+        if d == 0 and i > 0 and "가" <= t[i - 1] <= "힣":
+            s = t[:i]
     s = s.rstrip(" )")
     if _re.search(r"[\d ](cm|km|mm)(\^[23])?$", s) or s.endswith("%"):
         return (False, False)
@@ -105,10 +114,11 @@ def nmc(r, ans, wrong, fmt=None, lo=None, hi=None):
     above = [c for c in pool if c > ans]
     ts = [t for t in range(5) if len(below) >= t and len(above) >= 4 - t]
     assert ts, ("보기를 만들 수 없음", ans, wrong)
-    t = r.choice(ts)
+    t = r.choices(ts, weights=[POS_W[x] for x in ts])[0]          # 자리별 가중치: 단원 전체 정답 번호가 15~25%에 들게
     pick = below[:t] + above[:4 - t]
     return mc(r, ans, pick, fmt=fmt, lo=lo, hi=hi)
 
+POS_W = (0.77, 0.92, 1.16, 1.20, 1.14)
 META = dict(unit="m1-prime", tag="중1-01", title="소인수분해", grade="중1")
 PR = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59]
 
@@ -284,7 +294,7 @@ def q6(r):
         ans, wrong = k + m, [m, k + m * 2, k * 2 + m, k + N * k, m - k]
     ch, an = nmc(r, ans, wrong, lo=0)
     return dict(type="mc", prompt=prompt, choices=ch, answer=an,
-                why="%d = %s에서 지수가 홀수인 소인수를 모으면 a = %d. %d × %d = %d = %d^2." % (N, fstr(fdict(N)), k, N, k, N * k, m),
+                why="%d = %s에서 지수가 홀수인 소인수를 모으면 a = %d. " % (N, fstr(fdict(N)), k) + ("%d ÷ %d = %d = %d^2." % (N, k, N // k, isqrt(N // k)) if mode == "나눔" else "%d × %d = %d = %d^2." % (N, k, N * k, m)),
                 topic="제곱인 수 만들기", level="중")
 
 
@@ -361,9 +371,9 @@ def q10(r):
     ans = next(x for x in range(lo_, 10000) if x % a == a - k and x % b == b - k and x % c == c - k)
     assert (ans + k) % L == 0
     ch, an = nmc(r, ans, [ans + 2 * k, ans + k, ans + L, ans - L if ans - L > 0 else ans + 2 * L, L + k], lo=0)
-    return dict(type="mc", prompt="%d, %d, %d의 어느 것으로 나누어도 나머지가 각각 %d, %d, %d인 %s는?" % (a, b, c, a - k, b - k, c - k, mode),
+    return dict(type="mc", prompt="%d, %d, %d(으)로 나누면 나머지가 각각 %d, %d, %d인 %s는?" % (a, b, c, a - k, b - k, c - k, mode),
                 choices=ch, answer=an,
-                why="구하는 수에 %d을(를) 더하면 %d, %d, %d의 공배수가 된다. 최소공배수 %d이므로 (%d의 배수) − %d 중 %s: %d." % (k, a, b, c, L, L, k, mode, ans),
+                why="구하는 수에 %d을(를) 더하면 %d, %d, %d의 공배수가 된다. 최소공배수 %d이므로 (%d의 배수) - %d 중 %s: %d." % (k, a, b, c, L, L, k, mode, ans),
                 topic="최소공배수의 활용", level="상")
 
 
