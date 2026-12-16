@@ -5787,6 +5787,59 @@ const GNS = (function () {
   var ISLAND_ORDER = ['basic', 'fire', 'water', 'tree', 'metal', 'earth', 'moon', 'sun', 'light', 'dark', 'castle', 'annex'];
 
   /* ==================================================================
+     🏷️ 단원 성격 → 마을 건물 역할
+        순번(tierRank % 6) 대신 단원의 영역과 이름을 읽어 어울리는 건물을 고른다.
+        geo(도형·기하) → 관측탑·등대·아치 / num(수·식·방정식) → 공방·대장간·제련소
+        fn(함수·변화·미적분) → 시계탑·풍차·물레방아 · stat(집합·확률·통계) → 서재·회관·천문대
+        close(종합·활용 마무리) → 성소·회관
+        값은 THEME[마을].roles 안의 인덱스이며 앞에서부터 먼저 쓰이지 않은 역할을 고른다.
+     ================================================================== */
+  var ROLE_PREF = {
+    basic: { geo: [5, 0, 3], num: [1, 2, 0], fn: [4, 5, 2], stat: [2, 3, 0], close: [2, 3] },
+    fire:  { geo: [0, 3, 5], num: [1, 4, 2], fn: [4, 3, 0], stat: [2, 5], close: [2, 5] },
+    water: { geo: [0, 4, 1], num: [3, 5, 1], fn: [4, 0, 5], stat: [5, 2], close: [5, 2] },
+    tree:  { geo: [4, 5, 1], num: [2, 3, 0], fn: [5, 0, 4], stat: [3, 1], close: [3, 1] },
+    metal: { geo: [5, 0, 1], num: [2, 4, 0], fn: [1, 0, 5], stat: [3, 1], close: [3, 1] },
+    earth: { geo: [5, 3, 2], num: [4, 0, 2], fn: [3, 5, 1], stat: [1, 2], close: [1, 3] },
+    moon:  { geo: [1, 5, 0], num: [4, 3, 1], fn: [2, 0, 1], stat: [3, 0], close: [3, 0] },
+    sun:   { geo: [1, 2, 4], num: [3, 0, 1], fn: [5, 2, 0], stat: [0, 3], close: [0, 3] },
+    light: { geo: [0, 4, 2], num: [5, 1, 4], fn: [3, 0, 2], stat: [1, 2], close: [1, 2] },
+    dark:  { geo: [2, 3, 0], num: [4, 5, 3], fn: [0, 2, 3], stat: [1, 3], close: [1, 0] },
+    castle:{ geo: [5, 2, 1], num: [0, 1, 2], fn: [3, 4, 0], stat: [4, 0], close: [0, 4] },
+    annex: { geo: [3, 4, 1], num: [2, 5, 4], fn: [0, 1, 3], stat: [2, 0], close: [2, 0] }
+  };
+  var FAM_RULES = [
+    ['stat', /집합|명제|경우의 ?수|순열|조합|확률|통계|자료|평균|가능성/],
+    ['close', /활용|문제해결|귀납법|여러 가지 방정식/],
+    ['fn', /함수|지수|로그|삼각함수|수열|극한|미분|적분|비례|규칙/],
+    ['geo', /도형|각도|각기둥|각뿔|원기둥|원뿔|다각형|삼각형|사각형|입체|합동|대칭|닮음|피타고라스|원|이차곡선|벡터|공간|작도|부피|넓이|둘레|길이/]
+  ];
+  function unitFamily(u) {
+    var nm = String(u.name || '');
+    for (var i = 0; i < FAM_RULES.length; i++) if (FAM_RULES[i][1].test(nm)) return FAM_RULES[i][0];
+    if (u.domain === 'geo') return 'geo';
+    if (u.domain === 'fn') return 'fn';
+    if (u.domain === 'stat') return 'stat';
+    return 'num';
+  }
+  function assignTierRoles(tierId) {
+    var th = THEME[tierThemeId(tierId)] || THEME.basic;
+    var pref = ROLE_PREF[th.id] || ROLE_PREF.basic;
+    var used = {}, list = byTier[tierId] || [];
+    list.forEach(function (u) {
+      if (u._roleIdx != null) return;
+      var order = pref[unitFamily(u)] || pref.num || [0];
+      var best = order[0] % th.roles.length, bestN = 1e9;
+      for (var i = 0; i < order.length; i++) {
+        var idx = order[i] % th.roles.length, cnt = used[idx] || 0;
+        if (cnt < bestN) { bestN = cnt; best = idx; if (!cnt) break; }
+      }
+      used[best] = (used[best] || 0) + 1;
+      u._roleIdx = best;
+    });
+  }
+
+  /* ==================================================================
      🏗️ 단원 건물 — 마을 속성 팔레트 + 단원 인덱스별 서로 다른 건물 역할
         (서재·공방·회관·온실·탑·첨탑·신전·피라미드·풍차·등대·시계탑·종루…)
         1층(개념) → 2층(계산력) → 3층(응용력=완성) 으로 그 건물 고유 형태대로 자란다.
@@ -6277,7 +6330,8 @@ const GNS = (function () {
   /* ---------- 단원 하나의 건물 생성 ---------- */
   function roleOfUnit(u) {
     var th = THEME[tierThemeId(u.tier)] || THEME.basic;
-    return th.roles[u.tierRank % th.roles.length];
+    assignTierRoles(u.tier);
+    return th.roles[u._roleIdx == null ? 0 : u._roleIdx] || th.roles[0];
   }
   function buildUnitBuildingObj(u, stage) {
     var themeId = tierThemeId(u.tier);
@@ -6326,6 +6380,147 @@ const GNS = (function () {
 
   var WORLD_FX = [];
 
+  /* ==================================================================
+     🏘️ 마을 배치 — 건물을 하나의 원에 줄 세우지 않고, 구역(블록)마다
+        작은 광장을 사이에 둔 비대칭 클러스터로 앉힌다.
+        · 구역 하나는 살짝 높은 능선·가장자리 전망 자리
+        · 중심 랜드마크 → 구역 광장 → 건물 문 앞으로 디딤돌 길을 낸다
+     ================================================================== */
+  var ROLE_FOOT = { hall: 6.4, dome: 5.8, pyramid: 5.6, arch: 5.4, forge: 5.4, windmill: 5.4, gears: 5.4,
+    treehouse: 5.4, house: 5.1, bell: 5.1, tower: 5.0, spire: 5.0, lighthouse: 5.0, clock: 5.0 };
+  var CLUSTER_SPOTS = {
+    1: [[0, 0]],
+    2: [[-7.6, -2.2], [7.4, 2.6]],
+    3: [[-8.4, -3.6], [4.6, -5.4], [1.2, 8.2]],
+    4: [[-9.2, -4.0], [3.4, -6.8], [9.6, 4.8], [-3.0, 8.6]]
+  };
+  function villageRng(seed) {
+    var s = Math.floor(Math.abs(seed) * 7919) % 2147483647;
+    if (s <= 0) s += 2147483646;
+    return function () { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+  }
+
+  function planVillage(T, th, list, R, seedBase) {
+    var n = list.length, rnd = villageRng(seedBase + 3.7);
+    var dn = n <= 4 ? 2 : (n <= 7 ? 3 : (n <= 10 ? 4 : 5));
+    var sizes = [], base = Math.floor(n / dn), rem = n - base * dn;
+    for (var d = 0; d < dn; d++) sizes.push(base + (d < rem ? 1 : 0));
+    var a0 = rnd() * TAU + 0.4, step = TAU / dn;
+    var groups = [];
+    for (d = 0; d < dn; d++) {
+      var isView = (dn >= 3 && d === dn - 1);   // 마지막 구역 = 능선·전망 자리
+      var baseAng = a0 + d * step + (rnd() - 0.5) * step * 0.30;
+      var best = null;
+      var tries = isView ? 7 : 1;
+      for (var k = 0; k < tries; k++) {
+        var ang = baseAng + (k - 3) * 0.15;
+        var rad = R * (isView ? (0.66 + (k % 3) * 0.025) : (0.53 + (d % 2) * 0.06 + (d >= 3 ? 0.035 : 0)));
+        var px = Math.cos(ang) * rad, pz = Math.sin(ang) * rad;
+        var hs = T.heightAt(px, pz);
+        if (!best || hs > best.h) best = { ang: ang, rad: rad, x: px, z: pz, h: hs };
+      }
+      groups.push({ ang: best.ang, x: best.x, z: best.z, view: isView, items: [] });
+    }
+
+    var lots = [], idx = 0;
+    for (d = 0; d < dn; d++) {
+      var G = groups[d], cnt = sizes[d];
+      var spots = CLUSTER_SPOTS[Math.min(cnt, 4)] || CLUSTER_SPOTS[4];
+      var rot = G.ang + (rnd() - 0.5) * 0.8 + Math.PI / 2;
+      var cs = Math.cos(rot), sn = Math.sin(rot);
+      for (var j = 0; j < cnt && idx < n; j++) {
+        var u = list[idx++];
+        var sp = spots[j % spots.length];
+        var ox = sp[0] + (rnd() - 0.5) * 1.8, oz = sp[1] + (rnd() - 0.5) * 1.8;
+        var role = roleOfUnit(u);
+        var foot = ROLE_FOOT[role.kind] || 5.2;
+        var lot = {
+          u: u, x: G.x + ox * cs - oz * sn, z: G.z + ox * sn + oz * cs,
+          r: foot + 2.0, foot: foot, gx: G.x, gz: G.z, a: 0, ry: 0, gi: d
+        };
+        G.items.push(lot);
+        lots.push(lot);
+      }
+    }
+
+    // 서로 겹치지 않게 밀어내고, 섬 안쪽·랜드마크 바깥으로 붙잡는다
+    var minR = Math.max(19.5, R * 0.40), maxR = R * 0.80;
+    for (var it = 0; it < 12; it++) {
+      for (var i = 0; i < lots.length; i++) {
+        for (var m = i + 1; m < lots.length; m++) {
+          var A = lots[i], B = lots[m];
+          var ddx = B.x - A.x, ddz = B.z - A.z, dist = Math.hypot(ddx, ddz) || 0.01;
+          var need = A.foot + B.foot + 2.2;
+          if (dist < need) {
+            var push = (need - dist) * 0.5 / dist;
+            A.x -= ddx * push; A.z -= ddz * push;
+            B.x += ddx * push; B.z += ddz * push;
+          }
+        }
+      }
+      lots.forEach(function (l) {
+        var rr = Math.hypot(l.x, l.z) || 0.01;
+        if (rr < minR) { l.x *= minR / rr; l.z *= minR / rr; }
+        else if (rr > maxR) { l.x *= maxR / rr; l.z *= maxR / rr; }
+      });
+    }
+
+    lots.forEach(function (lot) {
+      lot.a = Math.atan2(lot.z, lot.x);
+      var fx = lot.gx - lot.x, fz = lot.gz - lot.z;
+      if (Math.hypot(fx, fz) < 1.5) { fx = -lot.x; fz = -lot.z; }
+      var jr = villageRng(seedOf(lot.u.id) + 1.1);
+      lot.ry = Math.atan2(fx, fz) + (jr() - 0.5) * 0.5;
+    });
+    lots.forEach(function (lot) { T.addPad(lot.x, lot.z, lot.r + 0.5); });
+    lots.forEach(function (lot) { lot.gy = T.heightAt(lot.x, lot.z); });
+    return { groups: groups, lots: lots };
+  }
+
+  /* 중심 랜드마크 → 구역 광장 → 건물 문 앞 디딤돌 길 */
+  function buildVillageGround(g, T, th, groups, lots, seedBase) {
+    var P = th.palette, rnd = villageRng(seedBase + 11.3), stones = [];
+    function addLine(ax, az, bx, bz, stepLen, bow, wA, wB) {
+      var dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz) || 0.001;
+      var nx = -dz / len, nz = dx / len, b = bow * (rnd() - 0.5) * 2;
+      var cx = (ax + bx) / 2 + nx * b, cz = (az + bz) / 2 + nz * b;
+      var cnt = Math.max(2, Math.round(len / stepLen));
+      for (var k = 1; k < cnt; k++) {
+        var t = k / cnt;
+        var x = (1 - t) * (1 - t) * ax + 2 * (1 - t) * t * cx + t * t * bx;
+        var z = (1 - t) * (1 - t) * az + 2 * (1 - t) * t * cz + t * t * bz;
+        stones.push({ x: x + (rnd() - 0.5) * 0.7, z: z + (rnd() - 0.5) * 0.7,
+          s: (wA + (wB - wA) * t) * (0.85 + rnd() * 0.32), rot: rnd() * TAU });
+      }
+    }
+    groups.forEach(function (G) {
+      addLine(Math.cos(G.ang) * 13.4, Math.sin(G.ang) * 13.4, G.x, G.z, 2.7, 7.5, 0.6, 0.78);
+    });
+    lots.forEach(function (lot) {
+      var fx = lot.x - lot.gx, fz = lot.z - lot.gz, fl = Math.hypot(fx, fz) || 1;
+      addLine(lot.gx, lot.gz, lot.x - fx / fl * (lot.foot * 0.7), lot.z - fz / fl * (lot.foot * 0.7), 2.4, 2.8, 0.5, 0.62);
+    });
+    var m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3();
+    if (stones.length) {
+      var sInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1.16, 0.16, 6), M(P.stone2), stones.length);
+      stones.forEach(function (s, k) {
+        p.set(s.x, T.heightAt(s.x, s.z) + 0.09, s.z);
+        q.setFromEuler(e.set(0, s.rot, 0)); sc.set(s.s, 1, s.s);
+        m4.compose(p, q, sc); sInst.setMatrixAt(k, m4);
+      });
+      sInst.instanceMatrix.needsUpdate = true; sInst.receiveShadow = true; g.add(sInst);
+    }
+    // 구역 광장 — 다져진 흠자리
+    var qx = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+    var pInst = new THREE.InstancedMesh(new THREE.CircleGeometry(5.4, 20),
+      new THREE.MeshStandardMaterial({ color: P.stone2, roughness: 0.97, metalness: 0, flatShading: true }), groups.length);
+    groups.forEach(function (G, k) {
+      p.set(G.x, T.heightAt(G.x, G.z) + 0.1, G.z); sc.set(1, 1, 1);
+      m4.compose(p, qx, sc); pInst.setMatrixAt(k, m4);
+    });
+    pInst.instanceMatrix.needsUpdate = true; pInst.receiveShadow = true; g.add(pInst);
+  }
+
   function createIsland(id) {
     var th = THEME[id], tier = th.tier, list = byTier[tier], R = th.R;
     var cfg = {};
@@ -6334,17 +6529,9 @@ const GNS = (function () {
     var T = createTerrain(cfg);
     var g = new THREE.Group();
     var centerPad = T.addPad(0, 0, 13.8);
-    var n = list.length, ringR = R * 0.655;
-    var lots = [];
-    var a0 = -Math.PI / 2 + (id === 'castle' ? Math.PI / 4 : 0.28);
-    for (var i = 0; i < n; i++) {
-      var a = a0 + i / n * TAU;
-      var lx = Math.cos(a) * ringR, lz = Math.sin(a) * ringR;
-      T.addPad(lx, lz, 7.6);
-      var gy = T.heightAt(lx, lz);
-      var ry = Math.atan2(-Math.cos(a), -Math.sin(a));
-      lots.push({ u: list[i], x: lx, z: lz, gy: gy, ry: ry, r: 7.4, a: a });
-    }
+    var n = list.length;
+    var plan = planVillage(T, th, list, R, seedOf(id) + th.seed);
+    var lots = plan.lots;
     T.build(); g.add(T.group);
 
     var env = { ticks: [], sprites: [], basics: [] };
@@ -6356,6 +6543,8 @@ const GNS = (function () {
       if (d.trees) scatterTrees(g, T, d.trees, d.treePal, lots, 1);
       if (d.blooms) scatterBlooms(g, T, d.blooms, d.bloomColors, lots);
     }
+    // 마을 길 — 중심 광장에서 구역 광장으로, 구역에서 각 건물 문 앞으로
+    try { buildVillageGround(g, T, th, plan.groups, lots, seedOf(id) + th.seed); } catch (e) { console.warn('village ground error', id, e); }
     // 단원 터 마커 — 은은한 발광 고리
     (function () {
       var geo = new THREE.RingGeometry(3.1, 4.2, 26);
@@ -6468,17 +6657,19 @@ const GNS = (function () {
   /* ==================================================================
      배치 · 카메라
      ================================================================== */
+  /* 여정 좌표 — 초4(기본)에서 고3(수능 천상 성채)까지 오른쪽으로 한 번 크게 돌아
+     왼쪽으로 다시 감기는 나선형 상승. 층층이 맞춘 가로줄 없이 높이(y)·깊이(z)·좌우(x)가
+     함께 흔들리며 떠오르고, 심화 별관은 성채 곁가지로 비커 놓았다. */
   var LAYOUT = {
     land: {
-      e4: [-430, 0, 70], e5: [-145, 0, 70], e6: [145, 0, 70], m1: [430, 0, 70],
-      m2: [430, 152, -55], m3: [145, 152, -55], ch1: [-145, 152, -55], ch2: [-430, 152, -55],
-      alg: [-235, 304, 50], cal: [235, 304, 50],
-      prob: [0, 462, -10], adv: [255, 444, -110]
+      e4: [-430, 30, 120], e5: [-190, 5, 140], e6: [60, 20, 110], m1: [320, 95, 60],
+      m2: [480, 165, -20], m3: [330, 240, -120], ch1: [120, 275, -190], ch2: [-160, 295, -215],
+      alg: [-380, 310, -150], cal: [-280, 410, 40], prob: [0, 480, 30], adv: [300, 430, -80]
     },
     port: {
-      e4: [-140, 0, 26], e5: [140, 0, 10], e6: [140, 128, 10], m1: [-140, 128, 26],
-      m2: [-140, 256, 26], m3: [140, 256, 10], ch1: [140, 384, 10], ch2: [-140, 384, 26],
-      alg: [-140, 512, 26], cal: [140, 512, 10], prob: [-140, 660, 16], adv: [140, 660, 6]
+      e4: [-140, 45, 45], e5: [140, 0, 55], e6: [140, 190, 35], m1: [-140, 145, 10],
+      m2: [-140, 335, -20], m3: [140, 290, -45], ch1: [140, 480, -30], ch2: [-140, 435, -15],
+      alg: [-140, 625, 15], cal: [140, 580, 40], prob: [140, 770, 10], adv: [-140, 725, -45]
     }
   };
   var layoutMode = 'land';
@@ -6553,6 +6744,61 @@ const GNS = (function () {
     return { pos: fit.pos, target: fit.target };
   }
 
+  /* ---------- 섬 사이 부유 징검돌 — 무거운 다리 대신 여정 순서만 은은하게 ---------- */
+  var stepMesh = null;
+  function buildJourneyStones() {
+    if (stepMesh) {
+      scene.remove(stepMesh);
+      if (stepMesh.geometry) stepMesh.geometry.dispose();
+      if (stepMesh.material) stepMesh.material.dispose();
+      stepMesh = null;
+    }
+    var order = ISLAND_ORDER, pts = [];
+    var stone = new THREE.Color(0xD8CFC0);
+    for (var i = 0; i < order.length - 1; i++) {
+      var A = islById[order[i]], B = islById[order[i + 1]];
+      if (!A || !B) continue;
+      var dx = B.center.x - A.center.x, dz = B.center.z - A.center.z;
+      var len = Math.hypot(dx, dz) || 1;
+      var ax = A.center.x + dx / len * A.R * 0.88, az = A.center.z + dz / len * A.R * 0.88;
+      var bx = B.center.x - dx / len * B.R * 0.88, bz = B.center.z - dz / len * B.R * 0.88;
+      var ay = A.center.y + 1.5, by = B.center.y + 1.5;
+      var span = Math.hypot(bx - ax, bz - az) || 1;
+      var nx = -(bz - az) / span, nz = (bx - ax) / span;
+      var cnt = span > 95 ? 3 : 2;
+      for (var k = 1; k <= cnt; k++) {
+        var t = k / (cnt + 1);
+        var off = ((i + k) % 2 === 0 ? 1 : -1) * (2.2 + (k % 2) * 1.6);
+        var col = new THREE.Color(A.color).lerp(new THREE.Color(B.color), t).lerp(stone, 0.55);
+        pts.push({
+          x: ax + (bx - ax) * t + nx * off,
+          z: az + (bz - az) * t + nz * off,
+          y: ay + (by - ay) * t + Math.sin(t * Math.PI) * 4.2,
+          s: 1.7 + ((i + k) % 3) * 0.55,
+          rot: (i * 1.9 + k * 0.8) % TAU,
+          c: col
+        });
+      }
+    }
+    if (!pts.length) return;
+    var geo = new THREE.CylinderGeometry(1, 0.82, 0.62, 6);
+    var mat = new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.92, metalness: 0.0, flatShading: true });
+    var inst = new THREE.InstancedMesh(geo, mat, pts.length);
+    var m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3();
+    pts.forEach(function (s, k) {
+      p.set(s.x, s.y, s.z);
+      q.setFromEuler(e.set((k % 3 - 1) * 0.10, s.rot, (k % 2) * 0.08));
+      sc.set(s.s, s.s * 0.85, s.s);
+      m4.compose(p, q, sc); inst.setMatrixAt(k, m4);
+      if (inst.setColorAt) inst.setColorAt(k, s.c);
+    });
+    inst.instanceMatrix.needsUpdate = true;
+    if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+    inst.visible = (view === 'all');
+    inst.frustumCulled = false;
+    scene.add(inst); stepMesh = inst;
+  }
+
   function applyLayout(mode) {
     layoutMode = mode;
     var L = LAYOUT[mode];
@@ -6566,6 +6812,7 @@ const GNS = (function () {
       isl.env.ticks.forEach(function () { });
     });
     computeViewAll();
+    buildJourneyStones();
   }
   function wantedLayout() { return (window.innerWidth / Math.max(1, window.innerHeight)) < 0.95 ? 'port' : 'land'; }
 
@@ -6583,6 +6830,7 @@ const GNS = (function () {
     var sel = document.querySelector('.in-pill.on'); if (sel && sel.scrollIntoView) { try { sel.scrollIntoView({ inline: 'center', block: 'nearest' }); } catch (e) { } }
     setMood(name, instant);
     ISLANDS.forEach(function (isl) { isl.group.visible = (name === 'all' || isl.id === name); });
+    if (stepMesh) stepMesh.visible = (name === 'all');
     // 포커스 라이트 — 보고 있는 섬 위로 1개
     var fl = islById[name];
     if (fl) { focusLight.color.set(THEME[fl.themeId].palette.glow); focusLight.intensity = 0.28; focusLight.distance = fl.R * 3.0; focusLight.position.set(fl.center.x, fl.center.y + 44, fl.center.z + 8); }
