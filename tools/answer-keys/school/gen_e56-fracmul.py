@@ -4,8 +4,99 @@ import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); 
 from t3_e5util import *
 from t3_e5util import _final
 
+# ==== 정답 번호를 ①~⑤에 고르게 (B팀 · common.py 는 그대로 두고 이 단원 안에서 감싼다) ====
+# 지금까지 가장 덜 나온 번호를 정답 자리로 정하고, 정답보다 작은 오답 k개 · 큰 오답 4−k개를 고른다(앞에 적힌 '실수 유형' 오답이 먼저 쓰인다).
+_mc_common = mc
+_POS = [0, 0, 0, 0, 0]
+
+
+def _pick(r, feas):
+    feas = list(feas)
+    m = min(_POS[k] for k in feas)
+    c = [k for k in feas if _POS[k] == m]
+    k = r.choice(c) if r is not None else c[0]
+    _POS[k] += 1
+    return k
+
+
+def note(an):
+    """손으로 짠 보기의 정답 번호도 세어 두어 다른 문항이 균형을 맞추게 한다."""
+    _POS[int(an) - 1] += 1
+    return an
+
+
+def bsorted(r, ans, cands, key=lambda v: v):
+    """값(또는 key) 순서로 늘어놓는 보기: (보기 5개, 정답 번호)."""
+    used, lows, highs = [ans], [], []
+    for c in cands:
+        if c in used or key(c) == key(ans):
+            continue
+        used.append(c)
+        (lows if key(c) < key(ans) else highs).append(c)
+    feas = [k for k in range(5) if k <= len(lows) and 4 - k <= len(highs)]
+    assert feas, ("보기가 모자람", ans, cands)
+    k = _pick(r, feas)
+    return sorted(lows[:k] + highs[:4 - k] + [ans], key=key), str(k + 1)
+
+
+def _bmc(r, ans, cands, fmt=None, lo=None, hi=None):
+    if fmt is None:
+        fmt = fs
+    ok = lambda v: (lo is None or v > lo) and (hi is None or v <= hi)
+    opts, a = bsorted(r, ans, [c for c in cands if isinstance(c, (int, F)) and not isinstance(c, bool) and ok(c)])
+    shown = [fmt(o) for o in opts]
+    assert len(set(shown)) == 5 and opts.count(ans) == 1, ("보기 중복", shown)
+    return shown, a
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None):
+    """common.mc 와 같은 모양. 수 보기는 모자라는 쪽에 '정답 ± 한 칸' 값을 덧붙인다(자연수 답이면 자연수만, 0·음수 없음)."""
+    if keep_order or not isinstance(ans, (int, F)) or isinstance(ans, bool):
+        ch, a = _mc_common(r, ans, wrong, fmt=fmt, keep_order=keep_order, lo=lo, hi=hi)
+        note(a)
+        return ch, a
+    wrong = list(wrong)
+    if isinstance(ans, int) or F(ans).denominator == 1 and all(F(w).denominator == 1 for w in wrong if isinstance(w, (int, F))):
+        u = 1
+    else:
+        u = F(1, F(ans).denominator) if F(ans).denominator > 1 else F(1, 2)
+    floor = 0 if (lo is None or lo >= 0) else lo
+    extra = [e for k in range(1, 7) for e in (ans + u * k, ans - u * k) if e > floor]
+    if u != 1:
+        extra += [e for e in (ans + 1, ans - 1, ans + 2) if e > floor]
+    return _bmc(r, ans, wrong + extra, fmt=fmt, lo=lo, hi=hi)
+
+
+def shuffled(r, ans, wrongs):
+    """문자열 보기: 오답은 섞고, 정답 자리는 덜 나온 번호로."""
+    opts = [ans]
+    for w in wrongs:
+        if w not in opts:
+            opts.append(w)
+        if len(opts) == 5:
+            break
+    assert len(opts) == 5, ("보기 부족", ans, wrongs)
+    rest = opts[1:]
+    r.shuffle(rest)
+    k = _pick(r, range(5))
+    rest.insert(k, ans)
+    return rest, str(k + 1)
+
+
+smc = shuffled
+
+
+def by_key(ans, wrongs, key):
+    return bsorted(None, ans, wrongs, key)
+# ==== (정답 번호 고르게 끝) ====
+
+
 META = dict(unit="e56-fracmul", tag="초5-05", title="분수의 곱셈", grade="초5")
 M = mixed
+
+
+
+
 
 
 def pf(r, dens=(2, 3, 4, 5, 6, 7, 8, 9, 10, 12)):
@@ -75,7 +166,7 @@ def q4(r):
         wrong = [F(p, a + b + c), F(p, a * b), F(1, a * b * c), F(p * 3, a * b * c), F(p, b * c)]
     ch, an = mc(r, ans, wrong, fmt=M, lo=0)
     return dict(type="mc", prompt="다음을 계산하면?\n" + prompt, choices=ch, answer=an,
-                why="분모끼리 곱한다: %s." % mplain(ans), topic="세 분수의 곱셈", level="하")
+                why=("분모끼리 곱한다: %s." if "[[1/" in prompt.split(" × ")[0] else "분자는 분자끼리, 분모는 분모끼리 곱하고 약분한다: %s.") % mplain(ans), topic="세 분수의 곱셈", level="하")
 
 
 def q5(r):
@@ -120,7 +211,7 @@ def q7(r):
         a, c = pf(r, (2, 3, 4, 5, 6, 7, 8)), pf(r, (2, 3, 4, 5, 6))
         g = n * a
         h = g * c
-        if g.denominator == 1 and h.denominator == 1 and h > 0:
+        if g.denominator == 1 and h.denominator == 1 and h > 0 and 3 * g >= n and 3 * g <= 2 * n:      # 여학생이 반의 1/3 ~ 2/3
             break
     g, h = int(g), int(h)
     ch, an = mc(r, h, [g, n * c if (n * c).denominator == 1 else h + 2, g - h, h + 1, h - 1], lo=0)
@@ -163,7 +254,9 @@ def q10(r):
     ans = A * t
     wrong = [A * (B + F(C, 100)), A * B + C, A * B + F(C, 60), ans + 1, A * (B + F(1, C // 10 if C >= 20 else 2))]
     ch, an = mc(r, ans, [w for w in wrong if w != ans], fmt=M, lo=0)
-    prompt = "한 시간에 %d km를 가는 빠르기로 %d시간 %d분 동안 걸었습니다. 걸은 거리는 몇 km입니까?" % (A, B, C)
+    # 한 시간에 6 km가 넘으면 걷는 빠르기가 아니므로 자전거로
+    prompt = ("한 시간에 %d km를 가는 빠르기로 %d시간 %d분 동안 걸었습니다. 걸은 거리는 몇 km입니까?" if A <= 5 else
+              "자전거를 타고 한 시간에 %d km를 가는 빠르기로 %d시간 %d분 동안 달렸습니다. 달린 거리는 몇 km입니까?") % (A, B, C)
     return dict(type="mc", prompt=prompt, choices=[c + " km" for c in ch], answer=an,
                 why="%d분 = %s시간이므로 %d시간 %d분 = %s시간. %d × %s = %s (km)." % (C, plain(F(C, 60)), B, C, mplain(t), A, mplain(t), mplain(ans)),
                 topic="분수의 곱셈 활용(시간)", level="상")
@@ -251,8 +344,8 @@ def s15(r):
     model = "(1) %s × %s = %d/%d × %d/%d = %s (kg). (2) %d × %s = %d(원)." % (mplain(w), mplain(L), w.numerator, w.denominator, L.numerator, L.denominator, mplain(W), P, mplain(W), price)
     return dict(type="essay", prompt=prompt, answer="(1) %s kg (2) %d원" % (mplain(W), price), h=56, model=model,
                 keyPoints=["식 %s × %s" % (mplain(w), mplain(L)), "무게 %s kg" % mplain(W), "값 %d원" % price],
-                rubric=[{"text": "식 %s × %s 을 세움" % (mplain(w), mplain(L)), "points": 2}, {"text": "(1) %s kg" % mplain(W), "points": 4},
-                        {"text": "식 %d × %s 을 세움" % (P, mplain(W)), "points": 2}, {"text": "(2) %d원" % price, "points": 2}],
+                rubric=[{"text": "식을 세움: %s × %s" % (mplain(w), mplain(L)), "points": 2}, {"text": "(1) %s kg" % mplain(W), "points": 4},
+                        {"text": "식을 세움: %d × %s" % (P, mplain(W)), "points": 2}, {"text": "(2) %d원" % price, "points": 2}],
                 topic="분수의 곱셈 활용", level="상")
 
 

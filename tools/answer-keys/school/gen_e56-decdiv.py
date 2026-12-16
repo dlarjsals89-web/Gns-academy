@@ -3,6 +3,93 @@
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 from e56_util import *
 
+# ==== 정답 번호를 ①~⑤에 고르게 (B팀 · common.py 는 그대로 두고 이 단원 안에서 감싼다) ====
+# 지금까지 가장 덜 나온 번호를 정답 자리로 정하고, 정답보다 작은 오답 k개 · 큰 오답 4−k개를 고른다(앞에 적힌 '실수 유형' 오답이 먼저 쓰인다).
+_mc_common = mc
+_POS = [0, 0, 0, 0, 0]
+
+
+def _pick(r, feas):
+    feas = list(feas)
+    m = min(_POS[k] for k in feas)
+    c = [k for k in feas if _POS[k] == m]
+    k = r.choice(c) if r is not None else c[0]
+    _POS[k] += 1
+    return k
+
+
+def note(an):
+    """손으로 짠 보기의 정답 번호도 세어 두어 다른 문항이 균형을 맞추게 한다."""
+    _POS[int(an) - 1] += 1
+    return an
+
+
+def bsorted(r, ans, cands, key=lambda v: v):
+    """값(또는 key) 순서로 늘어놓는 보기: (보기 5개, 정답 번호)."""
+    used, lows, highs = [ans], [], []
+    for c in cands:
+        if c in used or key(c) == key(ans):
+            continue
+        used.append(c)
+        (lows if key(c) < key(ans) else highs).append(c)
+    feas = [k for k in range(5) if k <= len(lows) and 4 - k <= len(highs)]
+    assert feas, ("보기가 모자람", ans, cands)
+    k = _pick(r, feas)
+    return sorted(lows[:k] + highs[:4 - k] + [ans], key=key), str(k + 1)
+
+
+def _bmc(r, ans, cands, fmt=None, lo=None, hi=None):
+    if fmt is None:
+        fmt = fs
+    ok = lambda v: (lo is None or v > lo) and (hi is None or v <= hi)
+    opts, a = bsorted(r, ans, [c for c in cands if isinstance(c, (int, F)) and not isinstance(c, bool) and ok(c)])
+    shown = [fmt(o) for o in opts]
+    assert len(set(shown)) == 5 and opts.count(ans) == 1, ("보기 중복", shown)
+    return shown, a
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None):
+    """common.mc 와 같은 모양. 수 보기는 모자라는 쪽에 '정답 ± 한 칸' 값을 덧붙인다(자연수 답이면 자연수만, 0·음수 없음)."""
+    if keep_order or not isinstance(ans, (int, F)) or isinstance(ans, bool):
+        ch, a = _mc_common(r, ans, wrong, fmt=fmt, keep_order=keep_order, lo=lo, hi=hi)
+        note(a)
+        return ch, a
+    wrong = list(wrong)
+    if isinstance(ans, int) or F(ans).denominator == 1 and all(F(w).denominator == 1 for w in wrong if isinstance(w, (int, F))):
+        u = 1
+    else:
+        u = F(1, F(ans).denominator) if F(ans).denominator > 1 else F(1, 2)
+    floor = 0 if (lo is None or lo >= 0) else lo
+    extra = [e for k in range(1, 7) for e in (ans + u * k, ans - u * k) if e > floor]
+    if u != 1:
+        extra += [e for e in (ans + 1, ans - 1, ans + 2) if e > floor]
+    return _bmc(r, ans, wrong + extra, fmt=fmt, lo=lo, hi=hi)
+
+
+def shuffled(r, ans, wrongs):
+    """문자열 보기: 오답은 섞고, 정답 자리는 덜 나온 번호로."""
+    opts = [ans]
+    for w in wrongs:
+        if w not in opts:
+            opts.append(w)
+        if len(opts) == 5:
+            break
+    assert len(opts) == 5, ("보기 부족", ans, wrongs)
+    rest = opts[1:]
+    r.shuffle(rest)
+    k = _pick(r, range(5))
+    rest.insert(k, ans)
+    return rest, str(k + 1)
+
+
+smc = shuffled
+
+
+def by_key(ans, wrongs, key):
+    return bsorted(None, ans, wrongs, key)
+# ==== (정답 번호 고르게 끝) ====
+
+
 META = dict(unit="e56-decdiv", tag="초6-02", title="소수의 나눗셈", grade="초6")
 
 
@@ -14,8 +101,17 @@ def d1(r, lo, hi, places):
             return x
 
 
+def p10(x):
+    """0.1, 0.01, 1, 10 … 처럼 소수점만 옮기면 되는 수인지"""
+    return any(F(x) == F(10) ** k for k in range(-4, 5))
+
+
 def dc(r, ans, wrong, **kw):
-    return mc(r, ans, [w for w in wrong if w > 0 and is_fin(w)], fmt=dec, lo=0, **kw)
+    """소수 보기: 실수 오답(wrong)을 먼저 쓰고, 정답 번호가 ②·③에 몰리지 않게 작은 쪽·큰 쪽 후보를 넉넉히 덧붙인다. 보기는 소수 셋째 자리까지만."""
+    ans = F(ans)
+    u = F(1, 10 ** max(1, len(dec(ans).split(".")[1]) if "." in dec(ans) else 1))      # 정답의 끝자리 단위
+    extra = [ans * 10, ans / 10, ans + u, ans - u, ans * 100, ans / 100, ans + 2 * u, ans - 2 * u, ans + 10 * u, ans - 10 * u, ans + 3 * u, ans - 3 * u]
+    return _bmc(r, ans, [w for w in list(wrong) + extra if w > 0 and is_fin(w, 3)], fmt=dec, lo=0, **kw)
 
 
 def q1(r):
@@ -33,7 +129,7 @@ def q2(r):
         b = d1(r, F(1, 10), 3, r.choice([1, 2]))
         q = d1(r, 1, 30, 1) if r.random() < .6 else F(r.randint(2, 40))
         a = b * q
-        if is_fin(a, 3) and dec(a).count(".") and len(dec(a)) <= 6:
+        if is_fin(a, 3) and dec(a).count(".") and len(dec(a)) <= 6 and not p10(b):
             break
     ans = a / b
     assert ans * b == a
@@ -47,7 +143,7 @@ def q3(r):
         b = d1(r, F(1, 10), 5, r.choice([1, 2]))
         q = F(r.randint(2, 80))
         a = b * q
-        if a.denominator == 1 and a <= 200:
+        if a.denominator == 1 and a <= 200 and not p10(b):
             break
     a = int(a); ans = int(q)
     ch, k = mc(r, ans, [ans // 10 if ans % 10 == 0 else ans * 10, ans * 10, ans * 100 if ans < 20 else ans // 2, F(a) * b if is_fin(F(a) * b) else ans + 1, ans + 1], fmt=dec, lo=0)
@@ -97,7 +193,7 @@ def q6(r):
         b = d1(r, F(1, 10), 4, r.choice([1, 2]))
         x = d1(r, 1, 30, r.choice([1, 2]))
         wrongv = x * b; ans = x / b
-        if is_fin(ans, 3) and is_fin(wrongv, 4) and len(dec(wrongv)) <= 6:
+        if is_fin(ans, 2) and is_fin(wrongv, 2) and len(dec(wrongv)) <= 6 and not p10(b):
             break
     assert (wrongv / b) / b == ans
     ch, k = dc(r, ans, [x, wrongv / b * b, wrongv, wrongv * b, ans * 10, ans / 10])
@@ -114,8 +210,8 @@ def q7(r):
         if is_fin(dist, 1) and dist.denominator == 1:
             break
     ans = F(sp)
-    wrong = [dist / (h + F(m, 100)), dist / h, dist / (h + 1), ans + 5, ans - 5]
-    ch, k = mc(r, ans, [w for w in wrong if is_fin(w, 2)], fmt=dec, lo=0)
+    wrong = [dist / (h + F(m, 100)), dist / h, dist / (h + 1), ans + 5, ans - 5, ans + 10, ans - 10, ans + 15, ans - 15, ans + 20, ans - 20]
+    ch, k = _bmc(r, ans, [w for w in wrong if is_fin(w, 2)], fmt=dec, lo=0)
     return dict(type="mc", prompt="일정한 빠르기로 %d시간 %d분 동안 %d km를 달리는 자동차가 있습니다. 이 자동차는 1시간 동안 몇 km를 달립니까?" % (h, m, dist), choices=ch, answer=k,
                 why="%d분 = %s시간이므로 %d ÷ %s = %d (km)" % (m, dec(F(m, 60)), dist, dec(T), sp), topic="시간을 소수로 나타내어 나누기", level="중")
 
@@ -138,13 +234,15 @@ def q8(r):
 
 def q9(r):
     kind = r.choice(["큰", "작은"])
+    form = r.choice(["소", "자"])                       # (□.□) ÷ (□.□) 또는 (□□) ÷ (□.□) — 회차마다 모양이 달라지게
+    top = (lambda a, b: F(a * 10 + b, 10)) if form == "소" else (lambda a, b: F(a * 10 + b))
     for _ in range(500):
         cards = sorted(r.sample(range(1, 10), 4))
         res = []
         for a, b, c, d in itertools.permutations(cards, 4):
-            res.append(((a, b, c, d), F(a * 10 + b, 10) / F(c * 10 + d, 10) if False else F(a * 10 + b, 10) / (c + F(d, 10))))
+            res.append(((a, b, c, d), top(a, b) / (c + F(d, 10))))
         best = max(res, key=lambda t: t[1]) if kind == "큰" else min(res, key=lambda t: t[1])
-        if is_fin(best[1], 3):
+        if is_fin(best[1], 3 if form == "소" else 2):
             break
     else:
         raise AssertionError("q9 후보 없음")
@@ -152,9 +250,9 @@ def q9(r):
     vals = sorted(set(v for _, v in res if is_fin(v, 3) and v != ans))
     wrong = [ans * 10, ans / 10] + (vals[-2:] if kind == "큰" else vals[:2])
     ch, k = dc(r, ans, wrong)
-    prompt = ("수 카드 %s 4장을 한 번씩만 모두 사용하여 (□.□) ÷ (□.□)의 나눗셈식을 만들려고 합니다. 몫이 가장 %s 때의 몫은?" % (", ".join(map(str, cards)), kind))
+    prompt = ("수 카드 %s 4장을 한 번씩만 모두 사용하여 %s ÷ (□.□)의 나눗셈식을 만들려고 합니다. 몫이 가장 %s 때의 몫은?" % (", ".join(map(str, cards)), "(□.□)" if form == "소" else "(□□)", "클" if kind == "큰" else "작을"))
     return dict(type="mc", prompt=prompt, choices=ch, answer=k,
-                why="몫이 가장 %s려면 나누어지는 수는 가장 %s게, 나누는 수는 가장 %s게: %d.%d ÷ %d.%d = %s" % ("크" if kind == "큰" else "작", "크" if kind == "큰" else "작", "작" if kind == "큰" else "크", a, b, c, d, dec(ans)),
+                why="몫이 가장 %s려면 나누어지는 수는 가장 %s게, 나누는 수는 가장 %s게: %s ÷ %d.%d = %s" % ("크" if kind == "큰" else "작으", "크" if kind == "큰" else "작", "작" if kind == "큰" else "크", dec(top(a, b)), c, d, dec(ans)),
                 topic="수 카드로 나눗셈식 만들기", level="상")
 
 
@@ -189,7 +287,7 @@ def q11(r):
         e = d1(r, F(1, 10), 3, r.choice([1, 2]))
         ans = x / e
         if 0 < rem < dv and is_fin(ans, 2) and ans != int(ans) or (0 < rem < dv and ans.denominator == 1 and is_fin(ans)):
-            if is_fin(ans, 2) and ans < 400:
+            if is_fin(ans, 2) and ans < 400 and not p10(e):
                 break
     ch, k = dc(r, ans, [(dv * q) / e, (x + rem) / e if is_fin((x + rem) / e, 3) else ans + 1, ans * 10, ans / 10, x * e])
     return dict(type="mc", prompt="어떤 수를 %s 나누었더니 몫이 자연수 %d이고 나머지가 %s습니다. 어떤 수를 %s 나눈 몫은?" % (jo(dec(dv), "으로", "로"), q, jo(dec(rem), "이었", "였"), jo(dec(e), "으로", "로")),
@@ -220,7 +318,7 @@ def s13(r):
     ans = (W - box) / n
     assert ans == per
     return dict(type="short", prompt="무게가 똑같은 책 %d권을 상자에 넣고 무게를 재었더니 %s kg이었습니다. 빈 상자의 무게가 %s kg일 때, 책 한 권의 무게는 몇 kg인지 구하시오." % (n, dec(W), dec(box)),
-                answer=dec(ans), accept=[dec(ans) + " kg"], unit="kg", why="(%s − %s) ÷ %d = %s (kg)" % (dec(W), dec(box), n, dec(ans)), topic="소수의 나눗셈 활용", level="중")
+                answer=dec(ans), accept=[dec(ans), dec(ans) + " kg", dec(ans) + "kg"], unit="kg", why="(%s − %s) ÷ %d = %s (kg)" % (dec(W), dec(box), n, dec(ans)), topic="소수의 나눗셈 활용", level="중")
 
 
 def s14(r):
@@ -236,7 +334,7 @@ def s14(r):
     model = "페인트 1 L로 칠할 수 있는 벽은 %s ÷ %s = %s (m^2)입니다. 따라서 필요한 페인트는 %s ÷ %s = %s (L)입니다." % (dec(A), dec(P), dec(per), dec(W), dec(per), dec(need))
     return ess(prompt, dec(need) + " L", model,
                [("페인트 1 L로 칠할 수 있는 넓이를 구하는 식 %s ÷ %s" % (dec(A), dec(P)), 3), ("1 L로 칠하는 넓이 %s m^2" % dec(per), 2),
-                ("필요한 페인트 %s ÷ %s = %s L" % (dec(W), dec(per), dec(need)), 3)], h=46, topic="소수의 나눗셈 활용(두 단계)", level="중상")
+                ("필요한 페인트 %s ÷ %s = %s L (%s ÷ %s × %s 처럼 다른 순서로 바르게 구해도 인정)" % (dec(W), dec(per), dec(need), dec(W), dec(A), dec(P)), 3)], h=46, topic="소수의 나눗셈 활용(두 단계)", level="중상")
 
 
 def s15(r):

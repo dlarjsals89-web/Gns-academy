@@ -3,7 +3,101 @@
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 from e56_util import *
 
+# ==== 정답 번호를 ①~⑤에 고르게 (B팀 · common.py 는 그대로 두고 이 단원 안에서 감싼다) ====
+# 지금까지 가장 덜 나온 번호를 정답 자리로 정하고, 정답보다 작은 오답 k개 · 큰 오답 4−k개를 고른다(앞에 적힌 '실수 유형' 오답이 먼저 쓰인다).
+_mc_common = mc
+_POS = [0, 0, 0, 0, 0]
+
+
+def _pick(r, feas):
+    feas = list(feas)
+    m = min(_POS[k] for k in feas)
+    c = [k for k in feas if _POS[k] == m]
+    k = r.choice(c) if r is not None else c[0]
+    _POS[k] += 1
+    return k
+
+
+def note(an):
+    """손으로 짠 보기의 정답 번호도 세어 두어 다른 문항이 균형을 맞추게 한다."""
+    _POS[int(an) - 1] += 1
+    return an
+
+
+def bsorted(r, ans, cands, key=lambda v: v):
+    """값(또는 key) 순서로 늘어놓는 보기: (보기 5개, 정답 번호)."""
+    used, lows, highs = [ans], [], []
+    for c in cands:
+        if c in used or key(c) == key(ans):
+            continue
+        used.append(c)
+        (lows if key(c) < key(ans) else highs).append(c)
+    feas = [k for k in range(5) if k <= len(lows) and 4 - k <= len(highs)]
+    assert feas, ("보기가 모자람", ans, cands)
+    k = _pick(r, feas)
+    return sorted(lows[:k] + highs[:4 - k] + [ans], key=key), str(k + 1)
+
+
+def _bmc(r, ans, cands, fmt=None, lo=None, hi=None):
+    if fmt is None:
+        fmt = fs
+    ok = lambda v: (lo is None or v > lo) and (hi is None or v <= hi)
+    opts, a = bsorted(r, ans, [c for c in cands if isinstance(c, (int, F)) and not isinstance(c, bool) and ok(c)])
+    shown = [fmt(o) for o in opts]
+    assert len(set(shown)) == 5 and opts.count(ans) == 1, ("보기 중복", shown)
+    return shown, a
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None):
+    """common.mc 와 같은 모양. 수 보기는 모자라는 쪽에 '정답 ± 한 칸' 값을 덧붙인다(자연수 답이면 자연수만, 0·음수 없음)."""
+    if keep_order or not isinstance(ans, (int, F)) or isinstance(ans, bool):
+        ch, a = _mc_common(r, ans, wrong, fmt=fmt, keep_order=keep_order, lo=lo, hi=hi)
+        note(a)
+        return ch, a
+    wrong = list(wrong)
+    if isinstance(ans, int) or F(ans).denominator == 1 and all(F(w).denominator == 1 for w in wrong if isinstance(w, (int, F))):
+        u = 1
+    else:
+        u = F(1, F(ans).denominator) if F(ans).denominator > 1 else F(1, 2)
+    floor = 0 if (lo is None or lo >= 0) else lo
+    extra = [e for k in range(1, 7) for e in (ans + u * k, ans - u * k) if e > floor]
+    if u != 1:
+        extra += [e for e in (ans + 1, ans - 1, ans + 2) if e > floor]
+    return _bmc(r, ans, wrong + extra, fmt=fmt, lo=lo, hi=hi)
+
+
+def shuffled(r, ans, wrongs):
+    """문자열 보기: 오답은 섞고, 정답 자리는 덜 나온 번호로."""
+    opts = [ans]
+    for w in wrongs:
+        if w not in opts:
+            opts.append(w)
+        if len(opts) == 5:
+            break
+    assert len(opts) == 5, ("보기 부족", ans, wrongs)
+    rest = opts[1:]
+    r.shuffle(rest)
+    k = _pick(r, range(5))
+    rest.insert(k, ans)
+    return rest, str(k + 1)
+
+
+smc = shuffled
+
+
+def by_key(ans, wrongs, key):
+    return bsorted(None, ans, wrongs, key)
+# ==== (정답 번호 고르게 끝) ====
+
+
 META = dict(unit="e56-fracdiv", tag="초6-01", title="분수의 나눗셈", grade="초6")
+
+
+
+
+def jq(txt, x, a, b):
+    """풀이·채점기준용 '3/4', '2 1/3' 뒤 조사 — 분수는 '4분의 3'으로 읽으므로 분자 기준(e56_util.jo 는 [[ ]] 표기일 때만 분자를 본다)."""
+    return txt + jo(mx(x), a, b)[len(mx(x)):]
 
 
 def proper(r, dens=(3, 4, 5, 6, 7, 8, 9)):
@@ -148,10 +242,10 @@ def q10(r):
     while True:
         cards = sorted(r.sample(range(1, 10), 3))
         dv = proper(r, (3, 4, 5, 7))
-        mix = []
+        mix, raw = [], {}
         for w, n, d in itertools.permutations(cards, 3):
             if n < d:
-                mix.append(w + F(n, d))
+                mix.append(w + F(n, d)); raw[w + F(n, d)] = "%d %d/%d" % (w, n, d)
         v = max(mix) if kind == "큰" else min(mix)
         ans = v / dv
         if len(mix) >= 2 and ans.denominator > 1 and ans.denominator <= 40:
@@ -161,7 +255,7 @@ def q10(r):
     ch, k = mc(r, ans, wrong, fmt=mx, lo=0)
     prompt = ("수 카드 %s 3장을 한 번씩만 모두 사용하여 가장 %s 대분수를 만들었습니다. 만든 대분수를 %s 나눈 몫은?" % (", ".join(map(str, cards)), kind, jo(mx(dv), "으로", "로")))
     return dict(type="mc", prompt=prompt, choices=ch, answer=k,
-                why="가장 %s 대분수는 %s이고 %s ÷ %s = %s" % (kind, mxp(v), mxp(v), plain(dv), mxp(ans)), topic="수 카드와 분수의 나눗셈", level="상")
+                why="가장 %s 대분수는 %s이고 %s ÷ %s = %s" % (kind, raw[v], raw[v], plain(dv), mxp(ans)), topic="수 카드와 분수의 나눗셈", level="상")
 
 
 def q11(r):
@@ -231,7 +325,7 @@ def s14(r):
     model = ("휘발유 1 L로 가는 거리는 %s ÷ %s = %s (km)입니다. 따라서 %d km를 가는 데 필요한 휘발유는 %d ÷ %s = %s (L)입니다."
              % (mxp(Wd), plain(Lg), mxp(per), Dd, Dd, mxp(per), mxp(need)))
     return ess(prompt, mxp(need) + " L", model,
-               [("휘발유 1 L로 가는 거리를 구하는 식 %s ÷ %s 세움" % (mxp(Wd), jo(plain(Lg), "을", "를")), 3), ("1 L로 가는 거리 %s km" % mxp(per), 2),
+               [("휘발유 1 L로 가는 거리를 구하는 식 %s ÷ %s 세움" % (mxp(Wd), jq(plain(Lg), Lg, "을", "를")), 3), ("1 L로 가는 거리 %s km" % mxp(per), 2),
                 ("필요한 휘발유 %d ÷ %s = %s L" % (Dd, mxp(per), mxp(need)), 3)], h=46, topic="분수의 나눗셈 활용(두 단계)", level="중상")
 
 
@@ -254,7 +348,7 @@ def s15(r):
     model = ("(1) %d ÷ %s = %d (분). (2) 1분 동안 실제로 차는 물은 %s − %s = %s (L)이므로 %d ÷ %s = %s (분)."
              % (Cap, mxp(r1), t1, mxp(r1), mxp(r2), mxp(net), Cap, mxp(net), mxp(t2)))
     return ess2(head, p1, p2, "(1) %d분 (2) %s분" % (t1, mxp(t2)), model,
-                [("(1) 식 %d ÷ %s 세움" % (Cap, jo(mxp(r1), "을", "를")), 2), ("(1) %d분" % t1, 2),
+                [("(1) 식 %d ÷ %s 세움" % (Cap, jq(mxp(r1), r1, "을", "를")), 2), ("(1) %d분" % t1, 2),
                  ("(2) 1분 동안 차는 물 %s L를 구함" % mxp(net), 3), ("(2) %s분" % mxp(t2), 3)], h=58, topic="분수의 나눗셈 활용(들이)", level="상")
 
 
@@ -276,16 +370,16 @@ def s16(r):
     head = ("어떤 공은 떨어진 높이의 %s만큼 튀어 오릅니다. 이 공을 어떤 높이에서 떨어뜨렸더니 %s 번째로 튀어 오른 높이가 %d cm였습니다. 다음 물음에 답하시오."
             % (mx(p), nth, hs[-1]))
     p1 = "공을 처음 떨어뜨린 높이는 몇 cm인지 구하시오."
-    p2 = "공을 떨어뜨린 때부터 %s 번째로 튀어 오를 때까지 공이 움직인 거리는 모두 몇 cm인지 구하시오." % nth
+    p2 = "공을 떨어뜨린 때부터 %s 번째로 튀어 올라 가장 높은 곳에 이를 때까지 공이 움직인 거리는 모두 몇 cm인지 구하시오." % nth
     chain = [hs[-1]] + hs[::-1][1:] + [H]
     steps = ", ".join("%d ÷ %s = %d" % (chain[i], plain(p), chain[i + 1]) for i in range(nb))
     downs = [H] + hs[:-1]
     model = ("(1) 튀어 오른 높이를 거꾸로 %s 나누면 %s이므로 처음 높이는 %d cm. "
              "(2) 내려간 거리 %s, 올라간 거리 %s 이므로 모두 %d (cm)."
-             % (jo(plain(p), "으로", "로"), steps, H, " + ".join(map(str, downs)), " + ".join(map(str, hs)), dist))
+             % (jq(plain(p), p, "으로", "로"), steps, H, " + ".join(map(str, downs)), " + ".join(map(str, hs)), dist))
     assert sum(downs) + sum(hs) == dist
     return ess2(head, p1, p2, "(1) %d cm (2) %d cm" % (H, dist), model,
-                [("(1) 튀어 오른 높이를 거꾸로 %s 나누어 차례로 구함 (%s)" % (jo(plain(p), "으로", "로"), ", ".join(map(str, chain[1:-1] or [H]))), 4), ("(1) 처음 높이 %d cm" % H, 3),
+                [("(1) 튀어 오른 높이를 거꾸로 %s 나누어 차례로 구함 (%s)" % (jq(plain(p), p, "으로", "로"), ", ".join(map(str, chain[1:-1] or [H]))), 4), ("(1) 처음 높이 %d cm" % H, 3),
                  ("(2) 내려간 거리와 올라간 거리를 빠짐없이 나열함", 4), ("(2) 움직인 거리 %d cm" % dist, 3)], h=72, topic="분수의 나눗셈 활용(거꾸로 생각하기)", level="최상")
 
 

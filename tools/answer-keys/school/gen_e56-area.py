@@ -5,20 +5,99 @@ import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); 
 
 
 def mcp(r, ans, wrong, lo=0, hi=None, fmt=None, step=1):
-    """mc() 와 같지만, 정답이 ①~⑤ 중 고르게 놓이도록 정답보다 작은/큰 오답 개수를 정해서 고른다(학생이 실제로 하는 실수 오답을 먼저 쓴다)."""
+    """수 보기: 학생이 실제로 하는 실수 오답(wrong)을 먼저 쓰고, 모자라는 쪽은 정답 ± step 으로 채운다. 정답 자리는 _bmc 가 고르게 정한다."""
     ok = lambda v: v != ans and (lo is None or v > lo) and (hi is None or v <= hi)
     W = [w for w in dict.fromkeys(wrong) if ok(w)]
-    below, above = [w for w in W if w < ans], [w for w in W if w > ans]
-    fb = [ans - step * i for i in range(1, 40) if ok(ans - step * i) and ans - step * i not in W]
-    fa = [ans + step * i for i in range(1, 40) if ok(ans + step * i) and ans + step * i not in W]
-    ks = [k for k in range(5) if len(below) + len(fb) >= k and len(above) + len(fa) >= 4 - k]
-    pref = [k for k in ks if k <= len(below) and 4 - k <= len(above)]
-    k = r.choice(pref if pref and r.random() < .5 else ks)
-    pick = (below + fb)[:k] + (above + fa)[:4 - k]
-    ch, a = mc(r, ans, pick, fmt=fmt, lo=lo, hi=hi)
-    assert a == str(k + 1)
-    return ch, a
+    fill = [v for i in range(1, 40) for v in (ans - step * i, ans + step * i) if ok(v)]
+    return _bmc(r, ans, W + fill, fmt=fmt, lo=lo, hi=hi)
 import math
+
+# ==== 정답 번호를 ①~⑤에 고르게 (B팀 · common.py 는 그대로 두고 이 단원 안에서 감싼다) ====
+# 지금까지 가장 덜 나온 번호를 정답 자리로 정하고, 정답보다 작은 오답 k개 · 큰 오답 4−k개를 고른다(앞에 적힌 '실수 유형' 오답이 먼저 쓰인다).
+_mc_common = mc
+_POS = [0, 0, 0, 0, 0]
+
+
+def _pick(r, feas):
+    feas = list(feas)
+    m = min(_POS[k] for k in feas)
+    c = [k for k in feas if _POS[k] == m]
+    k = r.choice(c) if r is not None else c[0]
+    _POS[k] += 1
+    return k
+
+
+def note(an):
+    """손으로 짠 보기의 정답 번호도 세어 두어 다른 문항이 균형을 맞추게 한다."""
+    _POS[int(an) - 1] += 1
+    return an
+
+
+def bsorted(r, ans, cands, key=lambda v: v):
+    """값(또는 key) 순서로 늘어놓는 보기: (보기 5개, 정답 번호)."""
+    used, lows, highs = [ans], [], []
+    for c in cands:
+        if c in used or key(c) == key(ans):
+            continue
+        used.append(c)
+        (lows if key(c) < key(ans) else highs).append(c)
+    feas = [k for k in range(5) if k <= len(lows) and 4 - k <= len(highs)]
+    assert feas, ("보기가 모자람", ans, cands)
+    k = _pick(r, feas)
+    return sorted(lows[:k] + highs[:4 - k] + [ans], key=key), str(k + 1)
+
+
+def _bmc(r, ans, cands, fmt=None, lo=None, hi=None):
+    if fmt is None:
+        fmt = fs
+    ok = lambda v: (lo is None or v > lo) and (hi is None or v <= hi)
+    opts, a = bsorted(r, ans, [c for c in cands if isinstance(c, (int, F)) and not isinstance(c, bool) and ok(c)])
+    shown = [fmt(o) for o in opts]
+    assert len(set(shown)) == 5 and opts.count(ans) == 1, ("보기 중복", shown)
+    return shown, a
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None):
+    """common.mc 와 같은 모양. 수 보기는 모자라는 쪽에 '정답 ± 한 칸' 값을 덧붙인다(자연수 답이면 자연수만, 0·음수 없음)."""
+    if keep_order or not isinstance(ans, (int, F)) or isinstance(ans, bool):
+        ch, a = _mc_common(r, ans, wrong, fmt=fmt, keep_order=keep_order, lo=lo, hi=hi)
+        note(a)
+        return ch, a
+    wrong = list(wrong)
+    if isinstance(ans, int) or F(ans).denominator == 1 and all(F(w).denominator == 1 for w in wrong if isinstance(w, (int, F))):
+        u = 1
+    else:
+        u = F(1, F(ans).denominator) if F(ans).denominator > 1 else F(1, 2)
+    floor = 0 if (lo is None or lo >= 0) else lo
+    extra = [e for k in range(1, 7) for e in (ans + u * k, ans - u * k) if e > floor]
+    if u != 1:
+        extra += [e for e in (ans + 1, ans - 1, ans + 2) if e > floor]
+    return _bmc(r, ans, wrong + extra, fmt=fmt, lo=lo, hi=hi)
+
+
+def shuffled(r, ans, wrongs):
+    """문자열 보기: 오답은 섞고, 정답 자리는 덜 나온 번호로."""
+    opts = [ans]
+    for w in wrongs:
+        if w not in opts:
+            opts.append(w)
+        if len(opts) == 5:
+            break
+    assert len(opts) == 5, ("보기 부족", ans, wrongs)
+    rest = opts[1:]
+    r.shuffle(rest)
+    k = _pick(r, range(5))
+    rest.insert(k, ans)
+    return rest, str(k + 1)
+
+
+smc = shuffled
+
+
+def by_key(ans, wrongs, key):
+    return bsorted(None, ans, wrongs, key)
+# ==== (정답 번호 고르게 끝) ====
+
 
 META = dict(unit="e56-area", tag="초5-10", title="다각형의 둘레와 넓이", grade="초5")
 ESS = " (풀이 과정을 쓰시오.)"
@@ -48,19 +127,84 @@ class Fig:
         self.W = (max(xs) - min(xs)) * self.k + 2 * self.px
         self.H = (max(ys) - min(ys)) * self.k + 2 * self.py
         self.g = []
+        self.segs = []      # 그린 선분(픽셀) — 글자 자리 고를 때 겹침 검사용
+        self.boxes = []     # 쓴 글자 상자 (cx, cy, w, h)
+
+    @staticmethod
+    def tw(t):
+        return sum(9 if c in "□ㄱㄴㄷㄹㅁㅂ" else 6.2 for c in str(t)) + 2
+
+    def _gap(self, cx, cy, w, h):
+        """상자와 가장 가까운 선분·글자 사이의 거리(픽셀). 겹치면 0."""
+        def rd(px, py):
+            dx = max(abs(px - cx) - w / 2, 0); dy = max(abs(py - cy) - h / 2, 0)
+            return math.hypot(dx, dy)
+        best = 1e9
+        for (a, b) in self.segs:
+            for i in range(41):
+                s = i / 40.0
+                best = min(best, rd(a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s))
+        for (x, y, w2, h2) in self.boxes:
+            dx = max(abs(x - cx) - (w + w2) / 2, 0); dy = max(abs(y - cy) - (h + h2) / 2, 0)
+            best = min(best, math.hypot(dx, dy))
+        if cx - w / 2 < 1 or cx + w / 2 > self.W - 1 or cy - h / 2 < 1 or cy + h / 2 > self.H - 1:
+            best = min(best, 0)
+        return best
+
+    def auto(self, cands, t, need=3.0):
+        """cands: [(수학좌표 점, dx, dy), ...] 가운데 선·글자와 가장 덜 겹치는 자리에 글자를 쓴다(앞쪽 후보 우선)."""
+        w, h = self.tw(t), 11
+        best = None
+        for (p, dx, dy) in cands:
+            a = self.T(p)
+            g = self._gap(a[0] + dx, a[1] + dy, w, h)
+            if g >= need:
+                best = (g, p, dx, dy); break
+            if best is None or g > best[0]:
+                best = (g, p, dx, dy)
+        self.text(best[1], t, best[2], best[3])
+        return best[0]
+
+    def along(self, p, q, t, fracs=(.5, .35, .65), first=None):
+        """선분 pq 옆(양쪽)에 글자: 선에서 4픽셀 떨어진 자리들 가운데 안 겹치는 곳. first(px 벡터)와 같은 쪽을 먼저."""
+        a, b = self.T(p), self.T(q)
+        l = math.hypot(b[0] - a[0], b[1] - a[1]) or 1
+        nx, ny = -(b[1] - a[1]) / l, (b[0] - a[0]) / l
+        if first and nx * first[0] + ny * first[1] < 0:
+            nx, ny = -nx, -ny
+        d = 4 + self.tw(t) / 2 * abs(nx) + 5.5 * abs(ny)
+        c = []
+        for fr in fracs:
+            pt = (p[0] + (q[0] - p[0]) * fr, p[1] + (q[1] - p[1]) * fr)
+            c += [(pt, nx * d, ny * d), (pt, -nx * d, -ny * d)]
+        return self.auto(c, t)
+
+    def vlabel(self, top, bot, t, prefer=1):
+        """세로 선분(top→bot) 옆에 글자: 오른쪽/왼쪽, 높이 여러 곳 가운데 안 겹치는 자리."""
+        w = self.tw(t) / 2 + 4
+        c = []
+        for fr in (.5, .35, .65, .25, .75):
+            pt = (top[0] + (bot[0] - top[0]) * fr, top[1] + (bot[1] - top[1]) * fr)
+            c += [(pt, prefer * w, 0), (pt, -prefer * w, 0)]
+        return self.auto(c, t)
 
     def T(self, p):
         return (self.px + (p[0] - self.x0) * self.k, self.py + (self.y1 - p[1]) * self.k)
 
     def poly(self, P, fill="none"):
         self.g.append('<polygon points="%s" fill="%s" stroke="#000" stroke-width="1"/>' % (" ".join("%.1f,%.1f" % self.T(p) for p in P), fill))
+        for i in range(len(P)):
+            self.segs.append((self.T(P[i]), self.T(P[(i + 1) % len(P)])))
 
     def line(self, p, q, dash=False, w=1):
         a, b = self.T(p), self.T(q)
+        self.segs.append((a, b))
         self.g.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#000" stroke-width="%s"%s/>' % (a + b + (w, ' stroke-dasharray="3,2"' if dash else "")))
 
     def text(self, p, t, dx=0, dy=0, anchor="middle"):
         a = self.T(p)
+        if t:
+            self.boxes.append((a[0] + dx, a[1] + dy, self.tw(t), 11))
         self.g.append('<text x="%.1f" y="%.1f" font-size="11" text-anchor="%s">%s</text>' % (a[0] + dx, a[1] + dy + 4, anchor, t))
 
     def side(self, p, q, away, t, d=12):
@@ -71,7 +215,19 @@ class Fig:
         l = math.hypot(nx, ny) or 1; nx, ny = nx / l, ny / l
         if (c[0] - m[0]) * nx + (c[1] - m[1]) * ny > 0:
             nx, ny = -nx, -ny
+        self.boxes.append((m[0] + nx * d, m[1] + ny * d, self.tw(t), 11))
         self.g.append('<text x="%.1f" y="%.1f" font-size="11" text-anchor="middle">%s</text>' % (m[0] + nx * d, m[1] + ny * d + 4, t))
+
+    def dim(self, p, q, t, ox, oy, lx=0, ly=0):
+        """선분 pq 를 (ox, oy) 픽셀만큼 평행이동한 자리에 치수선을 긋고(양 끝 눈금), 그 옆 (lx, ly) 에 글자를 쓴다."""
+        a, b = self.T(p), self.T(q)
+        a, b = (a[0] + ox, a[1] + oy), (b[0] + ox, b[1] + oy)
+        l = math.hypot(b[0] - a[0], b[1] - a[1]) or 1
+        nx, ny = -(b[1] - a[1]) / l * 3, (b[0] - a[0]) / l * 3
+        self.g.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#000" stroke-width="0.6"/>' % (a + b))
+        for e in (a, b):
+            self.g.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#000" stroke-width="0.6"/>' % (e[0] - nx, e[1] - ny, e[0] + nx, e[1] + ny))
+        self.g.append('<text x="%.1f" y="%.1f" font-size="11" text-anchor="middle">%s</text>' % ((a[0] + b[0]) / 2 + lx, (a[1] + b[1]) / 2 + ly + 4, t))
 
     def mid(self, p, q, t, dx=0, dy=0, anchor="middle"):
         self.text(((p[0] + q[0]) / 2.0, (p[1] + q[1]) / 2.0), t, dx, dy, anchor)
@@ -83,7 +239,8 @@ class Fig:
         self.g.append('<polyline points="%.1f,%.1f %.1f,%.1f %.1f,%.1f" fill="none" stroke="#000" stroke-width="0.8"/>' % (p1 + p2 + p3))
 
     def svg(self):
-        return '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">%s</svg>' % (self.W, self.H, self.W, self.H, "".join(self.g))
+        W, H = math.ceil(self.W), math.ceil(self.H)
+        return '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">%s</svg>' % (W, H, W, H, "".join(self.g))
 
 
 def unit(v):
@@ -134,7 +291,9 @@ def q2(r):
         p = "가로가 %d km, 세로가 %d km인 직사각형의 넓이는 몇 km²입니까?" % (a, b) if r.random() < 0 else "가로가 %s m, 세로가 %s m인 직사각형의 넓이는 몇 km²입니까?" % (com(a * 1000), com(b * 1000))
         why = "%s m = %d km, %s m = %d km이므로 %d × %d = %d (km²)." % (com(a * 1000), a, com(b * 1000), b, a, b, ans)
         wr = [a * b * 1000, a * b * 100, a * b * 1000000, a + b]; f = lambda v: com(v) + " km²"
-    ch, an = mcp(r, ans, wr, fmt=f, lo=0)
+    wr = list(dict.fromkeys([w for w in wr if w != ans] + [ans * 10, ans * 100, ans * 1000, ans * 10000]
+                            + [ans // d for d in (10, 100, 1000, 10000) if ans % d == 0]))
+    ch, an = _bmc(r, ans, wr, fmt=f, lo=0)
     return dict(type="mc", prompt=p, choices=ch, answer=an, why=why, topic="넓이의 단위", level="하")
 
 
@@ -145,8 +304,8 @@ def q3(r):
     ans = b * h
     assert shoelace(P) == ans
     f = Fig(P); f.poly(P); f.line((o, h), (o, 0), dash=True); f.right((o, 0), (1, 0), (0, 1))
-    f.mid((0, 0), (b, 0), "%dcm" % b, dy=12); f.mid((o, h), (o, 0), "%dcm" % h, dx=-14 if o > 2 else 16)
-    f.mid((b, 0), (b + o, h), "%dcm" % l, dx=18)
+    f.mid((0, 0), (b, 0), "%dcm" % b, dy=12)
+    f.along((b, 0), (b + o, h), "%dcm" % l, first=(1, 0)); f.vlabel((o, h), (o, 0), "%dcm" % h)
     ch, an = mcp(r, ans, [b * l, b * h // 2 if b * h % 2 == 0 else ans + b, 2 * (b + l), b * l // 2 if b * l % 2 == 0 else ans - b, (b + h) * 2], lo=0, fmt=lambda x: "%d cm²" % x)
     return dict(type="mc", prompt="오른쪽 평행사변형은 밑변이 %d cm, 높이가 %d cm이고, 비스듬한 변의 길이가 %d cm입니다. 이 평행사변형의 넓이는 몇 cm²입니까?" % (b, h, l), figure=f.svg(), choices=ch, answer=an,
                 why="(밑변) × (높이) = %d × %d = %d (cm²). 비스듬한 변 %d cm는 높이가 아니다." % (b, h, ans, l), topic="평행사변형의 넓이", level="하")
@@ -165,8 +324,8 @@ def q4(r):
     f = Fig(P + [(x, 0)]); f.poly(P); f.line((x, h), (x, 0), dash=True); f.right((x, 0), (-1, 0), (0, 1))
     if obt:
         f.line((b, 0), (x, 0), dash=True)
-    f.mid((0, 0), (b, 0), "%dcm" % b, dy=12); f.mid((x, h), (x, 0), "%dcm" % h, dx=16)
-    f.mid((0, 0), (x, h), "%dcm" % l, dx=-16, dy=-4)
+    f.mid((0, 0), (b, 0), "%dcm" % b, dy=12)
+    f.mid((0, 0), (x, h), "%dcm" % l, dx=-16, dy=-4); f.vlabel((x, h), (x, 0), "%dcm" % h)
     ch, an = mcp(r, ans, [b * h, b * l // 2 if b * l % 2 == 0 else b * l, b * l, (b + h), ans + h], lo=0, fmt=lambda x: "%d cm²" % x)
     return dict(type="mc", prompt="오른쪽 삼각형은 밑변이 %d cm, 높이가 %d cm이고, 한 변의 길이가 %d cm입니다. 이 삼각형의 넓이는 몇 cm²입니까?" % (b, h, l), figure=f.svg(), choices=ch, answer=an,
                 why="(밑변) × (높이) ÷ 2 = %d × %d ÷ 2 = %d (cm²)." % (b, h, ans), topic="삼각형의 넓이", level="하")
@@ -180,17 +339,18 @@ def q5(r):
     P = [(0, q / 2.0), (p / 2.0, 0), (p, q / 2.0), (p / 2.0, q)]
     ans = p * q // 2
     assert shoelace(P) == ans
-    f = Fig(P, mw=130, mh=90); f.poly(P); f.line(P[0], P[2], dash=True); f.line(P[1], P[3], dash=True)
-    f.text((p * 0.25, q / 2.0), "%dcm" % p, dy=-9); f.text((p / 2.0, q * 0.75), "%dcm" % q, dx=16)
+    # 대각선 길이는 도형 바깥 치수선으로 적는다(대각선의 절반 자리에 적으면 절반의 길이로 읽힌다)
+    def draw(lq):
+        g = Fig(P, mw=110, mh=62, pad=(46, 26)); g.poly(P); g.line(P[0], P[2], dash=True); g.line(P[1], P[3], dash=True)
+        g.dim((0, 0), (p, 0), "%dcm" % p, 0, 9, ly=11); g.dim((p, 0), (p, q), lq, 9, 0, lx=20)
+        return g.svg()
     kind = r.choice(["마름모", "역"])
     if kind == "마름모":
         ch, an = mcp(r, ans, [p * q, p * q // 4 if p * q % 4 == 0 else ans + 1, p + q, 2 * (p + q)], lo=0, fmt=lambda x: "%d cm²" % x)
-        return dict(type="mc", prompt="오른쪽 마름모의 두 대각선의 길이는 %d cm, %d cm입니다. 이 마름모의 넓이는 몇 cm²입니까?" % (p, q), figure=f.svg(), choices=ch, answer=an,
+        return dict(type="mc", prompt="오른쪽 마름모의 두 대각선의 길이는 %d cm, %d cm입니다. 이 마름모의 넓이는 몇 cm²입니까?" % (p, q), figure=draw("%dcm" % q), choices=ch, answer=an,
                     why="(한 대각선) × (다른 대각선) ÷ 2 = %d × %d ÷ 2 = %d (cm²)." % (p, q, ans), topic="마름모의 넓이", level="중")
-    f2 = Fig(P, mw=130, mh=90); f2.poly(P); f2.line(P[0], P[2], dash=True); f2.line(P[1], P[3], dash=True)
-    f2.text((p * 0.25, q / 2.0), "%dcm" % p, dy=-9); f2.text((p / 2.0, q * 0.75), "□cm", dx=16)
     ch, an = mcp(r, q, [2 * ans // p + 2, ans // p if ans % p == 0 else q - 1, ans - p, q * 2, q + 1], lo=0)
-    return dict(type="mc", prompt="오른쪽 마름모의 넓이는 %d cm²이고 한 대각선의 길이는 %d cm입니다. □ 안에 알맞은 수는?" % (ans, p), figure=f2.svg(), choices=ch, answer=an,
+    return dict(type="mc", prompt="오른쪽 마름모의 넓이는 %d cm²이고, 두 대각선의 길이는 %d cm와 □ cm입니다. □ 안에 알맞은 수는 무엇입니까?" % (ans, p), figure=draw("□cm"), choices=ch, answer=an,
                 why="%d × □ ÷ 2 = %d이므로 □ = %d × 2 ÷ %d = %d." % (p, ans, ans, p, q), topic="마름모의 넓이", level="중")
 
 
@@ -206,7 +366,7 @@ def q6(r):
     f = Fig(P); f.poly(P)
     hx = o if o > 0 else o + a / 2.0
     f.line((hx, h), (hx, 0), dash=True); f.right((hx, 0), (1, 0), (0, 1))
-    f.mid((0, 0), (b, 0), "%dcm" % b, dy=12); f.mid((o, h), (o + a, h), "%dcm" % a, dy=-11); f.mid((hx, h), (hx, 0), "%dcm" % h, dx=-14 if hx > 1 else 16)
+    f.mid((0, 0), (b, 0), "%dcm" % b, dy=12); f.mid((o, h), (o + a, h), "%dcm" % a, dy=-11); f.vlabel((hx, h), (hx, 0), "%dcm" % h)
     ch, an = mcp(r, ans, [(a + b) * h, a * b * h // 2 if a * b * h % 2 == 0 else a * b * h, b * h // 2 if b * h % 2 == 0 else b * h, (a + b + h) * 2, a * h + b], lo=0, fmt=lambda x: "%d cm²" % x)
     return dict(type="mc", prompt="오른쪽 사다리꼴은 윗변이 %d cm, 아랫변이 %d cm, 높이가 %d cm입니다. 이 사다리꼴의 넓이는 몇 cm²입니까?" % (a, b, h), figure=f.svg(), choices=ch, answer=an,
                 why="(윗변 + 아랫변) × (높이) ÷ 2 = (%d + %d) × %d ÷ 2 = %d (cm²)." % (a, b, h, ans), topic="사다리꼴의 넓이", level="중")
@@ -230,58 +390,74 @@ def foot(p, a, b):
 
 
 def q8(r):
-    cand = [(a, o, h, l) for (o, h, l) in TRIP for a in range(6, 31) if a * h % l == 0 and a != l and o < a]
+    # a ≤ 2.2 × l : 다른 높이(점선)가 도형보다 지나치게 길어 그림이 납작해지는 경우를 뺀다
+    cand = [(a, o, h, l) for (o, h, l) in TRIP for a in range(6, 31) if a * h % l == 0 and a != l and o < a and a <= 2.2 * l]
+    cand = [c for c in cand if _q8fig(*c)[1] >= 2]
+    assert len(cand) >= 10
     a, o, h, l = r.choice(cand)
     hb = a * h // l
-    P = [(0, 0), (a, 0), (a + o, h), (o, h)]
-    assert shoelace(P) == a * h == l * hb
-    fo, t = foot((0, 0), (a, 0), (a + o, h))           # 꼭짓점 (0,0)에서 변 (a,0)-(a+o,h)에 내린 수선
-    assert abs(math.dist((0, 0), fo) - hb) < 1e-9
-    f = Fig(P + [fo]); f.poly(P)
-    f.line((o, h), (o, 0), dash=True); f.right((o, 0), (1, 0), (0, 1))
-    if not (0 <= t <= 1):
-        f.line((a, 0) if t < 0 else (a + o, h), fo, dash=True)
-    f.line((0, 0), fo, dash=True)
-    f.mid((0, 0), (a, 0), "%dcm" % a, dy=12); f.mid((o, h), (o, 0), "%dcm" % h, dx=-14 if o > 1 else 14)
-    f.mid((a, 0), (a + o, h), "%dcm" % l, dx=18); f.mid((0, 0), fo, "□cm", dy=-9)
+    f = _q8fig(a, o, h, l)[0]
     ch, an = mcp(r, hb, [a * h // o if o and a * h % o == 0 else hb + 2, h, l, a * h // 2 // l if a * h // 2 % l == 0 else hb - 1, hb * 2], lo=0)
     return dict(type="mc", prompt="오른쪽 평행사변형에서 %d cm인 변을 밑변으로 하면 높이는 %d cm입니다. %d cm인 변을 밑변으로 할 때의 높이가 □ cm이면, □ 안에 알맞은 수는 무엇입니까?" % (a, h, l), figure=f.svg(), choices=ch, answer=an,
                 why="넓이 %d × %d = %d (cm²). 밑변을 %d cm로 보면 %d × □ = %d, □ = %d." % (a, h, a * h, l, l, a * h, hb), topic="평행사변형의 높이", level="중")
 
 
+def _q8fig(a, o, h, l):
+    hb = a * h // l
+    P = [(0, 0), (a, 0), (a + o, h), (o, h)]
+    assert shoelace(P) == a * h == l * hb
+    fo, t = foot((0, 0), (a, 0), (a + o, h))           # 꼭짓점 (0,0)에서 변 (a,0)-(a+o,h)에 내린 수선
+    assert abs(math.dist((0, 0), fo) - hb) < 1e-9
+    f = Fig(P + [fo], mw=175, mh=84); f.poly(P)
+    f.line((o, h), (o, 0), dash=True); f.right((o, 0), (1, 0), (0, 1))
+    if not (0 <= t <= 1):
+        f.line((a, 0) if t < 0 else (a + o, h), fo, dash=True)
+    f.line((0, 0), fo, dash=True)
+    u1, u2 = unit((0 - fo[0], 0 - fo[1])), unit((a - fo[0], 0 - fo[1]))
+    f.right(fo, u1, u2)
+    # 밑변 길이는 윗변 위에 적는다(아래쪽은 점선 높이와 겹친다)
+    f.mid((o, h), (a + o, h), "%dcm" % a, dy=-11)
+    g1 = f.along((a, 0), (a + o, h), "%dcm" % l, first=(1, 0))
+    g2 = f.vlabel((o, h), (o, 0), "%dcm" % h)
+    g3 = f.along((0, 0), fo, "□cm", first=(-1, 0))      # 왼쪽 아래(도형 바깥)를 먼저
+    return f, min(g1, g2, g3)
+
+
 def q9(r):
+    notch = r.random() < .6
     while True:
         W, H = r.randint(10, 30), r.randint(8, 24)
         xs = sorted(r.sample(range(2, W - 1), 2), reverse=True)
         ys = sorted(r.sample(range(2, H - 1), 2))
-        notch = r.random() < .6
         e, w = r.randint(2, 6), r.randint(2, 4)
-        if xs[1] > w + 2:
+        if xs[1] <= w + 2:
+            continue
+        if not notch:
+            break
+        nx = r.randint(1, xs[1] - w - 1)
+        kk = min(160.0 / W, 76.0 / H)                   # 그림 배율: 들어간 부분이 눈에 보이고 글자를 쓸 자리가 있어야 한다
+        if e <= ys[0] - 2 and e * kk >= 16 and w * kk >= 12 and (W - nx - w) * kk >= 40:
             break
     x1, x2 = xs; y1, y2 = ys
     P = [(0, 0)]
     if notch:
-        nx = r.randint(1, x2 - w - 1)
         P += [(nx, 0), (nx, e), (nx + w, e), (nx + w, 0)]
-        if e >= y1:
-            e = y1 - 1; P[2] = (nx, e); P[3] = (nx + w, e)
     P += [(W, 0), (W, y1), (x1, y1), (x1, y2), (x2, y2), (x2, H), (0, H)]
     pr = round(perim(P))
     assert abs(perim(P) - pr) < 1e-9 and pr == 2 * (W + H) + (2 * e if notch else 0)
-    f = Fig(P, mw=160, mh=95); f.poly(P)
+    f = Fig(P, mw=160, mh=76); f.poly(P)
     f.mid((0, 0), (0, H), "%dcm" % H, dx=-17); f.mid((0, H), (x2, H), "", dy=-10)
     f.text((W / 2.0, 0), "%dcm" % W, dy=14)
     if notch:
-        f.line((0, 0), (W, 0), dash=True)
-        f.mid((nx + w, 0), (nx + w, e), "%dcm" % e, dx=15)
-    else:
-        f.line((0, 0), (W, 0))
+        f.line((nx, 0), (nx + w, 0), dash=True)
+        f.mid((nx + w, 0), (nx + w, e), "%dcm" % e, dx=17)
     ans = pr
     wrong = [2 * (W + H), W + H + y1 + x1, W * H, 2 * (W + H) - 2 * e, ans + 2 * e, W + H + (y2 - y1) + (W - x2)]
-    ch, an = mcp(r, ans, [x for x in wrong if x != ans], lo=0)
-    txt = "모든 각이 직각인 도형입니다" + (" (점선은 아래쪽 변이 들어간 부분을 나타냅니다)" if notch else "")
+    ch, an = mcp(r, ans, [x for x in wrong if x != ans], lo=0, fmt=lambda x: "%d cm" % x)
+    txt = "모든 각이 직각인 도형" + ("이고, 아래쪽 변에는 안으로 %d cm만큼 들어간 부분이 있습니다" % e if notch else "입니다")
     return dict(type="mc", prompt="오른쪽은 %s. 이 도형의 둘레는 몇 cm입니까?" % txt, figure=f.svg(), choices=ch, answer=an,
-                why="계단 부분의 가로·세로 변을 옮기면 가로 %d cm, 세로 %d cm인 직사각형의 둘레와 같다%s: %d (cm)." % (W, H, (", 들어간 부분 %d cm가 2번 더해진다" % e) if notch else "", ans),
+                why="계단 부분의 가로·세로 변을 바깥쪽으로 옮기면 가로 %d cm, 세로 %d cm인 직사각형의 둘레 (%d + %d) × 2 = %d (cm)와 같다.%s" % (
+                    W, H, W, H, 2 * (W + H), (" 들어간 부분의 세로 변 %d cm가 2개 더 있으므로 %d + %d × 2 = %d (cm)." % (e, 2 * (W + H), e, ans)) if notch else ""),
                 topic="직각으로 이루어진 도형의 둘레", level="상")
 
 
@@ -291,19 +467,30 @@ def q10(r):
         for a in range(x + 1, 36):
             if a * h % l == 0 and a * x < l * l and a != l and a * h // l != h and h <= a and a - x >= 3 and x >= 2:
                 cand.append((a, x, h, l))
-    a, x, h, l = r.choice(cand)
+    while True:
+        a, x, h, l = r.choice(cand)
+        f, gap = _q10fig(a, x, h, l)
+        if gap >= 1.8:                                  # 글자가 선·다른 글자와 겹치지 않는 삼각형만 쓴다
+            break
     hb = a * h // l
-    A, B, C = (0, 0), (a, 0), (x, h)
-    fo, t = foot(B, A, C)
-    assert 0 < t < 1 and abs(math.dist(B, fo) - hb) < 1e-9 and shoelace([A, B, C]) * 2 == a * h
-    f = Fig([A, B, C], mh=85); f.poly([A, B, C])
-    f.line(C, (x, 0), dash=True); f.right((x, 0), (1, 0), (0, 1)); f.line(B, fo, dash=True)
-    f.mid(A, B, "%dcm" % a, dy=12); f.mid(C, (x, 0), "%dcm" % h, dx=12 if x < a - 1 else -14)
-    f.side(A, C, B, "%dcm" % l, d=14); f.side(B, fo, C, "□cm", d=14)
     ch, an = mcp(r, hb, [hb + 1, h, a * h // 2 // l if (a * h // 2) % l == 0 else hb - 2, l - h, a - x], lo=0)
     return dict(type="mc", prompt="오른쪽 삼각형에서 %d cm인 변을 밑변으로 하면 높이는 %d cm입니다. %d cm인 변을 밑변으로 할 때의 높이가 □ cm이면, □ 안에 알맞은 수는 무엇입니까?" % (a, h, l), figure=f.svg(), choices=ch, answer=an,
                 why="넓이 %d × %d ÷ 2 = %s (cm²). 밑변을 %d cm로 보면 %d × □ ÷ 2 = %s, □ = %d." % (a, h, plain(F(a * h, 2)), l, l, plain(F(a * h, 2)), hb),
                 topic="삼각형의 높이", level="상")
+
+
+def _q10fig(a, x, h, l):
+    hb = a * h // l
+    A, B, C = (0, 0), (a, 0), (x, h)
+    fo, t = foot(B, A, C)
+    assert 0 < t < 1 and abs(math.dist(B, fo) - hb) < 1e-9 and shoelace([A, B, C]) * 2 == a * h
+    f = Fig([A, B, C], mw=185, mh=96); f.poly([A, B, C])
+    f.line(C, (x, 0), dash=True); f.right((x, 0), (1, 0), (0, 1)); f.line(B, fo, dash=True)
+    f.right(fo, unit((B[0] - fo[0], B[1] - fo[1])), unit((A[0] - fo[0], A[1] - fo[1])))
+    f.mid(A, B, "%dcm" % a, dy=12); f.side(A, C, B, "%dcm" % l, d=14)
+    g1 = f.along(B, fo, "□cm", fracs=(.3, .2, .4, .5, .12, .6, .7, .8), first=(0, 1))     # 점선 아래쪽을 먼저
+    g2 = f.vlabel(C, (x, 0), "%dcm" % h, prefer=-1)
+    return f, min(g1, g2)
 
 
 def q11(r):
@@ -329,7 +516,7 @@ def q12(r):
     # 넓이를 좌표 격자로 다시 계산: 길(가로 띠 ∪ 비스듬한 띠)을 뺀 부분. 비스듬한 띠는 각 높이에서 가로 길이가 w.
     road = W * w + H * w - w * w
     assert W * H - road == ans
-    f = Fig([(0, 0), (W, H)], mw=165, mh=95, pad=(24, 16))
+    f = Fig([(0, 0), (W, H)], mw=165, mh=80, pad=(26, 22))
     f.poly([(0, 0), (W, 0), (W, H), (0, H)])
     f.poly([(0, yb), (W, yb), (W, yb + w), (0, yb + w)], fill="#d9d9d9")
     f.poly([(xb, 0), (xb + w, 0), (xb + w + sh, H), (xb + sh, H)], fill="#d9d9d9")
@@ -346,11 +533,11 @@ def q12(r):
 def s13(r):
     while True:
         b, h, c = r.randint(4, 20), r.randint(3, 15), r.randint(4, 24)
-        if 2 * b * h % c == 0 and c != b:
+        if 2 * b * h % c == 0 and c != b and 2 * b * h // c <= 30 and 2 * b * h // c not in (b, h, c):
             break
     ans = 2 * b * h // c
     return dict(type="short", prompt="밑변이 %d cm, 높이가 %d cm인 평행사변형과 넓이가 같은 삼각형이 있습니다. 이 삼각형의 밑변이 %d cm일 때, 높이는 몇 cm인지 구하시오." % (b, h, c),
-                answer=str(ans), accept=[str(ans), "%dcm" % ans], unit="cm",
+                answer=str(ans), accept=[str(ans), "%dcm" % ans, "%d cm" % ans], unit="cm",
                 why="평행사변형 넓이 %d × %d = %d (cm²). %d × (높이) ÷ 2 = %d, 높이 = %d (cm)." % (b, h, b * h, c, b * h, ans), topic="넓이가 같은 도형", level="중")
 
 
@@ -413,7 +600,7 @@ def s16(r):
     f.text(A, "ㄱ", dx=-4, dy=-10); f.text(B, "ㄴ", dx=-9); f.text(C, "ㄷ", dx=9); f.text(D, "ㄹ", dx=4, dy=-10); f.text(E, "ㅁ", dy=12)
     hx = o + a / 2.0
     f.line((hx, h), (hx, 0), dash=True)
-    f.mid(A, D, "%dcm" % a, dy=-10); f.mid((hx, h), (hx, 0), "%dcm" % h, dx=14)
+    f.mid(A, D, "%dcm" % a, dy=-10); f.vlabel((hx, h), (hx, 0), "%dcm" % h)
     cond = "삼각형 ㄱㄴㅁ과 사각형 ㄱㅁㄷㄹ의 넓이가 같습니다" if k == 1 else "사각형 ㄱㅁㄷㄹ의 넓이가 삼각형 ㄱㄴㅁ의 넓이의 %d배입니다" % k
     return dict(type="essay", prompt=("오른쪽 사다리꼴 ㄱㄴㄷㄹ에서 변 ㄱㄹ은 %d cm, 변 ㄴㄷ은 %d cm, 높이는 %d cm입니다. 선분 ㄱㅁ을 그었더니 %s. 다음 물음에 답하시오.%s\n"
                                       "(1) 사다리꼴 ㄱㄴㄷㄹ의 넓이는 몇 cm²입니까?\n(2) 선분 ㄴㅁ의 길이는 몇 cm입니까?") % (a, b, h, cond, ESS),

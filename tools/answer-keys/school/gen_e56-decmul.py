@@ -4,6 +4,93 @@ import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); 
 from t3_e5util import *
 from t3_e5util import _final
 
+# ==== 정답 번호를 ①~⑤에 고르게 (B팀 · common.py 는 그대로 두고 이 단원 안에서 감싼다) ====
+# 지금까지 가장 덜 나온 번호를 정답 자리로 정하고, 정답보다 작은 오답 k개 · 큰 오답 4−k개를 고른다(앞에 적힌 '실수 유형' 오답이 먼저 쓰인다).
+_mc_common = mc
+_POS = [0, 0, 0, 0, 0]
+
+
+def _pick(r, feas):
+    feas = list(feas)
+    m = min(_POS[k] for k in feas)
+    c = [k for k in feas if _POS[k] == m]
+    k = r.choice(c) if r is not None else c[0]
+    _POS[k] += 1
+    return k
+
+
+def note(an):
+    """손으로 짠 보기의 정답 번호도 세어 두어 다른 문항이 균형을 맞추게 한다."""
+    _POS[int(an) - 1] += 1
+    return an
+
+
+def bsorted(r, ans, cands, key=lambda v: v):
+    """값(또는 key) 순서로 늘어놓는 보기: (보기 5개, 정답 번호)."""
+    used, lows, highs = [ans], [], []
+    for c in cands:
+        if c in used or key(c) == key(ans):
+            continue
+        used.append(c)
+        (lows if key(c) < key(ans) else highs).append(c)
+    feas = [k for k in range(5) if k <= len(lows) and 4 - k <= len(highs)]
+    assert feas, ("보기가 모자람", ans, cands)
+    k = _pick(r, feas)
+    return sorted(lows[:k] + highs[:4 - k] + [ans], key=key), str(k + 1)
+
+
+def _bmc(r, ans, cands, fmt=None, lo=None, hi=None):
+    if fmt is None:
+        fmt = fs
+    ok = lambda v: (lo is None or v > lo) and (hi is None or v <= hi)
+    opts, a = bsorted(r, ans, [c for c in cands if isinstance(c, (int, F)) and not isinstance(c, bool) and ok(c)])
+    shown = [fmt(o) for o in opts]
+    assert len(set(shown)) == 5 and opts.count(ans) == 1, ("보기 중복", shown)
+    return shown, a
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None):
+    """common.mc 와 같은 모양. 수 보기는 모자라는 쪽에 '정답 ± 한 칸' 값을 덧붙인다(자연수 답이면 자연수만, 0·음수 없음)."""
+    if keep_order or not isinstance(ans, (int, F)) or isinstance(ans, bool):
+        ch, a = _mc_common(r, ans, wrong, fmt=fmt, keep_order=keep_order, lo=lo, hi=hi)
+        note(a)
+        return ch, a
+    wrong = list(wrong)
+    if isinstance(ans, int) or F(ans).denominator == 1 and all(F(w).denominator == 1 for w in wrong if isinstance(w, (int, F))):
+        u = 1
+    else:
+        u = F(1, F(ans).denominator) if F(ans).denominator > 1 else F(1, 2)
+    floor = 0 if (lo is None or lo >= 0) else lo
+    extra = [e for k in range(1, 7) for e in (ans + u * k, ans - u * k) if e > floor]
+    if u != 1:
+        extra += [e for e in (ans + 1, ans - 1, ans + 2) if e > floor]
+    return _bmc(r, ans, wrong + extra, fmt=fmt, lo=lo, hi=hi)
+
+
+def shuffled(r, ans, wrongs):
+    """문자열 보기: 오답은 섞고, 정답 자리는 덜 나온 번호로."""
+    opts = [ans]
+    for w in wrongs:
+        if w not in opts:
+            opts.append(w)
+        if len(opts) == 5:
+            break
+    assert len(opts) == 5, ("보기 부족", ans, wrongs)
+    rest = opts[1:]
+    r.shuffle(rest)
+    k = _pick(r, range(5))
+    rest.insert(k, ans)
+    return rest, str(k + 1)
+
+
+smc = shuffled
+
+
+def by_key(ans, wrongs, key):
+    return bsorted(None, ans, wrongs, key)
+# ==== (정답 번호 고르게 끝) ====
+
+
 META = dict(unit="e56-decmul", tag="초5-06", title="소수의 곱셈", grade="초5")
 
 
@@ -27,8 +114,12 @@ def shift(v):
 
 
 def dmc(r, ans, wrong, unit=""):
-    wrong = [w for w in wrong if w > 0 and w != ans]
-    ch, an = mc(r, ans, wrong, fmt=dec, lo=0)
+    ans = F(ans)
+    u = F(1, 10 ** (len(dec(ans).split(".")[1]) if "." in dec(ans) else 0))          # 정답의 끝자리 단위
+    # 실수 오답(wrong)을 먼저 쓰고, 정답 번호가 ②·③에 몰리지 않게 작은 쪽·큰 쪽 후보를 덧붙인다
+    extra = [ans * 10, ans / 10, ans + u, ans - u, ans * 100, ans / 100, ans + 10 * u, ans - 10 * u, ans + 2 * u, ans - 2 * u, ans + 3 * u, ans - 3 * u]
+    wrong = [w for w in list(wrong) + extra if w > 0 and w != ans and (F(w) * 10 ** 4).denominator == 1]
+    ch, an = _bmc(r, ans, wrong, fmt=dec, lo=0)
     return [c + unit for c in ch], an
 
 
@@ -63,7 +154,7 @@ def q4(r):
     """a × b = c 를 이용 — 계산 결과가 c ÷ 10^s 인 식"""
     while True:
         a, b = r.randint(12, 89), r.randint(12, 89)
-        if a % 10 and b % 10 and (a * b) % 10:
+        if a % 10 and b % 10 and (a * b) % 10 and a != b:
             break
     c = a * b
     s = r.choice([2, 3])
@@ -204,7 +295,7 @@ def s14(r):
     model = "(1 kg의 값) × (무게) = %d × %s = %d(원)." % (P, dec(w), cost)
     return dict(type="essay", prompt=prompt, answer="%d원" % cost, h=44, model=model,
                 keyPoints=["식 %d × %s" % (P, dec(w)), "소수점 위치", "답 %d원" % cost],
-                rubric=[{"text": "식 %d × %s 을 세움" % (P, dec(w)), "points": 3},
+                rubric=[{"text": "식을 세움: %d × %s" % (P, dec(w)), "points": 3},
                         {"text": "소수점의 위치를 바르게 하여 계산함", "points": 3}, {"text": "답 %d원" % cost, "points": 2}],
                 topic="소수의 곱셈 활용", level="중상")
 
@@ -222,8 +313,8 @@ def s15(r):
     model = "(1) 어떤 수를 □라 하면 □ + %s = %s, □ = %s − %s = %s. (2) %s × %s = %s." % (dec(a), dec(c), dec(c), dec(a), dec(x), dec(x), dec(a), dec(right))
     return dict(type="essay", prompt=prompt, answer="(1) %s (2) %s" % (dec(x), dec(right)), h=52, model=model,
                 keyPoints=["□ + %s = %s" % (dec(a), dec(c)), "어떤 수 %s" % dec(x), "%s × %s" % (dec(x), dec(a)), "답 %s" % dec(right)],
-                rubric=[{"text": "잘못 계산한 식 □ + %s = %s 을 세움" % (dec(a), dec(c)), "points": 3}, {"text": "(1) 어떤 수 %s" % dec(x), "points": 3},
-                        {"text": "바른 식 %s × %s 을 세움" % (dec(x), dec(a)), "points": 2}, {"text": "(2) %s" % dec(right), "points": 2}],
+                rubric=[{"text": "잘못 계산한 식을 세움: □ + %s = %s" % (dec(a), dec(c)), "points": 3}, {"text": "(1) 어떤 수 %s" % dec(x), "points": 3},
+                        {"text": "바른 식을 세움: %s × %s" % (dec(x), dec(a)), "points": 2}, {"text": "(2) %s" % dec(right), "points": 2}],
                 topic="잘못 계산한 식", level="상")
 
 
@@ -235,7 +326,8 @@ def s16(r):
             x, y = F(p[0] * 10 + p[1], 10), F(p[2] * 10 + p[3], 10)
             vals.setdefault(x * y, []).append((x, y))
         mx_, mn_ = max(vals), min(vals)
-        if len(cards) == 4:
+        # 가장 큰(작은) 곱을 만드는 식이 순서만 바꾼 한 가지뿐일 때만 출제 (예: 1.2 × 6.3 = 2.1 × 3.6 처럼 다른 식이 같은 곱이면 답이 둘)
+        if len({frozenset(t) for t in vals[mx_]}) == 1 and len({frozenset(t) for t in vals[mn_]}) == 1:
             break
     # 다른 방법으로 검산: 정수 곱으로 계산 후 100으로 나눈다
     ints = [(p[0] * 10 + p[1]) * (p[2] * 10 + p[3]) for p in itertools.permutations(cards)]
@@ -250,8 +342,8 @@ def s16(r):
     return dict(type="essay", prompt=prompt, answer="(1) %s × %s = %s (2) %s × %s = %s" % (dec(bx[0]), dec(bx[1]), dec(mx_), dec(sx[0]), dec(sx[1]), dec(mn_)), h=64,
                 model=model + " (두 수의 순서를 바꾼 식도 정답)",
                 keyPoints=["(1) %s × %s" % (dec(bx[0]), dec(bx[1])), "(1) %s" % dec(mx_), "(2) %s × %s" % (dec(sx[0]), dec(sx[1])), "(2) %s" % dec(mn_)],
-                rubric=[{"text": "(1) 곱이 가장 큰 식 %s × %s" % (dec(bx[0]), dec(bx[1])), "points": 4}, {"text": "(1) 곱 %s" % dec(mx_), "points": 3},
-                        {"text": "(2) 곱이 가장 작은 식 %s × %s" % (dec(sx[0]), dec(sx[1])), "points": 4}, {"text": "(2) 곱 %s" % dec(mn_), "points": 3}],
+                rubric=[{"text": "(1) 곱이 가장 큰 식 %s × %s (두 수의 순서를 바꾼 %s × %s 도 인정)" % (dec(bx[0]), dec(bx[1]), dec(bx[1]), dec(bx[0])), "points": 4}, {"text": "(1) 곱 %s" % dec(mx_), "points": 3},
+                        {"text": "(2) 곱이 가장 작은 식 %s × %s (두 수의 순서를 바꾼 %s × %s 도 인정)" % (dec(sx[0]), dec(sx[1]), dec(sx[1]), dec(sx[0])), "points": 4}, {"text": "(2) 곱 %s" % dec(mn_), "points": 3}],
                 topic="수 카드로 소수의 곱셈식 만들기", level="최상")
 
 

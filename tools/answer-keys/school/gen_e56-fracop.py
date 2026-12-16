@@ -4,6 +4,93 @@ import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); 
 from t3_e5util import *
 from t3_e5util import _final
 
+# ==== 정답 번호를 ①~⑤에 고르게 (B팀 · common.py 는 그대로 두고 이 단원 안에서 감싼다) ====
+# 지금까지 가장 덜 나온 번호를 정답 자리로 정하고, 정답보다 작은 오답 k개 · 큰 오답 4−k개를 고른다(앞에 적힌 '실수 유형' 오답이 먼저 쓰인다).
+_mc_common = mc
+_POS = [0, 0, 0, 0, 0]
+
+
+def _pick(r, feas):
+    feas = list(feas)
+    m = min(_POS[k] for k in feas)
+    c = [k for k in feas if _POS[k] == m]
+    k = r.choice(c) if r is not None else c[0]
+    _POS[k] += 1
+    return k
+
+
+def note(an):
+    """손으로 짠 보기의 정답 번호도 세어 두어 다른 문항이 균형을 맞추게 한다."""
+    _POS[int(an) - 1] += 1
+    return an
+
+
+def bsorted(r, ans, cands, key=lambda v: v):
+    """값(또는 key) 순서로 늘어놓는 보기: (보기 5개, 정답 번호)."""
+    used, lows, highs = [ans], [], []
+    for c in cands:
+        if c in used or key(c) == key(ans):
+            continue
+        used.append(c)
+        (lows if key(c) < key(ans) else highs).append(c)
+    feas = [k for k in range(5) if k <= len(lows) and 4 - k <= len(highs)]
+    assert feas, ("보기가 모자람", ans, cands)
+    k = _pick(r, feas)
+    return sorted(lows[:k] + highs[:4 - k] + [ans], key=key), str(k + 1)
+
+
+def _bmc(r, ans, cands, fmt=None, lo=None, hi=None):
+    if fmt is None:
+        fmt = fs
+    ok = lambda v: (lo is None or v > lo) and (hi is None or v <= hi)
+    opts, a = bsorted(r, ans, [c for c in cands if isinstance(c, (int, F)) and not isinstance(c, bool) and ok(c)])
+    shown = [fmt(o) for o in opts]
+    assert len(set(shown)) == 5 and opts.count(ans) == 1, ("보기 중복", shown)
+    return shown, a
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None):
+    """common.mc 와 같은 모양. 수 보기는 모자라는 쪽에 '정답 ± 한 칸' 값을 덧붙인다(자연수 답이면 자연수만, 0·음수 없음)."""
+    if keep_order or not isinstance(ans, (int, F)) or isinstance(ans, bool):
+        ch, a = _mc_common(r, ans, wrong, fmt=fmt, keep_order=keep_order, lo=lo, hi=hi)
+        note(a)
+        return ch, a
+    wrong = list(wrong)
+    if isinstance(ans, int) or F(ans).denominator == 1 and all(F(w).denominator == 1 for w in wrong if isinstance(w, (int, F))):
+        u = 1
+    else:
+        u = F(1, F(ans).denominator) if F(ans).denominator > 1 else F(1, 2)
+    floor = 0 if (lo is None or lo >= 0) else lo
+    extra = [e for k in range(1, 7) for e in (ans + u * k, ans - u * k) if e > floor]
+    if u != 1:
+        extra += [e for e in (ans + 1, ans - 1, ans + 2) if e > floor]
+    return _bmc(r, ans, wrong + extra, fmt=fmt, lo=lo, hi=hi)
+
+
+def shuffled(r, ans, wrongs):
+    """문자열 보기: 오답은 섞고, 정답 자리는 덜 나온 번호로."""
+    opts = [ans]
+    for w in wrongs:
+        if w not in opts:
+            opts.append(w)
+        if len(opts) == 5:
+            break
+    assert len(opts) == 5, ("보기 부족", ans, wrongs)
+    rest = opts[1:]
+    r.shuffle(rest)
+    k = _pick(r, range(5))
+    rest.insert(k, ans)
+    return rest, str(k + 1)
+
+
+smc = shuffled
+
+
+def by_key(ans, wrongs, key):
+    return bsorted(None, ans, wrongs, key)
+# ==== (정답 번호 고르게 끝) ====
+
+
 META = dict(unit="e56-fracop", tag="초5-03", title="약분과 통분", grade="초5")
 
 
@@ -44,7 +131,7 @@ def q1(r):
     ch, an = by_key(bad, good3, key=fkey)
     assert sum(1 for c in ch if fval(c) != F(p, q)) == 1
     return dict(type="mc", prompt="다음 중 %s 크기가 같은 분수가 아닌 것은?" % jo(fr(p, q), "와"), choices=ch, answer=an,
-                why="분모와 분자에 0이 아닌 같은 수를 곱해야 크기가 같다. %s는 그렇지 않다." % bad.replace("[[", "").replace("]]", ""),
+                why="분모와 분자에 0이 아닌 같은 수를 곱해야 크기가 같다. %s 그렇지 않다." % pj(fkey(bad)[1], fkey(bad)[0], "는"),
                 topic="크기가 같은 분수", level="하")
 
 
@@ -57,6 +144,7 @@ def q2(r):
             break
     part = [d for d in range(2, k) if k % d == 0]
     wrong = [fr(a // d, b // d) for d in part] + [fr(p + 1, q), fr(p, q + 1), fr(q - p, q), fr(p * 2, q * 2), fr(p + 1, q + 1), fr(p * 3, q * 3), fr(q, p)]
+    wrong = [w for w in wrong if 0 < fval(w) < 1 and fkey(w)[0] > 1]      # 6/1, 5/4, 4/4 같은 어색한 오답은 뺀다
     ch, an = by_key(fr(p, q), wrong, key=fkey)
     return dict(type="mc", prompt="%s 기약분수로 나타내면?" % jo(fr(a, b), "를"), choices=ch, answer=an,
                 why="%s %d의 최대공약수 %s 분모와 분자를 나누면 %d/%d." % (jo(a, "와"), b, jo(gcd(a, b), "로"), p, q), topic="기약분수", level="하")
@@ -73,10 +161,10 @@ def q3(r):
     non = [d for d in range(2, max(a, b)) if (a % d == 0 or b % d == 0) and not (a % d == 0 and b % d == 0)]
     non = [d for d in non if d < 40]
     bad = r.choice(non)
-    ch, an = mc(r, bad, r.sample(cds, 4))
+    ch, an = _bmc(r, bad, r.sample(cds, len(cds)))             # 공약수만 오답으로(덧붙이는 값 없음)
     assert sum(1 for c in ch if not (a % int(c) == 0 and b % int(c) == 0)) == 1
     return dict(type="mc", prompt="%s 약분하려고 합니다. 분모와 분자를 나눌 수 있는 수가 아닌 것은?" % jo(fr(a, b), "를"), choices=ch, answer=an,
-                why="분모와 분자의 공약수(1 제외)로 나눌 수 있다. 공약수: %s. %d는 공약수가 아니다." % (", ".join(map(str, cds)), bad), topic="약분", level="하")
+                why="분모와 분자의 공약수(1 제외)로 나눌 수 있다. 공약수: %s. %s 공약수가 아니다." % (", ".join(map(str, cds)), jo(bad, "는")), topic="약분", level="하")
 
 
 def q4(r):
@@ -89,11 +177,11 @@ def q4(r):
     mults = [L * k for k in range(1, 6)]
     only = [x for x in range(L + 1, 5 * L) if (x % b == 0) != (x % d == 0)]
     bad = r.choice(only)
-    good = r.sample(mults, 4)
-    ch, an = mc(r, bad, good)
+    good = [L * k for k in range(1, 9)]; r.shuffle(good)       # 공배수만 오답으로(덧붙이는 값 없음)
+    ch, an = _bmc(r, bad, good)
     assert sum(1 for x in ch if not (int(x) % b == 0 and int(x) % d == 0)) == 1
     return dict(type="mc", prompt="%s %s 통분할 때, 공통분모가 될 수 없는 수는?" % (jo(fr(p, b), "와"), jo(fr(c, d), "를")), choices=ch, answer=an,
-                why="공통분모는 %d, %d의 공배수(최소공배수 %d의 배수)이다. %d는 공배수가 아니다." % (b, d, L, bad), topic="통분", level="하")
+                why="공통분모는 %d, %d의 공배수(최소공배수 %d의 배수)이다. %s 공배수가 아니다." % (b, d, L, jo(bad, "는")), topic="통분", level="하")
 
 
 def frac_pool(r, n, dens=(3, 4, 5, 6, 7, 8, 9, 10, 12)):
@@ -235,6 +323,10 @@ def q12(r):
     names = r.sample(NAMES, 5)
     kind = r.choice(["많이", "적게"])
     t = vals.index(max(vals) if kind == "많이" else min(vals))
+    k_ = _pick(r, range(5))                              # 정답인 사람의 자리를 고르게: t번째와 k_번째 칸을 맞바꾼다
+    for lst in (vals, shows):
+        lst[t], lst[k_] = lst[k_], lst[t]
+    t = k_
     return dict(type="mc", prompt="다섯 사람이 오늘 마신 우유의 양을 나타낸 표입니다. 우유를 가장 %s 마신 사람은?" % kind,
                 table={"head": ["이름"] + names, "rows": [["마신 양"] + shows]}, choices=names, answer=str(t + 1),
                 why="소수로 나타내면 %s." % ", ".join("%s %s" % (n, dec(v)) for n, v in zip(names, vals)), topic="분수와 소수의 크기 비교", level="상")
@@ -250,7 +342,7 @@ def s13(r):
     cnt = sum(1 for x in range(1, 100) if x % b == 0 and x % d == 0)
     assert cnt == 99 // L
     return dict(type="short", prompt="%s %s 통분하려고 합니다. 공통분모가 될 수 있는 수 중에서 100보다 작은 수는 모두 몇 개인지 구하시오." % (jo(fr(p, b), "와"), jo(fr(c, d), "를")),
-                answer=str(cnt), accept=[str(cnt), "%d개" % cnt], unit="개",
+                answer=str(cnt), accept=[str(cnt), "%d개" % cnt, "%d 개" % cnt], unit="개",
                 why="공통분모는 %d, %d의 최소공배수 %d의 배수: 99 ÷ %d = %d…이므로 %d개." % (b, d, L, L, 99 // L, cnt), topic="통분(공통분모)", level="중")
 
 
@@ -294,7 +386,7 @@ def s15(r):
         jo(b, "와"), d, L, a, b, A, L, c, d, C, L, pj(A, L, "와"), C, L, L, ", ".join("%d/%d" % (k, L) for k in range(A + 1, C)), gl)
     return dict(type="essay", prompt=prompt, answer="(1) %d/%d, %d/%d (2) %s" % (A, L, C, L, gl), h=56, model=model,
                 keyPoints=["공통분모 %d" % L, "%d/%d, %d/%d" % (A, L, C, L), "기약분수 %s" % gl],
-                rubric=[{"text": "공통분모 %d을(를) 구함" % L, "points": 2}, {"text": "(1) %d/%d, %d/%d" % (A, L, C, L), "points": 3},
+                rubric=[{"text": "공통분모 %s 구함" % jo(L, "를"), "points": 2}, {"text": "(1) %d/%d, %d/%d" % (A, L, C, L), "points": 3},
                         {"text": "두 분수 사이의 분모가 %d인 분수를 모두 찾음" % L, "points": 2}, {"text": "(2) 기약분수 %s" % gl, "points": 3}],
                 topic="통분과 기약분수", level="상")
 
@@ -321,7 +413,7 @@ def s16(r):
     return dict(type="essay", prompt=prompt, answer="(1) %d (2) %d/%d" % (T, num, den), h=64, model=model,
                 keyPoints=["합 %d" % T, "□ = %d" % k, "약분 전 %d/%d" % (k * p, k * q), "처음 분수 %d/%d" % (num, den)],
                 rubric=[{"text": "(1) 바꾼 분수의 분모와 분자의 합 %d" % T, "points": 3},
-                        {"text": "(%d + %d) × □ = %d 에서 □ = %d을(를) 구함" % (p, q, T, k), "points": 4},
+                        {"text": "(%d + %d) × □ = %d 에서 □ = %s 구함" % (p, q, T, jo(k, "를")), "points": 4},
                         {"text": "약분하기 전 분수 %d/%d" % (k * p, k * q), "points": 3},
                         {"text": "(2) 처음 분수 %d/%d" % (num, den), "points": 4}],
                 topic="분수의 변형과 약분", level="최상")

@@ -3,6 +3,93 @@
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 from t3_e5util import *
 
+# ==== 정답 번호를 ①~⑤에 고르게 (B팀 · common.py 는 그대로 두고 이 단원 안에서 감싼다) ====
+# 지금까지 가장 덜 나온 번호를 정답 자리로 정하고, 정답보다 작은 오답 k개 · 큰 오답 4−k개를 고른다(앞에 적힌 '실수 유형' 오답이 먼저 쓰인다).
+_mc_common = mc
+_POS = [0, 0, 0, 0, 0]
+
+
+def _pick(r, feas):
+    feas = list(feas)
+    m = min(_POS[k] for k in feas)
+    c = [k for k in feas if _POS[k] == m]
+    k = r.choice(c) if r is not None else c[0]
+    _POS[k] += 1
+    return k
+
+
+def note(an):
+    """손으로 짠 보기의 정답 번호도 세어 두어 다른 문항이 균형을 맞추게 한다."""
+    _POS[int(an) - 1] += 1
+    return an
+
+
+def bsorted(r, ans, cands, key=lambda v: v):
+    """값(또는 key) 순서로 늘어놓는 보기: (보기 5개, 정답 번호)."""
+    used, lows, highs = [ans], [], []
+    for c in cands:
+        if c in used or key(c) == key(ans):
+            continue
+        used.append(c)
+        (lows if key(c) < key(ans) else highs).append(c)
+    feas = [k for k in range(5) if k <= len(lows) and 4 - k <= len(highs)]
+    assert feas, ("보기가 모자람", ans, cands)
+    k = _pick(r, feas)
+    return sorted(lows[:k] + highs[:4 - k] + [ans], key=key), str(k + 1)
+
+
+def _bmc(r, ans, cands, fmt=None, lo=None, hi=None):
+    if fmt is None:
+        fmt = fs
+    ok = lambda v: (lo is None or v > lo) and (hi is None or v <= hi)
+    opts, a = bsorted(r, ans, [c for c in cands if isinstance(c, (int, F)) and not isinstance(c, bool) and ok(c)])
+    shown = [fmt(o) for o in opts]
+    assert len(set(shown)) == 5 and opts.count(ans) == 1, ("보기 중복", shown)
+    return shown, a
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None):
+    """common.mc 와 같은 모양. 수 보기는 모자라는 쪽에 '정답 ± 한 칸' 값을 덧붙인다(자연수 답이면 자연수만, 0·음수 없음)."""
+    if keep_order or not isinstance(ans, (int, F)) or isinstance(ans, bool):
+        ch, a = _mc_common(r, ans, wrong, fmt=fmt, keep_order=keep_order, lo=lo, hi=hi)
+        note(a)
+        return ch, a
+    wrong = list(wrong)
+    if isinstance(ans, int) or F(ans).denominator == 1 and all(F(w).denominator == 1 for w in wrong if isinstance(w, (int, F))):
+        u = 1
+    else:
+        u = F(1, F(ans).denominator) if F(ans).denominator > 1 else F(1, 2)
+    floor = 0 if (lo is None or lo >= 0) else lo
+    extra = [e for k in range(1, 7) for e in (ans + u * k, ans - u * k) if e > floor]
+    if u != 1:
+        extra += [e for e in (ans + 1, ans - 1, ans + 2) if e > floor]
+    return _bmc(r, ans, wrong + extra, fmt=fmt, lo=lo, hi=hi)
+
+
+def shuffled(r, ans, wrongs):
+    """문자열 보기: 오답은 섞고, 정답 자리는 덜 나온 번호로."""
+    opts = [ans]
+    for w in wrongs:
+        if w not in opts:
+            opts.append(w)
+        if len(opts) == 5:
+            break
+    assert len(opts) == 5, ("보기 부족", ans, wrongs)
+    rest = opts[1:]
+    r.shuffle(rest)
+    k = _pick(r, range(5))
+    rest.insert(k, ans)
+    return rest, str(k + 1)
+
+
+smc = shuffled
+
+
+def by_key(ans, wrongs, key):
+    return bsorted(None, ans, wrongs, key)
+# ==== (정답 번호 고르게 끝) ====
+
+
 META = dict(unit="e56-div", tag="초5-02", title="약수와 배수", grade="초5")
 
 
@@ -22,15 +109,25 @@ def lcm_brute(a, b):
     return next(m for m in range(max(a, b), a * b + 1) if m % a == 0 and m % b == 0)
 
 
+def nmc(r, ans, wrong, lo=0, steps=(1,), keep=None):
+    """mc() 앞에 한 겹: 실수 오답(wrong)을 먼저 쓰고, 정답 번호가 ②·③에 몰리지 않게 정답보다 작은·큰 후보(steps 간격)를 덧붙인다."""
+    extra = []
+    for k in (1, 2, 3, 4):
+        for s in steps:
+            extra += [ans + s * k, ans - s * k]
+    cand = [w for w in list(wrong) + extra if w > lo and (keep is None or keep(w))]
+    return _bmc(r, ans, cand, lo=lo)
+
+
 def q1(r):
     n = r.choice([24, 28, 30, 32, 36, 40, 42, 44, 45, 48, 50, 54, 56, 60, 63, 64, 70, 72, 75, 80, 84, 90, 96])
     ds = divs(n)
     non = [x for x in range(2, n) if n % x and x not in ds]
     bad = r.choice([x for x in non if x < n // 2 + 3])
-    pick = r.sample([d for d in ds if 1 < d < n], 4)
-    ch, a = mc(r, bad, pick)
+    pick = [d for d in ds if 1 < d < n]; r.shuffle(pick)       # 약수만 오답으로(덧붙이는 값 없음 — 약수가 아닌 수가 둘이 되면 안 된다)
+    ch, a = _bmc(r, bad, pick)
     return dict(type="mc", prompt="다음 중 %d의 약수가 아닌 것은?" % n, choices=ch, answer=a,
-                why="%d의 약수: %s. %d ÷ %d는 나누어떨어지지 않는다." % (n, ", ".join(map(str, ds)), n, bad), topic="약수", level="하")
+                why="%d의 약수: %s. %d ÷ %s 나누어떨어지지 않는다." % (n, ", ".join(map(str, ds)), n, jo(bad, "는")), topic="약수", level="하")
 
 
 def q2(r):
@@ -41,7 +138,7 @@ def q2(r):
         if 4 <= cnt <= 30:
             break
     incl = sum(1 for x in range(lo, hi + 1) if x % a == 0)
-    ch, an = mc(r, cnt, [hi // a, incl, cnt + 1, cnt - 1, hi // a - lo // a + 1], lo=0)
+    ch, an = nmc(r, cnt, [hi // a, incl, cnt + 1, cnt - 1, hi // a - lo // a + 1], lo=0)
     return dict(type="mc", prompt="%d보다 크고 %d보다 작은 수 중에서 %d의 배수는 모두 몇 개입니까?" % (lo, hi, a), choices=[str(c) + "개" for c in ch], answer=an,
                 why="%d보다 큰 첫 배수 %d부터 %d보다 작은 마지막 배수 %d까지 %d개." % (lo, next(x for x in range(lo + 1, hi) if x % a == 0), hi,
                                                                  max(x for x in range(lo + 1, hi) if x % a == 0), cnt), topic="배수", level="하")
@@ -65,7 +162,7 @@ def q3(r):
     ch, an = shuffled(r, f(good), [f(b) for b in bads[:4]])
     assert sum(1 for c in ch if (lambda x, y: y % x == 0)(*map(int, c.strip("()").split(", ")))) == 1
     return dict(type="mc", prompt="다음 중 두 수가 약수와 배수의 관계인 것은?", choices=ch, answer=an,
-                why="%d = %d × %d이므로 %d는 %d의 배수이고 %d는 %d의 약수이다." % (good[1], good[0], k, good[1], good[0], good[0], good[1]), topic="약수와 배수의 관계", level="하")
+                why="%d = %d × %d이므로 %s %d의 배수이고 %s %d의 약수이다." % (good[1], good[0], k, jo(good[1], "는"), good[0], jo(good[0], "는"), good[1]), topic="약수와 배수의 관계", level="하")
 
 
 def pair(r, glo=2, ghi=12, mlo=2, mhi=9, maxv=120):
@@ -80,7 +177,7 @@ def pair(r, glo=2, ghi=12, mlo=2, mhi=9, maxv=120):
 
 def q4(r):
     a, b, g = pair(r)
-    ch, an = mc(r, g, [g * 2 if a % (2 * g) == 0 else g * 2, a * b // g, min(a, b) // 2 if min(a, b) // 2 != g else g + 1, g // 2 if g > 3 else g + 2, g + g // 2], lo=0)
+    ch, an = nmc(r, g, [g * 2 if a % (2 * g) == 0 else g * 2, a * b // g, min(a, b) // 2 if min(a, b) // 2 != g else g + 1, g // 2 if g > 3 else g + 2, g + g // 2], lo=0)
     return dict(type="mc", prompt="%s %d의 최대공약수는?" % (jo(a, "와"), b), choices=ch, answer=an,
                 why="%d의 약수와 %d의 약수 중 공통인 가장 큰 수: %d." % (a, b, g), topic="최대공약수", level="하")
 
@@ -89,7 +186,7 @@ def q5(r):
     a, b, g = pair(r, 2, 10, 2, 9, 90)
     L = lcm(a, b)
     assert L == lcm_brute(a, b)
-    ch, an = mc(r, L, [a * b, g, L * 2, L // 2 if L % 2 == 0 and L // 2 >= b else L + b, a * b // 2 if a * b // 2 != L else L - a], lo=0)
+    ch, an = nmc(r, L, [a * b, g, L * 2, L // 2 if L % 2 == 0 and L // 2 >= b else L + b, a * b // 2 if a * b // 2 != L else L - a], lo=0, steps=(a, b))
     return dict(type="mc", prompt="%s %d의 최소공배수는?" % (jo(a, "와"), b), choices=ch, answer=an,
                 why="%d = %d × %d, %d = %d × %d이므로 최소공배수는 %d × %d × %d = %d." % (a, g, a // g, b, g, b // g, g, a // g, b // g, L), topic="최소공배수", level="중")
 
@@ -102,7 +199,7 @@ def q6(r):
             break
     cnt = sum(1 for d in range(1, min(a, b) + 1) if a % d == 0 and b % d == 0)
     assert cnt == len(divs(g))
-    ch, an = mc(r, cnt, [cnt - 1, cnt + 1, len(divs(a)), len(divs(b)), cnt + 2], lo=0)
+    ch, an = nmc(r, cnt, [cnt - 1, cnt + 1, len(divs(a)), len(divs(b)), cnt + 2], lo=0)
     return dict(type="mc", prompt="%s %d의 공약수는 모두 몇 개입니까?" % (jo(a, "와"), b), choices=[str(c) + "개" for c in ch], answer=an,
                 why="공약수는 최대공약수 %d의 약수 %s이므로 %d개." % (g, ", ".join(map(str, divs(g))), cnt), topic="공약수", level="중")
 
@@ -110,7 +207,7 @@ def q6(r):
 def q7(r):
     """공배수 중 가장 작은 세 자리 수 / 가장 큰 두 자리 수"""
     while True:
-        a, b, g = pair(r, 2, 6, 1, 7, 40)
+        a, b, g = pair(r, 2, 6, 2, 7, 40)             # 한 수가 다른 수의 배수인 쌍(6과 30 등)은 뺀다
         L = lcm(a, b)
         if 12 <= L <= 45:
             break
@@ -121,7 +218,7 @@ def q7(r):
     else:
         ans = max(x for x in range(10, 100) if x % a == 0 and x % b == 0)
         wrong = [ans - L, ans + L, max(x for x in range(10, 100) if x % (a * b) == 0) if a * b < 100 else 99 - b, 99 - (99 % a), ans - a]
-    ch, an = mc(r, ans, wrong, lo=0)
+    ch, an = nmc(r, ans, wrong, lo=0, steps=(a, b), keep=(lambda w: 100 <= w <= 999) if kind.startswith("세") else (lambda w: 10 <= w <= 99))
     return dict(type="mc", prompt="%s %d의 공배수 중에서 %s는?" % (jo(a, "와"), b, kind), choices=ch, answer=an,
                 why="공배수는 최소공배수 %d의 배수이다. %s: %d." % (L, kind, ans), topic="공배수", level="중")
 
@@ -134,7 +231,7 @@ def q8(r):
     a, b, g = pair(r, 4, 16, 2, 7, 100)
     if r.random() < 0.5:
         a, b = b, a
-    ch, an = mc(r, g, [lcm(a, b), g // 2 if g % 2 == 0 else g + 2, g * 2, abs(a - b) if abs(a - b) != g else g + 1, g - 1], lo=1)
+    ch, an = nmc(r, g, [lcm(a, b), g // 2 if g % 2 == 0 else g + 2, g * 2, abs(a - b) if abs(a - b) != g else g + 1, g - 1], lo=1)
     prompt = "%s %s %s %s 될 수 있는 대로 많은 학생에게 남김없이 똑같이 나누어 주려고 합니다. 최대 몇 명에게 나누어 줄 수 있습니까?" % (n1, jo("%d%s" % (a, u1), "와"), n2, jo("%d%s" % (b, u2), "를"))
     return dict(type="mc", prompt=prompt, choices=[str(c) + "명" for c in ch], answer=an,
                 why="%d, %d의 최대공약수 %d명." % (a, b, g), topic="최대공약수의 활용", level="중")
@@ -183,7 +280,7 @@ def q10(r):
         sols = [d for d in range(1, max(a, b) + 1) if a % d == r1 and b % d == r2]
         if sols and max(sols) == g:
             break
-    ch, an = mc(r, g, [gcd(a, b) if gcd(a, b) != g else g + 1, gcd(a + r1, b + r2) if gcd(a + r1, b + r2) not in (g,) else g * 2, g * 2, g // 2 if g // 2 > 1 else g + 3, max(r1, r2)], lo=1)
+    ch, an = nmc(r, g, [gcd(a, b) if gcd(a, b) != g else g + 1, gcd(a + r1, b + r2) if gcd(a + r1, b + r2) not in (g,) else g * 2, g * 2, g // 2 if g // 2 > 1 else g + 3, max(r1, r2)], lo=1)
     prompt = "어떤 수로 %s 나누면 나머지가 %d이고, %s 나누면 나머지가 %d입니다. 어떤 수 중에서 가장 큰 수는?" % (jo(a, "를"), r1, jo(b, "를"), r2)
     return dict(type="mc", prompt=prompt, choices=ch, answer=an,
                 why="어떤 수는 %d − %d = %d, %d − %d = %d의 공약수이고 나머지 %d, %d보다 커야 한다. 최대공약수 %d." % (a, r1, a - r1, b, r2, b - r2, r1, r2, g),
@@ -196,13 +293,15 @@ def q11(r):
         a, b = r.sample(range(3, 13), 2)
         c = r.randint(1, min(a, b) - 1)
         L = lcm(a, b)
+        if L in (a, b):                                # 8과 4처럼 한 수가 다른 수의 배수이면 너무 쉽다
+            continue
         if L < 60 and L != a * b or (L < 60 and r.random() < 0.3):
             break
     kind = r.choice(["가장 작은 세 자리 수", "가장 큰 두 자리 수"])
     cand = [x for x in (range(100, 1000) if kind.startswith("가장 작은") else range(10, 100)) if x % a == c and x % b == c]
     ans = cand[0] if kind.startswith("가장 작은") else cand[-1]
     wrong = [ans - c, ans + L, ans - L, ans + c, ans - c + 1]
-    ch, an = mc(r, ans, [w for w in wrong if (100 <= w <= 999 if kind.startswith("가장 작은") else 10 <= w <= 99)], lo=0)
+    ch, an = nmc(r, ans, wrong, lo=0, steps=(a, b, 1), keep=(lambda w: 100 <= w <= 999) if kind.startswith("가장 작은") else (lambda w: 10 <= w <= 99))
     prompt = "%s 나누어도 %s 나누어도 나머지가 %d인 수 중에서 %s는?" % (jo(a, "로"), jo(b, "로"), c, kind)
     return dict(type="mc", prompt=prompt, choices=ch, answer=an,
                 why="(%d, %d의 공배수) + %d 꼴이다. 최소공배수 %d이므로 %d × %d + %d = %d." % (a, b, c, L, L, (ans - c) // L, c, ans),
@@ -214,13 +313,13 @@ def q12(r):
     while True:
         a, b = r.sample([4, 5, 6, 8, 9, 10, 12, 14, 15, 16, 18, 20], 2)
         L = lcm(a, b)
-        if L <= 90 and gcd(a, b) > 1:
+        if L <= 90 and gcd(a, b) > 1 and L not in (a, b):
             break
     side = next(s for s in range(1, 1000) if s % a == 0 and s % b == 0)
     assert side == L
     n = (L // a) * (L // b)
     wrong = [(a * b) // (gcd(a, b) ** 2) if (a * b) // (gcd(a, b) ** 2) != n else n + 1, (a * b // a) * (a * b // b), L // a + L // b, n * 2, n + L // a]
-    ch, an = mc(r, n, wrong, lo=0)
+    ch, an = nmc(r, n, wrong, lo=0)
     prompt = ("가로가 %d cm, 세로가 %d cm인 직사각형 모양의 타일을 같은 방향으로 겹치지 않게 빈틈없이 늘어놓아 가장 작은 정사각형을 만들려고 합니다. "
               "타일은 모두 몇 장 필요합니까?") % (a, b)
     return dict(type="mc", prompt=prompt, choices=[str(c) + "장" for c in ch], answer=an,
@@ -233,10 +332,10 @@ def s13(r):
         L = lcm(a, b)
         N = r.choice([100, 150, 200, 300])
         cnt = sum(1 for x in range(1, N + 1) if x % a == 0 and x % b == 0)
-        if L != a * b and 3 <= cnt <= 20:
+        if L != a * b and L not in (a, b) and 3 <= cnt <= 20:
             break
     return dict(type="short", prompt="1부터 %d까지의 자연수 중에서 %d의 배수도 되고 %d의 배수도 되는 수는 모두 몇 개인지 구하시오." % (N, a, b),
-                answer=str(cnt), accept=[str(cnt), "%d개" % cnt], unit="개",
+                answer=str(cnt), accept=[str(cnt), "%d개" % cnt, "%d 개" % cnt], unit="개",
                 why="%d, %d의 공배수는 최소공배수 %d의 배수: %d ÷ %d = %d…이므로 %d개." % (a, b, L, N, L, N // L, cnt), topic="공배수", level="중")
 
 
@@ -250,7 +349,7 @@ def s14(r):
         a, b, a, ", ".join(map(str, divs(a))), b, ", ".join(map(str, divs(b))), g, g, n1, a, g, pa, u1, n2, b, g, pb, u2)
     return dict(type="essay", prompt=prompt, answer="봉지 %d개, %s %d%s, %s %d%s" % (g, n1, pa, u1, n2, pb, u2), h=48, model=model,
                 keyPoints=["최대공약수 %d" % g, "봉지 %d개" % g, "%s %d%s, %s %d%s" % (n1, pa, u1, n2, pb, u2)],
-                rubric=[{"text": "봉지 수가 %d, %d의 최대공약수임을 알고 %d 구함" % (a, b, g), "points": 4},
+                rubric=[{"text": "봉지 수가 %d, %d의 최대공약수임을 알고 %s 구함" % (a, b, jo(g, "를")), "points": 4},
                         {"text": "봉지 %d개" % g, "points": 2},
                         {"text": "한 봉지에 %s %d%s, %s %d%s" % (n1, pa, u1, n2, pb, u2), "points": 2}],
                 topic="최대공약수의 활용", level="중상")
@@ -278,10 +377,13 @@ def s16(r):
     while True:
         a, b = r.sample(range(12, 49), 2)
         L = lcm(a, b)
-        if gcd(a, b) >= 3 and L <= 300 and L != a * b:
+        if gcd(a, b) >= 3 and L <= 300 and L != a * b and L not in (a, b):     # 한쪽이 1바퀴만 도는 경우(배수 관계)는 뺀다
             break
     ra, rb = L // a, L // b
-    K = r.randint(ra * 2 + 1, ra * 6)
+    while True:
+        K = r.randint(ra * 2 + 1, ra * 6)
+        if K % ra:                                      # 마지막 바퀴가 끝나는 순간에 딱 맞물리는 경우(세는지 애매함)는 피한다
+            break
     # 전수 모의: 처음 맞물린 톱니 쌍이 다시 맞물리는 때 = 지나간 톱니 수가 a와 b의 공배수
     meets = [t for t in range(1, K * a + 1) if t % a == 0 and t % b == 0]
     assert meets[0] == L

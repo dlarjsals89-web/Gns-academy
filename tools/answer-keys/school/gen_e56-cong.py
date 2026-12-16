@@ -3,6 +3,93 @@
 import os, sys, math; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 from t3_e5util import *
 
+# ==== 정답 번호를 ①~⑤에 고르게 (B팀 · common.py 는 그대로 두고 이 단원 안에서 감싼다) ====
+# 지금까지 가장 덜 나온 번호를 정답 자리로 정하고, 정답보다 작은 오답 k개 · 큰 오답 4−k개를 고른다(앞에 적힌 '실수 유형' 오답이 먼저 쓰인다).
+_mc_common = mc
+_POS = [0, 0, 0, 0, 0]
+
+
+def _pick(r, feas):
+    feas = list(feas)
+    m = min(_POS[k] for k in feas)
+    c = [k for k in feas if _POS[k] == m]
+    k = r.choice(c) if r is not None else c[0]
+    _POS[k] += 1
+    return k
+
+
+def note(an):
+    """손으로 짠 보기의 정답 번호도 세어 두어 다른 문항이 균형을 맞추게 한다."""
+    _POS[int(an) - 1] += 1
+    return an
+
+
+def bsorted(r, ans, cands, key=lambda v: v):
+    """값(또는 key) 순서로 늘어놓는 보기: (보기 5개, 정답 번호)."""
+    used, lows, highs = [ans], [], []
+    for c in cands:
+        if c in used or key(c) == key(ans):
+            continue
+        used.append(c)
+        (lows if key(c) < key(ans) else highs).append(c)
+    feas = [k for k in range(5) if k <= len(lows) and 4 - k <= len(highs)]
+    assert feas, ("보기가 모자람", ans, cands)
+    k = _pick(r, feas)
+    return sorted(lows[:k] + highs[:4 - k] + [ans], key=key), str(k + 1)
+
+
+def _bmc(r, ans, cands, fmt=None, lo=None, hi=None):
+    if fmt is None:
+        fmt = fs
+    ok = lambda v: (lo is None or v > lo) and (hi is None or v <= hi)
+    opts, a = bsorted(r, ans, [c for c in cands if isinstance(c, (int, F)) and not isinstance(c, bool) and ok(c)])
+    shown = [fmt(o) for o in opts]
+    assert len(set(shown)) == 5 and opts.count(ans) == 1, ("보기 중복", shown)
+    return shown, a
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None):
+    """common.mc 와 같은 모양. 수 보기는 모자라는 쪽에 '정답 ± 한 칸' 값을 덧붙인다(자연수 답이면 자연수만, 0·음수 없음)."""
+    if keep_order or not isinstance(ans, (int, F)) or isinstance(ans, bool):
+        ch, a = _mc_common(r, ans, wrong, fmt=fmt, keep_order=keep_order, lo=lo, hi=hi)
+        note(a)
+        return ch, a
+    wrong = list(wrong)
+    if isinstance(ans, int) or F(ans).denominator == 1 and all(F(w).denominator == 1 for w in wrong if isinstance(w, (int, F))):
+        u = 1
+    else:
+        u = F(1, F(ans).denominator) if F(ans).denominator > 1 else F(1, 2)
+    floor = 0 if (lo is None or lo >= 0) else lo
+    extra = [e for k in range(1, 7) for e in (ans + u * k, ans - u * k) if e > floor]
+    if u != 1:
+        extra += [e for e in (ans + 1, ans - 1, ans + 2) if e > floor]
+    return _bmc(r, ans, wrong + extra, fmt=fmt, lo=lo, hi=hi)
+
+
+def shuffled(r, ans, wrongs):
+    """문자열 보기: 오답은 섞고, 정답 자리는 덜 나온 번호로."""
+    opts = [ans]
+    for w in wrongs:
+        if w not in opts:
+            opts.append(w)
+        if len(opts) == 5:
+            break
+    assert len(opts) == 5, ("보기 부족", ans, wrongs)
+    rest = opts[1:]
+    r.shuffle(rest)
+    k = _pick(r, range(5))
+    rest.insert(k, ans)
+    return rest, str(k + 1)
+
+
+smc = shuffled
+
+
+def by_key(ans, wrongs, key):
+    return bsorted(None, ans, wrongs, key)
+# ==== (정답 번호 고르게 끝) ====
+
+
 META = dict(unit="e56-cong", tag="초5-07", title="합동과 대칭", grade="초5")
 DEG = math.pi / 180
 
@@ -71,6 +158,21 @@ def side_by_side(P, Q, gap=3.0):
     return [(x - qmn + pmx + gap, y - qcy + pcy) for x, y in Q]
 
 
+def fit2(pts, W, H, padx, pady):
+    """fit() 과 같지만 가로·세로 여백을 따로 준다(변 길이 글자가 왼쪽·오른쪽에서 잘리지 않게)."""
+    xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+    s = min((W - 2 * padx) / max(1e-9, max(xs) - min(xs)), (H - 2 * pady) / max(1e-9, max(ys) - min(ys)))
+    ox = (W - s * (max(xs) - min(xs))) / 2; oy = (H - s * (max(ys) - min(ys))) / 2
+    return [(ox + (x - min(xs)) * s, H - (oy + (y - min(ys)) * s)) for x, y in pts]
+
+
+def gap_for(P, Q, W, H, padx, pady, px=66):
+    """두 도형을 나란히 놓을 때, 그림에서 px 픽셀 이상 떨어지도록 하는 간격(수학 좌표) — 꼭짓점 이름·길이 글자가 서로 섞이지 않게."""
+    wd = lambda A: max(x for x, _ in A) - min(x for x, _ in A)
+    ht = lambda A: max(y for _, y in A) - min(y for _, y in A)
+    return max(px * (wd(P) + wd(Q)) / (W - 2 * padx - px), px * max(ht(P), ht(Q)) / (H - 2 * pady))
+
+
 def cen(pts):
     return (sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts))
 
@@ -81,10 +183,13 @@ def inward(p, c, d=15):
     return p[0] + vx / n * d, p[1] + vy / n * d + 4
 
 
+PADX, PADY = 38, 20
+
+
 def draw_polys(groups, W=200, H=80, pad=16):
     """groups: [(점들(수학), 이름들, {변 번호: 글}, {꼭짓점 번호: 각 글}, closed)] → svg"""
     allp = [p for g in groups for p in g[0]]
-    sp = fit(allp, W, H, pad)
+    sp = fit2(allp, W, H, PADX, PADY)
     body, k = [], 0
     for pts, names, sides, angs, closed in groups:
         s = sp[k:k + len(pts)]; k += len(pts)
@@ -96,10 +201,64 @@ def draw_polys(groups, W=200, H=80, pad=16):
                 body.append(txt(x, y, nm))
         for i, t in sides.items():
             body.append(side_text(s[i], s[(i + 1) % len(s)], c, t))
-        for i, t in angs.items():
-            x, y = inward(s[i], c, 17)
+        for (x, y), t in zip(_place_angles(s, c, angs), angs.values()):
             body.append(txt(x, y, t, size=10))
     return svg(W, H, "".join(body))
+
+
+def _tbox(x, y, t):
+    """size 10 글자(가운데 정렬, 기준선 y)의 상자 (x0, y0, x1, y1)"""
+    w = 5.2 * len(t) + 3
+    return (x - w / 2, y - 9, x + w / 2, y + 2)
+
+
+def _inside(pt, s):
+    sg = 0
+    for i in range(len(s)):
+        a, b = s[i], s[(i + 1) % len(s)]
+        cr = (b[0] - a[0]) * (pt[1] - a[1]) - (b[1] - a[1]) * (pt[0] - a[0])
+        if abs(cr) < 1e-9:
+            continue
+        if sg == 0:
+            sg = 1 if cr > 0 else -1
+        elif (cr > 0) != (sg > 0):
+            return False
+    return True
+
+
+def _bisect(s, i, d):
+    q = s[i]; a1, a2 = s[i - 1], s[(i + 1) % len(s)]
+    u1 = ((a1[0] - q[0]) / math.dist(a1, q), (a1[1] - q[1]) / math.dist(a1, q)); u2 = ((a2[0] - q[0]) / math.dist(a2, q), (a2[1] - q[1]) / math.dist(a2, q))
+    n = math.hypot(u1[0] + u2[0], u1[1] + u2[1]) or 1
+    return q[0] + (u1[0] + u2[0]) / n * d, q[1] + (u1[1] + u2[1]) / n * d + 4
+
+
+def _place_angles(s, c, angs):
+    """각도 글자 자리: 원래 자리(중심 쪽 17픽셀)를 먼저 쓰고, 글자끼리 겹치거나 도형 밖으로 나가면 각의 이등분선 위 다른 거리로 옮긴다(검수 2라운드)."""
+    import itertools
+    idx = list(angs)
+    if not idx:
+        return []
+    cands = []
+    for i in idx:
+        cs = [inward(s[i], c, 17)] + [_bisect(s, i, d) for d in (17, 20, 23, 26, 14, 29)] + [inward(s[i], c, d) for d in (21, 25, 14)]
+        cands.append(cs)
+    best, bestcost = None, None
+    for combo in itertools.product(*[range(len(cs)) for cs in cands]):
+        boxes = [_tbox(*cands[k][j], angs[idx[k]]) for k, j in enumerate(combo)]
+        cost = 0
+        for a in range(len(boxes)):
+            x0, y0, x1, y1 = boxes[a]
+            cost += 40 * sum(1 for pt in ((x0, y0), (x1, y0), (x0, y1), (x1, y1)) if not _inside(pt, s))
+            for b in range(a + 1, len(boxes)):
+                u = boxes[b]
+                ox = min(x1, u[2]) - max(x0, u[0]) + 3; oy = min(y1, u[3]) - max(y0, u[1]) + 2
+                if ox > 0 and oy > 0:
+                    cost += 1000 + 10 * ox * oy
+        cost += sum(combo)
+        if bestcost is None or cost < bestcost:
+            best, bestcost = combo, cost
+    return [cands[k][j] for k, j in enumerate(best)]
 
 
 def kite_pts(w, h1, h2):
@@ -126,7 +285,7 @@ def dashed(a, b):
 
 
 # ------------------------------------------------------------------ 문항
-CONG_T = ["반지름이 같은 두 원", "둘레가 같은 두 정사각형", "한 변의 길이가 같은 두 정삼각형", "넓이가 같은 두 정사각형", "세 변의 길이가 각각 같은 두 삼각형"]
+CONG_T = ["반지름이 같은 두 원", "둘레가 같은 두 정사각형", "한 변의 길이가 같은 두 정삼각형", "넓이가 같은 두 정사각형", "한 변의 길이가 같은 두 정육각형"]
 CONG_F = ["넓이가 같은 두 직사각형", "둘레가 같은 두 직사각형", "세 각의 크기가 각각 같은 두 삼각형", "넓이가 같은 두 삼각형",
           "한 변의 길이가 같은 두 마름모", "둘레가 같은 두 삼각형", "둘레가 같은 두 이등변삼각형"]
 
@@ -182,9 +341,11 @@ def q3(r):
                 why=", ".join("%s %d개" % (n, AXES[n]) for n in names) + ".", topic="대칭축", level="하")
 
 
-def scalene(r, lo=4, hi=14):
+def scalene(r, lo=5, hi=14):
     while True:
         a, b, c = r.sample(range(lo, hi), 3)
+        if 2 * min(a, b, c) < max(a, b, c):             # 너무 길쭉한 삼각형은 글자가 겹친다
+            continue
         if a + b > c + 1 and b + c > a + 1 and a + c > b + 1:
             x = (a * a - c * c + b * b) / (2 * b)
             if a * a - x * x > (0.35 * b) ** 2:
@@ -196,9 +357,9 @@ SIDE1 = ["변 ㄱㄴ", "변 ㄴㄷ", "변 ㄷㄱ"]
 SIDE2 = ["변 ㄹㅁ", "변 ㅁㅂ", "변 ㅂㄹ"]
 
 
-def two_tris(r, P, sides1, angs1=None, sides2=None, angs2=None, W=210, H=78):
+def two_tris(r, P, sides1, angs1=None, sides2=None, angs2=None, W=250, H=80):
     Q = transform(P, r.choice([90, 150, 180, 210, 270, 30]), r.random() < 0.5)
-    Q = side_by_side(P, Q, gap=0.8 * max(x for x, _ in P))
+    Q = side_by_side(P, Q, gap=gap_for(P, Q, W, H, PADX, PADY))
     return draw_polys([(P, NAME1, sides1, angs1 or {}, True), (Q, NAME2, sides2 or {}, angs2 or {}, True)], W, H)
 
 
@@ -226,16 +387,21 @@ def quad_angles(r):
 
 
 def q5(r):
-    angs = quad_angles(r)
-    P = poly_from_angles(angs, r)
+    while True:
+        angs = quad_angles(r)
+        P = poly_from_angles(angs, r)
+        sd = [math.dist(P[i], P[(i + 1) % 4]) for i in range(4)]
+        if min(sd) >= 0.55 * max(sd):                   # 짧은 변 양 끝의 각도 글자가 붙어 보이지 않게
+            break
     ask = r.randrange(4)
     shown = [i for i in range(4) if i != ask]
     on2 = r.choice(shown)                           # 하나는 둘째 사각형에 표시
-    Q = side_by_side(P, transform(P, r.choice([90, 180, 270, 60, 120]), r.random() < 0.5), gap=4.0)
+    Q = transform(P, r.choice([90, 180, 270, 60, 120]), r.random() < 0.5)
+    Q = side_by_side(P, Q, gap=gap_for(P, Q, 250, 96, PADX, PADY, px=50))
     fig = draw_polys([(P, Q1N, {}, {i: "%d°" % angs[i] for i in shown if i != on2}, True),
-                      (Q, Q2N, {}, {on2: "%d°" % angs[on2]}, True)], 230, 92)
+                      (Q, Q2N, {}, {on2: "%d°" % angs[on2]}, True)], 250, 96)
     ans = angs[ask]
-    ch, an = mc(r, ans, [180 - ans, 360 - sum(angs[i] for i in shown if i != on2), ans + 10, ans - 10, 90], fmt=lambda v: "%d°" % v, lo=0)
+    ch, an = mc(r, ans, [180 - ans, 360 - sum(angs[i] for i in shown if i != on2), ans + 10, ans - 10, 90, ans + 5, ans - 5, ans + 15, ans - 15, ans + 20, ans - 20, ans + 25, ans - 25], fmt=lambda v: "%d°" % v, lo=29, hi=175)
     given = ", ".join("각 %s은 %d°" % (Q1N[i], angs[i]) for i in shown if i != on2) + ", 각 %s은 %d°" % (Q2N[on2], angs[on2])
     return dict(type="mc", prompt="사각형 ㄱㄴㄷㄹ과 사각형 ㅁㅂㅅㅇ은 서로 합동입니다. %s일 때, 각 %s의 크기는?" % (given, Q2N[ask]), figure=fig, choices=ch, answer=an,
                 why="각 %s의 대응각은 각 %s이다. 각 %s = 각 %s = %d°이므로 각 %s = 360° − %d° − %d° − %d° = %d°." % (
@@ -248,10 +414,10 @@ def kite_dims(r, a, b):
     return w, math.sqrt(a * a - w * w), math.sqrt(b * b - w * w)
 
 
-def kite_fig(r, a, b, sl, W=130, H=96):
+def kite_fig(r, a, b, sl, W=150, H=96):
     w, h1, h2 = kite_dims(r, a, b)
     P = kite_pts(w, h1, h2)
-    s = fit(P + [(0, h1 + 1.2), (0, -h2 - 1.2)], W, H, 18)
+    s = fit2(P + [(0, h1 + 1.2), (0, -h2 - 1.2)], W, H, 44, 16)
     ax = (s[4], s[5])
     s = s[:4]
     c = cen(s)
@@ -269,7 +435,7 @@ def kite_fig(r, a, b, sl, W=130, H=96):
 def q6(r):
     while True:
         a, b = r.randint(4, 15), r.randint(4, 15)
-        if a != b and abs(a - b) <= 7:
+        if a != b and abs(a - b) <= 7 and 20 * min(a, b) >= 11 * max(a, b):
             break
     fig = kite_fig(r, a, b, {0: "%d cm" % a, 1: "%d cm" % b})
     ans = 2 * (a + b)
@@ -289,7 +455,7 @@ def para(p, h, t):
 def q7(r):
     while True:
         p, h = r.randint(3, 12), r.randint(3, 12)
-        if p != h:
+        if p != h and 2 * min(p, h) >= max(p, h):
             break
     P = para(p, h, r.choice([60, 70, 80, 100, 110]))
     s = fit(P + [(0, 0)], 150, 84, 16)
@@ -314,6 +480,13 @@ SYM_T = ["선대칭도형에서 대응점끼리 이은 선분은 대칭축과 �
          "선대칭도형에서 대응각의 크기는 서로 같다.", "원은 선대칭도형이면서 점대칭도형이다.", "점대칭도형에서 대응변의 길이는 서로 같다."]
 SYM_F = ["넓이가 같은 두 도형은 항상 합동이다.", "선대칭도형은 모두 점대칭도형이다.", "정삼각형은 점대칭도형이다.", "점대칭도형의 대칭의 중심은 여러 개일 수 있다.",
          "평행사변형은 모두 선대칭도형이다.", "선대칭도형의 대칭축은 항상 1개이다."]
+SYM_WHY = {"넓이가 같은 두 도형은 항상 합동이다.": "넓이가 같아도 모양이 다르면 합동이 아니다",
+           "선대칭도형은 모두 점대칭도형이다.": "정삼각형은 선대칭도형이지만 점대칭도형이 아니다",
+           "정삼각형은 점대칭도형이다.": "정삼각형은 180° 돌리면 처음 도형과 겹치지 않는다",
+           "점대칭도형의 대칭의 중심은 여러 개일 수 있다.": "대칭의 중심은 항상 1개이다",
+           "평행사변형은 모두 선대칭도형이다.": "직사각형도 마름모도 아닌 평행사변형은 선대칭도형이 아니다",
+           "선대칭도형의 대칭축은 항상 1개이다.": "정사각형의 대칭축은 4개이다"}
+assert set(SYM_WHY) == set(SYM_F)
 SETS = ["ㄱ", "ㄴ", "ㄷ", "ㄱ, ㄴ", "ㄱ, ㄷ", "ㄴ, ㄷ", "ㄱ, ㄴ, ㄷ"]
 
 
@@ -324,11 +497,12 @@ def q8(r):
     key = ", ".join("ㄱㄴㄷ"[i] for i, t in enumerate(truth) if t)
     others = [s for s in SETS if s != key]
     r.shuffle(others)
-    opts = sorted([key] + others[:4], key=SETS.index)
+    opts, _an = bsorted(r, key, others, key=SETS.index)
     return dict(type="mc", prompt="합동과 대칭에 대한 설명으로 옳은 것만을 <보기>에서 있는 대로 고른 것은?",
                 box={"title": "보기", "lines": ["ㄱ. " + lines[0], "ㄴ. " + lines[1], "ㄷ. " + lines[2]]},
                 choices=opts, answer=str(opts.index(key) + 1),
-                why="옳은 것: %s. (거짓인 문장은 반례: 정삼각형·연 모양 등)" % key, topic="합동과 대칭의 성질", level="중")
+                why=" ".join("%s %s." % ("ㄱㄴㄷ"[i], "○" if t else "× (%s)" % SYM_WHY[lines[i]]) for i, t in enumerate(truth)) + " 옳은 것: %s." % key,
+                topic="합동과 대칭의 성질", level="중")
 
 
 def q9(r):
@@ -342,7 +516,7 @@ def q9(r):
     fig = draw_polys([(P, ["ㄱ", "ㄴ", "ㄷ", "ㄹ"], {}, {1: "%d°" % x}, True)], 170, 70)
     kind = r.choice(["ㄴㄱㄹ", "ㄱㄹㄷ", "ㄴㄷㄹ"])
     ans = x if kind == "ㄱㄹㄷ" else 180 - x
-    ch, an = mc(r, ans, [180 - ans, 360 - x, ans + 10, ans - 10, 90], fmt=lambda v: "%d°" % v, lo=0)
+    ch, an = mc(r, ans, [180 - ans, (180 - x) // 2 if x % 2 == 0 else 90, ans + 10, ans - 10, 90, ans + 5, ans - 5, ans + 15, ans - 15, ans + 20, ans - 20, ans + 25, ans - 25], fmt=lambda v: "%d°" % v, lo=19, hi=175)
     # 그림 검산: 실제 각
     def ang(p, q, s):
         v1 = (p[0] - q[0], p[1] - q[1]); v2 = (s[0] - q[0], s[1] - q[1])
@@ -375,24 +549,29 @@ def q11(r):
     while True:
         w1, w2 = r.randint(2, 6), r.randint(4, 10)
         H, h2 = r.randint(6, 12), r.randint(2, 6)
-        if w2 > w1 + 1 and H > h2 + 1:
+        if not (w2 > w1 + 1 and H > h2 + 1):
+            continue
+        pts = [(0, H), (w1, H), (w1, h2), (w2, h2), (w2, 0), (0, 0)]
+        s = fit2([(x, y) for x, y in pts] + [(-w2 * 0.6, 0), (0, H + 1.5), (0, -1.5)], 200, 96, 30, 13)
+        sc = (s[4][0] - s[5][0]) / w2                   # 1 cm 가 몇 픽셀인지
+        if (H - h2) * sc >= 27 and h2 * sc >= 12:       # 세로 변 옆에 글자를 쓸 자리가 있는 모양만
             break
-    pts = [(0, H), (w1, H), (w1, h2), (w2, h2), (w2, 0), (0, 0)]
     segs = [w1, H - h2, w2 - w1, h2, w2]
     half = sum(segs)
     ans = 2 * half
-    s = fit([(x, y) for x, y in pts] + [(-w2 * 0.6, 0), (0, H + 1.5), (0, -1.5)], 200, 100, 14)
     ax = (s[7], s[8])
     hs = s[:6]
     body = [poly(hs[:6], closed=False), dashed(*ax)]
     mid = lambda i: ((hs[i][0] + hs[i + 1][0]) / 2, (hs[i][1] + hs[i + 1][1]) / 2)
-    pos = [(0, -4, "middle"), (4, 4, "start"), (0, 12, "middle"), (4, 4, "start"), (0, 12, "middle")]   # 위·오른쪽·아래·오른쪽·아래
-    for i, t in enumerate(segs):
-        m = mid(i)
-        dx, dy, anc = pos[i]
-        body.append(txt(m[0] + dx, m[1] + dy, "%d cm" % t, anchor=anc, size=10))
+    # 글자 자리(선과 겹치지 않게): 윗변 위(대칭축 오른쪽부터) · 위 세로변 오른쪽(위쪽 1/3) · 가운데 가로변 위(왼쪽 끝부터) · 아래 세로변 오른쪽 · 밑변 아래
+    T = lambda i: "%d cm" % segs[i]
+    body.append(txt(hs[0][0] + 4, hs[0][1] - 4, T(0), anchor="start", size=10))
+    body.append(txt(hs[1][0] + 4, hs[1][1] + (hs[2][1] - hs[1][1]) * 0.3 + 4, T(1), anchor="start", size=10))
+    body.append(txt(hs[2][0] + 4, hs[2][1] - 4, T(2), anchor="start", size=10))
+    body.append(txt(hs[3][0] + 4, mid(3)[1] + 4, T(3), anchor="start", size=10))
+    body.append(txt(mid(4)[0], hs[4][1] + 12, T(4), size=10))
     body.append(txt(ax[0][0] - 8, ax[0][1] + 8, "ㄱ")); body.append(txt(ax[1][0] - 8, ax[1][1], "ㄴ"))
-    fig = svg(200, 100, "".join(body))
+    fig = svg(200, 96, "".join(body))
     ch, an = mc(r, ans, [half, ans + H, 2 * half - w1, half + H, ans - w2], fmt=lambda v: "%d cm" % v, lo=0)
     return dict(type="mc", prompt="직선 ㄱㄴ을 대칭축으로 하는 선대칭도형의 일부분입니다. 선대칭도형을 완성했을 때, 완성한 도형의 둘레는? (단, 모든 각은 직각입니다.)",
                 figure=fig, choices=ch, answer=an,
@@ -433,13 +612,13 @@ def s13(r):
 def s14(r):
     while True:
         a, b = r.randint(4, 15), r.randint(4, 15)
-        if a != b and abs(a - b) <= 7:
+        if a != b and abs(a - b) <= 7 and 20 * min(a, b) >= 11 * max(a, b):
             break
     P = 2 * (a + b)
-    fig = kite_fig(r, a, b, {0: "%d cm" % a}, 120, 80)
+    fig = kite_fig(r, a, b, {0: "%d cm" % a}, 140, 70)
     prompt = "사각형 ㄱㄴㄷㄹ은 직선 ㄱㄷ을 대칭축으로 하는 선대칭도형입니다. 이 도형의 둘레가 %d cm이고 변 ㄱㄴ이 %d cm일 때, 변 ㄴㄷ의 길이는 몇 cm인지 구하시오. (풀이 과정을 쓰시오.)" % (P, a)
     model = "선대칭도형에서 대응변의 길이는 같으므로 변 ㄱㄹ = 변 ㄱㄴ = %d cm, 변 ㄷㄹ = 변 ㄴㄷ. 둘레 %d = %d + %d + (변 ㄴㄷ) × 2이므로 변 ㄴㄷ = (%d − %d) ÷ 2 = %d cm." % (a, P, a, a, P, 2 * a, b)
-    return dict(type="essay", prompt=prompt, figure=fig, answer="%d cm" % b, h=38, model=model,
+    return dict(type="essay", prompt=prompt, figure=fig, answer="%d cm" % b, h=32, model=model,
                 keyPoints=["대응변 ㄱㄹ = ㄱㄴ, ㄷㄹ = ㄴㄷ", "(%d − %d) ÷ 2" % (P, 2 * a), "%d cm" % b],
                 rubric=[{"text": "대응변의 길이가 같음을 이용함 (변 ㄱㄹ = %d cm, 변 ㄷㄹ = 변 ㄴㄷ)" % a, "points": 3},
                         {"text": "식 (%d − %d × 2) ÷ 2 를 세움" % (P, a), "points": 3}, {"text": "답 %d cm" % b, "points": 2}],
@@ -451,10 +630,10 @@ HEX = ["ㄱ", "ㄴ", "ㄷ", "ㄹ", "ㅁ", "ㅂ"]
 
 def s15(r):
     while True:
-        a, b, c = r.randint(3, 10), r.randint(3, 10), r.randint(3, 10)
+        a, b, c = r.randint(4, 10), r.randint(4, 10), r.randint(4, 10)
         t1, t2, t3 = 0, r.randrange(40, 90, 5), 0
         t3 = t2 + r.randrange(40, 90, 5)
-        if t3 < 165 and len({a, b, c}) == 3:
+        if t3 < 165 and len({a, b, c}) == 3 and 2 * min(a, b, c) >= max(a, b, c):
             break
     rot = r.choice([0, 15, 30, -15])
     dirs = [t1, t2, t3, t1 + 180, t2 + 180, t3 + 180]
@@ -469,7 +648,7 @@ def s15(r):
     O = cen(pts)
     for i in range(3):
         assert abs(pts[i][0] + pts[i + 3][0] - 2 * O[0]) < 1e-6 and abs(pts[i][1] + pts[i + 3][1] - 2 * O[1]) < 1e-6
-    s = fit(pts + [O], 160, 96, 16)
+    s = fit2(pts + [O], 200, 108, 42, 18)
     So = s[6]; s = s[:6]
     body = [poly(s)]
     for i, nm in enumerate(HEX):
@@ -477,17 +656,19 @@ def s15(r):
         body.append(txt(x, y, nm))
     for i, t in {0: "%d cm" % a, 1: "%d cm" % b, 2: "%d cm" % c}.items():
         body.append(side_text(s[i], s[(i + 1) % 6], So, t))
-    x, y = inward(s[1], So, 18)
+    x, y = inward(s[1], So, 17)
     body.append(txt(x, y, "%d°" % angB, size=10))
     body.append('<circle cx="%.1f" cy="%.1f" r="2" fill="#000"/>' % So)
-    body.append(txt(So[0] + 9, So[1] + 4, "ㅇ"))
-    fig = svg(160, 96, "".join(body))
+    # 중심 이름 ㅇ 은 각도 글자(꼭짓점 ㄴ 쪽) 반대편에 쓴다
+    dx, dy = So[0] - s[1][0], So[1] - s[1][1]; dn = math.hypot(dx, dy) or 1
+    body.append(txt(So[0] + dx / dn * 10, So[1] + dy / dn * 10 + 4, "ㅇ"))
+    fig = svg(200, 108, "".join(body))
     per = 2 * (a + b + c)
     prompt = ("육각형 ㄱㄴㄷㄹㅁㅂ은 점 ㅇ을 대칭의 중심으로 하는 점대칭도형입니다. 변 ㄱㄴ은 %d cm, 변 ㄴㄷ은 %d cm, 변 ㄷㄹ은 %d cm이고 각 ㄱㄴㄷ은 %d°입니다. "
               "다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n(1) 변 ㅁㅂ의 길이와 각 ㄹㅁㅂ의 크기를 구하시오.\n(2) 육각형 ㄱㄴㄷㄹㅁㅂ의 둘레를 구하시오.") % (a, b, c, angB)
     model = ("(1) 점대칭도형에서 대응변의 길이와 대응각의 크기는 같다. 변 ㅁㅂ의 대응변은 변 ㄴㄷ이므로 %d cm, 각 ㄹㅁㅂ의 대응각은 각 ㄱㄴㄷ이므로 %d°. "
              "(2) 변 ㄹㅁ = 변 ㄱㄴ = %d cm, 변 ㅂㄱ = 변 ㄷㄹ = %d cm이므로 둘레는 (%d + %d + %d) × 2 = %d cm.") % (b, angB, a, c, a, b, c, per)
-    return dict(type="essay", prompt=prompt, figure=fig, answer="(1) %d cm, %d° (2) %d cm" % (b, angB, per), h=52, model=model,
+    return dict(type="essay", prompt=prompt, figure=fig, answer="(1) %d cm, %d° (2) %d cm" % (b, angB, per), h=40, model=model,
                 keyPoints=["변 ㅁㅂ = 변 ㄴㄷ = %d cm" % b, "각 ㄹㅁㅂ = 각 ㄱㄴㄷ = %d°" % angB, "둘레 %d cm" % per],
                 rubric=[{"text": "(1) 변 ㅁㅂ %d cm (대응변 ㄴㄷ)" % b, "points": 3}, {"text": "(1) 각 ㄹㅁㅂ %d° (대응각 ㄱㄴㄷ)" % angB, "points": 3},
                         {"text": "둘레를 (%d + %d + %d) × 2 로 세움" % (a, b, c), "points": 2}, {"text": "(2) %d cm" % per, "points": 2}],
@@ -515,7 +696,7 @@ def s16(r):
         v1 = (p[0] - q[0], p[1] - q[1]); v2 = (s[0] - q[0], s[1] - q[1])
         return math.degrees(math.acos((v1[0] * v2[0] + v1[1] * v2[1]) / math.hypot(*v1) / math.hypot(*v2)))
     assert abs(ang(P[1], P[0], P[3]) - A) < 1e-6 and abs(ang(P[0], P[1], P[2]) - B) < 1e-6 and abs(ang(P[1], P[2], P[3]) - C) < 1e-6
-    s = fit(P + [(0, h1 + 1.0), (0, -h2 - 1.0)], 140, 104, 14)
+    s = fit(P + [(0, h1 + 1.0), (0, -h2 - 1.0)], 150, 106, 14)
     ax = (s[4], s[5]); s = s[:4]
     c = cen(s)
     body = [poly(s), dashed(*ax)]
@@ -524,18 +705,28 @@ def s16(r):
         if i in (0, 2):
             x += 9
         body.append(txt(x, y, nm))
-    body.append(txt(s[0][0], s[0][1] + 19, "%d°" % A, size=10))
-    body.append(txt(s[1][0] + 11, s[1][1] + 14, "%d°" % B, anchor="start", size=10))
-    fig = svg(140, 104, "".join(body))
+    def bis(i, d):                                    # 꼭짓점 i 의 각의 이등분선 방향으로 d 픽셀 안쪽
+        q = s[i]; a1, a2 = s[i - 1], s[(i + 1) % 4]
+        u1 = ((a1[0] - q[0]) / math.dist(a1, q), (a1[1] - q[1]) / math.dist(a1, q)); u2 = ((a2[0] - q[0]) / math.dist(a2, q), (a2[1] - q[1]) / math.dist(a2, q))
+        n = math.hypot(u1[0] + u2[0], u1[1] + u2[1])
+        return q[0] + (u1[0] + u2[0]) / n * d, q[1] + (u1[1] + u2[1]) / n * d
+    def alabel(x, y, t):                              # 흰 바탕을 깔아 대칭축(점선)에 글자가 묻히지 않게
+        return '<rect x="%.1f" y="%.1f" width="26" height="12" fill="#fff" stroke="none"/>' % (x - 13, y - 9) + txt(x, y, t, size=10)
+    # 그림에는 각도 숫자를 적지 않는다(검수 2라운드): 연 모양이 좁아 두 각도 글자가 서로·대칭축과 겹쳐 읽을 수 없는 회차가 많았다. 두 각은 문장에 각 이름으로 적혀 있다.
+    fig = svg(150, 106, "".join(body))
     half = A // 2
     prompt = ("사각형 ㄱㄴㄷㄹ은 직선 ㄱㄷ을 대칭축으로 하는 선대칭도형입니다. 각 ㄴㄱㄹ은 %d°, 각 ㄱㄴㄷ은 %d°입니다. 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n"
-              "(1) 각 ㄴㄱㄷ과 각 ㄱㄹㄷ의 크기를 각각 구하시오.\n(2) 각 ㄴㄷㄹ의 크기를 구하시오.") % (A, B)
-    model = ("(1) 대칭축은 대응각을 똑같이 둘로 나누므로 각 ㄴㄱㄷ = %d° ÷ 2 = %d°. 각 ㄱㄹㄷ은 각 ㄱㄴㄷ의 대응각이므로 %d°. "
-             "(2) 사각형의 네 각의 합은 360°이므로 각 ㄴㄷㄹ = 360° − %d° − %d° − %d° = %d°.") % (A, half, B, A, B, B, C)
-    return dict(type="essay", prompt=prompt, figure=fig, answer="(1) 각 ㄴㄱㄷ %d°, 각 ㄱㄹㄷ %d° (2) %d°" % (half, B, C), h=56, model=model,
-                keyPoints=["각 ㄴㄱㄷ = %d°" % half, "각 ㄱㄹㄷ = %d° (대응각)" % B, "360° − %d° − %d° − %d°" % (A, B, B), "%d°" % C],
-                rubric=[{"text": "(1) 각 ㄴㄱㄷ %d° (대칭축이 각을 이등분)" % half, "points": 3}, {"text": "(1) 각 ㄱㄹㄷ %d° (대응각)" % B, "points": 3},
-                        {"text": "네 각의 합 360°를 이용한 식 360° − %d° − %d° − %d° 을 세움" % (A, B, B), "points": 4}, {"text": "(2) %d°" % C, "points": 4}],
+              "(1) 각 ㄴㄱㄷ과 각 ㄱㄹㄷ의 크기를 각각 구하시오.\n(2) 각 ㄴㄷㄱ의 크기를 구하시오.") % (A, B)
+    model = ("(1) 각 ㄴㄱㄷ과 각 ㄹㄱㄷ은 대응각이라 크기가 같으므로(대칭축이 각 ㄴㄱㄹ을 똑같이 둘로 나눔) 각 ㄴㄱㄷ = %d° ÷ 2 = %d°. 각 ㄱㄹㄷ은 각 ㄱㄴㄷ의 대응각이므로 %d°. "
+             "(2) 삼각형 ㄱㄴㄷ의 세 각의 합은 180°이므로 각 ㄴㄷㄱ = 180° − %d° − %d° = %d°. "
+             "(다른 풀이) 사각형의 네 각의 합은 360°이므로 각 ㄴㄷㄹ = 360° − %d° − %d° − %d° = %d°이고, 대칭축이 이 각을 똑같이 둘로 나누므로 %d° ÷ 2 = %d°.") % (
+                 A, half, B, half, B, C // 2, A, B, B, C, C, C // 2)
+    assert C % 2 == 0 and 180 - half - B == C // 2
+    return dict(type="essay", prompt=prompt, figure=fig, answer="(1) 각 ㄴㄱㄷ %d°, 각 ㄱㄹㄷ %d° (2) %d°" % (half, B, C // 2), h=42, model=model,
+                keyPoints=["각 ㄴㄱㄷ = %d°" % half, "각 ㄱㄹㄷ = %d° (대응각)" % B, "180° − %d° − %d°" % (half, B), "%d°" % (C // 2)],
+                rubric=[{"text": "(1) 각 ㄴㄱㄷ %d° (대칭축이 각 ㄴㄱㄹ을 똑같이 둘로 나눔)" % half, "points": 3}, {"text": "(1) 각 ㄱㄹㄷ %d° (대응각)" % B, "points": 3},
+                        {"text": "삼각형 ㄱㄴㄷ의 세 각의 합을 이용한 식 180° − %d° − %d° 를 세움 (또는 각 ㄴㄷㄹ = 360° − %d° − %d° − %d° = %d°를 구해 2로 나눔)" % (half, B, A, B, B, C), "points": 4},
+                        {"text": "(2) %d°" % (C // 2), "points": 4}],
                 topic="선대칭도형의 성질(대응각)", level="최상")
 
 

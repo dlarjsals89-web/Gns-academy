@@ -5,19 +5,98 @@ import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); 
 
 
 def mcp(r, ans, wrong, lo=0, hi=None, fmt=None, step=1):
-    """mc() 와 같지만, 정답이 ①~⑤ 중 고르게 놓이도록 정답보다 작은/큰 오답 개수를 정해서 고른다(학생이 실제로 하는 실수 오답을 먼저 쓴다)."""
+    """수 보기: 학생이 실제로 하는 실수 오답(wrong)을 먼저 쓰고, 모자라는 쪽은 정답 ± step 으로 채운다. 정답 자리는 _bmc 가 고르게 정한다."""
     ok = lambda v: v != ans and (lo is None or v > lo) and (hi is None or v <= hi)
     W = [w for w in dict.fromkeys(wrong) if ok(w)]
-    below, above = [w for w in W if w < ans], [w for w in W if w > ans]
-    fb = [ans - step * i for i in range(1, 40) if ok(ans - step * i) and ans - step * i not in W]
-    fa = [ans + step * i for i in range(1, 40) if ok(ans + step * i) and ans + step * i not in W]
-    ks = [k for k in range(5) if len(below) + len(fb) >= k and len(above) + len(fa) >= 4 - k]
-    pref = [k for k in ks if k <= len(below) and 4 - k <= len(above)]
-    k = r.choice(pref if pref and r.random() < .5 else ks)
-    pick = (below + fb)[:k] + (above + fa)[:4 - k]
-    ch, a = mc(r, ans, pick, fmt=fmt, lo=lo, hi=hi)
-    assert a == str(k + 1)
-    return ch, a
+    fill = [v for i in range(1, 40) for v in (ans - step * i, ans + step * i) if ok(v)]
+    return _bmc(r, ans, W + fill, fmt=fmt, lo=lo, hi=hi)
+
+# ==== 정답 번호를 ①~⑤에 고르게 (B팀 · common.py 는 그대로 두고 이 단원 안에서 감싼다) ====
+# 지금까지 가장 덜 나온 번호를 정답 자리로 정하고, 정답보다 작은 오답 k개 · 큰 오답 4−k개를 고른다(앞에 적힌 '실수 유형' 오답이 먼저 쓰인다).
+_mc_common = mc
+_POS = [0, 0, 0, 0, 0]
+
+
+def _pick(r, feas):
+    feas = list(feas)
+    m = min(_POS[k] for k in feas)
+    c = [k for k in feas if _POS[k] == m]
+    k = r.choice(c) if r is not None else c[0]
+    _POS[k] += 1
+    return k
+
+
+def note(an):
+    """손으로 짠 보기의 정답 번호도 세어 두어 다른 문항이 균형을 맞추게 한다."""
+    _POS[int(an) - 1] += 1
+    return an
+
+
+def bsorted(r, ans, cands, key=lambda v: v):
+    """값(또는 key) 순서로 늘어놓는 보기: (보기 5개, 정답 번호)."""
+    used, lows, highs = [ans], [], []
+    for c in cands:
+        if c in used or key(c) == key(ans):
+            continue
+        used.append(c)
+        (lows if key(c) < key(ans) else highs).append(c)
+    feas = [k for k in range(5) if k <= len(lows) and 4 - k <= len(highs)]
+    assert feas, ("보기가 모자람", ans, cands)
+    k = _pick(r, feas)
+    return sorted(lows[:k] + highs[:4 - k] + [ans], key=key), str(k + 1)
+
+
+def _bmc(r, ans, cands, fmt=None, lo=None, hi=None):
+    if fmt is None:
+        fmt = fs
+    ok = lambda v: (lo is None or v > lo) and (hi is None or v <= hi)
+    opts, a = bsorted(r, ans, [c for c in cands if isinstance(c, (int, F)) and not isinstance(c, bool) and ok(c)])
+    shown = [fmt(o) for o in opts]
+    assert len(set(shown)) == 5 and opts.count(ans) == 1, ("보기 중복", shown)
+    return shown, a
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None):
+    """common.mc 와 같은 모양. 수 보기는 모자라는 쪽에 '정답 ± 한 칸' 값을 덧붙인다(자연수 답이면 자연수만, 0·음수 없음)."""
+    if keep_order or not isinstance(ans, (int, F)) or isinstance(ans, bool):
+        ch, a = _mc_common(r, ans, wrong, fmt=fmt, keep_order=keep_order, lo=lo, hi=hi)
+        note(a)
+        return ch, a
+    wrong = list(wrong)
+    if isinstance(ans, int) or F(ans).denominator == 1 and all(F(w).denominator == 1 for w in wrong if isinstance(w, (int, F))):
+        u = 1
+    else:
+        u = F(1, F(ans).denominator) if F(ans).denominator > 1 else F(1, 2)
+    floor = 0 if (lo is None or lo >= 0) else lo
+    extra = [e for k in range(1, 7) for e in (ans + u * k, ans - u * k) if e > floor]
+    if u != 1:
+        extra += [e for e in (ans + 1, ans - 1, ans + 2) if e > floor]
+    return _bmc(r, ans, wrong + extra, fmt=fmt, lo=lo, hi=hi)
+
+
+def shuffled(r, ans, wrongs):
+    """문자열 보기: 오답은 섞고, 정답 자리는 덜 나온 번호로."""
+    opts = [ans]
+    for w in wrongs:
+        if w not in opts:
+            opts.append(w)
+        if len(opts) == 5:
+            break
+    assert len(opts) == 5, ("보기 부족", ans, wrongs)
+    rest = opts[1:]
+    r.shuffle(rest)
+    k = _pick(r, range(5))
+    rest.insert(k, ans)
+    return rest, str(k + 1)
+
+
+smc = shuffled
+
+
+def by_key(ans, wrongs, key):
+    return bsorted(None, ans, wrongs, key)
+# ==== (정답 번호 고르게 끝) ====
+
 
 META = dict(unit="e56-cuboid", tag="초5-08", title="직육면체", grade="초5")
 ESS = " (풀이 과정을 쓰시오.)"
@@ -87,13 +166,14 @@ def all_nets():
 
 NETS = all_nets()
 assert len(NETS) > 11      # 고정 방향 전개도(회전·뒤집기 포함)
-for _s in NETS:                                       # 접은 각 면의 네 꼭짓점이 정육면체 꼭짓점이고, 면이 6개 모두 다르게 덮이는지
+ALLNETS = NETS
+for _s in ALLNETS:                                    # 접은 각 면의 네 꼭짓점이 정육면체 꼭짓점이고, 면이 6개 모두 다르게 덮이는지
     _fr = fold(_s)
     assert len({frozenset(pmap(_fr, c, u, v) for u in (0, 1) for v in (0, 1)) for c in _s}) == 6
     for c in _s:
         assert all(0 <= x <= 1 for u in (0, 1) for v in (0, 1) for x in pmap(_fr, c, u, v))
 FREE = set()
-for s in NETS:                                        # 서로 다른 모양 11가지인지 확인
+for s in ALLNETS:                                     # 서로 다른 모양 11가지인지 확인
     forms = []
     pts = list(s)
     for _ in range(4):
@@ -101,6 +181,9 @@ for s in NETS:                                        # 서로 다른 모양 11�
         forms.append(_norm(pts)); forms.append(_norm([(-i, j) for i, j in pts]))
     FREE.add(min(tuple(sorted(f)) for f in forms))
 assert len(FREE) == 11, len(FREE)
+# 인쇄 2쪽에 들어가도록 세로로 긴 방향은 빼고 가로로 긴 방향(세로 3칸 이하)만 쓴다 — 11가지 모양은 그대로 다 나온다
+NETS = [s for s in ALLNETS if max(j for i, j in s) <= max(i for i, j in s)]
+assert len({min(tuple(sorted(f)) for f in ([_norm([(j, -i) for i, j in s]), _norm(s), _norm([(-i, j) for i, j in s]), _norm([(i, -j) for i, j in s]), _norm([(j, i) for i, j in s]), _norm([(-j, i) for i, j in s]), _norm([(-i, -j) for i, j in s]), _norm([(-j, -i) for i, j in s])])) for s in NETS}) == 11
 
 
 def boundary(cells):
@@ -160,7 +243,7 @@ def opposite(fr, c):
 
 
 # ------------------------------------------------------------------ 직육면체 겨냥도
-def cuboid_svg(a, b, c, lab=True, ribbon=False, knot=False, mw=150.0, mh=85.0):
+def cuboid_svg(a, b, c, lab=True, ribbon=False, knot=False, mw=150.0, mh=70.0):
     k = min(mw / (a + 0.45 * b), mh / (c + 0.3 * b), 14)
     dx, dy = 0.41 * k, 0.29 * k
     ox, oy = 36, 12 + b * dy + c * k
@@ -227,7 +310,7 @@ FALSE_S = ["직육면체는 정육면체라고 할 수 있습니다.", "직육�
 
 def q2(r):
     ts = r.sample(TRUE_S, 4); f = r.choice(FALSE_S)
-    pos = r.randrange(5)
+    pos = _pick(r, range(5))
     ch = ts[:pos] + [f] + ts[pos:]
     return dict(type="mc", prompt="직육면체와 정육면체에 대한 설명으로 옳지 않은 것은?", choices=ch, answer=str(pos + 1),
                 why="면 6개·모서리 12개·꼭짓점 8개, 평행한 면 3쌍, 한 면과 수직인 면 4개, 겨냥도에서 보이는 모서리 9개·보이지 않는 모서리 3개·보이지 않는 꼭짓점 1개.",
@@ -273,7 +356,7 @@ def q5(r):
     ch = ["면 " + x for x in others]
     ans = "면 " + lab[op]
     return dict(type="mc", prompt="오른쪽 전개도를 접어서 정육면체를 만들 때, 면 %s와 %s 면은 어느 것입니까?" % (lab[c0], kind),
-                figure=net_svg(net, labels=lab), choices=ch, answer=str(ch.index(ans) + 1),
+                figure=net_svg(net, labels=lab), choices=ch, answer=note(str(ch.index(ans) + 1)),
                 why="접었을 때 면 %s와 마주 보는 면은 면 %s이다. 나머지 4개의 면은 면 %s와 수직이다." % (lab[c0], lab[op], lab[c0]), topic="정육면체의 전개도", level="중")
 
 
@@ -283,7 +366,7 @@ def q6(r):
     kind = r.choice(["한 면의 둘레", "한 꼭짓점에서 만나는 모서리의 길이의 합"])
     ans = 4 * s if kind == "한 면의 둘레" else 3 * s
     ch, an = mcp(r, ans, [s, 4 * s, 3 * s, 2 * s, 6 * s, L // 4 + 1], lo=0)
-    return dict(type="mc", prompt="모든 모서리의 길이의 합이 %d cm인 정육면체가 있습니다. 이 정육면체의 %s는 몇 cm입니까?" % (L, kind), choices=ch, answer=an,
+    return dict(type="mc", prompt="모든 모서리의 길이의 합이 %d cm인 정육면체가 있습니다. 이 정육면체의 %s%s 몇 cm입니까?" % (L, kind, "는" if kind.endswith("둘레") else "은"), choices=ch, answer=an,
                 why="정육면체의 모서리는 12개이므로 한 모서리는 %d ÷ 12 = %d (cm). 답 %d cm." % (L, s, ans), topic="정육면체의 모서리", level="중")
 
 
@@ -349,10 +432,13 @@ def perim_brute(rects):
 def rects_svg(rects, labs):
     x0 = min(x for x, y, w, h in rects); y0 = min(y for x, y, w, h in rects)
     X1 = max(x + w for x, y, w, h in rects); Y1 = max(y + h for x, y, w, h in rects)
-    k = min(190.0 / (X1 - x0), 150.0 / (Y1 - y0), 9)
+    k = min(190.0 / (X1 - x0), 112.0 / (Y1 - y0), 9)
     m, mt = 30, 16
     g = ['<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="none" stroke="#000"/>' % (m + (x - x0) * k, mt + (y - y0) * k, w * k, h * k) for x, y, w, h in rects]
     for (x, y, t, anc) in labs:
+        if anc == "top":                                  # 윗변 위 글자: 선에서 5픽셀 위(배율과 상관없이)
+            g.append('<text x="%.1f" y="%.1f" font-size="10" text-anchor="middle">%s</text>' % (m + (x - x0) * k, mt + (y - y0) * k - 5, t))
+            continue
         g.append('<text x="%.1f" y="%.1f" font-size="10" text-anchor="%s">%s</text>' % (m + (x - x0) * k + {"start": 3, "end": -3}.get(anc, 0), mt + (y - y0) * k + 3.5, anc, t))
     W, H = (X1 - x0) * k + 2 * m, (Y1 - y0) * k + mt + 6
     return '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">%s</svg>' % (W, H, W, H, "".join(g))
@@ -365,13 +451,14 @@ def q9(r):
     assert p == perim_brute(rects)
     labs = [(a / 2.0, -2, "%dcm" % a, "middle"), (-1.2, b / 2.0 + 1, "%dcm" % b, "end"), (-1.2, b + c / 2.0 + 1, "", "end")]
     # 앞면 오른쪽 옆에 높이 표시
-    labs = [(a / 2.0, -0.9, "%dcm" % a, "middle"), (a, b / 2.0, "%dcm" % b, "start"), (a / 2.0, b + c / 2.0, "%dcm" % c, "middle")]
-    if rects[5][1] == b:                                   # 오른쪽 옆면이 앞면에 붙어 있으면 세로 표시를 윗면 왼쪽에
-        labs[1] = (0, b / 2.0, "%dcm" % b, "end")
+    # 높이(c)는 면 한가운데가 아니라 왼쪽 옆면의 바깥 세로 변 옆에 적는다(면 가운데 글자는 어느 변의 길이인지 알 수 없다)
+    labs = [(a / 2.0, 0, "%dcm" % a, "top"), (a, b / 2.0, "%dcm" % b, "start"), (-b, rects[4][1] + c / 2.0, "%dcm" % c, "end")]
+    assert p == 2 * a + 8 * b + 4 * c
     ch, an = mcp(r, p, [4 * (a + b + c), 2 * (a + b + c) * 2 + 2 * a, p - 2 * a, p + 2 * b, p - 2 * c, 2 * (a + 2 * b) + 2 * (2 * b + 2 * c)], lo=0)
     return dict(type="mc", prompt="가로 %d cm, 세로 %d cm, 높이 %d cm인 직육면체의 전개도를 오른쪽과 같이 그렸습니다. 이 전개도의 둘레는 몇 cm입니까?" % (a, b, c),
                 figure=rects_svg(rects, labs), choices=ch, answer=an,
-                why="둘레의 선분을 길이별로 센다(접으면 만나는 두 선분은 길이가 같다). 답 %d cm." % p, topic="직육면체 전개도의 둘레", level="중상")
+                why="전개도의 둘레에는 %d cm인 선분이 2개, %d cm인 선분이 8개, %d cm인 선분이 4개 있다: %d × 2 + %d × 8 + %d × 4 = %d (cm)." % (a, b, c, a, b, c, p),
+                topic="직육면체 전개도의 둘레", level="중상")
 
 
 def q10(r):
@@ -460,12 +547,11 @@ def q12(r):
     r.shuffle(others)
     # 그럴듯한 오답: 꼭짓점 하나를 공유하거나 가까운 선분
     near = sorted(others, key=lambda s: min(abs(segs.index(s) - segs.index(mate)), 14 - abs(segs.index(s) - segs.index(mate))))
-    opts = [mate] + near[:4]
-    opts.sort(key=segs.index)
+    opts, _an = bsorted(r, mate, near, key=segs.index)
     ch = [nm(s) for s in opts]
     pts = {p: (name[p], outd[p]) for p in order}
     return dict(type="mc", prompt="오른쪽 정육면체의 전개도를 접었을 때, %s과 겹치는 선분은 어느 것입니까?" % nm(s0),
-                figure=net_svg(net, cs=25, pts=pts), choices=ch, answer=str(opts.index(mate) + 1),
+                figure=net_svg(net, cs=28, pts=pts), choices=ch, answer=str(opts.index(mate) + 1),
                 why="전개도를 접으면 %s은 %s과 만나 한 모서리가 된다." % (nm(s0), nm(mate)), topic="전개도에서 겹치는 선분", level="상")
 
 
@@ -477,7 +563,7 @@ def s13(r):
             break
     ans = (a + b + c) // 3
     return dict(type="short", prompt="가로 %d cm, 세로 %d cm, 높이 %d cm인 직육면체와 모든 모서리의 길이의 합이 같은 정육면체가 있습니다. 이 정육면체의 한 모서리의 길이는 몇 cm인지 구하시오." % (a, b, c),
-                answer=str(ans), accept=[str(ans), "%dcm" % ans], unit="cm",
+                answer=str(ans), accept=[str(ans), "%dcm" % ans, "%d cm" % ans], unit="cm",
                 why="직육면체: (%d + %d + %d) × 4 = %d (cm). 정육면체: %d ÷ 12 = %d (cm)." % (a, b, c, 4 * (a + b + c), 4 * (a + b + c), ans), topic="모서리의 길이의 합", level="중")
 
 

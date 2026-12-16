@@ -5,24 +5,103 @@ import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); 
 
 
 def mcp(r, ans, wrong, lo=0, hi=None, fmt=None, step=1):
-    """mc() 와 같지만, 정답이 ①~⑤ 중 고르게 놓이도록 정답보다 작은/큰 오답 개수를 정해서 고른다(학생이 실제로 하는 실수 오답을 먼저 쓴다)."""
+    """수 보기: 학생이 실제로 하는 실수 오답(wrong)을 먼저 쓰고, 모자라는 쪽은 정답 ± step 으로 채운다. 정답 자리는 _bmc 가 고르게 정한다."""
     ok = lambda v: v != ans and (lo is None or v > lo) and (hi is None or v <= hi)
     W = [w for w in dict.fromkeys(wrong) if ok(w)]
-    below, above = [w for w in W if w < ans], [w for w in W if w > ans]
-    fb = [ans - step * i for i in range(1, 40) if ok(ans - step * i) and ans - step * i not in W]
-    fa = [ans + step * i for i in range(1, 40) if ok(ans + step * i) and ans + step * i not in W]
-    ks = [k for k in range(5) if len(below) + len(fb) >= k and len(above) + len(fa) >= 4 - k]
-    pref = [k for k in ks if k <= len(below) and 4 - k <= len(above)]
-    k = r.choice(pref if pref and r.random() < .5 else ks)
-    pick = (below + fb)[:k] + (above + fa)[:4 - k]
-    ch, a = mc(r, ans, pick, fmt=fmt, lo=lo, hi=hi)
-    assert a == str(k + 1)
-    return ch, a
+    fill = [v for i in range(1, 40) for v in (ans - step * i, ans + step * i) if ok(v)]
+    return _bmc(r, ans, W + fill, fmt=fmt, lo=lo, hi=hi)
+
+# ==== 정답 번호를 ①~⑤에 고르게 (B팀 · common.py 는 그대로 두고 이 단원 안에서 감싼다) ====
+# 지금까지 가장 덜 나온 번호를 정답 자리로 정하고, 정답보다 작은 오답 k개 · 큰 오답 4−k개를 고른다(앞에 적힌 '실수 유형' 오답이 먼저 쓰인다).
+_mc_common = mc
+_POS = [0, 0, 0, 0, 0]
+
+
+def _pick(r, feas):
+    feas = list(feas)
+    m = min(_POS[k] for k in feas)
+    c = [k for k in feas if _POS[k] == m]
+    k = r.choice(c) if r is not None else c[0]
+    _POS[k] += 1
+    return k
+
+
+def note(an):
+    """손으로 짠 보기의 정답 번호도 세어 두어 다른 문항이 균형을 맞추게 한다."""
+    _POS[int(an) - 1] += 1
+    return an
+
+
+def bsorted(r, ans, cands, key=lambda v: v):
+    """값(또는 key) 순서로 늘어놓는 보기: (보기 5개, 정답 번호)."""
+    used, lows, highs = [ans], [], []
+    for c in cands:
+        if c in used or key(c) == key(ans):
+            continue
+        used.append(c)
+        (lows if key(c) < key(ans) else highs).append(c)
+    feas = [k for k in range(5) if k <= len(lows) and 4 - k <= len(highs)]
+    assert feas, ("보기가 모자람", ans, cands)
+    k = _pick(r, feas)
+    return sorted(lows[:k] + highs[:4 - k] + [ans], key=key), str(k + 1)
+
+
+def _bmc(r, ans, cands, fmt=None, lo=None, hi=None):
+    if fmt is None:
+        fmt = fs
+    ok = lambda v: (lo is None or v > lo) and (hi is None or v <= hi)
+    opts, a = bsorted(r, ans, [c for c in cands if isinstance(c, (int, F)) and not isinstance(c, bool) and ok(c)])
+    shown = [fmt(o) for o in opts]
+    assert len(set(shown)) == 5 and opts.count(ans) == 1, ("보기 중복", shown)
+    return shown, a
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None):
+    """common.mc 와 같은 모양. 수 보기는 모자라는 쪽에 '정답 ± 한 칸' 값을 덧붙인다(자연수 답이면 자연수만, 0·음수 없음)."""
+    if keep_order or not isinstance(ans, (int, F)) or isinstance(ans, bool):
+        ch, a = _mc_common(r, ans, wrong, fmt=fmt, keep_order=keep_order, lo=lo, hi=hi)
+        note(a)
+        return ch, a
+    wrong = list(wrong)
+    if isinstance(ans, int) or F(ans).denominator == 1 and all(F(w).denominator == 1 for w in wrong if isinstance(w, (int, F))):
+        u = 1
+    else:
+        u = F(1, F(ans).denominator) if F(ans).denominator > 1 else F(1, 2)
+    floor = 0 if (lo is None or lo >= 0) else lo
+    extra = [e for k in range(1, 7) for e in (ans + u * k, ans - u * k) if e > floor]
+    if u != 1:
+        extra += [e for e in (ans + 1, ans - 1, ans + 2) if e > floor]
+    return _bmc(r, ans, wrong + extra, fmt=fmt, lo=lo, hi=hi)
+
+
+def shuffled(r, ans, wrongs):
+    """문자열 보기: 오답은 섞고, 정답 자리는 덜 나온 번호로."""
+    opts = [ans]
+    for w in wrongs:
+        if w not in opts:
+            opts.append(w)
+        if len(opts) == 5:
+            break
+    assert len(opts) == 5, ("보기 부족", ans, wrongs)
+    rest = opts[1:]
+    r.shuffle(rest)
+    k = _pick(r, range(5))
+    rest.insert(k, ans)
+    return rest, str(k + 1)
+
+
+smc = shuffled
+
+
+def by_key(ans, wrongs, key):
+    return bsorted(None, ans, wrongs, key)
+# ==== (정답 번호 고르게 끝) ====
+
 
 META = dict(unit="e56-avg", tag="초5-12", title="평균", grade="초5")
 ESS = " (풀이 과정을 쓰시오.)"
 NAMES = ["민준", "서연", "지호", "하은", "도윤", "지우", "시우", "수아", "예준", "지민", "주원", "채원"]
-CTX = [("줄넘기 기록", "회", 60, 140), ("수학 점수", "점", 60, 100), ("윗몸 말아 올리기 기록", "회", 20, 60), ("읽은 책의 쪽수", "쪽", 20, 90), ("턱걸이 기록", "회", 3, 25)]
+CTX = [("줄넘기 기록", "회", 60, 140), ("수학 점수", "점", 60, 100), ("윗몸 말아 올리기 기록", "회", 20, 60), ("독서 시간", "분", 20, 90), ("턱걸이 기록", "회", 3, 25)]
 
 
 def jo(w, a, b):
@@ -78,9 +157,9 @@ def q2(r):
         if 1 <= k <= 4 and len(set(xs)) == 5:
             break
     nm = r.sample(NAMES, 5)
-    ch, a = mcp(r, k, [0, 1, 2, 3, 4, 5], lo=-1)
+    ch, a = _bmc(r, k, [1, 2, 3, 4, 5], lo=0)             # 0명은 있을 수 없는 답이라 보기에서 뺌
     return dict(type="mc", prompt="학생 5명의 %s입니다. 기록이 평균보다 높은 학생은 몇 명입니까?" % what, table=tbl("이름", "기록(%s)" % u, nm, xs), choices=[c + "명" for c in ch], answer=a,
-                why="평균은 %d ÷ 5 = %d(%s). %d보다 높은 학생은 %s으로 %d명." % (sum(xs), m, u, m, ", ".join(n for n, x in zip(nm, xs) if x > m), k), topic="평균 구하기", level="하")
+                why="평균은 %d ÷ 5 = %d(%s). %d%s보다 높은 학생은 %s %d명." % (sum(xs), m, u, m, u, jo(", ".join(n for n, x in zip(nm, xs) if x > m), "으로", "로"), k), topic="평균 구하기", level="하")
 
 
 def q3(r):
@@ -202,11 +281,12 @@ def q9(r):
     if not key:
         return q9(r)
     others = [s for s in SETS if s != key]; r.shuffle(others)
-    opts = sorted([key] + others[:4], key=SETS.index)
+    opts, _an = bsorted(r, key, others, key=SETS.index)
     return dict(type="mc", prompt="두 모둠 학생들의 수학 점수를 나타낸 표입니다. 옳은 것을 <보기>에서 모두 고른 것은?",
                 table={"head": ["모둠", "1번", "2번", "3번", "4번"], "rows": [["가 모둠"] + [str(v) for v in A], ["나 모둠"] + [str(v) for v in B]]},
                 box={"title": "보기", "lines": ["ㄱ. " + pick[0][0], "ㄴ. " + pick[1][0], "ㄷ. " + pick[2][0]]}, choices=opts, answer=str(opts.index(key) + 1),
-                why="가 모둠 평균 %d ÷ 4 = %d(점), 나 모둠 평균 %d ÷ 4 = %d(점). 평균보다 높은 점수가 들어오면 평균은 올라간다." % (sum(A), ma, sum(B), mb), topic="평균 비교와 해석", level="상")
+                why="가 모둠 평균 %d ÷ 4 = %d(점), 나 모둠 평균 %d ÷ 4 = %d(점). 평균보다 높은 점수가 들어오면 평균은 올라가고, 낮은 점수가 들어오면 내려간다. %s" % (
+                    sum(A), ma, sum(B), mb, ", ".join("%s %s" % ("ㄱㄴㄷ"[i], "○" if t else "×") for i, (s, t) in enumerate(pick)) + "."), topic="평균 비교와 해석", level="상")
 
 
 def q10(r):
@@ -259,7 +339,7 @@ def s13(r):
             break
     what = r.choice(["단원 평가", "받아쓰기", "수학 시험"])
     return dict(type="short", prompt="영지의 %s 점수는 %d회까지의 평균이 %d점입니다. %d회까지의 평균이 %d점이 되려면 %d회에 몇 점을 받아야 하는지 구하시오." % (what, n, m, n + 1, m + d, n + 1),
-                answer=str(ans), accept=[str(ans), "%d점" % ans], unit="점",
+                answer=str(ans), accept=[str(ans), "%d점" % ans, "%d 점" % ans], unit="점",
                 why="%d × %d − %d × %d = %d − %d = %d (점)." % (m + d, n + 1, m, n, (n + 1) * (m + d), n * m, ans), topic="평균을 이용하여 목표 정하기", level="중")
 
 
@@ -282,7 +362,7 @@ def s14(r):
                 answer="%d%s" % (x, u), h=38,
                 model="가 모둠의 평균은 %d ÷ 4 = %d(%s). 나 모둠 5명의 합은 %d × 5 = %d이어야 하므로 %s의 기록은 %d − %d = %d(%s)." % (sum(A), m, u, m, 5 * m, nB[4], 5 * m, sum(B), x, u),
                 keyPoints=["가 모둠 평균 %d" % m, "나 모둠 합 %d" % (5 * m), "%d%s" % (x, u)],
-                rubric=[{"text": "가 모둠의 평균 %d%s를 구함" % (m, u), "points": 3}, {"text": "나 모둠의 합이 %d × 5 = %d임을 구함" % (m, 5 * m), "points": 3},
+                rubric=[{"text": "가 모둠의 평균 %s 구함" % jo("%d%s" % (m, u), "을", "를"), "points": 3}, {"text": "나 모둠의 합이 %d × 5 = %d임을 구함" % (m, 5 * m), "points": 3},
                         {"text": "%s의 기록 %d%s" % (nB[4], x, u), "points": 2}],
                 topic="평균을 이용하여 모르는 값 구하기", level="중상")
 
@@ -302,8 +382,8 @@ def s15(r):
                 answer="(1) %d점 (2) %d점" % (M, y), h=50,
                 model="(1) 전체 합 %d × %d + %d × %d = %d, %d ÷ %d = %d (점). (2) 새 합 %d × %d = %d이므로 전학생의 점수는 %d − %d = %d (점)." % (m1, n1, m2, n2, T, T, n1 + n2, M, M + 1, n1 + n2 + 1, (n1 + n2 + 1) * (M + 1), (n1 + n2 + 1) * (M + 1), T, y),
                 keyPoints=["전체 합 %d" % T, "(1) %d점" % M, "새 합 %d" % ((n1 + n2 + 1) * (M + 1)), "(2) %d점" % y],
-                rubric=[{"text": "반 전체의 점수의 합 %d를 구함" % T, "points": 3}, {"text": "(1) %d점" % M, "points": 2},
-                        {"text": "%d명의 합 %d × %d = %d를 구함" % (n1 + n2 + 1, M + 1, n1 + n2 + 1, (n1 + n2 + 1) * (M + 1)), "points": 3}, {"text": "(2) %d점" % y, "points": 2}],
+                rubric=[{"text": "반 전체의 점수의 합 %s 구함" % jo(T, "을", "를"), "points": 3}, {"text": "(1) %d점" % M, "points": 2},
+                        {"text": "%d명의 합 %d × %d = %s 구함" % (n1 + n2 + 1, M + 1, n1 + n2 + 1, jo((n1 + n2 + 1) * (M + 1), "을", "를")), "points": 3}, {"text": "(2) %d점" % y, "points": 2}],
                 topic="전체의 평균과 평균의 변화", level="상")
 
 
@@ -328,8 +408,8 @@ def s16(r):
                        "(2) %s의 점수를 □라 하면 %s의 점수는 □ + %d. □ + □ + %d = %d, □ × 2 = %d, □ = %d. %s %d점, %s %d점.")
                 % (m, 5 * m, sum(xs[2:]), 5 * m, sum(xs[2:]), S2, nm[1], nm[0], d, d, S2, S2 - d, xs[1], nm[0], xs[0], nm[1], xs[1]),
                 keyPoints=["5명의 합 %d" % (5 * m), "(1) %d점" % S2, "합과 차로 두 점수", "(2) %d점, %d점" % (xs[0], xs[1])],
-                rubric=[{"text": "5명의 점수의 합 %d × 5 = %d를 구함" % (m, 5 * m), "points": 3}, {"text": "(1) 두 사람의 합 %d점" % S2, "points": 3},
-                        {"text": "합 %d, 차 %d를 이용하여 식을 세움" % (S2, d), "points": 4}, {"text": "(2) %s %d점, %s %d점" % (nm[0], xs[0], nm[1], xs[1]), "points": 4}],
+                rubric=[{"text": "5명의 점수의 합 %d × 5 = %s 구함" % (m, jo(5 * m, "을", "를")), "points": 3}, {"text": "(1) 두 사람의 합 %d점" % S2, "points": 3},
+                        {"text": "합 %d, 차 %s 이용하여 식을 세움(표·그림으로 두 점수를 찾아도 인정)" % (S2, jo(d, "을", "를")), "points": 4}, {"text": "(2) %s %d점, %s %d점" % (nm[0], xs[0], nm[1], xs[1]), "points": 4}],
                 topic="평균과 합·차", level="최상")
 
 
