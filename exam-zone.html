@@ -4821,7 +4821,8 @@ create policy gns_state_rw on public.gns_state
       "#inboxReview .ir-mk b{position:absolute;left:-4px;top:-4px;transform:translateY(-100%);padding:2px 8px;border-radius:8px 8px 8px 0;color:#fff;font:900 22px/1.2 system-ui;white-space:nowrap}" +
       "#inboxReview .ir-mk.o b{background:#2f9e6b}#inboxReview .ir-mk.x b{background:#d8573f}#inboxReview .ir-mk.rv b{background:#c98a00}" +
       "#inboxReview .ir-it{cursor:pointer}#inboxReview .ir-it.hl{outline:3px solid #15595a;outline-offset:-3px}" +
-      "#inboxReview .ir-list{flex:none;max-height:30%;overflow:auto;background:#fff;padding:0 10px}#inboxReview .ir-list:empty{display:none}#inboxReview .ir-list h5{margin:8px 0 2px;font-size:13px;color:#8a5a00}" +
+      "#inboxReview .ir-pic{display:grid!important;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr)}#inboxReview .ir-tools{grid-column:1/3}#inboxReview .ir-view{grid-column:1;grid-row:2}" +
+      "#inboxReview .ir-list{grid-column:2;grid-row:2;width:360px;overflow:auto;background:#fff;padding:0 10px;border-left:2px solid #e0e0e0}#inboxReview .ir-list:empty{display:none}#inboxReview .ir-list h5{margin:8px 0 2px;font-size:13px;color:#8a5a00}" +
       "#inboxReview .ir-mk i{position:absolute;top:50%;transform:translateY(-50%);right:calc(100% + 6px);font-style:normal;white-space:nowrap;background:rgba(255,255,255,.93);border:3px solid;border-radius:.4em;padding:.08em .45em;line-height:1.25;font-weight:900;color:#222;pointer-events:none;box-shadow:0 2px 6px rgba(0,0,0,.2)}" +
       "#inboxReview .ir-mk.o i{border-color:#2f9e6b}#inboxReview .ir-mk.x i{border-color:#d8573f}#inboxReview .ir-mk.rv i{border-color:#c98a00}" +
       "#inboxReview .ir-mk.rt i{right:auto;left:calc(100% + 6px)}#inboxReview .ir-mk i em{font-style:normal}#inboxReview .ir-mk i .c{color:#15595a}#inboxReview .ir-mk.x i .s{color:#c0392b}#inboxReview .ir-mk.o i .s{color:#1f7a4d}#inboxReview .ir-mk i .k{margin-right:.35em}" +
@@ -4916,7 +4917,7 @@ create policy gns_state_rw on public.gns_state
     const on = irItemsOnPage(c, IR.page);
     const noBox = on.filter(o => !boxOf(o.it.box)).length;
     const nb = $("#irNoBox");
-    if (nb) nb.textContent = (nb.dataset.miss === "2" ? "· ⚠ 원본 사진이 이 PC에 없어 작은 미리보기만 보여요 " : "") + (noBox ? "· 위치를 못 읽은 " + noBox + "문항은 아래 칸에서 고쳐 주세요" : "");
+    if (nb) nb.textContent = (nb.dataset.miss === "2" ? "· ⚠ 원본 사진이 이 PC에 없어 작은 미리보기만 보여요 " : "") + (noBox ? "· 위치를 못 찾은 " + noBox + "문항은 오른쪽 칸에서 고쳐 주세요" : "") + (IR.boxNote ? " (" + IR.boxNote + ")" : "");
     lay.innerHTML = on.filter(o => boxOf(o.it.box)).map(o => {
       const [t, l, b, r] = boxOf(o.it.box);
       const pad = 0.004;
@@ -4959,7 +4960,7 @@ create policy gns_state_rw on public.gns_state
     const vw = view.clientWidth, vh = view.clientHeight;
     IR.whole = Math.min(vw / img.naturalWidth, vh / img.naturalHeight) || 1;
     /* 기본은 ‘폭 맞춤’ — 세로로 긴 시험지를 화면 폭에 꽉 채워 글씨·답 칸이 크게 보이게, 위아래는 휠·끌기로 */
-    IR.fit = Math.min(vw / img.naturalWidth, IR.whole * 1.9) || 1;
+    IR.fit = Math.min(vw / img.naturalWidth, IR.whole * 3) || 1;
     IR.z = IR.fit; IR.x = (vw - img.naturalWidth * IR.z) / 2; IR.y = img.naturalHeight * IR.z > vh ? 8 : (vh - img.naturalHeight * IR.z) / 2;
     irApply();
   }
@@ -5080,33 +5081,82 @@ create policy gns_state_rw on public.gns_state
       im.src = src;
     });
   }
+  /* 🤖 답 칸 위치만 AI(Gemini)에게 따로 물어본다 — Gemini는 사진 속 위치를 [위,왼쪽,아래,오른쪽] 0~1000으로 잘 짚는다 */
+  const BOX_SCHEMA = { type: "OBJECT", properties: { items: { type: "ARRAY", items: { type: "OBJECT", properties: {
+    no: { type: "INTEGER" }, img: { type: "INTEGER" }, box: { type: "ARRAY", items: { type: "INTEGER" } } }, required: ["no", "img", "box"] } } }, required: ["items"] };
+  async function irAiBoxes(c, imgs) {
+    const res = c.result;
+    const want = res.items.filter(it => !boxOf(it.box));
+    if (!want.length || !imgs.length) return null;
+    const cnt = {}; res.items.forEach(it => { cnt[it.no] = (cnt[it.no] || 0) + 1; });
+    const nos = [...new Set(want.filter(it => cnt[it.no] === 1).map(it => Number(it.no)).filter(isFinite))];
+    if (!nos.length) return null;
+    const prompt = [
+      "너는 시험지 사진에서 위치만 찾는 조교다. 채점하거나 답을 읽지 마라.",
+      "사진" + (imgs.length > 1 ? " " + imgs.length + "장(1장째 = img 1, 2장째 = img 2)" : "") + "은 인쇄된 수학 시험지다. 문항마다 학생이 답을 쓰는 인쇄된 네모 '답 칸'이 있고, 칸 왼쪽 위에 작은 문항 번호가 찍혀 있다.",
+      "아래 번호마다 그 답 칸 네모의 위치를 box = [위, 왼쪽, 아래, 오른쪽] 로 적는다. 사진 세로·가로를 각각 0~1000으로 본 정수다. 네모 테두리에 딱 맞게 적고, img 에는 그 칸이 있는 사진 번호(1 또는 2)를 적는다.",
+      "찾을 번호: " + nos.join(", ")
+    ].join("\n");
+    try {
+      if (serverReady()) {
+        const j = await fnCall({ action: "grade", prompt: prompt, images: imgs, model: "gemini-3.5-flash", schema: BOX_SCHEMA, dual: false,
+          student_id: currentId || "", student_name: "", unit_label: unitLabel(c.unit) }, 90000);
+        return j && j.primary && Array.isArray(j.primary.items) ? j.primary.items : null;
+      }
+      const key = settings.apiKey;
+      if (!key) return null;
+      const r = await fetchTimeout("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=" + encodeURIComponent(key), {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }].concat(imgs.map(p => ({ inlineData: { mimeType: mimeOf(p), data: b64Of(p) } }))) }],
+          generationConfig: { temperature: 0, maxOutputTokens: 8192, responseMimeType: "application/json", responseSchema: BOX_SCHEMA } })
+      }, 60000);
+      const d = await r.json();
+      const t = ((((d.candidates || [])[0] || {}).content || {}).parts || []).map(p => p.text || "").join("");
+      const j = JSON.parse((t.match(/\{[\s\S]*\}/) || ["{}"])[0]);
+      return Array.isArray(j.items) ? j.items : null;
+    } catch (err) { return null; }
+  }
   async function irAutoBoxes(c) {
     const res = c && c.result;
-    if (!res || !Array.isArray(res.items) || c._boxTried) return false;
+    if (!res || !Array.isArray(res.items) || c._boxTry === 2) return false;
     const miss = res.items.filter(it => !boxOf(it.box));
     if (!miss.length) return false;
-    c._boxTried = true;
+    c._boxTry = 2;
     const two = !!((c.photo || c.hasPhoto) && (c.photo2 || c.hasPhoto2));
     const found = {};
     for (const n of (two ? [1, 2] : [1])) {
       let src = IR.urls[n] || (n === 1 ? c.photo : c.photo2) || "";
       if (!src) { try { const r = await photoLoad(IR.id, n); if (r && r.data) { src = r.data; IR.urls[n] = src; } } catch (err) {} }
       found[n] = src ? await irFindBoxes(src) : [];
+      found["src" + n] = src;
     }
     let placed = 0;
+    /* ① AI에게 위치를 물어 붙인다 (번호로 맞추니 순서가 어긋나지 않는다) */
+    const nb0 = $("#irNoBox"); if (nb0) nb0.textContent = "· 🤖 답 칸 위치를 찾는 중…";
+    const imgs = (two ? [found.src1, found.src2] : [found.src1]).filter(Boolean);
+    const ai = await irAiBoxes(c, imgs);
+    if (ai) {
+      const cnt = {}; res.items.forEach(it => { cnt[it.no] = (cnt[it.no] || 0) + 1; });
+      res.items.forEach(it => {
+        if (boxOf(it.box) || cnt[it.no] > 1) return;     /* 같은 번호가 두 구역에 있으면(예: A1·B1) 번호만으로는 못 가린다 */
+        const hit = ai.find(b => Number(b.no) === Number(it.no) && boxOf(b.box));
+        if (hit) { it.box = boxOf(hit.box); it.boxAuto = "ai"; if (two) it.img = Number(hit.img) === 2 ? 2 : 1; placed++; }
+      });
+    }
+    const aiPlaced = placed;
     const put = (list, boxes, pg) => { list.forEach((it, i) => { if (!boxOf(it.box) && boxes[i]) { it.box = boxes[i]; it.boxAuto = true; if (two) it.img = pg; placed++; } }); };
     const byPg = n => res.items.filter(it => (two ? (Number(it.img) === 2 ? 2 : 1) === n : true));
-    let done = false;
-    /* ① 쪽마다 문항 수와 네모 수가 같으면 그대로 */
+    let done = aiPlaced > 0;
+    /* ② AI가 못 찾았으면 — 사진에서 인쇄된 네모를 직접 찾아, 쪽마다 문항 수와 네모 수가 같으면 그대로 */
     const pages = two ? [1, 2] : [1];
-    pages.forEach(n => { const L = byPg(n).filter(it => !boxOf(it.box) || it.boxAuto); if (L.length && found[n].length === byPg(n).length) { put(byPg(n), found[n], n); done = true; } });
+    if (!done) pages.forEach(n => { const L = byPg(n).filter(it => !boxOf(it.box) || it.boxAuto); if (L.length && found[n].length === byPg(n).length) { put(byPg(n), found[n], n); done = true; } });
     /* ② 쪽 정보가 어긋났으면 — 전체 네모 수가 전체 문항 수와 같을 때 1쪽 → 2쪽 순서로 */
     if (!done && two && found[1].length + found[2].length === res.items.length) {
       put(res.items.slice(0, found[1].length), found[1], 1); put(res.items.slice(found[1].length), found[2], 2); done = true;
     }
     if (!done && !two && found[1].length === res.items.length) { put(res.items, found[1], 1); done = true; }
     if (placed) persistZone();
-    IR.boxNote = "답 칸 자동 찾기: " + pages.map(n => n + "쪽 " + found[n].length + "칸").join(" · ") + " / 문항 " + res.items.length + (placed ? " → " + placed + "문항 붙임" : " → 수가 안 맞아 못 붙임");
+    IR.boxNote = "답 칸 자동 찾기: " + (ai ? "AI " + aiPlaced + "칸 · " : "AI 실패 · ") + "사진 " + pages.map(n => n + "쪽 " + found[n].length + "칸").join(" · ") + " / 문항 " + res.items.length + (placed ? " → " + placed + "문항 붙임" : " → 못 붙임");
     const nb = $("#irNoBox"); if (nb && !placed) nb.textContent = "· " + IR.boxNote;
     return placed > 0;
   }
@@ -5180,7 +5230,7 @@ create policy gns_state_rw on public.gns_state
     const items = (res && res.items) || [];
     const noBoxRows = items.map((it, i) => ({ it: it, i: i })).filter(o => IR.allRows || (!boxOf(o.it.box) && irItemsOnPage(c, IR.page).some(q => q.i === o.i)));
     $("#irList").innerHTML = !items.length ? '<p style="color:#888;padding:14px 4px">채점 결과가 없어요 — ‘자리로 보내기’를 눌러 다시 채점해 주세요.</p>'
-      : !noBoxRows.length ? "" : (IR.allRows ? '<h5>📍 사진이 없어 문항 목록으로 보여요</h5>' : '<h5>📍 사진에서 답 칸 위치를 못 읽은 문항 — 여기서 고쳐 주세요</h5>') + noBoxRows.map(o => { const it = o.it, i = o.i; {
+      : !noBoxRows.length ? "" : (IR.allRows ? '<h5>📍 사진이 없어 문항 목록으로 보여요</h5>' : '<h5>📍 사진에서 답 칸 위치를 못 찾은 문항 — 여기서 고쳐 주세요</h5>') + noBoxRows.map(o => { const it = o.it, i = o.i; {
       const cls = it.review ? "rv" : it.ok ? "o" : "x";
       const sa = String(it.student_answer == null ? "" : it.student_answer).trim();
       const ca = String(it.correct_answer == null ? "" : it.correct_answer).trim();
@@ -5203,7 +5253,7 @@ create policy gns_state_rw on public.gns_state
   function inboxReview(id) {
     if (!zone[id]) return;
     const box = irEl();
-    IR.id = id; IR.urls = {}; IR.hl = -1; IR.pendFocus = null; IR.allRows = false;
+    IR.id = id; IR.urls = {}; IR.hl = -1; IR.pendFocus = null; IR.allRows = false; IR.boxNote = "";
     inboxPanel(false);
     box.style.display = "block";
     irPaint();

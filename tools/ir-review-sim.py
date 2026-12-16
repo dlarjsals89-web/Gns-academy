@@ -257,7 +257,7 @@ with sync_playwright() as p:
     for i in range(48):
         col, row = divmod(i, 24)
         y0 = 120 + row * 34; x0 = 344 if col == 0 else 830
-        d.rectangle([x0 / 1000 * W, y0 / 1000 * H, (x0 + 140) / 1000 * W, (y0 + 32) / 1000 * H], outline='#222', width=4)
+        d.rectangle([x0 / 1000 * W, y0 / 1000 * H, (x0 + 140) / 1000 * W, (y0 + 32) / 1000 * H], outline='#eee', width=1)
         d.text(((x0 - 300) / 1000 * W, (y0 + 8) / 1000 * H), '%d.  123 + %d =' % (i + 1, i), fill='#333')
         ok_ = i % 7 != 3
         items.append({"no": i + 1, "page": 1, "part": "A", "ok": ok_, "points": 1 if ok_ else 0, "max": 1,
@@ -265,7 +265,12 @@ with sync_playwright() as p:
     b = io.BytesIO(); im.save(b, 'JPEG', quality=85); big = base64.b64encode(b.getvalue()).decode()
     G = dict(GRADE_OK); G["items"] = items
     c, pg, e = open_page(API_SETTINGS)
-    mock_grade(pg, G)
+    BOXES = {"items": [{"no": i + 1, "img": 1, "box": [120 + (i % 24) * 34, 344 if i < 24 else 830, 152 + (i % 24) * 34, (344 if i < 24 else 830) + 140]} for i in range(48)]}
+    def hG(route):
+        body = route.request.post_data or ''
+        pay = BOXES if '\uc704\uce58\ub9cc \ucc3e\ub294' in body or '위치만 찾는' in body else G
+        route.fulfill(status=200, content_type='application/json', body=json.dumps({"candidates": [{"content": {"parts": [{"text": json.dumps(pay, ensure_ascii=False)}]}}]}, ensure_ascii=False))
+    pg.route("https://generativelanguage.googleapis.com/**", hG)
     print('scanBtn', pg.evaluate("() => { const b=document.querySelector('#scanBtn'); return b ? [b.hidden, b.offsetWidth, b.closest('[hidden]')?.id] : null }"), e[:3])
     connect(pg)
     add_file(pg, 'big-1.jpg', big); add_file(pg, 'big-2.jpg', JPG2_B64, delta=10)
