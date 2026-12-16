@@ -1013,6 +1013,8 @@ th{color:var(--t2);font-size:14px}
   /* ---------- 원장님 PC ‘자동 인쇄 대기’ 창 (print-room.html?station=1) ---------- */
   const STATION = /[?&]station=1/.test(location.search);
   const STN_ONLY = ((/[?&]only=(elem|mid)\b/.exec(location.search) || [])[1]) || "";
+  /* 시험장 안에 숨겨 띄운 대기 창(embed=1) · mono=1 이면 중고등 시험지만 회색으로 보낸다 (프린터 ‘자동 색상’이면 흑백으로 나간다) */
+  const STN_EMBED = /[?&]embed=1/.test(location.search), STN_MONO = /[?&]mono=1/.test(location.search);
   const STN = { done: {}, busy: false, n: 0, lines: [], lastErr: "", okAt: 0 };
   function stnLog(t) { STN.lines.unshift(hm(Date.now()) + "  " + t); STN.lines = STN.lines.slice(0, 60); $("stnLog").textContent = STN.lines.join("\n"); }
   function stnPaint() {
@@ -1045,6 +1047,7 @@ th{color:var(--t2);font-size:14px}
   async function stnPrint(job) {
     const sh = await loadSheet(job.u, job.s, Number(job.v) || 0);
     await paintSheet(sh, job.n);
+    $("sheet").style.filter = (STN_MONO && jobClass(job.u) === "mid") ? "grayscale(1)" : "";
     const title = document.title; document.title = (job.c || "") + " " + (job.n || "");
     await new Promise(r => setTimeout(r, 80));
     window.print(); document.title = title;
