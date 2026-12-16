@@ -34,8 +34,13 @@ public class PassWorker extends Worker {
     public Result doWork() {
         try {
             PassChecker.Result r = PassChecker.check(getApplicationContext());
-            // 연결 정보가 없으면 재시도해 봐야 소용없다
-            if (PassChecker.STATUS_NOKEY.equals(r.status)) return Result.success();
+            // 로그인 세션이 없거나 만료됐으면 다시 시도해 봐야 소용없다 (로그인 화면에서 새로 로그인)
+            if (PassChecker.STATUS_NOSESSION.equals(r.status) || PassChecker.STATUS_AUTH.equals(r.status)) {
+                cancel(getApplicationContext());
+                return Result.success();
+            }
+            // 다른 확인이 이미 돌고 있으면(busy) 다음 주기에 다시 본다
+            if (PassChecker.STATUS_BUSY.equals(r.status)) return Result.success();
             return r.ok() ? Result.success() : Result.retry();
         } catch (Throwable t) {
             return Result.retry();
@@ -55,9 +60,10 @@ public class PassWorker extends Worker {
 
     static void cancel(Context c) {
         WorkManager.getInstance(c).cancelUniqueWork(PERIODIC);
+        WorkManager.getInstance(c).cancelUniqueWork(ONCE);
     }
 
-    /** 앱을 열 때 · 설정에서 '지금 확인' 을 누를 때 바로 한 번 */
+    /** 앱을 열 때 · '지금 확인' 을 누를 때 바로 한 번 */
     static void runNow(Context c) {
         Constraints cons = new Constraints.Builder()
                 .setRequiredNetworkType(NetworkType.CONNECTED)

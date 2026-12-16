@@ -12,137 +12,182 @@ import android.view.View;
 import android.webkit.ConsoleMessage;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
-import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.ImageView;
+import android.widget.CheckBox;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
-import androidx.activity.result.ActivityResultLauncher;
-import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
-import androidx.core.splashscreen.SplashScreen;
 
 import org.json.JSONObject;
 
 /**
- * GNS 진도표 — 학생용 앱의 첫 화면.
+ * GNS 진도표 — 로그인한 학생의 화면 (v1.1.0).
  *
- * world.html 을 꽉 찬 WebView 로 띄우고, 페이지와는 작은 다리(JS bridge)로 이야기한다.
- *  · 페이지 → 앱 : window.GnsApp.notifyPass(제목, 내용) · openSettings() · syncNow()
- *  · 앱 → 페이지 : 연결 정보(주소·키)와 '내 학생'을 페이지 저장소에 넣어 준다.
+ *   상단 : 앱 이름 · [⚙ 내 정보] (이름/학년 · 알림 설정 · 알림 테스트 · 개인정보처리방침 · 로그아웃)
+ *   하단 탭 3개
+ *     1) 진도표  world.html      (gns-nav 숨김 · 내 학생 1명 + 내 기록만 주입)
+ *     2) 성적표  my-report.html  (읽기 전용 · 내 데이터만)
+ *     3) 3D      3D 진도표 패치 중 안내 (1차에서는 math-3d.html 을 로드하지 않는다)
+ *
+ *  보안
+ *     · 앱 안에서는 world.html · my-report.html · privacy.html 만 연다.
+ *       같은 사이트의 관리자 화면(report.html · roster.html · exam-zone.html · office.html …)은 차단.
+ *     · 외부 링크는 기기 브라우저로 넘긴다.
+ *     · 서버 데이터는 로그인 토큰으로 내 데이터만 받는다 (CloudClient.pull).
  */
 public class MainActivity extends AppCompatActivity {
 
-    /** 진도표(3D 여정 지도) — 학원 GitHub Pages */
-    static final String HOME = "https://dlarjsals89-web.github.io/Gns-academy/world.html";
+    static final String BASE = "https://dlarjsals89-web.github.io/Gns-academy/";
+    static final String URL_PROGRESS = BASE + "world.html";
+    static final String URL_REPORT = BASE + "my-report.html";
+    static final String URL_PRIVACY = BASE + "privacy.html";
     static final String SITE_HOST = "dlarjsals89-web.github.io";
+    static final String PATH_PREFIX = "/gns-academy/";
+
+    static final int TAB_PROGRESS = 0;
+    static final int TAB_REPORT = 1;
+    static final int TAB_3D = 2;
 
     private static final int REQ_NOTIF = 4101;
 
     private WebView web;
     private View errorBox;
     private TextView errorText;
-    private ImageView chip;
+    private View threeDBox;
+    private TextView titleText;
+    private View tabProgress, tabReport, tab3d;
+    private TextView tabProgressLabel, tabReportLabel, tab3dLabel;
 
-    private ValueCallback<Uri[]> fileCallback;
-    private ActivityResultLauncher<Intent> fileLauncher;
     private boolean pageReady = false;
+    private String currentUrl = "";
+    private int currentTab = TAB_PROGRESS;
+    private boolean privacyOpen = false;
     private String prelude = "";
+
     private final android.os.Handler ticker = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
             // 앱을 켜 둔 동안에는 1분마다 확인 — 학원에서 채점이 끝나면 바로 알림이 온다
-            if (Prefs.configured(MainActivity.this) && !Prefs.studentId(MainActivity.this).isEmpty()) {
-                new Thread(() -> PassChecker.check(getApplicationContext()), "gns-tick").start();
-            }
+            refreshNow(false);
             ticker.postDelayed(this, 60_000L);
         }
     };
 
-    /* ---------------------------------------------------------------- 페이지에 심는 다리 */
-
-    /** assets/inject.js — 페이지와 이야기하는 스크립트 (앱이 마지막에 받은 진도를 페이지에 더해 준다) */
-    private String loadPrelude() {
-        if (!prelude.isEmpty()) return prelude;
-        try (java.io.InputStream in = getAssets().open("inject.js")) {
-            java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
-            byte[] buf = new byte[8192];
-            int n;
-            while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
-            prelude = bos.toString("UTF-8");
-        } catch (Exception e) {
-            prelude = "(function(){return 'err';})()";
-        }
-        return prelude;
-    }
-
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        SplashScreen.installSplashScreen(this);
         super.onCreate(savedInstanceState);
+
+        if (!Prefs.hasSession(this)) {
+            goLogin(null, true);
+            return;
+        }
+
         setContentView(R.layout.activity_main);
 
         web = findViewById(R.id.web);
         errorBox = findViewById(R.id.errorBox);
         errorText = findViewById(R.id.errorText);
-        chip = findViewById(R.id.chip);
-
-        fileLauncher = registerForActivityResult(
-                new ActivityResultContracts.StartActivityForResult(),
-                result -> {
-                    if (fileCallback == null) return;
-                    Uri[] uris = null;
-                    if (result.getResultCode() == RESULT_OK && result.getData() != null) {
-                        if (result.getData().getClipData() != null) {
-                            int n = result.getData().getClipData().getItemCount();
-                            uris = new Uri[n];
-                            for (int i = 0; i < n; i++) {
-                                uris[i] = result.getData().getClipData().getItemAt(i).getUri();
-                            }
-                        } else if (result.getData().getData() != null) {
-                            uris = new Uri[]{result.getData().getData()};
-                        }
-                    }
-                    fileCallback.onReceiveValue(uris);
-                    fileCallback = null;
-                });
+        threeDBox = findViewById(R.id.threeDBox);
+        titleText = findViewById(R.id.titleText);
+        tabProgress = findViewById(R.id.tabProgress);
+        tabReport = findViewById(R.id.tabReport);
+        tab3d = findViewById(R.id.tab3d);
+        tabProgressLabel = findViewById(R.id.tabProgressLabel);
+        tabReportLabel = findViewById(R.id.tabReportLabel);
+        tab3dLabel = findViewById(R.id.tab3dLabel);
 
         setUpWeb();
 
-        chip.setOnClickListener(v -> startActivity(new Intent(this, SetupActivity.class)));
+        findViewById(R.id.infoBtn).setOnClickListener(v -> showInfoDialog());
         findViewById(R.id.retryBtn).setOnClickListener(v -> {
             errorBox.setVisibility(View.GONE);
-            web.loadUrl(HOME);
+            String target = currentTab == TAB_REPORT ? URL_REPORT : URL_PROGRESS;
+            web.loadUrl(target);
         });
+        tabProgress.setOnClickListener(v -> selectTab(TAB_PROGRESS));
+        tabReport.setOnClickListener(v -> selectTab(TAB_REPORT));
+        tab3d.setOnClickListener(v -> selectTab(TAB_3D));
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
+                if (privacyOpen && web.canGoBack()) {
+                    web.goBack();
+                    return;
+                }
+                if (currentTab != TAB_PROGRESS) {
+                    selectTab(TAB_PROGRESS);
+                    return;
+                }
                 if (web.canGoBack()) {
                     web.goBack();
-                } else {
-                    finish();
+                    return;
                 }
+                finish();
             }
         });
 
         Notifier.ensureChannel(this);
         askNotificationPermission();
+        selectTab(TAB_PROGRESS);
+    }
 
-        // 아직 연결 전이면 설정 화면을 먼저 보여 준다
-        if (!Prefs.configured(this)) {
-            startActivity(new Intent(this, SetupActivity.class));
+    /* ---------------------------------------------------------------- 탭 */
+
+    private void selectTab(int tab) {
+        if (tab == TAB_3D) {
+            currentTab = TAB_3D;
+            privacyOpen = false;
+            applyVisibility();
+            paintTabs();
+            return;
         }
+        currentTab = tab;
+        privacyOpen = false;
+        applyVisibility();
+        errorBox.setVisibility(View.GONE);
+        paintTabs();
+        String target = tab == TAB_REPORT ? URL_REPORT : URL_PROGRESS;
+        if (tab == TAB_REPORT) {
+            // 성적표는 열 때마다 새로 그려 최신 기록을 보여 준다
+            web.loadUrl(target);
+        } else if (currentUrl == null || !currentUrl.startsWith(target)) {
+            web.loadUrl(target);
+        }
+    }
+
+    private void openPrivacy() {
+        privacyOpen = true;
+        applyVisibility();
+        web.loadUrl(URL_PRIVACY);
+    }
+
+    private void applyVisibility() {
+        boolean showWeb = currentTab != TAB_3D || privacyOpen;
+        threeDBox.setVisibility(showWeb ? View.GONE : View.VISIBLE);
+        web.setVisibility(showWeb ? View.VISIBLE : View.GONE);
+        if (!showWeb) errorBox.setVisibility(View.GONE);
+    }
+
+    private void paintTabs() {
+        int on = ContextCompat.getColor(this, R.color.gns_teal_light);
+        int off = ContextCompat.getColor(this, R.color.gns_tab_dim);
+        tabProgressLabel.setTextColor(currentTab == TAB_PROGRESS ? on : off);
+        tabReportLabel.setTextColor(currentTab == TAB_REPORT ? on : off);
+        tab3dLabel.setTextColor(currentTab == TAB_3D ? on : off);
+        titleText.setText(currentTab == TAB_REPORT ? "내 성적표"
+                : currentTab == TAB_3D ? "3D 진도표" : "GNS 진도표");
     }
 
     /* ---------------------------------------------------------------- WebView 준비 */
@@ -164,10 +209,10 @@ public class MainActivity extends AppCompatActivity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         s.setJavaScriptCanOpenWindowsAutomatically(false);
-        s.setUserAgentString(s.getUserAgentString() + " GNSStudent/1.0.0");
+        s.setUserAgentString(s.getUserAgentString() + " GNSStudent/1.1.0");
 
         CookieManager.getInstance().setAcceptCookie(true);
-        CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
 
         web.setBackgroundColor(ContextCompat.getColor(this, R.color.gns_navy));
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -176,21 +221,34 @@ public class MainActivity extends AppCompatActivity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                Uri uri = request.getUrl();
-                if (uri == null) return false;
-                String host = uri.getHost() == null ? "" : uri.getHost();
-                if (SITE_HOST.equalsIgnoreCase(host)) return false;   // 학원 페이지는 앱 안에서
-                openOutside(uri);
-                return true;
+                return handleUrl(request.getUrl());
+            }
+
+            @Override
+            @SuppressWarnings("deprecation")
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                return handleUrl(Uri.parse(url));
+            }
+
+            @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                currentUrl = url == null ? "" : url;
+                privacyOpen = currentUrl.contains("privacy.html");
+                applyVisibility();
             }
 
             @Override
             public void onPageFinished(WebView view, String url) {
+                currentUrl = url == null ? "" : url;
+                privacyOpen = currentUrl.contains("privacy.html");
+                applyVisibility();
                 pageReady = true;
                 errorBox.setVisibility(View.GONE);
-                injectPrelude();
-                // 페이지가 클라우드에서 명단을 받아 온 뒤에 '내 학생'을 한 번 더 맞춘다
-                view.postDelayed(MainActivity.this::injectPrelude, 4500);
+                if (currentUrl.contains("world.html") || currentUrl.contains("my-report.html")) {
+                    injectPrelude();
+                    // 페이지가 자기 데이터를 다 읽은 뒤 한 번 더 맞춰 준다
+                    view.postDelayed(MainActivity.this::injectPrelude, 2500);
+                }
             }
 
             @Override
@@ -204,37 +262,33 @@ public class MainActivity extends AppCompatActivity {
 
         web.setWebChromeClient(new WebChromeClient() {
             @Override
-            public boolean onShowFileChooser(WebView webView, ValueCallback<Uri[]> callback,
-                                             FileChooserParams params) {
-                if (fileCallback != null) fileCallback.onReceiveValue(null);
-                fileCallback = callback;
-                try {
-                    fileLauncher.launch(params.createIntent());
-                } catch (ActivityNotFoundException e) {
-                    fileCallback = null;
-                    return false;
-                }
-                return true;
-            }
-
-            @Override
             public boolean onConsoleMessage(ConsoleMessage cm) {
                 return true;   // 페이지 로그는 조용히 넘긴다
             }
         });
-
-        web.loadUrl(HOME);
     }
 
-    private void injectPrelude() {
-        if (!pageReady || isFinishing() || isDestroyed()) return;
-        web.evaluateJavascript(loadPrelude(), value -> {
-            if (value != null && value.contains("reload")) {
-                web.postDelayed(() -> {
-                    if (!isFinishing() && !isDestroyed()) web.reload();
-                }, 350);
-            }
-        });
+    /** 앱 안에서 열어도 되는 주소인지 — 학생 화면 3개만 허용 */
+    private boolean handleUrl(Uri uri) {
+        if (uri == null) return true;
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase();
+        if (scheme.equals("about") || scheme.equals("javascript") || scheme.equals("data")) return false;
+        String host = uri.getHost() == null ? "" : uri.getHost();
+        if (SITE_HOST.equalsIgnoreCase(host)) {
+            if (isAllowedPath(uri.getPath())) return false;
+            Toast.makeText(this, "앱에서는 이 화면을 열 수 없어요", Toast.LENGTH_SHORT).show();
+            return true;
+        }
+        openOutside(uri);
+        return true;
+    }
+
+    private static boolean isAllowedPath(String path) {
+        if (path == null) return false;
+        String p = path.toLowerCase(java.util.Locale.US);
+        return p.equals(PATH_PREFIX + "world.html")
+                || p.equals(PATH_PREFIX + "my-report.html")
+                || p.equals(PATH_PREFIX + "privacy.html");
     }
 
     private void openOutside(Uri uri) {
@@ -245,7 +299,37 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    /* ---------------------------------------------------------------- 페이지와의 다리 */
+    /* ---------------------------------------------------------------- 페이지에 심는 다리 */
+
+    private String loadPrelude() {
+        if (!prelude.isEmpty()) return prelude;
+        try (java.io.InputStream in = getAssets().open("inject.js")) {
+            java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+            prelude = bos.toString("UTF-8");
+        } catch (Exception e) {
+            prelude = "(function(){return 'err';})()";
+        }
+        return prelude;
+    }
+
+    private void injectPrelude() {
+        if (!pageReady || isFinishing() || isDestroyed()) return;
+        if (currentUrl != null && currentUrl.contains("privacy.html")) return;
+        if (web.getVisibility() != View.VISIBLE) return;
+        web.evaluateJavascript(loadPrelude(), value -> {
+            if (value == null) return;
+            boolean reload = value.contains("reload");
+            boolean changed = value.contains("changed");
+            if (reload || (changed && currentUrl != null && currentUrl.contains("my-report.html"))) {
+                web.postDelayed(() -> {
+                    if (!isFinishing() && !isDestroyed()) web.reload();
+                }, 350);
+            }
+        });
+    }
 
     private class Bridge {
 
@@ -253,32 +337,21 @@ public class MainActivity extends AppCompatActivity {
         public String getConfig() {
             JSONObject o = new JSONObject();
             try {
-                o.put("url", Prefs.url(MainActivity.this));
                 o.put("sid", Prefs.studentId(MainActivity.this));
                 o.put("name", Prefs.studentName(MainActivity.this));
+                o.put("grade", Prefs.studentGrade(MainActivity.this));
                 o.put("notify", Prefs.notifyOn(MainActivity.this));
+                o.put("app", true);
+                o.put("version", "1.1.0");
             } catch (Exception ignored) {
             }
             return o.toString();
         }
 
-        /** 앱이 마지막으로 받아 둔 학원 기록 — 페이지가 이것을 자기 저장소에 더해 진도표를 그린다 */
+        /** gns_student_pull 응답 그대로 — 내 학생 1명 + 내 시험 기록만 */
         @JavascriptInterface
         public String getCloud() {
-            return Prefs.cachedRow(MainActivity.this);
-        }
-
-        /** 페이지에 이미 넣어 둔 연결 정보·학생을 앱이 비어 있을 때만 받아 온다 */
-        @JavascriptInterface
-        public void report(String url, String key, String sid, String name) {
-            if (key != null && !key.trim().isEmpty() && Prefs.key(MainActivity.this).isEmpty()) {
-                if (url != null && !url.trim().isEmpty()) Prefs.setUrl(MainActivity.this, CloudClient.norm(url));
-                Prefs.setKey(MainActivity.this, key);
-            }
-            if (sid != null && !sid.trim().isEmpty() && Prefs.studentId(MainActivity.this).isEmpty()) {
-                Prefs.setStudent(MainActivity.this, sid, name);
-                PassWorker.schedule(MainActivity.this);
-            }
+            return Prefs.cloud(MainActivity.this);
         }
 
         @JavascriptInterface
@@ -288,12 +361,12 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public void openSettings() {
-            runOnUiThread(() -> startActivity(new Intent(MainActivity.this, SetupActivity.class)));
+            runOnUiThread(MainActivity.this::showInfoDialog);
         }
 
         @JavascriptInterface
         public void requestSync() {
-            PassWorker.runNow(MainActivity.this);
+            refreshNow(true);
         }
 
         @JavascriptInterface
@@ -302,15 +375,127 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    /* ---------------------------------------------------------------- 내 정보 · 알림 설정 · 로그아웃 */
+
+    private void showInfoDialog() {
+        if (isFinishing() || isDestroyed()) return;
+        View v = getLayoutInflater().inflate(R.layout.dialog_info, null);
+        TextView who = v.findViewById(R.id.infoWho);
+        TextView sub = v.findViewById(R.id.infoSub);
+        CheckBox notify = v.findViewById(R.id.infoNotify);
+        TextView sync = v.findViewById(R.id.infoSync);
+
+        String name = Prefs.studentName(this);
+        String grade = UnitNames.grade(Prefs.studentGrade(this));
+        who.setText(name + (grade.isEmpty() ? "" : " · " + grade));
+        sub.setText("지엔에스영어수학학원 · GNS 진도표 v1.1.0 · 내 기기에만 로그인 정보가 저장돼요");
+
+        notify.setChecked(Prefs.notifyOn(this));
+        notify.setOnCheckedChangeListener((b, on) -> {
+            Prefs.setNotifyOn(this, on);
+            if (on) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !Notifier.allowed(this)) {
+                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF);
+                }
+                PassWorker.schedule(this);
+                refreshNow(false);
+            }
+        });
+
+        long last = Prefs.lastCheckAt(this);
+        String res = Prefs.lastResult(this);
+        sync.setText("마지막 확인: " + PassChecker.timeLabel(last) + (res.isEmpty() ? "" : "\n" + res));
+
+        v.findViewById(R.id.infoTest).setOnClickListener(view -> testNotification());
+        v.findViewById(R.id.infoPrivacy).setOnClickListener(view -> openPrivacy());
+
+        new AlertDialog.Builder(this)
+                .setView(v)
+                .setPositiveButton("닫기", null)
+                .setNeutralButton("로그아웃", (d, w) -> confirmLogout())
+                .show();
+    }
+
+    private void testNotification() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !Notifier.allowed(this)) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF);
+            return;
+        }
+        Notifier.pass(this, "🎉 통과닷! (테스트)",
+                "「일차방정식」 계산력 합격! · 92점\n이렇게 알림이 옵니다.");
+        Toast.makeText(this, "알림을 보냈습니다 — 화면 위에서 확인해 보세요", Toast.LENGTH_SHORT).show();
+    }
+
+    private void confirmLogout() {
+        new AlertDialog.Builder(this)
+                .setTitle("로그아웃")
+                .setMessage("이 폰에 저장된 내 진도·성적 정보가 지워집니다.\n다시 들어오려면 이름과 4자리 비밀번호가 필요해요.")
+                .setPositiveButton("로그아웃", (d, w) -> doLogout())
+                .setNegativeButton("취소", null)
+                .show();
+    }
+
+    private void doLogout() {
+        String token = Prefs.token(this);
+        String url = Prefs.url(this);
+        String key = Prefs.key(this);
+        Prefs.clearSession(this);
+        PassWorker.cancel(this);
+        if (!token.isEmpty()) {
+            new Thread(() -> CloudClient.logout(url, key, token), "gns-logout").start();
+        }
+        goLogin(null, false);
+    }
+
+    private void goLogin(String msg, boolean clearSession) {
+        if (clearSession) Prefs.clearSession(this);
+        PassWorker.cancel(this);
+        Intent i = new Intent(this, LoginActivity.class);
+        if (msg != null && !msg.isEmpty()) i.putExtra(LoginActivity.EXTRA_MSG, msg);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        startActivity(i);
+        finish();
+    }
+
+    /* ---------------------------------------------------------------- 확인 · 갱신 */
+
+    private void refreshNow(boolean user) {
+        if (!Prefs.hasSession(this)) return;
+        new Thread(() -> {
+            PassChecker.Result r = PassChecker.check(getApplicationContext());
+            runOnUiThread(() -> onCheckResult(r, user));
+        }, "gns-check").start();
+    }
+
+    private void onCheckResult(PassChecker.Result r, boolean user) {
+        if (isFinishing() || isDestroyed()) return;
+        if (PassChecker.STATUS_AUTH.equals(r.status) || PassChecker.STATUS_NOSESSION.equals(r.status)) {
+            goLogin(r.message, true);
+            return;
+        }
+        if (user && !PassChecker.STATUS_BUSY.equals(r.status)) {
+            Toast.makeText(this, r.message, Toast.LENGTH_SHORT).show();
+        }
+        if (r.changed) injectPrelude();
+    }
+
     /* ---------------------------------------------------------------- 알림 권한 */
 
     private void askNotificationPermission() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return;
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
-                == PackageManager.PERMISSION_GRANTED) return;
-        if (!Prefs.configured(this)) return;       // 첫 실행은 설정 화면에서 물어본다
-        if (Prefs.lastCheckAt(this) > 0) return;   // 이미 한 번 물어봤으면 조용히
+        if (Notifier.allowed(this)) return;
+        if (Prefs.askedNotif(this)) return;
+        Prefs.setAskedNotif(this, true);
         requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_NOTIF && grantResults.length > 0
+                && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            Toast.makeText(this, "알림이 켜졌어요. 시험에 통과하면 바로 알려 드릴게요!", Toast.LENGTH_SHORT).show();
+        }
     }
 
     /* ---------------------------------------------------------------- 생명주기 */
@@ -318,31 +503,13 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (Prefs.configured(this) && !Prefs.studentId(this).isEmpty()) {
-            PassWorker.runNow(this);
+        if (!Prefs.hasSession(this)) {
+            goLogin(null, true);
+            return;
         }
-        syncCloudAsync();
+        refreshNow(false);
         ticker.removeCallbacks(tick);
         ticker.postDelayed(tick, 60_000L);
-    }
-
-    /** 학원 기록을 읽어 두었다가 페이지에 넘긴다 (읽기 전용 — 학생 폰은 학원 기록을 고치지 않는다) */
-    private void syncCloudAsync() {
-        if (!Prefs.configured(this) || getApplicationContext() == null) return;
-        new Thread(() -> {
-            boolean got = false;
-            try {
-                JSONObject row = CloudClient.fetchState(Prefs.url(getApplicationContext()), Prefs.key(getApplicationContext()));
-                if (row != null) {
-                    Prefs.setCachedRow(getApplicationContext(), row.toString());
-                    got = true;
-                }
-            } catch (Exception ignored) {
-            }
-            if (got && !isFinishing() && !isDestroyed()) {
-                runOnUiThread(this::injectPrelude);
-            }
-        }, "gns-cloud").start();
     }
 
     @Override
@@ -353,6 +520,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        ticker.removeCallbacks(tick);
         if (web != null) {
             web.destroy();
         }

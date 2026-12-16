@@ -1,64 +1,224 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/gns_navy">
+    android:background="@color/gns_navy"
+    android:orientation="vertical">
 
-    <WebView
-        android:id="@+id/web"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent" />
-
-    <!-- 앱 설정으로 가는 작은 버튼 (화면을 가리지 않게 반투명) -->
-    <ImageView
-        android:id="@+id/chip"
-        android:layout_width="42dp"
-        android:layout_height="42dp"
-        android:layout_gravity="bottom|start"
-        android:layout_marginStart="10dp"
-        android:layout_marginBottom="14dp"
-        android:alpha="0.55"
-        android:background="@drawable/bg_chip"
-        android:contentDescription="@string/setup_title"
-        android:padding="9dp"
-        android:src="@drawable/ic_bell" />
-
+    <!-- 상단 바 — 오른쪽 '내 정보' 하나만 -->
     <LinearLayout
-        android:id="@+id/errorBox"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="@color/gns_navy"
-        android:gravity="center"
-        android:orientation="vertical"
-        android:padding="28dp"
-        android:visibility="gone">
+        android:layout_height="48dp"
+        android:background="@color/gns_tab_bg"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="14dp"
+        android:paddingEnd="6dp">
 
         <TextView
-            android:layout_width="wrap_content"
+            android:id="@+id/titleText"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:text="📡 연결이 잠깐 끊겼어요"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="GNS 진도표"
             android:textColor="#FFFFFF"
-            android:textSize="19sp"
+            android:textSize="15sp"
             android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/errorText"
+            android:id="@+id/infoBtn"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_height="match_parent"
             android:gravity="center"
-            android:lineSpacingExtra="3dp"
-            android:text="인터넷 상태를 확인한 뒤 다시 눌러 주세요."
-            android:textColor="#B9C2D8"
-            android:textSize="14sp" />
-
-        <Button
-            android:id="@+id/retryBtn"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:paddingStart="26dp"
-            android:paddingEnd="26dp"
-            android:text="다시 시도" />
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:text="⚙ 내 정보"
+            android:textColor="#DCE8F7"
+            android:textSize="13sp"
+            android:textStyle="bold" />
     </LinearLayout>
-</FrameLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <WebView
+            android:id="@+id/web"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <!-- 탭 3 : 3D 진도표 — 1차에서는 패치 중 안내만 (math-3d.html 로드 안 함) -->
+        <LinearLayout
+            android:id="@+id/threeDBox"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@color/gns_navy"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="28dp"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="🏙️"
+                android:textSize="48sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:gravity="center"
+                android:text="3D 진도표 패치 중이에요"
+                android:textColor="#FFFFFF"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center"
+                android:lineSpacingExtra="4dp"
+                android:text="확인 후 곧 열립니다.\n지금은 진도표와 성적표를 먼저 볼 수 있어요."
+                android:textColor="#B9C2D8"
+                android:textSize="14sp" />
+        </LinearLayout>
+
+        <!-- 인터넷이 끊겼을 때 -->
+        <LinearLayout
+            android:id="@+id/errorBox"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@color/gns_navy"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="28dp"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="📡 연결이 잠깐 끊겼어요"
+                android:textColor="#FFFFFF"
+                android:textSize="19sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/errorText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center"
+                android:lineSpacingExtra="3dp"
+                android:text="인터넷 상태를 확인한 뒤 다시 눌러 주세요."
+                android:textColor="#B9C2D8"
+                android:textSize="14sp" />
+
+            <Button
+                android:id="@+id/retryBtn"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:paddingStart="26dp"
+                android:paddingEnd="26dp"
+                android:text="다시 시도" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- 하단 탭 3개 : 진도표 · 성적표 · 3D -->
+    <LinearLayout
+        android:id="@+id/tabbar"
+        android:layout_width="match_parent"
+        android:layout_height="58dp"
+        android:background="@color/gns_tab_bg"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:id="@+id/tabProgress"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tabProgressIcon"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="🗺️"
+                android:textSize="19sp" />
+
+            <TextView
+                android:id="@+id/tabProgressLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:text="진도표"
+                android:textColor="@color/gns_teal_light"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/tabReport"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tabReportIcon"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="📊"
+                android:textSize="19sp" />
+
+            <TextView
+                android:id="@+id/tabReportLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:text="성적표"
+                android:textColor="@color/gns_tab_dim"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/tab3d"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tab3dIcon"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="🏙️"
+                android:textSize="19sp" />
+
+            <TextView
+                android:id="@+id/tab3dLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:text="3D"
+                android:textColor="@color/gns_tab_dim"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

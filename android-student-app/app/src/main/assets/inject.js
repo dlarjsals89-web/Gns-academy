@@ -1,20 +1,21 @@
 /* ============================================================================
-   GNS 진도표 — 학생 폰 앱이 world.html 안에 심는 스크립트
+   GNS 진도표 — 학생 폰 앱이 world.html / my-report.html 안에 심는 스크립트 (v1.1.0)
    ----------------------------------------------------------------------------
-   · window.GnsApp  : 페이지가 앱에게 말을 거는 창구
-        GnsApp.notifyPass(제목, 내용)   → 폰 알림 띄우기
-        GnsApp.openSettings()           → 앱 설정 열기
-        GnsApp.syncNow()                → 지금 학원 기록 확인
-   · 앱이 마지막으로 받아 둔 학원 기록(GnsNative.getCloud)을 페이지 저장소에
-     **더하기만** 한다 (합집합). 학생 폰은 학원 기록을 덮어쓰지 않는다.
-   · '내 학생'을 고른 뒤에는 그 학생의 진도표가 바로 보이게 selected 를 맞춘다.
-   마지막에 'reload' 를 돌려주면 앱이 페이지를 한 번 새로 고친다.
+   · 학생 폰에는 **내 데이터만** 내려온다 (서버 gns_student_pull 응답):
+        GnsNative.getCloud() = { ok:true, student:{…pin·memo 없음…}, records:[내 기록만], updated_at }
+   · 페이지 저장소(gns-students-v1 · gns-exams-v1)를 '내 학생 1명 + 내 기록'으로 맞춘다.
+        - 이전 버전 앱에서 남은 다른 학생·다른 기록은 지운다.
+        - 내 학생의 진도 깃발(conquest)은 이미 폰에 있던 것도 합집합으로 더한다(지우지 않음).
+        - world.html 이 저장소에 덧붙이는 필드(exportedAt·combat 등)는 건드리지 않는다.
+   · 공통 이동 메뉴(gns-nav)와 관리자 화면 단추는 숨긴다.
+   · window.GnsApp : 페이지가 앱에게 말을 거는 창구 (notifyPass · openSettings · syncNow)
+   · 마지막에 'reload' 를 돌려주면 앱이 페이지를 한 번 새로 고친다 (세션당 최대 2회).
    ========================================================================== */
 (function () {
   try {
     if (!window.GnsApp) {
       window.GnsApp = {
-        version: '1.0.0',
+        version: '1.1.0',
         notifyPass: function (t, b) {
           try { window.GnsNative.notifyPass(String(t || '통과닷!'), String(b || '')); } catch (e) {}
         },
@@ -27,144 +28,125 @@
       };
     }
 
+    /* ── 0. 공통 이동 메뉴(gns-nav) · 관리자 화면 단추 숨김 ───────────────── */
+    try {
+      var css = document.getElementById('gnsAppHideCss');
+      if (!css) {
+        css = document.createElement('style');
+        css.id = 'gnsAppHideCss';
+        css.textContent =
+          '#gnsTop,.pill.exam,.pill.map3d,#gnsTabs,a.gc.l-exam,a.gc.l-shop,a.gc.pet,a.gc.shop,' +
+          '#unlockBtn,#cloudBtn,#dirPill{display:none!important}' +
+          'html.gns-nav body{padding-top:0!important}';
+        (document.head || document.documentElement).appendChild(css);
+      }
+      var top = document.getElementById('gnsTop');
+      if (top && top.parentNode) top.parentNode.removeChild(top);
+      document.documentElement.classList.remove('gns-nav');
+    } catch (e) {}
+
     var A = {};
     try { A = JSON.parse(window.GnsNative.getConfig() || '{}') || {}; } catch (e) {}
+    var myId = String(A.sid || '').trim();
+    if (!myId) return 'ok';
 
-    var row = null;
-    try { row = JSON.parse(window.GnsNative.getCloud() || 'null'); } catch (e) {}
+    var cloud = null;
+    try { cloud = JSON.parse(window.GnsNative.getCloud() || 'null'); } catch (e) {}
+    if (!cloud || !cloud.ok || !cloud.student || !cloud.student.id) return 'ok';
 
-    var changed = false;
+    var mine = cloud.student;
+    if (String(mine.id) !== myId) return 'ok';
+    var myName = String(mine.name || A.name || '');
+
     var STU = 'gns-students-v1', EXAM = 'gns-exams-v1', ACTIVE = 'gns-active-student-v1';
+    var changed = false;
+    function same(a, b) { try { return JSON.stringify(a) === JSON.stringify(b); } catch (e) { return a === b; } }
 
-    /* ── 1. 학생 명부 : 없으면 더하고, 있으면 진도(합집합)만 합친다 ───────── */
+    /* ── 1. 학생 저장소 : 내 학생 1명만 남긴다 ───────────────────────────── */
     var store = null;
     try { store = JSON.parse(localStorage.getItem(STU) || 'null'); } catch (e) {}
-    if (!store || !store.students || !store.students.length) {
-      store = store || {};
-      store.students = [];
+    var stuList = (store && Array.isArray(store.students)) ? store.students : [];
+    var curMine = null, hasOtherStu = false;
+    for (var i = 0; i < stuList.length; i++) {
+      var s = stuList[i];
+      if (!s || !s.id) continue;
+      if (String(s.id) === myId) curMine = s; else hasOtherStu = true;
     }
 
-    try {
-      var cs = (row && row.students && row.students.students) || [];
-      var byId = {};
-      for (var i = 0; i < store.students.length; i++) {
-        var s = store.students[i];
-        if (s && s.id) byId[String(s.id)] = s;
-      }
-      for (var n = 0; n < cs.length; n++) {
-        var c = cs[n];
-        if (!c || !c.id) continue;
-        var id = String(c.id);
-        var mine = byId[id];
-        if (!mine) { store.students.push(c); byId[id] = c; changed = true; continue; }
-
-        /* 진도 깃발 — 있는 것만 켠다 (끄지 않는다) */
-        var cq = c.conquest || {};
-        for (var u in cq) {
-          if (!Object.prototype.hasOwnProperty.call(cq, u)) continue;
-          var dst = mine.conquest && typeof mine.conquest === 'object' ? mine.conquest : (mine.conquest = {});
-          var to = dst[u] || (dst[u] = {});
-          var from = cq[u] || {};
-          for (var k in from) {
-            if (!Object.prototype.hasOwnProperty.call(from, k)) continue;
-            if (from[k] && !to[k]) { to[k] = true; changed = true; }
-          }
-        }
-
-        /* 단원 상태 */
-        if (c.statuses && typeof c.statuses === 'object') {
-          var ms = mine.statuses && typeof mine.statuses === 'object' ? mine.statuses : (mine.statuses = {});
-          for (var u2 in c.statuses) {
-            if (!Object.prototype.hasOwnProperty.call(c.statuses, u2)) continue;
-            if (c.statuses[u2] && !ms[u2]) { ms[u2] = c.statuses[u2]; changed = true; }
-          }
-        }
-
-        /* 전투 기록 — 큰 값만 (작은 값으로 되돌리지 않는다) */
-        if (c.combat && typeof c.combat === 'object') {
-          var mc = mine.combat && typeof mine.combat === 'object' ? mine.combat : (mine.combat = {});
-          var keys = ['atk', 'def', 'wins', 'losses', 'coinGained', 'coinSpent'];
-          for (var q = 0; q < keys.length; q++) {
-            var kk = keys[q];
-            var b2 = +c.combat[kk] || 0;
-            if (b2 > (+mc[kk] || 0)) { mc[kk] = b2; changed = true; }
-          }
-          if (c.combat.pet && typeof c.combat.pet === 'object') {
-            var mp = mc.pet && typeof mc.pet === 'object' ? mc.pet : (mc.pet = { stage: 0, xp: 0, fed: 0, name: '' });
-            if ((+c.combat.pet.xp || 0) > (+mp.xp || 0)) { mp.xp = +c.combat.pet.xp; changed = true; }
-            if ((+c.combat.pet.stage || 0) > (+mp.stage || 0)) { mp.stage = +c.combat.pet.stage; changed = true; }
-            if (c.combat.pet.species && !mp.species) { mp.species = c.combat.pet.species; changed = true; }
-          }
-        }
-      }
-    } catch (e) {}
-
-    /* 내 학생 맞추기 */
-    var sel = '';
-    try {
-      if (A.sid) {
-        var has = false;
-        for (var a = 0; a < store.students.length; a++) {
-          if (String(store.students[a].id) === String(A.sid)) has = true;
-        }
-        if (has && String(store.selected || '') !== String(A.sid)) {
-          store.selected = String(A.sid);
-          changed = true;
-        }
-        if (has) sel = String(A.sid);
-      }
-      if (!sel && store.selected) sel = String(store.selected);
-    } catch (e) {}
-
-    if (changed || sel) {
-      try { localStorage.setItem(STU, JSON.stringify(store)); } catch (e) {}
+    var writeStore = false;
+    var target;
+    if (curMine) {
+      target = curMine;
+    } else {
+      target = {};
+      writeStore = true;
     }
-    if (sel) {
-      try { localStorage.setItem(ACTIVE, sel); } catch (e) {}
+    if (hasOtherStu || stuList.length !== 1) writeStore = true;
+
+    /* 서버 학생 객체의 필드를 그대로 반영 (conquest 는 아래에서 합집합) */
+    for (var k in mine) {
+      if (!Object.prototype.hasOwnProperty.call(mine, k)) continue;
+      if (k === 'conquest') continue;
+      if (!same(target[k], mine[k])) { target[k] = mine[k]; writeStore = true; }
     }
+    /* 진도 깃발 — 폰에 있던 것 + 서버 것 (켜기만 하고 끄지 않는다) */
+    var cqFrom = (mine.conquest && typeof mine.conquest === 'object') ? mine.conquest : {};
+    var cqTo = (target.conquest && typeof target.conquest === 'object') ? target.conquest : (target.conquest = {});
+    for (var u in cqFrom) {
+      if (!Object.prototype.hasOwnProperty.call(cqFrom, u)) continue;
+      var dst = cqTo[u] || (cqTo[u] = {});
+      var src = cqFrom[u] || {};
+      for (var stg in src) {
+        if (!Object.prototype.hasOwnProperty.call(src, stg)) continue;
+        if (src[stg] && !dst[stg]) { dst[stg] = true; writeStore = true; }
+      }
+    }
+    if (!store || String(store.selected || '') !== myId) writeStore = true;
 
-    /* ── 2. 시험 기록 : id 기준으로 없는 것만 더한다 ───────────────────── */
+    if (writeStore) {
+      try {
+        localStorage.setItem(STU, JSON.stringify({
+          app: 'GNS 수학 교육과정 3D 보드게임 여정 맵 · 학생 진도 백업',
+          version: 4, students: [target], selected: myId
+        }));
+        changed = true;
+      } catch (e) {}
+    }
     try {
-      var cr = (row && row.exams && row.exams.records) || [];
-      if (cr.length) {
-        var ex = null;
-        try { ex = JSON.parse(localStorage.getItem(EXAM) || 'null'); } catch (e) {}
-        if (!ex || !ex.records || !ex.records.length) { ex = ex || { version: 1 }; ex.records = ex.records || []; }
-        var seen = {};
-        for (var r = 0; r < ex.records.length; r++) {
-          if (ex.records[r] && ex.records[r].id) seen[String(ex.records[r].id)] = 1;
-        }
-        var added = 0;
-        for (var j = 0; j < cr.length; j++) {
-          var rec = cr[j];
-          if (!rec || !rec.id || seen[String(rec.id)]) continue;
-          if (rec.demo) continue;
-          ex.records.push(rec);
-          seen[String(rec.id)] = 1;
-          added++;
-        }
-        if (added) {
-          ex.records.sort(function (x, y) { return (+x.at || 0) - (+y.at || 0); });
-          if (ex.records.length > 1500) ex.records = ex.records.slice(-1500);
-          try { localStorage.setItem(EXAM, JSON.stringify(ex)); } catch (e) {}
-          changed = true;
-        }
+      if (String(localStorage.getItem(ACTIVE) || '') !== myId) {
+        localStorage.setItem(ACTIVE, myId); changed = true;
       }
     } catch (e) {}
 
-    /* 페이지 쪽에 이미 들어 있는 연결 정보·학생을 앱에 보고한다 */
-    try {
-      var pc = null;
-      try { pc = JSON.parse(localStorage.getItem('gns-cloud-v1') || 'null'); } catch (e) {}
-      var sn = '';
-      for (var m = 0; m < store.students.length; m++) {
-        if (String(store.students[m].id) === String(sel)) sn = String(store.students[m].name || '');
-      }
-      window.GnsNative.report(
-        (pc && pc.url) ? pc.url : (A.url || ''),
-        (pc && pc.key) ? pc.key : '',
-        sel, sn);
-    } catch (e) {}
+    /* ── 2. 시험 기록 : 내 기록만 남긴다 ───────────────────────────────── */
+    var recs = [];
+    var cr = Array.isArray(cloud.records) ? cloud.records : [];
+    for (var r = 0; r < cr.length; r++) {
+      var rec = cr[r];
+      if (!rec || rec.demo) continue;
+      var rid = rec.studentId != null ? String(rec.studentId) : '';
+      if (rid && rid !== myId) continue;
+      if (!rid && rec.name && myName && String(rec.name) !== myName) continue;
+      recs.push(rec);
+    }
+    var curEx = null;
+    try { curEx = JSON.parse(localStorage.getItem(EXAM) || 'null'); } catch (e) {}
+    var curRecs = (curEx && Array.isArray(curEx.records)) ? curEx.records : [];
+    var mineNow = [], otherNow = false;
+    for (var j = 0; j < curRecs.length; j++) {
+      var x = curRecs[j];
+      if (!x) continue;
+      var xid = x.studentId != null ? String(x.studentId) : '';
+      if (x.demo) continue;
+      if (xid === myId || (!xid && myName && String(x.name || '') === myName)) mineNow.push(x);
+      else otherNow = true;
+    }
+    if (otherNow || !same(mineNow, recs)) {
+      try {
+        localStorage.setItem(EXAM, JSON.stringify({ version: 1, records: recs }));
+        changed = true;
+      } catch (e) {}
+    }
 
     if (changed) {
       var cnt = parseInt(sessionStorage.getItem('gnsPrepN') || '0', 10) || 0;

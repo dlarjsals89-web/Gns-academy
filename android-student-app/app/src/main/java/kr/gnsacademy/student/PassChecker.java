@@ -10,30 +10,38 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * 시험 통과를 확인하는 곳.
+ * 시험 통과를 확인하는 곳 (v1.1.0 — 로그인 세션 토큰으로 내 기록만 받는다).
  *
- *  1) Supabase 에서 gns-main 한 줄을 읽는다 (읽기 전용).
- *  2) 그중 이 학생의 시험 기록만 골라, 지난번에 본 시각(lastAt)보다 뒤에 생긴
- *     '통과(pass=true)' 기록을 찾는다.
+ *  1) gns_student_pull(p_token) 로 내 학생과 내 시험 기록만 받는다.
+ *  2) 그중 지난번에 본 시각(lastAt)보다 뒤에 생긴 '통과(pass=true)' 기록을 찾는다.
  *  3) 있으면 "🎉 통과닷!" 알림을 띄우고, 본 시각을 갱신한다.
  *
- * 처음 연결할 때(lastAt == 0)는 지나간 통과 기록으로 알림을 쏟아 내지 않고,
- * 지금까지의 마지막 기록을 기준점으로만 잡는다.
+ * 겹쳐 돌지 않게 AtomicBoolean + synchronized 로 막는다
+ * (앱 켜 둔 동안 1분 확인 · onResume · WorkManager 가 동시에 불러도 한 번만 돈다).
+ * 처음 로그인할 때(lastAt == 0)는 지나간 통과 기록으로 알림을 쏟아 내지 않고 기준점만 잡는다.
  */
 final class PassChecker {
 
     static final String STATUS_OK = "ok";
-    static final String STATUS_NOKEY = "nokey";
     static final String STATUS_EMPTY = "empty";
     static final String STATUS_ERR = "err";
+    static final String STATUS_NOSESSION = "nosession";
+    static final String STATUS_AUTH = "auth";
+    static final String STATUS_BUSY = "busy";
+
+    private static final Object LOCK = new Object();
+    private static final AtomicBoolean RUNNING = new AtomicBoolean(false);
 
     static final class Result {
         String status = STATUS_OK;
         int newPass = 0;
         int records = 0;
         long baseline = 0L;
+        /** 마지막으로 받아 둔 내 데이터에서 달라졌는지 — 화면(진도표·성적표)을 새로 그릴 때 쓴다 */
+        boolean changed = false;
         String message = "";
 
         boolean ok() {
@@ -44,28 +52,35 @@ final class PassChecker {
     private PassChecker() {}
 
     static Result check(Context ctx) {
+        if (!RUNNING.compareAndSet(false, true)) {
+            Result r = new Result();
+            r.status = STATUS_BUSY;
+            r.message = "확인 중…";
+            return r;
+        }
+        try {
+            synchronized (LOCK) {
+                return checkLocked(ctx);
+            }
+        } finally {
+            RUNNING.set(false);
+        }
+    }
+
+    private static Result checkLocked(Context ctx) {
         Result res = new Result();
         Context c = ctx.getApplicationContext();
 
-        if (!Prefs.configured(c)) {
-            res.status = STATUS_NOKEY;
-            res.message = "연결 정보(주소·키)가 없습니다.";
-            Prefs.setLastCheck(c, System.currentTimeMillis(), res.message);
+        String token = Prefs.token(c);
+        if (token.isEmpty() || !Prefs.hasSession(c)) {
+            res.status = STATUS_NOSESSION;
+            res.message = "다시 로그인해 주세요.";
             return res;
         }
 
-        String sid = Prefs.studentId(c);
-        String sname = Prefs.studentName(c);
-        if (sid.isEmpty() && sname.isEmpty()) {
-            res.status = STATUS_NOKEY;
-            res.message = "학생을 아직 고르지 않았습니다.";
-            Prefs.setLastCheck(c, System.currentTimeMillis(), res.message);
-            return res;
-        }
-
-        JSONObject row;
+        JSONObject resp;
         try {
-            row = CloudClient.fetchState(Prefs.url(c), Prefs.key(c));
+            resp = CloudClient.pull(Prefs.url(c), Prefs.key(c), token);
         } catch (Exception e) {
             res.status = STATUS_ERR;
             res.message = "확인 실패 · " + shortMsg(e);
@@ -73,29 +88,54 @@ final class PassChecker {
             return res;
         }
 
-        if (row == null) {
-            res.status = STATUS_EMPTY;
-            res.message = "아직 학원 기록이 올라오지 않았습니다.";
+        if (!resp.optBoolean("ok", false)) {
+            String code = resp.optString("error", "");
+            String msg = resp.optString("message", "");
+            if ("INVALID_TOKEN".equals(code)) {
+                Prefs.clearSession(c);
+                res.status = STATUS_AUTH;
+                res.message = msg.isEmpty() ? "로그인이 끝났어요. 다시 로그인해 주세요." : msg;
+                return res;
+            }
+            if ("NO_DATA".equals(code)) {
+                res.status = STATUS_EMPTY;
+                res.message = msg.isEmpty() ? "아직 학원 기록이 올라오지 않았습니다." : msg;
+                Prefs.setLastCheck(c, System.currentTimeMillis(), res.message);
+                return res;
+            }
+            res.status = STATUS_ERR;
+            res.message = msg.isEmpty() ? "확인 실패" : msg;
             Prefs.setLastCheck(c, System.currentTimeMillis(), res.message);
             return res;
         }
 
-        JSONArray records = CloudClient.records(row);
-        Prefs.setCachedRow(c, row.toString());   // 페이지가 그릴 수 있게 통째로 저장해 둔다
+        String raw = resp.toString();
+        res.changed = !raw.equals(Prefs.cloud(c));
+        Prefs.setCloud(c, raw);   // 페이지가 그릴 수 있게 내 데이터만 저장해 둔다
+
+        JSONObject stu = resp.optJSONObject("student");
+        String sid = Prefs.studentId(c);
+        String sname = Prefs.studentName(c);
+        if (stu != null) {
+            sid = stu.optString("id", sid).trim();
+            sname = stu.optString("name", sname).trim();
+        }
+        JSONArray records = resp.optJSONArray("records");
+        if (records == null) records = new JSONArray();
         List<JSONObject> mine = mine(records, sid, sname);
         long maxAt = maxAt(mine);
         res.records = mine.size();
 
         long last = Prefs.lastAt(c);
         if (last <= 0L) {
-            // 첫 연결 — 지나간 기록으로 알림을 터뜨리지 않고 기준점만 잡는다.
+            // 첫 로그인 — 지나간 기록으로 알림을 터뜨리지 않고 기준점만 잡는다.
             // 기록이 아직 하나도 없으면 '지금'을 기준점으로 둔다 (그래야 첫 통과를 놓치지 않는다).
             long baseline = maxAt > 0 ? maxAt : System.currentTimeMillis();
             Prefs.setLastAt(c, baseline);
             res.baseline = baseline;
             res.message = mine.isEmpty()
-                    ? "연결되었습니다. 이 학생의 시험 기록은 아직 없습니다."
-                    : "연결되었습니다. 지금까지 시험 기록 " + mine.size() + "건을 기준으로 잡았습니다.";
+                    ? "로그인되었습니다. 이 학생의 시험 기록은 아직 없습니다."
+                    : "로그인되었습니다. 지금까지 시험 기록 " + mine.size() + "건을 기준으로 잡았습니다.";
             Prefs.setLastCheck(c, System.currentTimeMillis(), res.message);
             return res;
         }
@@ -139,7 +179,7 @@ final class PassChecker {
         return out;
     }
 
-    /** 기록 중 가장 나중 시각 — 처음 연결할 때의 기준점 */
+    /** 기록 중 가장 나중 시각 — 처음 로그인할 때의 기준점 */
     static long maxAt(List<JSONObject> mine) {
         long max = 0L;
         if (mine == null) return max;

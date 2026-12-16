@@ -1,9 +1,14 @@
 package kr.gnsacademy.student;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import android.content.Context;
+import android.view.View;
 import android.widget.TextView;
+
+import androidx.test.core.app.ApplicationProvider;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -20,20 +25,51 @@ import org.robolectric.annotation.Config;
 public class ScreenTest {
 
     @Test
-    public void 설정화면이_열린다() {
-        SetupActivity a = Robolectric.buildActivity(SetupActivity.class).setup().get();
+    public void 로그인화면이_열린다() {
+        Context ctx = ApplicationProvider.getApplicationContext();
+        Prefs.clearSession(ctx);
+
+        LoginActivity a = Robolectric.buildActivity(LoginActivity.class).setup().get();
         assertNotNull(a);
-        TextView status = a.findViewById(R.id.statusText);
-        assertNotNull(status);
-        TextView student = a.findViewById(R.id.studentText);
-        assertTrue(String.valueOf(student.getText()).contains("연결된 학생"));
+
+        TextView name = a.findViewById(R.id.nameInput);
+        assertNotNull(name);
+        assertEquals(View.VISIBLE, a.findViewById(R.id.loginBtn).getVisibility());
+        assertEquals(View.GONE, a.findViewById(R.id.gradeBox).getVisibility());   // 동명이인일 때만 보인다
+        TextView err = a.findViewById(R.id.errorText);
+        assertNotNull(err);
     }
 
     @Test
-    public void 메인화면이_열린다() {
+    public void 세션이_있으면_메인화면이_열리고_탭_3개가_있다() {
+        Context ctx = ApplicationProvider.getApplicationContext();
+        Prefs.setEndpointOverride(ctx, "http://127.0.0.1:1", "test-key");   // 검사 중 실제 서버를 부르지 않게
+        Prefs.setSession(ctx, "tok-test", "s1", "임건민", "m1", System.currentTimeMillis() + 3600_000L);
+
         MainActivity a = Robolectric.buildActivity(MainActivity.class).setup().get();
         assertNotNull(a);
         assertNotNull(a.findViewById(R.id.web));
-        assertNotNull(a.findViewById(R.id.chip));
+        assertNotNull(a.findViewById(R.id.infoBtn));
+        assertNotNull(a.findViewById(R.id.tabProgress));
+        assertNotNull(a.findViewById(R.id.tabReport));
+        assertNotNull(a.findViewById(R.id.tab3d));
+
+        // 탭 2 : 성적표는 내 성적표 화면 주소를 연다
+        a.findViewById(R.id.tabReport).performClick();
+        assertEquals(View.VISIBLE, a.findViewById(R.id.web).getVisibility());
+
+        // 탭 3 : 3D 는 패치 중 안내(네이티브) — WebView 를 숨기고 math-3d.html 을 부르지 않는다
+        a.findViewById(R.id.tab3d).performClick();
+        assertEquals(View.VISIBLE, a.findViewById(R.id.threeDBox).getVisibility());
+        assertEquals(View.GONE, a.findViewById(R.id.web).getVisibility());
+        TextView msg = a.findViewById(R.id.titleText);
+        assertEquals("3D 진도표", String.valueOf(msg.getText()));
+
+        // 탭 1 로 돌아오면 다시 WebView
+        a.findViewById(R.id.tabProgress).performClick();
+        assertEquals(View.VISIBLE, a.findViewById(R.id.web).getVisibility());
+
+        Prefs.clearSession(ctx);
+        Prefs.clearEndpointOverride(ctx);
     }
 }

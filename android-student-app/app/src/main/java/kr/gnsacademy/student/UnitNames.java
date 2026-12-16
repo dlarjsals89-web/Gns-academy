@@ -59,6 +59,26 @@ final class UnitNames {
         return v == null ? "" : v[1];
     }
 
+    /** 학년(과정) id → "중1" 같은 이름 — world.html GRADE 표와 같다 */
+    static String grade(String gradeId) {
+        if (gradeId == null) return "";
+        switch (gradeId) {
+            case "e4": return "초4";
+            case "e5": return "초5";
+            case "e6": return "초6";
+            case "m1": return "중1";
+            case "m2": return "중2";
+            case "m3": return "중3";
+            case "ch1": return "공통수학1";
+            case "ch2": return "공통수학2";
+            case "alg": return "대수";
+            case "cal": return "미적분1";
+            case "prob": return "확률과 통계";
+            case "adv": return "기하·미적분2";
+            default: return gradeId;
+        }
+    }
+
     /** 시험 단계 — exam-zone.html 의 STAGE_DEF 와 같은 이름 */
     static String stage(String stageId) {
         if (stageId == null) return "";

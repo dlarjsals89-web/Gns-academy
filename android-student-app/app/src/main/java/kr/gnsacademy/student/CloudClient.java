@@ -1,26 +1,29 @@
 package kr.gnsacademy.student;
 
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
+import java.net.SocketTimeoutException;
 import java.net.URL;
+import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
- * Supabase 읽기 전용 클라이언트.
+ * Supabase RPC 클라이언트 — 학생 앱이 부르는 서버 함수 3개.
  *
- * 학원 데이터는 gns_state 표의 한 줄(id = 'gns-main')에 JSON 으로 들어 있다.
- *   students : { students:[{id,name,grade,…}], selected }
- *   exams    : { records:[{id,unit,stage,score,pass,at,studentId,name,…}] }
+ *   gns_student_login(p_name, p_pin, p_grade)  이름 + 4자리 PIN 확인 → 세션 토큰
+ *   gns_student_pull(p_token)                  내 학생 1명(pin·memo 제외) + 내 시험 기록만
+ *   gns_student_logout(p_token)                세션 삭제
  *
- * 앱은 **읽기만** 한다. 학생 폰이 학원 기록을 덮어쓰지 않게 하기 위해서다.
+ * 서버 쪽 SQL 은 저장소 루트의 supabase-student-login.sql (Supabase SQL Editor 에서 한 번 실행).
+ * 앱은 학원 기록을 고치지 않는다 — 로그인·조회·로그아웃 RPC 뿐이다.
  */
 final class CloudClient {
 
@@ -33,41 +36,108 @@ final class CloudClient {
         return b;
     }
 
-    /** gns-main 한 줄을 읽어 온다. 표가 비어 있으면 null. */
-    static JSONObject fetchState(String baseUrl, String key) throws IOException {
-        String base = norm(baseUrl);
-        if (base.isEmpty()) throw new IOException("Supabase 주소가 비어 있습니다");
-        if (key == null || key.trim().isEmpty()) throw new IOException("anon 키가 비어 있습니다");
-
-        String url = base + "/rest/v1/gns_state?id=eq.gns-main&select=students,exams,updated_at";
-        HttpURLConnection con = (HttpURLConnection) new URL(url).openConnection();
+    /** 로그인 — 성공이면 {ok:true, token, sid, name, grade, expiresAt, expiresIn}, 아니면 {ok:false, error, message} */
+    static JSONObject login(String baseUrl, String key, String name, String pin, String grade) throws IOException {
+        JSONObject args = new JSONObject();
         try {
-            con.setRequestMethod("GET");
+            args.put("p_name", name == null ? "" : name.trim());
+            args.put("p_pin", pin == null ? "" : pin.trim());
+            if (grade != null && !grade.trim().isEmpty()) args.put("p_grade", grade.trim());
+            else args.put("p_grade", JSONObject.NULL);
+        } catch (JSONException e) {
+            throw new IOException("요청을 만들지 못했습니다");
+        }
+        return rpc(baseUrl, key, "gns_student_login", args);
+    }
+
+    /** 내 데이터만 받기 — {ok:true, student, records, updated_at} 또는 {ok:false, error, message} */
+    static JSONObject pull(String baseUrl, String key, String token) throws IOException {
+        JSONObject args = new JSONObject();
+        try {
+            args.put("p_token", token == null ? "" : token.trim());
+        } catch (JSONException ignored) {
+        }
+        return rpc(baseUrl, key, "gns_student_pull", args);
+    }
+
+    /** 로그아웃 — 서버 세션 삭제 (실패해도 앱은 조용히 넘어간다) */
+    static void logout(String baseUrl, String key, String token) {
+        try {
+            JSONObject args = new JSONObject();
+            args.put("p_token", token == null ? "" : token.trim());
+            rpc(baseUrl, key, "gns_student_logout", args);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static JSONObject rpc(String baseUrl, String key, String fn, JSONObject args) throws IOException {
+        String base = norm(baseUrl);
+        if (base.isEmpty()) throw new IOException("서버 주소가 설정되지 않았습니다");
+        if (key == null || key.trim().isEmpty()) {
+            throw new IOException("앱에 서버 설정이 없습니다 — 학원에 문의해 주세요");
+        }
+
+        HttpURLConnection con = null;
+        try {
+            con = (HttpURLConnection) new URL(base + "/rest/v1/rpc/" + fn).openConnection();
+            con.setRequestMethod("POST");
             con.setConnectTimeout(12000);
             con.setReadTimeout(18000);
+            con.setDoOutput(true);
             con.setRequestProperty("apikey", key.trim());
             con.setRequestProperty("Authorization", "Bearer " + key.trim());
+            con.setRequestProperty("Content-Type", "application/json; charset=utf-8");
             con.setRequestProperty("Accept", "application/json");
             con.setRequestProperty("Cache-Control", "no-cache");
 
-            int code = con.getResponseCode();
-            if (code == 401 || code == 403) {
-                throw new IOException("키가 맞지 않거나 표(RLS)가 막았습니다 (HTTP " + code + ")");
+            byte[] body = (args == null ? "{}" : args.toString()).getBytes(StandardCharsets.UTF_8);
+            con.setFixedLengthStreamingMode(body.length);
+            try (OutputStream os = con.getOutputStream()) {
+                os.write(body);
             }
+
+            int code = con.getResponseCode();
             if (code == 404) {
-                throw new IOException("gns_state 표를 찾지 못했습니다 (HTTP 404)");
+                throw new IOException("서버 로그인 기능이 아직 준비되지 않았습니다 — 학원에 문의해 주세요 (HTTP 404)");
+            }
+            if (code == 401 || code == 403) {
+                throw new IOException("서버 키가 맞지 않습니다 (HTTP " + code + ")");
             }
             if (code >= 400) {
-                throw new IOException("서버 오류 (HTTP " + code + ")");
+                String err = "";
+                try {
+                    InputStream es = con.getErrorStream();
+                    if (es != null) err = read(es);
+                } catch (Exception ignored) {
+                }
+                String m = "";
+                try {
+                    m = new JSONObject(err).optString("message", "");
+                } catch (Exception ignored) {
+                    m = err;
+                }
+                if (m != null && m.length() > 120) m = m.substring(0, 120) + "…";
+                throw new IOException("서버 오류 (HTTP " + code + ")" + (m == null || m.isEmpty() ? "" : " · " + m));
             }
-            String body = read(con.getInputStream());
-            JSONArray arr = new JSONArray(body);
-            if (arr.length() == 0) return null;
-            return arr.optJSONObject(0);
-        } catch (org.json.JSONException e) {
+
+            String text = read(con.getInputStream());
+            String t = text == null ? "" : text.trim();
+            if (t.isEmpty()) return new JSONObject();
+            /* jsonb 하나를 돌려주면 JSON 객체, 때에 따라 배열로 감싸 올 수 있어 둘 다 받는다 */
+            if (t.startsWith("[")) {
+                JSONArray arr = new JSONArray(t);
+                JSONObject first = arr.length() > 0 ? arr.optJSONObject(0) : null;
+                return first == null ? new JSONObject() : first;
+            }
+            return new JSONObject(t);
+        } catch (JSONException e) {
             throw new IOException("서버 응답을 읽지 못했습니다: " + e.getMessage());
+        } catch (SocketTimeoutException e) {
+            throw new IOException("서버 응답이 늦어요. 잠시 후 다시 해 주세요");
+        } catch (UnknownHostException e) {
+            throw new IOException("인터넷 연결을 확인해 주세요");
         } finally {
-            con.disconnect();
+            if (con != null) con.disconnect();
         }
     }
 
@@ -79,48 +149,5 @@ final class CloudClient {
             while ((n = br.read(buf)) > 0) sb.append(buf, 0, n);
         }
         return sb.toString();
-    }
-
-    /** 학생 명부 — [{id,name,grade}…] */
-    static List<Student> students(JSONObject row) {
-        List<Student> out = new ArrayList<>();
-        if (row == null) return out;
-        JSONObject st = row.optJSONObject("students");
-        JSONArray arr = st == null ? null : st.optJSONArray("students");
-        if (arr == null) return out;
-        for (int i = 0; i < arr.length(); i++) {
-            JSONObject s = arr.optJSONObject(i);
-            if (s == null) continue;
-            String id = s.optString("id", "").trim();
-            if (id.isEmpty()) continue;
-            if (s.optBoolean("demo", false)) continue;
-            out.add(new Student(id, s.optString("name", "").trim(), s.optString("grade", "").trim()));
-        }
-        return out;
-    }
-
-    /** 시험 기록 배열 — 없으면 빈 배열 */
-    static JSONArray records(JSONObject row) {
-        if (row == null) return new JSONArray();
-        JSONObject ex = row.optJSONObject("exams");
-        JSONArray arr = ex == null ? null : ex.optJSONArray("records");
-        return arr == null ? new JSONArray() : arr;
-    }
-
-    static final class Student {
-        final String id;
-        final String name;
-        final String grade;
-
-        Student(String id, String name, String grade) {
-            this.id = id;
-            this.name = name;
-            this.grade = grade;
-        }
-
-        String label() {
-            if (grade == null || grade.isEmpty()) return name;
-            return name + " · " + grade;
-        }
     }
 }

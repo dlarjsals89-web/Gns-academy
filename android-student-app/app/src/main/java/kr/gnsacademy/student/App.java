@@ -8,8 +8,8 @@ public class App extends Application {
     public void onCreate() {
         super.onCreate();
         Notifier.ensureChannel(this);
-        // 연결이 된 폰에서만 주기 확인을 건다 (설정 화면에서 저장하면 그때 다시 건다)
-        if (Prefs.configured(this) && !Prefs.studentId(this).isEmpty()) {
+        // 로그인된 폰에서만 주기 확인을 건다 (로그인하면 그때 다시 건다 · 로그아웃하면 취소)
+        if (Prefs.hasSession(this)) {
             PassWorker.schedule(this);
         }
     }
