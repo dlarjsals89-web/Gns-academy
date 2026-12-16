@@ -307,6 +307,15 @@ with sync_playwright() as p:
     pB.wait_for_timeout(1500)
     e1 = entry(pB, 1)
     ok('⑧-B 확인함에서 열면 자리로 돌아옴(점수·사진 그대로)', e1['photo'] and e1['result'] and e1['result']['score'] == 92 and scan_state(pB)['inbox'] == 3, {'photo': e1['photo'], 'score': (e1['result'] or {}).get('score'), 'inbox': scan_state(pB)['inbox']})
+    # ── ⑧-N 확인함 검토 창 — 사진 크게 · 문항별 학생 답/정답 · 맞음/틀림 바꾸면 점수 다시 계산
+    pB.evaluate("() => window.__GNS_EXAM__.scan.inboxReview(0)"); pB.wait_for_timeout(1500)
+    r0 = pB.evaluate("() => window.__GNS_EXAM__.scan.irState()")
+    ok('⑧-N 검토 창이 열리고 사진·문항이 보임', r0 and r0['open'] and r0['img'] and r0['rows'] == r0['items'] and r0['items'] > 0, r0)
+    pB.evaluate("() => window.__GNS_EXAM__.scan.irSet(0, false)")
+    r1 = pB.evaluate("() => window.__GNS_EXAM__.scan.irState()")
+    pB.evaluate("() => window.__GNS_EXAM__.scan.irSet(0, true)")
+    r2 = pB.evaluate("() => window.__GNS_EXAM__.scan.irState()")
+    ok('⑧-N 맞음/틀림을 바꾸면 점수가 다시 계산됨', r1['ok0'] is False and r2['ok0'] is True and r1['score'] <= r2['score'] and scan_state(pB)['inbox'] == 3, {'x': r1['score'], 'o': r2['score']})
     ok('⑧-B 콘솔 에러 0', not eB, eB[:3])
     cB.close()
 
@@ -551,7 +560,8 @@ with sync_playwright() as p:
     readN = {"items": [{"no": i + 1, "page": 1, "part": "A", "student_answer": ("999" if i == 2 else ANS[i]), "confidence": 0.9} for i in range(10)]}
     def hN(route):
         hitsN["n"] += 1; hitsN["hdr"] = route.request.headers.get("anthropic-dangerous-direct-browser-access", "")
-        route.fulfill(status=200, content_type="application/json", body=json.dumps({"content": [{"type": "text", "text": json.dumps(readN, ensure_ascii=False)}]}, ensure_ascii=False))
+        body = readN if hitsN["n"] == 1 else {"items": [{"no": 3, "page": 1, "part": "A", "student_answer": "1000", "confidence": 0.9}]}
+        route.fulfill(status=200, content_type="application/json", body=json.dumps({"content": [{"type": "text", "text": json.dumps(body, ensure_ascii=False)}]}, ensure_ascii=False))
     pN.route("https://api.anthropic.com/**", hN)
     connect(pN); pN.click('#scanAutoSave'); pN.wait_for_timeout(250)
     add_file(pN, 'cl-1.jpg', JPG1_B64); add_file(pN, 'cl-2.jpg', JPG2_B64, delta=10)
@@ -559,7 +569,7 @@ with sync_playwright() as p:
     pN.wait_for_timeout(500)
     rN = entry(pN, 1)['result']; a3n = [it for it in rN['items'] if it['label'] == '1-A3'][0]
     ok('⑧-M Claude가 두 번째 판독 (브라우저 직접 호출 헤더)', hitsN["n"] >= 1 and hitsN["hdr"] == "true" and (rN.get('claude') or {}).get('model') == 'claude-sonnet-5-5', (hitsN, rN.get('claude')))
-    ok('⑧-M 엇갈린 문항(1000 vs 999)은 3번째 판독 다수결로 맞음', a3n.get('voted') and a3n['ok'] and a3n.get('alt') == '999', {k: a3n.get(k) for k in ('student_answer', 'alt', 'third', 'ok')})
+    ok('⑧-M 엇갈린 문항(1000 vs 999): Gemini 재판독이 Gemini 편이면 Claude 4번째 판독 → 3:1로 맞음', a3n.get('voted') and a3n['ok'] and a3n.get('alt') == '999' and a3n.get('fourth') == '1000' and hitsN["n"] >= 2, {k: a3n.get(k) for k in ('student_answer', 'alt', 'third', 'fourth', 'ok')})
     ok('⑧-M 콘솔 에러 0', not eN, eN[:3])
     cN.close()
 

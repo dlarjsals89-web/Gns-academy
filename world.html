@@ -1893,11 +1893,11 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
 
   var STAGE_INFO = {
     1: { no: 1, tag: 'STAGE 1', name: '기초', tier: '초등', icon: '🌱', tiers: ['e4', 'e5', 'e6'],
-         sub: '수와 연산, 도형의 첫 단추', coin: 500, finish: 600 },
+         sub: '수와 연산, 도형의 첫 단추', coin: 80, finish: 80 },
     2: { no: 2, tag: 'STAGE 2', name: '도약', tier: '중등', icon: '🛰️', tiers: ['m1', 'm2', 'm3'],
-         sub: '식과 함수, 도형의 성질을 잇다', coin: 500, finish: 650 },
+         sub: '식과 함수, 도형의 성질을 잇다', coin: 80, finish: 80 },
     3: { no: 3, tag: 'STAGE 3', name: '심화', tier: '고등', icon: '🌌', tiers: ['ch1', 'ch2', 'alg', 'cal', 'prob', 'adv'],
-         sub: '수능 범위 37단원의 실전 구간', coin: 520, finish: 700 },
+         sub: '수능 범위 37단원의 실전 구간', coin: 80, finish: 80 },
     4: { no: 4, tag: 'FINAL', name: '수능', tier: '완주', icon: '🏛️', tiers: [],
          sub: '102단원의 정점 — 명예의 전당', coin: 0, finish: 0 }
   };
@@ -1906,11 +1906,14 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
      ‘엄청 열심히 하는 학생’(6년 시뮬레이션의 최상위 꾸준형 · 그 학년 단원을 한 해에 다 끝내는 속도)이
      한 달에 4,000코인(= 밥 한 끼 1만 원 · 1코인 2.5원)을 모으도록, 학년마다 단원 수에 맞춰 나눴다.
      (한 해 몫 36,500코인을 단계 통과 80% · 단원 완성 20%로 · 고등 과목은 반 해씩) */
+  /* 2026-12-16 원장님 기준으로 다시 낮춤 — 실제로는 하루 3장 · 시험지 2장 중 1장꼴로 새 단계를 통과해서
+     옛 표(단계마다 560~1,820)로는 일주일에 밥 한 끼가 나왔다. 모든 학년 같은 값:
+     새 단계 통과 +80 · 단원 완성 +80 → 하루 3장 꾸준한 학생이 한 달 ≈ 4,000코인(밥 한 끼). */
   var TIER_COIN = {
-    e4: { coin: 970, finish: 610 }, e5: { coin: 860, finish: 560 }, e6: { coin: 1390, finish: 910 },
-    m1: { coin: 910, finish: 610 }, m2: { coin: 910, finish: 560 }, m3: { coin: 1620, finish: 1040 },
-    ch1: { coin: 560, finish: 410 }, ch2: { coin: 730, finish: 520 }, alg: { coin: 810, finish: 610 },
-    cal: { coin: 970, finish: 730 }, prob: { coin: 1820, finish: 910 }, adv: { coin: 970, finish: 610 }
+    e4: { coin: 80, finish: 80 }, e5: { coin: 80, finish: 80 }, e6: { coin: 80, finish: 80 },
+    m1: { coin: 80, finish: 80 }, m2: { coin: 80, finish: 80 }, m3: { coin: 80, finish: 80 },
+    ch1: { coin: 80, finish: 80 }, ch2: { coin: 80, finish: 80 }, alg: { coin: 80, finish: 80 },
+    cal: { coin: 80, finish: 80 }, prob: { coin: 80, finish: 80 }, adv: { coin: 80, finish: 80 }
   };
   function coinInfoOf(u) {
     var base = STAGE_INFO[stageOfUnit(u)], t = u && TIER_COIN[u.t];
@@ -2303,7 +2306,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
        1코인 = 2.5원(문화상품권 5,000원 = 2,000코인) · 성실한 학생 한 달 ≈ 4,000코인 ≈ 밥 한 끼 10,000원
        배율은 누적 진도 전체에 소급되므로 1.2배를 넘지 않게 묶는다 (상한이 없으면 1년 뒤 1.8배까지 불어난다) */
   var COIN_MULT_MAX = 1.2;
-  var COIN_TABLE_VER = 3;         /* 3: 학년별 코인표 (2026-12-11) */         /* 코인표가 바뀌면 올린다 — 지난 진도를 새 표로 다시 쳐서 한꺼번에 주지 않게 */
+  var COIN_TABLE_VER = 4;         /* 4: 모든 학년 통과 80 · 완성 80 (2026-12-16) */         /* 3: 학년별 코인표 (2026-12-11) */         /* 코인표가 바뀌면 올린다 — 지난 진도를 새 표로 다시 쳐서 한꺼번에 주지 않게 */
   function coinMultOf(st) {
     var m = baseMultOf(st);
     m += synergySumOf(st);
@@ -4460,10 +4463,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
       statRowHTML('연산력', s.alg, '') +
       statRowHTML('도형력', s.geo, 'geo') +
       statRowHTML('응용력', s.app, 'app') + '</div>';
-    html += '<div class="stamp-card"><div class="st-top">🙋 질문 확인 (선생님)<span class="st-dots">' +
-      [0, 1, 2].map(function (i) { return '<i class="' + (i < today ? 'on' : '') + '">🙋</i>'; }).join('') + '</span></div>' +
-      '<div class="st-sub">' + (today >= STAMP_PER_DAY ? '오늘 ' + STAMP_PER_DAY + '개 다 확인 · 내일 또' : '오늘 ' + today + '/' + STAMP_PER_DAY + ' · 질문 1건 🪙+' + STAMP_COIN) + '</div>' +
-      '<button class="stamp-btn" type="button" data-act="stamp">🙋 질문 확인 · +' + STAMP_COIN + '코인</button></div>';
+    /* 🙋 질문 확인 제도는 폐지 (2026-12-16 원장님 지시) */
     if (currentStage === 4) {
       html += '<div class="today-card"><div class="tc-cap">FINAL SANCTUM · 신전</div>' +
         '<div class="tc-name">' + RANKS[t.rank].n + ' · ' + t.overall + '%</div>' +
@@ -4643,10 +4643,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
         '<br>이 단원을 완공하면 후속 <b>' + unlockGainOf(u, st) + '개</b>가 열립니다.' +
         '<button class="btn xs ghost locknote-btn" type="button" id="uUnlockAll" data-unlock-all="1" title="선수 단원 잠금을 전부 해제하면 통과 버튼을 바로 누를 수 있습니다">🔓 전체 잠금 해제</button></div>';
     }
-    html += '<div class="ublk"><h3>🙋 질문 확인 (선생님 1탭)</h3><div class="stampbox">' +
-      '<div class="stamps" id="stampDots"></div><span id="stampTxt" style="font-size:10.5px;font-weight:700;color:#8FB0C2"></span></div>' +
-      '<div class="btnrow" style="margin-top:9px"><button class="btn primary grow" type="button" id="stampBtn">🙋 질문 확인 · +' + STAMP_COIN + '코인</button></div></div>' +
-      '<div class="u-foot"><button class="btn ghost" type="button" id="uPrev">← 이전 단원</button>' +
+    html += '<div class="u-foot"><button class="btn ghost" type="button" id="uPrev">← 이전 단원</button>' +
       '<a class="btn gold" href="exam-zone.html" data-exam-unit="' + esc(u.id) + '" style="text-align:center;text-decoration:none">📝 이 단원 시험 보기</a>' +
       '<button class="btn ghost" type="button" id="uNext">다음 단원 →</button></div>';
     body.innerHTML = html;
@@ -4755,6 +4752,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
      · 하루 3개 상한 · 질문 1건 = 30코인 · +20% 버프 폐지 (2026-12-12 회의 확정)
      · PIN 없이 3초: 이 화면(원장실)은 어차피 원장님·선생님이 쓰는 화면이라 한 번 더 묻지 않는다. */
   function giveStamp(st) {
+    return; /* 질문 확인 제도 폐지 (2026-12-16) */
     if (!st) { toast('학생을 먼저 선택해 주세요'); return; }
     var c = combatOf(st, true);
     if (!c.stampsDay || c.stampsDay.day !== dayStamp()) c.stampsDay = { day: dayStamp(), n: 0 };
@@ -4781,11 +4779,9 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
     var cc = cloudCfg();
     body.innerHTML = '<div class="ublk"><h3>이 화면은</h3><p class="sh-note" style="margin:0">2022 개정 수학 <b>' + TOTAL_UNITS + '단원</b>(초등 ' + STAGE_UNITS[1].length + ' · 중등 ' + STAGE_UNITS[2].length + ' · 고등 ' + STAGE_UNITS[3].length + ')과 FINAL 수능 신전을 한 장의 전략 노드 맵으로 보여 줍니다. 단원을 통과할수록 노드가 에메랄드로 켜지고, 다음 돌파 목표가 🎯로 표시됩니다.</p></div>' +
       '<div class="ublk"><h3>단계 · 수익</h3><div class="kv">' +
-      '<span>STAGE 1 기초 (초4~6)</span><b>+10 / 통과 · 완공 +15</b>' +
-      '<span>STAGE 2 도약 (중1~3)</span><b>+40 / 통과 · 완공 +60</b>' +
-      '<span>STAGE 3 심화 (고등)</span><b>+150 / 통과 · 완공 +220</b>' +
+      '<span>새 단계 통과</span><b>+80 코인 (모든 학년)</b>' +
+      '<span>단원 완성</span><b>+80 코인 더</b>' +
       '<span>기지 배율</span><b>완공 1단원마다 +0.8%</b>' +
-      '<span>질문 확인</span><b>하루 3개 · 1건 +' + STAMP_COIN + '코인 (선생님 확인)</b>' +
       '</div></div>' +
       '<div class="ublk"><h3>🎁 코인 상점</h3><p class="sh-note" style="margin:0">오른쪽 <b>🎁 GNS 코인 상점</b>에서 단원을 통과해 모은 코인으로 간식·문구·상품권을 바꿉니다. 상품을 신청하면 코인이 바로 차감되고 <b>🎫 교환권</b>이 생기며, 원장님이 확인해 간식을 주면 <b>지급 완료</b>로 바뀝니다. 상품 가격과 지급 처리는 상점의 <b>⚙ 상점 관리</b>(원장님 PIN)에서 합니다.</p></div>' +
       '<div class="ublk"><h3>저장 · 연결</h3><div class="kv">' +

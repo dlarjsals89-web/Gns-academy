@@ -1855,7 +1855,7 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
         </div>
         <div class="set-block" style="margin:10px 0 4px;padding:10px 12px;border:1px dashed #E3B58A;border-radius:12px;background:#FFF8F1">
           <h4 style="margin:0 0 4px">🟠 Claude 교차 판독 <span class="set-state" id="claudeState"></span></h4>
-          <p style="margin:0 0 6px">키를 넣으면 <b>두 번째 판독을 Claude</b>가 맡습니다 (Gemini가 채점 → Claude가 학생 답을 따로 받아 적어 비교 → 엇갈리면 Gemini 3번째 판독으로 다수결). 키는 이 PC 브라우저에만 저장됩니다.</p>
+          <p style="margin:0 0 6px">키를 넣으면 <b>두 번째 판독을 Claude</b>가 맡습니다 (Gemini가 채점 → Claude가 학생 답을 따로 받아 적어 비교 → 엇갈리면 Gemini가 다시 읽어 Claude 쪽과 같으면 통과, 아니면 Claude가 한 번 더 읽어 4번 중 3표면 자동 반영 · 2:2면 확인함). 키는 이 PC 브라우저에만 저장됩니다.</p>
           <div class="set-row">
             <input type="password" id="claudeKeyInput" placeholder="Claude API 키 (sk-ant-…)" autocomplete="off" spellcheck="false">
             <select id="claudeModelSelect" aria-label="Claude 모델">
@@ -4776,7 +4776,7 @@ create policy gns_state_rw on public.gns_state
       box.addEventListener("click", ev => {
         if (ev.target === box || ev.target.id === "inboxX") { inboxPanel(false); return; }
         const o = ev.target.closest("[data-inopen]"), d = ev.target.closest("[data-indrop]");
-        if (o) needAdmin("확인함 시험지를 열려면 원장님 PIN이 필요합니다.", () => inboxOpen(o.dataset.inopen));
+        if (o) needAdmin("확인함 시험지를 열려면 원장님 PIN이 필요합니다.", () => inboxReview(o.dataset.inopen));
         if (d) needAdmin("확인함 시험지를 버리려면 원장님 PIN이 필요합니다.", () => inboxDrop(d.dataset.indrop));
       });
     }
@@ -4792,10 +4792,196 @@ create policy gns_state_rw on public.gns_state
         '<div style="flex:1;min-width:0"><b>' + esc(c._inName || "") + "</b> · " + esc(unitLabel(c.unit)) + " · " + esc((STAGE_DEF[c.stage] || {}).short || "") +
         ' <b style="color:#15595a">' + sc + "</b>" + (rev ? ' <span style="background:#FFF4D6;border:1px solid #E9C86A;border-radius:6px;padding:0 6px;font-size:12px">노란 ' + rev + "</span>" : "") +
         '<div style="font-size:12.5px;color:#8a5a00;margin-top:2px">' + esc(c._inWhy || "") + ' <span style="color:#999">· ' + hm(c._inAt || 0) + "</span></div></div>" +
-        '<button type="button" class="btn btn-wood" style="min-height:38px;padding:4px 14px" data-inopen="' + esc(id) + '">열기</button>' +
+        '<button type="button" class="btn btn-wood" style="min-height:38px;padding:4px 14px" data-inopen="' + esc(id) + '">🔍 열기</button>' +
         '<button type="button" class="btn btn-ghost" style="min-height:38px;padding:4px 10px" data-indrop="' + esc(id) + '">버리기</button></div>';
     }).join("") : '<p style="color:#888;padding:20px 4px">확인할 시험지가 없어요 👍</p>';
     box.style.display = "flex";
+  }
+  /* 🔍 확인함 검토 창 (2026-12-16 원장님 요청) — 확인함 시험지를 자리로 옮기지 않고 따로 연다.
+     · 왼쪽: 시험지 사진 크게 (탭=2배, 휠·+/- 확대, 끌어서 이동, 1쪽/2쪽 전환)
+     · 오른쪽: 문항마다 맞음/틀림 · 학생 답 · 원래 정답 — 맞음/틀림은 눌러서 자유롭게 바꾼다 (서술형은 점수 버튼)
+     · ‘이대로 확정’ = 그 자리로 보내고 바로 최종 확정 / ‘자리로 보내기’ = 예전처럼 자리에서 다시 채점·확인 */
+  const IR = { id: "", page: 1, z: 1, x: 0, y: 0, urls: {} };
+  function irStyle() {
+    if ($("#irCss")) return;
+    const st = document.createElement("style");
+    st.id = "irCss";
+    st.textContent = "#inboxReview{position:fixed;inset:0;z-index:9600;background:rgba(15,25,25,.6);display:none}" +
+      "#inboxReview .ir-box{position:absolute;inset:10px;background:#fff;border-radius:14px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.35)}" +
+      "#inboxReview .ir-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid #e6e6e6}" +
+      "#inboxReview .ir-top b.t{font-size:17px}#inboxReview .ir-sc{font-size:22px;font-weight:900;color:#15595a}#inboxReview .ir-sc.fail{color:#b4412e}" +
+      "#inboxReview .ir-main{flex:1;display:flex;min-height:0}" +
+      "#inboxReview .ir-pic{flex:1.35;min-width:0;display:flex;flex-direction:column;background:#2b3236}" +
+      "#inboxReview .ir-tools{display:flex;gap:6px;padding:7px;flex-wrap:wrap}#inboxReview .ir-tools button{min-height:34px;padding:2px 12px;border-radius:8px;border:0;background:#46525a;color:#fff;font-weight:800;cursor:pointer}" +
+      "#inboxReview .ir-tools button.on{background:#F6B93B;color:#3d2600}" +
+      "#inboxReview .ir-view{flex:1;overflow:hidden;position:relative;cursor:grab;touch-action:none}#inboxReview .ir-view img{position:absolute;left:0;top:0;transform-origin:0 0;user-select:none;-webkit-user-drag:none;max-width:none}" +
+      "#inboxReview .ir-list{flex:1;min-width:340px;max-width:560px;overflow:auto;padding:8px 12px 20px}" +
+      "#inboxReview .ir-it{display:grid;grid-template-columns:44px 1fr auto;gap:4px 8px;align-items:center;padding:8px 6px;border-bottom:1px dashed #e2e2e2;border-left:5px solid transparent}" +
+      "#inboxReview .ir-it.o{border-left-color:#2f9e6b}#inboxReview .ir-it.x{border-left-color:#d8573f;background:#fff6f4}#inboxReview .ir-it.rv{background:#FFF8E1}" +
+      "#inboxReview .ir-no{font-weight:900;font-size:16px;text-align:center}#inboxReview .ir-ans{font-size:14px;line-height:1.5;word-break:break-all}" +
+      "#inboxReview .ir-ans .s{font-weight:800}#inboxReview .ir-ans .c{color:#15595a;font-weight:800}#inboxReview .ir-ans .r{display:block;font-size:12px;color:#777}" +
+      "#inboxReview .ir-ox{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}#inboxReview .ir-ox button{min-width:46px;min-height:40px;border-radius:9px;border:1.5px solid #ccc;background:#fff;font-weight:900;font-size:15px;cursor:pointer}" +
+      "#inboxReview .ir-ox button.ok.on{background:#2f9e6b;color:#fff;border-color:#2f9e6b}#inboxReview .ir-ox button.no.on{background:#d8573f;color:#fff;border-color:#d8573f}" +
+      "#inboxReview .ir-ox button.pt{min-width:38px;font-size:13px}#inboxReview .ir-ox button.pt.on{background:#15595a;color:#fff;border-color:#15595a}" +
+      "@media (max-width:900px){#inboxReview .ir-main{flex-direction:column}#inboxReview .ir-pic{flex:none;height:52vh}#inboxReview .ir-list{max-width:none;min-width:0}}";
+    document.head.appendChild(st);
+  }
+  function irEl() {
+    let box = $("#inboxReview");
+    if (box) return box;
+    irStyle();
+    box = document.createElement("div");
+    box.id = "inboxReview";
+    box.innerHTML = '<div class="ir-box"><div class="ir-top"><b class="t" id="irTitle"></b><span class="ir-sc" id="irScore"></span><span id="irWhy" style="font-size:12.5px;color:#8a5a00;flex:1;min-width:160px"></span>' +
+      '<button type="button" class="btn btn-mint" id="irConfirm" style="min-height:40px">✅ 이대로 최종 확정</button>' +
+      '<button type="button" class="btn btn-wood" id="irSend" style="min-height:40px" title="예전처럼 1·2·3번 자리로 보내 다시 채점하거나 학생·단원을 바꿉니다">↩ 자리로 보내기</button>' +
+      '<button type="button" class="btn btn-ghost" id="irClose" style="min-height:40px">닫기</button></div>' +
+      '<div class="ir-main"><div class="ir-pic"><div class="ir-tools"><button type="button" data-irp="1">1쪽</button><button type="button" data-irp="2">2쪽</button>' +
+      '<button type="button" data-irz="-1">－</button><button type="button" data-irz="0">맞춤</button><button type="button" data-irz="1">＋</button>' +
+      '<span style="color:#cfd8dc;font-size:12px;align-self:center">탭하면 2배 · 끌어서 이동 · 휠로 확대</span></div><div class="ir-view" id="irView"><img id="irImg" alt="시험지 사진"></div></div>' +
+      '<div class="ir-list" id="irList"></div></div></div>';
+    document.body.appendChild(box);
+    box.addEventListener("click", ev => {
+      const t = ev.target;
+      if (t === box || t.id === "irClose") { irClose(); return; }
+      if (t.id === "irSend") { const id = IR.id; irClose(); inboxOpen(id); return; }
+      if (t.id === "irConfirm") { irConfirm(); return; }
+      const pg = t.closest("[data-irp]"); if (pg) { irPage(+pg.dataset.irp); return; }
+      const zb = t.closest("[data-irz]"); if (zb) { const d = +zb.dataset.irz; if (!d) irFit(); else irZoomAt(d > 0 ? 1.25 : 0.8); return; }
+      const ox = t.closest("[data-irox]"); if (ox) { const a = ox.dataset.irox.split("|"); irSet(+a[0], a[1] === "o"); return; }
+      const pt = t.closest("[data-irpt]"); if (pt) { const a = pt.dataset.irpt.split("|"); irPts(+a[0], +a[1]); return; }
+    });
+    const view = $("#irView"), img = $("#irImg");
+    let drag = null, moved = false;
+    view.addEventListener("pointerdown", ev => { drag = { x: ev.clientX, y: ev.clientY, ox: IR.x, oy: IR.y }; moved = false; try { view.setPointerCapture(ev.pointerId); } catch (e) {} view.style.cursor = "grabbing"; });
+    view.addEventListener("pointermove", ev => {
+      if (!drag) return;
+      const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
+      if (Math.abs(dx) + Math.abs(dy) > 4) moved = true;
+      IR.x = drag.ox + dx; IR.y = drag.oy + dy; irApply();
+    });
+    const up = ev => {
+      if (!drag) return;
+      view.style.cursor = "grab";
+      if (!moved) { const r = view.getBoundingClientRect(); irZoomAt(IR.z < IR.fit * 1.5 ? 2 : IR.fit / IR.z, ev.clientX - r.left, ev.clientY - r.top); }
+      drag = null;
+    };
+    view.addEventListener("pointerup", up); view.addEventListener("pointercancel", () => { drag = null; });
+    view.addEventListener("wheel", ev => { ev.preventDefault(); const r = view.getBoundingClientRect(); irZoomAt(ev.deltaY < 0 ? 1.15 : 0.87, ev.clientX - r.left, ev.clientY - r.top); }, { passive: false });
+    img.addEventListener("load", irFit);
+    document.addEventListener("keydown", ev => { if (ev.key === "Escape" && box.style.display !== "none") irClose(); });
+    return box;
+  }
+  function irApply() { const img = $("#irImg"); if (img) img.style.transform = "translate(" + IR.x + "px," + IR.y + "px) scale(" + IR.z + ")"; }
+  function irFit() {
+    const view = $("#irView"), img = $("#irImg");
+    if (!view || !img || !img.naturalWidth) return;
+    const vw = view.clientWidth, vh = view.clientHeight;
+    IR.fit = Math.min(vw / img.naturalWidth, vh / img.naturalHeight) || 1;
+    IR.z = IR.fit; IR.x = (vw - img.naturalWidth * IR.z) / 2; IR.y = (vh - img.naturalHeight * IR.z) / 2;
+    irApply();
+  }
+  function irZoomAt(f, cx, cy) {
+    const view = $("#irView");
+    if (!view) return;
+    if (cx == null) { cx = view.clientWidth / 2; cy = view.clientHeight / 2; }
+    const nz = Math.max((IR.fit || 1) * 0.5, Math.min((IR.fit || 1) * 8, IR.z * f));
+    IR.x = cx - (cx - IR.x) * nz / IR.z; IR.y = cy - (cy - IR.y) * nz / IR.z; IR.z = nz;
+    irApply();
+  }
+  async function irPage(n) {
+    const c = zone[IR.id];
+    if (!c) return;
+    IR.page = n;
+    document.querySelectorAll("#inboxReview [data-irp]").forEach(b => b.classList.toggle("on", +b.dataset.irp === n));
+    let src = IR.urls[n] || (n === 1 ? c.photo : c.photo2) || "";
+    if (!src && (n === 1 ? c.hasPhoto : c.hasPhoto2)) { try { const r = await photoLoad(IR.id, n); if (r && r.data) src = r.data; } catch (err) {} }
+    IR.urls[n] = src;
+    const img = $("#irImg");
+    if (!img) return;
+    if (src) { img.style.display = ""; img.src = src; } else { img.removeAttribute("src"); img.style.display = "none"; }
+    const b2 = document.querySelector('#inboxReview [data-irp="2"]');
+    if (b2) b2.disabled = !(c.photo2 || c.hasPhoto2);
+  }
+  function irRecalc(c) {
+    const res = c.result;
+    recalcRes(c, res);
+    res.passed = res.score >= passMark(c);
+  }
+  function irSet(idx, ok) {
+    const c = zone[IR.id], res = c && c.result;
+    if (!res || !res.items || !res.items[idx]) return;
+    const it = res.items[idx];
+    it.ok = !!ok;
+    it.points = ok ? (it.max != null ? Number(it.max) : it.points) : 0;
+    it.review = false; it.reviewed = ok ? "o" : "x"; it.suspect = ""; it.adjusted = true;
+    irRecalc(c); persistZone(); irPaint();
+  }
+  function irPts(idx, v) {
+    const c = zone[IR.id], res = c && c.result;
+    if (!res || !res.items || !res.items[idx]) return;
+    const it = res.items[idx], max = Number(it.max) || 0;
+    it.points = Math.max(0, Math.min(max, v));
+    it.ok = max > 0 && it.points >= max;
+    it.review = false; it.reviewed = "pt"; it.suspect = ""; it.adjusted = true;
+    irRecalc(c); persistZone(); irPaint();
+  }
+  function irPaint() {
+    const c = zone[IR.id];
+    if (!c) return;
+    const res = c.result;
+    $("#irTitle").textContent = (c._inName || "") + " · " + unitLabel(c.unit) + " · " + ((STAGE_DEF[c.stage] || {}).short || "");
+    $("#irWhy").textContent = c._inWhy || "";
+    const sc = $("#irScore");
+    if (res && isFinite(Number(res.score))) {
+      const pass = Number(res.score) >= passMark(c);
+      sc.textContent = Math.round(res.score) + "점 " + (pass ? "· 통과" : "· 미통과") + (res.correct_count != null && res.items ? " (" + res.correct_count + "/" + res.items.length + ")" : "");
+      sc.className = "ir-sc" + (pass ? "" : " fail");
+    } else { sc.textContent = "채점 전"; sc.className = "ir-sc"; }
+    const cb = $("#irConfirm");
+    if (cb) cb.disabled = !res || !!res.wrongPaper || res.src === "sample";
+    const items = (res && res.items) || [];
+    $("#irList").innerHTML = items.length ? items.map((it, i) => {
+      const cls = it.review ? "rv" : it.ok ? "o" : "x";
+      const sa = String(it.student_answer == null ? "" : it.student_answer).trim();
+      const ca = String(it.correct_answer == null ? "" : it.correct_answer).trim();
+      let ctl;
+      if (it.essay) {
+        const cur = Number(it.points) || 0;
+        ctl = ptSteps(it.max).map(v => '<button type="button" class="pt' + (Math.abs(v - cur) < 1e-6 ? " on" : "") + '" data-irpt="' + i + "|" + v + '">' + fmtPts(v) + "</button>").join("");
+      } else {
+        ctl = '<button type="button" class="ok' + (it.ok ? " on" : "") + '" data-irox="' + i + '|o">⭕ 맞음</button><button type="button" class="no' + (!it.ok ? " on" : "") + '" data-irox="' + i + '|x">❌ 틀림</button>';
+      }
+      return '<div class="ir-it ' + cls + '"><div class="ir-no">' + esc(String(it.label || it.no || i + 1)) + '</div>' +
+        '<div class="ir-ans">학생 답 <span class="s">' + esc(sa || "(빈칸)") + '</span><br>정답 <span class="c">' + esc(ca || "-") + "</span>" +
+        (it.essay ? ' <span style="color:#777">· ' + fmtPts(Number(it.points) || 0) + "/" + fmtPts(Number(it.max) || 0) + "점</span>" : "") +
+        (it.review ? ' <b style="color:#b07a00">⚠ 확인 필요</b>' : "") +
+        (it.reason ? '<span class="r">' + esc(String(it.reason).slice(0, 140)) + "</span>" : "") + "</div>" +
+        '<div class="ir-ox">' + ctl + "</div></div>";
+    }).join("") : '<p style="color:#888;padding:20px 4px">채점 결과가 없어요 — ‘자리로 보내기’를 눌러 다시 채점해 주세요.</p>';
+  }
+  function inboxReview(id) {
+    if (!zone[id]) return;
+    const box = irEl();
+    IR.id = id; IR.urls = {};
+    inboxPanel(false);
+    box.style.display = "block";
+    irPaint();
+    irPage(1);
+  }
+  function irClose() {
+    const box = $("#inboxReview");
+    if (box) box.style.display = "none";
+    IR.id = ""; IR.urls = {};
+    inboxPaint();
+  }
+  async function irConfirm() {
+    const id = IR.id, c = zone[id];
+    if (!c || !c.result) return;
+    const k = c._inK || 1;
+    irClose();
+    await inboxOpen(id);
+    try { confirmStation(k); } catch (err) { toast("확정 중 문제가 생겼어요 — " + k + "번 자리에서 ‘최종 확정’을 눌러 주세요"); }
   }
   async function scanGradeAndMaybeSave(k, wantSave) {
     let threw = null;
@@ -8277,31 +8463,68 @@ create policy gns_state_rw on public.gns_state
       || third.find(b => Number(b.no) === Number(it.no) && (b.page == null || it.page == null || Number(b.page) === Number(it.page)));
     let decided = 0;
     const notes = [];
+    const eqOf = it => (x, y) => x != null && y != null && (sameAnswer(x, y) === true || (mcNo(x) && mcNo(x) === mcNo(y) && /^[①-⑤1-5](번)?$/.test(String(it.correct_answer || "").trim())));
+    const settle = (it, final, reads) => {
+      const ok = judgeAns(it, final);
+      if (ok == null) return false;
+      const a1 = reads[0], a2 = reads[1];
+      it.student_answer = final;
+      it.ok = ok; it.points = ok ? (it.max != null ? it.max : it.points) : 0;
+      it.review = false; it.voted = true;
+      it.reason = "다수결 판독(" + reads.filter(x => x != null).map(x => x || "빈칸").join(" / ") + ") → " + (ok ? "맞음" : "틀림");
+      decided++;
+      /* ✍️ 두 판독이 엇갈렸던 글자는 이 학생 글씨 교정 기록으로 남겨 다음 채점 때 참고하게 한다 */
+      if (a2 != null && !eqOf(it)(a1, a2) && serverReady() && currentId) notes.push({ a: a1, b: a2, truth: final, unit: unitLabel(e.unit) });
+      return true;
+    };
+    /* 🟠 Claude가 2번째 판독을 했을 때 (2026-12-16 원장님 규칙)
+       ① Gemini 채점 ② Claude 판독 — 같으면 통과
+       ③ 다르면 Gemini가 다시 읽어 Claude 쪽과 같으면 통과 (두 회사 AI가 같은 답)
+       ④ 아니면 Claude가 한 번 더 읽어 넷 중 3표가 같으면 자동 반영, 2:2·셋 다 다르면 원장님 확인(확인함) */
+    const claudeMode = !!(res.claude && !res.claude.failed && claudeReady());
+    const need4 = [];
     flagged.forEach(it => {
       const b = pick(it);
       if (!b) return;
       const a1 = String(it.student_answer || ""), a2 = it.alt != null ? String(it.alt) : null, a3 = String(b.student_answer || "");
       it.third = a3;
-      const eq = (x, y) => x != null && y != null && (sameAnswer(x, y) === true || (mcNo(x) && mcNo(x) === mcNo(y) && /^[①-⑤1-5](번)?$/.test(String(it.correct_answer || "").trim())));
+      const eq = eqOf(it);
       let final = null;
-      if (a2 != null && !eq(a1, a2)) {            /* 두 AI 판독이 달랐다 → 3번째가 편드는 쪽 */
-        if (eq(a3, a1)) final = a1; else if (eq(a3, a2)) final = a2;
+      if (a2 != null && !eq(a1, a2)) {            /* 두 AI 판독이 달랐다 */
+        if (claudeMode) {
+          if (eq(a3, a2)) final = a2;             /* Gemini 재판독이 Claude 편 → 두 회사가 같은 답 */
+          else { need4.push({ it: it, reads: [a1, a2, a3] }); return; }
+        } else if (eq(a3, a1)) final = a1; else if (eq(a3, a2)) final = a2;
       } else {                                     /* 답은 같게 읽었는데 맞음/틀림이 앞뒤가 안 맞았다 → 3번째 판독으로 다시 비교 */
         if (eq(a3, a1)) final = a1; else if (a3 && a3 !== "?") final = (a2 != null && eq(a3, a2)) ? a2 : null;
       }
       if (final == null) return;                  /* 셋 다 다르면 원장님이 본다 */
-      const ok = judgeAns(it, final);
-      if (ok == null) return;
-      it.student_answer = final;
-      it.ok = ok; it.points = ok ? (it.max != null ? it.max : it.points) : 0;
-      it.review = false; it.voted = true;
-      it.reason = "다수결 판독(" + [a1, a2, a3].filter(x => x != null).map(x => x || "빈칸").join(" / ") + ") → " + (ok ? "맞음" : "틀림");
-      decided++;
-      /* ✍️ 두 판독이 엇갈렸던 글자는 이 학생 글씨 교정 기록으로 남겨 다음 채점 때 참고하게 한다 */
-      if (a2 != null && !eq(a1, a2) && serverReady() && currentId) {
-        notes.push({ a: a1, b: a2, truth: final, unit: unitLabel(e.unit) });
-      }
+      settle(it, final, [a1, a2, a3]);
     });
+    if (need4.length) {
+      let fourth = null;
+      try {
+        const imgs = [e.photo, e.photo2].filter(Boolean);
+        const t = await claudeCall(imgs, read3Prompt(need4.map(x => x.it)) + "\n\n반드시 JSON 객체 하나만 답한다. 형식: {\"items\":[{\"no\":1,\"page\":1,\"part\":\"A\",\"student_answer\":\"...\",\"confidence\":0.9}]}", 4000);
+        const m = t.match(/\{[\s\S]*\}/);
+        const j = m ? JSON.parse(m[0]) : null;
+        fourth = j && Array.isArray(j.items) ? j.items : null;
+      } catch (err) { fourth = null; }
+      if (fourth) {
+        const pick4 = it => fourth.find(b => Number(b.no) === Number(it.no) && (b.page == null || it.page == null || Number(b.page) === Number(it.page)) && String(b.part || "").toUpperCase() === String(it.part || "").toUpperCase())
+          || fourth.find(b => Number(b.no) === Number(it.no) && (b.page == null || it.page == null || Number(b.page) === Number(it.page)));
+        need4.forEach(x => {
+          const b4 = pick4(x.it);
+          if (!b4) return;
+          const reads = x.reads.concat([String(b4.student_answer || "")]);
+          x.it.fourth = reads[3];
+          const eq = eqOf(x.it);
+          const win = reads.find(r => r && r !== "?" && reads.filter(q => eq(q, r)).length >= 3);
+          if (win != null) settle(x.it, win, reads);      /* 3:1 → 자동 반영 */
+          else x.it.reason = "판독 2:2 — 원장님 확인 (" + reads.map(r => r || "빈칸").join(" / ") + ")";
+        });
+      }
+    }
     if (decided) {
       const earned = res.items.reduce((a, x) => a + (Number(x.points) || 0), 0);
       const total = (res.official && res.official.max) ? res.official.max : res.items.reduce((a, x) => a + (Number(x.max) || 0), 0);
@@ -9567,12 +9790,14 @@ create policy gns_state_rw on public.gns_state
      (2026-12-06 · tools/coin-sim/sim.py — 성실한 학생 한 달 ≈ 4,000코인 ≈ 밥 한 끼 10,000원)
      실제 획득 코인은 world.html이 자기 지갑 기준으로 다시 계산해 보여준다. */
   const CELEB_STAGE_OF = { e4: 1, e5: 1, e6: 1, m1: 2, m2: 2, m3: 2, ch1: 3, ch2: 3, alg: 3, cal: 3, prob: 3, adv: 3 };
-  const CELEB_COIN = { 1: 500, 2: 500, 3: 520 }, CELEB_FINISH = { 1: 600, 2: 650, 3: 700 };
+  const CELEB_COIN = { 1: 80, 2: 80, 3: 80 }, CELEB_FINISH = { 1: 80, 2: 80, 3: 80 };
   /* 🪙 학년(과목)별 코인표 — world.html TIER_COIN 과 같은 값 (2026-12-11)
      엄청 열심히 하는 학생(그 학년 단원을 한 해에 다 끝내는 속도)이 한 달 4,000코인 = 밥 한 끼 1만 원 */
+  /* 2026-12-16 원장님 기준으로 다시 낮춤 — 하루 3장 · 2장 중 1장꼴 새 단계 통과라 옛 표로는 일주일에 밥 한 끼였다.
+     모든 학년 새 단계 통과 +80 · 단원 완성 +80 → 하루 3장 꾸준한 학생 한 달 ≈ 4,000코인(밥 한 끼). world.html 과 같은 값 */
   const TIER_COIN = {
-    e4: [970, 610], e5: [860, 560], e6: [1390, 910], m1: [910, 610], m2: [910, 560], m3: [1620, 1040],
-    ch1: [560, 410], ch2: [730, 520], alg: [810, 610], cal: [970, 730], prob: [1820, 910], adv: [970, 610]
+    e4: [80, 80], e5: [80, 80], e6: [80, 80], m1: [80, 80], m2: [80, 80], m3: [80, 80],
+    ch1: [80, 80], ch2: [80, 80], alg: [80, 80], cal: [80, 80], prob: [80, 80], adv: [80, 80]
   };
   function celebrateCoins(unitId, full) {
     const c = stageCoinOf(unitId);
@@ -11496,6 +11721,10 @@ create policy gns_state_rw on public.gns_state
       setHandle: h => { SCAN.handle = h; scanRender(); },
       clearSlot: k => scanClearSlot(Number(k) || 1),
       inboxOpen: i => inboxOpen(inboxKeys()[Number(i) || 0]),
+      inboxReview: i => inboxReview(inboxKeys()[Number(i) || 0]),
+      irSet: (idx, ok) => irSet(idx, ok),
+      irState: () => { const c = zone[IR.id]; const img = $("#irImg"); return c ? { score: c.result && c.result.score, items: (c.result && c.result.items || []).length, ok0: c.result && c.result.items && c.result.items[0] && c.result.items[0].ok, rows: document.querySelectorAll("#irList .ir-it").length, img: !!(img && img.naturalWidth), open: $("#inboxReview").style.display === "block" } : null; },
+      irConfirm: () => irConfirm(),
       nameMatch: (n, u) => { const m = matchStudentByName(n, u); return { state: m.state, fuzzy: !!m.fuzzy, names: m.list.map(x => x.name) }; },
       resolveSlot: k => scanResolveSlot(Number(k) || 1),
       gradeNow: k => scanGradeNow(Number(k) || 1, "1쪽"),
