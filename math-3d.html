@@ -92,6 +92,21 @@
   .biome-label i{font-style:normal; font-weight:500; font-size:11.5px; color:rgba(255,255,255,.66); margin-left:6px;}
   @media (max-width: 1100px){ .biome-label i{display:none;} }
   .biome-label em{font-style:normal; font-weight:700; font-size:11.5px; margin-left:8px; color:#FFE3AE;}
+  /* 폰 세로 — 라벨을 살짝 컴팩트하게 (섬·라벨끼리 겹치지 않게 여백 확보) */
+  @media (max-width: 560px){
+    .biome-label{padding:5px 12px 6px; font-size:12.5px; border-radius:999px;}
+  }
+  /* 관련 단원 이름표 (단원 선택 시 건물 위에 뜨는 작은 칩) */
+  .rel-tag{
+    position:absolute; left:0; top:0; transform:translate(-50%,-50%); pointer-events:none;
+    padding:3px 9px 4px; border-radius:999px; white-space:nowrap;
+    font-size:11px; font-weight:700; letter-spacing:-.01em; color:#FFF3D8;
+    background:rgba(12,18,30,.66); border:1px solid rgba(255,214,138,.55);
+    box-shadow:0 4px 16px rgba(0,0,0,.34), 0 0 16px rgba(255,206,120,.22);
+    backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+    opacity:0; transition:opacity .3s ease; will-change:transform,opacity;
+  }
+  .rel-tag i{font-style:normal; margin-right:5px; color:#FFD98A; font-weight:800;}
 
   /* ---------- 상단 바 ---------- */
   .topbar{
@@ -196,6 +211,17 @@
   .mood-title{font-size:15px; font-weight:800; letter-spacing:-.01em;}
   .mood-sub{margin-top:4px; font-size:11.5px; color:var(--sub); letter-spacing:-.005em; line-height:1.4;}
   .mood-row{display:flex; gap:5px; margin-top:9px;}
+  .rel-row{display:none; flex-wrap:wrap; gap:5px; margin-top:8px; max-width:250px;}
+  .rel-row.show{display:flex;}
+  .rel-row .rc{
+    appearance:none; cursor:pointer; display:inline-flex; align-items:center; gap:4px;
+    padding:3px 7px; border-radius:999px; font-size:10px; font-weight:700;
+    color:#FFF0D2; background:rgba(255,214,138,.14); border:1px solid rgba(255,214,138,.42);
+  }
+  .rel-row .rc:hover{background:rgba(255,214,138,.24);}
+  .rel-row .rc .ar{color:#FFD98A; font-weight:800;}
+  .rel-row .rc .is{color:rgba(255,255,255,.6); font-weight:600;}
+
   .mood-chip{width:14px; height:14px; border-radius:5px; border:1px solid rgba(255,255,255,.22);}
 
   /* ---------- 섬 이동 (하단 위) ---------- */
@@ -404,6 +430,7 @@
   }
   .link-chip:hover{background:rgba(255,255,255,.14);}
   .link-chip .ar{margin-right:4px; color:#FFE0A0; font-weight:800;}
+  .link-chip .vc{font-style:normal; margin-left:5px; font-size:9.5px; font-weight:700; color:rgba(255,255,255,.48);}
   .empty-note{font-size:11px; color:rgba(255,255,255,.45); margin:4px 0;}
   .status-row{display:flex; gap:6px;}
   .status-btn{
@@ -765,6 +792,7 @@ create policy gns_state_rw on public.gns_state
   <div class="mood-title" id="mood-title">🗺️ 전체 보기</div>
   <div class="mood-sub" id="mood-sub">11개 속성 마을이 떠 있는 하늘 · 해 질 무렵</div>
   <div class="mood-row" id="mood-chips"></div>
+  <div class="rel-row" id="rel-chips"></div>
 </div>
 
 <nav class="island-nav" id="island-nav" aria-label="섬 이동">
@@ -3009,7 +3037,12 @@ const GNS = (function () {
 
   function chipFor(id, arrow) {
     var t = byId[id];
-    return '<button class="link-chip" data-id="' + id + '"><span class="ar">' + arrow + '</span>' + esc(t.name) + '</button>';
+    var isl = islById[tierThemeId(t.tier)];
+    var home = isl ? isl.name.split(' ').slice(1).join(' ') : '';
+    var other = isl && isl.id !== state.view;
+    return '<button class="link-chip" data-id="' + id + '" title="' + esc((home ? home + ' · ' : '') + t.name) + '">' +
+      '<span class="ar">' + arrow + '</span>' + esc(t.name) +
+      (other && home ? '<i class="vc">' + esc(home) + '</i>' : '') + '</button>';
   }
   function needBlock(u) {
     var n = u.need;
@@ -3176,7 +3209,7 @@ const GNS = (function () {
       toast((curSt ? curSt.name + ' · ' : '') + byId[state.selected].name + ' → ' + ({ planned: '예정', active: '진행중', done: '완료' })[stBtn.dataset.st]);
       return;
     }
-    if (ev.target.closest('#detail-close') || ev.target.closest('.detail-close')) { closeCard(); }
+    if (ev.target.closest('#detail-close') || ev.target.closest('.detail-close')) { closeDetail(); }
   });
 
   function toggleConquest(unitId, stageId) {
@@ -6650,7 +6683,14 @@ const GNS = (function () {
     worldCounts = counts;
     updateJourney();
     updateBuildbar();
+    if (layoutMode === 'port') {
+      /* 건물 높이가 바뀌면 라벨 앵커·전체 보기 카메라를 다시 맞춘다 */
+      ISLANDS.forEach(refreshLabelAnchor);
+      computeViewAll();
+      if (view === 'all') { fly.pos.copy(VIEW_ALL_POS); fly.target.copy(VIEW_ALL_TARGET); }
+    }
     if (state.view !== 'all' && tierPanel.classList.contains('show')) renderTierPanel();
+    if (state.selected && REL) REL.sig = null;   // 건물이 다시 지어졌으면 하이라이트 대상 재구성
     updateSelBeam();
   }
   var worldCounts = {};
@@ -6672,9 +6712,12 @@ const GNS = (function () {
       alg: [-400, 295, -100], cal: [-320, 385, 25], prob: [-20, 445, 15], adv: [285, 400, -60]
     },
     port: {
-      e4: [-140, 40, 30], e5: [140, 0, 40], e6: [140, 162, 25], m1: [-140, 122, 5],
-      m2: [-140, 284, -20], m3: [140, 244, -35], ch1: [140, 406, -25], ch2: [-140, 366, -10],
-      alg: [-140, 528, 10], cal: [140, 488, 30], prob: [140, 650, 5], adv: [-140, 610, -35]
+      /* 폰 세로 — 좌우 두 줄로 딱 서지 않게, x를 3~4개 레인으로 흔들고
+         y 간격도 섬마다 다르게 두어 초4(기본)에서 고3(수능 천상 성채)까지
+         구불구불 올라가는 군도. 같은 줄 이웃 섬끼리는 라벨·섬이 겹치지 않을 만큼 벌림. */
+      e4: [-150, 0, 22], e5: [108, 18, -20], e6: [146, 170, 16], m1: [-112, 174, -18],
+      m2: [-146, 333, 12], m3: [100, 306, -26], ch1: [148, 446, 14], ch2: [-92, 475, -12],
+      alg: [-134, 621, 18], cal: [110, 590, -22], prob: [136, 728, 8], adv: [-76, 762, -24]
     }
   };
   var layoutMode = 'land';
@@ -6714,7 +6757,9 @@ const GNS = (function () {
         pts.push(new THREE.Vector3(x, c.y - 34, z));
         pts.push(new THREE.Vector3(x, c.y + 30, z));
       }
-      pts.push(new THREE.Vector3(c.x, c.y + Math.max(44, isl.labelY + 8), c.z));
+      /* 라벨 여유는 상태와 무관하게 고정 — 건물을 지어도 전체 구도(줌)가 흔들리지 않게 */
+      var labelAllow = (layoutMode === 'port') ? 84 : Math.max(44, isl.labelY + 8);
+      pts.push(new THREE.Vector3(c.x, c.y + labelAllow, c.z));
     });
     var minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, minZ = 1e9, maxZ = -1e9;
     ISLANDS.forEach(function (isl) {
@@ -6760,9 +6805,12 @@ const GNS = (function () {
     }
     var order = ISLAND_ORDER, pts = [];
     var stone = new THREE.Color(0xD8CFC0);
+    var portLay = (layoutMode === 'port');
     for (var i = 0; i < order.length - 1; i++) {
       var A = islById[order[i]], B = islById[order[i + 1]];
       if (!A || !B) continue;
+      /* 심화 별관은 성채 곁가지 — 폰에서는 사이 징검돌을 두지 않는다 */
+      if (portLay && (order[i] === 'castle' || order[i + 1] === 'annex')) continue;
       var dx = B.center.x - A.center.x, dz = B.center.z - A.center.z;
       var len = Math.hypot(dx, dz) || 1;
       var ax = A.center.x + dx / len * A.R * 0.88, az = A.center.z + dz / len * A.R * 0.88;
@@ -6770,7 +6818,7 @@ const GNS = (function () {
       var ay = A.center.y + 1.5, by = B.center.y + 1.5;
       var span = Math.hypot(bx - ax, bz - az) || 1;
       var nx = -(bz - az) / span, nz = (bx - ax) / span;
-      var cnt = span > 95 ? 3 : 2;
+      var cnt = portLay ? 2 : (span > 95 ? 3 : 2);
       for (var k = 1; k <= cnt; k++) {
         var t = k / (cnt + 1);
         var off = ((i + k) % 2 === 0 ? 1 : -1) * (2.2 + (k % 2) * 1.6);
@@ -6779,7 +6827,7 @@ const GNS = (function () {
           x: ax + (bx - ax) * t + nx * off,
           z: az + (bz - az) * t + nz * off,
           y: ay + (by - ay) * t + Math.sin(t * Math.PI) * 4.6,
-          s: 2.6 + ((i + k) % 3) * 0.55,
+          s: (portLay ? 1.8 : 2.6) + ((i + k) % 3) * (portLay ? 0.4 : 0.55),
           rot: (i * 1.9 + k * 0.8) % TAU,
           c: col
         });
@@ -6804,6 +6852,26 @@ const GNS = (function () {
     scene.add(inst); stepMesh = inst;
   }
 
+  /* 라벨 앵커 — 폰 세로에서는 그 섬의 지붕·랜드마크 꼭대기 바로 위에 라벨이 뜨게
+     실측 높이에 맞춘다. 건물이 자라면 라벨도 함께 올라가 섬 본체를 덮지 않는다. */
+  function bodyTopOf(isl) {
+    var box = new THREE.Box3(), b2 = new THREE.Box3();
+    isl.group.traverse(function (o) {
+      if (!o.isMesh || !o.visible || !o.geometry) return;
+      var m = o.material;
+      if (m && (m.opacity === 0 || (m.transparent && m.opacity < 0.2))) return;  // 보이지 않는 후광 껍데기
+      b2.setFromObject(o); box.union(b2);
+    });
+    return box.isEmpty() ? 0 : (box.max.y - isl.center.y);
+  }
+  function refreshLabelAnchor(isl) {
+    var base = (THEME[isl.themeId].focus || {}).labelY || 44;
+    var y = base;
+    if (layoutMode === 'port') y = Math.max(base, bodyTopOf(isl) + 38);
+    isl.labelY = y;
+    isl.labelPos.copy(isl.center).add(new THREE.Vector3(0, y, 0));
+  }
+
   function applyLayout(mode) {
     layoutMode = mode;
     var L = LAYOUT[mode];
@@ -6811,7 +6879,7 @@ const GNS = (function () {
       var p = L[THEME[isl.id].tier] || [0, 0, 0];
       isl.center.set(p[0], p[1], p[2]);
       isl.group.position.copy(isl.center);
-      isl.labelPos.copy(isl.center).add(new THREE.Vector3(0, isl.labelY, 0));
+      refreshLabelAnchor(isl);
       var fc = islandFocusCamera(isl);
       isl.focusPos.copy(fc.pos); isl.focusTarget.copy(fc.target);
       isl.env.ticks.forEach(function () { });
@@ -6902,6 +6970,7 @@ const GNS = (function () {
     if (id && tpList) highlightList(id);
   }
   function updateSelBeam() {
+    refreshRelHighlight();
     var id = state.selected;
     if (!id || !byId[id]) { selBeam.visible = false; selRing.visible = false; return; }
     var u = byId[id], isl = islById[tierThemeId(u.tier)];
@@ -6911,6 +6980,173 @@ const GNS = (function () {
     selRing.position.set(isl.center.x + lot.x, isl.center.y + lot.gy + 0.55, isl.center.z + lot.z);
     var show = (view === 'all' || view === isl.id);
     selBeam.visible = show; selRing.visible = show;
+  }
+
+  /* ---------- 관련 단원 하이라이트 ----------
+     단원을 고르면 선수(◂)·후속(▸) 단원 건물이 부드럽게 커지고 은은하게 빛나며,
+     그 건물 위에 이름표만 조용히 뜨다. 연결선·아크는 그리지 않는다. */
+  var REL = { sig: null, tags: [], recs: [], glow: [] };
+  var REL_SCALE = 0.2;
+
+  function relTargetsFor(id) {
+    var u = byId[id]; if (!u) return [];
+    var out = [], seen = {};
+    (u.prereqs || []).forEach(function (p) { if (byId[p] && !seen[p]) { seen[p] = 1; out.push({ id: p, dir: 'pre' }); } });
+    (u.postreqs || []).forEach(function (p) { if (byId[p] && !seen[p]) { seen[p] = 1; out.push({ id: p, dir: 'next' }); } });
+    return out;
+  }
+
+  function clearRelHighlight() {
+    REL.tags.forEach(function (t) { if (t.el && t.el.parentNode) t.el.parentNode.removeChild(t.el); });
+    REL.tags = [];
+    var host = document.getElementById('rel-chips');
+    if (host) { host.innerHTML = ''; host.classList.remove('show'); }
+    REL.recs.forEach(function (r) { r.hiT = 0; });
+    REL.glow.forEach(function (g) { g.hiT = 0; });
+    REL.sig = null;
+  }
+
+  var relRingGeo = new THREE.RingGeometry(5.4, 8.0, 32);
+  function relGlowFor(isl, lot) {
+    for (var i = 0; i < REL.glow.length; i++) {
+      var g = REL.glow[i];
+      if (g.isl === isl && Math.abs(g.lot.x - lot.x) < 0.01 && Math.abs(g.lot.z - lot.z) < 0.01) { g.hiT = 1; return; }
+    }
+    var s = sprite(TEX.glow, 0xFFE9B8, 18, 0);
+    s.position.set(lot.x, lot.gy + 3.4, lot.z);
+    isl.group.add(s);
+    /* 바닥에 은은한 금빛 고리 — 관련 단원 건물임을 한눈에 */
+    var ringMat = new THREE.MeshBasicMaterial({
+      color: 0xFFEBC0, transparent: true, opacity: 0, side: THREE.DoubleSide,
+      depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, fog: false
+    });
+    var ring = new THREE.Mesh(relRingGeo, ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(lot.x, lot.gy + 0.6, lot.z);
+    isl.group.add(ring);
+    REL.glow.push({ s: s, ring: ring, isl: isl, lot: lot, hi: 0, hiT: 1 });
+  }
+
+  function refreshRelHighlight() {
+    var id = state.selected;
+    if (!id || !byId[id]) { if (REL.sig !== null || REL.tags.length) clearRelHighlight(); return; }
+    var rel = relTargetsFor(id);
+    var sig = id + '|' + view + '|' + rel.map(function (t) { return t.dir + t.id; }).join(',');
+    if (sig === REL.sig) return;
+    clearRelHighlight();
+    REL.sig = sig;
+    var list = [{ id: id, dir: 'self' }].concat(rel);
+    list.forEach(function (it) {
+      var u = byId[it.id]; if (!u) return;
+      var isl = islById[tierThemeId(u.tier)]; if (!isl) return;
+      var lot = isl.lotOf[it.id]; if (!lot) return;
+      var rec = isl.buildings[it.id] || null;
+      if (rec) {
+        if (rec.hi == null) rec.hi = 0;
+        rec.hiT = 1;
+        if (REL.recs.indexOf(rec) < 0) REL.recs.push(rec);
+      }
+      if (it.dir === 'self') return;
+      /* 건물 위 작은 이름표 — 선수/후속만 */
+      var tag = document.createElement('div');
+      tag.className = 'rel-tag';
+      tag.innerHTML = '<i>' + (it.dir === 'pre' ? '◂ 선수' : '▸ 후속') + '</i>' + (u.name || u.id);
+      labelHost.appendChild(tag);
+      REL.tags.push({ el: tag, isl: isl, lot: lot, rec: rec, w: tag.offsetWidth || 96 });
+      relGlowFor(isl, lot);
+    });
+    renderRelChips(rel);
+  }
+
+  /* 다른 섬에 있는 관련 단원 — 지도 위(좌상단 마을 카드 아래)에 작은 칩으로 이름만 보여 주고, 누르면 이동 */
+  function renderRelChips(rel) {
+    var host = document.getElementById('rel-chips');
+    if (!host) return;
+    var html = '';
+    if (view !== 'all') {
+      rel.forEach(function (it) {
+        var u = byId[it.id]; if (!u) return;
+        var isl = islById[tierThemeId(u.tier)];
+        if (!isl || isl.id === view) return;
+        var home = (isl.short || isl.name).split(' ').slice(1).join(' ');
+        html += '<button type="button" class="rc" data-id="' + it.id + '" title="' + esc(isl.name + ' · ' + u.name) + '">' +
+          '<span class="ar">' + (it.dir === 'pre' ? '◂' : '▸') + '</span>' + esc(u.name) +
+          '<span class="is">· ' + esc(home) + '</span></button>';
+      });
+    }
+    host.innerHTML = html;
+    host.classList.toggle('show', !!html);
+  }
+
+  (function () {
+    var host = document.getElementById('rel-chips');
+    if (!host) return;
+    host.addEventListener('click', function (ev) {
+      var b = ev.target.closest('.rc');
+      if (b && b.dataset.id) selectUnit(b.dataset.id);
+    });
+  })();
+
+  var relV = new THREE.Vector3();
+  function relTick(dt, t) {
+    for (var i = REL.recs.length - 1; i >= 0; i--) {
+      var rec = REL.recs[i];
+      var want = rec.hiT ? 1 : 0;
+      rec.hi += (want - rec.hi) * (1 - Math.exp(-9 * dt));
+      if (rec.group) rec.group.scale.setScalar(1 + REL_SCALE * rec.hi);
+      if (!rec.hiT && rec.hi < 0.004) { if (rec.group) rec.group.scale.setScalar(1); REL.recs.splice(i, 1); }
+    }
+    for (var g = REL.glow.length - 1; g >= 0; g--) {
+      var gl = REL.glow[g];
+      var gw = gl.hiT ? 1 : 0;
+      gl.hi += (gw - gl.hi) * (1 - Math.exp(-9 * dt));
+      gl.s.material.opacity = 0.34 * gl.hi * (0.82 + 0.18 * Math.sin(t * 2.4 + g));
+      var sc = 17 * (0.94 + 0.06 * Math.sin(t * 2.4 + g));
+      gl.s.scale.set(sc, sc, 1);
+      if (gl.ring) {
+        gl.ring.material.opacity = 0.6 * gl.hi * (0.74 + 0.26 * Math.sin(t * 2.1 + g));
+        var rs = 1 + 0.05 * Math.sin(t * 2.1 + g);
+        gl.ring.scale.set(rs, rs, 1);
+        gl.ring.rotation.z = t * 0.35 + g;
+      }
+      if (!gl.hiT && gl.hi < 0.006) {
+        if (gl.s.parent) gl.s.parent.remove(gl.s);
+        if (gl.s.material) gl.s.material.dispose();
+        if (gl.ring) {
+          if (gl.ring.parent) gl.ring.parent.remove(gl.ring);
+          if (gl.ring.material) gl.ring.material.dispose();
+        }
+        REL.glow.splice(g, 1);
+      }
+    }
+    if (!REL.tags.length) return;
+    var pos = [];
+    for (var j = 0; j < REL.tags.length; j++) {
+      var tg = REL.tags[j];
+      var top = tg.rec ? tg.rec.top : 6;
+      relV.set(tg.isl.center.x + tg.lot.x, tg.isl.center.y + tg.lot.gy + top, tg.isl.center.z + tg.lot.z).project(camera);
+      pos.push({
+        tg: tg,
+        x: (relV.x * 0.5 + 0.5) * window.innerWidth,
+        y: (-relV.y * 0.5 + 0.5) * window.innerHeight - 16,
+        vis: relV.z > -1 && relV.z < 1 && tg.isl.group.visible,
+        w: tg.w || 96
+      });
+    }
+    /* 이름표끼리 겹치면 한 칸씩 위로 쌓는다 */
+    for (var a1 = 0; a1 < pos.length; a1++) {
+      if (!pos[a1].vis) continue;
+      for (var b1 = 0; b1 < pos.length; b1++) {
+        if (b1 === a1 || !pos[b1].vis) continue;
+        if (Math.abs(pos[a1].x - pos[b1].x) < (pos[a1].w + pos[b1].w) / 2 - 4 && Math.abs(pos[a1].y - pos[b1].y) < 22) {
+          if (pos[b1].y >= pos[a1].y) pos[b1].y = pos[a1].y - 23;
+        }
+      }
+    }
+    for (var q = 0; q < pos.length; q++) {
+      pos[q].tg.el.style.transform = 'translate(-50%,-50%) translate(' + pos[q].x.toFixed(1) + 'px,' + pos[q].y.toFixed(1) + 'px)';
+      pos[q].tg.el.style.opacity = pos[q].vis ? '1' : '0';
+    }
   }
 
   /* ==================================================================
@@ -7163,6 +7399,7 @@ const GNS = (function () {
     controls.update();
     renderer.render(scene, camera);
     updateLabels();
+    relTick(dt, elapsed);
     if (frameCount === 3) window.__ready = true;
   }
 
