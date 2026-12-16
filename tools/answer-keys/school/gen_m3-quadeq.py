@@ -3,6 +3,22 @@
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 import math, re
 
+_mc_common = mc
+
+
+def mc(r, ans, wrong, **kw):
+    """오답 후보 뒤에 '정답 ± 같은 간격' 값을 양쪽으로 보태 준다(common.mc 는 한쪽 후보가 모자라면 정답을 가운데로 당긴다).
+    앞의 후보(학생 실수 유형)가 먼저 쓰이고 모자랄 때만 쓰인다. 정답이 양수면 0 이하 값은 보태지 않는다."""
+    wrong = list(wrong)
+    if isinstance(ans, (int, F)) and not isinstance(ans, bool) and not kw.get("keep_order"):
+        nums = [w for w in wrong if isinstance(w, (int, F)) and not isinstance(w, bool) and w != ans]
+        step = min([abs(w - ans) for w in nums] or [1])
+        if isinstance(ans, int) and F(step).denominator != 1:
+            step = 1
+        wrong += [c for k in range(1, 5) for c in (ans - step * k, ans + step * k) if c > 0 or ans <= 0]
+    return _mc_common(r, ans, wrong, **kw)
+
+
 META = dict(unit="m3-quadeq", tag="중3-03", title="이차방정식", grade="중3")
 
 
@@ -191,7 +207,7 @@ def q3(r):
         R_ = pa(L_, T, -1)
         if deg(R_) == 1 and R_[1] != 0 and R_[0] != 0:
             break
-    eq = "%s%s = %s" % (lf(u), lf(v), pf(R_))
+    eq = "%s%s = %s" % (lf(u), "^2" if u == v else lf(v), pf(R_))
     for x in (r1, r2):
         assert (x + u) * (x + v) == R_[0] + R_[1] * x
     ans = r2 - r1
@@ -222,23 +238,30 @@ def q5(r):
         if D > 0 and isqrt(D) ** 2 != D and math.gcd(math.gcd(a, abs(b)), abs(c)) == 1:
             break
     ans = rootform(a, b, c)[0]
-    wr = [rootform(a, -b, c)[0]]
-    if b * b + 4 * a * c > 0 and isqrt(b * b + 4 * a * c) ** 2 != b * b + 4 * a * c:
-        wr.append(rootform(a, b, -c)[0])
+    E2 = b * b + 4 * a * c
+    wr = [(rootform(a, -b, c)[0], (b, D, 2 * a))]
+    if E2 > 0 and isqrt(E2) ** 2 != E2:
+        wr.append((rootform(a, b, -c)[0], (-b, E2, 2 * a)))
     s, d = simp(D)
     N = lambda v: ("−%d" % -v) if v < 0 else str(v)
-    wr.append("x = [[%s ± %s/%d]]" % (N(-b), "√{%d}" % D, a) if a > 1 else "x = %s ± √{%d}" % (N(-b), D))
-    wr.append("x = [[%s ± %s/%d]]" % (N(b), "√{%d}" % D, 2 * a))
-    wr.append("x = [[%s ± %s/%d]]" % (N(-b), "√{%d}" % D, 4 * a))
-    wr.append("x = [[%s ± %s/%d]]" % (N(-b), "√{%d}" % (b * b + 4 * a * c if b * b + 4 * a * c > 0 else D + 8), 2 * a))
-    wr = [w for w in wr if w != ans]
+    wr.append(("x = [[%s ± %s/%d]]" % (N(-b), "√{%d}" % D, a) if a > 1 else "x = %s ± √{%d}" % (N(-b), D), (-b, D, a)))
+    wr.append(("x = [[%s ± %s/%d]]" % (N(b), "√{%d}" % D, 2 * a), (b, D, 2 * a)))
+    wr.append(("x = [[%s ± %s/%d]]" % (N(-b), "√{%d}" % D, 4 * a), (-b, D, 4 * a)))
+    wr.append(("x = [[%s ± %s/%d]]" % (N(-b), "√{%d}" % (E2 if E2 > 0 else D + 8), 2 * a), (-b, E2 if E2 > 0 else D + 8, 2 * a)))
+    # 값이 같은 보기 빼기: (p ± √q)/r 의 값은 (p/r, q/r^2) 로 정해진다 (예: [[2 ± √{40}/6]] = [[1 ± √{10}/3]])
+    vkey = lambda t: (F(t[0], t[2]), F(t[1], t[2] * t[2]))
+    seen = {vkey((-b, D, 2 * a))}; wr2 = []
+    for w, t in wr:
+        if vkey(t) not in seen:
+            seen.add(vkey(t)); wr2.append(w)
+    wr = wr2
     ch, an = mcs(r, ans, wr)
     # 검산: 보기의 정답 표기를 수로 바꿔 대입
     rs = [(-b + sg * math.sqrt(D)) / (2 * a) for sg in (1, -1)]
     for x in rs:
         assert abs(a * x * x + b * x + c) < 1e-9
     return dict(type="mc", prompt="이차방정식 %s의 해는?" % eqs(a, b, c), choices=ch, answer=an,
-                why="근의 공식: x = (−(%d) ± √(%d)) / %d → %s" % (b, D, 2 * a, rootform(a, b, c)[1]), topic="근의 공식", level="중")
+                why="근의 공식: x = (%s ± √%d)/%d → %s" % (str(-b).replace("-", "−"), D, 2 * a, rootform(a, b, c)[1]), topic="근의 공식", level="중")
 
 
 def q6(r):
@@ -256,7 +279,7 @@ def q6(r):
         if 1 <= cnt <= 4 and any(d == 0 for d in signs) + any(d < 0 for d in signs) >= 1:
             break
     lines = ["%s. %s" % ("ㄱㄴㄷㄹㅁ"[i], eqs(*e)) for i, e in enumerate(es)]
-    ch, a = mc(r, cnt, [cnt + 1, cnt - 1, cnt + 2, cnt - 2, 5 - cnt], lo=-1)
+    ch, a = mc(r, cnt, [cnt + 1, cnt - 1, cnt + 2, cnt - 2, 5 - cnt], lo=-1, hi=5)
     ch = ["%s개" % x for x in ch]
     return dict(type="mc", prompt="다음 <보기>의 이차방정식 중에서 서로 다른 두 근을 갖는 것의 개수는?", box={"title": "보기", "lines": lines},
                 choices=ch, answer=a, why="b^2 − 4ac의 값: " + ", ".join("%s %d" % ("ㄱㄴㄷㄹㅁ"[i], d) for i, d in enumerate(signs)) + " → 양수인 것 %d개." % cnt,
@@ -316,7 +339,7 @@ def q9(r):
     else:
         n = r.randint(4, 15) * 2 + (0 if kind == "even" else 1)
         Pp = n * (n + 2)
-        txt = "연속하는 두 %s의 곱이 %d일 때, 이 두 수의 합은?" % ("짝수" if kind == "even" else "홀수", Pp)
+        txt = "연속하는 두 양의 %s의 곱이 %d일 때, 이 두 수의 합은?" % ("짝수" if kind == "even" else "홀수", Pp)   # '양의' 없으면 음수 쌍도 답이 된다
         ans = 2 * n + 2; sols = [x for x in range(1, 100) if x * (x + 2) == Pp and x % 2 == n % 2]
         wr = [ans + 2, ans - 2, ans + 4, n + 2, ans - 4]
         fm = str
@@ -330,7 +353,7 @@ def q9(r):
 def road_fig(W, H):
     sc = min(200 / W, 110 / H)
     w, h = W * sc, H * sc
-    x0, y0 = 26, 18
+    x0, y0 = 40, 18
     rw = max(10, 0.12 * min(w, h))
     vx = x0 + w * 0.42; hy = y0 + h * 0.55
     b = ['<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="#e8e8e8" stroke="#000"/>' % (x0, y0, w, h),
@@ -346,14 +369,14 @@ def road_fig(W, H):
 
 def q10(r):
     while True:
-        W, H = r.randint(12, 30), r.randint(8, 20)
-        x = r.randint(1, 4)
+        W, H = r.randint(15, 40), r.randint(12, 30)
+        x = r.randint(1, 7)
         if W != H and x < min(W, H) // 3:
             break
     A = (W - x) * (H - x)
     sols = [t for t in range(1, min(W, H)) if (W - t) * (H - t) == A]
     assert sols == [x] and (W + H - x) > min(W, H)
-    ch, a = mc(r, x, [x + 1, x + 2, x - 1 if x > 1 else x + 3, W + H - x, x * 2 if x * 2 != x + 2 else x + 4], lo=0)
+    ch, a = mc(r, x, [x + 1, x - 1 if x > 1 else x + 3, x * 2 if x * 2 != x + 2 else x + 4] + ([W + H - x] if r.random() < 0.5 else []) + [x + 2, x - 2, x - 3, x + 3, x - 4], lo=0)
     return dict(type="mc", prompt=("그림과 같이 가로의 길이가 %d m, 세로의 길이가 %d m인 직사각형 모양의 땅에 폭이 x m로 일정한 길을 가로, 세로로 내었다. "
                                    "길을 제외한 땅(색칠한 부분)의 넓이가 %d m^2일 때, x의 값은?") % (W, H, A),
                 figure=road_fig(W, H), choices=ch, answer=a,
@@ -431,7 +454,7 @@ def s13(r):
     sols = [x for x in range(1, Pm) if x * (Pm // 2 - x) == A and x > Pm // 2 - x]
     assert sols == [a]
     return dict(type="short", prompt="둘레의 길이가 %d cm이고 넓이가 %d cm^2인 직사각형이 있다. 가로의 길이가 세로의 길이보다 길 때, 가로의 길이를 구하시오." % (Pm, A),
-                answer=str(a), accept=[str(a), "%dcm" % a], unit="cm",
+                answer=str(a), accept=[str(a), "%dcm" % a, "%d cm" % a], unit="cm",
                 why="가로를 x cm라 하면 x(%d − x) = %d, x^2 − %dx + %d = 0, (x − %d)(x − %d) = 0. 가로 > 세로이므로 %d." % (Pm // 2, A, Pm // 2, A, a, b, a),
                 topic="이차방정식의 활용(도형)", level="중")
 
@@ -498,7 +521,7 @@ def s15(r):
         assert abs(float(cs[0]) * x * x + float(cs[1]) * x + float(cs[2])) < 1e-9
     return dict(type="essay", prompt=prompt, answer="(1) %s (2) %s" % (eq_int, ans_p), h=50, model=model,
                 keyPoints=["양변 × %d" % Lm, eq_int, "b^2 − 4ac = %d" % D, ans_p],
-                rubric=[{"text": "(1) 양변에 %d 을 곱하여 %s 로 정리함" % (Lm, eq_int), "points": 4},
+                rubric=[{"text": "(1) 양변에 %d 을 곱하여 %s 로 정리함(양변에 같은 수를 더 곱한 식·항의 순서만 다른 식도 인정)" % (Lm, eq_int), "points": 4},
                         {"text": "근의 공식에 바르게 대입함 (b^2 − 4ac = %d)" % D, "points": 3},
                         {"text": "(2) 해 %s" % ans_p, "points": 3}],
                 topic="계수가 분수·소수인 이차방정식", level="상")
@@ -556,8 +579,10 @@ def _tail(s):
     s = s.rstrip()
     if _re.search(r"\^\(?[\w+−-]+\)?$", s):           # x^2 → 제곱
         return True, False
-    if _re.search(r"\d\s?m$", s) or s.endswith("cm"):   # 단위 m, cm (미터)
+    if _re.search(r"(?:\d|\bx|\))\s?m$", s) or s.endswith("cm") or s.endswith("km"):   # 단위 m, cm, km (미터) — "x m로"
         return False, False
+    while s.endswith("}") and s[:-1].rstrip().endswith("]]"):     # √{[[90/x]]} → 분수 [[90/x]] 의 분자(구십)로 판정
+        s = s[:-1].rstrip()
     if s.endswith("]]"):
         m = _re.search(r"\[\[([^\[\]]*?)/[^\[\]]*\]\]$", s)
         if m:
@@ -566,6 +591,8 @@ def _tail(s):
         s = s[:-1].rstrip()
     if not s:
         return False, False
+    if _re.search(r"\^\(?[\w+−-]+\)?$", s):           # √{(a + 2)^2} → 제곱
+        return True, False
     c = s[-1]
     if c.isdigit():
         return c in _BAT, c in _RIEUL
@@ -581,6 +608,8 @@ _PAIR = {"이": ("이", "가"), "가": ("이", "가"), "을": ("을", "를"), "�
 def fix_josa(t):
     def rep(m):
         body, sp, j = m.group(1), m.group(2), m.group(3)
+        if sp and (j == "이" or _re.search(r"\(\d+\)$", m.string[:m.end(1)])):   # "(1) 이 직사각형", "x = 2 이 때" — 지시어 '이'·소문항 번호는 조사가 아니다
+            return m.group(0)
         bat, rieul = _tail(m.string[:m.end(1)])
         if j in ("으로", "로"):
             jj = "로" if (not bat or rieul) else "으로"
@@ -624,6 +653,26 @@ def polish(g):
     return w
 
 
-GEN = [polish(g) for g in GEN]
+
+# ---- 정답 번호가 ②·③에 몰리지 않게 (12/15 추가 점검) ----
+# 회차마다 '정답이 놓일 번호'를 먼저 고르게 뽑고, 그 번호에 정답이 오는 문제가 나올 때까지 같은 문항을 다시 만든다.
+# 보기는 손대지 않으므로(억지 오답을 끼워 넣지 않음) 오답은 모두 원래의 '학생 실수' 유형 그대로다.
+def balanced(g, tries=150):
+    def w(r):
+        want = str(r.randrange(5) + 1)
+        first = None
+        for _ in range(tries):
+            try:
+                it = g(r)
+            except AssertionError:      # 보기 5개를 못 채운 드문 조합 — 다시 뽑는다
+                continue
+            if it.get("type") != "mc" or it.get("answer") == want:
+                return it
+            first = first or it
+        return first
+    return w
+
+
+GEN = [polish(balanced(g)) for g in GEN]
 if __name__ == "__main__":
     run(META, GEN)

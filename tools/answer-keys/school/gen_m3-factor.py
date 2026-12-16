@@ -3,6 +3,22 @@
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 import cmath, math
 
+_mc_common = mc
+
+
+def mc(r, ans, wrong, **kw):
+    """오답 후보 뒤에 '정답 ± 같은 간격' 값을 양쪽으로 보태 준다(common.mc 는 한쪽 후보가 모자라면 정답을 가운데로 당긴다).
+    앞의 후보(학생 실수 유형)가 먼저 쓰이고 모자랄 때만 쓰인다. 정답이 양수면 0 이하 값은 보태지 않는다."""
+    wrong = list(wrong)
+    if isinstance(ans, (int, F)) and not isinstance(ans, bool) and not kw.get("keep_order"):
+        nums = [w for w in wrong if isinstance(w, (int, F)) and not isinstance(w, bool) and w != ans]
+        step = min([abs(w - ans) for w in nums] or [1])
+        if isinstance(ans, int) and F(step).denominator != 1:
+            step = 1
+        wrong += [c for k in range(1, 5) for c in (ans - step * k, ans + step * k) if c > 0 or ans <= 0]
+    return _mc_common(r, ans, wrong, **kw)
+
+
 META = dict(unit="m3-factor", tag="중3-02", title="인수분해", grade="중3")
 
 
@@ -120,7 +136,7 @@ def q1(r):
         ps = [base[n] for n in c]
         if len(c) == 1:
             t = fmt(ps[0])
-            return t if kk == 1 else "%d%s" % (kk, par(ps[0]))
+            return t if kk == 1 else "%d%s" % (kk, t if len(ps[0]) == 1 else par(ps[0]))
         if all(len(p_) == 1 for p_ in ps):     # 단항식들의 곱
             return (str(kk) if kk > 1 else "") + fmt(mul(*ps))
         mon = [p_ for p_ in ps if len(p_) == 1]
@@ -184,6 +200,8 @@ def q3(r):
             show = par(fs_[0]) + par(fs_[1])
         elif kind == "sq":
             a, b = r.randint(1, 4), nz(-6, 6, r)
+            if math.gcd(a, abs(b)) != 1:     # (2x + 6)^2 처럼 덜 묶인 꼴은 '옳은 인수분해'로 내지 않는다
+                return None
             yy = r.random() < 0.4
             g = L(a, b if yy else 0, 0 if yy else b)
             fs_ = [g, g]
@@ -229,7 +247,7 @@ def _q3(r, one):
             assert mul(*fs_) == poly
         sts.append("%s = %s" % (fmt(poly), show))
     return sts, dict(type="mc", prompt="다음 중 인수분해가 옳지 않은 것은?", choices=sts, answer=str(bad_i + 1),
-                why="전개하여 확인하면 %s 은(는) 성립하지 않는다." % sts[bad_i], topic="인수분해 공식", level="하")
+                why="전개하여 확인하면 다음 등식은 성립하지 않는다: %s" % sts[bad_i], topic="인수분해 공식", level="하")
 
 
 def q4(r):
@@ -388,7 +406,7 @@ def q11(r):
     if kind == "ab":
         while True:
             s, p = r.randint(2, 7), r.randint(-4, 6)
-            if p != 0:
+            if p != 0 and s * s > 4 * p:      # a, b가 실수로 존재해야 한다(중3)
                 break
         ans = p * (s * s - 2 * p)
         roots = [(s + cmath.sqrt(s * s - 4 * p)) / 2, (s - cmath.sqrt(s * s - 4 * p)) / 2]
@@ -426,7 +444,7 @@ def q12(r):
         ks = sorted({a + Cc // a for a in range(-abs(Cc), abs(Cc) + 1) if a != 0 and Cc % a == 0})
         ask = r.choice(["개수", "최댓값"])
         ans = len(ks) if ask == "개수" else max(ks)
-        txt = "x^2 + kx %s %d이 (x + a)(x + b) (a, b는 정수) 꼴로 인수분해되도록 하는 정수 k의 %s은?" % ("+" if Cc > 0 else "−", abs(Cc), ask)
+        txt = "x^2 + kx %s %d이 (x + a)(x + b) (a, b는 정수) 꼴로 인수분해되도록 하는 정수 k의 %s?" % ("+" if Cc > 0 else "−", abs(Cc), "개수는" if ask == "개수" else "최댓값은")
         why = "ab = %d인 정수 a, b에 대하여 k = a + b: %s." % (Cc, ", ".join(map(str, ks)))
         wr = [len(ks) * 2, len(ks) // 2, len(ks) + 1, len(ks) - 1, len(ks) + 2] if ask == "개수" else [max(ks) - 2, abs(Cc), max(ks) + 1, -max(ks), abs(Cc) - 1]
     else:
@@ -437,7 +455,7 @@ def q12(r):
         # 검산: 자연수 k 에 대해 판별식으로 직접 확인
         chk = [k for k in range(1, S * S // 4 + 1) if isqrt(S * S - 4 * k) ** 2 == S * S - 4 * k and (abs(S) - isqrt(S * S - 4 * k)) % 2 == 0]
         assert chk == ks
-        txt = "x^2 %s %dx + k가 (x + a)(x + b) (a, b는 정수) 꼴로 인수분해되도록 하는 자연수 k의 %s은?" % ("+" if S > 0 else "−", abs(S), ask)
+        txt = "x^2 %s %dx + k가 (x + a)(x + b) (a, b는 정수) 꼴로 인수분해되도록 하는 자연수 k의 %s?" % ("+" if S > 0 else "−", abs(S), "개수는" if ask == "개수" else "최댓값은")
         why = "a + b = %d, ab = k > 0이므로 a, b는 같은 부호: k = %s." % (S, ", ".join(map(str, ks)))
         wr = [len(ks) * 2, abs(S) - 1, len(ks) + 1, len(ks) - 1, len(ks) + 2] if ask == "개수" else [max(ks) - 1, S * S // 2, max(ks) + 1, S * S, max(ks) - 2]
     ch, an = mc(r, ans, wr, lo=-1000)
@@ -477,7 +495,7 @@ def s14(r):
         if m <= n and a != 0 and pq and rs:
             break
     p, q = r.choice(pq); s1, s2 = r.choice(rs)
-    f = lambda u, v: par(L(1, 0, u)) + par(L(1, 0, v))
+    f = lambda u, v: par(L(1, 0, u)) + ("^2" if u == v else par(L(1, 0, v)))
     assert mul(L(1, 0, p), L(1, 0, q))[(0, 0)] == b and mul(L(1, 0, s1), L(1, 0, s2)).get((1, 0), 0) == a
     assert mul(L(1, 0, m), L(1, 0, n)) == P({(2, 0): 1, (1, 0): a, (0, 0): b})
     ans = f(m, n)
@@ -572,8 +590,10 @@ def _tail(s):
     s = s.rstrip()
     if _re.search(r"\^\(?[\w+−-]+\)?$", s):           # x^2 → 제곱
         return True, False
-    if _re.search(r"\d\s?m$", s) or s.endswith("cm"):   # 단위 m, cm (미터)
+    if _re.search(r"(?:\d|\bx|\))\s?m$", s) or s.endswith("cm") or s.endswith("km"):   # 단위 m, cm, km (미터) — "x m로"
         return False, False
+    while s.endswith("}") and s[:-1].rstrip().endswith("]]"):     # √{[[90/x]]} → 분수 [[90/x]] 의 분자(구십)로 판정
+        s = s[:-1].rstrip()
     if s.endswith("]]"):
         m = _re.search(r"\[\[([^\[\]]*?)/[^\[\]]*\]\]$", s)
         if m:
@@ -582,6 +602,8 @@ def _tail(s):
         s = s[:-1].rstrip()
     if not s:
         return False, False
+    if _re.search(r"\^\(?[\w+−-]+\)?$", s):           # √{(a + 2)^2} → 제곱
+        return True, False
     c = s[-1]
     if c.isdigit():
         return c in _BAT, c in _RIEUL
@@ -597,6 +619,8 @@ _PAIR = {"이": ("이", "가"), "가": ("이", "가"), "을": ("을", "를"), "�
 def fix_josa(t):
     def rep(m):
         body, sp, j = m.group(1), m.group(2), m.group(3)
+        if sp and (j == "이" or _re.search(r"\(\d+\)$", m.string[:m.end(1)])):   # "(1) 이 직사각형", "x = 2 이 때" — 지시어 '이'·소문항 번호는 조사가 아니다
+            return m.group(0)
         bat, rieul = _tail(m.string[:m.end(1)])
         if j in ("으로", "로"):
             jj = "로" if (not bat or rieul) else "으로"
@@ -640,6 +664,26 @@ def polish(g):
     return w
 
 
-GEN = [polish(g) for g in GEN]
+
+# ---- 정답 번호가 ②·③에 몰리지 않게 (12/15 추가 점검) ----
+# 회차마다 '정답이 놓일 번호'를 먼저 고르게 뽑고, 그 번호에 정답이 오는 문제가 나올 때까지 같은 문항을 다시 만든다.
+# 보기는 손대지 않으므로(억지 오답을 끼워 넣지 않음) 오답은 모두 원래의 '학생 실수' 유형 그대로다.
+def balanced(g, tries=150):
+    def w(r):
+        want = str(r.randrange(5) + 1)
+        first = None
+        for _ in range(tries):
+            try:
+                it = g(r)
+            except AssertionError:      # 보기 5개를 못 채운 드문 조합 — 다시 뽑는다
+                continue
+            if it.get("type") != "mc" or it.get("answer") == want:
+                return it
+            first = first or it
+        return first
+    return w
+
+
+GEN = [polish(balanced(g)) for g in GEN]
 if __name__ == "__main__":
     run(META, GEN)

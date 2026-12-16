@@ -1,7 +1,24 @@
 #!/usr/bin/env python3
 """공수1-03 인수분해(고등)(h1-factor) ③ 응용·심화 — 학교 시험형 20회분 생성기 (출제팀 11)."""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
+import math
 from poly11 import *
+
+_mc_common = mc
+
+
+def mc(r, ans, wrong, **kw):
+    """오답 후보 뒤에 '정답 ± 같은 간격' 값을 양쪽으로 보태 준다(common.mc 는 한쪽 후보가 모자라면 정답을 가운데로 당긴다).
+    앞의 후보(학생 실수 유형)가 먼저 쓰이고 모자랄 때만 쓰인다. 정답이 양수면 0 이하 값은 보태지 않는다."""
+    wrong = list(wrong)
+    if isinstance(ans, (int, F)) and not isinstance(ans, bool) and not kw.get("keep_order"):
+        nums = [w for w in wrong if isinstance(w, (int, F)) and not isinstance(w, bool) and w != ans]
+        step = min([abs(w - ans) for w in nums] or [1])
+        if isinstance(ans, int) and F(step).denominator != 1:
+            step = 1
+        wrong += [c for k in range(1, 5) for c in (ans - step * k, ans + step * k) if c > 0 or ans <= 0]
+    return _mc_common(r, ans, wrong, **kw)
+
 
 META = dict(unit="h1-factor", tag="공수1-03", title="인수분해(고등)", grade="공통수학1")
 XY = ("x", "y")
@@ -81,7 +98,7 @@ def q2(r):
         L = lin(p, q) ** 3
         ans = p + q
         wrong = [p - q, -(p + q), p * q, p + q + 1, p * p + q, p + q - 2]
-        if len({ans} | set(wrong)) >= 5 and (p, abs(q)) != (1, 1):
+        if len({ans} | set(wrong)) >= 5 and (p, abs(q)) != (1, 1) and math.gcd(p, abs(q)) == 1:   # (2x + 2)^3 = 8(x + 1)^3 처럼 덜 묶인 꼴 제외
             break
     # 실수 a, b 유일: 최고차항 a^3 = p^3, 상수항 b^3 = q^3
     ch, an = mc(r, ans, wrong)
@@ -211,7 +228,7 @@ def q8(r):
     a, b, c = Poly.var(0, 3), Poly.var(1, 3), Poly.var(2, 3)
     conds = {"a = b인 이등변삼각형": a - b, "b = c인 이등변삼각형": b - c, "c = a인 이등변삼각형": c - a,
              "빗변의 길이가 a인 직각삼각형": a * a - b * b - c * c, "빗변의 길이가 b인 직각삼각형": b * b - c * c - a * a, "빗변의 길이가 c인 직각삼각형": c * c - a * a - b * b}
-    key = r.choice(list(SHAPES))
+    key = r.choice([k_ for k_ in SHAPES if k_ != "정삼각형"])      # 정삼각형이 답이면 보기 'a = b인 이등변삼각형'도 틀린 말이 아니게 된다 → 답으로 내지 않는다
     if key == "정삼각형":
         L = r.choice([a ** 3 + b ** 3 + c ** 3 - a * b * c * 3, a * a + b * b + c * c - a * b - b * c - c * a])
     else:
@@ -270,7 +287,7 @@ def q9(r):
     ex = fstr([(lin(1, t), 1) for t in (p, q, rr, s)]) + sgn(k)
     ch, an = mc(r, ans, wrong)
     return dict(type="mc", prompt="다항식 %s를 인수분해하면 (x + a)(x + b)(x^2 + cx + d)일 때, 정수 a, b, c, d에 대하여 a + b + c + d의 값은?" % ex, choices=ch, answer=an,
-                why="상수항의 합이 같도록 두 개씩 묶으면 (%s)(%s) %s, %s = t로 놓아 인수분해하면 %s." % (pstr(Poly.from_coeffs([1, S, A])), pstr(Poly.from_coeffs([1, S, B])), sgn(k), pstr(Poly.from_coeffs([1, S, 0])), fstr(fac)),
+                why="상수항의 합이 같도록 두 개씩 묶으면 (%s)(%s)%s, %s = t로 놓아 인수분해하면 %s." % (pstr(Poly.from_coeffs([1, S, A])), pstr(Poly.from_coeffs([1, S, B])), sgn(k), pstr(Poly.from_coeffs([1, S, 0])), fstr(fac)),
                 topic="복잡한 식의 인수분해", level="중상")
 
 
@@ -288,7 +305,7 @@ def primes_of(n):
 
 
 def q10(r):
-    k, n = r.choice([(2, 12), (2, 10), (2, 8), (3, 6), (4, 6), (5, 4), (2, 16), (3, 8), (6, 4), (7, 4), (2, 18), (3, 4), (10, 4), (2, 14)])
+    k, n = r.choice([(2, 12), (2, 10), (2, 8), (3, 6), (4, 6), (5, 4), (2, 16), (3, 8), (6, 4), (2, 18), (10, 4), (2, 14), (4, 8), (5, 6)])      # 3^4 − 1 = 80, 7^4 − 1 처럼 바로 보이는 수는 뺌
     N = k ** n - 1
     ps = primes_of(N)
     kind = r.choice(["합", "최대"])
@@ -298,7 +315,9 @@ def q10(r):
     else:
         ans = max(ps)
         wrong = list(ps[:-1]) + [k ** (n // 2) + 1, k ** (n // 2) - 1, ans + 2, ans - 2, k ** (n // 4) + 1 if n % 4 == 0 else ans + 4]
-        wrong = [w for w in wrong if w > 0]
+        isp = lambda v: v > 1 and all(v % d for d in range(2, isqrt(v) + 1))
+        near = [v for d in range(1, 60) for v in (ans - d, ans + d) if isp(v)]      # 보기는 모두 소수로(합성수 보기는 바로 지워진다)
+        wrong = [w for w in wrong if w > 0 and isp(w)] + near
     ch, an = mc(r, ans, wrong, lo=0)
     steps = "%d^%d − 1 = (%d^%d − 1)(%d^%d + 1)" % (k, n, k, n // 2, k, n // 2)
     return dict(type="mc", prompt="인수분해를 이용하여 %d^%d − 1을 소인수분해할 때, %s?" % (k, n, "서로 다른 모든 소인수의 합은" if kind == "합" else "가장 큰 소인수는"),
@@ -316,7 +335,7 @@ def q11(r):
         wrong = [A * A, A * A - 2 * B, B * B, abs(p - q), ans + 2, A * A - 2 * (B + 2), B * 2]
         if A != 0 and B != 0 and len({ans} | set(wrong)) >= 5:
             break
-    ch, an = mc(r, ans, wrong)
+    ch, an = mc(r, ans, [w for w in wrong if w > 0], lo=0)      # a^2 + b^2 은 음수가 될 수 없다
     return dict(type="mc", prompt="다항식 %s를 인수분해하면 (x^2 + ax + 1)(x^2 + bx + 1)일 때, 정수 a, b에 대하여 a^2 + b^2의 값은?" % pstr(f), choices=ch, answer=an,
                 why="x^2으로 나누고 x + [[1/x]] = t로 놓으면 %s = (%s)(%s). a, b는 %d, %d이므로 %d." % (pstr(Poly.from_coeffs([1, A, B - 2]), ("t",)), linstr(1, p, "t"), linstr(1, q, "t"), p, q, ans),
                 topic="복잡한 식의 인수분해(상반식)", level="상", src="모의 변형")
@@ -376,7 +395,7 @@ def s13(r):
     else:
         ans = a ** 3 * b + a * b ** 3; ex = "a^3b + ab^3"
         assert ans == p * (s * s - 2 * p); why = "ab(a^2 + b^2) = %s×%d = %s" % (num(p), s * s - 2 * p, num(ans))
-    return dict(type="short", prompt="a + b = %d, ab = %s일 때, %s의 값을 구하시오." % (s, num(p), ex), answer=pnum(ans), accept=[str(ans)],
+    return dict(type="short", prompt="a + b = %d, ab = %s일 때, %s의 값을 구하시오." % (s, num(p), ex), answer=pnum(ans), accept=sorted({str(ans), pnum(ans)}),
                 why="인수분해하면 " + why + ".", topic="인수분해를 이용한 식의 값", level="중")
 
 
@@ -406,8 +425,8 @@ def s14(r):
     return dict(type="essay", prompt=prompt, answer=ans, h=44,
                 model="x^2 = X로 놓으면 %s = %s. X = x^2을 대입하면 (x^2 %s)(x^2 %s) = %s." % (pstr(X, ("X",)), Xf, sgn(-u)[1:], sgn(-v)[1:], ans),
                 keyPoints=["x^2 = X 치환", Xf, ans],
-                rubric=[{"text": "x^2 = X로 놓아 X에 대한 이차식 %s 로 나타냄" % pstr(X, ("X",)), "points": 2},
-                        {"text": "%s 로 인수분해" % Xf, "points": 3}, {"text": "최종 %s (더 인수분해할 수 있는 것을 남기면 1점 감점)" % ans, "points": 3}],
+                rubric=[{"text": "x^2 = X로 놓아 X에 대한 이차식으로 나타냄: %s" % pstr(X, ("X",)), "points": 2},
+                        {"text": "X에 대한 식을 인수분해함: %s" % Xf, "points": 3}, {"text": "최종 %s (인수의 순서는 상관없음, 더 인수분해할 수 있는 것을 남기면 1점 감점)" % ans, "points": 3}],
                 topic="복이차식의 인수분해", level="중상")
 
 
@@ -445,7 +464,7 @@ def s15(r):
                 model="(1) 인수정리에 의해 f(%d) = 0이므로 k = %d. (2) f(x) = %s를 조립제법으로 %s로 나누면 몫이 %s이므로 f(x) = %s." % (rt, k, pstr(f), xm(rt), pstr(q), ans),
                 keyPoints=["f(%d) = 0" % rt, "k = %d" % k, "몫 %s" % pstr(q), ans],
                 rubric=[{"text": "인수정리로 f(%d) = 0 을 세움" % rt, "points": 2}, {"text": "(1) k = %d" % k, "points": 2},
-                        {"text": "조립제법(나눗셈)으로 몫 %s 을 구함" % pstr(q), "points": 3}, {"text": "(2) %s" % ans, "points": 3}],
+                        {"text": "조립제법이나 직접 나눗셈으로 몫 %s 을 구함" % pstr(q), "points": 3}, {"text": "(2) %s" % ans, "points": 3}],
                 topic="인수정리를 이용한 인수분해", level="상")
 
 
@@ -475,12 +494,31 @@ def s16(r):
     fac = ("(a − b)(b − c)(c − a)" if sg == 1 else "−(a − b)(b − c)(c − a)")
     prompt = ("다항식 %s에 대하여 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n(1) 주어진 식을 인수분해하시오.\n(2) a − b = %d, b − c = %d일 때, 주어진 식의 값을 구하시오.") % (ex, p, q)
     return dict(type="essay", prompt=prompt, answer="(1) %s (2) %s" % (fac, pnum(val)), h=70,
-                model="(1) a에 대한 내림차순으로 정리하면 %s = %s. (2) c − a = −{(a − b) + (b − c)} = %d이므로 값은 %s×(%d)×(%d)×(%d) = %s." % (pabc(E), fac, ca, "" if sg == 1 else "−", p, q, ca, num(val)),
+                model="(1) a에 대한 내림차순으로 정리하면 %s = %s. (2) c − a = −{(a − b) + (b − c)} = %d이므로 값은 %s(%d)×(%d)×(%d) = %s." % (pabc(E), fac, ca, "" if sg == 1 else "−", p, q, ca, num(val)),
                 keyPoints=["a에 대한 내림차순 정리", "(1) %s" % fac, "c − a = %d" % ca, "(2) %s" % num(val)],
-                rubric=[{"text": "한 문자(a)에 대하여 내림차순으로 정리함", "points": 4}, {"text": "(1) %s" % fac, "points": 4},
+                rubric=[{"text": "한 문자(a)에 대하여 내림차순으로 정리함", "points": 4}, {"text": "(1) %s (인수의 순서·부호만 다른 같은 식도 인정. 예: (a − b)(b − c)(c − a) = −(a − b)(b − c)(a − c))" % fac, "points": 4},
                         {"text": "c − a = %d 을 구함" % ca, "points": 3}, {"text": "(2) %s" % num(val), "points": 3}],
                 topic="세 문자를 포함한 식의 인수분해", level="최상")
 
 
+# ---- 정답 번호가 ②·③에 몰리지 않게 (12/15 추가 점검) ----
+# 회차마다 '정답이 놓일 번호'를 먼저 고르게 뽑고, 그 번호에 정답이 오는 문제가 나올 때까지 같은 문항을 다시 만든다.
+# 보기는 손대지 않으므로(억지 오답을 끼워 넣지 않음) 오답은 모두 원래의 '학생 실수' 유형 그대로다.
+def balanced(g, tries=150):
+    def w(r):
+        want = str(r.randrange(5) + 1)
+        first = None
+        for _ in range(tries):
+            try:
+                it = g(r)
+            except AssertionError:      # 보기 5개를 못 채운 드문 조합 — 다시 뽑는다
+                continue
+            if it.get("type") != "mc" or it.get("answer") == want:
+                return it
+            first = first or it
+        return first
+    return w
+
+
 if __name__ == "__main__":
-    run(META, [J(g) for g in (q1, q2, q3, q4, q5, q6, q7, q8, q9, q10, q11, q12, s13, s14, s15, s16)])
+    run(META, [J(balanced(g)) for g in (q1, q2, q3, q4, q5, q6, q7, q8, q9, q10, q11, q12, s13, s14, s15, s16)])

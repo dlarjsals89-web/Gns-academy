@@ -3,6 +3,22 @@
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 import math, re
 
+_mc_common = mc
+
+
+def mc(r, ans, wrong, **kw):
+    """오답 후보 뒤에 '정답 ± 같은 간격' 값을 양쪽으로 보태 준다(common.mc 는 한쪽 후보가 모자라면 정답을 가운데로 당긴다).
+    앞의 후보(학생 실수 유형)가 먼저 쓰이고 모자랄 때만 쓰인다. 정답이 양수면 0 이하 값은 보태지 않는다."""
+    wrong = list(wrong)
+    if isinstance(ans, (int, F)) and not isinstance(ans, bool) and not kw.get("keep_order"):
+        nums = [w for w in wrong if isinstance(w, (int, F)) and not isinstance(w, bool) and w != ans]
+        step = min([abs(w - ans) for w in nums] or [1])
+        if isinstance(ans, int) and F(step).denominator != 1:
+            step = 1
+        wrong += [c for k in range(1, 5) for c in (ans - step * k, ans + step * k) if c > 0 or ans <= 0]
+    return _mc_common(r, ans, wrong, **kw)
+
+
 META = dict(unit="m3-sin", tag="중3-05", title="삼각비", grade="중3")
 
 
@@ -85,6 +101,8 @@ class Q:
                 else:
                     t = ("" if abs(n) == 1 else str(abs(n))) + ("√%d" % k if plain_ else "√{%d}" % k)
                 parts.append((n < 0, t))
+        if parts[0][0] and any(not ng for ng, _ in parts):     # −10 + 10√3 → 10√3 − 10 (양수 항을 앞에)
+            parts = [x for x in parts if not x[0]] + [x for x in parts if x[0]]
         s = ""
         for i, (neg, t) in enumerate(parts):
             s += (("−" if neg else "") + t) if i == 0 else ((" − " if neg else " + ") + t)
@@ -116,13 +134,22 @@ def sinq(a):
 
 
 def mcq(r, ans, wrongs):
-    """Q 값 보기 → 값 순 정렬"""
-    opts = [ans]
-    for w in wrongs:
-        if len(opts) == 5:
-            break
-        if all(abs(float(w) - float(o)) > 1e-9 for o in opts):
-            opts.append(w)
+    """Q 값 보기 → 값 순 정렬. 정답 자리(①~⑤)를 먼저 고르게 뽑고, 정답보다 작은 오답·큰 오답을 그 수만큼 고른다.
+    주어진 오답(학생 실수 유형)을 먼저 쓰고, 한쪽이 모자랄 때만 정답의 배수(양수일 때)·이웃한 정수로 채운다."""
+    extra = []
+    if float(ans) > 0:
+        if set(ans.d) == {1} and ans.d[1].denominator == 1:
+            n = int(ans.d[1])
+            extra += [Q.of(n + d) for d in (-1, 1, -2, 2, -3, 3, -4, 4) if n + d > 0]
+        extra += [ans * Q.of(f) for f in (F(1, 2), 2, F(3, 2), F(2, 3), 3, F(1, 3), F(4, 3), F(3, 4), 4)]
+    cand = []
+    for w in list(wrongs) + extra:
+        if abs(float(w) - float(ans)) > 1e-9 and all(abs(float(w) - float(o)) > 1e-9 for o in cand):
+            cand.append(w)
+    lows = [w for w in cand if float(w) < float(ans)]; highs = [w for w in cand if float(w) > float(ans)]
+    t = r.randrange(5)
+    t = max(min(t, len(lows)), 4 - len(highs))
+    opts = [ans] + lows[:t] + highs[:4 - t]
     assert len(opts) == 5, (ans.txt(), [w.txt() for w in wrongs])
     opts.sort(key=float)
     return [o.show() for o in opts], str(opts.index(ans) + 1)
@@ -189,15 +216,26 @@ def label(p, t, dx, dy):
     return '<text x="%.1f" y="%.1f" text-anchor="middle">%s</text>' % (p[0] + dx, p[1] + dy, t)
 
 
-def mid_label(p, q, t, away, d=12):
+def mid_label(p, q, t, away, d=None):
+    """변 pq 의 가운데 바깥쪽(away 반대쪽)에 글자. 변에 수직인 방향으로 밀고, 옆으로 밀 때는 글자 시작/끝을 맞춰 변과 겹치지 않게 한다."""
     mx, my = (p[0] + q[0]) / 2, (p[1] + q[1]) / 2
-    vx, vy = mx - away[0], my - away[1]
-    n = math.hypot(vx, vy) or 1
-    return '<text x="%.1f" y="%.1f" text-anchor="middle">%s</text>' % (mx + vx / n * d, my + vy / n * d + 4, t)
+    nx, ny = -(q[1] - p[1]), q[0] - p[0]
+    n = math.hypot(nx, ny) or 1
+    nx, ny = nx / n, ny / n
+    if nx * (mx - away[0]) + ny * (my - away[1]) < 0:
+        nx, ny = -nx, -ny
+    anchor = "start" if nx > 0.35 else "end" if nx < -0.35 else "middle"
+    if d is None:
+        d = 6 if anchor != "middle" else 9
+    yy = my + ny * d + (4 if abs(ny) < 0.35 else (9 if ny > 0 else -1))
+    return '<text x="%.1f" y="%.1f" text-anchor="%s">%s</text>' % (mx + nx * d, yy, anchor, t)
 
 
-def ang_label(v, p, q, t, d=20):
+def ang_label(v, p, q, t, d=None):
     a1 = math.atan2(p[1] - v[1], p[0] - v[0]); a2 = math.atan2(q[1] - v[1], q[0] - v[0])
+    if d is None:      # 각이 좁을수록 꼭짓점에서 멀리(두 변 사이에 글자가 들어가게), 둔각이면 가까이
+        th = abs(a1 - a2); th = min(th, 2 * math.pi - th)
+        d = max(13, min(34, 9 / math.tan(max(th, 0.2) / 2) + 8))
     mx, my = math.cos(a1) + math.cos(a2), math.sin(a1) + math.sin(a2)
     n = math.hypot(mx, my) or 1
     return '<text x="%.1f" y="%.1f" text-anchor="middle">%s</text>' % (v[0] + mx / n * d, v[1] + my / n * d + 4, t)
@@ -230,7 +268,7 @@ def q1(r):
     ch, an = mcs(r, st(ans), [st(x) for x in r.sample(Fl, len(Fl))])
     # 그림 (C 직각, 왼쪽 아래 B, 오른쪽 아래 C, 위 A)
     P = {"B": (0, 0), "C": (a, 0), "A": (a, b)}
-    m = mapper(list(P.values()), 170, 120)
+    m = mapper(list(P.values()), 150, 88, 20)
     S = {k: m(v) for k, v in P.items()}
     body = poly_svg([S["A"], S["B"], S["C"]]) + right_mark(S["C"], S["B"], S["A"])
     body += label(S["A"], "A", 0, -5) + label(S["B"], "B", -8, 10) + label(S["C"], "C", 8, 10)
@@ -239,7 +277,7 @@ def q1(r):
     for k in known:
         body += mid_label(S[ends[k][0]], S[ends[k][1]], str(L[k]), cen)
     return dict(type="mc", prompt="그림과 같이 ∠C = 90°인 직각삼각형 ABC에서 %s = %d, %s = %d일 때, 다음 중 옳은 것은?" % (known[0], L[known[0]], known[1], L[known[1]]),
-                figure=svg(170, 120, body), choices=ch, answer=an,
+                figure=svg(150, 88, body), choices=ch, answer=an,
                 why="피타고라스 정리로 나머지 변을 구하면 BC = %d, AC = %d, AB = %d." % (a, b, c), topic="삼각비의 뜻", level="하")
 
 
@@ -318,14 +356,14 @@ def q4(r):
         wr = [h * tab[t]["sin"], h * tab[t]["cos"], h * tab[t + 1]["tan"], h * tab[t - 1]["tan"], h * tab[t]["tan"] / 10]
         why = "AC = %d tan %d° = %d × %s = %s." % (h, t, h, dec(tab[t]["tan"]), dec(ans))
     ch, an = mc(r, ans, wr, fmt=dec)
-    rows = [["%d°" % a] + [dec(tab[a][f]) for f in ("sin", "cos", "tan")] for a in angs]
+    rows = [["%d°" % a] + ["%.4f" % tab[a][f] for f in ("sin", "cos", "tan")] for a in angs]   # 표는 소수 넷째 자리까지 그대로(0.8290)
     return dict(type="mc", prompt="∠C = 90°인 직각삼각형 ABC에서 %s (단, 아래 삼각비의 표를 이용한다.)" % txt,
                 table={"head": ["각", "sin", "cos", "tan"], "rows": rows}, choices=ch, answer=an, why=why, topic="삼각비의 표", level="중")
 
 
 def unit_fig(x_deg):
-    W, Hh = 190, 165
-    s = 125
+    s = 84 if x_deg <= 45 else 64      # 1쪽에 그림이 넷이라 작게(넘침 방지)
+    W, Hh = int(28 + s * 1.15 + 20), int(22 + s * max(1.08, math.tan(math.radians(x_deg))) + 16)     # 점 C(높이 tan x)가 그림 안에 들어오게
     O = (28, Hh - 22)
     P = lambda x, y: (O[0] + x * s, O[1] - y * s)
     t = math.radians(x_deg)
@@ -337,7 +375,7 @@ def unit_fig(x_deg):
          '<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#000"/>' % (A + B),
          '<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#000"/>' % (D + Cc),
          right_mark(B, O, A, 6), right_mark(D, O, Cc, 6),
-         label(O, "O", -8, 12), label(A, "A", -6, -5), label(B, "B", 0, 13), label(D, "D", 6, 13), label(Cc, "C", 9, 2),
+         label(O, "O", -8, 12), label(A, "A", 0, -9), label(B, "B", 0, 13), label(D, "D", 6, 13), label(Cc, "C", 9, 2),
          label(P(0, 1), "1", -8, 4), ang_label(O, P(1, 0), A, "x", 22)]
     return svg(W, Hh, "".join(b))
 
@@ -372,7 +410,7 @@ def q6(r):
         ("tan %d° > tan %d°" % (a1, a2), math.tan(math.radians(a1)) > math.tan(math.radians(a2))),
         ("sin %d° = cos %d°" % (b1, b2), abs(math.sin(math.radians(b1)) - math.cos(math.radians(b2))) < 1e-12),
         ("sin %d° = sin %d°" % (b1, b2), abs(math.sin(math.radians(b1)) - math.sin(math.radians(b2))) < 1e-12),
-        ("tan %d° > 1" % a2, math.tan(math.radians(a2)) > 1), ("tan %d° < 1" % a1, math.tan(math.radians(a1)) < 1),
+        ("tan %d° > 1" % a2, a2 > 45), ("tan %d° < 1" % a1, a1 < 45),      # tan 45° = 1 — 소수 계산(0.9999…)으로 판정하면 틀린다
         ("sin 60° = 2 sin 30°", abs(math.sin(math.radians(60)) - 2 * math.sin(math.radians(30))) < 1e-12),
         ("cos 60° = [[1/2]] cos 0°", True), ("sin 45° = cos 45°", True),
         ("0° < x < 90°일 때, x의 크기가 커지면 cos x의 값도 커진다.", False),
@@ -388,13 +426,24 @@ def q6(r):
                 why="0° ≤ x ≤ 90°에서 x가 커지면 sin x, tan x는 커지고 cos x는 작아진다. sin x = cos(90° − x). 답: %s" % kp(ans), topic="삼각비의 값의 대소와 성질", level="중")
 
 
+def _fh(q):
+    """계수 q 를 h 앞에: 1 → h, √3 → √3h, √3/3 → (√3/3)h"""
+    return "h" if q == Q.of(1) else ("%sh" % q.show() if len(q.d) == 1 and "[[" not in q.show() else "(%s)h" % q.show())
+
+
+def _wu(c, unit):
+    """보기에 단위를 붙일 때, 20 + 20√3 처럼 항이 둘이면 괄호로 묶는다: (20 + 20√{3}) m"""
+    top = re.sub(r"\[\[.*?\]\]", "F", c)
+    return ("(%s) %s" % (c, unit)) if re.search(r" [+−-] ", top) else "%s %s" % (c, unit)
+
+
 def cot(a):
     return TRIG["cos"][a] / TRIG["sin"][a]
 
 
 def q7(r):
     al, be = r.choice([(30, 60), (30, 45), (45, 60)])
-    d = r.choice([10, 20, 30, 40, 50, 60, 100])
+    d = r.choice([10, 12, 20, 24, 30, 36, 40, 50, 60, 80, 100])
     h = Q.of(d) / (cot(al) - cot(be))
     # 검산: 실제 좌표로
     hf = d / (1 / math.tan(math.radians(al)) - 1 / math.tan(math.radians(be)))
@@ -404,17 +453,17 @@ def q7(r):
     # 그림
     hb = hf; xb = hb / math.tan(math.radians(be)); xa = xb + d
     pts = [(0, 0), (0, hb), (-xa, 0), (-xb, 0)]
-    m = mapper(pts, 260, 130, 18)
+    m = mapper(pts, 226, 98, 17)
     T_, Hd, A_, B_ = [m(p) for p in pts]
     body = '<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#000" stroke-width="2"/>' % (T_ + Hd)
     body += '<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#000"/>' % (A_[0] - 8, A_[1], T_[0] + 12, T_[1])
     body += '<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#000" stroke-dasharray="3 2"/>' % (A_ + Hd)
     body += '<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#000" stroke-dasharray="3 2"/>' % (B_ + Hd)
     body += right_mark(T_, A_, Hd, 6) + label(Hd, "P", 8, 4) + label(T_, "H", 8, 12) + label(A_, "A", 0, 13) + label(B_, "B", 0, 13)
-    body += ang_label(A_, T_, Hd, "%d°" % al, 30) + ang_label(B_, T_, Hd, "%d°" % be, 22) + mid_label(A_, B_, "%d m" % d, Hd, 14)
+    body += ang_label(A_, T_, Hd, "%d°" % al, 30 if al == 30 else 19) + ang_label(B_, T_, Hd, "%d°" % be, 22 if al == 30 else 25) + label(((A_[0] + B_[0]) / 2, A_[1]), "%d m" % d, 0, 27)
     return dict(type="mc", prompt="그림과 같이 탑의 꼭대기 P를 지면 위의 두 지점 A, B에서 올려본각의 크기가 각각 %d°, %d°이고 AB = %d m일 때, 탑의 높이 PH는? (단, 세 점 A, B, H는 한 직선 위에 있다.)" % (al, be, d),
-                figure=svg(260, 130, body), choices=[c + " m" for c in ch], answer=an,
-                why=kp("PH = h라 하면 AH = %s h, BH = %s h. AH − BH = %d에서 h = %s." % (cot(al).show(), cot(be).show(), d, h.show())), topic="높이 측정", level="중상")
+                figure=svg(226, 110, body), choices=[_wu(c, "m") for c in ch], answer=an,
+                why=kp("PH = h라 하면 AH = %s, BH = %s. AH − BH = %d에서 h = %s." % (_fh(cot(al)), _fh(cot(be)), d, h.show())), topic="높이 측정", level="중상")
 
 
 def tri_fig(A, B, C, labs, sides, angs, W=200, Hh=120, rights=()):
@@ -430,7 +479,7 @@ def tri_fig(A, B, C, labs, sides, angs, W=200, Hh=120, rights=()):
         body += mid_label(P[p], P[q], t, cen)
     for v, t in angs:
         o = [k for k in "ABC" if k != v]
-        body += ang_label(P[v], P[o[0]], P[o[1]], t, 22)
+        body += ang_label(P[v], P[o[0]], P[o[1]], t)
     return svg(W, Hh, body)
 
 
@@ -443,9 +492,10 @@ def q8(r):
     wr.append(S * 3); wr.append(S + Q.of(F(a, 2)))
     ch, an = mcq(r, S, wr)
     B = (0, 0); C = (a, 0); A = (b * math.cos(math.radians(th)), b * math.sin(math.radians(th)))
-    fig = tri_fig(A, B, C, None, [("B", "C", "%d cm" % a), ("A", "B", "%d cm" % b)], [("B", "%d°" % th)], W=200 if th < 90 else 210, Hh=110)
-    return dict(type="mc", prompt="그림과 같은 삼각형 ABC에서 AB = %d cm, BC = %d cm, ∠B = %d°일 때, △ABC의 넓이는?" % (b, a, th), figure=fig,
-                choices=[c + " cm^2" for c in ch], answer=an,
+    fig = tri_fig(A, B, C, None, [("B", "C", "%d cm" % a), ("A", "B", "%d cm" % b)], [("B", "%d°" % th)], W=200 if th < 90 else 210, Hh=96)
+    # 1쪽에 그림이 너무 많아 넘친다 → 조건이 글로 다 주어지는 이 문항은 그림 없이 낸다(fig 는 쓰지 않음)
+    return dict(type="mc", prompt="삼각형 ABC에서 AB = %d cm, BC = %d cm, ∠B = %d°일 때, △ABC의 넓이는?" % (b, a, th),
+                choices=[_wu(c, "cm^2") for c in ch], answer=an,
                 why=kp("넓이 = [[1/2]] × %d × %d × sin %s = %s." % (a, b, ("%d°" % th) if th <= 90 else "(180° − %d°)" % th, S.show())), topic="삼각형의 넓이", level="중")
 
 
@@ -492,14 +542,16 @@ def q10(r):
     k, m = surd_of(N)
     val = lambda n: math.sqrt(n)
     ans = (surd_text(N), val(N))
-    cands = [a * a + c * c, a * a + c * c - a * c if th == 120 else a * a + c * c + a * c, N + 1, N - 1, N + a, abs(a - c) ** 2 + c, N + 4]
-    opts = [ans]
-    for n in cands:
-        if n > 0 and all(abs(val(n) - o[1]) > 1e-9 for o in opts) and len(opts) < 5:
-            opts.append((surd_text(n), val(n)))
+    cands = [a * a + c * c, a * a + c * c - a * c if th == 120 else a * a + c * c + a * c, N + 1, N - 1, N + a, abs(a - c) ** 2 + c, N + 4,
+             N - a, N - c, N - 2, N + c, N - 4, N + 2, N - 3, N + 3]
+    cands = [n for n in dict.fromkeys(cands) if n > 0 and n != N]
+    lows = [n for n in cands if n < N]; highs = [n for n in cands if n > N]
+    t = r.randrange(5)
+    t = max(min(t, len(lows)), 4 - len(highs))       # 정답 자리를 고르게: 작은 오답 t개 + 큰 오답 4 − t개
+    opts = [ans] + [(surd_text(n), val(n)) for n in lows[:t] + highs[:4 - t]]
     assert len(opts) == 5
     opts.sort(key=lambda o: o[1])
-    fig = tri_fig(A, (0, 0), (a, 0), None, [("B", "C", str(a)), ("A", "B", str(c))], [("B", "%d°" % th)], W=200, Hh=110)
+    fig = tri_fig(A, (0, 0), (a, 0), None, [("B", "C", str(a)), ("A", "B", str(c))], [("B", "%d°" % th)], W=200, Hh=94)
     return dict(type="mc", prompt="그림과 같은 △ABC에서 AB = %d, BC = %d, ∠B = %d°일 때, AC의 길이는?" % (c, a, th), figure=fig,
                 choices=[o[0] for o in opts], answer=str(opts.index(ans) + 1),
                 why=kp("점 A에서 직선 BC에 수선 AH를 그으면 AH = %d sin %d° , BH = %d cos %d°, CH = %s. AC = √(AH^2 + CH^2) = %s." % (
@@ -512,7 +564,7 @@ def q11(r):
     kind = r.choice(["area", "diag"])
     S = Q.of(F(p * q, 2)) * sinq(th)
     if kind == "area":
-        ans = S; txt = "두 대각선의 길이가 각각 %d, %d이고, 두 대각선이 이루는 각의 크기가 %d°인 사각형 ABCD의 넓이는?" % (p, q, th)
+        ans = S; txt = ("두 대각선의 길이가 각각 %d, %d이고, " % (p, q) if p != q else "두 대각선의 길이가 모두 %d이고, " % p) + "두 대각선이 이루는 각의 크기가 %d°인 사각형 ABCD의 넓이는?" % th
         wr = [S * 2, Q.of(p * q) * sinq(th) * Q.of(F(1, 4)), S + Q.of(p), Q.of(F(p * q, 2)) * (COS[th] if th <= 90 else COS[180 - th]), S + Q.of(1)]
     else:
         ans = Q.of(q); txt = "넓이가 %s인 사각형 ABCD의 두 대각선이 이루는 각의 크기가 %d°이고 한 대각선의 길이가 %d일 때, 다른 대각선의 길이는?" % (S.show(), th, p)
@@ -535,8 +587,13 @@ def q12(r):
         A = (1, 1)
     t = math.tan(math.radians(base / 2))
     assert abs(float(tanv) - t) < 1e-9 and abs(float(CD) - k / t) < 1e-9
-    ask = r.choice(["tan", "CD"])
-    if ask == "tan":
+    ask = r.choice(["tan", "CD", "CD", "area", "area"])
+    if ask == "area":      # △ABD = 1/2 × BD × AC (밑변 BD의 높이는 AC)
+        ABq = Q.of(k) / SIN[base]
+        ans = Q.of(H) * ABq * Q.of(k); txt = "AC = %d일 때, △ABD의 넓이는?" % k
+        assert abs(float(ans) - 0.5 * (k / math.sin(math.radians(base))) * k) < 1e-9
+        wr = [ans * 2, Q.of(H) * CD * Q.of(k), ans * Q.of(H), ans + Q.of(k), Q.of(H) * Q.of(k * k) * cot(base), ans * 3]
+    elif ask == "tan":
         ans = tanv; txt = "tan %s의 값은?" % ang
         wr = [Q({1: 2, 3: 1}) if kind == 15 else Q({1: 1, 2: 1}), tanv * 2, Q({3: 1, 1: -1}) if kind == 15 else Q({2: 1, 1: F(-1, 2)}),
               Q({1: 1, 3: -1}) * Q.of(-1), Q.of(H) * tanv, Q({1: 2, 3: F(-1, 2)})]
@@ -569,10 +626,12 @@ def s13(r):
     o, a_, h = r.choice(TRIPLES)
     if r.random() < 0.5:
         o, a_ = a_, o
-    kind = r.choice(["sum", "mix"])
+    kind = r.choice(["sum", "mix", "two"])
     sA, cA, tA = F(o, h), F(a_, h), F(o, a_)
     if kind == "sum":
         ans = h * (sA + cA); e = "%d(sin A + cos A)" % h
+    elif kind == "two":
+        ans = h * sA + 2 * h * cA; e = "%d sin A + %d cos A" % (h, 2 * h)
     else:
         ans = h * cA + a_ * tA; e = "%d cos A + %d tan A" % (h, a_)
     assert ans.denominator == 1
@@ -611,7 +670,7 @@ def s15(r):
               "(1) 사다리꼴의 높이를 구하시오.\n(2) 사다리꼴 ABCD의 넓이를 구하시오.") % (top, leg, B)
     model = "(1) 점 A에서 BC에 수선 AH를 그으면 AH = %d sin %d° = %s. (2) BH = %d cos %d° = %s이므로 BC = %d + 2 × %s = %s. 넓이 = [[1/2]] × (%d + %s) × %s = %s." % (
         leg, B, hgt.show(), leg, B, (Q.of(leg) * COS[B]).show(), top, (Q.of(leg) * COS[B]).show(), bot.show(), top, bot.show(), hgt.show(), S.show())
-    return dict(type="essay", prompt=prompt, answer="(1) %s cm (2) %s cm^2" % (hgt.show(), S.show()), h=50, model=model,
+    return dict(type="essay", prompt=prompt, answer="(1) %s cm (2) %s cm^2" % (hgt.show(), S.show() if len(S.d) == 1 else "(%s)" % S.show()), h=50, model=model,
                 keyPoints=["높이 %s" % hgt.show(), "BC = %s" % bot.show(), "넓이 %s" % S.show()],
                 rubric=[{"text": "(1) 높이 AH = %d sin %d° = %s" % (leg, B, hgt.show()), "points": 3},
                         {"text": "BH = %s 를 구해 BC = %s 를 구함" % ((Q.of(leg) * COS[B]).show(), bot.show()), "points": 4},
@@ -629,19 +688,19 @@ def s16(r):
     prompt = ("△ABC에서 ∠B = %d°, ∠C = %d°, BC = %d이다. 꼭짓점 A에서 변 BC에 내린 수선의 발을 H라 할 때, 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n"
               "(1) AH = h라 할 때, BH와 CH의 길이를 각각 h를 사용하여 나타내시오.\n(2) h의 값과 △ABC의 넓이를 구하시오.") % (be, ga, a)
     bh, ch = cot(be), cot(ga)
-    fmt_h = lambda q: ("h" if q == Q.of(1) else ("%sh" % q.show() if len(q.d) == 1 and 1 not in q.d or (len(q.d) == 1 and q.d.get(1, 0).denominator == 1)
-                                                 else "(%s)h" % q.show()))
+    fmt_h = lambda q: ("h" if q == Q.of(1) else ("%sh" % q.show() if len(q.d) == 1 and "[[" not in q.show() else "(%s)h" % q.show()))   # (√3/3)h — √3/3h 로 쓰면 뜻이 흐려진다
+    par_ = lambda q: q.show() if len(q.d) == 1 else "(%s)" % q.show()
     model = "(1) BH = [[h/tan %d°]] = %s, CH = [[h/tan %d°]] = %s. (2) BH + CH = %d이므로 (%s + %s)h = %d, h = %s. 넓이 = [[1/2]] × %d × %s = %s." % (
-        be, fmt_h(bh), ga, fmt_h(ch), a, bh.show(), ch.show(), a, h.show(), a, h.show(), S.show())
+        be, fmt_h(bh), ga, fmt_h(ch), a, bh.show(), ch.show(), a, h.show(), a, par_(h), S.show())
     return dict(type="essay", prompt=prompt, answer="(1) BH = %s, CH = %s (2) h = %s, 넓이 %s" % (fmt_h(bh), fmt_h(ch), h.show(), S.show()), h=62, model=model,
                 keyPoints=["BH = %s" % fmt_h(bh), "CH = %s" % fmt_h(ch), "h = %s" % h.show(), "넓이 %s" % S.show()],
-                rubric=[{"text": "(1) BH = %s" % fmt_h(bh), "points": 2}, {"text": "(1) CH = %s" % fmt_h(ch), "points": 2},
+                rubric=[{"text": "(1) BH = %s (h/tan %d° 를 계산한 값, 같은 값이면 인정)" % (fmt_h(bh), be), "points": 2}, {"text": "(1) CH = %s (같은 값이면 인정)" % fmt_h(ch), "points": 2},
                         {"text": "BH + CH = %d 로 식을 세움" % a, "points": 3},
                         {"text": "(2) h = %s (분모를 유리화)" % h.show(), "points": 4}, {"text": "(2) 넓이 %s" % S.show(), "points": 3}],
                 topic="삼각비의 활용(높이)", level="최상")
 
 
-GEN = [keyfix(g) for g in [q1, q2, q3, q4, q5, q6, q7, q8, q9, q10, q11, q12, s13, s14, s15, s16]]
+GEN = [keyfix(g) for g in [q1, q2, q3, q4, q6, q5, q7, q8, q9, q10, q11, q12, s13, s14, s15, s16]]
 
 
 # ---------------------------------------------------------------- 표기 다듬기(조사·부호) — 모든 글에 적용
@@ -657,8 +716,10 @@ def _tail(s):
     s = s.rstrip()
     if _re.search(r"\^\(?[\w+−-]+\)?$", s):           # x^2 → 제곱
         return True, False
-    if _re.search(r"\d\s?m$", s) or s.endswith("cm"):   # 단위 m, cm (미터)
+    if _re.search(r"(?:\d|\bx|\))\s?m$", s) or s.endswith("cm") or s.endswith("km"):   # 단위 m, cm, km (미터) — "x m로"
         return False, False
+    while s.endswith("}") and s[:-1].rstrip().endswith("]]"):     # √{[[90/x]]} → 분수 [[90/x]] 의 분자(구십)로 판정
+        s = s[:-1].rstrip()
     if s.endswith("]]"):
         m = _re.search(r"\[\[([^\[\]]*?)/[^\[\]]*\]\]$", s)
         if m:
@@ -667,6 +728,8 @@ def _tail(s):
         s = s[:-1].rstrip()
     if not s:
         return False, False
+    if _re.search(r"\^\(?[\w+−-]+\)?$", s):           # √{(a + 2)^2} → 제곱
+        return True, False
     c = s[-1]
     if c.isdigit():
         return c in _BAT, c in _RIEUL
@@ -682,6 +745,8 @@ _PAIR = {"이": ("이", "가"), "가": ("이", "가"), "을": ("을", "를"), "�
 def fix_josa(t):
     def rep(m):
         body, sp, j = m.group(1), m.group(2), m.group(3)
+        if sp and (j == "이" or _re.search(r"\(\d+\)$", m.string[:m.end(1)])):   # "(1) 이 직사각형", "x = 2 이 때" — 지시어 '이'·소문항 번호는 조사가 아니다
+            return m.group(0)
         bat, rieul = _tail(m.string[:m.end(1)])
         if j in ("으로", "로"):
             jj = "로" if (not bat or rieul) else "으로"
@@ -725,6 +790,26 @@ def polish(g):
     return w
 
 
-GEN = [polish(g) for g in GEN]
+
+# ---- 정답 번호가 ②·③에 몰리지 않게 (12/15 추가 점검) ----
+# 회차마다 '정답이 놓일 번호'를 먼저 고르게 뽑고, 그 번호에 정답이 오는 문제가 나올 때까지 같은 문항을 다시 만든다.
+# 보기는 손대지 않으므로(억지 오답을 끼워 넣지 않음) 오답은 모두 원래의 '학생 실수' 유형 그대로다.
+def balanced(g, tries=150):
+    def w(r):
+        want = str(r.randrange(5) + 1)
+        first = None
+        for _ in range(tries):
+            try:
+                it = g(r)
+            except AssertionError:      # 보기 5개를 못 채운 드문 조합 — 다시 뽑는다
+                continue
+            if it.get("type") != "mc" or it.get("answer") == want:
+                return it
+            first = first or it
+        return first
+    return w
+
+
+GEN = [polish(balanced(g)) for g in GEN]
 if __name__ == "__main__":
     run(META, GEN)

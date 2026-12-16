@@ -282,7 +282,7 @@ def q6(r):
         R = x1 * x1 + c * x1 * y1 + y1 * y1
         S = F(-Bc, A)
         x2 = S - x1
-        if x2.denominator == 1 and x2 != x1 and R > 0 and k != 0:
+        if x2.denominator == 1 and x2 != x1 and R > 0 and k != 0 and m != -1:     # m = −1 이면 x + y = (상수)라 α + β 가 늘 같아 '최댓값'이 뜻이 없다
             break
     x2 = int(x2)
     sols = [(x1, m * x1 - k), (x2, m * x2 - k)]

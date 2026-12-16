@@ -5,6 +5,22 @@
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 import math
 
+_mc_common = mc
+
+
+def mc(r, ans, wrong, **kw):
+    """오답 후보 뒤에 '정답 ± 같은 간격' 값을 양쪽으로 보태 준다(common.mc 는 한쪽 후보가 모자라면 정답을 가운데로 당긴다).
+    앞의 후보(학생 실수 유형)가 먼저 쓰이고 모자랄 때만 쓰인다. 정답이 양수면 0 이하 값은 보태지 않는다."""
+    wrong = list(wrong)
+    if isinstance(ans, (int, F)) and not isinstance(ans, bool) and not kw.get("keep_order"):
+        nums = [w for w in wrong if isinstance(w, (int, F)) and not isinstance(w, bool) and w != ans]
+        step = min([abs(w - ans) for w in nums] or [1])
+        if isinstance(ans, int) and F(step).denominator != 1:
+            step = 1
+        wrong += [c for k in range(1, 5) for c in (ans - step * k, ans + step * k) if c > 0 or ans <= 0]
+    return _mc_common(r, ans, wrong, **kw)
+
+
 META = dict(unit="m3-quadfn", tag="중3-04", title="이차함수", grade="중3")
 
 
@@ -112,10 +128,10 @@ def graph(f, xr, yr, pts=(), W=210, H=170, ticks=()):
         path.append(seg)
     for s in path:
         b.append('<polyline points="%s" fill="none" stroke="#000" stroke-width="1.5"/>' % " ".join(s))
-    for x, y, t, dx, dy in pts:
+    for x, y, t, dx, dy, *an in pts:      # an: 글자 맞춤(start/middle/end) — 생략하면 start
         b.append('<circle cx="%.1f" cy="%.1f" r="2.3"/>' % (X(x), Y(y)))
         if t:
-            b.append('<text x="%.1f" y="%.1f">%s</text>' % (X(x) + dx, Y(y) + dy, t.replace("-", "−")))
+            b.append('<text x="%.1f" y="%.1f" text-anchor="%s">%s</text>' % (X(x) + dx, Y(y) + dy, an[0] if an else "start", t.replace("-", "−")))
     for tx, lab in ticks:
         b.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#000"/><text x="%.1f" y="%.1f" text-anchor="middle">%s</text>'
                  % (X(tx), Y(0) - 3, X(tx), Y(0) + 3, X(tx), Y(0) + 13, lab))
@@ -124,6 +140,20 @@ def graph(f, xr, yr, pts=(), W=210, H=170, ticks=()):
 
 def dashed(svg_s, *lines):
     return svg_s
+
+
+def lab_yint(c, slope, t):
+    """y축 위의 점 (0, c) 글자 자리: x축에서 먼 쪽(위/아래), 곡선이 지나가지 않는 쪽(왼/오른)"""
+    above = c > 0
+    left = (slope > 0) == above
+    return (0, c, t, -6 if left else 6, -5 if above else 13, "end" if left else "start")
+
+
+def lab_vertex(a, p, q, t):
+    """꼭짓점 글자 자리: 포물선 바깥쪽(아래로 볼록이면 아래), y축에서 멀어지는 쪽으로"""
+    if p == 0:
+        return (p, q, t, 6, 13 if a > 0 else -5, "start")
+    return (p, q, t, -6 if p > 0 else 6, 13 if a > 0 else -5, "start" if p > 0 else "end")
 
 
 # ---------------------------------------------------------------- 선택형
@@ -244,14 +274,17 @@ def q7(r):
     while True:
         a = r.choice([1, -1, 2, -2, F(1, 2), F(-1, 2)]); p, q = nz(-3, 3, r), nz(-5, 5, r)
         c = a * p * p + q
-        if c.denominator == 1 and c != 0 and abs(c) <= 9 and (a > 0) != (q > 0) or (c.denominator == 1 and c != 0 and abs(c) <= 9 and r.random() < 0.3):
+        if not (c.denominator == 1 and 2 <= abs(c) <= 9):      # (0, c) 글자가 x축에 붙지 않게 |c| ≥ 2
+            continue
+        if (a > 0) != (q > 0) or (abs(q) >= 3 and r.random() < 0.3):   # 꼭짓점 글자가 x축과 겹치지 않게
             break
     f = lambda x: float(a) * (x - p) ** 2 + float(q)
     ys = [0, float(q), float(c)]
     lo, hi = min(ys + [f(p - 3), f(p + 3)]), max(ys + [f(p - 3), f(p + 3)])
     lo, hi = max(lo, min(ys) - 3), min(hi, max(ys) + 3)
     xr = (min(0, p) - 3.2, max(0, p) + 3.2)
-    fig = graph(f, xr, (lo - 1, hi + 1), pts=[(p, q, "(%d, %d)" % (p, q), 4, -4 if a < 0 else 13), (0, c, "(0, %d)" % c, 4, 12 if a > 0 else -4)])
+    span = hi - lo
+    fig = graph(f, xr, (lo - 0.14 * span - 0.5, hi + 0.3 * span + 0.5), pts=[lab_vertex(a, p, q, "(%d, %d)" % (p, q)), lab_yint(c, -2 * a * p, "(0, %d)" % c)])
     ans = a + p + q
     ch, an = mc(r, ans, [-a + p + q, a - p + q, a + p - q, ans + 1, ans - 1, 2 * a + p + q])
     return dict(type="mc", prompt="그림은 이차함수 y = a(x − p)^2 + q의 그래프이다. 상수 a, p, q에 대하여 a + p + q의 값은? (단, 그림의 두 점은 꼭짓점과 y축과 만나는 점이다.)",
@@ -265,10 +298,21 @@ def q8(r):
         a, b, c = nz(-2, 2, r), nz(-6, 6, r), nz(-6, 6, r)
         f = lambda x: a * x * x + b * x + c
         p = F(-b, 2 * a); q = f(p)
-        if abs(p) < F(1, 2) or abs(p) > 3 or abs(q) > 9 or q == 0:
+        if abs(p) < 1 or abs(p) > 3 or abs(q) > 9 or q == 0:      # 축이 y축에서 뚜렷이 떨어져야 b의 부호를 읽을 수 있다
             continue
         if abs(f(1)) < 2 or abs(f(-1)) < 2:
             continue
+        # 그림에서 부호를 읽을 수 있어야 한다: y절편·x = ±1에서의 높이가 x축에서 12px 이상 떨어지게
+        xs = [float(p) - 3.3, float(p) + 3.3]
+        xr = (min(xs[0], -1.6), max(xs[1], 1.6))
+        ys = [f(x) for x in [xr[0] + i * (xr[1] - xr[0]) / 50 for i in range(51)]] + [0]
+        lo, hi = max(min(ys), min(float(q), float(c), 0) - 5), min(max(ys), max(float(q), float(c), 0) + 5)
+        px = 138 / (hi - lo + 1)
+        if min(abs(c), abs(f(1)), abs(f(-1))) * px < 12:
+            continue
+        D_ = b * b - 4 * a * c
+        if D_ >= 0 and any(abs((-b + sg * math.sqrt(D_)) / (2 * a) - t0) < 0.45 for sg in (1, -1) for t0 in (-1, 0, 1)):
+            continue      # 곡선이 눈금 글자(−1, O, 1)를 덮지 않게
         break
     sgn = lambda v: v > 0
     facts = {"a": a, "b": b, "c": c, "ab": a * b, "bc": b * c, "ac": a * c, "abc": a * b * c, "a + b + c": f(1), "a − b + c": f(-1)}
@@ -314,7 +358,7 @@ def q10(r):
     while True:
         a = r.choice([1, -1, F(1, 2), F(-1, 2), 2])
         r1, r2 = sorted(r.sample(range(-5, 7), 2))
-        if (r2 - r1) % 2 or r1 == 0 or r2 == 0:
+        if (r2 - r1) % 2 or abs(r1) < 2 or abs(r2) < 2:       # 근이 원점에 붙으면 글자 A·B와 O가 겹친다
             continue
         p = F(r1 + r2, 2); q = -a * (p - r1) * (p - r2) * -1
         q = a * (p - r1) * (p - r2)
@@ -340,8 +384,10 @@ def q10(r):
     f = lambda x: float(a) * x * x + float(b) * x + float(c)
     xr = (min(r1, 0) - 1.5, max(r2, 0) + 1.5)
     ys = [0, float(q), float(c)]
-    fig = graph(f, xr, (min(ys) - 2, max(ys) + 2),
-                pts=[(r1, 0, "A", -10, 13 if a < 0 else -4), (r2, 0, "B", 3, 13 if a < 0 else -4), (third[0], third[1], lab, 4, -4 if a < 0 else 13)])
+    span = max(ys) - min(ys)
+    fig = graph(f, xr, (min(ys) - 0.15 * span - 1, max(ys) + 0.3 * span + 1),
+                pts=[(r1, 0, "A", -5, 13 if a > 0 else -5, "end"), (r2, 0, "B", 5, 13 if a > 0 else -5),
+                     lab_vertex(a, p, q, lab) if (kind == "ABC" or p == 0) else lab_yint(c, b, lab)])
     ch, an = mc(r, S, [S * 2, S / 2, F(base) * abs(q if kind == "ABD" else c) / 2, S + base, S - 1], lo=0)
     return dict(type="mc", prompt="이차함수 %s의 그래프가 그림과 같다. %s" % (gform(a, b, c), txt), figure=fig, choices=ch, answer=an,
                 why=why, topic="이차함수의 그래프와 도형의 넓이", level="상")
@@ -415,7 +461,7 @@ def s14(r):
     ans = gform(a, b, c)
     prompt = "축의 방정식이 x = %d이고, 두 점 (%d, %d), (%d, %d)를 지나는 포물선을 그래프로 하는 이차함수의 식을 y = ax^2 + bx + c 꼴로 나타내시오. (풀이 과정을 쓰시오.)" % (p, x1, y1, x2, y2)
     model = "y = a(x − (%d))^2 + q로 놓으면 %d = %da + q, %d = %da + q. 두 식을 연립하면 a = %d, q = %d. 따라서 %s = %s." % (
-        p, y1, d1, y2, d2, a, q, vform(a, p, q), ans)
+        p, y1, d1, y2, d2, a, q, vform(a, p, q), ans.replace("y = ", ""))
     return dict(type="essay", prompt=prompt, answer=ans, h=42, model=model, keyPoints=["y = a(x − %d)^2 + q" % p, "%d = %da + q, %d = %da + q" % (y1, d1, y2, d2), "a = %d, q = %d" % (a, q), ans],
                 rubric=[{"text": "축을 이용해 y = a(x − %d)^2 + q 로 놓고 두 점을 대입한 식을 세움" % p, "points": 3},
                         {"text": "연립하여 a = %d, q = %d 를 구함" % (a, q), "points": 3},
@@ -499,8 +545,9 @@ def s16(r):
     cr = [(pts[(i + 1) % 4][0] - pts[i][0]) * (pts[(i + 2) % 4][1] - pts[(i + 1) % 4][1]) - (pts[(i + 1) % 4][1] - pts[i][1]) * (pts[(i + 2) % 4][0] - pts[(i + 1) % 4][0]) for i in range(4)]
     assert all(x < 0 for x in cr) or all(x > 0 for x in cr)
     f = lambda x: float(a) * x * x + float(b) * x + float(c)
-    fig = graph(f, (al - 1.3, be + 1.3), (-3, float(q) + 2),
-                pts=[(al, 0, "A", -12, -4), (be, 0, "B", 4, -4), (0, c, "C", -12 if p > 0 else 4, -3), (p, q, "D", 4, -4)], W=200, H=150)
+    fig = graph(f, (al - 1.3, be + 1.3), (-0.12 * float(q) - 1, float(q) * 1.28 + 1),
+                pts=[(al, 0, "A", -5, -5, "end"), (be, 0, "B", 5, -5), (0, c, "C", -6 if p > 0 else 6, -4, "end" if p > 0 else "start"),
+                     (p, q, "D", 0, -6, "middle")], W=200, H=150)
     mid = "오른쪽" if p > 0 else "왼쪽"
     prompt = ("그림과 같이 이차함수 %s의 그래프가 x축과 만나는 두 점을 A, B, y축과 만나는 점을 C, 꼭짓점을 D라 할 때, 다음 물음에 답하시오. (단, 점 A의 x좌표는 음수) (풀이 과정을 쓰시오.)\n"
               "(1) 네 점 A, B, C, D의 좌표를 구하시오.\n(2) 사각형 %s의 넓이를 구하시오.") % (gform(a, b, c), name)
@@ -511,7 +558,7 @@ def s16(r):
                 keyPoints=["A(%d, 0), B(%d, 0)" % (al, be), "C(0, %s)" % plain(c), "D%s" % pt(p, q), "넓이를 나누어 구하기", "(2) %s" % plain(sh)],
                 rubric=[{"text": "A(%d, 0), B(%d, 0) 을 구함" % (al, be), "points": 3}, {"text": "C(0, %s)" % plain(c), "points": 1},
                         {"text": "꼭짓점 D%s 를 구함" % pt(p, q), "points": 2},
-                        {"text": "사각형을 삼각형·사다리꼴로 나누어 넓이의 식을 세움", "points": 4}, {"text": "(2) 넓이 %s" % plain(sh), "points": 4}],
+                        {"text": "사각형을 삼각형·사다리꼴 등으로 나누어(또는 큰 도형에서 빼는 등 다른 올바른 방법으로) 넓이의 식을 세움", "points": 4}, {"text": "(2) 넓이 %s" % plain(sh), "points": 4}],
                 topic="이차함수의 그래프와 도형", level="최상")
 
 
@@ -554,8 +601,10 @@ def _tail(s):
     s = s.rstrip()
     if _re.search(r"\^\(?[\w+−-]+\)?$", s):           # x^2 → 제곱
         return True, False
-    if _re.search(r"\d\s?m$", s) or s.endswith("cm"):   # 단위 m, cm (미터)
+    if _re.search(r"(?:\d|\bx|\))\s?m$", s) or s.endswith("cm") or s.endswith("km"):   # 단위 m, cm, km (미터) — "x m로"
         return False, False
+    while s.endswith("}") and s[:-1].rstrip().endswith("]]"):     # √{[[90/x]]} → 분수 [[90/x]] 의 분자(구십)로 판정
+        s = s[:-1].rstrip()
     if s.endswith("]]"):
         m = _re.search(r"\[\[([^\[\]]*?)/[^\[\]]*\]\]$", s)
         if m:
@@ -564,6 +613,8 @@ def _tail(s):
         s = s[:-1].rstrip()
     if not s:
         return False, False
+    if _re.search(r"\^\(?[\w+−-]+\)?$", s):           # √{(a + 2)^2} → 제곱
+        return True, False
     c = s[-1]
     if c.isdigit():
         return c in _BAT, c in _RIEUL
@@ -579,6 +630,8 @@ _PAIR = {"이": ("이", "가"), "가": ("이", "가"), "을": ("을", "를"), "�
 def fix_josa(t):
     def rep(m):
         body, sp, j = m.group(1), m.group(2), m.group(3)
+        if sp and (j == "이" or _re.search(r"\(\d+\)$", m.string[:m.end(1)])):   # "(1) 이 직사각형", "x = 2 이 때" — 지시어 '이'·소문항 번호는 조사가 아니다
+            return m.group(0)
         bat, rieul = _tail(m.string[:m.end(1)])
         if j in ("으로", "로"):
             jj = "로" if (not bat or rieul) else "으로"
@@ -622,6 +675,26 @@ def polish(g):
     return w
 
 
-GEN = [polish(g) for g in GEN]
+
+# ---- 정답 번호가 ②·③에 몰리지 않게 (12/15 추가 점검) ----
+# 회차마다 '정답이 놓일 번호'를 먼저 고르게 뽑고, 그 번호에 정답이 오는 문제가 나올 때까지 같은 문항을 다시 만든다.
+# 보기는 손대지 않으므로(억지 오답을 끼워 넣지 않음) 오답은 모두 원래의 '학생 실수' 유형 그대로다.
+def balanced(g, tries=150):
+    def w(r):
+        want = str(r.randrange(5) + 1)
+        first = None
+        for _ in range(tries):
+            try:
+                it = g(r)
+            except AssertionError:      # 보기 5개를 못 채운 드문 조합 — 다시 뽑는다
+                continue
+            if it.get("type") != "mc" or it.get("answer") == want:
+                return it
+            first = first or it
+        return first
+    return w
+
+
+GEN = [polish(balanced(g)) for g in GEN]
 if __name__ == "__main__":
     run(META, GEN)

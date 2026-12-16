@@ -4,6 +4,22 @@ import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); 
 from poly11 import *
 import cmath
 
+_mc_common = mc
+
+
+def mc(r, ans, wrong, **kw):
+    """오답 후보 뒤에 '정답 ± 같은 간격' 값을 양쪽으로 보태 준다(common.mc 는 한쪽 후보가 모자라면 정답을 가운데로 당긴다).
+    앞의 후보(학생 실수 유형)가 먼저 쓰이고 모자랄 때만 쓰인다. 정답이 양수면 0 이하 값은 보태지 않는다."""
+    wrong = list(wrong)
+    if isinstance(ans, (int, F)) and not isinstance(ans, bool) and not kw.get("keep_order"):
+        nums = [w for w in wrong if isinstance(w, (int, F)) and not isinstance(w, bool) and w != ans]
+        step = min([abs(w - ans) for w in nums] or [1])
+        if isinstance(ans, int) and F(step).denominator != 1:
+            step = 1
+        wrong += [c for k in range(1, 5) for c in (ans - step * k, ans + step * k) if c > 0 or ans <= 0]
+    return _mc_common(r, ans, wrong, **kw)
+
+
 META = dict(unit="h1-complex", tag="공수1-04", title="복소수", grade="공통수학1")
 NZ = [-4, -3, -2, -1, 1, 2, 3, 4]
 ZB = "z̄"
@@ -195,7 +211,7 @@ def q8(r):
             break
     ch, an = mc(r, cstr(val), wrong)
     return dict(type="mc", prompt="x = %s일 때, %s의 값은?" % (cstr(x), pstr(f)), choices=ch, answer=an,
-                why="x − %s = %si에서 양변을 제곱하면 %s = 0. %s = (%s)(%s) + %s이므로 값은 %s." % (num(a), "" if b == 1 else b, pstr(D), pstr(f), pstr(D), pstr(Q), linstr(c, d), cstr(val)),
+                why="%s = %si에서 양변을 제곱하면 %s = 0. %s = (%s)(%s) + (%s)이므로 값은 %s." % (linstr(1, -a), "" if b == 1 else b, pstr(D), pstr(f), pstr(D), pstr(Q), linstr(c, d), cstr(val)),
                 topic="복소수를 대입한 식의 값", level="중")
 
 
@@ -297,7 +313,7 @@ def s13(r):
     S = sum((I ** k * k for k in range(1, n + 1)), Cx(0))
     ans = int(S.re + S.im)
     return dict(type="short", prompt="i + 2i^2 + 3i^3 + … + %di^%d = a + bi일 때, 실수 a, b에 대하여 a + b의 값을 구하시오." % (n, n),
-                answer=pnum(ans), accept=[str(ans)], why="네 항씩 묶으면 (4k−3)i − (4k−2) − (4k−1)i + 4k = 2 − 2i. 계산하면 %s이므로 a + b = %d." % (cstr(S), ans),
+                answer=pnum(ans), accept=sorted({str(ans), pnum(ans)}), why="네 항씩 묶으면 (4k−3)i − (4k−2) − (4k−1)i + 4k = 2 − 2i. 계산하면 %s이므로 a + b = %d." % (cstr(S), ans),
                 topic="i의 거듭제곱", level="중")
 
 
@@ -364,7 +380,7 @@ def s16(r):
                 keyPoints=["순허수: 실수부분 0, 허수부분 ≠ 0", "x = %d 제외" % al, "(1) x = %d" % be, "z^2 실수 ⇔ (실수부분)(허수부분) = 0", "(2) %d" % tot],
                 rubric=[{"text": "순허수 조건(실수부분 = 0, 허수부분 ≠ 0)을 씀", "points": 2}, {"text": "x = %d 는 허수부분도 0이 되어 제외함" % al, "points": 2},
                         {"text": "(1) x = %d" % be, "points": 2}, {"text": "z^2 = a^2 − b^2 + 2abi 에서 (실수부분)×(허수부분) = 0 조건을 세움", "points": 3},
-                        {"text": "x = %d, %d, %d 를 모두 구함" % (al, be, de), "points": 3}, {"text": "(2) %d" % tot, "points": 2}],
+                        {"text": "세 값 x = %d, %d, %d 모두 구함" % (al, be, de), "points": 3}, {"text": "(2) %d" % tot, "points": 2}],
                 topic="복소수가 실수·순허수가 될 조건", level="최상")
 
 
@@ -372,5 +388,22 @@ def xm(k):
     return linstr(1, -k)
 
 
+
+# ---- 정답 번호가 ②·③에 몰리지 않게 (12/15 추가 점검) ----
+# 회차마다 '정답이 놓일 번호'를 먼저 고르게 뽑고, 그 번호에 정답이 오는 문제가 나올 때까지 같은 문항을 다시 만든다.
+# 보기는 손대지 않으므로(억지 오답을 끼워 넣지 않음) 오답은 모두 원래의 '학생 실수' 유형 그대로다.
+def balanced(g, tries=60):
+    def w(r):
+        want = str(r.randrange(5) + 1)
+        first = None
+        for _ in range(tries):
+            it = g(r)
+            if it.get("type") != "mc" or it.get("answer") == want:
+                return it
+            first = first or it
+        return first
+    return w
+
+
 if __name__ == "__main__":
-    run(META, [J(g) for g in (q1, q2, q3, q4, q5, q6, q7, q8, q9, q10, q11, q12, s13, s14, s15, s16)])
+    run(META, [J(balanced(g)) for g in (q1, q2, q3, q4, q5, q6, q7, q8, q9, q10, q11, q12, s13, s14, s15, s16)])
