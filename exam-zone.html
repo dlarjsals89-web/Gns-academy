@@ -4814,7 +4814,13 @@ create policy gns_state_rw on public.gns_state
       "#inboxReview .ir-pic{flex:1.35;min-width:0;display:flex;flex-direction:column;background:#2b3236}" +
       "#inboxReview .ir-tools{display:flex;gap:6px;padding:7px;flex-wrap:wrap}#inboxReview .ir-tools button{min-height:34px;padding:2px 12px;border-radius:8px;border:0;background:#46525a;color:#fff;font-weight:800;cursor:pointer}" +
       "#inboxReview .ir-tools button.on{background:#F6B93B;color:#3d2600}" +
-      "#inboxReview .ir-view{flex:1;overflow:hidden;position:relative;cursor:grab;touch-action:none}#inboxReview .ir-view img{position:absolute;left:0;top:0;transform-origin:0 0;user-select:none;-webkit-user-drag:none;max-width:none}" +
+      "#inboxReview .ir-view{flex:1;overflow:hidden;position:relative;cursor:grab;touch-action:none}#inboxReview .ir-view img{user-select:none;-webkit-user-drag:none;max-width:none}" +
+      "#inboxReview .ir-mk{position:absolute;display:flex;align-items:center;justify-content:center;border-radius:12px;border:4px solid;cursor:pointer;box-sizing:border-box;transition:background .15s}" +
+      "#inboxReview .ir-mk.o{border-color:rgba(47,158,107,.95);background:rgba(47,158,107,.12)}#inboxReview .ir-mk.x{border-color:rgba(216,87,63,.95);background:rgba(216,87,63,.14)}#inboxReview .ir-mk.rv{border-color:#F0A500;background:rgba(246,185,59,.25);border-style:dashed}" +
+      "#inboxReview .ir-mk:hover{background:rgba(255,255,255,.25)}#inboxReview .ir-mk.hl{box-shadow:0 0 0 6px rgba(21,89,90,.55)}" +
+      "#inboxReview .ir-mk b{position:absolute;left:-4px;top:-4px;transform:translateY(-100%);padding:2px 8px;border-radius:8px 8px 8px 0;color:#fff;font:900 22px/1.2 system-ui;white-space:nowrap}" +
+      "#inboxReview .ir-mk.o b{background:#2f9e6b}#inboxReview .ir-mk.x b{background:#d8573f}#inboxReview .ir-mk.rv b{background:#c98a00}" +
+      "#inboxReview .ir-it{cursor:pointer}#inboxReview .ir-it.hl{outline:3px solid #15595a;outline-offset:-3px}" +
       "#inboxReview .ir-list{flex:1;min-width:340px;max-width:560px;overflow:auto;padding:8px 12px 20px}" +
       "#inboxReview .ir-it{display:grid;grid-template-columns:44px 1fr auto;gap:4px 8px;align-items:center;padding:8px 6px;border-bottom:1px dashed #e2e2e2;border-left:5px solid transparent}" +
       "#inboxReview .ir-it.o{border-left-color:#2f9e6b}#inboxReview .ir-it.x{border-left-color:#d8573f;background:#fff6f4}#inboxReview .ir-it.rv{background:#FFF8E1}" +
@@ -4838,7 +4844,7 @@ create policy gns_state_rw on public.gns_state
       '<button type="button" class="btn btn-ghost" id="irClose" style="min-height:40px">닫기</button></div>' +
       '<div class="ir-main"><div class="ir-pic"><div class="ir-tools"><button type="button" data-irp="1">1쪽</button><button type="button" data-irp="2">2쪽</button>' +
       '<button type="button" data-irz="-1">－</button><button type="button" data-irz="0">맞춤</button><button type="button" data-irz="1">＋</button>' +
-      '<span style="color:#cfd8dc;font-size:12px;align-self:center">탭하면 2배 · 끌어서 이동 · 휠로 확대</span></div><div class="ir-view" id="irView"><img id="irImg" alt="시험지 사진"></div></div>' +
+      '<span style="color:#cfd8dc;font-size:12px;align-self:center">사진 위 답 칸을 누르면 ⭕↔❌ 바뀝니다 · 빈 곳을 누르면 2배 · 끌어서 이동 · 휠로 확대</span><span id="irNoBox" style="color:#FFD27A;font-size:12px;align-self:center"></span></div><div class="ir-view" id="irView"><div id="irStage" style="position:absolute;left:0;top:0;transform-origin:0 0"><img id="irImg" alt="시험지 사진" style="display:block"><div id="irMarks" style="position:absolute;inset:0"></div></div></div></div>' +
       '<div class="ir-list" id="irList"></div></div></div>';
     document.body.appendChild(box);
     box.addEventListener("click", ev => {
@@ -4850,6 +4856,7 @@ create policy gns_state_rw on public.gns_state
       const zb = t.closest("[data-irz]"); if (zb) { const d = +zb.dataset.irz; if (!d) irFit(); else irZoomAt(d > 0 ? 1.25 : 0.8); return; }
       const ox = t.closest("[data-irox]"); if (ox) { const a = ox.dataset.irox.split("|"); irSet(+a[0], a[1] === "o"); return; }
       const pt = t.closest("[data-irpt]"); if (pt) { const a = pt.dataset.irpt.split("|"); irPts(+a[0], +a[1]); return; }
+      const row = t.closest("[data-iri]"); if (row) { irFocus(+row.dataset.iri, true); return; }
     });
     const view = $("#irView"), img = $("#irImg");
     let drag = null, moved = false;
@@ -4868,11 +4875,70 @@ create policy gns_state_rw on public.gns_state
     };
     view.addEventListener("pointerup", up); view.addEventListener("pointercancel", () => { drag = null; });
     view.addEventListener("wheel", ev => { ev.preventDefault(); const r = view.getBoundingClientRect(); irZoomAt(ev.deltaY < 0 ? 1.15 : 0.87, ev.clientX - r.left, ev.clientY - r.top); }, { passive: false });
-    img.addEventListener("load", irFit);
+    img.addEventListener("load", () => { irFit(); irMarks(); if (IR.pendFocus) { const f = IR.pendFocus; IR.pendFocus = null; f(); } });
+    /* 사진 위 답 칸 누르기 — 끌기와 구분: 칸 위에서는 끌기를 시작하지 않는다 */
+    $("#irMarks").addEventListener("pointerdown", ev => { if (ev.target.closest("[data-irmk]")) ev.stopPropagation(); });
+    $("#irMarks").addEventListener("click", ev => {
+      const m = ev.target.closest("[data-irmk]");
+      if (!m) return;
+      ev.stopPropagation();
+      const i = +m.dataset.irmk, c = zone[IR.id], it = c && c.result && c.result.items[i];
+      if (!it) return;
+      if (it.essay) {                    /* 서술형: 누를 때마다 0 → … → 만점 순서로 */
+        const st = ptSteps(it.max), cur = Number(it.points) || 0;
+        let j = st.findIndex(v => Math.abs(v - cur) < 1e-6);
+        irPts(i, st[(j + 1) % st.length]);
+      } else irSet(i, it.review ? true : !it.ok);
+      irFocus(i, false);
+    });
     document.addEventListener("keydown", ev => { if (ev.key === "Escape" && box.style.display !== "none") irClose(); });
     return box;
   }
-  function irApply() { const img = $("#irImg"); if (img) img.style.transform = "translate(" + IR.x + "px," + IR.y + "px) scale(" + IR.z + ")"; }
+  function irApply() { const st = $("#irStage"); if (st) st.style.transform = "translate(" + IR.x + "px," + IR.y + "px) scale(" + IR.z + ")"; }
+  function irItemsOnPage(c, n) {
+    const two = !!((c.photo || c.hasPhoto) && (c.photo2 || c.hasPhoto2));
+    return ((c.result && c.result.items) || []).map((it, i) => ({ it: it, i: i }))
+      .filter(o => (two ? ((Number(o.it.img) === 2 ? 2 : 1) === n) : n === 1));
+  }
+  /* 사진 위 답 칸(AI가 적어 준 box)에 누를 수 있는 ⭕/❌ 칸을 얹는다 */
+  function irMarks() {
+    const c = zone[IR.id], lay = $("#irMarks"), img = $("#irImg");
+    if (!c || !lay || !img || !img.naturalWidth) { if (lay) lay.innerHTML = ""; return; }
+    const W = img.naturalWidth, H = img.naturalHeight;
+    const on = irItemsOnPage(c, IR.page);
+    const noBox = on.filter(o => !boxOf(o.it.box)).length;
+    const nb = $("#irNoBox");
+    if (nb) nb.textContent = noBox ? "· 위치를 못 읽은 " + noBox + "문항은 오른쪽 목록에서 고쳐 주세요" : "";
+    const fs = Math.max(18, Math.round(Math.min(W, H) * 0.022));
+    lay.innerHTML = on.filter(o => boxOf(o.it.box)).map(o => {
+      const [t, l, b, r] = boxOf(o.it.box);
+      const pad = 0.006;
+      const x = Math.max(0, l / 1000 - pad) * W, y = Math.max(0, t / 1000 - pad) * H;
+      const w = Math.max((r - l) / 1000 + pad * 2, 0.035) * W, h = Math.max((b - t) / 1000 + pad * 2, 0.025) * H;
+      const it = o.it, cls = it.review ? "rv" : it.ok ? "o" : "x";
+      const tag = (it.essay ? fmtPts(Number(it.points) || 0) + "/" + fmtPts(Number(it.max) || 0) : (it.review ? "?" : it.ok ? "⭕" : "❌")) + " " + (it.label || it.no || o.i + 1);
+      return '<div class="ir-mk ' + cls + (IR.hl === o.i ? " hl" : "") + '" data-irmk="' + o.i + '" style="left:' + x + "px;top:" + y + "px;width:" + w + "px;height:" + h + 'px" title="' +
+        esc("학생 답 " + (it.student_answer || "(빈칸)") + " · 정답 " + (it.correct_answer || "-")) + '"><b style="font-size:' + fs + 'px">' + esc(tag) + "</b></div>";
+    }).join("");
+  }
+  function irFocus(i, pan) {
+    IR.hl = i;
+    document.querySelectorAll("#irList .ir-it").forEach(r => r.classList.toggle("hl", +r.dataset.iri === i));
+    const c = zone[IR.id];
+    const it = c && c.result && c.result.items[i];
+    if (!it) return;
+    const pg = (c.photo2 || c.hasPhoto2) && Number(it.img) === 2 ? 2 : 1;
+    const go = () => {
+      irMarks();
+      const bx = boxOf(it.box), img = $("#irImg"), view = $("#irView");
+      if (pan && bx && img && img.naturalWidth && view) {
+        const cx = (bx[1] + bx[3]) / 2000 * img.naturalWidth, cy = (bx[0] + bx[2]) / 2000 * img.naturalHeight;
+        if (IR.z < IR.fit * 1.6) IR.z = IR.fit * 2;
+        IR.x = view.clientWidth / 2 - cx * IR.z; IR.y = view.clientHeight / 2 - cy * IR.z; irApply();
+      }
+    };
+    if (pg !== IR.page) { IR.pendFocus = go; irPage(pg); } else go();
+  }
   function irFit() {
     const view = $("#irView"), img = $("#irImg");
     if (!view || !img || !img.naturalWidth) return;
@@ -4893,6 +4959,7 @@ create policy gns_state_rw on public.gns_state
     const c = zone[IR.id];
     if (!c) return;
     IR.page = n;
+    if ($("#irMarks")) $("#irMarks").innerHTML = "";
     document.querySelectorAll("#inboxReview [data-irp]").forEach(b => b.classList.toggle("on", +b.dataset.irp === n));
     let src = IR.urls[n] || (n === 1 ? c.photo : c.photo2) || "";
     if (!src && (n === 1 ? c.hasPhoto : c.hasPhoto2)) { try { const r = await photoLoad(IR.id, n); if (r && r.data) src = r.data; } catch (err) {} }
@@ -4952,18 +5019,19 @@ create policy gns_state_rw on public.gns_state
       } else {
         ctl = '<button type="button" class="ok' + (it.ok ? " on" : "") + '" data-irox="' + i + '|o">⭕ 맞음</button><button type="button" class="no' + (!it.ok ? " on" : "") + '" data-irox="' + i + '|x">❌ 틀림</button>';
       }
-      return '<div class="ir-it ' + cls + '"><div class="ir-no">' + esc(String(it.label || it.no || i + 1)) + '</div>' +
+      return '<div class="ir-it ' + cls + (IR.hl === i ? " hl" : "") + '" data-iri="' + i + '"><div class="ir-no">' + esc(String(it.label || it.no || i + 1)) + '</div>' +
         '<div class="ir-ans">학생 답 <span class="s">' + esc(sa || "(빈칸)") + '</span><br>정답 <span class="c">' + esc(ca || "-") + "</span>" +
         (it.essay ? ' <span style="color:#777">· ' + fmtPts(Number(it.points) || 0) + "/" + fmtPts(Number(it.max) || 0) + "점</span>" : "") +
         (it.review ? ' <b style="color:#b07a00">⚠ 확인 필요</b>' : "") +
         (it.reason ? '<span class="r">' + esc(String(it.reason).slice(0, 140)) + "</span>" : "") + "</div>" +
         '<div class="ir-ox">' + ctl + "</div></div>";
     }).join("") : '<p style="color:#888;padding:20px 4px">채점 결과가 없어요 — ‘자리로 보내기’를 눌러 다시 채점해 주세요.</p>';
+    irMarks();
   }
   function inboxReview(id) {
     if (!zone[id]) return;
     const box = irEl();
-    IR.id = id; IR.urls = {};
+    IR.id = id; IR.urls = {}; IR.hl = -1; IR.pendFocus = null;
     inboxPanel(false);
     box.style.display = "block";
     irPaint();

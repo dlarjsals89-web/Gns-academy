@@ -316,6 +316,13 @@ with sync_playwright() as p:
     pB.evaluate("() => window.__GNS_EXAM__.scan.irSet(0, true)")
     r2 = pB.evaluate("() => window.__GNS_EXAM__.scan.irState()")
     ok('⑧-N 맞음/틀림을 바꾸면 점수가 다시 계산됨', r1['ok0'] is False and r2['ok0'] is True and r1['score'] <= r2['score'] and scan_state(pB)['inbox'] == 3, {'x': r1['score'], 'o': r2['score']})
+    nmk = pB.evaluate("() => document.querySelectorAll('#irMarks [data-irmk]').length")
+    pB.click('#irMarks [data-irmk="0"]'); pB.wait_for_timeout(300)
+    r3 = pB.evaluate("() => window.__GNS_EXAM__.scan.irState()")
+    pB.screenshot(path='/tmp/ir-review.png')
+    pB.click('#irMarks [data-irmk="0"]'); pB.wait_for_timeout(300)
+    r4 = pB.evaluate("() => window.__GNS_EXAM__.scan.irState()")
+    ok('⑧-N 사진 위 답 칸을 누르면 맞음↔틀림이 바뀜', nmk > 0 and r3['ok0'] is False and r4['ok0'] is True and r3['score'] < r4['score'], {'marks': nmk, 'x': r3['score'], 'o': r4['score']})
     ok('⑧-B 콘솔 에러 0', not eB, eB[:3])
     cB.close()
 
