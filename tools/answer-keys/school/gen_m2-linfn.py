@@ -21,6 +21,9 @@ def _bat(t):
     t = t.rstrip(")]}' ")
     if not t:
         return False, False
+    _mf = _re.search(r"(\d+)/\d+$", t)          # 73/99 → 구십구분의 칠십삼: 분자로 읽는다  [U 2라운드]
+    if _mf:
+        t = _mf.group(1)
     ch = t[-1]
     if ch.isdigit():
         return ch in "013678", ch in "178"
@@ -200,11 +203,27 @@ def plane_svg(xr, yr, lines=(), pts=(), ticks=(), unit=None, size=170, grid=Fals
         t.append('<circle cx="%.1f" cy="%.1f" r="2.4" fill="#000"/>' % (X(x), Y(y)))
         if lab:
             t.append('<text x="%.1f" y="%.1f" font-size="11">%s</text>' % (X(x) + dx, Y(y) + dy, lab.replace("-", "−")))
-    for ax, v, lab in ticks:
+    for tk in ticks:
+        ax, v, lab = tk[:3]
+        flip = len(tk) > 3 and tk[3]      # 점선과 겹치지 않게 축의 반대쪽에 쓴다
         if ax == "x":
-            t.append('<text x="%.1f" y="%.1f" font-size="11" text-anchor="middle">%s</text>' % (X(v), Y(0) + (13 if True else 0), lab.replace("-", "−")))
+            dxl = 0
+            if not flip:      # [U 2라운드] 축 아래 글자 자리를 직선이 지나가면 글자를 옆으로 비킨다
+                for ln in lines:
+                    if ln[0] not in ("v", "h") and ln[0] != 0 and F(ln[0]) * F(v) + F(ln[1]) == 0:
+                        xl = X(F(v) - F(9.0 / s) / F(ln[0]))
+                        if abs(xl - X(v)) < 9:
+                            dxl = 7 if ln[0] > 0 else -7
+            t.append('<text x="%.1f" y="%.1f" font-size="11" stroke="#fff" stroke-width="3" stroke-linejoin="round" paint-order="stroke" text-anchor="middle">%s</text>' % (X(v) + dxl, Y(0) + (-5 if flip else 13), lab.replace("-", "−")))
         else:
-            t.append('<text x="%.1f" y="%.1f" font-size="11" text-anchor="end">%s</text>' % (X(0) - 4, Y(v) + 4, lab.replace("-", "−")))
+            dyl = 0
+            if not flip:      # [U 2라운드] 축 왼쪽 글자 자리를 직선이 지나가면 글자를 위/아래로 비킨다
+                for ln in lines:
+                    if ln[0] not in ("v", "h") and ln[0] != 0:
+                        yl = Y(F(ln[0]) * F(-8.0 / s) + F(ln[1]))
+                        if abs(yl - Y(v)) < 7:
+                            dyl = -5 if ln[0] > 0 else 6
+            t.append('<text x="%.1f" y="%.1f" font-size="11" stroke="#fff" stroke-width="3" stroke-linejoin="round" paint-order="stroke" text-anchor="%s">%s</text>' % (X(0) + (5 if flip else -4), Y(v) + 4 + dyl, "start" if flip else "end", lab.replace("-", "−")))
     t.append(extra)
     return '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">%s</svg>' % (W + 8, H, W + 8, H, "".join(t))
 
@@ -252,21 +271,26 @@ def rfrac(r, nums=(1, 2, 3, 4, 5), dens=(1, 2, 3, 4)):
             return v
 
 
+def pl(t):
+    """풀이·정답표용: [[3/2]]x → (3/2)x, [[3/2]] → 3/2"""
+    t = re.sub(r"\[\[([^\[\]]+?)/([^\[\]]+?)\]\](?=[a-z])", r"(\1/\2)", t)
+    return t.replace("[[", "").replace("]]", "")
+
+
 def pt(x, y):
     return "(%s, %s)" % (fs(x), fs(y))
 
 
 # ---------------- 선택형
 def q1(r):
-    def tr():
-        k = r.randint(0, 5)
+    def tr(k):
         if k == 0:
             a, b = rfrac(r), r.randint(-6, 6); return yfx(a, b)
         if k == 1:
             a, c = nz(r, -3, 4), r.randint(-5, 5); bb = nz(r, -3, 3)
             Q = add(mul(P((a, 1)), P((1, 1), (-bb, 0))), P((-a, 2), (c, 0)))
             assert max(k_[0] for k_ in Q) == 1
-            return "y = %sx(x %s %d) %s %sx^2%s" % ("" if a == 1 else (M if a == -1 else str(a)), M if bb > 0 else "+", abs(bb), M if a > 0 else "+", "" if abs(a) == 1 else abs(a), (" + %d" % c) if c > 0 else ((" %s %d" % (M, -c)) if c else ""))
+            return "y = %sx(x %s %d) %s %sx^2%s" % ("" if a == 1 else (M if a == -1 else str(a).replace("-", M)), M if bb > 0 else "+", abs(bb), M if a > 0 else "+", "" if abs(a) == 1 else abs(a), (" + %d" % c) if c > 0 else ((" %s %d" % (M, -c)) if c else ""))
         if k == 2:
             v = r.choice([40, 50, 60, 4, 3]); return "시속 %d km로 x시간 달린 거리 y km" % v if v > 10 else "시속 x km로 %d시간 걸은 거리 y km" % v
         if k == 3:
@@ -275,8 +299,7 @@ def q1(r):
             return "둘레가 %d cm인 직사각형의 가로 x cm, 세로 y cm" % r.choice([20, 24, 30, 16])
         return "%d L의 물에서 1분에 %d L씩 뺄 때, x분 후 남은 물 y L" % (r.choice([20, 24, 30]), r.choice([2, 3]))
 
-    def fa():
-        k = r.randint(0, 6)
+    def fa(k):
         if k == 0:
             return "y = [[%d/x]]" % r.choice([2, 3, 5, 6])
         if k == 1:
@@ -292,14 +315,11 @@ def q1(r):
             return "y = %d(x + %d) %s %dx" % (c, e, M, c)
         return "xy = %d" % r.choice([4, 6, 8, 12])
     want = r.random() < 0.6
+    # 보기 5개는 서로 다른 유형으로(같은 문장에 숫자만 다른 보기가 겹치지 않게)
     if want:
-        good = tr(); others = []
-        while len(set(others)) < 4:
-            others.append(fa()); others = list(dict.fromkeys(others))
+        good = tr(r.randint(0, 5)); others = [fa(k) for k in r.sample(range(7), 4)]
     else:
-        good = fa(); others = []
-        while len(set(others)) < 4:
-            others.append(tr()); others = list(dict.fromkeys(others))
+        good = fa(r.randint(0, 6)); others = [tr(k) for k in r.sample(range(6), 4)]
     ch, an = mcs(r, good, others)
     return dict(type="mc", prompt="다음 중 y가 x의 일차함수인 것은?" if want else "다음 중 y가 x의 일차함수가 아닌 것은?", choices=ch, answer=an,
                 why="y = ax + b (a ≠ 0) 꼴로 나타낼 수 있는지 본다. %s: %s." % ("일차함수" if want else "일차함수가 아닌 것", good), topic="일차함수의 뜻", level="하")
@@ -368,7 +388,7 @@ def q5(r):
     else:
         pts_ = "(%d, %d), (%d, %d), (%d, k)" % (x1, y1, x2, y2, x3); k = y3
     ch, an = mc(r, k, [k + 1, k - 1, -k, k + 2, y1 + y3 - k if pos == 1 else k - 2])
-    return dict(type="mc", prompt="세 점 %s이 한 직선 위에 있을 때, k의 값은?" % pts_, choices=ch, answer=an,
+    return dict(type="mc", prompt="세 점 %s{이} 한 직선 위에 있을 때, k의 값은?" % pts_, choices=ch, answer=an,
                 why="세 점 중 어느 두 점을 골라도 기울기가 %s{로} 같아야 하므로 k = %s." % (fs(s), fs(k)), topic="세 점이 한 직선 위에 있을 조건", level="중")
 
 
@@ -394,7 +414,7 @@ def stmt(r, a, b, kind, truth):
         return "x의 값이 %d만큼 증가할 때, y의 값은 %s만큼 %s한다." % (d, fs(abs(ch_)), word)
     if kind == "par":
         m = a if truth else -a
-        return "그래프는 %s의 그래프와 평행하다." % yfx(m, r.choice([1, -2, 3]) if b != 0 else 2)
+        return "그래프는 %s의 그래프와 평행하다." % yfx(m, r.choice([v_ for v_ in (1, -2, 3, 5) if v_ != b]))
     if kind == "dir":
         up = a > 0
         if not truth:
@@ -403,7 +423,7 @@ def stmt(r, a, b, kind, truth):
     if kind == "pt":
         px = a.denominator * r.choice([1, -1, 2])
         py = a * px + b
-        return "점 (%d, %s)를 지난다." % (px, fs(py if truth else py + r.choice([1, -1, 2])))
+        return "점 (%d, %s){을} 지난다." % (px, fs(py if truth else py + r.choice([1, -1, 2])))
 
 
 def q6(r):
@@ -438,12 +458,14 @@ def parse_fs(t):
 CONDS = [("ab < 0, a > b", 1, -1), ("ab < 0, a < b", -1, 1), ("ab > 0, a + b < 0", -1, -1), ("ab > 0, a + b > 0", 1, 1),
          ("a > 0, b < 0", 1, -1), ("a < 0, b > 0", -1, 1)]
 LINES = [("bx − a", lambda a, b: (b, -a)), ("ax − b", lambda a, b: (a, -b)), ("−ax + b", lambda a, b: (-a, b)),
-         ("abx + b", lambda a, b: (a * b, b)), ("[[b/a]]x + a", lambda a, b: (F(b) / a, a)), ("−bx − a", lambda a, b: (-b, -a))]
+         ("abx + b", lambda a, b: (a * b, b)), ("[[b/a]]x + a", lambda a, b: (F(b) / a, a)), ("−bx − a", lambda a, b: (-b, -a)),
+         ("ax + b", lambda a, b: (a, b)), ("bx + a", lambda a, b: (b, a)), ("−ax − b", lambda a, b: (-a, -b)), ("[[a/b]]x − b", lambda a, b: (F(a) / b, -b)),
+         ("−abx + a", lambda a, b: (-a * b, a)), ("bx − ab", lambda a, b: (b, -a * b))]
 
 
 def q7(r):
     while True:
-        cond, sa, sb = r.choice(CONDS[:4] if r.random() < 0.8 else CONDS)
+        cond, sa, sb = r.choice(CONDS[:4])
         lt, fn = r.choice(LINES)
         misses = set()
         for A in (1, 2, 5, F(1, 3)):
@@ -480,8 +502,8 @@ def q8(r):
     ans = xi if ask == "x절편" else b
     wr = [b if ask == "x절편" else xi, -ans, ans + 1, b / a, a, ans - 1]
     ch, an = mc(r, ans, wr)
-    return dict(type="mc", prompt="두 점 (%d, %d), (%d, %d)를 지나는 일차함수의 그래프의 %s{은}?" % (x1, y1, x2, y2, ask), choices=ch, answer=an,
-                why="기울기 [[%d/%d]] = %s, 식 %s. %s{은} %s." % (y2 - y1, x2 - x1, plain(a), yfx(a, b), ask, plain(ans)), topic="일차함수의 식 구하기", level="중")
+    return dict(type="mc", prompt="두 점 (%d, %d), (%d, %d){을} 지나는 일차함수의 그래프의 %s{은}?" % (x1, y1, x2, y2, ask), choices=ch, answer=an,
+                why="기울기 = (y의 값의 증가량)/(x의 값의 증가량) = %s/%s = %s, 식 %s. %s{은} %s." % (pn(y2 - y1), pn(x2 - x1), plain(a), pl(yfx(a, b)), ask, plain(ans)), topic="일차함수의 식 구하기", level="중")
 
 
 def q9(r):
@@ -491,7 +513,7 @@ def q9(r):
         sx, sy = nz(r, -4, 4), r.randint(-5, 5)
         b2 = sy - a * sx
         xi2 = -b2 / a
-        if b2 != 0 and abs(b2) < 15 and abs(xi2) < 20:
+        if b2 != 0 and b2 != q and abs(b2) < 15 and abs(xi2) < 20:      # b2 = q 이면 그림의 직선과 같은 직선이 되어 '평행'이 아니다
             break
     fig = plane_svg((min(p, 0) - 1.5, max(p, 0) + 1.5), (min(q, 0) - 1.5, max(q, 0) + 1.5), lines=[(a, q)],
                     ticks=[("x", p, str(p)), ("y", q, str(q))], unit=26)
@@ -499,8 +521,8 @@ def q9(r):
     ans = xi2 if ask == "x절편" else b2
     wr = [b2 if ask == "x절편" else xi2, -ans, ans + 1, ans - 1, sy + a * sx]
     ch, an = mc(r, ans, wr)
-    return dict(type="mc", prompt="오른쪽 그림과 같은 일차함수의 그래프와 평행하고, 점 (%d, %d)를 지나는 직선의 %s{은}?" % (sx, sy, ask), figure=fig, choices=ch, answer=an,
-                why="그림의 직선의 기울기 [[%d/%d]] = %s. 평행한 직선 %s의 %s{은} %s." % (q, -p, plain(a), yfx(a, b2), ask, plain(ans)), topic="평행한 직선의 식", level="중상")
+    return dict(type="mc", prompt="오른쪽 그림과 같은 일차함수의 그래프와 평행하고, 점 (%d, %d){을} 지나는 직선의 %s{은}?" % (sx, sy, ask), figure=fig, choices=ch, answer=an,
+                why="그림의 직선은 x절편 %d, y절편 %d이므로 기울기 %s. 평행한 직선 %s의 %s{은} %s." % (p, q, plain(a), pl(yfx(a, b2)), ask, plain(ans)), topic="평행한 직선의 식", level="중상")
 
 
 def q10(r):
@@ -533,7 +555,7 @@ def q11(r):
                 prompt = "지면에서의 기온이 %d°C이고, 높이가 100 m씩 높아질 때마다 기온이 %s°C씩 내려간다고 한다. 기온이 %s°C인 곳의 지면으로부터의 높이는?" % (T0, dec(d), dec(T))
                 wr = [ans + 100, ans - 100, int(T0 * 100 / d) if False else ans + 200, int((T0 + T) / d * 100) if ((T0 + T) / d * 100).denominator == 1 else ans + 300, ans // 2]
                 fmt = lambda v: "%s m" % fs(v)
-                why = "x m 높이의 기온 y°C: y = %d − %sx ÷ 100. y = %s일 때 x = %d." % (T0, dec(d), dec(T), h)
+                why = "x m 높이의 기온 y°C: y = %d − %s × [[x/100]]. y = %s일 때 x = %d." % (T0, dec(d), dec(T), h)
                 break
         elif kind == "candle":
             Lc = r.choice([20, 24, 25, 30, 36]); v = F(r.choice([1, 2, 3, 4, 5]), r.choice([2, 4, 5, 1]))
@@ -543,7 +565,7 @@ def q11(r):
                 prompt = "길이가 %d cm인 양초에 불을 붙이면 1분에 %s cm씩 짧아진다고 한다. 양초의 길이가 %s cm가 되는 것은 불을 붙인 지 몇 분 후인가?" % (Lc, dec(v), dec(rest))
                 wr = [t + 1, t - 1, int(rest / v) if (rest / v).denominator == 1 else t + 2, t * 2, t + 5]
                 fmt = lambda u: "%s분" % fs(u)
-                why = "x분 후 길이 y cm: y = %d − %s. y = %s일 때 x = %d." % (Lc, pstr(P((v, 1)), ("x",)).replace("[[", "").replace("]]", ""), dec(rest), t)
+                why = "x분 후 길이 y cm: y = %d − %s. y = %s일 때 x = %d." % (Lc, pl(pstr(P((v, 1)), ("x",))), dec(rest), t)
                 break
         else:
             V0 = r.choice([20, 30, 40, 50]); v = r.choice([2, 3, 4, 5]); t = r.randint(5, 30); full = V0 + v * t
@@ -554,7 +576,7 @@ def q11(r):
             why = "x분 후 물의 양 y L: y = %d + %dx. y = %d일 때 x = %d." % (V0, v, full, t)
             break
     ch, an = mc(r, ans, wr, fmt=fmt, lo=0)
-    return dict(type="mc", prompt=J(prompt.replace("cm가", "cm{이}").replace("L가", "L{이}")), choices=ch, answer=an, why=why, topic="일차함수의 활용", level="상")
+    return dict(type="mc", prompt=prompt, choices=ch, answer=an, why=why, topic="일차함수의 활용", level="상")
 
 
 def dec(x):
@@ -578,7 +600,7 @@ def q12(r):
     wr = [-ans, m * xi, ans + 1, F(c), xi]
     ch, an = mc(r, ans, wr)
     cs = ("+ %d" % c) if c > 0 else ("%s %d" % (M, -c))
-    prompt = "두 일차함수 y = ax %s, y = %s + b의 그래프가 x축 위에서 만나고, 일차함수 y = ax %s의 그래프가 점 (%d, %d)를 지날 때, 상수 b의 값은? (단, a는 상수)" % (cs, ms, cs, p, q)
+    prompt = "두 일차함수 y = ax %s, y = %s + b의 그래프가 x축 위에서 만나고, 일차함수 y = ax %s의 그래프가 점 (%d, %d){을} 지날 때, 상수 b의 값은? (단, a는 상수)" % (cs, ms, cs, p, q)
     return dict(type="mc", prompt=prompt, choices=ch, answer=an,
                 why="점 (%d, %d){을} 대입하면 a = %d. 두 그래프는 x절편 %s에서 만나므로 0 = %s × %s + b, b = %s." % (p, q, a, fs(xi), fs(m), pn(xi), fs(b)),
                 topic="x절편이 같은 두 그래프", level="상")
@@ -643,31 +665,35 @@ def s15(r):
             break
     fig = plane_svg((min(x1, 0) - 1, max(x2, 0) + 1), (min(y1, y2, 0) - 1, max(y1, y2, 0) + 1), lines=[(a, b)],
                     pts=[(x1, y1, "", 4, -4, True), (x2, y2, "", 4, -4, True)],
-                    ticks=[("x", x1, str(x1)), ("x", x2, str(x2)), ("y", y1, str(y1)), ("y", y2, str(y2))], unit=24, grid=False)
+                    ticks=[("x", x1, str(x1), y1 < 0), ("x", x2, str(x2), y2 < 0), ("y", y1, str(y1), x1 < 0), ("y", y2, str(y2), x2 < 0)], unit=24, grid=False)
     prompt = ("오른쪽 그림과 같은 일차함수의 그래프에 대하여 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n(1) 이 그래프가 나타내는 일차함수의 식을 구하시오.\n"
               "(2) 이 그래프를 y축의 방향으로 평행이동하였더니 점 (%d, %d)를 지났다. 평행이동한 그래프와 x축, y축으로 둘러싸인 도형의 넓이를 구하시오.") % (px, py)
-    model = ("(1) 두 점 (%d, %d), (%d, %d)를 지나므로 기울기 %s, y절편 %s: %s. (2) 평행이동한 그래프 y = %s + k에 (%d, %d)를 대입하면 k = %s, %s. "
+    model = ("(1) 두 점 (%d, %d), (%d, %d){을} 지나므로 기울기 %s, y절편 %s: %s. (2) 평행이동한 그래프 y = %s + k에 (%d, %d){을} 대입하면 k = %s, %s. "
              "x절편 %s, y절편 %s이므로 넓이 = [[1/2]] × %s × %s = %s.") % (
         x1, y1, x2, y2, plain(a), plain(b), yfx(a, b), pstr(P((a, 1), (b, 0)), ("x",)), px, py, plain(k), yfx(a, b2), plain(xi), plain(b2), plain(abs(xi)), plain(abs(b2)), plain(area))
     return dict(type="essay", prompt=J(prompt.replace("(%d, %d)를" % (px, py), "(%d, %d){을}" % (px, py))), figure=fig,
-                answer="(1) %s (2) %s" % (yfx(a, b).replace("[[", "").replace("]]", ""), plain(area)), h=56, model=model.replace("[[", "").replace("]]", ""),
-                keyPoints=["기울기 %s" % plain(a), "y절편 %s" % plain(b), yfx(a, b2).replace("[[", "").replace("]]", ""), "넓이 %s" % plain(area)],
-                rubric=[{"text": "(1) 기울기 %s" % plain(a), "points": 2}, {"text": "(1) y절편 %s, 식 %s" % (plain(b), yfx(a, b).replace("[[", "").replace("]]", "")), "points": 2},
-                        {"text": "(2) 평행이동한 식 %s" % yfx(a, b2).replace("[[", "").replace("]]", ""), "points": 2},
+                answer="(1) %s (2) %s" % (pl(yfx(a, b)), plain(area)), h=56, model=pl(model),
+                keyPoints=["기울기 %s" % plain(a), "y절편 %s" % plain(b), pl(yfx(a, b2)), "넓이 %s" % plain(area)],
+                rubric=[{"text": "(1) 기울기 %s" % plain(a), "points": 2}, {"text": "(1) y절편 %s, 식 %s" % (plain(b), pl(yfx(a, b))), "points": 2},
+                        {"text": "(2) 평행이동한 식 %s" % pl(yfx(a, b2)), "points": 2},
                         {"text": "(2) x절편 %s, y절편 %s" % (plain(xi), plain(b2)), "points": 2}, {"text": "(2) 넓이 %s" % plain(area), "points": 2}],
                 topic="그래프에서 식 구하기와 평행이동", level="상")
 
 
-def rect_fig(w, h, ppos):
+def rect_fig(w, h, ppos, trap=False):
     s = min(150 / w, 80 / h)
     ox, oy = 44, 14
     X = lambda u: ox + u * s
     Y = lambda v: oy + (h - v) * s
     A, B, C, D, Pp = (0, h), (0, 0), (w, 0), (w, h), (ppos, 0)
     pts = lambda *ps: " ".join("%.1f,%.1f" % (X(p[0]), Y(p[1])) for p in ps)
-    t = ['<polygon points="%s" fill="#d9d9d9" stroke="#000"/>' % pts(A, B, Pp),
-         '<polygon points="%s" fill="#efefef" stroke="#000"/>' % pts(D, Pp, C),
-         '<polygon points="%s" fill="none" stroke="#000" stroke-width="1.1"/>' % pts(A, B, C, D)]
+    if trap:
+        t = ['<polygon points="%s" fill="#d9d9d9" stroke="#000"/>' % pts(A, Pp, C, D),
+             '<polygon points="%s" fill="none" stroke="#000" stroke-width="1.1"/>' % pts(A, B, C, D)]
+    else:
+        t = ['<polygon points="%s" fill="#d9d9d9" stroke="#000"/>' % pts(A, B, Pp),
+             '<polygon points="%s" fill="#efefef" stroke="#000"/>' % pts(D, Pp, C),
+             '<polygon points="%s" fill="none" stroke="#000" stroke-width="1.1"/>' % pts(A, B, C, D)]
     for n, p, dx, dy in (("A", A, -11, -2), ("B", B, -11, 11), ("C", C, 3, 11), ("D", D, 3, -2), ("P", Pp, -3, 12)):
         t.append('<text x="%.1f" y="%.1f" font-size="11">%s</text>' % (X(p[0]) + dx, Y(p[1]) + dy, n))
     t.append('<text x="%.1f" y="%.1f" font-size="11" text-anchor="middle">%d cm</text>' % ((X(0) + X(w)) / 2, Y(h) - 4, w))
@@ -677,34 +703,158 @@ def rect_fig(w, h, ppos):
 
 
 def s16(r):
+    kind = r.choice(["비", "사다리꼴"])
     while True:
-        w, h, v = r.choice([12, 15, 16, 18, 20, 24]), r.choice([6, 8, 10, 12]), r.choice([1, 2, 3])
-        m = r.choice([2, 3, F(1, 2), F(1, 3)])
-        x = F(m) * w / (v * (1 + F(m)))
-        if w % v == 0 and x.denominator == 1 and 0 < x < F(w, v):
+        w, h, v = r.choice([12, 15, 16, 18, 20, 24, 30]), r.choice([6, 8, 9, 10, 12, 14]), r.choice([1, 2, 3])
+        if w <= h or w % v:
+            continue
+        T = w // v
+        c1 = F(h * v, 2)                    # 삼각형 ABP = c1 x
+        if kind == "비":
+            m = r.choice([2, 3, F(1, 2), F(1, 3), F(3, 2), F(2, 3)])
+            x = F(m) * w / (v * (1 + F(m)))          # c1 x = m × h(w − v x)/2
+        else:
+            m = r.choice([2, 3, 4, 5, 7])
+            x = F(w * h) / ((m + 1) * c1)            # w h − c1 x = m × c1 x
+        if x.denominator == 1 and 0 < x < T:
             break
-    T = w // v
-    c1 = F(h * v, 2)
-    # y = c1 x,  z = h(w − v x)/2
-    for t in range(0, T + 1):
-        assert F(1, 2) * h * (v * t) == c1 * t
-    assert c1 * x == F(m) * F(h, 2) * (w - v * x)
-    ms = {2: "2배", 3: "3배", F(1, 2): "[[1/2]]배", F(1, 3): "[[1/3]]배"}[m]
-    prompt = ("오른쪽 그림과 같은 직사각형 ABCD에서 점 P는 꼭짓점 B를 출발하여 변 BC를 따라 꼭짓점 C까지 매초 %d cm의 속력으로 움직인다. 점 P가 출발한 지 x초 후의 삼각형 ABP의 넓이를 y cm^2라 할 때, "
-              "다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n(1) y를 x에 대한 식으로 나타내고, x의 값의 범위를 구하시오.\n(2) 삼각형 ABP의 넓이가 삼각형 DPC의 넓이의 %s가 되는 것은 점 P가 출발한 지 몇 초 후인지 구하시오.") % (v, ms)
-    zexpr = pstr(P((F(h * w, 2), 0), (-F(h * v, 2), 1)), ("x",))
-    model = ("(1) BP = %s cm이므로 y = [[1/2]] × %s × %d = %s. 점 P가 C에 도착하는 데 %d초가 걸리므로 0 < x ≤ %d. "
-             "(2) PC = (%d − %s) cm, 삼각형 DPC의 넓이는 [[1/2]] × %d × (%d − %s) = %s. %s = %s × (%s)에서 x = %s.") % (
-        pstr(P((v, 1)), ("x",)), pstr(P((v, 1)), ("x",)), h, pstr(P((c1, 1)), ("x",)), T, T, w, pstr(P((v, 1)), ("x",)), h, w, pstr(P((v, 1)), ("x",)), zexpr,
-        pstr(P((c1, 1)), ("x",)), fs(m), zexpr, plain(x))
-    yx = "y = " + pstr(P((c1, 1)), ("x",))
-    return dict(type="essay", prompt=prompt, figure=rect_fig(w, h, w * 0.4), answer="(1) %s (0 < x ≤ %d) (2) %s초 후" % (yx, T, plain(x)), h=64,
-                model=model.replace("[[", "").replace("]]", ""),
-                keyPoints=[yx, "0 < x ≤ %d" % T, "삼각형 DPC = %s" % zexpr, "%s초 후" % plain(x)],
-                rubric=[{"text": "(1) %s" % yx, "points": 4}, {"text": "(1) x의 값의 범위 0 < x ≤ %d" % T, "points": 2},
-                        {"text": "(2) 삼각형 DPC의 넓이 %s" % zexpr, "points": 3}, {"text": "(2) 조건에 맞는 방정식을 세움", "points": 2},
-                        {"text": "(2) %s초 후" % plain(x), "points": 3}],
-                topic="일차함수의 활용(도형 위를 움직이는 점)", level="최상")
+    vx = pstr(P((v, 1)), ("x",))
+    head = "오른쪽 그림과 같이 가로의 길이가 %d cm, 세로의 길이가 %d cm인 직사각형 ABCD에서 점 P는 꼭짓점 B를 출발하여 변 BC를 따라 꼭짓점 C까지 매초 %d cm의 속력으로 움직인다. " % (w, h, v)
+    for t in range(0, T + 1):               # 좌표(신발끈 공식)로 넓이 검산
+        Pp = (v * t, 0)
+        tri = abs(0 * (0 - 0) + 0 * (0 - h) + Pp[0] * (h - 0)) / F(2)
+        assert tri == c1 * t
+        trap_ = F(w + (w - v * t), 2) * h
+        assert trap_ == w * h - c1 * t
+    if kind == "비":
+        assert c1 * x == F(m) * F(h, 2) * (w - v * x)
+        ms = {2: "2배", 3: "3배", F(1, 2): "[[1/2]]배", F(1, 3): "[[1/3]]배", F(3, 2): "[[3/2]]배", F(2, 3): "[[2/3]]배"}[m]
+        prompt = (head + "점 P가 출발한 지 x초 후의 삼각형 ABP의 넓이를 y cm^2라 할 때, 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n"
+                  "(1) y를 x에 대한 식으로 나타내고, x의 값의 범위를 구하시오.\n(2) 삼각형 ABP의 넓이가 삼각형 DPC의 넓이의 %s가 되는 것은 점 P가 출발한 지 몇 초 후인지 구하시오.") % ms
+        zexpr = pstr(P((F(h * w, 2), 0), (-F(h * v, 2), 1)), ("x",))
+        yx = "y = " + pstr(P((c1, 1)), ("x",))
+        model = ("(1) BP = %s cm이므로 y = [[1/2]] × %s × %d = %s. 점 P가 C에 도착하는 데 %d초가 걸리므로 0 < x ≤ %d. "
+                 "(2) PC = (%d − %s) cm, 삼각형 DPC의 넓이는 [[1/2]] × %d × (%d − %s) = %s. %s = %s × (%s)에서 x = %s.") % (
+            vx, vx, h, pstr(P((c1, 1)), ("x",)), T, T, w, vx, h, w, vx, zexpr, pstr(P((c1, 1)), ("x",)), fs(m), zexpr, plain(x))
+        rng = "0 < x ≤ %d" % T
+        kp = [yx, rng, "삼각형 DPC = %s" % zexpr, "%s초 후" % plain(x)]
+        rub = [{"text": "(1) %s" % yx, "points": 4}, {"text": "(1) x의 값의 범위 %s (등호를 넣고 빼는 차이는 감점하지 않음)" % rng, "points": 2},
+               {"text": "(2) 삼각형 DPC의 넓이 %s" % zexpr, "points": 3},
+               {"text": "(2) 방정식 %s = %s × (%s)%s 세움" % (pstr(P((c1, 1)), ("x",)), pl(fs(m)), zexpr, "{을}"), "points": 2},
+               {"text": "(2) %s초 후" % plain(x), "points": 3}]
+        fig = rect_fig(w, h, w * 0.4)
+    else:
+        assert w * h - c1 * x == m * c1 * x
+        yexpr = pstr(P((w * h, 0), (-c1, 1)), ("x",))
+        yx = "y = " + yexpr
+        prompt = (head + "점 P가 출발한 지 x초 후의 사각형 APCD의 넓이를 y cm^2라 할 때, 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n"
+                  "(1) y를 x에 대한 식으로 나타내고, x의 값의 범위를 구하시오.\n(2) 사각형 APCD의 넓이가 삼각형 ABP의 넓이의 %d배가 되는 것은 점 P가 출발한 지 몇 초 후인지 구하시오.") % m
+        model = ("(1) BP = %s cm이므로 삼각형 ABP의 넓이는 [[1/2]] × %s × %d = %s. 직사각형의 넓이 %d에서 빼면 y = %s. 점 P가 C에 도착하는 데 %d초가 걸리므로 0 < x < %d. "
+                 "(2) %s = %d × %s에서 %s = %d, x = %s.") % (
+            vx, vx, h, pstr(P((c1, 1)), ("x",)), w * h, yexpr, T, T, yexpr, m, pstr(P((c1, 1)), ("x",)), pstr(P(((m + 1) * c1, 1)), ("x",)), w * h, plain(x))
+        rng = "0 < x < %d" % T
+        kp = ["삼각형 ABP = %s" % pstr(P((c1, 1)), ("x",)), yx, rng, "%s초 후" % plain(x)]
+        rub = [{"text": "(1) 삼각형 ABP의 넓이 %s (또는 PC = %d − %s)" % (pstr(P((c1, 1)), ("x",)), w, vx), "points": 2},
+               {"text": "(1) %s (사다리꼴 넓이 공식으로 구해도 인정)" % yx, "points": 3},
+               {"text": "(1) x의 값의 범위 %s (등호를 넣고 빼는 차이는 감점하지 않음)" % rng, "points": 2},
+               {"text": "(2) 방정식 %s = %d × %s{을} 세움" % (yexpr, m, pstr(P((c1, 1)), ("x",))), "points": 3},
+               {"text": "(2) %s초 후" % plain(x), "points": 4}]
+        fig = rect_fig(w, h, w * 0.4, trap=True)
+    return dict(type="essay", prompt=prompt, figure=fig, answer="(1) %s (%s) (2) %s초 후" % (yx, rng, plain(x)), h=54,
+                model=pl(model), keyPoints=kp, rubric=rub, topic="일차함수의 활용(도형 위를 움직이는 점)", level="최상")
+
+
+# ======================================================================
+# 정답 번호 고르게 (E팀, 2026-12-15) — 이 파일의 모든 선택형이 여기 mc / mcs / pick_sets 를 거친다.
+# common.mc 는 정답보다 작은(큰) 오답 후보가 모자라면 정답을 가운데로 당겨 ②·③에 몰린다.
+# 여기서는 20회 × 12문항 동안 번호별 사용 횟수(_CNT)를 세어, 덜 쓴 번호에 정답이 오게 오답을 고른다.
+# 오답은 출제자가 준 후보(실수 유형)를 먼저 쓰고, 한쪽이 모자랄 때만 '정답 ± 같은 간격' 값을 보탠다(0·음수·범위 밖 값은 보태지 않는다).
+import common as _cm
+_CNT = [0] * 5
+
+
+def _least(r, feas, cost=None):
+    cost = cost or {}
+    best = min(_CNT[t] + cost.get(t, 0) for t in feas)
+    return r.choice([t for t in feas if _CNT[t] + cost.get(t, 0) == best])
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None):
+    isnum = isinstance(ans, (int, F)) and not isinstance(ans, bool)
+    wrong = list(wrong)
+    if keep_order or not isnum:
+        ch, a = _cm.mc(r, ans, wrong, fmt=fmt, keep_order=keep_order, lo=lo, hi=hi)
+        _CNT[int(a) - 1] += 1
+        return ch, a
+    if (fmt is not None and isinstance(ans, int) and len(wrong) == 4 and all(isinstance(w, int) for w in wrong)
+            and set(wrong) | {ans} == set(range(5)) and not all(str(k) in str(fmt(k)) for k in range(5))):
+        # 보기 번호(0~4)를 넘긴 경우(문장 보기): 정답 자리를 덜 쓴 번호로
+        t = _least(r, range(5))
+        rest = list(wrong); r.shuffle(rest)
+        order = rest[:t] + [ans] + rest[t:]
+        shown = [fmt(k) for k in order]
+        assert len(set(shown)) == 5
+        _CNT[t] += 1
+        return shown, str(t + 1)
+    A = F(ans)
+    ok = lambda v: (lo is None or v > lo) and (hi is None or v <= hi)
+    given = []
+    for w in wrong:
+        if isinstance(w, (int, F)) and not isinstance(w, bool) and F(w) != A and ok(F(w)) and F(w) not in given:
+            given.append(F(w))
+    neg_ok = A <= 0 or any(g <= 0 for g in given)
+    if A.denominator > 1:
+        step = F(1, A.denominator)
+    else:
+        a = abs(A)
+        step = F(1 if a < 30 else 2 if a < 60 else 5 if a < 200 else 10 if a < 1000 else 50)
+        gaps = [abs(g - A) for g in given if g.denominator == 1]
+        if gaps and min(gaps) > step and a >= 30:
+            step = min(gaps) if min(gaps) <= a / 4 else step
+    fills = []
+    for k in range(1, 40):
+        for c in (A - k * step, A + k * step):
+            if c not in given and c not in fills and ok(c) and (neg_ok or c > 0):
+                fills.append(c)
+    sg, lg = [g for g in given if g < A], [g for g in given if g > A]
+    sf = sorted([f for f in fills if f < A], key=lambda v: A - v)
+    lf = sorted([f for f in fills if f > A], key=lambda v: v - A)
+    feas, cost = [], {}
+    for t in range(5):
+        if t <= len(sg) + len(sf) and 4 - t <= len(lg) + len(lf):
+            feas.append(t)
+            cost[t] = 1.5 * (max(0, t - len(sg)) + max(0, 4 - t - len(lg)))
+    assert feas, ("보기를 만들 수 없음", ans, wrong)
+    t = _least(r, feas, cost)
+    chosen = (sg + sf)[:t] + (lg + lf)[:4 - t]
+    chosen = [int(c) if (isinstance(ans, int) and c.denominator == 1) else c for c in chosen]
+    ch, a = _cm.mc(r, ans, chosen, fmt=fmt, lo=lo, hi=hi)
+    assert int(a) - 1 == t, (ans, chosen, a, t)
+    _CNT[t] += 1
+    return ch, a
+
+
+def mcs(r, ans, wrong):
+    """문자열 보기 5개: 정답 자리를 덜 쓴 번호로, 오답은 섞는다."""
+    opts = [w for w in dict.fromkeys(wrong) if w != ans][:4]
+    assert len(opts) == 4, (ans, wrong)
+    t = _least(r, range(5))
+    r.shuffle(opts)
+    order = opts[:t] + [ans] + opts[t:]
+    _CNT[t] += 1
+    return order, str(t + 1)
+
+
+def pick_sets(r, key, SETS):
+    """<보기> 고르기: SETS 순서(ㄱ, ㄴ, …)를 지키면서 정답 key 가 덜 쓴 번호에 오게 나머지 4개를 고른다."""
+    i = SETS.index(key)
+    before, after = SETS[:i], SETS[i + 1:]
+    feas = [t for t in range(5) if t <= len(before) and 4 - t <= len(after)]
+    t = _least(r, feas)
+    opts = sorted(r.sample(before, t) + [key] + r.sample(after, 4 - t), key=SETS.index)
+    _CNT[t] += 1
+    return opts, str(t + 1)
+# ======================================================================
 
 
 if __name__ == "__main__":

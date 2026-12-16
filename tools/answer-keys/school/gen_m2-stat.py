@@ -110,7 +110,7 @@ def q2(r):
         wrong = [F(m - x), F(m), F(m + x + 1), F(m + x - 1), F(m + 2 * x)]
     ch, an = mc(r, ans, wrong, fmt=lambda v: plain(v) if kind == "x" else plain(v) + "점")
     return dict(type="mc", prompt=prompt, table={"head": ["학생"] + list(names), "rows": [["편차(점)"] + row]}, choices=ch, answer=an,
-                why="편차의 합은 0이므로 x = %d. 점수 = 평균 + 편차 = %d + (%d) = %d점." % (x, m, x, m + x), topic="편차", level="하")
+                why=("편차의 합은 0이므로 x = %d." % x) if kind == "x" else ("편차의 합은 0이므로 x = %d. 점수 = 평균 + 편차 = %d + (%d) = %d점." % (x, m, x, m + x)), topic="편차", level="하")
 
 
 POS = ["여름철 기온과 아이스크림 판매량", "공부 시간과 시험 점수", "키와 몸무게", "자동차의 주행 거리와 사용한 연료의 양", "운동 시간과 소모한 열량"]
@@ -144,11 +144,14 @@ def q4(r):
         expr = lambda v: "%d%s %s %d" % (p, v, "+" if q > 0 else "−", abs(q))
         prompt = "변량 %s의 평균이 %d일 때, 변량 %s의 평균은?" % (", ".join(vs), m, ", ".join(expr(v) for v in vs))
         wrong = [F(p * m), F(m + q), F(p * (m + q)), ans + p, F(p * m + q * n)]
-        why = "평균도 똑같이 %d배 하고 %d을 더한다: %d × %d %s %d = %d." % (p, q, p, m, "+" if q > 0 else "−", abs(q), p * m + q)
+        why = "평균도 똑같이 %d배 한 다음 %d%s %s: %d × %d %s %d = %d." % (p, abs(q), "을" if str(abs(q))[-1] in "013678" else "를", "더한다" if q > 0 else "뺀다", p, m, "+" if q > 0 else "−", abs(q), p * m + q)
     else:
         n = r.choice([4, 5, 6, 9]); m = r.randint(60, 85); x = r.randint(m - 20, m + 25)
         while (n * m + x) % (n + 1) or x == m:
             x += 1
+        if x > 100:                      # 점수는 100점을 넘지 않게
+            x -= (n + 1) * ((x - 100 + n) // (n + 1))
+        assert 0 < x <= 100 and x != m and (n * m + x) % (n + 1) == 0
         ans = F(n * m + x, n + 1)
         prompt = "학생 %d명의 수학 점수의 평균이 %d점이다. 이 모둠에 수학 점수가 %d점인 학생 한 명이 들어왔을 때, %d명의 수학 점수의 평균은?" % (n, m, x, n + 1)
         wrong = [F(m + x, 2), F(m), ans + 1, ans - 1, F(n * m + x, n)]
@@ -236,7 +239,7 @@ def q7(r):
     else:
         ans = F(cnt); prompt = "오른쪽 산점도는 학생 %d명의 수학 점수와 영어 점수를 나타낸 것이다. %s은 몇 명인가?" % (n, txt)
         fmt = lambda v: plain(v) + "명"
-    ch, an = mc(r, ans, [ans + 1, ans - 1, ans + 2, ans - 2, ans + 3], fmt=fmt, lo=0)
+    ch, an = mc(r, ans, [ans + 1, ans - 1, ans + 2, ans - 2, ans + 3], fmt=fmt, lo=0, hi=100 if pct else n)      # 학생 수·백분율 범위 안에서만
     return dict(type="mc", prompt=prompt, figure=scatter_svg(pts, vals), choices=ch, answer=an,
                 why="산점도에서 조건에 맞는 점을 센다: %d명." % cnt, topic="산점도", level="중")
 
@@ -421,7 +424,7 @@ def s15(r):
                       % (" + ".join(map(str, shown)), n, m, x, L(devs), plain(v * n), plain(v * n), n, plain(v)),
                 keyPoints=["x = %d" % x, "편차 %s" % L(devs), "(편차)^2의 합 %s" % plain(v * n), "분산 %s" % plain(v)],
                 rubric=[{"text": "(1) 평균으로 식을 세움", "points": 2}, {"text": "(1) x = %d" % x, "points": 2},
-                        {"text": "(2) 편차와 (편차)^2의 합 %s 을 구함" % plain(v * n), "points": 3}, {"text": "(2) 분산 %s" % plain(v), "points": 3}],
+                        {"text": "(2) 편차를 구하고 (편차)^2의 합 %s%s 구함" % (plain(v * n), "을" if plain(v * n)[-1] in "013678" else "를"), "points": 3}, {"text": "(2) 분산 %s" % plain(v), "points": 3}],
                 topic="평균과 분산", level="상")
 
 
@@ -440,7 +443,7 @@ def s16(r):
               "A 모둠: %s\nB 모둠: %s\n(1) 두 모둠의 평균과 분산을 각각 구하고, 어느 모둠의 점수가 더 고른지 말하시오.\n(2) 두 모둠 학생 10명 전체의 점수의 분산을 구하시오.") % (L(A), L(B))
     return dict(type="essay", prompt=prompt, answer="(1) 평균은 모두 %s, 분산 A %s, B %s, %s 모둠 (2) %s" % (plain(m), plain(va), plain(vb), better, plain(tot)), h=66,
                 model="(1) A: 평균 %s, 편차 %s, 분산 %s ÷ 5 = %s. B: 평균 %s, 편차 %s, 분산 %s ÷ 5 = %s. 분산이 더 작은 %s 모둠이 더 고르다. "
-                      "(2) 평균이 %s로 같으므로 (편차)^2의 합은 %s + %s = %s, 분산은 %s ÷ 10 = %s."
+                      "(2) 두 모둠의 평균이 %s점으로 같으므로 (편차)^2의 합은 %s + %s = %s, 분산은 %s ÷ 10 = %s."
                       % (plain(m), L([a - m for a in A]), plain(va * 5), plain(va), plain(m), L([b - m for b in B]), plain(vb * 5), plain(vb), better,
                          plain(m), plain(va * 5), plain(vb * 5), plain((va + vb) * 5), plain((va + vb) * 5), plain(tot)),
                 keyPoints=["평균 %s" % plain(m), "A 분산 %s" % plain(va), "B 분산 %s" % plain(vb), "%s 모둠이 고르다" % better, "전체 분산 %s" % plain(tot)],
@@ -448,6 +451,99 @@ def s16(r):
                         {"text": "(1) B 모둠의 분산 %s" % plain(vb), "points": 3}, {"text": "(1) 분산이 작은 %s 모둠이 더 고르다고 판단" % better, "points": 2},
                         {"text": "(2) 전체 분산 %s" % plain(tot), "points": 4}],
                 topic="분산과 자료의 비교", level="최상")
+
+
+# ======================================================================
+# 정답 번호 고르게 (E팀, 2026-12-15) — 이 파일의 모든 선택형이 여기 mc / mcs / pick_sets 를 거친다.
+# common.mc 는 정답보다 작은(큰) 오답 후보가 모자라면 정답을 가운데로 당겨 ②·③에 몰린다.
+# 여기서는 20회 × 12문항 동안 번호별 사용 횟수(_CNT)를 세어, 덜 쓴 번호에 정답이 오게 오답을 고른다.
+# 오답은 출제자가 준 후보(실수 유형)를 먼저 쓰고, 한쪽이 모자랄 때만 '정답 ± 같은 간격' 값을 보탠다(0·음수·범위 밖 값은 보태지 않는다).
+import common as _cm
+_CNT = [0] * 5
+
+
+def _least(r, feas, cost=None):
+    cost = cost or {}
+    best = min(_CNT[t] + cost.get(t, 0) for t in feas)
+    return r.choice([t for t in feas if _CNT[t] + cost.get(t, 0) == best])
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None):
+    isnum = isinstance(ans, (int, F)) and not isinstance(ans, bool)
+    wrong = list(wrong)
+    if keep_order or not isnum:
+        ch, a = _cm.mc(r, ans, wrong, fmt=fmt, keep_order=keep_order, lo=lo, hi=hi)
+        _CNT[int(a) - 1] += 1
+        return ch, a
+    if (fmt is not None and isinstance(ans, int) and len(wrong) == 4 and all(isinstance(w, int) for w in wrong)
+            and set(wrong) | {ans} == set(range(5)) and not all(str(k) in str(fmt(k)) for k in range(5))):
+        # 보기 번호(0~4)를 넘긴 경우(문장 보기): 정답 자리를 덜 쓴 번호로
+        t = _least(r, range(5))
+        rest = list(wrong); r.shuffle(rest)
+        order = rest[:t] + [ans] + rest[t:]
+        shown = [fmt(k) for k in order]
+        assert len(set(shown)) == 5
+        _CNT[t] += 1
+        return shown, str(t + 1)
+    A = F(ans)
+    ok = lambda v: (lo is None or v > lo) and (hi is None or v <= hi)
+    given = []
+    for w in wrong:
+        if isinstance(w, (int, F)) and not isinstance(w, bool) and F(w) != A and ok(F(w)) and F(w) not in given:
+            given.append(F(w))
+    neg_ok = A <= 0 or any(g <= 0 for g in given)
+    if A.denominator > 1:
+        step = F(1, A.denominator)
+    else:
+        a = abs(A)
+        step = F(1 if a < 30 else 2 if a < 60 else 5 if a < 200 else 10 if a < 1000 else 50)
+        gaps = [abs(g - A) for g in given if g.denominator == 1]
+        if gaps and min(gaps) > step and a >= 30:
+            step = min(gaps) if min(gaps) <= a / 4 else step
+    fills = []
+    for k in range(1, 40):
+        for c in (A - k * step, A + k * step):
+            if c not in given and c not in fills and ok(c) and (neg_ok or c > 0):
+                fills.append(c)
+    sg, lg = [g for g in given if g < A], [g for g in given if g > A]
+    sf = sorted([f for f in fills if f < A], key=lambda v: A - v)
+    lf = sorted([f for f in fills if f > A], key=lambda v: v - A)
+    feas, cost = [], {}
+    for t in range(5):
+        if t <= len(sg) + len(sf) and 4 - t <= len(lg) + len(lf):
+            feas.append(t)
+            cost[t] = 1.5 * (max(0, t - len(sg)) + max(0, 4 - t - len(lg)))
+    assert feas, ("보기를 만들 수 없음", ans, wrong)
+    t = _least(r, feas, cost)
+    chosen = (sg + sf)[:t] + (lg + lf)[:4 - t]
+    chosen = [int(c) if (isinstance(ans, int) and c.denominator == 1) else c for c in chosen]
+    ch, a = _cm.mc(r, ans, chosen, fmt=fmt, lo=lo, hi=hi)
+    assert int(a) - 1 == t, (ans, chosen, a, t)
+    _CNT[t] += 1
+    return ch, a
+
+
+def mcs(r, ans, wrong):
+    """문자열 보기 5개: 정답 자리를 덜 쓴 번호로, 오답은 섞는다."""
+    opts = [w for w in dict.fromkeys(wrong) if w != ans][:4]
+    assert len(opts) == 4, (ans, wrong)
+    t = _least(r, range(5))
+    r.shuffle(opts)
+    order = opts[:t] + [ans] + opts[t:]
+    _CNT[t] += 1
+    return order, str(t + 1)
+
+
+def pick_sets(r, key, SETS):
+    """<보기> 고르기: SETS 순서(ㄱ, ㄴ, …)를 지키면서 정답 key 가 덜 쓴 번호에 오게 나머지 4개를 고른다."""
+    i = SETS.index(key)
+    before, after = SETS[:i], SETS[i + 1:]
+    feas = [t for t in range(5) if t <= len(before) and 4 - t <= len(after)]
+    t = _least(r, feas)
+    opts = sorted(r.sample(before, t) + [key] + r.sample(after, 4 - t), key=SETS.index)
+    _CNT[t] += 1
+    return opts, str(t + 1)
+# ======================================================================
 
 
 if __name__ == "__main__":

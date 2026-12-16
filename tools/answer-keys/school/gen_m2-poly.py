@@ -21,6 +21,9 @@ def _bat(t):
     t = t.rstrip(")]}' ")
     if not t:
         return False, False
+    _mf = _re.search(r"(\d+)/\d+$", t)          # 73/99 → 구십구분의 칠십삼: 분자로 읽는다  [U 2라운드]
+    if _mf:
+        t = _mf.group(1)
     ch = t[-1]
     if ch.isdigit():
         return ch in "013678", ch in "178"
@@ -256,7 +259,9 @@ def q3(r):
          pstr({ex: F(c1 * p) * c2 / c3}) if F(c1 * p) * c2 / c3 != coef else pstr({ex: coef * 2}),
          pstr({tuple(a + p + b - c for a, b, c in zip(e1, e2, e3)): coef}) if min(a + p + b - c for a, b, c in zip(e1, e2, e3)) >= 0 else pstr({ex: coef / 2}),
          pstr({tuple(a * p + b + c for a, b, c in zip(e1, e2, e3)): F(c1) ** p * c2 * c3}),
-         pstr({ex: abs(coef) if coef < 0 else coef + 1}), pstr({tuple(e + 1 for e in ex): coef})]
+         pstr({ex: abs(coef) if coef < 0 else coef + 1}), pstr({tuple(e + 1 for e in ex): coef}),
+         pstr({(ex[0] + 1, ex[1]): coef}), pstr({(ex[0], ex[1] + 1): -coef}), pstr({ex: coef * 2}), pstr({(ex[0] + 1, ex[1]): -coef}),
+         pstr({(ex[0], ex[1] + 1): coef}), pstr({ex: coef * 3})]
     ch, a = mcs(r, ans, w)
     # 검산: x = 2, y = 3 대입
     lhs = (F(c1) * F(2) ** e1[0] * F(3) ** e1[1]) ** p * (c2 * F(2) ** e2[0] * F(3) ** e2[1]) / (c3 * F(2) ** e3[0] * F(3) ** e3[1])
@@ -292,9 +297,11 @@ def q5(r):
         d1, d2 = r.sample([2, 3, 4, 6], 2)
         A = P((r.choice([1, 2, 3, 5, -1]), 2), (r.choice([-1, -2, -3, 1, 4]), 1), (r.randint(-5, 5), 0))
         B = P((r.choice([1, 2, 3, -1, -2]), 2), (r.choice([-1, -2, 1, 3, 5]), 1), (r.randint(-5, 5), 0))
-        if len(A) == 3 and len(B) == 3:
+        R = add(scal(A, F(1, d1)), scal(B, F(1, d2)), -1)
+        gA = gcd(gcd(*[abs(int(v)) for v in A.values()]), d1) if len(A) == 3 else 0
+        gB = gcd(gcd(*[abs(int(v)) for v in B.values()]), d2) if len(B) == 3 else 0
+        if len(A) == 3 and len(B) == 3 and gA == 1 and gB == 1 and (2,) in R and (0,) in R:
             break
-    R = add(scal(A, F(1, d1)), scal(B, F(1, d2)), -1)
     ans = R.get((2,), F(0)) + R.get((0,), F(0))
     W1 = add(scal(A, F(1, d1)), {k: (-v if k == (2,) else v) / d2 for k, v in B.items()})
     W2 = add(scal(A, F(1, d1)), scal(B, F(1, d2)))
@@ -305,7 +312,8 @@ def q5(r):
     prompt = "[[%s/%d]] − [[%s/%d]]{을} 간단히 하였을 때, x^2의 계수와 상수항의 합은?" % (pstr(A, vs), d1, pstr(B, vs), d2)
     assert ev(R, (5,)) == ev(A, (5,)) / d1 - ev(B, (5,)) / d2
     return dict(type="mc", prompt=prompt, choices=ch, answer=a,
-                why="분모를 %d로 통분하여 계산하면 %s. 따라서 %s." % (d1 * d2 // gcd(d1, d2), pstr(R, vs).replace("[[", "").replace("]]", ""), plain(ans)),
+                why="분모를 %d{로} 통분하여 계산하면 (%s)/%d. x^2의 계수 %s, 상수항 %s이므로 합은 %s." % (
+                    d1 * d2 // gcd(d1, d2), pstr(scal(R, d1 * d2 // gcd(d1, d2)), vs), d1 * d2 // gcd(d1, d2), plain(R[(2,)]), plain(R[(0,)]), plain(ans)),
                 topic="이차식의 덧셈과 뺄셈", level="중")
 
 
@@ -398,7 +406,9 @@ def q9(r):
     prompt = "A = %d^(%s)일 때, %d^(%s){을} A를 사용하여 나타내면?" % (b, ex(k), b ** m, ex(j))
     prompt = prompt.replace("^(x)", "^x")
     return dict(type="mc", prompt=prompt, choices=ch, answer=a,
-                why="%d^x = A × %s, %d^(%s) = (%d^x)^%d × %s이므로 %s." % (b, plain(F(b) ** (-k)), b ** m, ex(j), b, m, plain(F(b ** m) ** j), ans.replace("[[", "").replace("]]", "")),
+                why=("A = %d^(%s)에서 %d^x = %s. %d^(%s) = (%d^x)^%d%s이므로 %d^x 자리에 넣어 정리하면 %s." % (
+                    b, ex(k), b, ("A" if k == 0 else "A/%d" % (b ** k) if k > 0 else "%dA" % (b ** -k)), b ** m, ex(j), b, m,
+                    ("" if j == 0 else " × %d" % (b ** (m * j)) if j > 0 else " ÷ %d" % (b ** (-m * j))), b, ans.replace("[[", "(").replace("]]", ")"))).replace("^(x)", "^x"),
                 topic="지수법칙과 식의 대입", level="중상")
 
 
@@ -425,7 +435,7 @@ def q10(r):
             a, b, d = r.choice([3, 2, 5, -1]), r.choice([2, -3, 1, 4]), r.randint(-5, 5)
             Y = P((m, 1), (c, 0))
             R = add(add(P((a, 1)), scal(Y, -b)), P((d, 0)))
-            if len(R) == 2:
+            if len(R) == 2 and d != 0:
                 break
         ps = lambda k: (M if k < 0 else "") + ("" if abs(k) == 1 else str(abs(k)))
         expr = "%sx %s %sy %s %d" % (ps(a), "−" if b > 0 else "+", "" if abs(b) == 1 else abs(b), "+" if d >= 0 else "−", abs(d))
@@ -454,7 +464,8 @@ def q11(r):
     V = mul(mul(Lp, Wp), H)
     S = scal(add(add(mul(Lp, Wp), mul(Lp, H)), mul(Wp, H)), 2)
     lat = scal(add(mul(Lp, H), mul(Wp, H)), 2)
-    wr = [scal(S, F(1, 2)), lat, add(S, mul(Lp, Wp), -1), add(mul(Lp, Wp), lat), add(S, mul(Lp, Wp))]
+    wr = [scal(S, F(1, 2)), lat, add(S, mul(Lp, Wp), -1), add(mul(Lp, Wp), lat), add(S, mul(Lp, Wp)),
+          add(S, scal(mul(Lp, Wp), 2)), add(lat, scal(mul(Lp, Wp), 3)), scal(S, 2)]
     vs = ("a", "b")
     ch, a = mcs(r, pstr(S, vs), [pstr(w, vs) for w in wr])
     assert div_mono(V, mul(Lp, Wp)) == H
@@ -494,7 +505,7 @@ def s13(r):
     prompt = prompt.replace("y^1)", "y)")
     ans = a + b + c
     return dict(type="short", prompt=prompt, answer=str(ans), accept=[str(ans)],
-                why="(%s)^b = %d에서 b = %d, ab = %d에서 a = %d, c = %d × %d = %d. 합 %d." % (ks, K, b, Px, a, m, b, c, ans), topic="지수법칙", level="중")
+                why="%s^b = %d에서 b = %d, ab = %d에서 a = %d, c = %d × %d = %d. 합 %d." % (ks if k > 0 else "(" + ks + ")", K, b, Px, a, m, b, c, ans), topic="지수법칙", level="중")
 
 
 def s14(r):
@@ -513,8 +524,9 @@ def s14(r):
         mstr(A[0], A[1:]), pstr(B), pstr(B), mstr(A[0], A[1:]), pstr(X), pstr(X), mstr(A[0], A[1:]), pstr(R))
     return dict(type="essay", prompt=prompt, answer=pstr(R), h=44, model=model,
                 keyPoints=["어떤 다항식 %s" % pstr(X), "바르게 계산한 식 %s" % pstr(R)],
-                rubric=[{"text": "어떤 다항식 = (%s) × %s = %s" % (pstr(B), mstr(A[0], A[1:]), pstr(X)), "points": 4},
-                        {"text": "바르게 계산한 식 %s" % pstr(R), "points": 4}],
+                rubric=[{"text": "어떤 다항식을 X로 놓고 X ÷ %s = %s (또는 X = (%s) × %s) 식을 세움" % (mstr(A[0], A[1:]), pstr(B), pstr(B), mstr(A[0], A[1:])), "points": 2},
+                        {"text": "어떤 다항식 %s{을} 구함" % pstr(X), "points": 3},
+                        {"text": "바르게 계산한 식 %s" % pstr(R), "points": 3}],
                 topic="바르게 계산한 식", level="중상")
 
 
@@ -603,11 +615,104 @@ def s16(r):
         p, q, ks, big, ks, mn, Mv, mn, Mv, len(str(Mv)), len(str(Mv)), mn, n, x, Mv, dsum)
     return dict(type="essay", prompt=prompt, answer="(1) %d × 10^(x+%d) (2) x = %d, 합 %d" % (Mv, mn, x, dsum), h=66, model=model,
                 keyPoints=["2와 5를 짝지어 10의 거듭제곱", "%d × 10^(x+%d)" % (Mv, mn), "%d + x + %d = %d" % (len(str(Mv)), mn, n), "x = %d" % x, "숫자의 합 %d" % dsum],
-                rubric=[{"text": "2와 5를 짝지어 (2 × 5)^(x + %d)로 묶음" % mn, "points": 4},
+                rubric=[{"text": "2와 5를 짝지어 (2 × 5)^(x + %d)으로 묶음" % mn, "points": 4},
                         {"text": "(1) %d × 10^(x + %d)" % (Mv, mn), "points": 3},
                         {"text": "자릿수에 대한 식 %d + x + %d = %d" % (len(str(Mv)), mn, n), "points": 3},
                         {"text": "x = %d" % x, "points": 2}, {"text": "각 자리의 숫자의 합 %d" % dsum, "points": 2}],
                 topic="지수법칙과 자릿수", level="최상")
+
+
+# ======================================================================
+# 정답 번호 고르게 (E팀, 2026-12-15) — 이 파일의 모든 선택형이 여기 mc / mcs / pick_sets 를 거친다.
+# common.mc 는 정답보다 작은(큰) 오답 후보가 모자라면 정답을 가운데로 당겨 ②·③에 몰린다.
+# 여기서는 20회 × 12문항 동안 번호별 사용 횟수(_CNT)를 세어, 덜 쓴 번호에 정답이 오게 오답을 고른다.
+# 오답은 출제자가 준 후보(실수 유형)를 먼저 쓰고, 한쪽이 모자랄 때만 '정답 ± 같은 간격' 값을 보탠다(0·음수·범위 밖 값은 보태지 않는다).
+import common as _cm
+_CNT = [0] * 5
+
+
+def _least(r, feas, cost=None):
+    cost = cost or {}
+    best = min(_CNT[t] + cost.get(t, 0) for t in feas)
+    return r.choice([t for t in feas if _CNT[t] + cost.get(t, 0) == best])
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None):
+    isnum = isinstance(ans, (int, F)) and not isinstance(ans, bool)
+    wrong = list(wrong)
+    if keep_order or not isnum:
+        ch, a = _cm.mc(r, ans, wrong, fmt=fmt, keep_order=keep_order, lo=lo, hi=hi)
+        _CNT[int(a) - 1] += 1
+        return ch, a
+    if (fmt is not None and isinstance(ans, int) and len(wrong) == 4 and all(isinstance(w, int) for w in wrong)
+            and set(wrong) | {ans} == set(range(5)) and not all(str(k) in str(fmt(k)) for k in range(5))):
+        # 보기 번호(0~4)를 넘긴 경우(문장 보기): 정답 자리를 덜 쓴 번호로
+        t = _least(r, range(5))
+        rest = list(wrong); r.shuffle(rest)
+        order = rest[:t] + [ans] + rest[t:]
+        shown = [fmt(k) for k in order]
+        assert len(set(shown)) == 5
+        _CNT[t] += 1
+        return shown, str(t + 1)
+    A = F(ans)
+    ok = lambda v: (lo is None or v > lo) and (hi is None or v <= hi)
+    given = []
+    for w in wrong:
+        if isinstance(w, (int, F)) and not isinstance(w, bool) and F(w) != A and ok(F(w)) and F(w) not in given:
+            given.append(F(w))
+    neg_ok = A <= 0 or any(g <= 0 for g in given)
+    if A.denominator > 1:
+        step = F(1, A.denominator)
+    else:
+        a = abs(A)
+        step = F(1 if a < 30 else 2 if a < 60 else 5 if a < 200 else 10 if a < 1000 else 50)
+        gaps = [abs(g - A) for g in given if g.denominator == 1]
+        if gaps and min(gaps) > step and a >= 30:
+            step = min(gaps) if min(gaps) <= a / 4 else step
+    fills = []
+    for k in range(1, 40):
+        for c in (A - k * step, A + k * step):
+            if c not in given and c not in fills and ok(c) and (neg_ok or c > 0):
+                fills.append(c)
+    sg, lg = [g for g in given if g < A], [g for g in given if g > A]
+    sf = sorted([f for f in fills if f < A], key=lambda v: A - v)
+    lf = sorted([f for f in fills if f > A], key=lambda v: v - A)
+    feas, cost = [], {}
+    for t in range(5):
+        if t <= len(sg) + len(sf) and 4 - t <= len(lg) + len(lf):
+            feas.append(t)
+            cost[t] = 1.5 * (max(0, t - len(sg)) + max(0, 4 - t - len(lg)))
+    assert feas, ("보기를 만들 수 없음", ans, wrong)
+    t = _least(r, feas, cost)
+    chosen = (sg + sf)[:t] + (lg + lf)[:4 - t]
+    chosen = [int(c) if (isinstance(ans, int) and c.denominator == 1) else c for c in chosen]
+    ch, a = _cm.mc(r, ans, chosen, fmt=fmt, lo=lo, hi=hi)
+    assert int(a) - 1 == t, (ans, chosen, a, t)
+    _CNT[t] += 1
+    return ch, a
+
+
+def mcs(r, ans, wrong):
+    """문자열 보기 5개: 정답 자리를 덜 쓴 번호로, 오답은 섞는다."""
+    opts = [w for w in dict.fromkeys(wrong) if w != ans][:4]
+    assert len(opts) == 4, (ans, wrong)
+    t = _least(r, range(5))
+    r.shuffle(opts)
+    order = opts[:t] + [ans] + opts[t:]
+    _CNT[t] += 1
+    return order, str(t + 1)
+
+
+def pick_sets(r, key, SETS):
+    """<보기> 고르기: SETS 순서(ㄱ, ㄴ, …)를 지키면서 정답 key 가 덜 쓴 번호에 오게 나머지 4개를 고른다."""
+    i = SETS.index(key)
+    before, after = SETS[:i], SETS[i + 1:]
+    feas = [t for t in range(5) if t <= len(before) and 4 - t <= len(after)]
+    t = _least(r, feas)
+    opts = sorted(r.sample(before, t) + [key] + r.sample(after, 4 - t), key=SETS.index)
+    _CNT[t] += 1
+    return opts, str(t + 1)
+# ======================================================================
 
 
 if __name__ == "__main__":

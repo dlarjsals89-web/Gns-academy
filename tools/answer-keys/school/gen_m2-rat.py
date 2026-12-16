@@ -21,6 +21,9 @@ def _bat(t):
     t = t.rstrip(")]}' ")
     if not t:
         return False, False
+    _mf = _re.search(r"(\d+)/\d+$", t)          # 73/99 → 구십구분의 칠십삼: 분자로 읽는다  [U 2라운드]
+    if _mf:
+        t = _mf.group(1)
     ch = t[-1]
     if ch.isdigit():
         return ch in "013678", ch in "178"
@@ -345,8 +348,8 @@ def q6(r):
 FACT_T = ["모든 유한소수는 유리수이다.", "모든 순환소수는 유리수이다.", "순환소수는 모두 분수로 나타낼 수 있다.",
           "정수가 아닌 유리수는 유한소수나 순환소수로 나타낼 수 있다.", "기약분수의 분모의 소인수가 2나 5뿐이면 유한소수로 나타낼 수 있다.",
           "0.9" + DOT + " = 1이다."]
-FACT_F = ["순환소수 중에는 유리수가 아닌 것도 있다.", "분모에 3이 있는 분수는 유한소수로 나타낼 수 없다.", "0.9" + DOT + "는 1보다 작다.",
-          "유한소수로 나타낼 수 없는 분수는 유리수가 아니다.", "기약분수의 분모에 7이 있어도 유한소수로 나타낼 수 있다."]
+FACT_F = ["순환소수 중에는 유리수가 아닌 것도 있다.", "분모가 3의 배수인 분수는 모두 유한소수로 나타낼 수 없다.", "0.9" + DOT + "는 1보다 작다.",
+          "유한소수로 나타낼 수 없는 분수는 유리수가 아니다.", "기약분수의 분모가 7의 배수이어도 유한소수로 나타낼 수 있는 것이 있다."]
 
 
 def num_stmt(r, want):
@@ -418,8 +421,7 @@ def q9(r):
     ch, a = mc(r, ans, wrong, lo=0)
     return dict(type="mc", prompt="분수 %s{을} 소수로 나타낼 때, 소수점 아래 첫째 자리부터 %d번째 자리까지의 각 자리의 숫자의 합은?" % (fs(x), N),
                 choices=ch, answer=a,
-                why="%s = %s. %s마디 %s{이} %d번 반복되고 %d자리가 남는다: %d." % (plain(x), rep_str(x), ("앞의 %s 다음 " % "".join(map(str, nr))) if nr else "",
-                                                       "".join(map(str, rp)), q, m, ans), topic="순환소수의 규칙", level="중상")
+                why="%s = %s. %s순환마디 %s{이} %d번 반복되%s: 합 %d." % (plain(x), rep_str(x), ("앞의 %s 다음 " % "".join(map(str, nr))) if nr else "", "".join(map(str, rp)), q, ("고 %d자리가 더 남는다" % m) if m else "고 남는 자리가 없다", ans), topic="순환소수의 규칙", level="중상")
 
 
 def q10(r):
@@ -578,8 +580,101 @@ def s16(r):
                 keyPoints=["(10a+b)/99, (10b+a)/99", "a + b = %d" % (a + b), "a − b = %d" % (a - b), "a = %d, b = %d" % (a, b), plain(x)],
                 rubric=[{"text": "(1) x = (10a+b)/99, y = (10b+a)/99로 나타냄", "points": 3},
                         {"text": "x + y에서 a + b = %d" % (a + b), "points": 3}, {"text": "x − y에서 a − b = %d" % (a - b), "points": 3},
-                        {"text": "a = %d, b = %d" % (a, b), "points": 2}, {"text": "0.ȧḃ = %s (기약분수)" % plain(x), "points": 3}],
+                        {"text": "a = %d, b = %d" % (a, b), "points": 2}, {"text": "x를 기약분수로 나타냄: %s" % plain(x), "points": 3}],
                 topic="순환소수의 성질 활용", level="최상")
+
+
+# ======================================================================
+# 정답 번호 고르게 (E팀, 2026-12-15) — 이 파일의 모든 선택형이 여기 mc / mcs / pick_sets 를 거친다.
+# common.mc 는 정답보다 작은(큰) 오답 후보가 모자라면 정답을 가운데로 당겨 ②·③에 몰린다.
+# 여기서는 20회 × 12문항 동안 번호별 사용 횟수(_CNT)를 세어, 덜 쓴 번호에 정답이 오게 오답을 고른다.
+# 오답은 출제자가 준 후보(실수 유형)를 먼저 쓰고, 한쪽이 모자랄 때만 '정답 ± 같은 간격' 값을 보탠다(0·음수·범위 밖 값은 보태지 않는다).
+import common as _cm
+_CNT = [0] * 5
+
+
+def _least(r, feas, cost=None):
+    cost = cost or {}
+    best = min(_CNT[t] + cost.get(t, 0) for t in feas)
+    return r.choice([t for t in feas if _CNT[t] + cost.get(t, 0) == best])
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None):
+    isnum = isinstance(ans, (int, F)) and not isinstance(ans, bool)
+    wrong = list(wrong)
+    if keep_order or not isnum:
+        ch, a = _cm.mc(r, ans, wrong, fmt=fmt, keep_order=keep_order, lo=lo, hi=hi)
+        _CNT[int(a) - 1] += 1
+        return ch, a
+    if (fmt is not None and isinstance(ans, int) and len(wrong) == 4 and all(isinstance(w, int) for w in wrong)
+            and set(wrong) | {ans} == set(range(5)) and not all(str(k) in str(fmt(k)) for k in range(5))):
+        # 보기 번호(0~4)를 넘긴 경우(문장 보기): 정답 자리를 덜 쓴 번호로
+        t = _least(r, range(5))
+        rest = list(wrong); r.shuffle(rest)
+        order = rest[:t] + [ans] + rest[t:]
+        shown = [fmt(k) for k in order]
+        assert len(set(shown)) == 5
+        _CNT[t] += 1
+        return shown, str(t + 1)
+    A = F(ans)
+    ok = lambda v: (lo is None or v > lo) and (hi is None or v <= hi)
+    given = []
+    for w in wrong:
+        if isinstance(w, (int, F)) and not isinstance(w, bool) and F(w) != A and ok(F(w)) and F(w) not in given:
+            given.append(F(w))
+    neg_ok = A <= 0 or any(g <= 0 for g in given)
+    if A.denominator > 1:
+        step = F(1, A.denominator)
+    else:
+        a = abs(A)
+        step = F(1 if a < 30 else 2 if a < 60 else 5 if a < 200 else 10 if a < 1000 else 50)
+        gaps = [abs(g - A) for g in given if g.denominator == 1]
+        if gaps and min(gaps) > step and a >= 30:
+            step = min(gaps) if min(gaps) <= a / 4 else step
+    fills = []
+    for k in range(1, 40):
+        for c in (A - k * step, A + k * step):
+            if c not in given and c not in fills and ok(c) and (neg_ok or c > 0):
+                fills.append(c)
+    sg, lg = [g for g in given if g < A], [g for g in given if g > A]
+    sf = sorted([f for f in fills if f < A], key=lambda v: A - v)
+    lf = sorted([f for f in fills if f > A], key=lambda v: v - A)
+    feas, cost = [], {}
+    for t in range(5):
+        if t <= len(sg) + len(sf) and 4 - t <= len(lg) + len(lf):
+            feas.append(t)
+            cost[t] = 1.5 * (max(0, t - len(sg)) + max(0, 4 - t - len(lg)))
+    assert feas, ("보기를 만들 수 없음", ans, wrong)
+    t = _least(r, feas, cost)
+    chosen = (sg + sf)[:t] + (lg + lf)[:4 - t]
+    chosen = [int(c) if (isinstance(ans, int) and c.denominator == 1) else c for c in chosen]
+    ch, a = _cm.mc(r, ans, chosen, fmt=fmt, lo=lo, hi=hi)
+    assert int(a) - 1 == t, (ans, chosen, a, t)
+    _CNT[t] += 1
+    return ch, a
+
+
+def mcs(r, ans, wrong):
+    """문자열 보기 5개: 정답 자리를 덜 쓴 번호로, 오답은 섞는다."""
+    opts = [w for w in dict.fromkeys(wrong) if w != ans][:4]
+    assert len(opts) == 4, (ans, wrong)
+    t = _least(r, range(5))
+    r.shuffle(opts)
+    order = opts[:t] + [ans] + opts[t:]
+    _CNT[t] += 1
+    return order, str(t + 1)
+
+
+def pick_sets(r, key, SETS):
+    """<보기> 고르기: SETS 순서(ㄱ, ㄴ, …)를 지키면서 정답 key 가 덜 쓴 번호에 오게 나머지 4개를 고른다."""
+    i = SETS.index(key)
+    before, after = SETS[:i], SETS[i + 1:]
+    feas = [t for t in range(5) if t <= len(before) and 4 - t <= len(after)]
+    t = _least(r, feas)
+    opts = sorted(r.sample(before, t) + [key] + r.sample(after, 4 - t), key=SETS.index)
+    _CNT[t] += 1
+    return opts, str(t + 1)
+# ======================================================================
 
 
 if __name__ == "__main__":

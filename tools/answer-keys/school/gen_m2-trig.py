@@ -210,10 +210,10 @@ def q6(r):
         if 0.2 < cd / c < 0.285:
             break
     f = lambda t: t * (1 - t * t) / (1 + t * t)
-    lo, hi = 0.0, 0.48
+    lo, hi = 0.5, 1.0                         # f는 0.5 근처까지 늘다가 줄어든다 — 줄어드는 쪽 해(∠A가 큰 쪽)를 써야 E가 B에 붙지 않아 그림이 또렷하다
     for _ in range(80):                       # cd/c = cos A × tan(A/2) 를 만족시키는 A를 찾아 그림을 정확히 그린다
         mid = (lo + hi) / 2
-        lo, hi = (mid, hi) if f(mid) < cd / c else (lo, mid)
+        lo, hi = (mid, hi) if f(mid) > cd / c else (lo, mid)
     t = lo
     al = 2 * math.atan(t)
     b, a = c * math.cos(al), c * math.sin(al)
@@ -453,25 +453,137 @@ def s15(r):
 
 def s16(r):
     a0, b0, c0 = r.choice([(3, 4, 5), (5, 12, 13), (8, 15, 17), (7, 24, 25), (20, 21, 29), (12, 35, 37), (9, 40, 41)])
-    k = r.choice([1, 2]) if c0 <= 17 else 1
+    k = r.choice([2, 4, 6] if c0 == 5 else [1, 2, 3] if c0 == 13 else [1, 2] if c0 <= 25 else [1])
+    kind = r.choice(["원", "삼각형"])
     a, b, c = a0 * k, b0 * k, c0 * k
     if r.random() < 0.5:
         a, b = b, a
     R = F(c, 2); rad = F(a + b - c, 2)
-    assert rad == F(a * b, a + b + c)
-    diff = R * R - rad * rad
-    pi = lambda v: ("%dπ" % v.numerator if v.denominator == 1 else "%dπ/%d" % (v.numerator, v.denominator))
-    prompt = ("∠C = 90°인 직각삼각형 ABC에서 BC = %d cm, CA = %d cm, AB = %d cm이다. 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n"
-              "(1) △ABC의 외접원의 반지름의 길이 R와 내접원의 반지름의 길이 r를 각각 구하시오.\n(2) 외접원의 넓이와 내접원의 넓이의 차를 구하시오.") % (a, b, c)
-    return dict(type="essay", prompt=prompt, answer="(1) R = %s cm, r = %s cm (2) %s cm^2" % (plain(R), plain(rad), pi(diff)), h=70,
-                model="(1) 직각삼각형의 외심은 빗변의 중점이므로 R = %d ÷ 2 = %s. 넓이 [[1/2]] × %d × %d = %d = [[1/2]]r(%d + %d + %d)에서 r = %s. (2) π × (%s)^2 − π × (%s)^2 = %s."
-                      % (c, plain(R), a, b, a * b // 2, a, b, c, plain(rad), plain(R), plain(rad), pi(diff)),
-                keyPoints=["외심은 빗변의 중점", "R = %s" % plain(R), "r = %s" % plain(rad), "(2) %s" % pi(diff)],
-                rubric=[{"text": "(1) 외심이 빗변의 중점임을 이용해 R = %s" % plain(R), "points": 4},
-                        {"text": "(1) 넓이를 이용한 식을 세움", "points": 2}, {"text": "(1) r = %s" % plain(rad), "points": 2},
-                        {"text": "(2) 두 원의 넓이 %s, %s" % (pi(R * R), pi(rad * rad)), "points": 3},
-                        {"text": "(2) 차 %s cm^2" % pi(diff), "points": 3}],
-                topic="외심과 내심의 활용", level="최상")
+    assert rad == F(a * b, a + b + c) and a * a + b * b == c * c
+    pi = lambda v: ("π" if v == 1 else "%dπ" % v.numerator if v.denominator == 1 else "%dπ/%d" % (v.numerator, v.denominator))
+    sq = lambda v: ("%s^2" % plain(v)) if F(v).denominator == 1 else "(%s)^2" % plain(v)
+    head = ("∠C = 90°인 직각삼각형 ABC에서 BC = %d cm, CA = %d cm, AB = %d cm이고, 두 점 O, I는 각각 △ABC의 외심과 내심이다. 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n"
+            "(1) △ABC의 외접원의 반지름의 길이 R과 내접원의 반지름의 길이 r를 각각 구하시오.\n") % (a, b, c)
+    m1 = ("(1) 직각삼각형의 외심은 빗변의 중점이므로 R = %d ÷ 2 = %s. △ABC의 넓이 [[1/2]] × %d × %d = %d = [[1/2]] × r × (%d + %d + %d)에서 r = %s. "
+          % (c, plain(R), a, b, a * b // 2, a, b, c, plain(rad)))
+    rub = [{"text": "(1) 외심이 빗변의 중점임을 이용해 R = %s" % plain(R), "points": 3},
+           {"text": "(1) △ABC의 넓이 = [[1/2]] × r × (세 변의 길이의 합) 식을 세움 (접선의 길이를 이용해 r를 구해도 인정)", "points": 3}, {"text": "(1) r = %s" % plain(rad), "points": 2}]
+    if kind == "원":
+        diff = R * R - rad * rad
+        prompt = head + "(2) 외접원의 넓이와 내접원의 넓이의 차를 구하시오."
+        model = m1 + "(2) π × %s − π × %s = %s − %s = %s." % (sq(R), sq(rad), pi(R * R), pi(rad * rad), pi(diff))
+        ans2 = "%s cm^2" % pi(diff)
+        kp = ["외심은 빗변의 중점", "R = %s" % plain(R), "r = %s" % plain(rad), "(2) %s" % pi(diff)]
+        rub += [{"text": "(2) 두 원의 넓이 %s, %s" % (pi(R * R), pi(rad * rad)), "points": 3}, {"text": "(2) 차 %s cm^2" % pi(diff), "points": 3}]
+    else:
+        obc = F(a * b, 4)            # O가 AB의 중점 → △OBC = △ABC ÷ 2
+        ibc = F(a, 2) * rad          # 밑변 BC, 높이 r
+        # 좌표로 검산: C(0,0), B(a,0), A(0,b), O(a/2, b/2), I(r, r)
+        assert obc == F(a, 2) * F(b, 2) and ibc == F(a, 2) * rad and obc > ibc
+        d = obc - ibc
+        prompt = head + "(2) △OBC의 넓이와 △IBC의 넓이의 차를 구하시오."
+        model = m1 + ("(2) 점 O는 변 AB의 중점이므로 △OBC = [[1/2]] × △ABC = %s. △IBC는 밑변이 BC이고 높이가 r이므로 [[1/2]] × %d × %s = %s. 따라서 차는 %s − %s = %s."
+                      % (plain(obc), a, plain(rad), plain(ibc), plain(obc), plain(ibc), plain(d)))
+        ans2 = "%s cm^2" % plain(d)
+        kp = ["R = %s" % plain(R), "r = %s" % plain(rad), "△OBC = %s" % plain(obc), "△IBC = %s" % plain(ibc), "(2) %s" % plain(d)]
+        rub += [{"text": "(2) O가 AB의 중점임을 이용해 △OBC = %s (O에서 BC까지의 거리 %s{을} 구해 계산해도 인정)" % (plain(obc), plain(F(b, 2))), "points": 2},
+                {"text": "(2) △IBC의 높이가 r임을 이용해 △IBC = %s" % plain(ibc), "points": 2}, {"text": "(2) 차 %s cm^2" % plain(d), "points": 2}]
+        rub[3]["text"] = rub[3]["text"].replace("{을}", "을" if plain(F(b, 2)).split("/")[0][-1] in "013678" else "를")
+    return dict(type="essay", prompt=prompt, answer="(1) R = %s cm, r = %s cm (2) %s" % (plain(R), plain(rad), ans2), h=70,
+                model=model, keyPoints=kp, rubric=rub, topic="외심과 내심의 활용", level="최상")
+
+
+# ======================================================================
+# 정답 번호 고르게 (E팀, 2026-12-15) — 이 파일의 모든 선택형이 여기 mc / mcs / pick_sets 를 거친다.
+# common.mc 는 정답보다 작은(큰) 오답 후보가 모자라면 정답을 가운데로 당겨 ②·③에 몰린다.
+# 여기서는 20회 × 12문항 동안 번호별 사용 횟수(_CNT)를 세어, 덜 쓴 번호에 정답이 오게 오답을 고른다.
+# 오답은 출제자가 준 후보(실수 유형)를 먼저 쓰고, 한쪽이 모자랄 때만 '정답 ± 같은 간격' 값을 보탠다(0·음수·범위 밖 값은 보태지 않는다).
+import common as _cm
+_CNT = [0] * 5
+
+
+def _least(r, feas, cost=None):
+    cost = cost or {}
+    best = min(_CNT[t] + cost.get(t, 0) for t in feas)
+    return r.choice([t for t in feas if _CNT[t] + cost.get(t, 0) == best])
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None):
+    isnum = isinstance(ans, (int, F)) and not isinstance(ans, bool)
+    wrong = list(wrong)
+    if keep_order or not isnum:
+        ch, a = _cm.mc(r, ans, wrong, fmt=fmt, keep_order=keep_order, lo=lo, hi=hi)
+        _CNT[int(a) - 1] += 1
+        return ch, a
+    if (fmt is not None and isinstance(ans, int) and len(wrong) == 4 and all(isinstance(w, int) for w in wrong)
+            and set(wrong) | {ans} == set(range(5)) and not all(str(k) in str(fmt(k)) for k in range(5))):
+        # 보기 번호(0~4)를 넘긴 경우(문장 보기): 정답 자리를 덜 쓴 번호로
+        t = _least(r, range(5))
+        rest = list(wrong); r.shuffle(rest)
+        order = rest[:t] + [ans] + rest[t:]
+        shown = [fmt(k) for k in order]
+        assert len(set(shown)) == 5
+        _CNT[t] += 1
+        return shown, str(t + 1)
+    A = F(ans)
+    ok = lambda v: (lo is None or v > lo) and (hi is None or v <= hi)
+    given = []
+    for w in wrong:
+        if isinstance(w, (int, F)) and not isinstance(w, bool) and F(w) != A and ok(F(w)) and F(w) not in given:
+            given.append(F(w))
+    neg_ok = A <= 0 or any(g <= 0 for g in given)
+    if A.denominator > 1:
+        step = F(1, A.denominator)
+    else:
+        a = abs(A)
+        step = F(1 if a < 30 else 2 if a < 60 else 5 if a < 200 else 10 if a < 1000 else 50)
+        gaps = [abs(g - A) for g in given if g.denominator == 1]
+        if gaps and min(gaps) > step and a >= 30:
+            step = min(gaps) if min(gaps) <= a / 4 else step
+    fills = []
+    for k in range(1, 40):
+        for c in (A - k * step, A + k * step):
+            if c not in given and c not in fills and ok(c) and (neg_ok or c > 0):
+                fills.append(c)
+    sg, lg = [g for g in given if g < A], [g for g in given if g > A]
+    sf = sorted([f for f in fills if f < A], key=lambda v: A - v)
+    lf = sorted([f for f in fills if f > A], key=lambda v: v - A)
+    feas, cost = [], {}
+    for t in range(5):
+        if t <= len(sg) + len(sf) and 4 - t <= len(lg) + len(lf):
+            feas.append(t)
+            cost[t] = 1.5 * (max(0, t - len(sg)) + max(0, 4 - t - len(lg)))
+    assert feas, ("보기를 만들 수 없음", ans, wrong)
+    t = _least(r, feas, cost)
+    chosen = (sg + sf)[:t] + (lg + lf)[:4 - t]
+    chosen = [int(c) if (isinstance(ans, int) and c.denominator == 1) else c for c in chosen]
+    ch, a = _cm.mc(r, ans, chosen, fmt=fmt, lo=lo, hi=hi)
+    assert int(a) - 1 == t, (ans, chosen, a, t)
+    _CNT[t] += 1
+    return ch, a
+
+
+def mcs(r, ans, wrong):
+    """문자열 보기 5개: 정답 자리를 덜 쓴 번호로, 오답은 섞는다."""
+    opts = [w for w in dict.fromkeys(wrong) if w != ans][:4]
+    assert len(opts) == 4, (ans, wrong)
+    t = _least(r, range(5))
+    r.shuffle(opts)
+    order = opts[:t] + [ans] + opts[t:]
+    _CNT[t] += 1
+    return order, str(t + 1)
+
+
+def pick_sets(r, key, SETS):
+    """<보기> 고르기: SETS 순서(ㄱ, ㄴ, …)를 지키면서 정답 key 가 덜 쓴 번호에 오게 나머지 4개를 고른다."""
+    i = SETS.index(key)
+    before, after = SETS[:i], SETS[i + 1:]
+    feas = [t for t in range(5) if t <= len(before) and 4 - t <= len(after)]
+    t = _least(r, feas)
+    opts = sorted(r.sample(before, t) + [key] + r.sample(after, 4 - t), key=SETS.index)
+    _CNT[t] += 1
+    return opts, str(t + 1)
+# ======================================================================
 
 
 if __name__ == "__main__":

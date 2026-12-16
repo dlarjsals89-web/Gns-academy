@@ -214,7 +214,7 @@ def q5(r):
     E = (a, 0)
     P = {"A": A, "B": B, "C": C, "D": D, "E": E}
     assert abs(ang_at(P, "A", "B", "E") - ang_at(P, "A", "E", "D")) < 1e-6
-    fig = svgfig(P, [("A", "B"), ("B", "C"), ("C", "D"), ("D", "A"), ("A", "E")], W=170, H=80)
+    fig = svgfig(P, [("A", "B"), ("B", "C"), ("C", "D"), ("D", "A"), ("A", "E")], W=170, H=80, off={"E": (0, 11)})
     if r.random() < 0.6:
         ans = F(d - a)
         txt = "AB = %d cm, AD = %d cm일 때, EC의 길이는?" % (a, d)
@@ -227,7 +227,8 @@ def q5(r):
         ch, an = amc(r, ans, [F(180 - th, 2), F(180 - th), F(th), F(90 + th), ans - 10])
     return dict(type="mc", prompt="오른쪽 그림과 같은 평행사변형 ABCD에서 ∠A의 이등분선이 변 BC와 만나는 점을 E라 하자. " + txt,
                 figure=fig, choices=ch, answer=an,
-                why="∠DAE = ∠AEB(엇각)이므로 △ABE는 이등변삼각형, BE = AB = %d cm, EC = %d − %d = %d cm. ∠A = 180° − %d° = %d°, ∠AEB = %s, ∠AEC = %s." % (a, d, a, d - a, th, 180 - th, deg(F(180 - th, 2)), deg(F(90) + F(th, 2))),
+                why=("∠DAE = ∠AEB(엇각)이므로 △ABE는 이등변삼각형, BE = AB = %d cm, EC = %d − %d = %d cm." % (a, d, a, d - a)) if "EC의 길이" in txt else
+                    ("∠A = 180° − %d° = %d°, ∠DAE = ∠AEB(엇각) = %s, ∠AEC = 180° − %s = %s." % (th, 180 - th, deg(F(180 - th, 2)), deg(F(180 - th, 2)), deg(F(90) + F(th, 2)))),      # [U 2라운드] 유형별 풀이
                 topic="평행사변형과 이등변삼각형", level="중")
 
 
@@ -280,7 +281,7 @@ def q8(r):
     ch, an = mc(r, F(ans), [F(w) for w in wrong], lo=0)
     return dict(type="mc", prompt="오른쪽 그림과 같이 AD ∥ BC인 등변사다리꼴 ABCD에서 AB = DC = %d cm, AD = %d cm, ∠B = 60°일 때, %s" % (b, a, txt),
                 figure=fig, choices=[v + " cm" for v in ch], answer=an,
-                why="점 D를 지나고 AB에 평행한 직선이 BC와 만나는 점을 E라 하면 ABED는 평행사변형, △DEC는 정삼각형. BC = %d + %d = %d cm." % (a, b, a + b),
+                why="점 D를 지나고 AB에 평행한 직선이 BC와 만나는 점을 E라 하면 ABED는 평행사변형, △DEC는 정삼각형. BC = %d + %d = %d cm.%s" % (a, b, a + b, "" if txt.startswith("BC") else " 둘레 = %d + %d + %d + %d = %d cm." % (b, a, b, a + b, 2 * a + 3 * b)),
                 topic="등변사다리꼴의 성질", level="중")
 
 
@@ -301,7 +302,7 @@ def q9(r):
     P = {"A": A, "B": B, "C": C, "D": D, "E": E}
     assert abs(area(A, C, D) - area(A, C, E)) < 1e-9
     assert abs(area(A, B, C, D) - area(A, B, E)) < 1e-9
-    fig = svgfig(P, [("A", "B"), ("B", "E"), ("C", "D"), ("D", "A"), ("A", "C"), ("D", "E")], dashed=[("C", "E"), ("D", "E")], W=170, H=90)
+    fig = svgfig(P, [("A", "B"), ("B", "E"), ("C", "D"), ("D", "A"), ("A", "C"), ("D", "E")], dashed=[("C", "E"), ("D", "E")], W=170, H=90, off={"C": (0, 11)})
     ask = r.choice(["△ACD", "△ABC"])
     ans = acd if ask == "△ACD" else abc
     ch, an = mc(r, ans, [abc if ask == "△ACD" else acd, F(S), F(S, 2), ans + (m + n), F(S * n, m) if S * n % m == 0 else ans * 2], lo=0)
@@ -323,7 +324,7 @@ def q10(r):
     Sr = area(A, B, C, D)
     assert abs(area(A, E, D) - Sr / 2) < 1e-9 and abs(area(A, B, E) / Sr - float(abe) / S) < 1e-9 and abs(area(D, E, C) / Sr - float(dec) / S) < 1e-9
     P = {"A": A, "B": B, "C": C, "D": D, "E": E}
-    fig = svgfig(P, [("A", "B"), ("B", "C"), ("C", "D"), ("D", "A"), ("A", "E"), ("D", "E")], W=170, H=78)
+    fig = svgfig(P, [("A", "B"), ("B", "C"), ("C", "D"), ("D", "A"), ("A", "E"), ("D", "E")], W=170, H=78, off={"E": (0, 11)})
     ask = r.choice(["△DEC", "△ABE", "△AED − △ABE"])
     ans = {"△DEC": dec, "△ABE": abe, "△AED − △ABE": aed - abe}[ask]
     txt = "△AED와 △ABE의 넓이의 차는?" if "−" in ask else "%s의 넓이는?" % ask
@@ -395,18 +396,26 @@ def s13(r):
 
 
 def s14(r):
-    a = r.randint(3, 8); d = r.randint(2 * a + 2, 2 * a + 8)
+    a = r.randint(3, 9); d = r.randint(2 * a + 2, 2 * a + 9)
     A, B, C, D = para(a, d, r.choice([60, 65, 70]))
     E, Fp = (a, 0), (d - a, 0)
     P = {"A": A, "B": B, "C": C, "D": D, "E": E, "F": Fp}
     assert abs(ang_at(P, "A", "B", "E") - ang_at(P, "A", "E", "D")) < 1e-6 and abs(ang_at(P, "D", "A", "F") - ang_at(P, "D", "F", "C")) < 1e-6
-    fig = svgfig(P, [("A", "B"), ("B", "C"), ("C", "D"), ("D", "A"), ("A", "E"), ("D", "F")], W=170, H=72)
+    fig = svgfig(P, [("A", "B"), ("B", "C"), ("C", "D"), ("D", "A"), ("A", "E"), ("D", "F")], W=170, H=72, off={"E": (0, 11), "F": (0, 11)})
     ans = d - 2 * a
-    return dict(type="essay", prompt="오른쪽 그림과 같은 평행사변형 ABCD에서 ∠A, ∠D의 이등분선이 변 BC와 만나는 점을 각각 E, F라 하자. AB = %d cm, AD = %d cm일 때, EF의 길이를 구하시오. (풀이 과정을 쓰시오.)" % (a, d),
-                figure=fig, answer="%d cm" % ans, h=40,
-                model="∠DAE = ∠AEB(엇각)이므로 △ABE는 이등변삼각형, BE = AB = %d. 같은 방법으로 ∠ADF = ∠DFC이므로 CF = CD = %d. EF = %d − %d − %d = %d cm." % (a, a, d, a, a, ans),
-                keyPoints=["BE = AB = %d" % a, "CF = CD = %d" % a, "EF = %d" % ans],
-                rubric=[{"text": "엇각을 이용해 BE = AB = %d cm" % a, "points": 3}, {"text": "CF = CD = %d cm" % a, "points": 3}, {"text": "EF = %d cm" % ans, "points": 2}],
+    head = "오른쪽 그림과 같은 평행사변형 ABCD에서 ∠A, ∠D의 이등분선이 변 BC와 만나는 점을 각각 E, F라 하자. "
+    if r.random() < 0.6:
+        return dict(type="essay", prompt=head + "AB = %d cm, AD = %d cm일 때, EF의 길이를 구하시오. (풀이 과정을 쓰시오.)" % (a, d),
+                    figure=fig, answer="%d cm" % ans, h=40,
+                    model="∠DAE = ∠AEB(엇각)이므로 △ABE는 이등변삼각형, BE = AB = %d. 같은 방법으로 ∠ADF = ∠DFC이므로 CF = CD = %d. EF = %d − %d − %d = %d cm." % (a, a, d, a, a, ans),
+                    keyPoints=["BE = AB = %d" % a, "CF = CD = %d" % a, "EF = %d" % ans],
+                    rubric=[{"text": "엇각을 이용해 △ABE가 이등변삼각형임을 보이고 BE = AB = %d cm" % a, "points": 3}, {"text": "같은 방법으로 CF = CD = %d cm" % a, "points": 3}, {"text": "EF = %d cm" % ans, "points": 2}],
+                    topic="평행사변형과 이등변삼각형", level="중상")
+    return dict(type="essay", prompt=head + "AB = %d cm, EF = %d cm일 때, AD의 길이를 구하시오. (풀이 과정을 쓰시오.)" % (a, ans),
+                figure=fig, answer="%d cm" % d, h=40,
+                model="∠DAE = ∠AEB(엇각)이므로 △ABE는 이등변삼각형, BE = AB = %d. 같은 방법으로 ∠ADF = ∠DFC이므로 CF = CD = %d. BC = BE + EF + FC = %d + %d + %d = %d이므로 AD = BC = %d cm." % (a, a, a, ans, a, d, d),
+                keyPoints=["BE = AB = %d" % a, "CF = CD = %d" % a, "AD = BC = %d" % d],
+                rubric=[{"text": "엇각을 이용해 △ABE가 이등변삼각형임을 보이고 BE = AB = %d cm" % a, "points": 3}, {"text": "같은 방법으로 CF = CD = %d cm" % a, "points": 3}, {"text": "AD = BC = %d cm" % d, "points": 2}],
                 topic="평행사변형과 이등변삼각형", level="중상")
 
 
@@ -445,30 +454,135 @@ def s15(r):
 
 def s16(r):
     while True:
-        a, b = r.sample(range(1, 6), 2)
-        if a < b and gcd(a, b) == 1:
+        a, b = r.sample(range(1, 7), 2)
+        if a < b and gcd(a, b) == 1 and b <= 3 * a:      # 윗변이 너무 짧으면 그림에서 A·D·O가 뭉친다
             break
-    k = r.randint(1, 4)
+    k = r.randint(2, 5) if b <= 4 else r.randint(1, 3)
     aod, aob, boc = a * a * k, a * b * k, b * b * k
     total = k * (a + b) ** 2
-    A, D = (1.0, 2.0), (1.0 + 2 * a, 2.0)
+    hgt = 1.0 * b                                  # 납작하면 O 글자가 밑변에 겹친다 → 높이를 넉넉히
+    A, D = (0.6 * (b - a) + 0.4, hgt), (0.6 * (b - a) + 0.4 + 2 * a, hgt)
     B, C = (0.0, 0.0), (2.0 * b, 0.0)
     O = inter(A, C, B, D)
     s = aod / area(A, O, D)
     assert abs(area(A, O, B) * s - aob) < 1e-6 and abs(area(D, O, C) * s - aob) < 1e-6 and abs(area(B, O, C) * s - boc) < 1e-6
     P = {"A": A, "B": B, "C": C, "D": D, "O": O}
-    fig = svgfig(P, [("A", "B"), ("B", "C"), ("C", "D"), ("D", "A"), ("A", "C"), ("B", "D")], W=160, H=70, off={"O": (0, 10)})
-    prompt = ("오른쪽 그림과 같이 AD ∥ BC인 사다리꼴 ABCD에서 두 대각선의 교점을 O라 하자. △AOD = %d cm^2, △AOB = %d cm^2일 때, 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n"
-              "(1) △DOC의 넓이를 구하시오.\n(2) 사다리꼴 ABCD의 넓이를 구하시오.") % (aod, aob)
+    fig = svgfig(P, [("A", "B"), ("B", "C"), ("C", "D"), ("D", "A"), ("A", "C"), ("B", "D")], W=160, H=92, off={"O": (0, 11)})
+    if r.random() < 0.5:
+        prompt = ("오른쪽 그림과 같이 AD ∥ BC인 사다리꼴 ABCD에서 두 대각선의 교점을 O라 하자. △AOD = %d cm^2, △AOB = %d cm^2일 때, 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n"
+                  "(1) △DOC의 넓이를 구하시오.\n(2) 사다리꼴 ABCD의 넓이를 구하시오.") % (aod, aob)
+        model = ("(1) AD ∥ BC이므로 △ABD = △ACD(밑변 AD 공통, 높이 같음). 공통인 △AOD를 빼면 △DOC = △AOB = %d. "
+                 "(2) △AOD : △AOB = OD : OB = %d : %d이고, △DOC : △BOC = OD : OB이므로 △BOC = %d × %d ÷ %d = %d. 사다리꼴 = %d + %d + %d + %d = %d cm^2."
+                 % (aob, aod, aob, aob, aob, aod, boc, aod, aob, aob, boc, total))
+        kp = ["△ABD = △ACD", "△DOC = %d" % aob, "OD : OB = %d : %d" % (aod, aob), "△BOC = %d" % boc, "넓이 %d" % total]
+        rub = [{"text": "(1) △ABD = △ACD 임을 이유(밑변 AD 공통, 평행선 사이의 높이 같음)와 함께 씀", "points": 3}, {"text": "(1) △DOC = %d cm^2" % aob, "points": 2},
+               {"text": "(2) OD : OB = △AOD : △AOB = %d : %d (높이가 같은 두 삼각형의 넓이의 비 = 밑변의 비)" % (aod, aob), "points": 3}, {"text": "(2) △BOC = %d cm^2" % boc, "points": 3},
+               {"text": "(2) 사다리꼴의 넓이 %d cm^2" % total, "points": 3}]
+    else:
+        prompt = ("오른쪽 그림과 같이 AD ∥ BC인 사다리꼴 ABCD에서 두 대각선의 교점을 O라 하자. △BOC = %d cm^2, △DOC = %d cm^2일 때, 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n"
+                  "(1) △AOB의 넓이를 구하시오.\n(2) 사다리꼴 ABCD의 넓이를 구하시오.") % (boc, aob)
+        model = ("(1) AD ∥ BC이므로 △ABC = △DBC(밑변 BC 공통, 높이 같음). 공통인 △BOC를 빼면 △AOB = △DOC = %d. "
+                 "(2) △DOC : △BOC = OD : OB = %d : %d이고, △AOD : △AOB = OD : OB이므로 △AOD = %d × %d ÷ %d = %d. 사다리꼴 = %d + %d + %d + %d = %d cm^2."
+                 % (aob, aob, boc, aob, aob, boc, aod, aod, aob, aob, boc, total))
+        kp = ["△ABC = △DBC", "△AOB = %d" % aob, "OD : OB = %d : %d" % (aob, boc), "△AOD = %d" % aod, "넓이 %d" % total]
+        rub = [{"text": "(1) △ABC = △DBC 임을 이유(밑변 BC 공통, 평행선 사이의 높이 같음)와 함께 씀", "points": 3}, {"text": "(1) △AOB = %d cm^2" % aob, "points": 2},
+               {"text": "(2) OD : OB = △DOC : △BOC = %d : %d (높이가 같은 두 삼각형의 넓이의 비 = 밑변의 비)" % (aob, boc), "points": 3}, {"text": "(2) △AOD = %d cm^2" % aod, "points": 3},
+               {"text": "(2) 사다리꼴의 넓이 %d cm^2" % total, "points": 3}]
     return dict(type="essay", prompt=prompt, figure=fig, answer="(1) %d cm^2 (2) %d cm^2" % (aob, total), h=62,
-                model="(1) AD ∥ BC이므로 △ABD = △ACD(밑변 AD 공통, 높이 같음). 공통인 △AOD를 빼면 △DOC = △AOB = %d. "
-                      "(2) △AOD : △AOB = OD : OB = %d : %d이고, △DOC : △BOC = OD : OB이므로 △BOC = %d × %d ÷ %d = %d. 사다리꼴 = %d + %d + %d + %d = %d cm^2."
-                      % (aob, aod, aob, aob, aob, aod, boc, aod, aob, aob, boc, total),
-                keyPoints=["△ABD = △ACD", "△DOC = %d" % aob, "OD : OB = %d : %d" % (aod, aob), "△BOC = %d" % boc, "넓이 %d" % total],
-                rubric=[{"text": "(1) △ABD = △ACD 임을 이유와 함께 씀", "points": 3}, {"text": "(1) △DOC = %d cm^2" % aob, "points": 2},
-                        {"text": "(2) OD : OB = △AOD : △AOB = %d : %d" % (aod, aob), "points": 3}, {"text": "(2) △BOC = %d cm^2" % boc, "points": 3},
-                        {"text": "(2) 사다리꼴의 넓이 %d cm^2" % total, "points": 3}],
-                topic="평행선과 넓이", level="최상")
+                model=model, keyPoints=kp, rubric=rub, topic="평행선과 넓이", level="최상")
+
+
+# ======================================================================
+# 정답 번호 고르게 (E팀, 2026-12-15) — 이 파일의 모든 선택형이 여기 mc / mcs / pick_sets 를 거친다.
+# common.mc 는 정답보다 작은(큰) 오답 후보가 모자라면 정답을 가운데로 당겨 ②·③에 몰린다.
+# 여기서는 20회 × 12문항 동안 번호별 사용 횟수(_CNT)를 세어, 덜 쓴 번호에 정답이 오게 오답을 고른다.
+# 오답은 출제자가 준 후보(실수 유형)를 먼저 쓰고, 한쪽이 모자랄 때만 '정답 ± 같은 간격' 값을 보탠다(0·음수·범위 밖 값은 보태지 않는다).
+import common as _cm
+_CNT = [0] * 5
+
+
+def _least(r, feas, cost=None):
+    cost = cost or {}
+    best = min(_CNT[t] + cost.get(t, 0) for t in feas)
+    return r.choice([t for t in feas if _CNT[t] + cost.get(t, 0) == best])
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None):
+    isnum = isinstance(ans, (int, F)) and not isinstance(ans, bool)
+    wrong = list(wrong)
+    if keep_order or not isnum:
+        ch, a = _cm.mc(r, ans, wrong, fmt=fmt, keep_order=keep_order, lo=lo, hi=hi)
+        _CNT[int(a) - 1] += 1
+        return ch, a
+    if (fmt is not None and isinstance(ans, int) and len(wrong) == 4 and all(isinstance(w, int) for w in wrong)
+            and set(wrong) | {ans} == set(range(5)) and not all(str(k) in str(fmt(k)) for k in range(5))):
+        # 보기 번호(0~4)를 넘긴 경우(문장 보기): 정답 자리를 덜 쓴 번호로
+        t = _least(r, range(5))
+        rest = list(wrong); r.shuffle(rest)
+        order = rest[:t] + [ans] + rest[t:]
+        shown = [fmt(k) for k in order]
+        assert len(set(shown)) == 5
+        _CNT[t] += 1
+        return shown, str(t + 1)
+    A = F(ans)
+    ok = lambda v: (lo is None or v > lo) and (hi is None or v <= hi)
+    given = []
+    for w in wrong:
+        if isinstance(w, (int, F)) and not isinstance(w, bool) and F(w) != A and ok(F(w)) and F(w) not in given:
+            given.append(F(w))
+    neg_ok = A <= 0 or any(g <= 0 for g in given)
+    if A.denominator > 1:
+        step = F(1, A.denominator)
+    else:
+        a = abs(A)
+        step = F(1 if a < 30 else 2 if a < 60 else 5 if a < 200 else 10 if a < 1000 else 50)
+        gaps = [abs(g - A) for g in given if g.denominator == 1]
+        if gaps and min(gaps) > step and a >= 30:
+            step = min(gaps) if min(gaps) <= a / 4 else step
+    fills = []
+    for k in range(1, 40):
+        for c in (A - k * step, A + k * step):
+            if c not in given and c not in fills and ok(c) and (neg_ok or c > 0):
+                fills.append(c)
+    sg, lg = [g for g in given if g < A], [g for g in given if g > A]
+    sf = sorted([f for f in fills if f < A], key=lambda v: A - v)
+    lf = sorted([f for f in fills if f > A], key=lambda v: v - A)
+    feas, cost = [], {}
+    for t in range(5):
+        if t <= len(sg) + len(sf) and 4 - t <= len(lg) + len(lf):
+            feas.append(t)
+            cost[t] = 1.5 * (max(0, t - len(sg)) + max(0, 4 - t - len(lg)))
+    assert feas, ("보기를 만들 수 없음", ans, wrong)
+    t = _least(r, feas, cost)
+    chosen = (sg + sf)[:t] + (lg + lf)[:4 - t]
+    chosen = [int(c) if (isinstance(ans, int) and c.denominator == 1) else c for c in chosen]
+    ch, a = _cm.mc(r, ans, chosen, fmt=fmt, lo=lo, hi=hi)
+    assert int(a) - 1 == t, (ans, chosen, a, t)
+    _CNT[t] += 1
+    return ch, a
+
+
+def mcs(r, ans, wrong):
+    """문자열 보기 5개: 정답 자리를 덜 쓴 번호로, 오답은 섞는다."""
+    opts = [w for w in dict.fromkeys(wrong) if w != ans][:4]
+    assert len(opts) == 4, (ans, wrong)
+    t = _least(r, range(5))
+    r.shuffle(opts)
+    order = opts[:t] + [ans] + opts[t:]
+    _CNT[t] += 1
+    return order, str(t + 1)
+
+
+def pick_sets(r, key, SETS):
+    """<보기> 고르기: SETS 순서(ㄱ, ㄴ, …)를 지키면서 정답 key 가 덜 쓴 번호에 오게 나머지 4개를 고른다."""
+    i = SETS.index(key)
+    before, after = SETS[:i], SETS[i + 1:]
+    feas = [t for t in range(5) if t <= len(before) and 4 - t <= len(after)]
+    t = _least(r, feas)
+    opts = sorted(r.sample(before, t) + [key] + r.sample(after, 4 - t), key=SETS.index)
+    _CNT[t] += 1
+    return opts, str(t + 1)
+# ======================================================================
 
 
 if __name__ == "__main__":

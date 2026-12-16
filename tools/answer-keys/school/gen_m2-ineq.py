@@ -20,6 +20,9 @@ def _bat(t):
     t = t.rstrip(")]}' ")
     if not t:
         return False, False
+    _mf = _re.search(r"(\d+)/\d+$", t)          # 73/99 → 구십구분의 칠십삼: 분자로 읽는다  [U 2라운드]
+    if _mf:
+        t = _mf.group(1)
     ch = t[-1]
     if ch.isdigit():
         return ch in "013678", ch in "178"
@@ -217,7 +220,7 @@ def q2(r):
         rel = r.choice(["<", ">", "≤", "≥"])
         if t == "lin":         # 이차항이 없어지는 일차부등식
             Lp, Rp = P((1, 2), (a, 1)), P((1, 2), (c, 0))
-            return "x^2 + %s %s x^2 %s %d" % (L(a, 0), rel, "+" if c > 0 else M, abs(c)), Lp, Rp, rel
+            return "%s %s x^2 %s %d" % (pstr(Lp, ("x",)), rel, "+" if c > 0 else M, abs(c)), Lp, Rp, rel
         if t == "lin2":
             k = r.choice([2, 3]); m = r.choice([1, 4, 5, -1])
             if m == k:
@@ -435,7 +438,7 @@ def q8(r):
     bnd = F(T - box - q * N, p - q)
     assert best == int(bnd)
     wr = [best + 1, best - 1, (T - box) // p, (T - q * N) // (p - q) if (T - q * N) // (p - q) != best else best + 2, N - best]
-    ch, an = mc(r, best, wr, lo=0)
+    ch, an = mc(r, best, wr, lo=0, hi=N)      # 전체 개수 N을 넘지 않게
     boxs = " %d원짜리 바구니에 담아" % box if box else ""
     prompt = "한 개에 %d원인 %s{와} 한 개에 %d원인 %s{을} 합하여 %d개를 사서%s 전체 가격이 %d원 이하가 되게 하려고 한다. %s{은} 최대 몇 개까지 살 수 있는가?" % (
         p, items[0], q, items[1], N, boxs, T, items[0])
@@ -474,7 +477,7 @@ def q10(r):
             break
     assert n == int(bound) + 1
     wr = [n - 1, n + 1, int(bound) if int(bound) != n else n + 2, n + 2, n - 2, G - 1]
-    ch, an = mc(r, n, wr, lo=0)
+    ch, an = mc(r, n, wr, lo=0, hi=G - 1)      # 단체 기준 인원보다 적게
     prompt = "어느 미술관의 입장료는 한 사람당 %d원이고, %d명 이상의 단체는 입장료의 %d%%를 할인해 준다. %d명 미만의 단체가 입장할 때, 몇 명 이상이면 %d명의 단체 입장권을 사는 것이 유리한가?" % (a, G, rate, G, G)
     return dict(type="mc", prompt=prompt, choices=ch, answer=an,
                 why="x명이 입장한다고 하면 %dx > %d × %d × [[%d/100]], x > %s. 최소 %d명." % (a, a, G, 100 - rate, plain(bound), n),
@@ -502,8 +505,8 @@ def q11(r):
     ch, an = mcs(r, ans, wr)
     prompt = "x에 대한 일차부등식 %sx − a ≤ %s{을} 만족시키는 자연수 x가 %d개일 때, 상수 a의 값의 범위는?" % (p, L(q, c), k)
     return dict(type="mc", prompt=prompt.replace(" 1x", " x"), choices=ch, answer=an,
-                why="x ≤ [[%s/%d]]이고 자연수 해가 1, 2, …, %d이려면 %d ≤ [[%s/%d]] < %d. 따라서 %s." % (
-                    pstr(P((1, 1), (c, 0)), ("a",)), d, k, k, pstr(P((1, 1), (c, 0)), ("a",)), d, k + 1, ans), topic="자연수 해의 개수와 미지수의 범위", level="상")
+                why="x ≤ [[%s/%d]]이고 자연수 해가 %s이려면 %d ≤ [[%s/%d]] < %d. 따라서 %s." % (
+                    pstr(P((1, 1), (c, 0)), ("a",)), d, ", ".join(map(str, range(1, k + 1))) if k <= 4 else "1, 2, …, %d" % k, k, pstr(P((1, 1), (c, 0)), ("a",)), d, k + 1, ans), topic="자연수 해의 개수와 미지수의 범위", level="상")
 
 
 def q12(r):
@@ -603,6 +606,12 @@ def s15(r):
                 topic="일차부등식의 활용(농도)", level="상")
 
 
+def pl(t):
+    """풀이·정답표용: [[3/2]]a → (3/2)a, [[3/2]] → 3/2"""
+    t = _re.sub(r"\[\[([^\[\]]+?)/([^\[\]]+?)\]\](?=[a-z])", r"(\1/\2)", t)
+    return t.replace("[[", "").replace("]]", "")
+
+
 def s16(r):
     while True:
         k = r.choice([-4, -3, -2, 2, 3, 4, F(1, 2), -F(1, 2), F(3, 2)])
@@ -630,7 +639,7 @@ def s16(r):
     ks = fs(k)
     co = lambda m, n: ("%s%s" % (pstr(P((m, 1, 0), (n, 0, 1)), ("a", "b")), ""))
     cst = co(s_, t)
-    cst = (" + (%s)" % cst) if (s_ and t) else (" %s %s" % (M, cst[1:]) if cst.startswith(M) else " + " + cst)
+    cst = " %s %s" % (M, cst[1:]) if cst.startswith(M) else " + " + cst      # [U 2라운드] "+ (−3a − 3b)" → "− 3a − 3b"
     second = "(%s)x%s %s 0" % (co(u, v), cst, rel)
     prompt = ("x에 대한 일차부등식 ax + b > 0의 해가 x < %s일 때, 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n"
               "(1) a의 부호를 정하고, b를 a를 사용한 식으로 나타내시오.\n(2) x에 대한 일차부등식 %s의 해를 구하시오.") % (ks, second)
@@ -639,15 +648,108 @@ def s16(r):
              "(2) b = %s{을} 대입하면 %s %s 0. a < 0이고 %s이므로 양변을 %s로 나누면 부등호 방향이 %s: %s.") % (
         ks, ks, bexp, bexp, pstr(P((cx, 1, 1), (c0, 1, 0)), ("a", "x")), rel, "%s %s 0" % (pstr(P((cx, 1)), ("a",)), ">" if cx < 0 else "<"),
         pstr(P((cx, 1)), ("a",)), "바뀌지 않는다" if cx < 0 else "바뀐다", sol_str(S, V))
-    return dict(type="essay", prompt=prompt, answer="(1) a < 0, b = %s (2) %s" % (bexp.replace("[[", "").replace("]]", ""), sol_str(S, V).replace("[[", "").replace("]]", "")),
-                h=70, model=model.replace("[[", "").replace("]]", ""),
-                keyPoints=["a < 0", "b = %s" % bexp.replace("[[", "").replace("]]", ""), "%s %s 0" % (pstr(P((cx, 1, 1), (c0, 1, 0)), ("a", "x")), rel), sol_str(S, V)],
+    return dict(type="essay", prompt=prompt, answer="(1) a < 0, b = %s (2) %s" % (pl(bexp), pl(sol_str(S, V))),
+                h=70, model=pl(model),
+                keyPoints=["a < 0", "b = %s" % pl(bexp), "%s %s 0" % (pl(pstr(P((cx, 1, 1), (c0, 1, 0)), ("a", "x"))), rel), pl(sol_str(S, V))],
                 rubric=[{"text": "(1) 부등호 방향이 바뀌었으므로 a < 0", "points": 3},
-                        {"text": "(1) b = %s" % bexp.replace("[[", "").replace("]]", ""), "points": 3},
-                        {"text": "(2) 부등식을 %s %s 0으로 정리" % (pstr(P((cx, 1, 1), (c0, 1, 0)), ("a", "x")), rel), "points": 3},
-                        {"text": "(2) x의 계수 %s의 부호를 판단함" % pstr(P((cx, 1)), ("a",)), "points": 3},
-                        {"text": "(2) 해 %s" % sol_str(S, V).replace("[[", "").replace("]]", ""), "points": 2}],
+                        {"text": "(1) b = %s" % pl(bexp), "points": 3},
+                        {"text": "(2) 부등식을 %s %s 0으로 정리" % (pl(pstr(P((cx, 1, 1), (c0, 1, 0)), ("a", "x"))), rel), "points": 3},
+                        {"text": "(2) x의 계수 %s의 부호를 판단함 (a < 0을 이용)" % pl(pstr(P((cx, 1)), ("a",))), "points": 3},
+                        {"text": "(2) 해 %s" % pl(sol_str(S, V)), "points": 2}],
                 topic="부등식의 해를 이용하여 미지수의 부호 판단", level="최상")
+
+
+# ======================================================================
+# 정답 번호 고르게 (E팀, 2026-12-15) — 이 파일의 모든 선택형이 여기 mc / mcs / pick_sets 를 거친다.
+# common.mc 는 정답보다 작은(큰) 오답 후보가 모자라면 정답을 가운데로 당겨 ②·③에 몰린다.
+# 여기서는 20회 × 12문항 동안 번호별 사용 횟수(_CNT)를 세어, 덜 쓴 번호에 정답이 오게 오답을 고른다.
+# 오답은 출제자가 준 후보(실수 유형)를 먼저 쓰고, 한쪽이 모자랄 때만 '정답 ± 같은 간격' 값을 보탠다(0·음수·범위 밖 값은 보태지 않는다).
+import common as _cm
+_CNT = [0] * 5
+
+
+def _least(r, feas, cost=None):
+    cost = cost or {}
+    best = min(_CNT[t] + cost.get(t, 0) for t in feas)
+    return r.choice([t for t in feas if _CNT[t] + cost.get(t, 0) == best])
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None):
+    isnum = isinstance(ans, (int, F)) and not isinstance(ans, bool)
+    wrong = list(wrong)
+    if keep_order or not isnum:
+        ch, a = _cm.mc(r, ans, wrong, fmt=fmt, keep_order=keep_order, lo=lo, hi=hi)
+        _CNT[int(a) - 1] += 1
+        return ch, a
+    if (fmt is not None and isinstance(ans, int) and len(wrong) == 4 and all(isinstance(w, int) for w in wrong)
+            and set(wrong) | {ans} == set(range(5)) and not all(str(k) in str(fmt(k)) for k in range(5))):
+        # 보기 번호(0~4)를 넘긴 경우(문장 보기): 정답 자리를 덜 쓴 번호로
+        t = _least(r, range(5))
+        rest = list(wrong); r.shuffle(rest)
+        order = rest[:t] + [ans] + rest[t:]
+        shown = [fmt(k) for k in order]
+        assert len(set(shown)) == 5
+        _CNT[t] += 1
+        return shown, str(t + 1)
+    A = F(ans)
+    ok = lambda v: (lo is None or v > lo) and (hi is None or v <= hi)
+    given = []
+    for w in wrong:
+        if isinstance(w, (int, F)) and not isinstance(w, bool) and F(w) != A and ok(F(w)) and F(w) not in given:
+            given.append(F(w))
+    neg_ok = A <= 0 or any(g <= 0 for g in given)
+    if A.denominator > 1:
+        step = F(1, A.denominator)
+    else:
+        a = abs(A)
+        step = F(1 if a < 30 else 2 if a < 60 else 5 if a < 200 else 10 if a < 1000 else 50)
+        gaps = [abs(g - A) for g in given if g.denominator == 1]
+        if gaps and min(gaps) > step and a >= 30:
+            step = min(gaps) if min(gaps) <= a / 4 else step
+    fills = []
+    for k in range(1, 40):
+        for c in (A - k * step, A + k * step):
+            if c not in given and c not in fills and ok(c) and (neg_ok or c > 0):
+                fills.append(c)
+    sg, lg = [g for g in given if g < A], [g for g in given if g > A]
+    sf = sorted([f for f in fills if f < A], key=lambda v: A - v)
+    lf = sorted([f for f in fills if f > A], key=lambda v: v - A)
+    feas, cost = [], {}
+    for t in range(5):
+        if t <= len(sg) + len(sf) and 4 - t <= len(lg) + len(lf):
+            feas.append(t)
+            cost[t] = 1.5 * (max(0, t - len(sg)) + max(0, 4 - t - len(lg)))
+    assert feas, ("보기를 만들 수 없음", ans, wrong)
+    t = _least(r, feas, cost)
+    chosen = (sg + sf)[:t] + (lg + lf)[:4 - t]
+    chosen = [int(c) if (isinstance(ans, int) and c.denominator == 1) else c for c in chosen]
+    ch, a = _cm.mc(r, ans, chosen, fmt=fmt, lo=lo, hi=hi)
+    assert int(a) - 1 == t, (ans, chosen, a, t)
+    _CNT[t] += 1
+    return ch, a
+
+
+def mcs(r, ans, wrong):
+    """문자열 보기 5개: 정답 자리를 덜 쓴 번호로, 오답은 섞는다."""
+    opts = [w for w in dict.fromkeys(wrong) if w != ans][:4]
+    assert len(opts) == 4, (ans, wrong)
+    t = _least(r, range(5))
+    r.shuffle(opts)
+    order = opts[:t] + [ans] + opts[t:]
+    _CNT[t] += 1
+    return order, str(t + 1)
+
+
+def pick_sets(r, key, SETS):
+    """<보기> 고르기: SETS 순서(ㄱ, ㄴ, …)를 지키면서 정답 key 가 덜 쓴 번호에 오게 나머지 4개를 고른다."""
+    i = SETS.index(key)
+    before, after = SETS[:i], SETS[i + 1:]
+    feas = [t for t in range(5) if t <= len(before) and 4 - t <= len(after)]
+    t = _least(r, feas)
+    opts = sorted(r.sample(before, t) + [key] + r.sample(after, 4 - t), key=SETS.index)
+    _CNT[t] += 1
+    return opts, str(t + 1)
+# ======================================================================
 
 
 if __name__ == "__main__":

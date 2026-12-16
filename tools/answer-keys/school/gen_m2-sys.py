@@ -20,6 +20,9 @@ def _bat(t):
     t = t.rstrip(")]}' ")
     if not t:
         return False, False
+    _mf = _re.search(r"(\d+)/\d+$", t)          # 73/99 → 구십구분의 칠십삼: 분자로 읽는다  [U 2라운드]
+    if _mf:
+        t = _mf.group(1)
     ch = t[-1]
     if ch.isdigit():
         return ch in "013678", ch in "178"
@@ -297,7 +300,7 @@ def q4(r):
     assert solve2(a1, b1, c1, a2, b2, c2) == (x0, y0)
     ans = pair(x0, y0)
     # 오답: 한 식만 만족하는 해, 자리 바꿈, 부호
-    cand = [pair(y0, x0), pair(-x0, y0), pair(x0, -y0), pair(x0 + 1, y0), pair(x0, y0 + 1)]
+    cand = [pair(y0, x0), pair(-x0, y0), pair(x0, -y0), pair(x0 + 1, y0), pair(x0, y0 + 1), pair(-x0, -y0), pair(x0 - 1, y0), pair(x0, y0 - 1)]
     for t in range(-6, 8):
         if b1 and (c1 - a1 * t) % b1 == 0 and (t, (c1 - a1 * t) // b1) != (x0, y0):
             cand.insert(0, pair(t, (c1 - a1 * t) // b1)); break
@@ -429,7 +432,7 @@ def q9(r):
             break
     who = r.choice(["어른", "학생"])
     ans = x if who == "어른" else N - x
-    ch, an = mc(r, ans, [N - ans, ans + 1, ans - 1, ans + 2, T // (A + B)], lo=0)
+    ch, an = mc(r, ans, [N - ans, ans + 1, ans - 1, ans + 2, T // (A + B)], lo=0, hi=N - 1)      # 사람 수는 전체 N명보다 적게
     prompt = "어느 박물관의 입장료는 어른이 %d원, 학생이 %d원이다. 어른과 학생을 합하여 %d명이 입장하고 입장료로 모두 %d원을 냈을 때, 입장한 %s의 수는?" % (A, B, N, T, who)
     return dict(type="mc", prompt=prompt, choices=ch, answer=an,
                 why="어른 x명, 학생 y명: x + y = %d, %dx + %dy = %d. x = %d, y = %d." % (N, A, B, T, x, N - x), topic="연립방정식의 활용(가격)", level="중상")
@@ -441,7 +444,7 @@ def q10(r):
         x, y = r.randint(1, 8), r.randint(1, 10)
         T = F(x, v1) + F(y, v2)
         mins = T * 60
-        if mins.denominator == 1 and 30 <= mins <= 240 and mins % 60 != 0:
+        if mins.denominator == 1 and 30 <= mins <= 240 and mins % 60 != 0 and x + y >= 7:      # 보기 5개가 모두 전체 거리보다 짧게 나오도록
             break
     D = x + y
     h, m = divmod(int(mins), 60)
@@ -449,7 +452,7 @@ def q10(r):
     assert solve2(1, 1, D, F(1, v1), F(1, v2), T) == (x, y)
     ask = r.choice(["걸어간", "뛰어간"])
     ans = x if ask == "걸어간" else y
-    ch, an = mc(r, ans, [D - ans, ans + 1, ans - 1, ans + 2, int(T * v1)], lo=0, fmt=lambda v: fs(v) + " km")
+    ch, an = mc(r, ans, [D - ans, ans + 1, ans - 1, ans + 2, int(T * v1)], lo=0, hi=D - 1, fmt=lambda v: fs(v) + " km")      # 전체 거리보다 짧게
     prompt = "집에서 %d km 떨어진 도서관까지 가는데 처음에는 시속 %d km로 걷다가 도중에 시속 %d km로 뛰어갔더니 모두 %s{이} 걸렸다. %s 거리는?" % (D, v1, v2, ts, ask)
     return dict(type="mc", prompt=prompt, choices=ch, answer=an,
                 why="걸은 거리 x km, 뛴 거리 y km: x + y = %d, [[x/%d]] + [[y/%d]] = %s. x = %d, y = %d." % (D, v1, v2, plain(T), x, y), topic="연립방정식의 활용(거리·속력·시간)", level="중상")
@@ -470,7 +473,7 @@ def q11(r):
     x0, y0 = sol
     fig = sys_svg([["ax + by = %s" % fs(c1).replace("-", M), "bx + ay = %s" % fs(c2).replace("-", M)]])
     ans = pair(x0, y0)
-    cand = [pair(p, q), pair(q, p), pair(y0, x0), pair(-x0, y0), pair(x0, -y0), pair(a, b)]
+    cand = [pair(p, q), pair(q, p), pair(y0, x0), pair(-x0, y0), pair(x0, -y0), pair(a, b), pair(-x0, -y0), pair(x0 + 1, y0), pair(x0, y0 - 1), pair(x0 - 1, y0 + 1)]
     ch, an = mcs(r, ans, cand)
     prompt = "연립방정식 [그림]에서 a와 b를 서로 바꾸어 놓고 풀었더니 해가 x = %d, y = %d이었다. 처음 연립방정식의 해는? (단, a, b는 상수)" % (p, q)
     prompt = prompt.replace("연립방정식 [그림]에서", "다음 연립방정식에서")
@@ -558,9 +561,9 @@ def s15(r):
     while True:
         a, b = r.choice(pairs)
         T = F(a * b, a + b)
-        m = r.randint(1, a - 1)
+        m = r.randint(2, a - 1)
         n = b * (1 - F(m, a))
-        if T.denominator == 1 and n.denominator == 1 and m != T and n != T and n > 0:
+        if T.denominator == 1 and n.denominator == 1 and m != T and n != T and n > 1:        # 1일이면 식에 1y 가 생긴다
             break
     T, n = int(T), int(n)
     sol = solve2(T, T, 1, m, n, 1)
@@ -598,6 +601,99 @@ def s16(r):
                         {"text": "(2) 속력 초속 %d m" % y, "points": 2}, {"text": "(2) 기차의 길이 %d m" % x, "points": 3},
                         {"text": "(2) 가려져 보이지 않는 시간 (%d − %d) ÷ %d = %d초" % (L3, x, y, hid), "points": 3}],
                 topic="연립방정식의 활용(기차와 터널)", level="최상")
+
+
+# ======================================================================
+# 정답 번호 고르게 (E팀, 2026-12-15) — 이 파일의 모든 선택형이 여기 mc / mcs / pick_sets 를 거친다.
+# common.mc 는 정답보다 작은(큰) 오답 후보가 모자라면 정답을 가운데로 당겨 ②·③에 몰린다.
+# 여기서는 20회 × 12문항 동안 번호별 사용 횟수(_CNT)를 세어, 덜 쓴 번호에 정답이 오게 오답을 고른다.
+# 오답은 출제자가 준 후보(실수 유형)를 먼저 쓰고, 한쪽이 모자랄 때만 '정답 ± 같은 간격' 값을 보탠다(0·음수·범위 밖 값은 보태지 않는다).
+import common as _cm
+_CNT = [0] * 5
+
+
+def _least(r, feas, cost=None):
+    cost = cost or {}
+    best = min(_CNT[t] + cost.get(t, 0) for t in feas)
+    return r.choice([t for t in feas if _CNT[t] + cost.get(t, 0) == best])
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None):
+    isnum = isinstance(ans, (int, F)) and not isinstance(ans, bool)
+    wrong = list(wrong)
+    if keep_order or not isnum:
+        ch, a = _cm.mc(r, ans, wrong, fmt=fmt, keep_order=keep_order, lo=lo, hi=hi)
+        _CNT[int(a) - 1] += 1
+        return ch, a
+    if (fmt is not None and isinstance(ans, int) and len(wrong) == 4 and all(isinstance(w, int) for w in wrong)
+            and set(wrong) | {ans} == set(range(5)) and not all(str(k) in str(fmt(k)) for k in range(5))):
+        # 보기 번호(0~4)를 넘긴 경우(문장 보기): 정답 자리를 덜 쓴 번호로
+        t = _least(r, range(5))
+        rest = list(wrong); r.shuffle(rest)
+        order = rest[:t] + [ans] + rest[t:]
+        shown = [fmt(k) for k in order]
+        assert len(set(shown)) == 5
+        _CNT[t] += 1
+        return shown, str(t + 1)
+    A = F(ans)
+    ok = lambda v: (lo is None or v > lo) and (hi is None or v <= hi)
+    given = []
+    for w in wrong:
+        if isinstance(w, (int, F)) and not isinstance(w, bool) and F(w) != A and ok(F(w)) and F(w) not in given:
+            given.append(F(w))
+    neg_ok = A <= 0 or any(g <= 0 for g in given)
+    if A.denominator > 1:
+        step = F(1, A.denominator)
+    else:
+        a = abs(A)
+        step = F(1 if a < 30 else 2 if a < 60 else 5 if a < 200 else 10 if a < 1000 else 50)
+        gaps = [abs(g - A) for g in given if g.denominator == 1]
+        if gaps and min(gaps) > step and a >= 30:
+            step = min(gaps) if min(gaps) <= a / 4 else step
+    fills = []
+    for k in range(1, 40):
+        for c in (A - k * step, A + k * step):
+            if c not in given and c not in fills and ok(c) and (neg_ok or c > 0):
+                fills.append(c)
+    sg, lg = [g for g in given if g < A], [g for g in given if g > A]
+    sf = sorted([f for f in fills if f < A], key=lambda v: A - v)
+    lf = sorted([f for f in fills if f > A], key=lambda v: v - A)
+    feas, cost = [], {}
+    for t in range(5):
+        if t <= len(sg) + len(sf) and 4 - t <= len(lg) + len(lf):
+            feas.append(t)
+            cost[t] = 1.5 * (max(0, t - len(sg)) + max(0, 4 - t - len(lg)))
+    assert feas, ("보기를 만들 수 없음", ans, wrong)
+    t = _least(r, feas, cost)
+    chosen = (sg + sf)[:t] + (lg + lf)[:4 - t]
+    chosen = [int(c) if (isinstance(ans, int) and c.denominator == 1) else c for c in chosen]
+    ch, a = _cm.mc(r, ans, chosen, fmt=fmt, lo=lo, hi=hi)
+    assert int(a) - 1 == t, (ans, chosen, a, t)
+    _CNT[t] += 1
+    return ch, a
+
+
+def mcs(r, ans, wrong):
+    """문자열 보기 5개: 정답 자리를 덜 쓴 번호로, 오답은 섞는다."""
+    opts = [w for w in dict.fromkeys(wrong) if w != ans][:4]
+    assert len(opts) == 4, (ans, wrong)
+    t = _least(r, range(5))
+    r.shuffle(opts)
+    order = opts[:t] + [ans] + opts[t:]
+    _CNT[t] += 1
+    return order, str(t + 1)
+
+
+def pick_sets(r, key, SETS):
+    """<보기> 고르기: SETS 순서(ㄱ, ㄴ, …)를 지키면서 정답 key 가 덜 쓴 번호에 오게 나머지 4개를 고른다."""
+    i = SETS.index(key)
+    before, after = SETS[:i], SETS[i + 1:]
+    feas = [t for t in range(5) if t <= len(before) and 4 - t <= len(after)]
+    t = _least(r, feas)
+    opts = sorted(r.sample(before, t) + [key] + r.sample(after, 4 - t), key=SETS.index)
+    _CNT[t] += 1
+    return opts, str(t + 1)
+# ======================================================================
 
 
 if __name__ == "__main__":

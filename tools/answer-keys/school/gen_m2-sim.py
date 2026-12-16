@@ -156,7 +156,7 @@ def q2(r):
         p, q, s = sorted(r.sample(range(3, 10), 3))
         if p + q > s:
             break
-    k = F(r.choice([2, 3, 4, 5]), r.choice([1, 2]))
+    k = F(r.choice([3, 4, 5, 6]), r.choice([1, 2]))        # k = 1(같은 삼각형)이 되지 않게
     good = sorted([p * k, q * k, s * k])
     if any(x.denominator != 1 for x in good):
         k = F(2); good = [p * 2, q * 2, s * 2]
@@ -242,7 +242,7 @@ def q5(r):
 
 
 def q6(r):
-    cands = [(p, q) for p in range(1, 17) for q in range(1, 33) if p != q and isqrt(p * q) ** 2 == p * q]
+    cands = [(p, q) for p in range(2, 17) for q in range(2, 33) if p != q and isqrt(p * q) ** 2 == p * q and max(p, q) <= 4 * min(p, q)]   # 너무 납작한 그림 제외
     p, q = r.choice(cands)
     h = isqrt(p * q)
     B, C = (0, 0), (p + q, 0); D = (p, 0); A = (p, h)
@@ -312,16 +312,16 @@ def q8(r):
 def q9(r):
     while True:
         a, b = r.randint(4, 14), r.randint(8, 24)
-        if b > a + 2 and (a + b) % 2 == 0:
+        if b - a >= 0.36 * b and (a + b) % 2 == 0:          # P, Q 사이가 좁으면 글자가 겹친다
             break
-    A, D = (2.0, 4.0), (2.0 + a, 4.0); B, C = (0.0, 0.0), (float(b), 0.0)
+    A, D = (0.5 * (b - a) - 1.0, 0.5 * b), (0.5 * (b - a) - 1.0 + a, 0.5 * b); B, C = (0.0, 0.0), (float(b), 0.0)
     M, N = along(A, B, 0.5), along(D, C, 0.5)
     Pp = inter(M, N, B, D); Q = inter(M, N, A, C)
     vals = {"MN": F(a + b, 2), "PQ": F(b - a, 2), "MQ": F(b, 2), "MP": F(a, 2)}
     assert abs(math.dist(M, N) - float(vals["MN"])) < 1e-9 and abs(math.dist(Pp, Q) - float(vals["PQ"])) < 1e-9 and abs(math.dist(M, Q) - float(vals["MQ"])) < 1e-9
     P = {"A": A, "B": B, "C": C, "D": D, "M": M, "N": N, "P": Pp, "Q": Q}
-    fig = svgfig(P, [("A", "B"), ("B", "C"), ("C", "D"), ("D", "A"), ("M", "N"), ("A", "C"), ("B", "D")], W=170, H=80,
-                 off={"P": (-2, -8), "Q": (2, -8), "M": (-8, 0), "N": (8, 0)})
+    fig = svgfig(P, [("A", "B"), ("B", "C"), ("C", "D"), ("D", "A"), ("M", "N"), ("A", "C"), ("B", "D")], W=170, H=100,
+                 off={"P": (7, 10), "Q": (-7, 10), "M": (-8, 0), "N": (8, 0)})
     ask = r.choice(["PQ", "MQ", "PQ"])
     ans = vals[ask]
     ch, an = mc(r, ans, [v for k, v in vals.items() if k != ask] + [F(b - a), F(a + b)], lo=0)
@@ -412,21 +412,26 @@ def s13(r):
 
 
 def s14(r):
-    cands = [(c, p) for c in range(4, 25) for p in range(2, c) if (c * c) % p == 0 and c * c // p - p >= 2 and c * c // p <= 40]
+    cands = [(c, p) for c in range(4, 31) for p in range(2, c) if (c * c) % p == 0 and c * c // p - p >= 2 and c * c // p <= 50
+             and max(p, c * c // p - p) <= 4 * min(p, c * c // p - p)]            # 너무 납작한 그림 제외
     c, p = r.choice(cands)
+    flip = r.random() < 0.5                     # False: AB, BD를 주고 DC / True: AC, CD를 주고 BD
     bc = c * c // p
     dc = bc - p
-    B, C = (0, 0), (bc, 0); D = (p, 0)
-    h = math.sqrt(c * c - p * p); A = (p, h)
+    B, C = (0, 0), (bc, 0); D = (bc - p, 0) if flip else (p, 0)
+    h = math.sqrt(c * c - p * p); A = (D[0], h)
     P = {"A": A, "B": B, "C": C, "D": D}
-    assert abs(ang_at(P, "A", "B", "C") - 90) < 1e-6
+    assert abs(ang_at(P, "A", "B", "C") - 90) < 1e-6 and abs(math.dist(A, C if flip else B) - c) < 1e-6
     fig = svgfig(P, [("A", "B"), ("B", "C"), ("C", "A"), ("A", "D")], right=[("D", "A", "C"), ("A", "B", "C")], W=150, H=80, off={"D": (0, 9)})
-    return dict(type="essay", prompt="오른쪽 그림과 같이 ∠BAC = 90°인 직각삼각형 ABC의 꼭짓점 A에서 빗변 BC에 내린 수선의 발을 D라 하자. AB = %d cm, BD = %d cm일 때, DC의 길이를 구하시오. (풀이 과정을 쓰시오.)" % (c, p),
+    s1, s2, s3, v, tri = ("AC", "CD", "BD", "C", "△DAC") if flip else ("AB", "BD", "DC", "B", "△DBA")
+    ang2 = "∠ADC" if flip else "∠BDA"
+    return dict(type="essay", prompt="오른쪽 그림과 같이 ∠BAC = 90°인 직각삼각형 ABC의 꼭짓점 A에서 빗변 BC에 내린 수선의 발을 D라 하자. %s = %d cm, %s = %d cm일 때, %s의 길이를 구하시오. (풀이 과정을 쓰시오.)" % (s1, c, s2, p, s3),
                 figure=fig, answer="%d cm" % dc, h=42,
-                model="△ABC와 △DBA에서 ∠B는 공통, ∠BAC = ∠BDA = 90°이므로 △ABC ∽ △DBA(AA 닮음). AB : DB = BC : BA이므로 AB^2 = BD × BC, %d = %d × BC, BC = %d. DC = %d − %d = %d cm." % (c * c, p, bc, bc, p, dc),
-                keyPoints=["△ABC ∽ △DBA (AA)", "AB^2 = BD × BC", "BC = %d" % bc, "DC = %d" % dc],
-                rubric=[{"text": "△ABC ∽ △DBA 임을 AA 닮음으로 보임", "points": 3}, {"text": "AB^2 = BD × BC 로 BC = %d cm" % bc, "points": 3},
-                        {"text": "DC = %d cm" % dc, "points": 2}],
+                model="△ABC와 %s에서 ∠%s는 공통, ∠BAC = %s = 90°이므로 △ABC ∽ %s(AA 닮음). 대응변의 길이의 비가 같으므로 %s^2 = %s × BC, %d = %d × BC, BC = %d. %s = %d − %d = %d cm." % (
+                    tri, v, ang2, tri, s1, s2, c * c, p, bc, s3, bc, p, dc),
+                keyPoints=["△ABC ∽ %s (AA)" % tri, "%s^2 = %s × BC" % (s1, s2), "BC = %d" % bc, "%s = %d" % (s3, dc)],
+                rubric=[{"text": "△ABC ∽ %s 임을 AA 닮음(공통인 각, 직각)으로 보임" % tri, "points": 3}, {"text": "%s^2 = %s × BC (또는 비례식 %s : %s = BC : %s)로 BC = %d cm" % (s1, s2, s1, s2, s1, bc), "points": 3},
+                        {"text": "%s = %d cm" % (s3, dc), "points": 2}],
                 topic="직각삼각형의 닮음", level="중상")
 
 
@@ -456,19 +461,19 @@ def s15(r):
 
 def s16(r):
     while True:
-        a, b = r.sample(range(1, 7), 2)
-        if a < b and gcd(a, b) == 1:
+        a, b = r.sample(range(1, 8), 2)
+        if a < b and gcd(a, b) == 1 and b <= 3 * a:
             break
-    k = r.randint(1, 4)
+    k = r.randint(2, 7) if b <= 3 else r.randint(1, 4)
     s = a * a * k
     aob = a * b * k; boc = b * b * k
     total = k * (a + b) ** 2
-    A, D = (1.0, 2.5), (1.0 + 2 * a, 2.5); B, C = (0.0, 0.0), (2.0 * b, 0.0)
+    A, D = (0.6 * (b - a) + 0.4, 1.0 * b), (0.6 * (b - a) + 0.4 + 2 * a, 1.0 * b); B, C = (0.0, 0.0), (2.0 * b, 0.0)
     O = inter(A, C, B, D)
     sc = s / area(A, O, D)
     assert abs(area(B, O, C) * sc - boc) < 1e-6 and abs(area(A, B, C, D) * sc - total) < 1e-6
     P = {"A": A, "B": B, "C": C, "D": D, "O": O}
-    fig = svgfig(P, [("A", "B"), ("B", "C"), ("C", "D"), ("D", "A"), ("A", "C"), ("B", "D")], W=160, H=72, off={"O": (0, 10)})
+    fig = svgfig(P, [("A", "B"), ("B", "C"), ("C", "D"), ("D", "A"), ("A", "C"), ("B", "D")], W=160, H=92, off={"O": (0, 11)})
     AD, BC = a * 3, b * 3
     prompt = ("오른쪽 그림과 같이 AD ∥ BC인 사다리꼴 ABCD에서 두 대각선의 교점을 O라 하자. AD = %d cm, BC = %d cm이고 △AOD의 넓이가 %d cm^2일 때, 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n"
               "(1) △AOD와 △COB의 넓이의 비를 가장 간단한 자연수의 비로 나타내시오.\n(2) 사다리꼴 ABCD의 넓이를 구하시오.") % (AD, BC, s)
@@ -481,6 +486,99 @@ def s16(r):
                         {"text": "(2) △COB = %d cm^2" % boc, "points": 2}, {"text": "(2) 높이가 같은 삼각형의 넓이의 비로 △AOB = △DOC = %d cm^2" % aob, "points": 4},
                         {"text": "(2) 사다리꼴의 넓이 %d cm^2" % total, "points": 2}],
                 topic="닮은 도형의 넓이의 비", level="최상")
+
+
+# ======================================================================
+# 정답 번호 고르게 (E팀, 2026-12-15) — 이 파일의 모든 선택형이 여기 mc / mcs / pick_sets 를 거친다.
+# common.mc 는 정답보다 작은(큰) 오답 후보가 모자라면 정답을 가운데로 당겨 ②·③에 몰린다.
+# 여기서는 20회 × 12문항 동안 번호별 사용 횟수(_CNT)를 세어, 덜 쓴 번호에 정답이 오게 오답을 고른다.
+# 오답은 출제자가 준 후보(실수 유형)를 먼저 쓰고, 한쪽이 모자랄 때만 '정답 ± 같은 간격' 값을 보탠다(0·음수·범위 밖 값은 보태지 않는다).
+import common as _cm
+_CNT = [0] * 5
+
+
+def _least(r, feas, cost=None):
+    cost = cost or {}
+    best = min(_CNT[t] + cost.get(t, 0) for t in feas)
+    return r.choice([t for t in feas if _CNT[t] + cost.get(t, 0) == best])
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None):
+    isnum = isinstance(ans, (int, F)) and not isinstance(ans, bool)
+    wrong = list(wrong)
+    if keep_order or not isnum:
+        ch, a = _cm.mc(r, ans, wrong, fmt=fmt, keep_order=keep_order, lo=lo, hi=hi)
+        _CNT[int(a) - 1] += 1
+        return ch, a
+    if (fmt is not None and isinstance(ans, int) and len(wrong) == 4 and all(isinstance(w, int) for w in wrong)
+            and set(wrong) | {ans} == set(range(5)) and not all(str(k) in str(fmt(k)) for k in range(5))):
+        # 보기 번호(0~4)를 넘긴 경우(문장 보기): 정답 자리를 덜 쓴 번호로
+        t = _least(r, range(5))
+        rest = list(wrong); r.shuffle(rest)
+        order = rest[:t] + [ans] + rest[t:]
+        shown = [fmt(k) for k in order]
+        assert len(set(shown)) == 5
+        _CNT[t] += 1
+        return shown, str(t + 1)
+    A = F(ans)
+    ok = lambda v: (lo is None or v > lo) and (hi is None or v <= hi)
+    given = []
+    for w in wrong:
+        if isinstance(w, (int, F)) and not isinstance(w, bool) and F(w) != A and ok(F(w)) and F(w) not in given:
+            given.append(F(w))
+    neg_ok = A <= 0 or any(g <= 0 for g in given)
+    if A.denominator > 1:
+        step = F(1, A.denominator)
+    else:
+        a = abs(A)
+        step = F(1 if a < 30 else 2 if a < 60 else 5 if a < 200 else 10 if a < 1000 else 50)
+        gaps = [abs(g - A) for g in given if g.denominator == 1]
+        if gaps and min(gaps) > step and a >= 30:
+            step = min(gaps) if min(gaps) <= a / 4 else step
+    fills = []
+    for k in range(1, 40):
+        for c in (A - k * step, A + k * step):
+            if c not in given and c not in fills and ok(c) and (neg_ok or c > 0):
+                fills.append(c)
+    sg, lg = [g for g in given if g < A], [g for g in given if g > A]
+    sf = sorted([f for f in fills if f < A], key=lambda v: A - v)
+    lf = sorted([f for f in fills if f > A], key=lambda v: v - A)
+    feas, cost = [], {}
+    for t in range(5):
+        if t <= len(sg) + len(sf) and 4 - t <= len(lg) + len(lf):
+            feas.append(t)
+            cost[t] = 1.5 * (max(0, t - len(sg)) + max(0, 4 - t - len(lg)))
+    assert feas, ("보기를 만들 수 없음", ans, wrong)
+    t = _least(r, feas, cost)
+    chosen = (sg + sf)[:t] + (lg + lf)[:4 - t]
+    chosen = [int(c) if (isinstance(ans, int) and c.denominator == 1) else c for c in chosen]
+    ch, a = _cm.mc(r, ans, chosen, fmt=fmt, lo=lo, hi=hi)
+    assert int(a) - 1 == t, (ans, chosen, a, t)
+    _CNT[t] += 1
+    return ch, a
+
+
+def mcs(r, ans, wrong):
+    """문자열 보기 5개: 정답 자리를 덜 쓴 번호로, 오답은 섞는다."""
+    opts = [w for w in dict.fromkeys(wrong) if w != ans][:4]
+    assert len(opts) == 4, (ans, wrong)
+    t = _least(r, range(5))
+    r.shuffle(opts)
+    order = opts[:t] + [ans] + opts[t:]
+    _CNT[t] += 1
+    return order, str(t + 1)
+
+
+def pick_sets(r, key, SETS):
+    """<보기> 고르기: SETS 순서(ㄱ, ㄴ, …)를 지키면서 정답 key 가 덜 쓴 번호에 오게 나머지 4개를 고른다."""
+    i = SETS.index(key)
+    before, after = SETS[:i], SETS[i + 1:]
+    feas = [t for t in range(5) if t <= len(before) and 4 - t <= len(after)]
+    t = _least(r, feas)
+    opts = sorted(r.sample(before, t) + [key] + r.sample(after, 4 - t), key=SETS.index)
+    _CNT[t] += 1
+    return opts, str(t + 1)
+# ======================================================================
 
 
 if __name__ == "__main__":
