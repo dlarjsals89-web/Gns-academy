@@ -122,16 +122,13 @@ public class MainActivity extends AppCompatActivity {
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
-                if (privacyOpen && web.canGoBack()) {
-                    web.goBack();
+                if (privacyOpen) {
+                    if (web.canGoBack()) web.goBack();
+                    else { privacyOpen = false; selectTab(currentTab); }
                     return;
                 }
                 if (currentTab != TAB_PROGRESS) {
                     selectTab(TAB_PROGRESS);
-                    return;
-                }
-                if (web.canGoBack()) {
-                    web.goBack();
                     return;
                 }
                 finish();
@@ -245,6 +242,8 @@ public class MainActivity extends AppCompatActivity {
                 pageReady = true;
                 errorBox.setVisibility(View.GONE);
                 if (currentUrl.contains("world.html") || currentUrl.contains("my-report.html")) {
+                    // 탭 사이 이동의 이전 기록이 뒤로가기에 남지 않게 비운다 (개인정보처리방침만 goBack 사용)
+                    view.clearHistory();
                     injectPrelude();
                     // 페이지가 자기 데이터를 다 읽은 뒤 한 번 더 맞춰 준다
                     view.postDelayed(MainActivity.this::injectPrelude, 2500);
