@@ -3,6 +3,79 @@
 범위: 이산확률변수의 확률분포·기댓값·분산·표준편차, E(aX+b)·V(aX+b), 이항분포, 연속확률변수와 확률밀도함수, 정규분포·표준정규분포."""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 
+
+# ---------------------------------------------------------------- 정답 번호 고르게 (검수 I팀, 12/15)
+# 한 회차의 선택형 12문항에 정답 자리 ①~⑤를 2~3번씩 나눠 준다(문항 내용의 난수 순서는 건드리지 않는다).
+# 오답은 주어진 후보(학생 실수 유형)를 먼저 쓰고, 정답보다 작은/큰 쪽이 모자랄 때만 '정답 ± 같은 간격' 값으로 채운다.
+import random as _rnd
+_mc_common = mc
+
+
+def _slot(r):
+    if not getattr(r, "_slots", None):
+        rr = _rnd.Random(repr(r.getstate()[1][:6]))
+        L = [0, 1, 2, 3, 4] * 3
+        rr.shuffle(L)
+        r._slots = L
+    return r._slots.pop()
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None, fill=True):
+    if keep_order or not isinstance(ans, (int, F)) or isinstance(ans, bool):
+        return _mc_common(r, ans, wrong, fmt=fmt, keep_order=keep_order, lo=lo, hi=hi)
+    f = fmt or fs
+
+    def ok(w):
+        if not isinstance(w, (int, F)) or isinstance(w, bool) or w == ans:
+            return False
+        if (lo is not None and not w > lo) or (hi is not None and not w <= hi):
+            return False
+        try:
+            return f(w) != f(ans)
+        except Exception:
+            return False
+    cands = []
+    for w in wrong:
+        if isinstance(w, F) and w.denominator == 1 and isinstance(ans, int):
+            w = int(w)
+        if ok(w) and w not in cands:
+            cands.append(w)
+    pos_only = ans > 0 and all(w > 0 for w in cands)
+    lows, highs = [w for w in cands if w < ans], [w for w in cands if w > ans]
+    if fill:
+        if isinstance(ans, F) and ans.denominator > 1:
+            step = F(1, ans.denominator)
+        else:
+            gaps = [abs(w - ans) for w in cands if F(w).denominator == 1]
+            step = int(min(gaps)) if gaps else 1
+        k = 1
+        while (len(lows) < 4 or len(highs) < 4) and k <= 40:
+            for c, side in ((ans - step * k, lows), (ans + step * k, highs)):
+                if len(side) < 4 and ok(c) and c not in lows and c not in highs and (c > 0 or not pos_only):
+                    side.append(c)
+            k += 1
+        if len(lows) < 4 and ans > 0 and (F(ans).denominator > 1 or any(F(w).denominator > 1 for w in cands)):
+            # 양수인 값(넓이·거리)에서 작은 쪽 보기가 모자라면 정답의 1/2, 2/3, 1/3 … 배(계수를 빠뜨린 실수 꼴)로 채운다
+            for fct in (F(1, 2), F(2, 3), F(1, 3), F(3, 4), F(1, 4), F(5, 6), F(1, 6)):
+                c = ans * fct
+                if len(lows) < 4 and ok(c) and c not in lows:
+                    lows.append(c)
+    t = _slot(r)
+    t = min(max(t, 4 - len(highs)), len(lows))
+    return _mc_common(r, ans, lows[:t] + highs[:4 - t], fmt=fmt, lo=lo, hi=hi)
+
+
+def bogi_opts(r, key, sets=("ㄱ", "ㄴ", "ㄷ", "ㄱ, ㄴ", "ㄱ, ㄷ", "ㄴ, ㄷ", "ㄱ, ㄴ, ㄷ")):
+    """<보기> ㄱㄴㄷ 선택지 5개: 정답 조합이 놓일 자리를 고르게"""
+    sets = list(sets)
+    ki = sets.index(key)
+    lows, highs = sets[:ki], sets[ki + 1:]
+    t = _slot(r)
+    t = max(min(t, len(lows)), 4 - len(highs))
+    opts = sorted([key] + r.sample(lows, t) + r.sample(highs, 4 - t), key=sets.index)
+    return opts, str(opts.index(key) + 1)
+# ----------------------------------------------------------------
+
 META = dict(unit="p-dist", tag="확통-03", title="확률분포", grade="확률과 통계")
 SETS = ["ㄱ", "ㄴ", "ㄷ", "ㄱ, ㄴ", "ㄱ, ㄷ", "ㄴ, ㄷ", "ㄱ, ㄴ, ㄷ"]
 PS = [F(1, 2), F(1, 3), F(2, 3), F(1, 4), F(3, 4), F(1, 5), F(2, 5), F(3, 5), F(4, 5)]
@@ -141,7 +214,7 @@ def bogi_pick(r, cands):
     assert key
     ki = SETS.index(key)
     lows, highs = SETS[:ki], SETS[ki + 1:]
-    t = r.randrange(5)
+    t = _slot(r)
     t = max(min(t, len(lows)), 4 - len(highs))
     pick = r.sample(lows, t) + r.sample(highs, 4 - t)
     opts = sorted([key] + pick, key=SETS.index)
@@ -490,7 +563,7 @@ def s13(r):
     q2 = e / c
     assert q2 == q and (e / (1 - q2)) == n
     return dict(type="short", prompt="확률변수 X가 이항분포 B(n, p)를 따르고 P(X = 1) = %s × P(X = 0), E(X) = %d일 때, V(X)의 값을 구하시오. (단, 0 < p < 1)" % (fs(c), e),
-                answer=plain(v), accept=[fs(v)], why="P(X=1)/P(X=0) = np/(1 − p) = %s, np = %d이므로 1 − p = %s, V(X) = np(1 − p) = %s." % (plain(c), e, plain(q), plain(v)),
+                answer=plain(v), accept=[fs(v)] + ([str(float(v))] if v.denominator in (2, 4, 5, 8, 10, 20, 25, 40, 50) and v.denominator != 1 else []), why="P(X=1)/P(X=0) = np/(1 − p) = %s, np = %d이므로 1 − p = %s, V(X) = np(1 − p) = %s." % (plain(c), e, plain(q), plain(v)),
                 topic="이항분포", level="중")
 
 
@@ -537,16 +610,17 @@ def s15(r):
     pct = "%.2f" % (top / 100)
     assert F(pct) == F(top, 100)
     u = ctx[3]
-    prompt = ("%s는 평균이 %d %s, 표준편차가 %d %s인 정규분포를 따른다고 한다. 아래 표준정규분포표를 이용하여 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n"
-              "(1) %s가 %d %s 이상일 확률을 구하시오.\n(2) %s가 상위 %s %% 안에 들려면 몇 %s 이상이어야 하는지 구하시오.") % (
-        ctx[0], m, u, s, u, ctx[1], a, u, ctx[2], pct, u)
-    return dict(type="essay", prompt=prompt, h=60, table=ztable([z1, z2]), answer="(1) %s (2) %d %s" % (d4(ans1), k, u),
+    U = u if u == "점" else " " + u   # 점수는 붙여 쓴다(72점), g 는 띄운다(200 g)
+    prompt = ("%s는 평균이 %d%s, 표준편차가 %d%s인 정규분포를 따른다고 한다. 아래 표준정규분포표를 이용하여 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n"
+              "(1) %s가 %d%s 이상일 확률을 구하시오.\n(2) %s가 상위 %s %% 안에 들려면 몇 %s 이상이어야 하는지 구하시오.") % (
+        ctx[0], m, U, s, U, ctx[1], a, U, ctx[2], pct, u)
+    return dict(type="essay", prompt=prompt, h=60, table=ztable([z1, z2]), answer="(1) %s (2) %d%s" % (d4(ans1), k, U),
                 model="X ~ N(%d, %d^2), Z = (X − %d)/%d. (1) P(X ≥ %d) = P(Z ≥ %s) = %s. (2) P(X ≥ k) = %s, 즉 P(Z ≥ (k − %d)/%d) = 0.5 − %s에서 (k − %d)/%d = %s, k = %d."
                       % (m, s, m, s, a, zs(z1), d4(ans1), d4(top), m, s, d4(TB[z2]), m, s, zs(z2), k),
                 keyPoints=["표준화 Z = (X − %d)/%d" % (m, s), "(1) %s" % d4(ans1), "(k − %d)/%d = %s" % (m, s, zs(z2)), "(2) %d" % k],
                 rubric=[{"text": "(1) P(X ≥ %d) = P(Z ≥ %s)로 표준화" % (a, zs(z1)), "points": 3}, {"text": "(1) %s" % d4(ans1), "points": 2},
                         {"text": "(2) P(Z ≥ (k − %d)/%d) = %s 에서 (k − %d)/%d = %s" % (m, s, d4(top), m, s, zs(z2)), "points": 3},
-                        {"text": "(2) %d %s 이상" % (k, u), "points": 2}],
+                        {"text": "(2) %d%s 이상" % (k, U), "points": 2}],
                 topic="정규분포의 활용", level="상")
 
 

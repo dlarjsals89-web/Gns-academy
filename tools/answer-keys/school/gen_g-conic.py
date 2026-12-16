@@ -10,11 +10,8 @@ import math
 
 
 def ov(t):
-    """선분 표기: 글자마다 윗줄(AB̅) — ′ 는 윗줄 없이 뒤에 붙인다"""
-    out = ""
-    for ch in t:
-        out += ch if ch == "′" else ch + "̅"
-    return out
+    """선분 표기: bar{AB} — 인쇄기가 윗줄을 긋는다(결합 문자 A̅B̅ 는 글꼴에 따라 줄이 어긋나서 쓰지 않는다)"""
+    return "bar{%s}" % t
 
 
 def sqfree(n):
@@ -194,6 +191,19 @@ def ro(x):
     return "으로" if _jong(x) and not (not isinstance(x, str) and str(abs(int(x)))[-1] in "178") and not (isinstance(x, str) and x[-1] in "LR") else "로"
 
 
+def _par(k, v, sh):
+    """4p(x − h) 꼴 + 조사 '(으)로': 4(y − 1)로, −8x로, 12(x + 3)으로"""
+    body = shift(v, sh)
+    t = ("%d%s" % (k, body)) if sh == 0 else ("%d(%s)" % (k, body))
+    last = body[-1]
+    return t + ("으로" if last in "036" else "로")
+
+
+def _co(c):
+    """계수 표기: 1 → '', 그 밖 fs"""
+    return "" if c == 1 else fs(c)
+
+
 def eul(x):
     return "을" if _jong(x) else "를"
 
@@ -356,12 +366,12 @@ def q7(r):
     if ytype:
         eq = poly([(1, "y^2"), (-2 * q, "y"), (-4 * p, "x"), (q * q + 4 * p * h, "")]) + " = 0"
         fx, fy = h + p, q
-        why = "%s = %d(%s)으로 바꾸면 꼭짓점 (%d, %d), 초점 (%d, %d)." % (sqr("y", q), 4 * p, shift("x", h), h, q, fx, fy)
+        why = "%s = %s 바꾸면 꼭짓점 (%d, %d), 초점 (%d, %d)." % (sqr("y", q), _par(4 * p, "x", h), h, q, fx, fy)
         wrong = [h + q, h - p + q, h + 4 * p + q, -h + p - q, h + p - q, h + 2 * p + q]
     else:
         eq = poly([(1, "x^2"), (-2 * h, "x"), (-4 * p, "y"), (h * h + 4 * p * q, "")]) + " = 0"
         fx, fy = h, q + p
-        why = "%s = %d(%s)으로 바꾸면 꼭짓점 (%d, %d), 초점 (%d, %d)." % (sqr("x", h), 4 * p, shift("y", q), h, q, fx, fy)
+        why = "%s = %s 바꾸면 꼭짓점 (%d, %d), 초점 (%d, %d)." % (sqr("x", h), _par(4 * p, "y", q), h, q, fx, fy)
         wrong = [h + q, h + q - p, h + q + 4 * p, -h - q + p, -h + q + p, h + q + 2 * p]
     # 검산: 초점을 직접 — 포물선 위의 점들에서 (초점 거리) = (준선 거리)
     for t in range(-3, 4):
@@ -479,7 +489,7 @@ def q11(r):
         wrong = [A + P, 4 * c * c, 2 * (A - P), 4 * A, 2 * A + P, 4 * (A + P)]
     ch, k = mcn(r, ans, wrong)
     prompt = ("타원 %s의 두 초점 F, F%s은 쌍곡선 [[x^2/%d]] − [[y^2/%d]] = 1의 두 초점과 같다. 타원과 쌍곡선이 제1사분면에서 만나는 점을 P라 할 때, %s의 값은? (단, 점 F의 x좌표는 양수이다.)"
-              % (ell(A, a * a - c * c), P_, P, Bh, txt.replace("PF", ov("PF"))))
+              % (ell(A, a * a - c * c), P_, P, Bh, txt.replace("PF" + P_, "@@").replace("PF", ov("PF")).replace("@@", ov("PF" + P_))))
     return dict(type="mc", prompt=prompt, choices=ch, answer=k,
                 why="PF + PF′ = 2√{%d}, PF′ − PF = 2√{%d} → PF′ = √{%d} + √{%d}, PF = √{%d} − √{%d}. 답 %d." % (A, P, A, P, A, P, ans),
                 topic="타원과 쌍곡선의 정의 (모의고사 변형)", level="상")
@@ -546,7 +556,7 @@ def s13(r):
     else:
         why = "초점이 %s축 위에 있으므로 %s = %d. 점 (%d, %d)%s 대입해 풀면 m = %d, n = %d. m + n = %d." % (
             "x" if m_ == A else "y", "m − n" if m_ == A else "n − m", c * c, X, Y, eul(Y), m_, n_, ans)
-    return dict(type="short", prompt="두 점 %s을 초점으로 하고 점 (%d, %d)%s 지나는 타원의 방정식을 [[x^2/m]] + [[y^2/n]] = 1이라 할 때, m + n의 값을 구하시오." % (foc, X, Y, eul(Y)),
+    return dict(type="short", prompt="두 점 %s%s 초점으로 하고 점 (%d, %d)%s 지나는 타원의 방정식을 [[x^2/m]] + [[y^2/n]] = 1이라 할 때, m + n의 값을 구하시오." % (foc, eul(0 if foc.endswith(", 0)") else c), X, Y, eul(Y)),
                 answer=str(ans), accept=[str(ans)], why=why, topic="타원의 정의와 방정식", level="중")
 
 
@@ -604,9 +614,10 @@ def s15(r):
     prompt = ("쌍곡선 %s에 대하여 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n(1) 기울기가 %s인 접선의 방정식을 모두 구하시오.\n(2) (1)에서 구한 두 접선 사이의 거리를 구하시오." % (hyp(A, B), fs(m)))
     n2 = A * m * m - B
     return dict(type="essay", prompt=prompt, answer="(1) %s, %s (2) %s" % (t1, t2, dist.txt()), h=60,
-                model="(1) y = %sx + n을 대입하면 %s − %snx − [[n^2/%d]] − 1 = 0. 판별식 D = 0에서 n^2 = %d × %s − %d = %s, n = ±%s. 따라서 %s, %s. "
+                model="(1) 접선을 y = %sx + n이라 하고 쌍곡선의 식에 대입한 뒤 양변에 %d%s 곱하면 %dx^2 − %d(%sx + n)^2 = %d, 즉 %sx^2 + %snx + %d(n^2 + %d) = 0. "
+                      "이 이차방정식이 중근을 가지므로 [[D/4]] = 0에서 n^2 = %d × %s − %d = %s, n = ±%s. 따라서 %s, %s. "
                       "(2) 직선 y = %sx + %s 위의 점 (0, %s)에서 다른 직선까지의 거리: %s ÷ √(1 + %s) = %s."
-                      % (ms, ("(%s)x^2" % fs(F(1, A) - m * m / B)) if F(1, A) - m * m / B != 1 else "x^2", "" if 2 * m / B == 1 else fs(2 * m / B), B,
+                      % (ms, A * B, eul(A * B), B, A, ms, A * B, _co(A * m * m - B), _co(2 * A * m), A, B,
                          A, plain(m * m), B, plain(n2), plain(s), t1, t2, ms, fs(s), fs(s), fs(2 * s), plain(m * m), dist.txt()),
                 keyPoints=["n^2 = a^2m^2 − b^2 = %s" % plain(n2), t1, t2, "거리 %s" % dist.txt()],
                 rubric=[{"text": "판별식 D = 0 (또는 접선 공식 y = mx ± √(a^2m^2 − b^2))에서 n^2 = %s" % plain(n2), "points": 3},
@@ -646,19 +657,19 @@ def s16(r):
     area, yP = B, F(B, c)
     if kind == "e":
         assert abs(d1 + d2 - s2a.val()) < 1e-9
-        name, eq, t1 = "타원", ell(A, B), "%s + %s" % (ov("PF"), ov("PF") + P_)
+        name, eq, t1 = "타원", ell(A, B), "%s + %s" % (ov("PF"), ov("PF" + P_))
         rel = "PF + PF′ = 2a = %s" % s2a.txt()
         prod = "(PF + PF′)^2 − (PF^2 + PF′^2) = 2PF·PF′"
     else:
         assert abs(abs(d1 - d2) - s2a.val()) < 1e-9
-        name, eq, t1 = "쌍곡선", hyp(A, B), "|%s − %s|" % (ov("PF"), ov("PF") + P_)
+        name, eq, t1 = "쌍곡선", hyp(A, B), "|%s − %s|" % (ov("PF"), ov("PF" + P_))
         rel = "|PF − PF′| = 2a = %s" % s2a.txt()
         prod = "(PF^2 + PF′^2) − (PF − PF′)^2 = 2PF·PF′"
     sq4 = 4 * c * c
     pf = 2 * B
     prompt = ("%s %s의 두 초점을 F, F%s이라 하자. 이 %s 위의 점 P에 대하여 ∠FPF%s = 90°일 때, 다음 물음에 답하시오. (단, 점 P는 제1사분면 위에 있다.) (풀이 과정을 쓰시오.)\n"
               "(1) %s의 값과 %s^2 + %s^2의 값을 구하시오.\n(2) 삼각형 PFF%s의 넓이와 점 P의 y좌표를 구하시오."
-              % (name, eq, P_, name, P_, t1, ov("PF"), ov("PF") + P_, P_))
+              % (name, eq, P_, name, P_, t1, ov("PF"), ov("PF" + P_), P_))
     return dict(type="essay", prompt=prompt, answer="(1) %s, %d (2) 넓이 %d, y좌표 %s" % (s2a.txt(), sq4, area, plain(yP)), h=72,
                 model="c^2 = %d이므로 FF′ = %d. (1) %s의 정의에서 %s, 피타고라스 정리에서 PF^2 + PF′^2 = FF′^2 = %d. "
                       "(2) %s에서 PF·PF′ = %d이므로 넓이 ½PF·PF′ = %d. 넓이 = ½ × FF′ × (P의 y좌표)에서 y = %d ÷ %d = %s."

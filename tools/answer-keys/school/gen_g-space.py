@@ -3,6 +3,88 @@
 직선·평면의 위치 관계, 삼수선의 정리, 정사영, 공간좌표(거리·내분점·외분점), 구의 방정식.
 정답은 Fraction/정확한 무리수(S)로 계산하고, 좌표·외적·전수 조사로 다시 확인해 assert 한다. (공간벡터는 교육과정 밖이라 풀이에 쓰지 않는다.)"""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
+
+
+# ---------------------------------------------------------------- 정답 번호 고르게 (검수 I팀, 12/15)
+# 한 회차의 선택형 12문항에 정답 자리 ①~⑤를 2~3번씩 나눠 준다(문항 내용의 난수 순서는 건드리지 않는다).
+# 오답은 주어진 후보(학생 실수 유형)를 먼저 쓰고, 정답보다 작은/큰 쪽이 모자랄 때만 '정답 ± 같은 간격' 값으로 채운다.
+import random as _rnd
+_mc_common = mc
+_CNT = [0, 0, 0, 0, 0]          # 지금까지 정답이 놓인 번호별 횟수
+
+
+def _slot(r):
+    if not getattr(r, "_slots", None):
+        rr = _rnd.Random(repr(r.getstate()[1][:6]))
+        L = [0, 1, 2, 3, 4] * 3
+        rr.shuffle(L)
+        r._slots = L
+    # 보기 후보가 모자라 원하는 자리에 못 놓은 문항이 있으면(예: ㄱㄴㄷ 조합, 실수 유형 오답만 쓰는 문항) 한쪽 번호가 모자라게 된다.
+    # 그래서 이 회차에 남은 자리 가운데 지금까지(1회차부터 차례로 만든 누적) 가장 적게 나온 번호를 먼저 쓴다. run() 이 늘 1→20회 순서로 만들므로 결과는 매번 같다.
+    t = min(r._slots, key=lambda x: (_CNT[x], x))
+    r._slots.remove(t)
+    return t
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None, fill=True):
+    if keep_order or not isinstance(ans, (int, F)) or isinstance(ans, bool):
+        return _mc_common(r, ans, wrong, fmt=fmt, keep_order=keep_order, lo=lo, hi=hi)
+    f = fmt or fs
+
+    def ok(w):
+        if not isinstance(w, (int, F)) or isinstance(w, bool) or w == ans:
+            return False
+        if (lo is not None and not w > lo) or (hi is not None and not w <= hi):
+            return False
+        try:
+            return f(w) != f(ans)
+        except Exception:
+            return False
+    cands = []
+    for w in wrong:
+        if isinstance(w, F) and w.denominator == 1 and isinstance(ans, int):
+            w = int(w)
+        if ok(w) and w not in cands:
+            cands.append(w)
+    pos_only = ans > 0 and all(w > 0 for w in cands)
+    lows, highs = [w for w in cands if w < ans], [w for w in cands if w > ans]
+    if fill:
+        if isinstance(ans, F) and ans.denominator > 1:
+            step = F(1, ans.denominator)
+        else:
+            gaps = [abs(w - ans) for w in cands if F(w).denominator == 1]
+            step = int(min(gaps)) if gaps else 1
+        k = 1
+        while (len(lows) < 4 or len(highs) < 4) and k <= 40:
+            for c, side in ((ans - step * k, lows), (ans + step * k, highs)):
+                if len(side) < 4 and ok(c) and c not in lows and c not in highs and (c > 0 or not pos_only):
+                    side.append(c)
+            k += 1
+        if len(lows) < 4 and ans > 0 and (F(ans).denominator > 1 or any(F(w).denominator > 1 for w in cands)):
+            # 양수인 값(넓이·거리)에서 작은 쪽 보기가 모자라면 정답의 1/2, 2/3, 1/3 … 배(계수를 빠뜨린 실수 꼴)로 채운다
+            for fct in (F(1, 2), F(2, 3), F(1, 3), F(3, 4), F(1, 4), F(5, 6), F(1, 6)):
+                c = ans * fct
+                if len(lows) < 4 and ok(c) and c not in lows:
+                    lows.append(c)
+    t = _slot(r)
+    t = min(max(t, 4 - len(highs)), len(lows))
+    out = _mc_common(r, ans, lows[:t] + highs[:4 - t], fmt=fmt, lo=lo, hi=hi)
+    _CNT[int(out[1]) - 1] += 1
+    return out
+
+
+def bogi_opts(r, key, sets=("ㄱ", "ㄴ", "ㄷ", "ㄱ, ㄴ", "ㄱ, ㄷ", "ㄴ, ㄷ", "ㄱ, ㄴ, ㄷ")):
+    """<보기> ㄱㄴㄷ 선택지 5개: 정답 조합이 놓일 자리를 고르게"""
+    sets = list(sets)
+    ki = sets.index(key)
+    lows, highs = sets[:ki], sets[ki + 1:]
+    t = _slot(r)
+    t = max(min(t, len(lows)), 4 - len(highs))
+    opts = sorted([key] + r.sample(lows, t) + r.sample(highs, 4 - t), key=sets.index)
+    _CNT[opts.index(key)] += 1
+    return opts, str(opts.index(key) + 1)
+# ----------------------------------------------------------------
+
 META = dict(unit="g-space", tag="기하미적2-03", title="공간도형과 공간좌표", grade="기하·미적분2")
 
 # ---------------------------------------------------------------- 공통 보조 (기하 출제팀 18)
@@ -10,11 +92,8 @@ import math
 
 
 def ov(t):
-    """선분 표기: 글자마다 윗줄(AB̅) — ′ 는 윗줄 없이 뒤에 붙인다"""
-    out = ""
-    for ch in t:
-        out += ch if ch == "′" else ch + "̅"
-    return out
+    """선분 표기: bar{AB} — 인쇄기가 윗줄을 긋는다(결합 문자 A̅B̅ 는 글꼴에 따라 줄이 어긋나서 쓰지 않는다)"""
+    return "bar{%s}" % t
 
 
 def sqfree(n):
@@ -117,14 +196,16 @@ def mcs(r, ans, wrong, pos=True, hi=None):
             ws.append(w)
     lows = [w for w in ws if w.val() < ans.val()]
     highs = [w for w in ws if w.val() > ans.val()]
-    t = r.randrange(5)
+    t = _slot(r)
     if len(highs) < 4 - t:
         t = 4 - len(highs)
     if len(lows) < t:
         t = len(lows)
     pick = lows[:t] + highs[:4 - t]
     pick += [w for w in ws if w not in pick][:4 - len(pick)]
-    return mc(r, ans, pick, fmt=str)
+    out = _mc_common(r, ans, pick, fmt=str)
+    _CNT[int(out[1]) - 1] += 1
+    return out
 
 
 def mcn(r, ans, wrong, **kw):
@@ -239,6 +320,9 @@ def sph(c, R2):
 
 # ------------------------------------------------------------------ 그림: 직육면체 ABCD-EFGH (윗면 ABCD, A 아래가 E)
 def box_svg(p, q, rr, extra=None):
+    # 겨냥도는 모양만 보여 주면 된다: 아주 납작하거나 길쭉한 치수는 그대로 그리면 꼭짓점 글자가 겹치므로 가장 긴 모서리의 45 % 아래로는 줄이지 않는다
+    _m = max(p, q, rr)
+    p, q, rr = (max(x, 0.45 * _m) for x in (p, q, rr))
     k = min(110 / (p + 0.5 * q), 85 / (rr + 0.4 * q))
     cx, cy = 0.5 * 0.82, 0.5 * 0.57
 
@@ -258,7 +342,7 @@ def box_svg(p, q, rr, extra=None):
     for e in (extra or []):
         (x1, y1), (x2, y2) = S2[e[0]] if isinstance(e[0], str) else P(*e[0]), S2[e[1]] if isinstance(e[1], str) else P(*e[1])
         out += '<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke-width="0.8"/>' % (x1, y1, x2, y2)
-    off = {"A": (-11, -2), "B": (-9, -4), "C": (3, -3), "D": (-11, -3), "E": (-11, 11), "F": (3, 11), "G": (4, 6), "H": (-13, -2)}
+    off = {"A": (-11, -2), "B": (4, 13), "C": (3, -3), "D": (-11, -3), "E": (-11, 11), "F": (3, 11), "G": (4, 6), "H": (-13, -2)}
     lab = "".join('<text x="%.1f" y="%.1f" font-size="11">%s</text>' % (S2[c][0] + off[c][0], S2[c][1] + off[c][1], c) for c in "ABCDEFGH")
     W = 20 + k * (p + cx * q) + 22
     Hh = 18 + k * (rr + cy * q) + 16
@@ -391,12 +475,10 @@ def q7(r):
     tp, fp = r.sample(B_T, 3), r.sample(B_F, 3)
     lines = [(tp if t else fp)[i] for i, t in enumerate(truth)]
     key = ", ".join("ㄱㄴㄷ"[i] for i, t in enumerate(truth) if t)
-    others = [s for s in SETS if s != key]
-    r.shuffle(others)
-    opts = sorted([key] + others[:4], key=SETS.index)
+    opts, opt_no = bogi_opts(r, key)
     return dict(type="mc", prompt="공간에서 서로 다른 두 직선 l, m과 서로 다른 두 평면 α, β에 대하여 옳은 것만을 <보기>에서 있는 대로 고른 것은?",
                 box={"title": "보기", "lines": ["ㄱ. " + lines[0], "ㄴ. " + lines[1], "ㄷ. " + lines[2]]},
-                choices=opts, answer=str(opts.index(key) + 1),
+                choices=opts, answer=opt_no,
                 why="거짓인 문장은 직육면체의 모서리·면으로 반례를 찾는다(예: 밑면에 평행한 두 직선은 꼬인 위치일 수 있다).", topic="직선과 평면의 위치 관계", level="중")
 
 
@@ -564,9 +646,14 @@ def s13(r):
     for P in ((0, 0, 0), (a, 0, 0), (0, b, 0), (0, 0, c)):
         assert sum((P[i] - ctr[i]) ** 2 for i in range(3)) == rad * rad
     return dict(type="short", prompt="좌표공간의 네 점 O(0, 0, 0), A(%d, 0, 0), B(0, %d, 0), C(0, 0, %d)%s 지나는 구의 반지름의 길이를 구하시오." % (a, b, c, eul(c)),
-                answer=plain(rad), accept=sorted({plain(rad), fs(rad)}),
+                answer=plain(rad), accept=sorted({plain(rad), fs(rad), "%g" % float(rad)}),
                 why="x^2 + y^2 + z^2 + Ax + By + Cz = 0에 대입하면 중심 %s, 반지름 √(%s) = %s." % (pt(*ctr).replace("[[", "").replace("]]", ""), plain(rad * rad), plain(rad)),
                 topic="네 점을 지나는 구의 방정식", level="중")
+
+
+def par(x):
+    """곱셈·나눗셈 속 음수는 괄호: −3 → (−3)"""
+    return "(−%d)" % -x if x < 0 else str(x)
 
 
 def s14(r):
@@ -590,8 +677,8 @@ def s14(r):
     prompt = ("좌표공간의 두 점 A(%d, %d, a), B(b, %d, %d)에 대하여 선분 AB를 %d : %d%s 내분하는 점이 xy평면 위에 있고, 선분 AB를 %d : %d%s 외분하는 점이 yz평면 위에 있다. "
               "선분 AB의 길이를 구하시오. (풀이 과정을 쓰시오.)" % (x1, y1, y2, z2, m, n, ro(n), p, q, ro(q)))
     return dict(type="essay", prompt=prompt, answer="%s (a = %d, b = %d)" % (L.txt(), a, b), h=48,
-                model="내분점의 z좌표 (%d × %d + %d × a) ÷ %d = 0에서 a = %d. 외분점의 x좌표 (%d × b − %d × %d) ÷ (%d) = 0에서 b = %d. A%s, B%s이므로 AB = √%d = %s."
-                      % (m, z2, n, m + n, a, p, q, x1, p - q, b, pt(*A), pt(*B), n2(sub(B, A)), L.txt()),
+                model="내분점의 z좌표 (%d × %s + %d × a) ÷ %d = 0에서 a = %d. 외분점의 x좌표 (%d × b − %d × %s) ÷ %s = 0에서 b = %d. A%s, B%s이므로 AB = %s."
+                      % (m, par(z2), n, m + n, a, p, q, par(x1), par(p - q), b, pt(*A), pt(*B), ("√%d" % n2(sub(B, A))) if ("√%d" % n2(sub(B, A))) == L.txt() else ("√%d = %s" % (n2(sub(B, A)), L.txt()))),
                 keyPoints=["a = %d" % a, "b = %d" % b, "AB = %s" % L.txt()],
                 rubric=[{"text": "내분점의 z좌표가 0임을 이용해 a = %d" % a, "points": 3}, {"text": "외분점의 x좌표가 0임을 이용해 b = %d" % b, "points": 3},
                         {"text": "선분 AB의 길이 %s" % L.txt(), "points": 2}],
@@ -602,6 +689,7 @@ PYTH2 = [(3, 4, 5), (4, 3, 5), (6, 8, 10), (8, 6, 10), (5, 12, 13), (12, 5, 13),
 
 
 def s15(r):
+    # 수선의 발 이름은 P (H 는 직육면체의 꼭짓점 이름이라 겹치면 안 된다)
     p, q, bd = r.choice(PYTH2)
     AH = F(p * q, bd)
     nice = [x for x in range(1, 13) if S.sqrt(AH * AH + x * x).rat()]
@@ -616,16 +704,16 @@ def s15(r):
     assert n2(sub(H3, A3)) == AH * AH and n2(sub(H3, E3)) == EH.sq() and dot3(sub(H3, E3), u) == 0
     cr = cross(sub(B3, E3), sub(D3, E3))
     assert F(n2(cr), 4) == area.sq()
-    prompt = ("그림과 같이 %s = %d, %s = %d, %s = %d인 직육면체 ABCD-EFGH에서 점 E에서 선분 BD에 내린 수선의 발을 H라 할 때, 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n"
-              "(1) 선분 AH의 길이를 구하시오.\n(2) 삼각형 EBD의 넓이를 구하시오." % (ov("AB"), p, ov("AD"), q, ov("AE"), h))
+    prompt = ("그림과 같이 %s = %d, %s = %d, %s = %d인 직육면체 ABCD-EFGH에서 점 E에서 선분 BD에 내린 수선의 발을 P라 할 때, 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n"
+              "(1) 선분 AP의 길이를 구하시오.\n(2) 삼각형 EBD의 넓이를 구하시오." % (ov("AB"), p, ov("AD"), q, ov("AE"), h))
     return dict(type="essay", prompt=prompt, figure=box_svg(p, q, h, extra=[("E", "B"), ("E", "D"), ("B", "D")]), answer="(1) %s (2) %s" % (plain(AH), area.txt()), h=50,
-                model="(1) BD = √(%d + %d) = %d. 삼각형 ABD의 넓이에서 AH × %d = %d × %d이므로 AH = %s. (2) EA ⊥ 평면 ABCD, EH ⊥ BD이므로 삼수선의 정리에서 AH ⊥ BD. "
-                      "EH = √(AH^2 + AE^2) = √(%s + %d) = %s. 넓이 ½ × %d × %s = %s."
+                model="(1) BD = √(%d + %d) = %d. 삼각형 ABD의 넓이에서 AP × %d = %d × %d이므로 AP = %s. (2) EA ⊥ 평면 ABCD, EP ⊥ BD이므로 삼수선의 정리에서 AP ⊥ BD. "
+                      "EP = √(AP^2 + AE^2) = √(%s + %d) = %s. 넓이 ½ × %d × %s = %s."
                       % (p * p, q * q, bd, bd, p, q, plain(AH), plain(AH * AH), h * h, EH.txt(), bd, EH.txt(), area.txt()),
-                keyPoints=["BD = %d" % bd, "AH = %s" % plain(AH), "삼수선의 정리", "EH = %s" % EH.txt(), "넓이 %s" % area.txt()],
-                rubric=[{"text": "BD = %d" % bd, "points": 2}, {"text": "(1) AH = %s" % plain(AH), "points": 3},
-                        {"text": "삼수선의 정리로 AH ⊥ BD (또는 EH ⊥ BD 이용)를 설명", "points": 2},
-                        {"text": "EH = %s" % EH.txt(), "points": 2}, {"text": "(2) 넓이 %s" % area.txt(), "points": 1}],
+                keyPoints=["BD = %d" % bd, "AP = %s" % plain(AH), "삼수선의 정리", "EP = %s" % EH.txt(), "넓이 %s" % area.txt()],
+                rubric=[{"text": "BD = %d" % bd, "points": 2}, {"text": "(1) AP = %s" % plain(AH), "points": 3},
+                        {"text": "삼수선의 정리로 AP ⊥ BD (또는 EP ⊥ BD 이용)를 설명", "points": 2},
+                        {"text": "EP = %s" % EH.txt(), "points": 2}, {"text": "(2) 넓이 %s" % area.txt(), "points": 1}],
                 topic="삼수선의 정리 활용", level="상")
 
 
@@ -668,7 +756,7 @@ def s16(r):
                 keyPoints=["중심 (%d, %d, 0)" % (a0, b0), "반지름 %d" % rho, "A′과 중심 사이 거리 %d" % d, "최댓값 %s, 최솟값 %s" % (mx.txt(), mn.txt())],
                 rubric=[{"text": "(1) 원 C의 중심 (%d, %d, 0)" % (a0, b0), "points": 2}, {"text": "(1) 반지름 %d" % rho, "points": 3},
                         {"text": "(2) 점 A의 정사영 A′과 원의 중심 사이 거리 %d" % d, "points": 2},
-                        {"text": "(2) A′P의 범위 %d ≤ A′P ≤ %d와 AP^2 = %d + A′P^2" % (abs(d - rho), d + rho, w * w), "points": 3},
+                        {"text": "(2) A′P의 범위 %d ≤ A′P ≤ %d%s AP^2 = %d + A′P^2" % (abs(d - rho), d + rho, wa(d + rho), w * w), "points": 3},
                         {"text": "(2) 최댓값 %s" % mx.txt(), "points": 2}, {"text": "(2) 최솟값 %s" % mn.txt(), "points": 2}],
                 topic="구와 평면이 만나서 생기는 원 (최대·최소)", level="최상")
 

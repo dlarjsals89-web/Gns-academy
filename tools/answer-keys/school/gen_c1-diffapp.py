@@ -3,6 +3,73 @@
 정답은 다항식 계산(Fraction)으로 구하고, 극값·최대최소·실근 개수는 부호 판정/촘촘한 계산으로 한 번 더 확인한다."""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 
+
+# ---------------------------------------------------------------- 정답 번호 고르게 (검수 I팀, 12/15)
+# 한 회차의 선택형 12문항에 정답 자리 ①~⑤를 2~3번씩 나눠 준다(문항 내용의 난수 순서는 건드리지 않는다).
+# 오답은 주어진 후보(학생 실수 유형)를 먼저 쓰고, 정답보다 작은/큰 쪽이 모자랄 때만 '정답 ± 같은 간격' 값으로 채운다.
+import random as _rnd
+_mc_common = mc
+
+
+def _slot(r):
+    if not getattr(r, "_slots", None):
+        rr = _rnd.Random(repr(r.getstate()[1][:6]))
+        L = [0, 1, 2, 3, 4] * 3
+        rr.shuffle(L)
+        r._slots = L
+    return r._slots.pop()
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None, fill=True):
+    if keep_order or not isinstance(ans, (int, F)) or isinstance(ans, bool):
+        return _mc_common(r, ans, wrong, fmt=fmt, keep_order=keep_order, lo=lo, hi=hi)
+    f = fmt or fs
+
+    def ok(w):
+        if not isinstance(w, (int, F)) or isinstance(w, bool) or w == ans:
+            return False
+        if (lo is not None and not w > lo) or (hi is not None and not w <= hi):
+            return False
+        try:
+            return f(w) != f(ans)
+        except Exception:
+            return False
+    cands = []
+    for w in wrong:
+        if isinstance(w, F) and w.denominator == 1 and isinstance(ans, int):
+            w = int(w)
+        if ok(w) and w not in cands:
+            cands.append(w)
+    pos_only = ans > 0 and all(w > 0 for w in cands)
+    lows, highs = [w for w in cands if w < ans], [w for w in cands if w > ans]
+    if fill:
+        if isinstance(ans, F) and ans.denominator > 1:
+            step = F(1, ans.denominator)
+        else:
+            gaps = [abs(w - ans) for w in cands if F(w).denominator == 1]
+            step = int(min(gaps)) if gaps else 1
+        k = 1
+        while (len(lows) < 4 or len(highs) < 4) and k <= 40:
+            for c, side in ((ans - step * k, lows), (ans + step * k, highs)):
+                if len(side) < 4 and ok(c) and c not in lows and c not in highs and (c > 0 or not pos_only):
+                    side.append(c)
+            k += 1
+    t = _slot(r)
+    t = min(max(t, 4 - len(highs)), len(lows))
+    return _mc_common(r, ans, lows[:t] + highs[:4 - t], fmt=fmt, lo=lo, hi=hi)
+
+
+def bogi_opts(r, key, sets=("ㄱ", "ㄴ", "ㄷ", "ㄱ, ㄴ", "ㄱ, ㄷ", "ㄴ, ㄷ", "ㄱ, ㄴ, ㄷ")):
+    """<보기> ㄱㄴㄷ 선택지 5개: 정답 조합이 놓일 자리를 고르게"""
+    sets = list(sets)
+    ki = sets.index(key)
+    lows, highs = sets[:ki], sets[ki + 1:]
+    t = _slot(r)
+    t = max(min(t, len(lows)), 4 - len(highs))
+    opts = sorted([key] + r.sample(lows, t) + r.sample(highs, 4 - t), key=sets.index)
+    return opts, str(opts.index(key) + 1)
+# ----------------------------------------------------------------
+
 META = dict(unit="c1-diffapp", tag="미적1-03", title="도함수의 활용", grade="미적분1")
 
 
@@ -90,8 +157,11 @@ def graph_svg(curves, xr, yr, xt=(), yt=(), shade=None, W=230, Hh=150, dots=(), 
     o.append('<text x="%.1f" y="%.1f" font-size="11">O</text>' % (ox - 11, oy + 12))
     for x, y in vlines:
         o.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#000" stroke-width="0.7" stroke-dasharray="2,2"/>' % (X(x), oy, X(x), Y(y)))
-    for x, t in xt:
-        o.append('<text x="%.1f" y="%.1f" font-size="10" text-anchor="middle">%s</text>' % (X(x), oy + 12, str(t).replace("-", "−")))
+    for item in xt:
+        x, t = item[0], item[1]
+        mode = item[2] if len(item) > 2 else "c"       # c: 바로 아래, l: 왼쪽 아래, r: 오른쪽 아래, up: 축 위 (곡선과 겹치지 않는 쪽)
+        tx, ty, anc = {"c": (X(x), oy + 12, "middle"), "l": (X(x) - 4, oy + 12, "end"), "r": (X(x) + 4, oy + 12, "start"), "up": (X(x), oy - 5, "middle")}[mode]
+        o.append('<text x="%.1f" y="%.1f" font-size="10" text-anchor="%s">%s</text>' % (tx, ty, anc, str(t).replace("-", "−")))
     for y, t in yt:
         o.append('<text x="%.1f" y="%.1f" font-size="10" text-anchor="end">%s</text>' % (ox - 3, Y(y) + 4, str(t).replace("-", "−")))
         o.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#000" stroke-width="0.6" stroke-dasharray="2,2"/>' % (ox, Y(y), X(xr[1]) - 4, Y(y))) if False else None
@@ -370,18 +440,25 @@ def q7(r):
         if truth != (0, 0, 0):
             break
     key = ", ".join("ㄱㄴㄷ"[i] for i, t in enumerate(truth) if t)
-    others = [x for x in SETS if x != key]; r.shuffle(others)
-    opts = sorted([key] + others[:4], key=SETS.index)
+    opts, opt_no = bogi_opts(r, key)
     fd = lambda x: float(ev(d, F(x).limit_denominator(10 ** 6)))
-    xs = [min(rt) - 1.3, max(rt) + 1.3]
+    xs = [min(min(rt) - 1.3, -0.7), max(max(rt) + 1.3, 0.7)]      # y축(원점)이 항상 그림 안에 들어오게
     ymax = max(abs(fd(xs[0] + (xs[1] - xs[0]) * i / 100)) for i in range(101))
     ycap = max(abs(fd((rt[i] + rt[i + 1]) / 2)) for i in range(len(rt) - 1)) * 1.6 + 1
     yl = min(ymax, ycap)
-    fig = graph_svg([(lambda x: float(sum(float(cc) * x ** i for i, cc in enumerate(d))), "y = f'(x)", xs[1] - 0.9)],
-                    (xs[0], xs[1]), (-yl, yl), xt=[(x, str(x)) for x in rt], W=230, Hh=140)
+    # 눈금 글자는 곡선이 지나가지 않는 쪽에: 곡선이 올라가며 축을 지나면 오른쪽 아래, 내려가며 지나면 왼쪽 아래, 아래에서 접하면 축 위
+    d1, d2 = der(d), der(der(d))
+    def side(x):
+        m = ev(d1, x)
+        return "r" if m > 0 else "l" if m < 0 else ("up" if ev(d2, x) < 0 else "c")
+    fig = graph_svg([(lambda x: float(sum(float(cc) * x ** i for i, cc in enumerate(d))), "", xs[1] - 0.9)],
+                    (xs[0], xs[1]), (-yl, yl), xt=[(x, str(x), side(x)) for x in rt], W=230, Hh=140)
+    # 이름표 y = f'(x) 는 곡선 오른쪽 끝의 반대쪽 빈 곳에 (곡선과 겹치지 않게)
+    lab_y = 132 if fd(xs[1]) > 0 else 16
+    fig = fig.replace("</svg>", '<text x="222" y="%d" font-size="11" font-style="italic" text-anchor="end">y = f\'(x)</text></svg>' % lab_y)
     return dict(type="mc", prompt="다항함수 f(x)의 도함수 y = f'(x)의 그래프가 그림과 같을 때, 옳은 것만을 <보기>에서 있는 대로 고른 것은?",
                 figure=fig, box={"title": "보기", "lines": ["ㄱ. " + pick[0][0], "ㄴ. " + pick[1][0], "ㄷ. " + pick[2][0]]},
-                choices=opts, answer=str(opts.index(key) + 1),
+                choices=opts, answer=opt_no,
                 why="f'(x) = %s. f'(x)의 부호가 +에서 −로 바뀌면 극대, −에서 +로 바뀌면 극소(부호가 안 바뀌는 근은 극값이 아님)." % pstr(d),
                 topic="도함수의 그래프와 함수의 성질", level="중")
 
@@ -540,39 +617,14 @@ def s14(r):
     assert ev(tl, s) == B[1]
     prompt = "곡선 y = %s 위의 점 A(%d, %s)에서의 접선이 이 곡선과 만나는 점 중 A가 아닌 점을 B라 할 때, 점 B의 좌표를 구하시오. (풀이 과정을 쓰시오.)" % (pstr(f), t, plain(ev(f, t)))
     model = ("y' = %s이므로 점 A에서의 접선의 기울기는 %s이고, 접선의 방정식은 y = %s.\n"
-             "%s = %s에서 %s = 0, 즉 (%s)^2(%s) = 0. 따라서 x = %d이고 B(%d, %s)."
-             % (pstr(der(f)), plain(m), pstr(tl), pstr(f), pstr(tl), pstr(diff), lin("x", t), lin("x", s), s, s, plain(B[1])))
+             "%s = %s에서 %s = 0, 즉 %s = 0. 따라서 x = %d이고 B(%d, %s)."
+             % (pstr(der(f)), plain(m), pstr(tl), pstr(f), pstr(tl), pstr(diff), fac2(t, s), s, s, plain(B[1])))
     return dict(type="essay", prompt=prompt, answer="B(%d, %s)" % (s, plain(B[1])), model=model, h=48,
-                keyPoints=["기울기 %s" % plain(m), "접선 y = %s" % pstr(tl), "(%s)^2(%s) = 0" % (lin("x", t), lin("x", s)), "B(%d, %s)" % (s, plain(B[1]))],
+                keyPoints=["기울기 %s" % plain(m), "접선 y = %s" % pstr(tl), "%s = 0" % fac2(t, s), "B(%d, %s)" % (s, plain(B[1]))],
                 rubric=[{"text": "접선의 기울기 f'(%d) = %s" % (t, plain(m)), "points": 2}, {"text": "접선의 방정식 y = %s" % pstr(tl), "points": 2},
-                        {"text": "곡선과 접선의 식을 연립하여 (%s)^2(%s) = 0으로 정리" % (lin("x", t), lin("x", s)), "points": 2},
+                        {"text": "곡선과 접선의 식을 연립하여 %s = 0으로 정리" % fac2(t, s), "points": 2},
                         {"text": "B(%d, %s)" % (s, plain(B[1])), "points": 2}],
                 topic="접선과 곡선의 교점", level="중상")
-
-
-def s15(r):
-    while True:
-        p, q = sorted(r.sample(range(-2, 4), 2))
-        s = r.choice([1, -1])
-        c = r.randint(-6, 6)
-        f = cub(p, q, s, c)
-        xmax, xmin = (p, q) if s > 0 else (q, p)
-        M, m = ev(f, xmax), ev(f, xmin)
-        if M + m != 0 and M != 0 and m != 0:
-            break
-    assert M > m
-    ans = M + m
-    prompt = ("함수 f(x) = %s에 대하여 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n(1) 함수 f(x)의 극댓값과 극솟값을 구하시오.\n"
-              "(2) x에 대한 방정식 f(x) = k가 서로 다른 두 실근을 갖도록 하는 모든 실수 k의 값의 합을 구하시오.") % pstr(f)
-    model = ("(1) f'(x) = %s = %d(%s)(%s)이므로 x = %d에서 극댓값 %s, x = %d에서 극솟값 %s.\n"
-             "(2) y = f(x)의 그래프와 직선 y = k가 서로 다른 두 점에서 만나려면 직선이 극대점 또는 극소점을 지나야 하므로 k = %s 또는 k = %s. 합은 %s."
-             % (pstr(der(f)), 6 * s, lin("x", p), lin("x", q), xmax, plain(M), xmin, plain(m), plain(M), plain(m), plain(ans)))
-    return dict(type="essay", prompt=prompt, answer="(1) 극댓값 %s, 극솟값 %s (2) %s" % (plain(M), plain(m), plain(ans)), model=model, h=60,
-                keyPoints=["f'(x) = %d(%s)(%s)" % (6 * s, lin("x", p), lin("x", q)), "극댓값 %s" % plain(M), "극솟값 %s" % plain(m), "k = %s, %s" % (plain(M), plain(m))],
-                rubric=[{"text": "f'(x) = 0에서 x = %d 또는 x = %d" % (p, q), "points": 2}, {"text": "극댓값 %s" % plain(M), "points": 2},
-                        {"text": "극솟값 %s" % plain(m), "points": 2}, {"text": "(2) 직선 y = k가 극대점 또는 극소점을 지날 때임을 설명", "points": 2},
-                        {"text": "k의 값의 합 %s" % plain(ans), "points": 2}],
-                topic="극값과 방정식의 실근", level="상")
 
 
 BOX = []
@@ -585,7 +637,7 @@ for a_ in range(6, 41):
                 BOX.append((a_, b_, x_))
 
 
-def s16(r):
+def s15(r):
     a, b, x0 = r.choice([t for t in BOX if (t[0] == t[1]) == (r.random() < 0.35)] or BOX)
     V = mul(mul(P(0, 1), P(a, -2)), P(b, -2))
     dV = der(V)
@@ -606,19 +658,89 @@ def s16(r):
              % (Vs, plain(F(a, 2)), dVs, "4(%s)(%s)" % (lin("3x", 3 * x0) if (3 * x0).denominator == 1 else lin("x", x0), lin("x", other[0]) if other else "?"),
                 plain(F(a, 2)), plain(x0), plain(x0), plain(x0), plain(Vmax)))
     # 인수 표기 검산
-    if (3 * x0).denominator == 1:
+    if (3 * x0).denominator == 1 and x0.denominator != 1:
         assert sc(mul(P(-3 * x0, 3), P(-other[0], 1)), 4) == dV
         fac = "4(%s)(%s)" % (lin("3x", 3 * x0), lin("x", other[0]))
     else:
         fac = "12(%s)(%s)" % (lin("x", x0), lin("x", other[0]))
         assert sc(mul(P(-x0, 1), P(-other[0], 1)), 12) == dV
     model = model.replace("4(%s)(%s)" % (lin("3x", 3 * x0), lin("x", other[0])) if (3 * x0).denominator == 1 else "4(%s)(%s)" % (lin("x", x0), lin("x", other[0])), fac)
-    return dict(type="essay", prompt=prompt, answer="(1) V(x) = %s (0 < x < %s) (2) %s" % (Vs, plain(F(a, 2)), plain(Vmax)), model=model, h=72,
+    return dict(type="essay", prompt=prompt, answer="(1) V(x) = %s (0 < x < %s) (2) %s" % (Vs, plain(F(a, 2)), plain(Vmax)), model=model, h=60,
                 keyPoints=["V(x) = %s" % Vs, "0 < x < %s" % plain(F(a, 2)), "V'(x) = %s" % fac, "x = %s에서 최대" % plain(x0), "최댓값 %s" % plain(Vmax)],
-                rubric=[{"text": "(1) V(x) = %s" % Vs, "points": 2}, {"text": "x의 값의 범위 0 < x < %s" % plain(F(a, 2)), "points": 2},
-                        {"text": "(2) V'(x) = %s을 구함" % fac, "points": 3}, {"text": "x = %s에서 극대이면서 최대임을 보임(증감표)" % plain(x0), "points": 4},
-                        {"text": "최댓값 %s" % plain(Vmax), "points": 3}],
-                topic="최대·최소의 활용", level="최상")
+                rubric=[{"text": "(1) V(x) = %s" % Vs, "points": 2}, {"text": "x의 값의 범위 0 < x < %s" % plain(F(a, 2)), "points": 1},
+                        {"text": "(2) V'(x) = %s%s 구함(전개한 식 %s도 인정)" % (fac, _eul_end(fac), dVs), "points": 2},
+                        {"text": "x = %s에서 극대이면서 최대임을 보임(증감표 또는 그래프)" % plain(x0), "points": 3},
+                        {"text": "최댓값 %s" % plain(Vmax), "points": 2}],
+                topic="최대·최소의 활용", level="상")
+
+
+def _eul_end(t):
+    """'…(x − 15)' / '…(x − [[35/3]])' 뒤 을/를 (분수는 분자 끝 숫자로 읽는다)"""
+    import re as _re
+    m = _re.search(r"(\d+)/\d+\]\]\)$", t) or _re.search(r"(\d+)\)$", t)
+    return "를" if m and m.group(1)[-1] in "2459" else "을"
+
+def fac2(u, w):
+    """(x − u)^2(x − w) 표기 (근이 0이면 x, x^2 으로)"""
+    if u == 0:
+        return "x^2(%s)" % lin("x", w)
+    if w == 0:
+        return "x(%s)^2" % lin("x", u)
+    return "(%s)^2(%s)" % (lin("x", u), lin("x", w))
+
+
+def s16(r):
+    """(가)(나) 조건을 만족시키는 삼차함수 모두 찾기 — x축에 접하는 자리(중근)를 경우로 나눈다"""
+    p, rr = r.choice([(p, q) for p in range(-3, 4) for q in range(-4, 5) if p != q and (p - q) % 2 == 0 and abs(p - q) <= 4])
+    # f(x) = (x − u)^2(x − w) (u ≠ w), f'(x) = (x − u)(3x − 2w − u) → 극값을 갖는 x 는 u, (2w + u)/3
+    A = (F(p), F(rr))                       # ① x = p 에서 x축에 접함: 중근 p, 다른 근 rr
+    B = (F(rr), F(3 * p - rr, 2))           # ② x = rr 에서 x축에 접함: 중근 rr, 다른 근 w 는 (2w + rr)/3 = p
+    C = (F(3 * p - 2 * rr), F(rr))          # ③ rr 가 중근이 아닌 근: 중근 u 는 (2rr + u)/3 = p
+    funcs = [A, B, C]
+    poly = lambda t: mul(mul(P(-t[0], 1), P(-t[0], 1)), P(-t[1], 1))
+    # 전수 검산: 중근 u, 다른 근 w 를 1/2 간격으로 모두 넣어 보아 조건 (가)(나)에 맞는 것이 이 셋뿐인지
+    found = set()
+    for u2 in range(-40, 41):
+        for w2 in range(-40, 41):
+            u, w = F(u2, 2), F(w2, 2)
+            if u != w and rr in (u, w) and ev(der(poly((u, w))), p) == 0:
+                found.add((u, w))
+    assert found == set(funcs) and len(found) == 3, (p, rr, found)
+    assert all(x.denominator == 1 for t in funcs for x in t)
+    for t in funcs:
+        f = poly(t); assert f[3] == 1 and ev(f, rr) == 0 and ev(der(f), p) == 0 and len(set(rat_roots(f))) == 2
+    # (2) 극솟값(또는 극댓값)이 0인 함수는 ②뿐: 중근이 다른 근보다 크면 중근에서 극소(값 0)
+    zero_min = [t for t in funcs if t[0] > t[1]]; zero_max = [t for t in funcs if t[0] < t[1]]
+    if rr > p:
+        assert zero_min == [B]; w0, w1 = "극솟값", "극댓값"
+    else:
+        assert zero_max == [B]; w0, w1 = "극댓값", "극솟값"
+    fB = poly(B)
+    ans = ev(fB, p)
+    assert ans == F((rr - p) ** 3, 2) and ans.denominator == 1 and (ans > 0) == (w1 == "극댓값")
+    cv = sorted(rat_roots(der(fB)))
+    assert cv == sorted([F(p), F(rr)])
+    ans = int(ans)
+    names = [fac2(*t) for t in funcs]
+    prompt = ("최고차항의 계수가 1인 삼차함수 f(x)가 다음 조건을 만족시킨다.\n(가) f'(%d) = 0, f(%d) = 0\n(나) 방정식 f(x) = 0의 서로 다른 실근의 개수는 2이다.\n"
+              "다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n(1) 조건을 만족시키는 함수 f(x)를 모두 구하시오. (인수분해된 꼴로 써도 된다.)\n"
+              "(2) (1)에서 구한 함수 중 %s이 0인 함수의 %s을 구하시오.") % (p, rr, w0, w1)
+    model = ("(1) (나)에서 f(x) = 0은 중근을 가지므로 f(x) = (x − α)^2(x − β) (α ≠ β)로 놓을 수 있고, 이때 y = f(x)의 그래프는 x = α에서 x축에 접한다. "
+             "f'(x) = (x − α)(3x − α − 2β)이므로 f'(x) = 0인 x는 α, [[α + 2β/3]]이다.\n"
+             "① α = %d인 경우: f(%d) = 0에서 β = %d, f(x) = %s.\n"
+             "② α = %d이고 [[α + 2β/3]] = %d인 경우: β = %s, f(x) = %s.\n"
+             "③ β = %d이고 [[α + 2β/3]] = %d인 경우: α = %s, f(x) = %s.\n"
+             "(2) 최고차항의 계수가 양수이므로 α > β일 때 x = α에서 극솟값 0, α < β일 때 x = α에서 극댓값 0을 갖는다. %s이 0인 것은 ② f(x) = %s뿐이고, "
+             "이 함수는 x = %d에서 %s을 가지므로 f(%d) = %d."
+             % (p, rr, rr, names[0], rr, p, plain(B[1]), names[1], rr, p, plain(C[0]), names[2], w0, names[1], p, w1, p, ans))
+    return dict(type="essay", prompt=prompt, answer="(1) f(x) = %s, f(x) = %s, f(x) = %s (2) %d" % (names[0], names[1], names[2], ans), model=model, h=72,
+                keyPoints=["중근을 가짐: f(x) = (x − α)^2(x − β)", names[0], names[1], names[2], "%s %d" % (w1, ans)],
+                rubric=[{"text": "(나)에서 f(x) = 0이 중근을 가짐(그래프가 x축에 접함)을 알고 f(x) = (x − α)^2(x − β) 꼴로 놓음", "points": 2},
+                        {"text": "경우 ① x = %d에서 x축에 접할 때 f(x) = %s (전개한 식도 인정)" % (p, names[0]), "points": 3},
+                        {"text": "경우 ② x = %d에서 x축에 접할 때 f(x) = %s (전개한 식도 인정)" % (rr, names[1]), "points": 3},
+                        {"text": "경우 ③ x = %d에서 x축과 접하지 않고 만날 때 f(x) = %s (전개한 식도 인정)" % (rr, names[2]), "points": 3},
+                        {"text": "(2) %s이 0인 함수를 골라 %s %d%s 구함" % (w0, w1, ans, "를" if abs(ans) % 10 in (2, 4, 5, 9) else "을"), "points": 3}],
+                topic="조건을 만족시키는 삼차함수(경우 나누기)", level="최상")
 
 
 GEN = [q1, q2, q3, q4, q5, q6, q7, q8, q9, q10, q11, q12, s13, s14, s15, s16]

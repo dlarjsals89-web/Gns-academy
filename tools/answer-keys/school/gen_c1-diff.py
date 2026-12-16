@@ -3,6 +3,73 @@
 정답은 모두 다항식 계산(Fraction)으로 구하고, 극한값은 아주 작은 h(유리수)로 한 번 더 확인한다."""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 
+
+# ---------------------------------------------------------------- 정답 번호 고르게 (검수 I팀, 12/15)
+# 한 회차의 선택형 12문항에 정답 자리 ①~⑤를 2~3번씩 나눠 준다(문항 내용의 난수 순서는 건드리지 않는다).
+# 오답은 주어진 후보(학생 실수 유형)를 먼저 쓰고, 정답보다 작은/큰 쪽이 모자랄 때만 '정답 ± 같은 간격' 값으로 채운다.
+import random as _rnd
+_mc_common = mc
+
+
+def _slot(r):
+    if not getattr(r, "_slots", None):
+        rr = _rnd.Random(repr(r.getstate()[1][:6]))
+        L = [0, 1, 2, 3, 4] * 3
+        rr.shuffle(L)
+        r._slots = L
+    return r._slots.pop()
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None, fill=True):
+    if keep_order or not isinstance(ans, (int, F)) or isinstance(ans, bool):
+        return _mc_common(r, ans, wrong, fmt=fmt, keep_order=keep_order, lo=lo, hi=hi)
+    f = fmt or fs
+
+    def ok(w):
+        if not isinstance(w, (int, F)) or isinstance(w, bool) or w == ans:
+            return False
+        if (lo is not None and not w > lo) or (hi is not None and not w <= hi):
+            return False
+        try:
+            return f(w) != f(ans)
+        except Exception:
+            return False
+    cands = []
+    for w in wrong:
+        if isinstance(w, F) and w.denominator == 1 and isinstance(ans, int):
+            w = int(w)
+        if ok(w) and w not in cands:
+            cands.append(w)
+    pos_only = ans > 0 and all(w > 0 for w in cands)
+    lows, highs = [w for w in cands if w < ans], [w for w in cands if w > ans]
+    if fill:
+        if isinstance(ans, F) and ans.denominator > 1:
+            step = F(1, ans.denominator)
+        else:
+            gaps = [abs(w - ans) for w in cands if F(w).denominator == 1]
+            step = int(min(gaps)) if gaps else 1
+        k = 1
+        while (len(lows) < 4 or len(highs) < 4) and k <= 40:
+            for c, side in ((ans - step * k, lows), (ans + step * k, highs)):
+                if len(side) < 4 and ok(c) and c not in lows and c not in highs and (c > 0 or not pos_only):
+                    side.append(c)
+            k += 1
+    t = _slot(r)
+    t = min(max(t, 4 - len(highs)), len(lows))
+    return _mc_common(r, ans, lows[:t] + highs[:4 - t], fmt=fmt, lo=lo, hi=hi)
+
+
+def bogi_opts(r, key, sets=("ㄱ", "ㄴ", "ㄷ", "ㄱ, ㄴ", "ㄱ, ㄷ", "ㄴ, ㄷ", "ㄱ, ㄴ, ㄷ")):
+    """<보기> ㄱㄴㄷ 선택지 5개: 정답 조합이 놓일 자리를 고르게"""
+    sets = list(sets)
+    ki = sets.index(key)
+    lows, highs = sets[:ki], sets[ki + 1:]
+    t = _slot(r)
+    t = max(min(t, len(lows)), 4 - len(highs))
+    opts = sorted([key] + r.sample(lows, t) + r.sample(highs, 4 - t), key=sets.index)
+    return opts, str(opts.index(key) + 1)
+# ----------------------------------------------------------------
+
 META = dict(unit="c1-diff", tag="미적1-02", title="미분계수와 도함수", grade="미적분1")
 
 
@@ -52,6 +119,12 @@ def num(x):  # 식 안의 수: 음수면 괄호
 def lin(v, k):  # x − k 꼴
     k = F(k)
     return v if k == 0 else "%s − %s" % (v, fs(k)) if k > 0 else "%s + %s" % (v, fs(-k))
+def LX(a, v="x"):
+    """lim_{x→a} (음수는 −)"""
+    return "lim_{%s→%s}" % (v, str(a).replace("-", "−"))
+def eul(n):
+    """수 뒤 조사 을/를: 2(이)·4(사)·5(오)·9(구)는 '를'"""
+    return "를" if abs(int(n)) % 10 in (2, 4, 5, 9) else "을"
 def near(a, b, tol=1e-4):
     return abs(float(a) - float(b)) < tol
 H = F(1, 10 ** 7)
@@ -114,7 +187,7 @@ def q3(r):
     assert near((ev(f, a + p * H) - ev(f, a)) / H, ans)
     ch, an = mc(r, ans, [int(m), -ans, 2 * ans, int(m) + p, int(ev(f, a))])
     pa = "%d %s %dh" % (a, "+" if p > 0 else "−", abs(p))
-    return dict(type="mc", prompt="함수 f(x) = %s에 대하여 h → 0일 때 [[f(%s) − f(%d)/h]]의 극한값은?" % (pstr(f), pa, a), choices=ch, answer=an,
+    return dict(type="mc", prompt="함수 f(x) = %s에 대하여 lim_{h→0} [[f(%s) − f(%d)/h]]의 값은?" % (pstr(f), pa, a), choices=ch, answer=an,
                 why="극한값은 %s × f'(%d)이고 f'(%d) = %s이므로 %d." % (num(p), a, a, plain(m), ans), topic="미분계수의 정의", level="하")
 
 
@@ -143,9 +216,9 @@ def q5(r):
     f = add(P(r.randint(-3, 3)), add(sc(P(-a, 1), m), mul(P(-a, 1), P(-a, 1))))   # f(a)=?, f'(a)=m 인 보기 함수로 검산
     assert ev(der(f), a) == m and near((ev(f, a + p * H) - ev(f, a - q * H)) / H, ans)
     ch, an = mc(r, ans, [(p - q) * m, (q - p) * m, m, p * q * m, -ans])
-    return dict(type="mc", prompt=("다항함수 f(x)에 대하여 f'(%d) = %d이다. h → 0일 때 [[f(%d + %dh) − f(%d − %dh)/h]]의 극한값은?" % (a, m, a, p, a, q)).replace("+ 1h", "+ h").replace("− 1h", "− h"),
+    return dict(type="mc", prompt=("다항함수 f(x)에 대하여 f'(%d) = %d일 때, lim_{h→0} [[f(%d + %dh) − f(%d − %dh)/h]]의 값은?" % (a, m, a, p, a, q)).replace("+ 1h", "+ h").replace("− 1h", "− h"),
                 choices=ch, answer=an,
-                why="분자를 {f(%d + %s) − f(%d)} − {f(%d − %s) − f(%d)}로 나누어 생각하면 %d × f'(%d) + %d × f'(%d) = %d." % (a, lc((p, "h")), a, a, lc((q, "h")), a, p, a, q, a, ans), topic="미분계수의 정의 변형", level="중")
+                why="분자를 {f(%d + %s) − f(%d)} − {f(%d − %s) − f(%d)}%s 나누어 생각하면 %d × f'(%d) + %d × f'(%d) = %d." % (a, lc((p, "h")), a, a, lc((q, "h")), a, "으로" if str(abs(a))[-1] in "036" else "로", p, a, q, a, ans), topic="미분계수의 정의 변형", level="중")
 
 
 def q6(r):
@@ -165,15 +238,15 @@ def q6(r):
         ct = ("− %sf(%d)" % ("" if a == 1 else a, a)) if a > 0 else ("+ %sf(%d)" % ("" if a == -1 else -a, a))
         expr = "[[xf(x) %s/%s]]" % (ct, lin("x", a))
         wrong = [F(a * m), F(fa), F(fa * a + m), F(fa - a * m), F(m)]
-        why = "xf(x) %s = x{f(x) − f(%d)} + f(%d)(%s)로 나누면 %s × %s + %s = %s." % (ct, a, a, lin("x", a), num(a), num(m), num(fa), plain(ans))
+        why = "xf(x) %s = x{f(x) − f(%d)} + f(%d)(%s)%s 나누면 %s × %s + %s = %s." % (ct, a, a, lin("x", a), "으로" if str(abs(a))[-1] in "036" else "로", num(a), num(m), num(fa), plain(ans))
     assert near(val, ans)
     ch, an = mc(r, ans, wrong)
-    return dict(type="mc", prompt="다항함수 f(x)에 대하여 f(%d) = %d, f'(%d) = %d이다. x → %d일 때 %s의 극한값은?" % (a, fa, a, m, a, expr),
+    return dict(type="mc", prompt="다항함수 f(x)에 대하여 f(%d) = %d, f'(%d) = %d일 때, %s %s의 값은?" % (a, fa, a, m, LX(a), expr),
                 choices=ch, answer=an, why=why, topic="미분계수를 이용한 극한", level="중")
 
 
 def q7(r):
-    a = r.choice([1, 2, 3, 4])
+    a = r.choice([1, 2, 3, 4, 5, 6])
     xa = "x − %d" % a
     T = ["함수 f(x) = |%s|는 x = %d에서 연속이다." % (xa, a),
          "함수 f(x) = (%s)|%s|는 x = %d에서 미분가능하다." % (xa, xa, a),
@@ -183,18 +256,17 @@ def q7(r):
     Fl = ["함수 f(x) = |%s|는 x = %d에서 미분가능하다." % (xa, a),
           "함수 f(x)가 x = %d에서 연속이면 f(x)는 x = %d에서 미분가능하다." % (a, a),
           "함수 f(x) = |x^2 − %d|는 x = %d에서 미분가능하다." % (a * a, a),
-          "h → 0일 때 [[f(%d + h) − f(%d − h)/h]]의 극한값이 존재하면 f(x)는 x = %d에서 미분가능하다." % (a, a, a),
+          "lim_{h→0} [[f(%d + h) − f(%d − h)/h]]의 값이 존재하면 함수 f(x)는 x = %d에서 미분가능하다." % (a, a, a),
          "함수 f(x) = x|%s|는 x = %d에서 미분가능하다." % (xa, a),
          "함수 f(x)가 x = %d에서 미분가능하지 않으면 f(x)는 x = %d에서 연속이 아니다." % (a, a)]
     truth = r.choice([(1, 0, 0), (1, 1, 0), (1, 0, 1), (0, 1, 1), (1, 1, 1), (0, 1, 0), (0, 0, 1)])
     tp, fp = r.sample(T, 3), r.sample(Fl, 3)
     lines = [(tp if t else fp)[i] for i, t in enumerate(truth)]
     key = ", ".join("ㄱㄴㄷ"[i] for i, t in enumerate(truth) if t)
-    others = [s for s in SETS if s != key]; r.shuffle(others)
-    opts = sorted([key] + others[:4], key=SETS.index)
+    opts, opt_no = bogi_opts(r, key)
     return dict(type="mc", prompt="옳은 것만을 <보기>에서 있는 대로 고른 것은?",
                 box={"title": "보기", "lines": ["ㄱ. " + lines[0], "ㄴ. " + lines[1], "ㄷ. " + lines[2]]},
-                choices=opts, answer=str(opts.index(key) + 1),
+                choices=opts, answer=opt_no,
                 why="미분가능하면 연속이지만 그 역은 성립하지 않는다(반례 f(x) = |%s|, x = %d에서 좌미분계수 −1, 우미분계수 1)." % (xa, a),
                 topic="미분가능성과 연속성", level="중")
 
@@ -268,7 +340,7 @@ def q10(r):
         assert R[1] == ev(der(f), d) and R[0] + R[1] * d == ev(f, d)
         ans = int(ev(R, k))
         ch, an = mc(r, ans, [int(ev(der(f), d) * k), int(ev(der(f), d) * (k - d)), int(ev(f, d)), -ans, ans + 2])
-        prompt = "다항식 x^%d을 (%s)^2으로 나누었을 때의 나머지를 R(x)라 할 때, R(%d)의 값은?" % (n, lin("x", d), k)
+        prompt = "다항식 x^%d%s (%s)^2으로 나누었을 때의 나머지를 R(x)라 할 때, R(%d)의 값은?" % (n, eul(n), lin("x", d), k)
         why = "x^%d = (%s)^2Q(x) + ax + b에서 x = %d일 때와, 양변을 미분한 식에서 x = %d일 때를 이용하면 a = %s, b = %s. R(%d) = %d." % (n, lin("x", d), d, d, plain(R[1]), plain(R[0]), k, ans)
     return dict(type="mc", prompt=prompt, choices=ch, answer=an, why=why, topic="미분을 이용한 다항식의 나눗셈", level="상")
 
@@ -285,7 +357,7 @@ def q11(r):
     g = mul(P(m, 0, 1), f)
     assert ev(der(g), a) == ans
     ch, an = mc(r, ans, [2 * a * p, (a * a + m) * q, 2 * a * q + (a * a + m) * p, 2 * a * q, (a * a + m) * p + q])
-    return dict(type="mc", prompt="다항함수 f(x)가 x → %d일 때 [[%s/%s]]의 극한값이 %d이다. 함수 g(x) = (%s)f(x)에 대하여 g'(%d)의 값은?" % (a, lin("f(x)", p), lin("x", a), q, lc((1, "x^2"), (m, "")), a),
+    return dict(type="mc", prompt="다항함수 f(x)가 %s [[%s/%s]] = %d%s 만족시킨다. 함수 g(x) = (%s)f(x)에 대하여 g'(%d)의 값은?" % (LX(a), lin("f(x)", p), lin("x", a), q, eul(q), lc((1, "x^2"), (m, "")), a),
                 choices=ch, answer=an,
                 why="분모 → 0이므로 f(%d) = %d, f'(%d) = %d. g'(x) = 2xf(x) + (%s)f'(x)에서 g'(%d) = %d." % (a, p, a, q, lc((1, "x^2"), (m, "")), a, ans),
                 topic="미분계수와 곱의 미분법", level="상")
@@ -318,8 +390,8 @@ def q12(r):
         if p != 0 and ans != 0:
             break
     ch, an = mc(r, ans, [int(ev(mul(mul(P(-a, 1), P(-b, 1)), P(rr, 1)), c)), -ans, ans + p, int(ev(mul(P(-a, 1), P(-b, 1)), c)) * p, ans - 2 * (c - a)])
-    prompt = ("최고차항의 계수가 1인 삼차함수 f(x)가 다음 조건을 만족시킬 때, f(%d)의 값은?\n(가) x → %d일 때 [[f(x)/%s]]의 극한값은 %d이다.\n(나) f(%d) = 0"
-              % (c, a, lin("x", a), p, b))
+    prompt = ("최고차항의 계수가 1인 삼차함수 f(x)가 다음 조건을 만족시킬 때, f(%d)의 값은?\n(가) %s [[f(x)/%s]] = %d\n(나) f(%d) = 0"
+              % (c, LX(a), lin("x", a), p, b))
     return dict(type="mc", prompt=prompt, choices=ch, answer=an,
                 why="(가)에서 f(%d) = 0, f'(%d) = %d. f(x) = (%s)(%s)(x − k)로 놓으면 f'(%d) = (%s)(%s) = %d에서 k = %d. f(%d) = %d."
                 % (a, a, p, lin("x", a), lin("x", b), a, "%d − %s" % (a, num(b)), "%d − k" % a, p, rr, c, ans),
@@ -355,15 +427,15 @@ def s14(r):
     f = add(P(p), add(sc(P(-a, 1), q), mul(P(-a, 1), P(-a, 1))))
     assert near(((a + H) ** 2 * ev(f, a + H) - a * a * p) / H, ans)
     c = a * a * p
-    prompt = ("다항함수 f(x)가 x → %d일 때 [[%s/%s]]의 극한값이 %d이다. x → %d일 때 [[%s/%s]]의 극한값을 구하시오. (풀이 과정을 쓰시오.)"
-              % (a, lin("f(x)", p), lin("x", a), q, a, lin("x^2f(x)", c), lin("x", a)))
+    prompt = ("다항함수 f(x)가 %s [[%s/%s]] = %d%s 만족시킬 때, %s [[%s/%s]]의 값을 구하시오. (풀이 과정을 쓰시오.)"
+              % (LX(a), lin("f(x)", p), lin("x", a), q, eul(q), LX(a), lin("x^2f(x)", c), lin("x", a)))
     model = ("x → %d일 때 (분모) → 0이고 극한값이 존재하므로 (분자) → 0, 즉 f(%d) = %d이다. 따라서 f'(%d) = %d.\n"
              "%s = x^2{f(x) − f(%d)} + f(%d)(x^2 − %d)이므로 구하는 극한값은 %d × f'(%d) + f(%d) × %s = %s + %s = %d."
              % (a, a, p, a, q, lin("x^2f(x)", c), a, a, a * a, a * a, a, a, num(2 * a), plain(a * a * q), num(2 * a * p), ans))
     return dict(type="essay", prompt=prompt, answer=str(ans), model=model, h=48,
                 keyPoints=["f(%d) = %d" % (a, p), "f'(%d) = %d" % (a, q), "식을 미분계수 꼴로 나눔", "답 %d" % ans],
                 rubric=[{"text": "(분모) → 0이므로 f(%d) = %d임을 보임" % (a, p), "points": 2}, {"text": "f'(%d) = %d" % (a, q), "points": 2},
-                        {"text": "x^2{f(x) − f(%d)} + f(%d)(x^2 − %d)으로 식을 나눔" % (a, a, a * a), "points": 2}, {"text": "극한값 %d" % ans, "points": 2}],
+                        {"text": "x^2{f(x) − f(%d)} + f(%d)(x^2 − %d)로 식을 나눔" % (a, a, a * a), "points": 2}, {"text": "극한값 %d" % ans, "points": 2}],
                 topic="미분계수를 이용한 극한", level="중상")
 
 
@@ -397,7 +469,7 @@ def s15(r):
     return dict(type="essay", prompt=prompt, answer="(1) a = %s, b = %s (2) %s" % (plain(a_), plain(b_), Rs), model=model, h=60,
                 keyPoints=["f(%d) = 0, f'(%d) = 0" % (p, p), "a = %s, b = %s" % (plain(a_), plain(b_)), "f'(%d) = %s, f(%d) = %s" % (q, plain(u), q, plain(ev(f, q))), Rs],
                 rubric=[{"text": "f(%d) = 0, f'(%d) = 0을 세움" % (p, p), "points": 3}, {"text": "a = %s, b = %s" % (plain(a_), plain(b_)), "points": 2},
-                        {"text": "(2) 나머지를 px + q로 놓고 양변을 미분하여 p = f'(%d), %s = f(%d)을 세움" % (q, e2, q), "points": 3},
+                        {"text": "(2) 나머지를 px + q로 놓고 양변을 미분하여 p = f'(%d), %s = f(%d)%s 세움" % (q, e2, q, eul(q)), "points": 3},
                         {"text": "나머지 %s" % Rs, "points": 2}],
                 topic="미분을 이용한 다항식의 나눗셈", level="상")
 
@@ -433,7 +505,7 @@ def s16(r):
                 keyPoints=["f(0) = %d" % -qc, "f'(x) = %s" % fpx, "f'(0) = %d" % b0, "f'(%d) = %s" % (c, plain(ans))],
                 rubric=[{"text": "(1) x = y = 0을 넣어 f(0) = %d" % -qc, "points": 3},
                         {"text": "f(x + h) − f(x) = %s로 정리함" % lc((1, "{f(h) − f(0)}"), (p, hterm)), "points": 3},
-                        {"text": "f'(x) = %s을 얻음" % fpx, "points": 3},
+                        {"text": "f'(x) = %s%s 얻음" % (fpx, "을" if fpx.endswith(("^2", "^3")) else eul(fpx[-1]) if fpx[-1].isdigit() else "를"), "points": 3},
                         {"text": "f'(1) = %s에서 f'(0) = %d" % (plain(one), b0), "points": 2},
                         {"text": "f'(%d) = %s" % (c, plain(ans)), "points": 3}],
                 topic="도함수의 정의와 함수방정식", level="최상")

@@ -3,6 +3,87 @@
 범위: 모집단과 표본, 표본평균 bar{X}의 평균·분산·표준편차와 분포, 모평균의 추정(신뢰구간과 그 길이)."""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 
+
+# ---------------------------------------------------------------- 정답 번호 고르게 (검수 I팀, 12/15)
+# 한 회차의 선택형 12문항에 정답 자리 ①~⑤를 2~3번씩 나눠 준다(문항 내용의 난수 순서는 건드리지 않는다).
+# 오답은 주어진 후보(학생 실수 유형)를 먼저 쓰고, 정답보다 작은/큰 쪽이 모자랄 때만 '정답 ± 같은 간격' 값으로 채운다.
+import random as _rnd
+_mc_common = mc
+_CNT = [0, 0, 0, 0, 0]          # 지금까지 정답이 놓인 번호별 횟수
+
+
+def _slot(r):
+    if not getattr(r, "_slots", None):
+        rr = _rnd.Random(repr(r.getstate()[1][:6]))
+        L = [0, 1, 2, 3, 4] * 3
+        rr.shuffle(L)
+        r._slots = L
+    # 보기 후보가 모자라 원하는 자리에 못 놓은 문항이 있으면(예: ㄱㄴㄷ 조합, 실수 유형 오답만 쓰는 문항) 한쪽 번호가 모자라게 된다.
+    # 그래서 이 회차에 남은 자리 가운데 지금까지(1회차부터 차례로 만든 누적) 가장 적게 나온 번호를 먼저 쓴다. run() 이 늘 1→20회 순서로 만들므로 결과는 매번 같다.
+    t = min(r._slots, key=lambda x: (_CNT[x], x))
+    r._slots.remove(t)
+    return t
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None, fill=True):
+    if keep_order or not isinstance(ans, (int, F)) or isinstance(ans, bool):
+        return _mc_common(r, ans, wrong, fmt=fmt, keep_order=keep_order, lo=lo, hi=hi)
+    f = fmt or fs
+
+    def ok(w):
+        if not isinstance(w, (int, F)) or isinstance(w, bool) or w == ans:
+            return False
+        if (lo is not None and not w > lo) or (hi is not None and not w <= hi):
+            return False
+        try:
+            return f(w) != f(ans)
+        except Exception:
+            return False
+    cands = []
+    for w in wrong:
+        if isinstance(w, F) and w.denominator == 1 and isinstance(ans, int):
+            w = int(w)
+        if ok(w) and w not in cands:
+            cands.append(w)
+    pos_only = ans > 0 and all(w > 0 for w in cands)
+    lows, highs = [w for w in cands if w < ans], [w for w in cands if w > ans]
+    if fill:
+        if isinstance(ans, F) and ans.denominator > 1:
+            step = F(1, ans.denominator)
+        else:
+            gaps = [abs(w - ans) for w in cands if F(w).denominator == 1]
+            step = int(min(gaps)) if gaps else 1
+        k = 1
+        while (len(lows) < 4 or len(highs) < 4) and k <= 40:
+            for c, side in ((ans - step * k, lows), (ans + step * k, highs)):
+                if len(side) < 4 and ok(c) and c not in lows and c not in highs and (c > 0 or not pos_only):
+                    side.append(c)
+            k += 1
+        if len(lows) < 4 and ans > 0 and (F(ans).denominator > 1 or any(F(w).denominator > 1 for w in cands)):
+            # 양수인 값(넓이·거리)에서 작은 쪽 보기가 모자라면 정답의 1/2, 2/3, 1/3 … 배(계수를 빠뜨린 실수 꼴)로 채운다
+            for fct in (F(1, 2), F(2, 3), F(1, 3), F(3, 4), F(1, 4), F(5, 6), F(1, 6)):
+                c = ans * fct
+                if len(lows) < 4 and ok(c) and c not in lows:
+                    lows.append(c)
+    t = _slot(r)
+    t = min(max(t, 4 - len(highs)), len(lows))
+    out = _mc_common(r, ans, lows[:t] + highs[:4 - t], fmt=fmt, lo=lo, hi=hi)
+    _CNT[int(out[1]) - 1] += 1
+    return out
+
+
+def bogi_opts(r, key, sets=("ㄱ", "ㄴ", "ㄷ", "ㄱ, ㄴ", "ㄱ, ㄷ", "ㄴ, ㄷ", "ㄱ, ㄴ, ㄷ")):
+    """<보기> ㄱㄴㄷ 선택지 5개: 정답 조합이 놓일 자리를 고르게"""
+    sets = list(sets)
+    ki = sets.index(key)
+    lows, highs = sets[:ki], sets[ki + 1:]
+    t = _slot(r)
+    t = max(min(t, len(lows)), 4 - len(highs))
+    opts = sorted([key] + r.sample(lows, t) + r.sample(highs, 4 - t), key=sets.index)
+    _CNT[opts.index(key)] += 1
+    return opts, str(opts.index(key) + 1)
+# ----------------------------------------------------------------
+
 META = dict(unit="p-est", tag="확통-04", title="통계적 추정", grade="확률과 통계")
 XB = "bar{X}"   # 인쇄 화면이 윗줄로 그린다 (결합 문자 X̅ 대신)
 XL = "bar{x}"   # 표본평균의 값
@@ -188,11 +269,12 @@ def bogi_pick(r, cands):
     assert key
     ki = SETS.index(key)
     lows, highs = SETS[:ki], SETS[ki + 1:]
-    t = r.randrange(5)
+    t = _slot(r)
     t = max(min(t, len(lows)), 4 - len(highs))
     pick = r.sample(lows, t) + r.sample(highs, 4 - t)
     opts = sorted([key] + pick, key=SETS.index)
     assert len(set(opts)) == 5 and opts.index(key) == t
+    _CNT[t] += 1
     return {"title": "보기", "lines": ["%s. %s" % ("ㄱㄴㄷ"[i], s) for i, (s, _) in enumerate(cands)]}, opts, str(opts.index(key) + 1)
 
 
@@ -332,7 +414,7 @@ def q6(r):
         wrong = [z * s0, 2 * zw * s0, 2 * z * s, 2 * z * F(s, n), 4 * z * s0, zw * s0, 2 * z * F(s * s, n)]
     wrong = list(dict.fromkeys(w for w in wrong if w > 0 and w != ans and term(w)))
     assert len(wrong) >= 4, ("q6 오답 부족", wrong)
-    ch, an = _mc(r, ans, wrong, fmt=dec)   # 보조(±0.01 따위) 오답 없이 실수 값만
+    ch, an = _mc(r, ans, wrong, fmt=dec, fill=False)   # 보조(±0.01 따위) 오답 없이 실수 값만
     prompt = ("어느 모집단의 확률변수 X는 표준편차가 %d인 정규분포를 따른다. 이 모집단에서 크기가 %d인 표본을 임의추출하여 구한 표본평균이 %s일 때, "
               "모평균 m에 대한 신뢰도 %d %%의 신뢰구간이 a ≤ m ≤ b이다. %s의 값은? %s") % (s, n, dec(xb), conf, ask, NOTE95 if conf == 95 else NOTE99)
     return dict(type="mc", prompt=prompt, choices=ch, answer=an,
@@ -387,7 +469,7 @@ def q8(r):
     wrong = [k, F(n, 4), 4 * n, 2 * k, 2 * n, F(n, 2), n * s * s, (2 * zw * s / L) ** 2]
     wrong = list(dict.fromkeys(int(w) for w in wrong if F(w).denominator == 1 and w > 0 and w != n))
     assert len(wrong) >= 4, ("q8 오답 부족", wrong)
-    ch, an = _mc(r, n, wrong, lo=0)
+    ch, an = _mc(r, n, wrong, lo=0, fill=False)
     prompt = ("표준편차가 %d인 정규분포를 따르는 모집단에서 크기가 n인 표본을 임의추출하여 모평균을 추정하려고 한다. 신뢰도 %d %%로 추정한 모평균의 신뢰구간의 길이가 %s일 때, "
               "n의 값은? %s") % (s, conf, dec(L), NOTE95 if conf == 95 else NOTE99)
     return dict(type="mc", prompt=prompt, choices=ch, answer=an, why="2 × %s × %d/√{n} = %s에서 √{n} = %d, n = %d." % (dec(z), s, dec(L), k, n),
@@ -408,7 +490,7 @@ def q9(r):
              2 * Z99 * F(s, k2 * k2), L2 / 2, 2 * L2, 2 * Z99 * F(s * s, k2 * k2)]
     wrong = list(dict.fromkeys(w for w in wrong if w > 0 and w != L2 and term(w)))
     assert len(wrong) >= 4, ("q9 오답 부족", wrong)
-    ch, an = _mc(r, L2, wrong, fmt=dec, lo=0)
+    ch, an = _mc(r, L2, wrong, fmt=dec, lo=0, fill=False)
     prompt = ("정규분포를 따르는 모집단에서 크기가 %d인 표본을 임의추출하여 신뢰도 95 %%로 추정한 모평균의 신뢰구간의 길이가 %s이다. 같은 모집단에서 크기가 %d인 표본을 임의추출하여 "
               "신뢰도 99 %%로 추정한 모평균의 신뢰구간의 길이는? %s") % (k1 * k1, dec(L1), k2 * k2, NOTEB)
     return dict(type="mc", prompt=prompt, choices=ch, answer=an,
@@ -430,7 +512,7 @@ def q10(r):
     assert F(e - m, s) == -F(c - m, 1) / F(s, k)
     c = int(c)
     wrong = [m + (m - e) * k, m - (m - e) // k, 2 * m - e, m + (m - e) // n if (m - e) % n == 0 else m + (m - e) * n, e]
-    ch, an = mc(r, c, wrong)
+    ch, an = mc(r, c, wrong, lo=0)       # 음수 보기가 나오지 않게
     prompt = ("정규분포 N(%d, %d^2)을 따르는 모집단에서 크기가 %d인 표본을 임의추출하여 구한 표본평균을 %s라 하자. 이 모집단의 확률변수 X에 대하여 "
               "P(X ≤ %d) = P(%s ≥ c)일 때, 상수 c의 값은?") % (m, s, n, XB, e, XB)
     return dict(type="mc", prompt=prompt, choices=ch, answer=an,

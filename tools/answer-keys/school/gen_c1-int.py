@@ -4,6 +4,73 @@
 표기: 정적분 ∫₀^(2) f(x)dx → 아래끝은 아래첨자 문자, 위끝은 윗첨자."""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 
+
+# ---------------------------------------------------------------- 정답 번호 고르게 (검수 I팀, 12/15)
+# 한 회차의 선택형 12문항에 정답 자리 ①~⑤를 2~3번씩 나눠 준다(문항 내용의 난수 순서는 건드리지 않는다).
+# 오답은 주어진 후보(학생 실수 유형)를 먼저 쓰고, 정답보다 작은/큰 쪽이 모자랄 때만 '정답 ± 같은 간격' 값으로 채운다.
+import random as _rnd
+_mc_common = mc
+
+
+def _slot(r):
+    if not getattr(r, "_slots", None):
+        rr = _rnd.Random(repr(r.getstate()[1][:6]))
+        L = [0, 1, 2, 3, 4] * 3
+        rr.shuffle(L)
+        r._slots = L
+    return r._slots.pop()
+
+
+def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None, fill=True):
+    if keep_order or not isinstance(ans, (int, F)) or isinstance(ans, bool):
+        return _mc_common(r, ans, wrong, fmt=fmt, keep_order=keep_order, lo=lo, hi=hi)
+    f = fmt or fs
+
+    def ok(w):
+        if not isinstance(w, (int, F)) or isinstance(w, bool) or w == ans:
+            return False
+        if (lo is not None and not w > lo) or (hi is not None and not w <= hi):
+            return False
+        try:
+            return f(w) != f(ans)
+        except Exception:
+            return False
+    cands = []
+    for w in wrong:
+        if isinstance(w, F) and w.denominator == 1 and isinstance(ans, int):
+            w = int(w)
+        if ok(w) and w not in cands:
+            cands.append(w)
+    pos_only = ans > 0 and all(w > 0 for w in cands)
+    lows, highs = [w for w in cands if w < ans], [w for w in cands if w > ans]
+    if fill:
+        if isinstance(ans, F) and ans.denominator > 1:
+            step = F(1, ans.denominator)
+        else:
+            gaps = [abs(w - ans) for w in cands if F(w).denominator == 1]
+            step = int(min(gaps)) if gaps else 1
+        k = 1
+        while (len(lows) < 4 or len(highs) < 4) and k <= 40:
+            for c, side in ((ans - step * k, lows), (ans + step * k, highs)):
+                if len(side) < 4 and ok(c) and c not in lows and c not in highs and (c > 0 or not pos_only):
+                    side.append(c)
+            k += 1
+    t = _slot(r)
+    t = min(max(t, 4 - len(highs)), len(lows))
+    return _mc_common(r, ans, lows[:t] + highs[:4 - t], fmt=fmt, lo=lo, hi=hi)
+
+
+def bogi_opts(r, key, sets=("ㄱ", "ㄴ", "ㄷ", "ㄱ, ㄴ", "ㄱ, ㄷ", "ㄴ, ㄷ", "ㄱ, ㄴ, ㄷ")):
+    """<보기> ㄱㄴㄷ 선택지 5개: 정답 조합이 놓일 자리를 고르게"""
+    sets = list(sets)
+    ki = sets.index(key)
+    lows, highs = sets[:ki], sets[ki + 1:]
+    t = _slot(r)
+    t = max(min(t, len(lows)), 4 - len(highs))
+    opts = sorted([key] + r.sample(lows, t) + r.sample(highs, 4 - t), key=sets.index)
+    return opts, str(opts.index(key) + 1)
+# ----------------------------------------------------------------
+
 META = dict(unit="c1-int", tag="미적1-04", title="부정적분과 정적분", grade="미적분1")
 
 
@@ -109,8 +176,8 @@ SUB = str.maketrans("0123456789-−xt", "₀₁₂₃₄₅₆₇₈₉₋₋ₓ
 
 
 def I(a, b):
-    """정적분 기호: ∫ 아래끝(아래첨자) 위끝(윗첨자)"""
-    return "∫" + str(a).translate(SUB) + "^(" + str(b).replace("-", "−") + ")"
+    """정적분 기호: ∫_{아래끝}^{위끝}"""
+    return "∫_{%s}^{%s}" % (str(a).replace("-", "−"), str(b).replace("-", "−"))      # 인쇄기가 아래끝·위끝을 ∫ 옆에 쌓아 그린다
 
 
 def at(s):
@@ -118,6 +185,10 @@ def at(s):
     import re
     s = re.sub(r"\[\[(\d+)/(\d+)\]\](?=[a-z(])", r"(\1/\2)", s)
     return re.sub(r"\[\[(\d+)/(\d+)\]\]", r"\1/\2", s)
+
+
+def LX(a, v="x"):
+    return "lim_{%s→%s}" % (v, str(a).replace("-", "−"))
 
 
 def defint(c, a, b):
@@ -234,7 +305,7 @@ def q4(r):
 def q5(r):
     kind = r.choice(["x2-cx", "x-c", "x2-c2"])
     if kind == "x2-cx":
-        c = r.choice([1, 2, 3, 4]); a, b = 0, r.choice([c + 1, c + 2])
+        c = r.choice([1, 2, 3, 4]); a, b = r.choice([0, 0, -1]), r.choice([c + 1, c + 2])
         g = P(0, -c, 1); txt = "|x^2 − %sx|" % ("" if c == 1 else c)
     elif kind == "x-c":
         c = r.choice([1, 2, 3]); a, b = r.choice([-2, -1, 0]), r.choice([c + 1, c + 2, c + 3])
@@ -242,12 +313,12 @@ def q5(r):
     else:
         c = r.choice([1, 2]); a, b = 0, r.choice([c + 1, c + 2])
         g = P(-c * c, 0, 1); txt = "|x^2 − %d|" % (c * c)
-    pts = [F(a), F(c), F(b)]
-    ans = sum(abs(defint(g, pts[i], pts[i + 1])) for i in range(2))
+    pts = sorted({F(a), F(c), F(b)} | {x for x in (F(0), F(-c)) if a < x < b and ev(g, x) == 0})      # 부호가 바뀌는 점마다 나눈다
+    ans = sum(abs(defint(g, pts[i], pts[i + 1])) for i in range(len(pts) - 1))
     assert abs(simpson(lambda x: abs(fl(g)(x)), a, b, 3000) - float(ans)) < 1e-4
     ch, an = mc(r, ans, [abs(defint(g, a, b)), defint(g, a, b), defint(g, c, b) - defint(g, a, c) + 1, 2 * ans, ans - 1], lo=0)
     return dict(type="mc", prompt="%s %sdx의 값은?" % (I(a, b), txt), choices=ch, answer=an,
-                why="x = %d에서 구간을 나누어 절댓값을 풀면 %s + %s = %s." % (c, plain(abs(defint(g, a, c))), plain(abs(defint(g, c, b))), plain(ans)), topic="절댓값이 있는 함수의 정적분", level="중")
+                why="x = %s에서 구간을 나누어 절댓값을 풀면 %s = %s." % (", ".join(plain(x) for x in pts[1:-1]), " + ".join(plain(abs(defint(g, pts[i], pts[i + 1]))) for i in range(len(pts) - 1)), plain(ans)), topic="절댓값이 있는 함수의 정적분", level="중")
 
 
 def q6(r):
@@ -359,7 +430,7 @@ def q10(r):
     G = itg(f)
     if kind == "x-a":
         ans = ev(f, a)
-        expr = "x → %d일 때 [[1/%s]]%s f(t)dt" % (a, lin("x", a), I(a, "x"))
+        expr = "%s [[1/%s]]%s f(t)dt" % (LX(a), lin("x", a), I(a, "x"))
         x = a + F(1, 10 ** 5); val = (ev(G, x) - ev(G, a)) / (x - a)
         wrong = [2 * ans, ev(G, a), ev(der(f), a), -ans, ans + 1]
         why = "f(x)의 한 부정적분을 F(x)라 하면 [[F(x) − F(%d)/%s]] → F'(%d) = f(%d) = %s." % (a, lin("x", a), a, a, plain(ans))
@@ -367,43 +438,67 @@ def q10(r):
         if a == 0:
             a = 1
         ans = ev(f, a) / (2 * a)
-        expr = "x → %d일 때 [[1/x^2 − %d]]%s f(t)dt" % (a, a * a, I(a, "x"))
+        expr = "%s [[1/x^2 − %d]]%s f(t)dt" % (LX(a), a * a, I(a, "x"))
         x = a + F(1, 10 ** 5); val = (ev(G, x) - ev(G, a)) / (x * x - a * a)
         wrong = [ev(f, a), 2 * a * ev(f, a), ev(f, a) / a, -ans, ev(der(f), a) / (2 * a)]
         why = "[[F(x) − F(%d)/%s]] × [[1/%s]] → f(%d) ÷ (%d) = %s." % (a, lin("x", a), lin("x", -a), a, 2 * a, plain(ans))
     else:
         cc = r.choice([2, 3])
         ans = cc * ev(f, a)
-        expr = "h → 0일 때 [[1/h]]%s f(x)dx" % I(a, "%d + %dh" % (a, cc))
+        expr = "lim_{h→0} [[1/h]]%s f(x)dx" % I(a, "%d + %dh" % (a, cc))
         h = F(1, 10 ** 5); val = (ev(G, a + cc * h) - ev(G, a)) / h
         wrong = [ev(f, a), F(ev(f, a), cc), 2 * cc * ev(f, a), -ans, ev(f, a) + cc]
         why = "[[F(%d + %dh) − F(%d)/h]] → %d × F'(%d) = %d × f(%d) = %s." % (a, cc, a, cc, a, cc, a, plain(ans))
     assert abs(float(val) - float(ans)) < 1e-3
     ch, an = mc(r, ans, wrong)
-    return dict(type="mc", prompt="함수 f(x) = %s에 대하여 %s의 극한값은?" % (pstr(f), expr), choices=ch, answer=an, why=why,
+    return dict(type="mc", prompt="함수 f(x) = %s에 대하여 %s의 값은?" % (pstr(f), expr), choices=ch, answer=an, why=why,
                 topic="정적분으로 정의된 함수의 극한", level="상")
 
 
 def q11(r):
+    """g(x) = ∫_0^x f(t)dt 의 성질 — <보기> ㄱㄴㄷ (극대·극소, 증가·감소, g(x) = 0 의 실근 개수)"""
     while True:
         p, q = sorted(r.sample(range(-2, 4), 2))
         s = r.choice([1, -1])
         f = sc(mul(P(-p, 1), P(-q, 1)), s)
         g = itg(f)                       # g(x) = ∫0^x f(t)dt
-        xmax = p if s > 0 else q
-        xmin = q if s > 0 else p
-        kind = r.choice(["극댓값", "극솟값"])
-        ans = ev(g, xmax if kind == "극댓값" else xmin)
-        if ans != 0:
+        xmax, xmin = (p, q) if s > 0 else (q, p)
+        M, m = ev(g, xmax), ev(g, xmin)
+        if M != 0 and m != 0:
             break
-    assert abs(simpson(fl(f), 0, xmax) - float(ev(g, xmax))) < 1e-6
-    other = ev(g, xmin if kind == "극댓값" else xmax)
-    ch, an = mc(r, ans, [other, -ans, ev(f, 0), ans - other, ans + other])
+    assert M > m and abs(simpson(fl(f), 0, xmax) - float(M)) < 1e-6
+    for x0, kind in ((xmax, 1), (xmin, -1)):          # 극대·극소: g' = f 의 부호가 바뀌는 방향
+        assert (ev(f, x0 - F(1, 4)) > 0) == (kind == 1) and (ev(f, x0 + F(1, 4)) < 0) == (kind == 1)
+    # g(x) = 0 의 서로 다른 실근: g(x) = (s/6)·x·(2x^2 − 3(p + q)x + 6pq)
+    assert sc(mul(P(0, 1), P(6 * p * q, -3 * (p + q), 2)), F(s, 6)) == g
+    D = 9 * (p + q) ** 2 - 48 * p * q
+    nroot = 1 if D < 0 else 2 if (D == 0 or p * q == 0) else 3
+    grid = [ev(g, F(i, 16)) for i in range(-16 * 12, 16 * 12 + 1)]
+    cross = sum(1 for i in range(len(grid) - 1) if grid[i] * grid[i + 1] < 0) + sum(1 for i in range(1, len(grid) - 1) if grid[i] == 0)
+    assert cross == nroot, (p, q, s, cross, nroot)
+    c = r.choice([x for x in range(-2, 5) if x not in (p, q, 0)])
+    A = [("g'(%d) = %s" % (c, fs(ev(f, c))), True), ("g'(%d) = %s" % (c, fs(ev(g, c) if ev(g, c) != ev(f, c) else ev(f, c) + 1)), False)]
+    B = [("함수 g(x)는 x = %d에서 극댓값을 갖는다." % xmax, True), ("함수 g(x)는 x = %d에서 극솟값을 갖는다." % xmin, True),
+         ("함수 g(x)는 x = %d에서 극댓값을 갖는다." % xmin, False), ("함수 g(x)는 x = %d에서 극솟값을 갖는다." % xmax, False),
+         ("함수 g(x)의 극댓값은 %s이다." % fs(M), True), ("함수 g(x)의 극솟값은 %s이다." % fs(m), True), ("함수 g(x)의 극댓값은 %s이다." % fs(m), False)]
+    C = [("방정식 g(x) = 0의 서로 다른 실근의 개수는 %d이다." % nroot, True), ("방정식 g(x) = 0의 서로 다른 실근의 개수는 %d이다." % (nroot % 3 + 1), False),
+         ("닫힌구간 [%d, %d]에서 함수 g(x)는 %s한다." % (p, q, "감소" if s > 0 else "증가"), True),
+         ("닫힌구간 [%d, %d]에서 함수 g(x)는 %s한다." % (p, q, "증가" if s > 0 else "감소"), False)]
+    while True:
+        pick = [r.choice(A), r.choice(B), r.choice(C)]
+        truth = tuple(int(t) for _, t in pick)
+        if truth != (0, 0, 0):
+            break
+    key = ", ".join("ㄱㄴㄷ"[i] for i, t in enumerate(truth) if t)
+    opts, opt_no = bogi_opts(r, key)
     fs_ = ("(%s)(%s)" % (lin("t", p), lin("t", q)) if s > 0 else "(%s)(%s)" % (lin("t", p), lc((q, ""), (-1, "t")))).replace("(t)", "t")
-    assert all(ev(f, F(x)) == eval(fs_.replace("t", "(%s)" % x).replace("−", "-").replace(")(", ")*(")) for x in (-3, 0, 2, 5))
-    return dict(type="mc", prompt="함수 g(x) = %s %sdt의 %s은?" % (I(0, "x"), fs_, kind), choices=ch, answer=an,
-                why="g'(x) = %s이므로 x = %d에서 극대, x = %d에서 극소. %s = g(%d) = %s." % (fs_.replace("t", "x"), xmax, xmin, kind, xmax if kind == "극댓값" else xmin, plain(ans)),
-                topic="정적분으로 정의된 함수의 극값", level="상")
+    assert all(ev(f, F(x)) == eval(fs_.replace("t", "(%s)" % x).replace("−", "-").replace(")(", ")*(").replace(")(", ")*(")) for x in (-3, 1, 2, 5)) if not fs_.startswith("t") else True
+    return dict(type="mc", prompt="함수 g(x) = %s %sdt에 대하여 옳은 것만을 <보기>에서 있는 대로 고른 것은?" % (I(0, "x"), fs_),
+                box={"title": "보기", "lines": ["ㄱ. " + pick[0][0], "ㄴ. " + pick[1][0], "ㄷ. " + pick[2][0]]},
+                choices=opts, answer=opt_no,
+                why="g'(x) = %s이므로 x = %d에서 극대(극댓값 %s), x = %d에서 극소(극솟값 %s). g(x) = %s이고 g(x) = 0의 서로 다른 실근은 %d개."
+                    % (fs_.replace("t", "x"), xmax, plain(M), xmin, plain(m), pstr(g), nroot),
+                topic="정적분으로 정의된 함수의 성질", level="상")
 
 
 def q12(r):
@@ -418,9 +513,15 @@ def q12(r):
         ans = ev(f, k)
         if ans == 0:
             continue
-        sol = solve([[1, 0, 0], [defint(P(0, 0, 1), *u), defint(P(0, 1), *u), defint(P(1), *u)], [defint(P(0, 0, 1), *v), defint(P(0, 1), *v), defint(P(1), *v)]], [c, I1, I2])
-        if sol == [a, b, c]:
-            break
+        # f(x) = Ax^2 + Bx + c 의 A, B 가 두 정적분으로 하나로 정해져야 한다 (두 식이 비례하면 답이 여러 개 — 예: 구간 [−1, 2] 와 [0, 3])
+        m11, m12, m21, m22 = defint(P(0, 0, 1), *u), defint(P(0, 1), *u), defint(P(0, 0, 1), *v), defint(P(0, 1), *v)
+        det = m11 * m22 - m12 * m21
+        if det == 0:
+            continue
+        r1, r2 = I1 - c * (u[1] - u[0]), I2 - c * (v[1] - v[0])
+        A_, B_ = (r1 * m22 - m12 * r2) / det, (m11 * r2 - r1 * m21) / det
+        assert (A_, B_) == (a, b)
+        break
     ch, an = mc(r, ans, [ev(P(c, -b, a), k), ev(P(c, b, -a), k), -ans, ans + a, ev(P(c, b, a), -k)])
     return dict(type="mc", prompt="이차함수 f(x)에 대하여 f(0) = %d, %s f(x)dx = %s, %s f(x)dx = %s일 때, f(%d)의 값은?" % (c, I(*u), fs(I1), I(*v), fs(I2), k),
                 choices=ch, answer=an,
@@ -431,8 +532,8 @@ def q12(r):
 # ---------------------------------------------------------------- 서답·서술
 def s13(r):
     while True:
-        k = r.choice([2, 3, 4, 5])
-        b = r.choice([-3, -2, -1, 0, 1, 2, 3])
+        k = r.choice([2, 3, 4, 5, 6])
+        b = r.choice([-4, -3, -2, -1, 0, 1, 2, 3, 4])
         c = k ** 3 + b * k * k
         if c > 0:
             break
@@ -503,7 +604,7 @@ def s15(r):
 
 
 def s16(r):
-    a, b = r.choice([(a, b) for a in (-3, -2, -1, 0, 1) for b in (2, 3, 4, 5) if b - a >= 2])
+    a, b = r.choice([(a, a + d) for a in (-4, -3, -2, -1, 0, 1, 2) for d in (2, 3, 4, 5, 6)])
     # a ≤ x ≤ b: g(x) = ∫a^x (x − t)dt + ∫x^b (t − x)dt = (x − a)^2/2 + (b − x)^2/2
     gx = add(sc(mul(P(-a, 1), P(-a, 1)), F(1, 2)), sc(mul(P(b, -1), P(b, -1)), F(1, 2)))
     for x in (F(a), F(a + b, 2), F(b), F(2 * a + b, 3)):

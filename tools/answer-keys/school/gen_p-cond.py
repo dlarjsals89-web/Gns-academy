@@ -377,7 +377,7 @@ def s13(r):
             break
     assert u - v == b and v / (1 - (u - v)) == a
     return dict(type="short", prompt="두 사건 A, B가 서로 독립이고 P(A∪B) = %s, P(A∩B^(C)) = %s일 때, P(A)의 값을 구하시오." % (fs(u), fs(v)),
-                answer=plain(a), accept=[fs(a)], why="P(B) = P(A∪B) − P(A∩B^(C)) = %s, P(A∩B^(C)) = P(A)(1 − P(B))에서 P(A) = %s." % (plain(b), plain(a)),
+                answer=plain(a), accept=[fs(a)] + ([("%g" % float(a))] if a.denominator in (2, 4, 5) else []), why="P(B) = P(A∪B) − P(A∩B^(C)) = %s, P(A∩B^(C)) = P(A)(1 − P(B))에서 P(A) = %s." % (plain(b), plain(a)),
                 topic="독립인 사건의 확률", level="중")
 
 
@@ -404,7 +404,7 @@ def s14(r):
                 model="전체 학생 수는 %s. P(남) = %d/(%s), P(%s) = %d/(%s), P(남∩%s) = %d/(%s). 독립이므로 P(남∩%s) = P(남)P(%s)에서 %d(%s) = %d × %d, %dx = %d, x = %d."
                       % (N, a + b, N, ctx[1], a + c, N, ctx[1], a, N, ctx[1], ctx[1], a, N, a + b, a + c, a, b * c, x),
                 keyPoints=["P(남), P(%s), P(남∩%s)를 x로 나타냄" % (ctx[1], ctx[1]), "%d(%s) = %d × %d" % (a, N, a + b, a + c), "x = %d" % x],
-                rubric=[{"text": "P(남), P(%s), P(남∩%s)를 x에 대한 식으로 나타냄" % (ctx[1], ctx[1]), "points": 3},
+                rubric=[{"text": "P(남), P(%s), P(남∩%s)%s x에 대한 식으로 나타냄" % (ctx[1], ctx[1], "을" if ctx[1] == "박물관" else "를"), "points": 3},
                         {"text": "독립 조건 P(남∩%s) = P(남)P(%s)에서 식을 세움: %d(%s) = %d × %d" % (ctx[1], ctx[1], a, N, a + b, a + c), "points": 3},
                         {"text": "x = %d" % x, "points": 2}],
                 topic="독립의 조건으로 미지수 구하기", level="중상")

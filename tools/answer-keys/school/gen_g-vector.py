@@ -10,11 +10,8 @@ import math
 
 
 def ov(t):
-    """선분 표기: 글자마다 윗줄(AB̅) — ′ 는 윗줄 없이 뒤에 붙인다"""
-    out = ""
-    for ch in t:
-        out += ch if ch == "′" else ch + "̅"
-    return out
+    """선분 표기: bar{AB} — 인쇄기가 윗줄을 긋는다(결합 문자 A̅B̅ 는 글꼴에 따라 줄이 어긋나서 쓰지 않는다)"""
+    return "bar{%s}" % t
 
 
 def sqfree(n):
@@ -273,16 +270,18 @@ def hex_svg():
 
 
 def rect_svg(w, h):
+    h = max(h, 0.4 * w)                 # 겨냥 그림: 너무 납작하게 그리지 않는다(길이는 문장에 주어짐)
+    w = max(w, 0.6 * h)
     k = min(150 / w, 70 / h)
     W, H = w * k, h * k
-    ox, oy = 18, 12 + H
+    ox, oy = 18, 20 + H                 # 위쪽 여백: 점 P 글자가 잘리지 않게
     px = ox + W * 0.62
     return ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d"><g stroke="#000" stroke-width="1" fill="none">'
             '<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f"/><line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f"/><line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f"/></g>'
             '<circle cx="%.1f" cy="%.1f" r="2.2"/>'
             '<text x="%.1f" y="%.1f" font-size="11">A</text><text x="%.1f" y="%.1f" font-size="11">B</text><text x="%.1f" y="%.1f" font-size="11">C</text>'
             '<text x="%.1f" y="%.1f" font-size="11">D</text><text x="%.1f" y="%.1f" font-size="11">P</text></svg>'
-            % (W + 40, H + 30, W + 40, H + 30, ox, oy - H, W, H, px, oy - H, ox, oy, px, oy - H, ox + W, oy, px, oy - H,
+            % (W + 40, H + 38, W + 40, H + 38, ox, oy - H, W, H, px, oy - H, ox, oy, px, oy - H, ox + W, oy, px, oy - H,
                ox - 12, oy + 12, ox + W + 3, oy + 12, ox + W + 3, oy - H - 2, ox - 12, oy - H - 2, px - 3, oy - H - 5))
 
 
@@ -595,8 +594,8 @@ def s14(r):
     assert ab2 == ab and ab2 / (p * q) == COS[th]
     prompt = ("두 벡터 a, b에 대하여 |a| = %d, |b| = %d, |%s| = %s일 때, 두 벡터 a, b가 이루는 각의 크기 θ를 구하시오. (단, 0° ≤ θ ≤ 180°) (풀이 과정을 쓰시오.)" % (p, q, lc(x, y), str(L)))
     return dict(type="essay", prompt=prompt, answer="θ = %d°" % th, accept=["%d°" % th, str(th)], h=48,
-                model="|%s|^2 = %d|a|^2 %s %d a·b + %d|b|^2 = %d %s %d a·b + %d = %d에서 a·b = %s. cos θ = a·b ÷ (|a||b|) = %s ÷ %d = %s이므로 θ = %d°."
-                      % (lc(x, y), x * x, "+" if 2 * x * y > 0 else "−", abs(2 * x * y), y * y, x * x * p * p, "+" if 2 * x * y > 0 else "−", abs(2 * x * y), y * y * q * q, N, plain(ab), plain(ab), p * q, plain(COS[th]), th),
+                model="|%s|^2 = %s|a|^2 %s %d a·b + %s|b|^2 = %d %s %d a·b + %d = %d에서 a·b = %s. cos θ = a·b ÷ (|a||b|) = %s ÷ %d = %s이므로 θ = %d°."
+                      % (lc(x, y), "" if x * x == 1 else x * x, "+" if 2 * x * y > 0 else "−", abs(2 * x * y), "" if y * y == 1 else y * y, x * x * p * p, "+" if 2 * x * y > 0 else "−", abs(2 * x * y), y * y * q * q, N, plain(ab), plain(ab), p * q, plain(COS[th]), th),
                 keyPoints=["|%s|^2 전개" % lc(x, y), "a·b = %s" % plain(ab), "cos θ = %s" % plain(COS[th]), "θ = %d°" % th],
                 rubric=[{"text": "|%s|^2을 전개하여 식을 세움" % lc(x, y), "points": 3}, {"text": "a·b = %s" % plain(ab), "points": 3},
                         {"text": "cos θ = %s에서 θ = %d°" % (plain(COS[th]), th), "points": 2}],
