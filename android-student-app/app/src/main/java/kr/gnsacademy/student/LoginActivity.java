@@ -15,7 +15,10 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.graphics.Insets;
 import androidx.core.splashscreen.SplashScreen;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -68,6 +71,8 @@ public class LoginActivity extends AppCompatActivity {
         errorText = findViewById(R.id.errorText);
         loginBtn = findViewById(R.id.loginBtn);
 
+        applySystemBarInsets();
+
         pinInput.setFilters(new InputFilter[]{new InputFilter.LengthFilter(4)});
 
         String msg = getIntent().getStringExtra(EXTRA_MSG);
@@ -84,6 +89,25 @@ public class LoginActivity extends AppCompatActivity {
         findViewById(R.id.privacyLink).setOnClickListener(v -> openPrivacy());
 
         nameInput.requestFocus();
+    }
+
+    /**
+     * 로그인 화면도 Android 15/16 의 Edge-to-Edge 화면에서 상단 상태바·하단 내비게이션 바·노치와
+     * 겹치지 않게, 루트 컨테이너의 원래 패딩에 시스템 바·컷아웃 인셋을 더한다.
+     */
+    private void applySystemBarInsets() {
+        final View root = findViewById(R.id.loginRoot);
+        final int baseLeft = root.getPaddingLeft();
+        final int baseTop = root.getPaddingTop();
+        final int baseRight = root.getPaddingRight();
+        final int baseBottom = root.getPaddingBottom();
+        ViewCompat.setOnApplyWindowInsetsListener(root, (v, windowInsets) -> {
+            Insets bars = windowInsets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+            v.setPadding(baseLeft + bars.left, baseTop + bars.top,
+                    baseRight + bars.right, baseBottom + bars.bottom);
+            return windowInsets;
+        });
     }
 
     private void openPrivacy() {

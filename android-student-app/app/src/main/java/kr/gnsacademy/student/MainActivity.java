@@ -27,6 +27,9 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import org.json.JSONObject;
 
@@ -107,6 +110,8 @@ public class MainActivity extends AppCompatActivity {
         tabReportLabel = findViewById(R.id.tabReportLabel);
         tab3dLabel = findViewById(R.id.tab3dLabel);
 
+        applySystemBarInsets();
+
         setUpWeb();
 
         findViewById(R.id.infoBtn).setOnClickListener(v -> showInfoDialog());
@@ -138,6 +143,48 @@ public class MainActivity extends AppCompatActivity {
         Notifier.ensureChannel(this);
         askNotificationPermission();
         selectTab(TAB_PROGRESS);
+    }
+
+    /* ---------------------------------------------------------------- 시스템 바 인셋 */
+
+    /**
+     * Android 15/16(targetSdk 36)은 화면을 시스템 바 뒤까지 꽉 채우는 Edge-to-Edge 가 기본이라
+     * 그냥 두면 상단 상태바·하단 내비게이션 바(갤럭시 뒤로/홈/최근 앱 버튼 포함)·노치가
+     * 앱의 상단 바·하단 탭 바와 겹친다.
+     *
+     *   · 상단 바(topBar) : 원래 패딩 + 위쪽(top) 인셋
+     *   · 하단 탭 바(tabbar) : 원래 패딩 + 아래쪽(bottom) 인셋
+     *   · 좌우(left·right) 인셋은 가로 회전·측면 내비게이션 바까지 대비해 둘 다에 더한다.
+     *
+     * 인셋은 기기(제스처 내비게이션·3버튼 내비게이션·노치 유무)마다 다르므로
+     * 값을 박지 않고 폰이 알려 주는 인셋을 매번 '원래 패딩 + 인셋' 으로 다시 계산한다.
+     */
+    private void applySystemBarInsets() {
+        final View topBar = findViewById(R.id.topBar);
+        final int topLeft = topBar.getPaddingLeft();
+        final int topTop = topBar.getPaddingTop();
+        final int topRight = topBar.getPaddingRight();
+        final int topBottom = topBar.getPaddingBottom();
+        ViewCompat.setOnApplyWindowInsetsListener(topBar, (v, windowInsets) -> {
+            Insets bars = windowInsets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+            v.setPadding(topLeft + bars.left, topTop + bars.top,
+                    topRight + bars.right, topBottom);
+            return windowInsets;
+        });
+
+        final View bottomTabs = findViewById(R.id.tabbar);
+        final int tabLeft = bottomTabs.getPaddingLeft();
+        final int tabTop = bottomTabs.getPaddingTop();
+        final int tabRight = bottomTabs.getPaddingRight();
+        final int tabBottom = bottomTabs.getPaddingBottom();
+        ViewCompat.setOnApplyWindowInsetsListener(bottomTabs, (v, windowInsets) -> {
+            Insets bars = windowInsets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+            v.setPadding(tabLeft + bars.left, tabTop,
+                    tabRight + bars.right, tabBottom + bars.bottom);
+            return windowInsets;
+        });
     }
 
     /* ---------------------------------------------------------------- 탭 */
