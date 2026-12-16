@@ -257,11 +257,11 @@ with sync_playwright() as p:
     for i in range(48):
         col, row = divmod(i, 24)
         y0 = 120 + row * 34; x0 = 344 if col == 0 else 830
-        d.rectangle([x0 / 1000 * W, y0 / 1000 * H, (x0 + 140) / 1000 * W, (y0 + 32) / 1000 * H], outline='#888')
+        d.rectangle([x0 / 1000 * W, y0 / 1000 * H, (x0 + 140) / 1000 * W, (y0 + 32) / 1000 * H], outline='#222', width=4)
         d.text(((x0 - 300) / 1000 * W, (y0 + 8) / 1000 * H), '%d.  123 + %d =' % (i + 1, i), fill='#333')
         ok_ = i % 7 != 3
         items.append({"no": i + 1, "page": 1, "part": "A", "ok": ok_, "points": 1 if ok_ else 0, "max": 1,
-                      "student_answer": str(123 + i if ok_ else 999), "correct_answer": str(123 + i), "box": [y0, x0, y0 + 32, x0 + 140], "img": 1})
+                      "student_answer": str(123 + i if ok_ else 999), "correct_answer": str(123 + i), "img": 1})
     b = io.BytesIO(); im.save(b, 'JPEG', quality=85); big = base64.b64encode(b.getvalue()).decode()
     G = dict(GRADE_OK); G["items"] = items
     c, pg, e = open_page(API_SETTINGS)
@@ -273,6 +273,8 @@ with sync_playwright() as p:
     pg.wait_for_timeout(1500)
     pg.evaluate("() => window.__GNS_EXAM__.scan.inboxReview(0)"); pg.wait_for_timeout(2000)
     print(pg.evaluate("() => window.__GNS_EXAM__.scan.irState()"))
+    pg.wait_for_timeout(3000)
+    print('find1', pg.evaluate("() => window.__GNS_EXAM__.scan.irFind(1)"))
     print('marks', pg.evaluate("() => document.querySelectorAll('#irMarks [data-irmk]').length"), 'labels', pg.evaluate("() => document.querySelectorAll('#irMarks .ir-mk i').length"))
     pg.screenshot(path='/tmp/ir-real.png')
     print(e[:3])

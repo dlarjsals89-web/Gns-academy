@@ -7,7 +7,7 @@
        - Gemini·Supabase 등 다른 출처 요청은 절대 건드리지 않는다
    · 새로 배포하면 VER 을 올린다 (activate 에서 옛 캐시를 지운다)
    ===================================================================== */
-var VER = 'gns-shell-2026-12-16-04';
+var VER = 'gns-shell-2026-12-16-05';
 var SHELL = [
   'index.html',
   'exam-zone.html',
@@ -58,7 +58,8 @@ self.addEventListener('fetch', function (e) {
   /* 화면 이동 — 네트워크 우선, 끊기면 마지막 사본 */
   if (req.mode === 'navigate') {
     e.respondWith(
-      fetch(req).then(function (res) {
+      /* 브라우저 HTTP 캐시(깃허브 10분)도 건너뛰고 늘 새 화면을 받는다 — 새로고침해도 옛 화면이 뜨던 문제 */
+      fetch(new Request(req.url, { cache: 'no-cache', credentials: 'same-origin', redirect: 'follow' })).catch(function () { return fetch(req); }).then(function (res) {
         var copy = res.clone();
         caches.open(VER).then(function (c) { c.put(req, copy); }).catch(function () { });
         return res;

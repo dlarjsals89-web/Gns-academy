@@ -4991,6 +4991,108 @@ create policy gns_state_rw on public.gns_state
       return best && bd < 6 * 3600 * 1000 ? best.data : "";
     }, () => "");
   }
+  /* 📐 AI가 답 칸 위치(box)를 안 준 시험지 — 사진에서 인쇄된 답 칸 네모를 직접 찾아 문항 순서대로 붙인다
+     · 우리 시험지는 답 칸이 같은 크기의 네모라서, 가로선 두 줄 + 세로선 두 줄로 된 네모를 찾는다
+     · 단(列)별로 위→아래, 왼쪽 단 → 오른쪽 단 순서 = 문항 순서. 네모 수가 문항 수와 맞을 때만 붙인다 */
+  function irFindBoxes(src) {
+    return new Promise(res => {
+      const im = new Image();
+      im.onload = () => {
+        try {
+          const SW = 900, sc = SW / im.naturalWidth, SH = Math.round(im.naturalHeight * sc);
+          const cv = document.createElement("canvas"); cv.width = SW; cv.height = SH;
+          const g = cv.getContext("2d"); g.drawImage(im, 0, 0, SW, SH);
+          const px = g.getImageData(0, 0, SW, SH).data;
+          const dark = new Uint8Array(SW * SH);
+          let sum = 0; for (let i = 0; i < SW * SH; i++) { const v = (px[i * 4] * 3 + px[i * 4 + 1] * 6 + px[i * 4 + 2]) / 10; sum += v; dark[i] = v; }
+          const thr = Math.min(170, sum / (SW * SH) * 0.72);
+          for (let i = 0; i < SW * SH; i++) dark[i] = dark[i] < thr ? 1 : 0;
+          const D = (x, y) => (x >= 0 && y >= 0 && x < SW && y < SH) ? dark[y * SW + x] : 0;
+          /* 가로선 조각 */
+          const minL = Math.round(SW * 0.05), segs = [];
+          for (let y = 0; y < SH; y++) {
+            let x = 0;
+            while (x < SW) {
+              if (!(D(x, y) || D(x, y - 1) || D(x, y + 1))) { x++; continue; }
+              let x2 = x, gap = 0;
+              while (x2 < SW && gap <= 3) { if (D(x2, y) || D(x2, y - 1) || D(x2, y + 1)) gap = 0; else gap++; x2++; }
+              const len = x2 - gap - x;
+              if (len >= minL && len < SW * 0.45) segs.push({ y: y, x0: x, x1: x + len });
+              x = x2;
+            }
+          }
+          /* 이웃한 줄의 같은 선은 하나로 */
+          const lines = [];
+          segs.forEach(sg => {
+            const L = lines.find(l => Math.abs(l.y1 - sg.y) <= 2 && Math.abs(l.x0 - sg.x0) <= 6 && Math.abs(l.x1 - sg.x1) <= 6);
+            if (L) { L.y1 = sg.y; L.x0 = Math.min(L.x0, sg.x0); L.x1 = Math.max(L.x1, sg.x1); } else lines.push({ y0: sg.y, y1: sg.y, x0: sg.x0, x1: sg.x1 });
+          });
+          lines.forEach(l => { l.y = (l.y0 + l.y1) / 2; });
+          const vfrac = (x, ya, yb) => { let n = 0, t = 0; for (let y = Math.round(ya); y <= yb; y++) { t++; if (D(x, y) || D(x - 1, y) || D(x + 1, y) || D(x - 2, y) || D(x + 2, y)) n++; } return t ? n / t : 0; };
+          const rects = [];
+          lines.sort((a, b) => a.y - b.y);
+          for (let i = 0; i < lines.length; i++) {
+            const a = lines[i];
+            for (let j = i + 1; j < lines.length; j++) {
+              const b = lines[j], h = b.y - a.y;
+              if (h < SW * 0.02) continue;
+              if (h > SW * 0.16) break;
+              if (Math.abs(a.x0 - b.x0) > SW * 0.012 || Math.abs(a.x1 - b.x1) > SW * 0.012) continue;
+              const x0 = (a.x0 + b.x0) / 2, x1 = (a.x1 + b.x1) / 2;
+              if (vfrac(Math.round(x0), a.y, b.y) < 0.75 || vfrac(Math.round(x1), a.y, b.y) < 0.75) continue;
+              rects.push({ x0: x0, x1: x1, y0: a.y, y1: b.y });
+              break;
+            }
+          }
+          if (rects.length < 2) { res([]); return; }
+          const med = arr => { const v = arr.slice().sort((p, q) => p - q); return v[Math.floor(v.length / 2)]; };
+          const mw = med(rects.map(r => r.x1 - r.x0)), mh = med(rects.map(r => r.y1 - r.y0));
+          let ok = rects.filter(r => Math.abs((r.x1 - r.x0) - mw) < mw * 0.22 && Math.abs((r.y1 - r.y0) - mh) < mh * 0.3);
+          /* 겹친 네모는 하나만 */
+          ok = ok.filter((r, i) => !ok.some((q, j) => j < i && Math.abs(q.x0 - r.x0) < mw * 0.3 && Math.abs(q.y0 - r.y0) < mh * 0.5));
+          /* 단 나누기 */
+          ok.sort((p, q) => p.x0 - q.x0);
+          const cols = [];
+          ok.forEach(r => { const c = cols.find(c2 => Math.abs(c2.x - r.x0) < mw * 0.5); if (c) { c.list.push(r); } else cols.push({ x: r.x0, list: [r] }); });
+          cols.sort((p, q) => p.x - q.x);
+          const out = [];
+          cols.forEach(c => c.list.sort((p, q) => p.y0 - q.y0).forEach(r => out.push([
+            Math.round(r.y0 / SH * 1000), Math.round(r.x0 / SW * 1000), Math.round(r.y1 / SH * 1000), Math.round(r.x1 / SW * 1000)])));
+          res(out);
+        } catch (err) { res([]); }
+      };
+      im.onerror = () => res([]);
+      im.src = src;
+    });
+  }
+  async function irAutoBoxes(c) {
+    const res = c && c.result;
+    if (!res || !Array.isArray(res.items) || c._boxTried) return false;
+    const miss = res.items.filter(it => !boxOf(it.box));
+    if (!miss.length) return false;
+    c._boxTried = true;
+    const two = !!((c.photo || c.hasPhoto) && (c.photo2 || c.hasPhoto2));
+    const found = {};
+    for (const n of (two ? [1, 2] : [1])) {
+      let src = IR.urls[n] || (n === 1 ? c.photo : c.photo2) || "";
+      if (!src) { try { const r = await photoLoad(IR.id, n); if (r && r.data) { src = r.data; IR.urls[n] = src; } } catch (err) {} }
+      found[n] = src ? await irFindBoxes(src) : [];
+    }
+    let placed = 0;
+    const put = (list, boxes, pg) => { list.forEach((it, i) => { if (!boxOf(it.box) && boxes[i]) { it.box = boxes[i]; it.boxAuto = true; if (two) it.img = pg; placed++; } }); };
+    const byPg = n => res.items.filter(it => (two ? (Number(it.img) === 2 ? 2 : 1) === n : true));
+    let done = false;
+    /* ① 쪽마다 문항 수와 네모 수가 같으면 그대로 */
+    const pages = two ? [1, 2] : [1];
+    pages.forEach(n => { const L = byPg(n).filter(it => !boxOf(it.box) || it.boxAuto); if (L.length && found[n].length === byPg(n).length) { put(byPg(n), found[n], n); done = true; } });
+    /* ② 쪽 정보가 어긋났으면 — 전체 네모 수가 전체 문항 수와 같을 때 1쪽 → 2쪽 순서로 */
+    if (!done && two && found[1].length + found[2].length === res.items.length) {
+      put(res.items.slice(0, found[1].length), found[1], 1); put(res.items.slice(found[1].length), found[2], 2); done = true;
+    }
+    if (!done && !two && found[1].length === res.items.length) { put(res.items, found[1], 1); done = true; }
+    if (placed) persistZone();
+    return placed > 0;
+  }
   async function irPage(n) {
     const c = zone[IR.id];
     if (!c) return;
@@ -5088,7 +5190,7 @@ create policy gns_state_rw on public.gns_state
     inboxPanel(false);
     box.style.display = "block";
     irPaint();
-    irPage(1);
+    irPage(1).then(() => irAutoBoxes(zone[id]).then(ok => { if (ok && IR.id === id) { irPaint(); irMarks(); } })).catch(() => {});
   }
   function irClose() {
     const box = $("#inboxReview");
@@ -11846,6 +11948,8 @@ create policy gns_state_rw on public.gns_state
       irSet: (idx, ok) => irSet(idx, ok),
       irState: () => { const c = zone[IR.id]; const img = $("#irImg"); return c ? { score: c.result && c.result.score, items: (c.result && c.result.items || []).length, ok0: c.result && c.result.items && c.result.items[0] && c.result.items[0].ok, rows: document.querySelectorAll("#irList .ir-it").length + ((c.result && c.result.items) || []).filter(x => boxOf(x.box)).length, img: !!(img && img.naturalWidth), open: $("#inboxReview").style.display === "block" } : null; },
       irConfirm: () => irConfirm(),
+      irFind: n => irFindBoxes(IR.urls[n] || "").then(b => b.length),
+      irFindSrc: src => irFindBoxes(src),
       nameMatch: (n, u) => { const m = matchStudentByName(n, u); return { state: m.state, fuzzy: !!m.fuzzy, names: m.list.map(x => x.name) }; },
       resolveSlot: k => scanResolveSlot(Number(k) || 1),
       gradeNow: k => scanGradeNow(Number(k) || 1, "1쪽"),
