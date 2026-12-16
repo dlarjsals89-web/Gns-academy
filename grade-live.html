@@ -248,24 +248,23 @@ body.mini .minisum{display:block}
   }
   paintNoti();
 
-  let PIP = null;
+  let PIP = null;   /* 예전 늘-위 창(지금은 안 씀) — paint()가 참조할 수 있어 남겨 둔다 */
   /* ---------- 🪟 작은 창 — PC 크롬이면 다른 창 위에 늘 떠 있는 창, 아니면 작은 새 창 ---------- */
-  $("miniBtn").onclick = async () => {
-    const url = "grade-live.html?mini=1";
-    if (window.documentPictureInPicture && documentPictureInPicture.requestWindow) {
-      try {
-        const pip = await documentPictureInPicture.requestWindow({ width: 380, height: 560 });
-        /* 같은 화면을 작게 — 스타일을 옮기고, 새로 그릴 때마다 내용을 복사한다 (PIN 다시 안 물음) */
-        document.querySelectorAll("style").forEach(st => pip.document.head.append(st.cloneNode(true)));
-        pip.document.title = "GNS 채점 현황";
-        pip.document.body.className = "mini";
-        pip.document.body.innerHTML = '<header><h1>📡 채점 현황</h1></header><main><div class="alerts" id="alerts"></div><div id="devs"></div></main>';
-        PIP = pip; pip.addEventListener("pagehide", () => { PIP = null; });
-        paint();
-        return;
-      } catch (e) { }
-    }
-    window.open(url, "gnsLiveMini", "width=380,height=600,menubar=no,toolbar=no,location=no,status=no");
+  /* 🪟 작은 창 — 작은 새 창을 띄우고 이 큰 창은 닫는다 (2026-12-16 원장님 요청: 두 창이 같이 떠 있지 않게)
+     · 브라우저가 이 창 닫기를 막으면(직접 연 탭 등) 이전 화면으로 돌아가고, 그것도 안 되면 안내만 남긴다
+     · (예전 ‘늘 위에 떠 있는 창’은 큰 창이 닫히면 같이 꺼지는 방식이라 쓰지 않는다) */
+  $("miniBtn").onclick = () => {
+    const w = window.open("grade-live.html?mini=1", "gnsLiveMini", "width=380,height=600,menubar=no,toolbar=no,location=no,status=no");
+    if (!w) { alert("작은 창이 막혔어요 — 주소창 오른쪽의 팝업 차단을 ‘허용’으로 바꿔 주세요"); return; }
+    try { w.focus(); } catch (e) { }
+    setTimeout(() => {
+      try { window.close(); } catch (e) { }
+      setTimeout(() => {
+        if (window.closed) return;
+        if (history.length > 1) { history.back(); return; }
+        document.body.innerHTML = '<div style="padding:40px 20px;font:700 18px/1.6 system-ui;text-align:center;color:#2b3a3a">🪟 채점 현황을 작은 창으로 옮겼어요.<br><span style="font-size:15px;color:#667">이 탭은 닫으셔도 됩니다.</span></div>';
+      }, 250);
+    }, 150);
   };
 
   function paint() {
