@@ -3718,6 +3718,7 @@ const GNS = (function () {
         if (stuUnitSel.value && byId[stuUnitSel.value]) { applyCurrentUnit(st, stuUnitSel.value, stuAuto.checked); st.startUnit = stuUnitSel.value; }
         st.statuses = compactStatuses(st._live);
         stuStore.students.push(st);
+        if (st.pin) unlockStudent(st);
         persistStudents();
         selectStudent(st.id, { silent: true });
         toast('👩‍🎓 ' + st.name + ' 학생을 등록했습니다');
@@ -6963,7 +6964,7 @@ const GNS = (function () {
     else if (stuStore.selected) {
       var selSt = findStudent(stuStore.selected);
       if (selSt && !isLocked(selSt)) selectStudent(selSt.id, { silent: true });
-      else if (!selSt) { stuStore.selected = null; }
+      else { stuStore.selected = null; updateStudentUI(); }
     }
     if (startView && (startView === 'all' || islById[startView])) setView(startView, true);
     else setView('all', true);
