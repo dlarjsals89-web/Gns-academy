@@ -58,6 +58,14 @@ input[type=password]{font:inherit;font-size:18px;padding:12px 14px;border:2px so
 #sheet{font-family:"Noto Sans KR","Noto Sans CJK KR",sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 #sheet .page{width:210mm;height:297mm;padding:10mm 12mm 11mm;position:relative;overflow:hidden;page-break-after:always;break-after:page;background:#fff}
 #sheet .page:last-child{page-break-after:auto;break-after:auto}
+#sheet .akp{width:210mm;padding:10mm 12mm;background:#fff;font-size:10.5pt;color:#111}
+#sheet .akp h1{font-size:15pt;margin:0 0 1mm;color:#15595a}#sheet .akp .sub{font-size:9.5pt;color:#555;margin-bottom:3mm;border-bottom:.6mm solid #1a9ea0;padding-bottom:2mm}
+#sheet .akp h2{font-size:11pt;margin:3mm 0 1.2mm;color:#15595a}
+#sheet .akp table{width:100%;border-collapse:collapse;break-inside:auto}#sheet .akp tr{break-inside:avoid}
+#sheet .akp td,#sheet .akp th{border:.25mm solid #bbb;padding:1.1mm 1.8mm;vertical-align:top;text-align:left}
+#sheet .akp th{background:#e8f5f5;font-size:9.5pt}#sheet .akp td.n{width:11mm;text-align:center;font-weight:800}#sheet .akp td.a{width:34mm;font-weight:800;color:#b3261e}#sheet .akp td.p{width:11mm;text-align:center;color:#555}
+#sheet .akp .why{color:#333;font-size:9.5pt}#sheet .akp .rub{margin:1mm 0 0;padding-left:5mm;font-size:9.5pt}
+#sheet .akp.grid table td.a{width:auto}
 #sheet .wave{position:absolute;inset:0;pointer-events:none;z-index:0;width:100%;height:100%}
 #sheet .in{position:relative;z-index:1;height:100%;display:flex;flex-direction:column}
 #sheet .hd{display:flex;align-items:center;gap:4mm;border-bottom:.9mm solid #1a9ea0;padding-bottom:2.4mm}
@@ -183,6 +191,7 @@ input[type=password]{font:inherit;font-size:18px;padding:12px 14px;border:2px so
     <label><input type="checkbox" id="optStu"> 학생별로 이미 친 회차 표시</label>
     <select id="stu" hidden style="font:inherit;font-size:16px;padding:6px 10px;border-radius:10px;border:2px solid var(--bd)"></select>
    </div>
+   <div class="opt" style="margin-top:6px"><label style="font-weight:800;color:#8a4b00"><input type="checkbox" id="optKey"> 📄 답지로 인쇄 (정답·풀이·채점기준) — 체크하고 회차를 누르면 시험지 대신 답지가 나와요</label></div>
    <div class="vers" id="vers"></div>
    <p class="mut" style="margin:12px 0 0">회차를 누르면 바로 인쇄 창이 열려요. 프린터에서 <b>양면 인쇄(긴 쪽 넘김)</b>와 <b>배율 100%(실제 크기)</b>를 골라 주세요.</p>
   </div>
@@ -325,11 +334,57 @@ input[type=password]{font:inherit;font-size:18px;padding:12px 14px;border:2px so
   $("vers").onclick = e => { const b = e.target.closest("button[data-v]"); if (!b) return; printOne(b, Number(b.dataset.v)); };
 
   /* ---------- 인쇄 ---------- */
-  const CACHE = {};
+  const CACHE = {}, KCACHE = {};
+  window.__GNS_PRINT = { renderKey: k => renderKey(k) };
+  /* 📄 답지 — 회차 정답표(정답·허용 답·풀이·서술형 모범답안·채점기준)를 표로 */
+  function renderKey(k) {
+    const CIRC5 = "①②③④⑤";
+    const pt = v => { const n = Number(v); return isFinite(n) ? (Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100)) : ""; };
+    const items = [];
+    (k.pages || []).forEach(pg => (pg.parts || []).forEach(part => (part.items || []).forEach(it => items.push({ pg: pg, part: part, it: it }))));
+    const multiPart = new Set(items.map(o => o.part.id || "")).size > 1 && !k.format;
+    const arithOnly = items.length && items.every(o => (o.it.type || o.part.kind) === "arith");
+    let h = '<div class="akp' + (arithOnly ? " grid" : "") + '"><h1>📄 답지 · ' + esc((k.tag ? k.tag + " " : "") + (k.title || k.unit || "")) + "</h1>" +
+      '<div class="sub">' + esc(k.label || "") + " · 제 " + String(k.version || "").padStart(2, "0") + "회 · " + esc(k.code || "") + (k.points ? " · 총 " + pt(k.points) + "점" : "") + "</div>";
+    if (arithOnly) {
+      /* 연산지: 번호·정답만 촘촘하게 4단 */
+      const cells = items.map(o => '<td class="n">' + esc(String(o.it.no)) + '</td><td class="a">' + rich(String(o.it.answer == null ? "" : o.it.answer)) + "</td>");
+      const cols = 4, rows = Math.ceil(cells.length / cols);
+      h += "<table><tr>" + Array.from({ length: cols }, () => "<th>번호</th><th>정답</th>").join("") + "</tr>";
+      for (let r = 0; r < rows; r++) { h += "<tr>"; for (let c2 = 0; c2 < cols; c2++) h += cells[c2 * rows + r] || "<td></td><td></td>"; h += "</tr>"; }
+      return h + "</table></div>";
+    }
+    (k.pages || []).forEach(pg => {
+      h += "<h2>" + esc(pg.label || "") + "</h2><table><tr><th>번호</th><th>정답</th><th>배점</th><th>풀이 · 채점기준</th></tr>";
+      (pg.parts || []).forEach(part => (part.items || []).forEach(it => {
+        const t = it.type || part.kind;
+        let ans = String(it.answer == null ? "" : it.answer);
+        if (t === "mc" && /^[1-5]$/.test(ans)) ans = CIRC5[Number(ans) - 1] + " " + String((it.choices || [])[Number(ans) - 1] || "");
+        if (it.unit && t !== "mc") ans += " " + it.unit;
+        let note = it.why ? '<div class="why">' + rich(String(it.why)) + "</div>" : "";
+        if (Array.isArray(it.accept) && it.accept.length) note += '<div class="why">허용: ' + it.accept.map(x => rich(String(x))).join(", ") + "</div>";
+        if (t === "essay") {
+          if (it.model) note = '<div class="why"><b>모범답안</b> ' + rich(String(it.model)) + "</div>" + note;
+          if (Array.isArray(it.rubric) && it.rubric.length) note += '<ol class="rub">' + it.rubric.map(r => "<li>" + rich(String(r.text || "")) + " — " + pt(r.points) + "점</li>").join("") + "</ol>";
+        }
+        h += '<tr><td class="n">' + esc((multiPart && part.id && /[A-Za-z]/.test(part.id) ? part.id : "") + String(it.no)) + '</td><td class="a">' + rich(ans) + '</td><td class="p">' + pt(it.points) + "</td><td>" + note + "</td></tr>";
+      }));
+      h += "</table>";
+    });
+    return h + "</div>";
+  }
   async function printOne(btn, v) {
     const c = unit + "-" + STAGE_NO[stage] + "-v" + String(v).padStart(2, "0");
     btn.classList.add("busy");
     try {
+      if ($("optKey").checked) {
+        const kk = KCACHE[c] || (KCACHE[c] = (await fn({ action: "key-get", code: c }, 30000)).key);
+        $("sheet").innerHTML = renderKey(kk);
+        try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (er) { }
+        document.title = c + " 답지";
+        setTimeout(() => { window.print(); document.title = "GNS 시험지 인쇄 · 원장님 태블릿"; }, 60);
+        return;
+      }
       const sh = CACHE[c] || (CACHE[c] = (await fn({ action: "sheet-get", code: c }, 30000)).sheet);
       $("sheet").innerHTML = renderExam(sh);
       $("sheet").querySelectorAll("canvas[data-qr]").forEach(cv => { cv.width = 200; cv.height = 200; try { window.GNS_QR.draw(cv, cv.dataset.qr, { quiet: 2 }); } catch (er) { } });

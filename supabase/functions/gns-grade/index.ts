@@ -345,6 +345,16 @@ Deno.serve(async (req: Request) => {
     const r = await db(`gns_exam_keys?unit=eq.${encodeURIComponent(unit)}&stage=eq.${encodeURIComponent(stage)}&select=code,version&order=version.asc`);
     return out({ items: r.ok ? await r.json() : [] }, 200, cors);
   }
+  /* ---------- 📄 답지 인쇄용 회차 정답표 전체 (GNS_STAFF_CODE 필요 · 2026-12-16) ---------- */
+  if (action === "key-get") {
+    const sc = Deno.env.get("GNS_STAFF_CODE") ?? "";
+    if (!sc) return out({ error: "NO_STAFF_CODE · Supabase 비밀값 GNS_STAFF_CODE 를 먼저 정해 주세요" }, 503, cors);
+    if (String(body.staff_code ?? "") !== sc) return out({ error: "원장님 코드가 맞지 않습니다" }, 401, cors);
+    const code = cleanId(body.code);
+    const key = code ? await loadKey(code) : null;
+    if (!key) return out({ error: "NO_KEY · 이 회차의 정답표가 아직 서버에 없습니다 (" + code + ")" }, 404, cors);
+    return out({ key }, 200, cors);
+  }
   if (action === "keys-upload") {
     const code = Deno.env.get("GNS_STAFF_CODE") ?? "";
     if (!code) return out({ error: "NO_STAFF_CODE · Supabase 비밀값 GNS_STAFF_CODE 를 먼저 정해 주세요" }, 503, cors);
