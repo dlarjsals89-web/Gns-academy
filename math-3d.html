@@ -7246,6 +7246,31 @@ const GNS = (function () {
     toggleConquest: toggleConquest, toggleChallenge: toggleChallenge,
     mood: function () { return moodName; },
     camera: camera, controls: controls, scene: scene, renderer: renderer, islands: ISLANDS,
+    relayout: function (map) {
+      if (map) { Object.keys(map).forEach(function (k) { if (LAYOUT[layoutMode][k]) LAYOUT[layoutMode][k] = map[k]; }); }
+      applyLayout(layoutMode); setView(view, true);
+      return ISLANDS.map(function (i) { return { id: i.id, c: i.center.toArray().map(function (v) { return +v.toFixed(0); }) }; });
+    },
+    labelRects: function () {
+      return ISLANDS.map(function (isl) {
+        var r = isl.labelEl.getBoundingClientRect();
+        return { id: isl.id, x: +r.x.toFixed(0), y: +r.y.toFixed(0), w: +r.width.toFixed(0), h: +r.height.toFixed(0), op: isl.labelEl.style.opacity };
+      });
+    },
+    islandRects: function () {
+      var out = [], v = new THREE.Vector3();
+      ISLANDS.forEach(function (isl) {
+        var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+        for (var k = 0; k < 10; k++) {
+          var a = k / 10 * TAU;
+          v.set(isl.center.x + Math.cos(a) * isl.R, isl.center.y + 30, isl.center.z + Math.sin(a) * isl.R).project(camera);
+          var sx = (v.x * 0.5 + 0.5) * window.innerWidth, sy = (-v.y * 0.5 + 0.5) * window.innerHeight;
+          x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy);
+        }
+        out.push({ id: isl.id, x: +( (x0 + x1) / 2 ).toFixed(0), y: +((y0 + y1) / 2).toFixed(0), w: +(x1 - x0).toFixed(0), h: +(y1 - y0).toFixed(0), vis: isl.group.visible });
+      });
+      return out;
+    },
     islandPos: function (id) { var isl = islById[id]; if (!isl) return null; var v = isl.center.clone().project(camera); return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight, visible: isl.group.visible }; },
     unitPos: function (id) { var u = byId[id]; if (!u) return null; var isl = islById[tierThemeId(u.tier)], lot = isl.lotOf[id]; var v = new THREE.Vector3(isl.center.x + lot.x, isl.center.y + lot.gy + 3, isl.center.z + lot.z).project(camera); return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight }; },
     info: function () { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geoms: renderer.info.memory.geometries, tex: renderer.info.memory.textures, fps: Math.round(fpsAvg), quality: qualityMode, layout: layoutMode }; },
