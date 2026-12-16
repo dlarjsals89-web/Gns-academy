@@ -177,7 +177,7 @@ input[type=password]{font:inherit;font-size:18px;padding:12px 14px;border:2px so
   <div class="tabs" id="grades"></div>
   <div class="card"><div class="units" id="units"></div></div>
   <div class="card" id="pick" hidden>
-   <div class="row" style="justify-content:space-between"><b id="pickT" style="font-size:20px;color:#15595a"></b></div>
+   <div class="row" style="justify-content:space-between"><button class="b" type="button" id="pickBack" style="background:#fff;color:#15595a;border:2px solid #15595a;min-height:44px;padding:4px 16px">← 단원 목록으로</button><b id="pickT" style="font-size:20px;color:#15595a;flex:1;text-align:right"></b></div>
    <div class="stages" id="stages"></div>
    <div class="opt">
     <label><input type="checkbox" id="optStu"> 학생별로 이미 친 회차 표시</label>
@@ -282,6 +282,8 @@ input[type=password]{font:inherit;font-size:18px;padding:12px 14px;border:2px so
     $("units").innerHTML = us.map(u => '<button type="button" class="unit' + (u.unit === unit ? " on" : "") + '" data-u="' + esc(u.unit) + '"><b>' + esc(u.tag) + "</b><span>" + esc(u.title) + "</span></button>").join("") || '<p class="mut">이 학년에 올라온 시험지가 없어요.</p>';
     drawPick();
   }
+  /* ← 단원 목록으로 — 단원을 고른 뒤 다시 단원 목록(위)으로 */
+  $("pickBack").onclick = () => { $("grades").scrollIntoView({ behavior: "smooth", block: "start" }); };
   $("units").onclick = e => { const b = e.target.closest("button[data-u]"); if (!b) return; unit = b.dataset.u; drawUnits(); $("pick").scrollIntoView({ behavior: "smooth", block: "start" }); };
   function drawPick() {
     const u = units().find(x => x.unit === unit);
