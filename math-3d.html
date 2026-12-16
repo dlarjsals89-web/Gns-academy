@@ -6505,10 +6505,11 @@ const GNS = (function () {
     });
     var m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3();
     if (stones.length) {
-      var stoneMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(P.stone2).lerp(new THREE.Color(P.accent || P.glow), 0.18), roughness: 0.95, metalness: 0, flatShading: true, emissive: P.accent || P.glow, emissiveIntensity: 0.16 });
+      var gravel = new THREE.Color(0xCFC3A6).lerp(new THREE.Color(P.accent || P.glow), 0.12);
+      var stoneMat = new THREE.MeshStandardMaterial({ color: gravel, roughness: 0.95, metalness: 0, flatShading: true, emissive: P.accent || P.glow, emissiveIntensity: 0.06 });
       var sInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1.16, 0.16, 6), stoneMat, stones.length);
       stones.forEach(function (s, k) {
-        p.set(s.x, T.heightAt(s.x, s.z) + 0.09, s.z);
+        p.set(s.x, T.heightAt(s.x, s.z) + 0.14, s.z);
         q.setFromEuler(e.set(0, s.rot, 0)); sc.set(s.s, 1, s.s);
         m4.compose(p, q, sc); sInst.setMatrixAt(k, m4);
       });
@@ -6517,9 +6518,9 @@ const GNS = (function () {
     // 구역 광장 — 다져진 흠자리
     var qx = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
     var pInst = new THREE.InstancedMesh(new THREE.CircleGeometry(5.4, 20),
-      new THREE.MeshStandardMaterial({ color: P.stone2, roughness: 0.97, metalness: 0, flatShading: true }), groups.length);
+      new THREE.MeshStandardMaterial({ color: new THREE.Color(0xC3B494).lerp(new THREE.Color(P.stone), 0.35), roughness: 0.97, metalness: 0, flatShading: true }), groups.length);
     groups.forEach(function (G, k) {
-      p.set(G.x, T.heightAt(G.x, G.z) + 0.1, G.z); sc.set(1, 1, 1);
+      p.set(G.x, T.heightAt(G.x, G.z) + 0.12, G.z); sc.set(1, 1, 1);
       m4.compose(p, qx, sc); pInst.setMatrixAt(k, m4);
     });
     pInst.instanceMatrix.needsUpdate = true; pInst.receiveShadow = true; g.add(pInst);
