@@ -6752,6 +6752,7 @@ const GNS = (function () {
      · 그 단원 최고 기록 학생이 '공개'를 골랐으면, 모든 학생 화면에서 그 옥상엔 챔피언 캐릭터가 춤춘다.
      그림은 GNS_AVATAR.rig(팔다리 나뉜 학생 캐릭터). 움직이는 그림판은 (학생·춤)마다 하나를 나눠 쓰고 초당 15장,
      동상은 한 번만 그린다. */
+  var BLD_SCALE = 1.4;
   var STATUE_POSES = [['victory', 3.6], ['cheer', 0.5], ['heart', 1.0], ['catdance', 0.3], ['parapara', 0.2], ['armwave', 0.4],
     ['robot', 1.4], ['floss', 0.2], ['shuffle', 0.2], ['gise', 0.3], ['victory', 1.5], ['cheer', 1.5]];
   var RIGM = { anim: {}, statue: {}, last: -1 };
@@ -7160,7 +7161,7 @@ const GNS = (function () {
       // 단원 집기 상자 (보이지 않음) — 그리지는 않고(visible:false → 드로우콜 0) 누르기 판정에만 쓴다.
       //   예전에는 투명(opacity 0) 상자 156개를 매 프레임 그리느라 패드에서 렉의 큰 몫이었다.
       var pk = new THREE.Mesh(PICK_GEO, PICK_MAT);
-      pk.position.set(lot.x, lot.gy + 8, lot.z); pk.userData.unitId = lot.u.id; pk.userData.island = isl;
+      pk.position.set(lot.x, lot.gy + 8 * BLD_SCALE, lot.z); pk.scale.setScalar(BLD_SCALE); pk.userData.unitId = lot.u.id; pk.userData.island = isl;
       g.add(pk); isl.unitPicks[lot.u.id] = pk;
     });
 
@@ -7194,6 +7195,8 @@ const GNS = (function () {
     var lot = isl.lotOf[u.id];
     var built = buildUnitBuildingObj(u, stage);
     built.group.position.set(lot.x, lot.gy, lot.z);
+    /* 건물 1.4배 (원장님 2026-12-18 — 눈에 확 보이게). 터 사이 간격 13.4 > 옥상 무대 지름 6.6×1.4 = 9.2라 겹치지 않는다 */
+    built.group.scale.setScalar(BLD_SCALE); built.top *= BLD_SCALE;
     built.group.rotation.y = lot.ry;
     isl.group.add(built.group);
     var nr = { group: built.group, stage: stage, top: built.top, tick: built.tick, role: built.role, dancer: null, deckY: built.deckY, u: u, lot: lot };
@@ -7545,7 +7548,7 @@ const GNS = (function () {
     var h = document.getElementById('hint'); if (!h) return;
     h.textContent = view === 'all'
       ? '건물을 누르면 선수·후속 단원이 빛나요 · 빈 곳을 누르면 그 섬 확대 · 드래그 회전 · 오른쪽 버튼/두 손가락 이동 · 휠/핀치 줌'
-      : '건물을 누르면 단원 미니바가 떠요 · 빈 곳을 누르면 전체 보기 · 드래그 회전 · 오른쪽 버튼/두 손가락 이동 · 휠/핀치 줌';
+      : '건물을 누르면 연관 단원이 한 줄로 펼쳐져요 · 빈 곳을 누르면 전체 보기 · 드래그 회전 · 오른쪽 버튼/두 손가락 이동 · 휠/핀치 줌';
   }
 
   /* 섬 이동 칩 */
