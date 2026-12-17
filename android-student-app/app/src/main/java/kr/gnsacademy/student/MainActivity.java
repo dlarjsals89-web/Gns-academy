@@ -34,16 +34,19 @@ import androidx.core.view.WindowInsetsCompat;
 import org.json.JSONObject;
 
 /**
- * GNS 진도표 — 로그인한 학생의 화면 (v1.1.0).
+ * GNS 진도표 — 로그인한 학생의 화면 (v1.2.0).
  *
  *   상단 : 앱 이름 · [⚙ 내 정보] (이름/학년 · 알림 설정 · 알림 테스트 · 개인정보처리방침 · 로그아웃)
- *   하단 탭 3개
- *     1) 진도표  world.html      (gns-nav 숨김 · 내 학생 1명 + 내 기록만 주입)
- *     2) 성적표  my-report.html  (읽기 전용 · 내 데이터만)
- *     3) 3D      3D 진도표 패치 중 안내 (1차에서는 math-3d.html 을 로드하지 않는다)
+ *   하단 탭 4개
+ *     1) 진도표    world.html      (gns-nav 숨김 · 내 학생 1명 + 내 기록만 주입)
+ *     2) 성적표    my-report.html  (읽기 전용 · 내 데이터만)
+ *     3) 3D 진도표 math-3d.html    (하늘섬 · 내 진도만 · 원장용 도구는 감춤)
+ *     4) 상점      coin-shop.html  (간식·선물 교환 + 내 캐릭터 옷장)
+ *                  └ 캐릭터 구매·강화 → shop-proto.html (108 위인 구매·레벨업·★승급, 같은 탭 안에서)
  *
  *  보안
- *     · 앱 안에서는 world.html · my-report.html · privacy.html 만 연다.
+ *     · 앱 안에서는 world.html · my-report.html · math-3d.html · coin-shop.html ·
+ *       shop-proto.html · privacy.html 만 연다.
  *       같은 사이트의 관리자 화면(report.html · roster.html · exam-zone.html · office.html …)은 차단.
  *     · 외부 링크는 기기 브라우저로 넘긴다.
  *     · 서버 데이터는 로그인 토큰으로 내 데이터만 받는다 (CloudClient.pull).
@@ -53,6 +56,8 @@ public class MainActivity extends AppCompatActivity {
     static final String BASE = "https://dlarjsals89-web.github.io/Gns-academy/";
     static final String URL_PROGRESS = BASE + "world.html";
     static final String URL_REPORT = BASE + "my-report.html";
+    static final String URL_3D = BASE + "math-3d.html";
+    static final String URL_SHOP = BASE + "coin-shop.html";
     static final String URL_PRIVACY = BASE + "privacy.html";
     static final String SITE_HOST = "dlarjsals89-web.github.io";
     static final String PATH_PREFIX = "/gns-academy/";
@@ -60,16 +65,16 @@ public class MainActivity extends AppCompatActivity {
     static final int TAB_PROGRESS = 0;
     static final int TAB_REPORT = 1;
     static final int TAB_3D = 2;
+    static final int TAB_SHOP = 3;
 
     private static final int REQ_NOTIF = 4101;
 
     private WebView web;
     private View errorBox;
     private TextView errorText;
-    private View threeDBox;
     private TextView titleText;
-    private View tabProgress, tabReport, tab3d;
-    private TextView tabProgressLabel, tabReportLabel, tab3dLabel;
+    private View tabProgress, tabReport, tab3d, tabShop;
+    private TextView tabProgressLabel, tabReportLabel, tab3dLabel, tabShopLabel;
 
     private boolean pageReady = false;
     private String currentUrl = "";
@@ -101,14 +106,15 @@ public class MainActivity extends AppCompatActivity {
         web = findViewById(R.id.web);
         errorBox = findViewById(R.id.errorBox);
         errorText = findViewById(R.id.errorText);
-        threeDBox = findViewById(R.id.threeDBox);
         titleText = findViewById(R.id.titleText);
         tabProgress = findViewById(R.id.tabProgress);
         tabReport = findViewById(R.id.tabReport);
         tab3d = findViewById(R.id.tab3d);
+        tabShop = findViewById(R.id.tabShop);
         tabProgressLabel = findViewById(R.id.tabProgressLabel);
         tabReportLabel = findViewById(R.id.tabReportLabel);
         tab3dLabel = findViewById(R.id.tab3dLabel);
+        tabShopLabel = findViewById(R.id.tabShopLabel);
 
         applySystemBarInsets();
 
@@ -117,12 +123,12 @@ public class MainActivity extends AppCompatActivity {
         findViewById(R.id.infoBtn).setOnClickListener(v -> showInfoDialog());
         findViewById(R.id.retryBtn).setOnClickListener(v -> {
             errorBox.setVisibility(View.GONE);
-            String target = currentTab == TAB_REPORT ? URL_REPORT : URL_PROGRESS;
-            web.loadUrl(target);
+            web.loadUrl(urlFor(currentTab));
         });
         tabProgress.setOnClickListener(v -> selectTab(TAB_PROGRESS));
         tabReport.setOnClickListener(v -> selectTab(TAB_REPORT));
         tab3d.setOnClickListener(v -> selectTab(TAB_3D));
+        tabShop.setOnClickListener(v -> selectTab(TAB_SHOP));
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
@@ -130,6 +136,11 @@ public class MainActivity extends AppCompatActivity {
                 if (privacyOpen) {
                     if (web.canGoBack()) web.goBack();
                     else { privacyOpen = false; selectTab(currentTab); }
+                    return;
+                }
+                /* 상점 안에서 캐릭터 상점(shop-proto)까지 들어갔으면 그 화면부터 되돌아온다 */
+                if ((currentTab == TAB_SHOP || currentTab == TAB_3D) && web.canGoBack()) {
+                    web.goBack();
                     return;
                 }
                 if (currentTab != TAB_PROGRESS) {
@@ -189,39 +200,56 @@ public class MainActivity extends AppCompatActivity {
 
     /* ---------------------------------------------------------------- 탭 */
 
-    private void selectTab(int tab) {
-        if (tab == TAB_3D) {
-            currentTab = TAB_3D;
-            privacyOpen = false;
-            applyVisibility();
-            paintTabs();
-            return;
+    static String urlFor(int tab) {
+        switch (tab) {
+            case TAB_REPORT: return URL_REPORT;
+            case TAB_3D: return URL_3D;
+            case TAB_SHOP: return URL_SHOP;
+            default: return URL_PROGRESS;
         }
+    }
+
+    /** 이 주소가 그 탭의 화면인가 (상점 탭은 코인 상점·캐릭터 상점 둘 다) */
+    static boolean belongsTo(int tab, String url) {
+        if (url == null) return false;
+        String u = url.toLowerCase(java.util.Locale.US);
+        switch (tab) {
+            case TAB_REPORT: return u.contains("my-report.html");
+            case TAB_3D: return u.contains("math-3d.html");
+            case TAB_SHOP: return u.contains("coin-shop.html") || u.contains("shop-proto.html");
+            default: return u.contains("world.html");
+        }
+    }
+
+    private void selectTab(int tab) {
         currentTab = tab;
         privacyOpen = false;
-        applyVisibility();
         errorBox.setVisibility(View.GONE);
         paintTabs();
-        String target = tab == TAB_REPORT ? URL_REPORT : URL_PROGRESS;
+        String target = urlFor(tab);
         if (tab == TAB_REPORT) {
             // 성적표는 열 때마다 새로 그려 최신 기록을 보여 준다
             web.loadUrl(target);
-        } else if (currentUrl == null || !currentUrl.startsWith(target)) {
+        } else if (!belongsTo(tab, currentUrl)) {
             web.loadUrl(target);
+        }
+    }
+
+    /** 페이지 안에서 부른 탭 이동 (inject.js 의 GnsApp.openTab) */
+    void selectTabByName(String name) {
+        String n = name == null ? "" : name.trim().toLowerCase(java.util.Locale.US);
+        switch (n) {
+            case "progress": case "world": selectTab(TAB_PROGRESS); break;
+            case "report": selectTab(TAB_REPORT); break;
+            case "3d": case "math-3d": selectTab(TAB_3D); break;
+            case "shop": case "coin-shop": selectTab(TAB_SHOP); break;
+            default: break;
         }
     }
 
     private void openPrivacy() {
         privacyOpen = true;
-        applyVisibility();
         web.loadUrl(URL_PRIVACY);
-    }
-
-    private void applyVisibility() {
-        boolean showWeb = currentTab != TAB_3D || privacyOpen;
-        threeDBox.setVisibility(showWeb ? View.GONE : View.VISIBLE);
-        web.setVisibility(showWeb ? View.VISIBLE : View.GONE);
-        if (!showWeb) errorBox.setVisibility(View.GONE);
     }
 
     private void paintTabs() {
@@ -230,8 +258,10 @@ public class MainActivity extends AppCompatActivity {
         tabProgressLabel.setTextColor(currentTab == TAB_PROGRESS ? on : off);
         tabReportLabel.setTextColor(currentTab == TAB_REPORT ? on : off);
         tab3dLabel.setTextColor(currentTab == TAB_3D ? on : off);
+        tabShopLabel.setTextColor(currentTab == TAB_SHOP ? on : off);
         titleText.setText(currentTab == TAB_REPORT ? "내 성적표"
-                : currentTab == TAB_3D ? "3D 진도표" : "GNS 진도표");
+                : currentTab == TAB_3D ? "3D 진도표"
+                : currentTab == TAB_SHOP ? "코인 상점" : "GNS 진도표");
     }
 
     /* ---------------------------------------------------------------- WebView 준비 */
@@ -253,7 +283,7 @@ public class MainActivity extends AppCompatActivity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         s.setJavaScriptCanOpenWindowsAutomatically(false);
-        s.setUserAgentString(s.getUserAgentString() + " GNSStudent/1.1.0");
+        s.setUserAgentString(s.getUserAgentString() + " GNSStudent/1.2.0");
 
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
@@ -278,23 +308,22 @@ public class MainActivity extends AppCompatActivity {
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 currentUrl = url == null ? "" : url;
                 privacyOpen = currentUrl.contains("privacy.html");
-                applyVisibility();
+                errorBox.setVisibility(View.GONE);
             }
 
             @Override
             public void onPageFinished(WebView view, String url) {
                 currentUrl = url == null ? "" : url;
                 privacyOpen = currentUrl.contains("privacy.html");
-                applyVisibility();
                 pageReady = true;
                 errorBox.setVisibility(View.GONE);
-                if (currentUrl.contains("world.html") || currentUrl.contains("my-report.html")) {
-                    // 탭 사이 이동의 이전 기록이 뒤로가기에 남지 않게 비운다 (개인정보처리방침만 goBack 사용)
-                    view.clearHistory();
-                    injectPrelude();
-                    // 페이지가 자기 데이터를 다 읽은 뒤 한 번 더 맞춰 준다
-                    view.postDelayed(MainActivity.this::injectPrelude, 2500);
-                }
+                if (privacyOpen) return;
+                /* 탭 첫 화면에서는 이전 탭의 기록을 지운다 — 뒤로가기가 다른 탭으로 튀지 않게.
+                   (상점 안에서 캐릭터 상점으로 들어간 기록은 남겨 두어 '뒤로'로 코인 상점에 돌아온다) */
+                if (isTabRoot(currentUrl)) view.clearHistory();
+                injectPrelude();
+                // 페이지가 자기 데이터를 다 읽은 뒤 한 번 더 맞춰 준다
+                view.postDelayed(MainActivity.this::injectPrelude, 2500);
             }
 
             @Override
@@ -314,7 +343,16 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
-    /** 앱 안에서 열어도 되는 주소인지 — 학생 화면 3개만 허용 */
+    private static boolean isTabRoot(String url) {
+        return belongsTo(TAB_PROGRESS, url) || belongsTo(TAB_REPORT, url)
+                || belongsTo(TAB_3D, url) || isShopRoot(url);
+    }
+
+    private static boolean isShopRoot(String url) {
+        return url != null && url.toLowerCase(java.util.Locale.US).contains("coin-shop.html");
+    }
+
+    /** 앱 안에서 열어도 되는 주소인지 — 학생 화면만 허용 */
     private boolean handleUrl(Uri uri) {
         if (uri == null) return true;
         String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase();
@@ -329,11 +367,14 @@ public class MainActivity extends AppCompatActivity {
         return true;
     }
 
-    private static boolean isAllowedPath(String path) {
+    static boolean isAllowedPath(String path) {
         if (path == null) return false;
         String p = path.toLowerCase(java.util.Locale.US);
         return p.equals(PATH_PREFIX + "world.html")
                 || p.equals(PATH_PREFIX + "my-report.html")
+                || p.equals(PATH_PREFIX + "math-3d.html")
+                || p.equals(PATH_PREFIX + "coin-shop.html")
+                || p.equals(PATH_PREFIX + "shop-proto.html")
                 || p.equals(PATH_PREFIX + "privacy.html");
     }
 
@@ -363,7 +404,8 @@ public class MainActivity extends AppCompatActivity {
 
     private void injectPrelude() {
         if (!pageReady || isFinishing() || isDestroyed()) return;
-        if (currentUrl != null && currentUrl.contains("privacy.html")) return;
+        if (currentUrl == null || currentUrl.isEmpty()) return;
+        if (currentUrl.contains("privacy.html")) return;
         if (web.getVisibility() != View.VISIBLE) return;
         web.evaluateJavascript(loadPrelude(), value -> {
             if (value == null) return;
@@ -388,7 +430,7 @@ public class MainActivity extends AppCompatActivity {
                 o.put("grade", Prefs.studentGrade(MainActivity.this));
                 o.put("notify", Prefs.notifyOn(MainActivity.this));
                 o.put("app", true);
-                o.put("version", "1.1.0");
+                o.put("version", "1.2.0");
             } catch (Exception ignored) {
             }
             return o.toString();
@@ -415,6 +457,12 @@ public class MainActivity extends AppCompatActivity {
             refreshNow(true);
         }
 
+        /** 페이지 → 앱 탭 이동 (진도표·성적표·3D·상점) */
+        @JavascriptInterface
+        public void openTab(String name) {
+            runOnUiThread(() -> selectTabByName(name));
+        }
+
         @JavascriptInterface
         public void toast(String msg) {
             runOnUiThread(() -> Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show());
@@ -434,7 +482,7 @@ public class MainActivity extends AppCompatActivity {
         String name = Prefs.studentName(this);
         String grade = UnitNames.grade(Prefs.studentGrade(this));
         who.setText(name + (grade.isEmpty() ? "" : " · " + grade));
-        sub.setText("지엔에스영어수학학원 · GNS 진도표 v1.1.0 · 내 기기에만 로그인 정보가 저장돼요");
+        sub.setText("지엔에스영어수학학원 · GNS 진도표 v1.2.0 · 내 기기에만 로그인 정보가 저장돼요");
 
         notify.setChecked(Prefs.notifyOn(this));
         notify.setOnCheckedChangeListener((b, on) -> {

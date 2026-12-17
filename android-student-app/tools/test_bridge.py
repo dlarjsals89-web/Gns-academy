@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
-"""GNS 진도표 앱 — 페이지에 심는 다리(assets/inject.js) · 학생 성적표(my-report.html) 검증.
+"""GNS 진도표 앱 — 페이지에 심는 다리(assets/inject.js) · 학생 화면 검증 (v1.2.0).
 
-실제 world.html 을 headless Chromium 으로 열고(앱 WebView 와 같은 User-Agent: GNSStudent/1.1.0),
+실제 페이지를 headless Chromium 으로 열고(앱 WebView 와 같은 User-Agent: GNSStudent/1.2.0),
 앱이 넘겨준 '내 데이터만' 들어 있는 gns_student_pull 응답이 페이지 저장소에 어떻게 들어가는지 확인한다.
   · 내 학생 1명 + 내 기록만 남고, 다른 학생은 지워지는지
   · 이전 버전에서 남은 다른 학생·기록이 정리되는지, 내 진도 깃발은 합집합으로 남는지
-  · gns-nav(공통 이동 메뉴)와 관리자 화면 단추가 숨는지
+  · gns-nav(공통 이동 메뉴)와 관리자 화면 단추가 숨는지 (world · 3D · 코인 상점 · 캐릭터 상점)
   · 학생 폰이 학원 서버에 **쓰지 않는지** (POST 0건)
   · my-report.html 이 내 데이터로 진도 요약·단원별 단계·최근 시험·점수 추이를 그리는지
+  · 3D(math-3d.html)가 잠금 없이 열리고, 원장용 도구(체험 층·초기화·서버 설정·학생 관리)는 숨는지
+  · 코인 상점(coin-shop.html) → 캐릭터 상점(shop-proto.html) 구매·레벨업·★승급·대표 캐릭터 →
+    3D 학생 캐릭터(옷장 꾸미기 + 대표 캐릭터 휘장)에 반영되는지
+  · 화면 사이 이동이 앱 탭(GnsApp.openTab)으로 넘어가는지
   · privacy.html 이 열리는지
   · (회귀) 일반 브라우저에서는 gns-nav 가 그대로 뜨는지
 """
@@ -23,7 +27,7 @@ WORK = os.path.dirname(REPO)
 PORT_SITE = 8898
 PORT_API = 8899
 UA_APP = ("Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) "
-          "Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36 GNSStudent/1.1.0")
+          "Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36 GNSStudent/1.2.0")
 
 # gns_student_pull(p_token) 응답 — 서버가 내 학생 1명 + 내 기록만 돌려준 것
 PULL = {
@@ -86,7 +90,9 @@ INIT = """
 window.__notified = [];
 window.__openedSettings = 0;
 window.__synced = 0;
-window.__cfg = {sid:'s2', name:'홍길동', grade:'m2', notify:true, app:true, version:'1.1.0'};
+window.__tabs = [];
+window.__toasts = [];
+window.__cfg = {sid:'s2', name:'홍길동', grade:'m2', notify:true, app:true, version:'1.2.0'};
 window.__cloud = %s;   // gns_student_pull 응답 JSON 문자열 그대로
 window.GnsNative = {
   getConfig: function(){ return JSON.stringify(window.__cfg || {}); },
@@ -94,7 +100,8 @@ window.GnsNative = {
   notifyPass: function(t,b){ window.__notified.push([t,b]); },
   openSettings: function(){ window.__openedSettings++; },
   requestSync: function(){ window.__synced++; },
-  toast: function(m){}
+  openTab: function(n){ window.__tabs.push(n); },
+  toast: function(m){ window.__toasts.push(m); }
 };
 """ % json.dumps(json.dumps(PULL, ensure_ascii=False))
 
@@ -222,13 +229,155 @@ def main():
 
         page.screenshot(path=os.path.join(WORK, "app-my-report-check.png"), full_page=True)
 
-        # ── 6) 개인정보처리방침
+        # ── 6) 3D 진도표 (math-3d.html) — 잠금 없이 열리고, 원장용 도구는 숨는다
+        page.goto(f"http://127.0.0.1:{PORT_SITE}/math-3d.html", wait_until="load", timeout=90000)
+        page.evaluate("() => localStorage.clear()")
+        page.evaluate(PRELUDE)
+        page.wait_for_timeout(2000)
+        # 진행 중 단원을 하나 만들어 3D 거주 학생이 서게 한다
+        units3d = page.evaluate("() => { try { return (window.__HSL.floors('m2')||[]).slice(0,2).map(x=>x.id); } catch(e){ return []; } }")
+        page.evaluate("""(ids) => {
+            var d = JSON.parse(localStorage.getItem('gns-students-v1'));
+            var st = d.students[0], s = {};
+            ids.forEach(function(id, i){ s[id] = i ? 'done' : 'active'; });
+            st.statuses = s;
+            st.avatar = { hair:'short', color:'#E25B4B', acc:'none', cos:['crown','wings','aura','math_wand'] };
+            localStorage.setItem('gns-students-v1', JSON.stringify(d));
+        }""", units3d)
+        page.evaluate(PRELUDE)
+        page.reload(wait_until="load", timeout=90000)
+        page.wait_for_timeout(2500)
+        page.evaluate(PRELUDE)
+        page.wait_for_timeout(2500)
+        print("6) 3D:", units3d)
+        check("3D — math-3d.html 이 앱에서 열린다", page.evaluate("() => !!window.__HSL"))
+        check("3D — 내 학생(홍길동)이 선택돼 있다", page.evaluate("() => window.__HSL.currentStudent() === 's2'"))
+        check("3D — 폰에는 내 학생 1명뿐이다", page.evaluate("() => window.__HSL.students.length === 1"))
+        check("3D — 원장용 도구(체험 층·초기화·예시 진도)가 숨는다",
+              page.evaluate("() => ['buildbar','bb-reset','progress-flag'].every(id => { var el = document.getElementById(id); return !el || getComputedStyle(el).display === 'none'; })"))
+        check("3D — 서버 설정·학생 관리·백업 단추가 숨는다",
+              page.evaluate("() => ['cloud-chip','student-menu','student-menu-add','stu-export','stu-import'].every(id => { var el = document.getElementById(id); return !el || getComputedStyle(el).display === 'none'; })"))
+        check("3D — 진도 상태 바꾸기(.status-block)가 숨는다",
+              page.evaluate("() => Array.from(document.querySelectorAll('.status-block')).every(el => getComputedStyle(el).display === 'none')"))
+        check("3D — 거주 학생이 생겼다",
+              page.evaluate("() => window.__HSL.residents().some(r => r.n > 0)"))
+        deco = page.evaluate("() => window.__HSL.avatarDeco()")
+        print("   옷장 꾸미기:", deco.get("slots"), "| 붙은 장식:", deco.get("kinds"))
+        check("3D — 옷장 4부위(머리·날개·무기·오라)가 3D 학생에게 붙는다",
+              all((deco.get("kinds") or {}).get(k, 0) > 0 for k in ["head", "back", "hand", "aura"]), deco.get("kinds"))
+        check("3D — 3D 화면이 아직 서버로 쓰지 않는다", len(writes) == 0, writes[:2])
+
+        # ── 7) 코인 상점(coin-shop.html) — 교환·옷장 + 캐릭터 상점 진입
+        page.goto(f"http://127.0.0.1:{PORT_SITE}/coin-shop.html", wait_until="load", timeout=60000)
+        page.wait_for_timeout(600)
+        page.evaluate(PRELUDE)
+        page.wait_for_timeout(600)
+        # 지갑에 코인을 심어 둔다 (실제로는 진도표·시험장에서 공부해 모은 코인)
+        page.evaluate("""() => {
+            localStorage.setItem('gns_shared_by_student_v1', JSON.stringify({ v:1, byStudent: {
+                s2: { v:2, coins: 5000, xp:0, owned:{}, cosmetics:{ owned:{} }, updated: 1 }
+            }}));
+            localStorage.setItem('gns-active-student-v1', 's2');
+        }""")
+        page.reload(wait_until="load", timeout=60000)
+        page.wait_for_timeout(1200)
+        print("7) 코인 상점:", page.title())
+        check("상점 — 캐릭터 구매·강화 카드가 있다", page.locator("#charCard").count() == 1)
+        check("상점 — 카드가 캐릭터 상점(shop-proto.html)을 가리킨다",
+              (page.locator("#charCard").get_attribute("href") or "").endswith("shop-proto.html"))
+        check("상점 — 원장님 '상점 관리'는 숨는다",
+              page.evaluate("() => getComputedStyle(document.getElementById('adminBtn')).display === 'none'"))
+        check("상점 — 시험장 링크는 보이지 않는다(이동 줄을 통째로 감춘다)",
+              not page.locator('nav.nav a[href="exam-zone.html"]').is_visible()
+              and not page.locator('nav.nav').is_visible())
+        check("상점 — 코인 5,000 이 보인다", "5,000" in page.locator("#heroCoin").inner_text())
+        check("상점 — 교환할 간식·선물 상품이 그려진다",
+              page.evaluate("() => document.querySelectorAll('#itemGrid [data-buy]').length >= 8"))
+        check("상점 — 내 캐릭터 옷장이 그려진다",
+              page.evaluate("() => document.querySelectorAll('#cosGrid [data-cos]').length > 0"))
+
+        # ── 8) 캐릭터 상점(shop-proto.html) — 구매 · 레벨업 · ★승급 · 대표 캐릭터
+        page.locator("#charCard").click()
+        page.wait_for_url("**/shop-proto.html", timeout=20000)
+        page.wait_for_timeout(1500)
+        print("8) 캐릭터 상점:", page.title())
+        check("캐릭터 상점 — 카드 108명", page.locator(".card").count() == 108, page.locator(".card").count())
+        check("캐릭터 상점 — 게임 전환 줄(배틀·디펜스·펫)이 숨는다",
+              page.evaluate("() => getComputedStyle(document.getElementById('gnsNav')).display === 'none'"))
+        check("캐릭터 상점 — 코인 상점으로 돌아가는 길이 있다",
+              page.evaluate("() => !!document.querySelector('a.back-shop[href=\"coin-shop.html\"]')"))
+        hid = page.evaluate("() => { var S=window.GNS_SHARED, L=window.GNS_HEROES_108; var c=S.state().coins;"
+                            " var h=L.filter(x => !S.own(x.id) && x.price > 0 && x.price <= c - 500).sort((a,b)=>a.price-b.price)[0]; return h ? h.id : null; }")
+        page.locator(f'.card[data-id="{hid}"]').first.scroll_into_view_if_needed()
+        page.locator(f'.card[data-id="{hid}"]').first.click()
+        page.wait_for_timeout(400)
+        page.locator('#mContent [data-act="buy"]').click()   # 1번째 = 확인
+        page.wait_for_timeout(200)
+        page.locator('#mContent [data-act="buy"]').click()   # 2번째 = 확정
+        page.wait_for_timeout(500)
+        own = page.evaluate("(id) => { var b = JSON.parse(localStorage.getItem('gns_shared_by_student_v1')||'{}'); return (b.byStudent.s2.owned||{})[id]||null; }", hid)
+        check("구매 — 미보유 위인이 Lv.1 ★1 로 들어왔다", bool(own) and own.get("lv") == 1 and own.get("star") == 1, own)
+        page.locator('#mContent [data-act="level"]').click()
+        page.wait_for_timeout(400)
+        lv = page.evaluate("(id) => JSON.parse(localStorage.getItem('gns_shared_by_student_v1')).byStudent.s2.owned[id].lv", hid)
+        check("레벨업 — Lv.2", lv == 2, lv)
+        page.locator('#mContent [data-act="star"]').click()
+        page.wait_for_timeout(200)
+        page.locator('#mContent [data-act="star"]').click()
+        page.wait_for_timeout(400)
+        star = page.evaluate("(id) => JSON.parse(localStorage.getItem('gns_shared_by_student_v1')).byStudent.s2.owned[id].star", hid)
+        check("★승급 — ★2", star == 2, star)
+        page.locator('#mContent [data-act="rep"]').click()
+        page.wait_for_timeout(400)
+        rep = page.evaluate("() => (JSON.parse(localStorage.getItem('gns_shared_by_student_v1')).byStudent.s2.rep)||null")
+        mirror = page.evaluate("() => (JSON.parse(localStorage.getItem('gns_shared_v1')||'null')||{}).rep||null")
+        check("대표 캐릭터 — 지갑에 적혔다", bool(rep) and rep.get("id") == hid, rep)
+        check("대표 캐릭터 — gns_shared_v1 거울에도 비친다", bool(mirror) and mirror.get("id") == hid, mirror)
+        page.locator("#mClose").click()
+        page.wait_for_timeout(300)
+        check("대표 캐릭터 — 머리줄에 보인다", bool(rep) and (rep.get("name") or "") in page.locator("#repBar").inner_text())
+        check("대표 캐릭터 — 카드에 🎖 배지", page.locator(f'.card[data-id="{hid}"] .repb').count() == 1)
+        check("캐릭터 상점 — 서버로 쓰지 않는다", len(writes) == 0, writes[:2])
+
+        # ── 9) 3D 다시 — 대표 캐릭터 휘장이 학생에게 붙는다
+        page.goto(f"http://127.0.0.1:{PORT_SITE}/math-3d.html", wait_until="load", timeout=90000)
+        page.wait_for_timeout(3000)
+        page.evaluate(PRELUDE)
+        page.wait_for_timeout(2000)
+        deco2 = page.evaluate("() => window.__HSL.avatarDeco()")
+        print("9) 3D 대표 캐릭터:", (deco2.get("rep") or {}).get("id"), "|", deco2.get("kinds"))
+        check("3D — 대표 캐릭터를 읽었다", bool(deco2.get("rep")) and deco2["rep"].get("id") == hid, deco2.get("rep"))
+        check("3D — 휘장(발밑 고리 + 머리 위 빛)이 붙는다",
+              (deco2.get("kinds") or {}).get("rep", 0) > 0 and (deco2.get("kinds") or {}).get("rep-badge", 0) > 0, deco2.get("kinds"))
+        page.screenshot(path=os.path.join(WORK, "app-3d-deco-check.png"))
+
+        # ── 10) 화면 사이 이동은 앱 탭으로 넘긴다 (GnsApp.openTab)
+        page.evaluate("() => { window.__tabs.length = 0; }")
+        page.evaluate("""() => {
+            var a = document.createElement('a');
+            a.href = 'coin-shop.html'; a.id = 'tabProbe'; a.textContent = '상점';
+            document.body.appendChild(a); a.click(); a.remove();
+        }""")
+        page.wait_for_timeout(300)
+        check("이동 — 상점 링크가 앱 탭 'shop' 으로 넘어간다", page.evaluate("() => window.__tabs").count("shop") == 1,
+              page.evaluate("() => window.__tabs"))
+        page.evaluate("""() => {
+            var a = document.createElement('a');
+            a.href = 'exam-zone.html'; a.id = 'tabProbe2'; a.textContent = '시험장';
+            document.body.appendChild(a); a.click(); a.remove();
+        }""")
+        page.wait_for_timeout(300)
+        check("이동 — 관리자 화면 링크는 막고 알린다",
+              page.evaluate("() => window.__tabs.indexOf('exam') < 0") and page.evaluate("() => window.__toasts.length") > 0,
+              page.evaluate("() => window.__toasts")[-1:] )
+
+        # ── 11) 개인정보처리방침
         page.goto(f"http://127.0.0.1:{PORT_SITE}/privacy.html", wait_until="load", timeout=60000)
         pr = page.evaluate("() => document.body.innerText")
         check("개인정보처리방침에 학원명이 있다", "지엔에스영어수학학원" in pr)
         check("수집 항목·문의처가 있다", "수집하는 개인정보 항목" in pr and "문의" in pr and "053-986-9393" in pr)
 
-        # ── 7) 회귀 : 일반 브라우저(앱 UA 아님)에서는 gns-nav 가 그대로 보인다
+        # ── 12) 회귀 : 일반 브라우저(앱 UA 아님)에서는 gns-nav 가 그대로 보인다
         ctx2 = b.new_context(viewport={"width": 1200, "height": 900})
         page2 = ctx2.new_page()
         page2.goto(f"http://127.0.0.1:{PORT_SITE}/world.html", wait_until="load", timeout=60000)

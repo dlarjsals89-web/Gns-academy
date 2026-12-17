@@ -1,16 +1,17 @@
-# 📱 GNS 진도표 — 학생용 안드로이드 앱 (v1.1.0)
+# 📱 GNS 진도표 — 학생용 안드로이드 앱 (v1.2.0)
 
-지엔에스영어수학학원 학생이 자기 폰에서 **로그인 → 진도표(world.html) → 성적표(my-report.html)** 를 보고,
-시험에 통과하면 **"🎉 통과닷!" 알림**을 받는 앱입니다.
-3D 진도표(math-3d.html)는 이번 1차에서 **탭 자리만 두고 "패치 중" 안내**만 보여 줍니다.
+지엔에스영어수학학원 학생이 자기 폰에서 **로그인 → 진도표(world.html) → 성적표(my-report.html) →
+3D 진도표(math-3d.html) → 상점(coin-shop.html)** 을 쓰고, 시험에 통과하면 **"🎉 통과닷!" 알림**을 받는 앱입니다.
+상점에서는 간식·선물 교환과 **내 캐릭터 옷장**을 쓰고, **🏆 캐릭터 구매·강화**로 108명 위인 상점
+(shop-proto.html)에 들어가 **캐릭터 구매 · 레벨업(Lv.20) · ★승급(★5)** 까지 같은 코인으로 할 수 있습니다.
 
 | | |
 |---|---|
 | 앱 이름 | GNS 진도표 |
 | 패키지 | `kr.gnsacademy.student` |
-| 버전 | 1.1.0 (versionCode 2) |
+| 버전 | 1.2.0 (versionCode 3) |
 | minSdk / targetSdk | 24 (Android 7.0) / **36 (Android 16)** |
-| 화면 | `https://dlarjsals89-web.github.io/Gns-academy/` 의 `world.html` · `my-report.html` · `privacy.html` |
+| 화면 | `https://dlarjsals89-web.github.io/Gns-academy/` 의 `world.html` · `my-report.html` · `math-3d.html` · `coin-shop.html` · `shop-proto.html` · `privacy.html` |
 
 ---
 
@@ -24,7 +25,9 @@
         │
         ├─ 진도표 탭 : world.html 에 내 데이터만 주입 (gns-nav 공통 메뉴 숨김)
         ├─ 성적표 탭 : my-report.html (읽기 전용 · 내 진도 요약·단계 배지·최근 시험·점수 추이)
-        ├─ 3D 탭     : "3D 진도표 패치 중이에요" 안내 (math-3d.html 은 아직 로드하지 않음)
+        ├─ 3D 탭     : math-3d.html 하늘섬 (내 진도만 · 원장용 도구는 감춤)
+        ├─ 상점 탭   : coin-shop.html (간식·선물 교환 + 내 캐릭터 옷장)
+        │               └ 🏆 캐릭터 구매·강화 → shop-proto.html (108 위인 구매·레벨업·★승급)
         └─ 15분마다(WorkManager) + 앱 켜 둔 동안 1분마다 확인 → 새 통과가 있으면 알림
 ```
 
@@ -34,9 +37,19 @@
   그 학생의 `exams.records` 만 돌려줍니다. 다른 학생 정보는 폰에 오지 않습니다.
 * **읽기 전용** — 학생 앱은 학원 기록을 고치지 않습니다. 로그인·조회·로그아웃 RPC만 부릅니다.
   학원 기록을 쓰는 곳은 지금처럼 학원 태블릿의 `exam-zone.html` 하나입니다.
-* **화면 잠금** — 앱 안에서는 `world.html` · `my-report.html` · `privacy.html` 만 엽니다.
+* **화면 잠금** — 앱 안에서는 `world.html` · `my-report.html` · `math-3d.html` · `coin-shop.html` ·
+  `shop-proto.html` · `privacy.html` 만 엽니다.
   같은 사이트의 관리자 화면(`report.html` · `roster.html` · `exam-zone.html` · `office.html` …)은 차단하고,
-  외부 링크는 기기 브라우저로 넘깁니다. 공통 이동 메뉴(`gns-nav.js`)도 앱 WebView(UA `GNSStudent/`)에서는 뜨지 않습니다.
+  외부 링크는 기기 브라우저로 넘깁니다. 공통 이동 메뉴(`gns-nav.js`, 12개)도 앱 WebView(UA `GNSStudent/` 또는 `?app=1`)에서는 뜨지 않습니다.
+* **원장용 도구는 학생 앱에서 감춥니다** — 3D의 `체험 +1층`·`4층 도전`·`초기화`·`예시 진도`·`진도 상태 바꾸기`·
+  Supabase 설정·학생 관리·백업, 코인 상점의 `⚙ 상점 관리`(원장 PIN), 캐릭터 상점의 `배틀·디펜스·펫` 링크.
+  진도를 만드는 것은 학원 태블릿(시험장)이고, 학생은 자기 기록을 **보기만** 합니다.
+* **화면 사이 이동** — 페이지 안의 진도표·성적표·3D·상점 링크는 앱의 탭 이동(`GnsApp.openTab`)으로 넘어가고,
+  관리자 화면 링크는 막고 "앱에서는 이 화면을 열 수 없어요"로 알립니다. 상점 탭 안에서 캐릭터 상점까지 들어갔으면
+  뒤로가기로 코인 상점에 돌아옵니다.
+* **3D 학생 캐릭터** — 코인 상점 옷장에서 꾸민 머리·의상·날개/망토·무기·오라가 하늘섬을 걷는 내 캐릭터와
+  4층 무대에서 춤추는 아바타에 그대로 붙고, 캐릭터 상점에서 장착한 **대표 캐릭터**의 속성 색으로
+  발밑 고리와 머리 위 휘장 빛이 생깁니다 (지갑 `rep` → `gns_shared_v1` 거울 → `math-3d.html`).
 
 ## 2. 서버 준비 (원장님 · 한 번만)
 
@@ -56,7 +69,7 @@ android-student-app/
 ├─ app/src/main/
 │  ├─ java/kr/gnsacademy/student/
 │  │  ├─ LoginActivity.java  런처 · 이름 + 4자리 PIN 로그인 (동명이인은 학년 선택)
-│  │  ├─ MainActivity.java   하단 탭 3개(진도표·성적표·3D) · 내 정보/알림/로그아웃 · WebView 보안
+│  │  ├─ MainActivity.java   하단 탭 4개(진도표·성적표·3D·상점) · 내 정보/알림/로그아웃 · WebView 보안
 │  │  ├─ CloudClient.java    Supabase RPC (gns_student_login / pull / logout)
 │  │  ├─ PassChecker.java    새 통과 찾기 (동시 실행 방지 · 기준점)
 │  │  ├─ PassWorker.java     15분 주기 확인 (WorkManager)
@@ -64,13 +77,13 @@ android-student-app/
 │  │  ├─ UnitNames.java      단원 이름표 · 학년 이름표
 │  │  ├─ Prefs.java          토큰·내 데이터 사본·알림 설정 (이 폰에만)
 │  │  └─ App.java
-│  ├─ assets/inject.js       페이지에 심는 스크립트 (내 학생 1명 + 내 기록만 주입 · gns-nav 숨김)
+│  ├─ assets/inject.js       페이지에 심는 스크립트 (내 학생 1명 + 내 기록만 주입 · 관리자 UI 숨김 · 탭 이동)
 │  ├─ assets/units.json      단원 102개 이름표 (exam-zone.html 의 __GNS_UNITS__)
 │  └─ res/                   아이콘·스플래시·화면(로그인·메인·내 정보)
-├─ app/src/test/…            JVM 검사 21개 (CloudClient 7 · NotificationFlow 6 · PassChecker 6 · Screen 2)
+├─ app/src/test/…            JVM 검사 26개 (CloudClient 7 · NotificationFlow 6 · PassChecker 6 · Screen 2 · 화면 잠금 2 · 탭 규칙 3)
 └─ tools/
    ├─ make_icons.py          학원 로고로 앱 아이콘 다시 만들기
-   └─ test_bridge.py         world.html·my-report.html 에 실제로 심어 보는 검사 (headless Chromium)
+   └─ test_bridge.py         실제 페이지(진도표·성적표·3D·코인 상점·캐릭터 상점)에 심어 보는 검사 64개 (headless Chromium)
 ```
 
 ## 4. 빌드
@@ -102,7 +115,10 @@ python3 tools/test_bridge.py     # 이 환경은 LD_LIBRARY_PATH=…/libs 를 �
 * `ScreenTest` — 로그인·메인 화면이 실제로 만들어지는지 (테마·레이아웃·리소스 확인, Robolectric)
 * `NotificationFlowTest` — 가짜 Supabase RPC 응답 → PassChecker → 알림. 제목 `🎉 통과닷!`, 본문 `「일차방정식」 계산력 합격! · 92점`
 * `CloudClientTest` — RPC 주소·본문(`p_name`·`p_pin`·`p_grade`·`p_token`)·오류 안내
-* `test_bridge.py` — 앱 UA 로 world.html 진도 주입(다른 학생 제거·내 것만) + my-report.html 렌더 + privacy.html + 일반 브라우저 회귀
+* `AppTabsTest` — 탭 4개가 여는 화면 · 학생 화면 6개만 허용 · `GnsApp.openTab` 이름 대응
+* `test_bridge.py` — 앱 UA 로 world.html 진도 주입(다른 학생 제거·내 것만) + my-report.html 렌더 +
+  3D(원장 도구 숨김·옷장 장식) + 코인 상점 → 캐릭터 상점 구매·레벨업·★승급·대표 캐릭터 → 3D 반영 +
+  탭 이동 + privacy.html + 일반 브라우저 회귀
 * 이 작업 환경은 Robolectric 이 쓰는 android-all jar 를 직접 받을 수 없어(429) 미리 받아 둔 폴더를 씁니다:
   `ROBOLECTRIC_DEPS_DIR=/workspace/.m2/repository/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7 ./gradlew testDebugUnitTest`
 
@@ -113,7 +129,7 @@ python3 tools/test_bridge.py     # 이 환경은 LD_LIBRARY_PATH=…/libs 를 �
 | 키 파일 | `downloads/keystore/gns-student-release.jks` (저장소 **밖**) |
 | 별칭 | `gns-student` (RSA 4096, 10,000일) |
 | 비밀번호 | `keystore.properties`(gitignore) 또는 환경변수 |
-| 인증서 SHA-256 | `a8caf6b7b3fa87e633c8ec0877efb6da4c664fd1bff9554b976f0f00e7015997` |
+| 인증서 SHA-256 | `477eef759cb5a9696546474f22ea1fee77d9025554653be3f14dde9d3be29aab` (v1.1.0 릴리즈 APK 와 같은 인증서) |
 
 빌드는 아래 순서로 서명 정보를 찾습니다.
 
@@ -141,7 +157,7 @@ python3 tools/test_bridge.py     # 이 환경은 LD_LIBRARY_PATH=…/libs 를 �
 
 1. 앱 설치 → 첫 화면에서 **이름**과 선생님께 받은 **4자리 비밀번호** 입력 → 로그인
 2. 같은 이름이 여러 명이면 **학년 선택** 칸이 나타납니다.
-3. 로그인 후: 아래 탭 **진도표 · 성적표 · 3D**, 위 오른쪽 **⚙ 내 정보**에서
+3. 로그인 후: 아래 탭 **진도표 · 성적표 · 3D · 상점**, 위 오른쪽 **⚙ 내 정보**에서
    알림 설정 · 알림 테스트 · 개인정보처리방침 · 로그아웃.
 4. 다음부터는 앱을 열면 저장된 세션으로 자동 로그인됩니다 (30일, 그 뒤에는 다시 로그인).
 

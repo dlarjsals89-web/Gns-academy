@@ -2564,7 +2564,7 @@ const GNS = (function () {
            EXAM_NEED, NEED, NEED_SOURCES, EXAM_STAGES, NO_CALC, UNIT_NO_CALC };
 })();
 </script>
-<script src="gns-wallet.js?v=12"></script>
+<script src="gns-wallet.js?v=13"></script>
 <script>
 (function () {
   'use strict';
@@ -6464,6 +6464,83 @@ const GNS = (function () {
     return { deckY: y + 0.72 };
   }
 
+  /* ==================================================================
+     🎨 학생 아바타 꾸미기 — 코인 상점 옷장(학생 avatar.cos)과 대표 캐릭터(지갑 rep)를
+        거주 학생 · 4층 춤추는 학생에게 그대로 보여 준다.
+        · 부위별(머리 · 의상 · 날개/망토 · 무기/손 · 오라) 한 가지만 얹는다
+        · 대표 캐릭터 — 머리 위 휘장 빛 + 발밑 속성 색 고리
+        몸 좌표(발 y=-0.85 · 머리 중심 y=0.98)를 기준으로 붙인다.
+     ================================================================== */
+  var DECO_COL = { head: 0xFFD98A, body: 0xFF8FB0, back: 0x9B8CFF, hand: 0xFFC24B, aura: 0x7EE2F5 };
+  function cosSlotsOf(st) {
+    var out = {};
+    try {
+      var A = window.GNS_AVATAR;
+      var list = (st && st.avatar && Array.isArray(st.avatar.cos)) ? st.avatar.cos : [];
+      for (var i = 0; i < list.length; i++) {
+        var it = (A && A.cosmeticItem) ? A.cosmeticItem(list[i]) : null;
+        var slot = it ? it.slot : '';
+        if (slot && !out[slot]) out[slot] = it.id || list[i];
+      }
+    } catch (e) { }
+    return out;
+  }
+  /* 대표 캐릭터 — 지갑(학생별) → 없으면 gns_shared_v1 거울 */
+  function repSpec() {
+    try {
+      var W = window.GNS_WALLET;
+      if (W && W.repOf) { var r = W.repOf(); if (r && r.id) return r; }
+    } catch (e) { }
+    try {
+      var raw = JSON.parse(localStorage.getItem('gns_shared_v1') || 'null');
+      if (raw && raw.rep && typeof raw.rep.id === 'string' && raw.rep.id) return raw.rep;
+    } catch (e) { }
+    return null;
+  }
+  function repHex(rep) {
+    var s = String((rep && rep.color) || '');
+    if (!/^#[0-9a-f]{6}$/i.test(s)) return 0xFFD98A;
+    try { return new THREE.Color(s).getHex(); } catch (e) { return 0xFFD98A; }
+  }
+  function decoMat(hex) {
+    return stdMat(hex, { flat: true, roughness: 0.5, emissive: hex, emissiveIntensity: 0.32 });
+  }
+  function addAvatarDeco(body, head) {
+    if (!body || !head) return;
+    var st = currentStudent();
+    if (!st) return;
+    var slots = cosSlotsOf(st), rep = repSpec();
+    function tag(m, kind) { if (m) m.userData.gnsDeco = kind; return m; }
+    /* 머리 — 모자·머리핀 자리에 작은 고깔 */
+    if (slots.head) {
+      tag(put(head, new THREE.ConeGeometry(0.2, 0.32, 6), decoMat(DECO_COL.head), 0, 0.37, 0), 'head');
+    }
+    /* 의상 — 가슴에 색 띠 (학원 점퍼·로브 등) */
+    if (slots.body) {
+      tag(put(body, new THREE.BoxGeometry(0.66, 0.1, 0.4), decoMat(DECO_COL.body), 0, 0.52, 0), 'body');
+    }
+    /* 날개·망토 — 등 뒤로 늘어지는 망토 한 장 (판 두 장은 작은 모델에서 뭉쳐 보인다) */
+    if (slots.back) {
+      tag(put(body, new THREE.BoxGeometry(0.56, 0.72, 0.05), decoMat(DECO_COL.back), 0, 0.34, -0.23, 0.12, 0, 0), 'back');
+    }
+    /* 무기·손 — 오른손 앞 작은 소품 */
+    if (slots.hand) {
+      tag(put(body, new THREE.BoxGeometry(0.1, 0.34, 0.1), decoMat(DECO_COL.hand), 0.46, 0.05, 0.12), 'hand');
+    }
+    /* 오라 — 발밑 고리 */
+    if (slots.aura) {
+      tag(put(body, new THREE.TorusGeometry(0.5, 0.045, 6, 22), decoMat(DECO_COL.aura), 0, -0.8, 0, Math.PI / 2, 0, 0), 'aura');
+    }
+    /* 대표 캐릭터 — 발밑 속성 색 고리 + 머리 위 휘장 빛 */
+    if (rep) {
+      var c = repHex(rep);
+      tag(put(body, new THREE.TorusGeometry(0.56, 0.04, 6, 24), decoMat(c), 0, -0.82, 0, Math.PI / 2, 0, 0), 'rep');
+      var badge = sprite(TEX.glow, c, 0.42, 0.55);
+      badge.position.set(0, 0.66, 0); head.add(badge);
+      tag(badge, 'rep-badge');
+    }
+  }
+
   function makeDancer(pal, seedv) {
     var g = new THREE.Group();
     var skin = stdMat(0xF3CDA8, { roughness: 0.85 });
@@ -6494,6 +6571,7 @@ const GNS = (function () {
     [-0.13, 0.13].forEach(function (x) { put(head, new THREE.SphereGeometry(0.048, 6, 5), stdMat(0x2A2A33, { roughness: 0.4 }), x, 0, 0.33); });
     put(head, new THREE.SphereGeometry(0.06, 6, 5), stdMat(0xE8A08A, { roughness: 0.7 }), 0, -0.14, 0.31);
     body.add(head); g.add(body);
+    addAvatarDeco(body, head);
     var foot = sprite(TEX.glow, 0xFFF2CE, 2.4, 0.4); foot.position.y = 0.08; g.add(foot);
     var notes = [];
     for (var n = 0; n < 3; n++) { var nt = sprite(TEX.spark, n === 1 ? 0xFFF0C8 : 0xFFFFFF, 0.55, 0.85); nt.position.set(0, 1.5, 0.4); g.add(nt); notes.push(nt); }
@@ -7660,6 +7738,8 @@ const GNS = (function () {
     var head = new THREE.Mesh(tpl.head, RES_MAT); head.position.y = 0.98;
     body.add(armL); body.add(armR); body.add(head);
     grp.add(legL); grp.add(legR); grp.add(body);
+    /* 첫 번째 거주 학생 = 지금 학생의 캐릭터 — 옷장 꾸미기·대표 캐릭터를 얹는다 */
+    if (idx === 0) addAvatarDeco(body, head);
     /* 4층 옥상 댄서(1.5배)와 같은 모델·재질. 섬 전체가 보일 때도 사람으로 읽히도록 살짝 크게 */
     grp.scale.setScalar(2.6);
     /* 발밑은은한 빛 — 섬 전체가 보이는 줌에서도 거주 학생이 눈에 띄게 */
@@ -8136,6 +8216,21 @@ const GNS = (function () {
     },
     controlsInfo: function () { return { enablePan: controls.enablePan, minDistance: controls.minDistance, maxDistance: controls.maxDistance, screenSpacePanning: controls.screenSpacePanning, enabled: controls.enabled, dist: +camera.position.distanceTo(controls.target).toFixed(1) }; },
     pad: function () { return pad; },
+    /* 코인 상점 옷장·대표 캐릭터가 3D 학생에게 실제로 붙었는지 (검증용) */
+    avatarDeco: function () {
+      var st = currentStudent();
+      var out = { student: st ? st.id : null, slots: st ? cosSlotsOf(st) : null, rep: st ? repSpec() : null, meshes: 0, kinds: {} };
+      try {
+        scene.traverse(function (o) {
+          var k = o.userData && o.userData.gnsDeco;
+          if (!k) return;
+          out.meshes++;
+          out.kinds[k] = (out.kinds[k] || 0) + 1;
+        });
+      } catch (e) { }
+      out.islands = ISLANDS.length;
+      return out;
+    },
     state: state
   };
 

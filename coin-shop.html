@@ -121,6 +121,37 @@ button{font:inherit;color:inherit}
 @media (max-width:560px){ .fs-btn{height:30px;padding:0 8px;border-radius:9px} }
 
 
+/* ---------- 캐릭터 구매·강화 카드 ---------- */
+.char-card{
+  display:flex; align-items:center; gap:12px; text-decoration:none;
+  padding:14px; border-radius:16px;
+  background:linear-gradient(135deg,rgba(60,44,96,.85),rgba(22,32,52,.9));
+  border:1px solid rgba(190,150,255,.32);
+  box-shadow:0 6px 20px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.06);
+}
+.char-card:active{transform:translateY(1px)}
+.char-card .cc-ico{
+  flex:none; width:52px; height:52px; border-radius:14px; font-size:26px;
+  display:inline-flex; align-items:center; justify-content:center;
+  background:linear-gradient(180deg,rgba(255,233,168,.2),rgba(224,166,60,.14));
+  border:1px solid rgba(255,214,120,.4);
+}
+.char-card .cc-tx{display:flex; flex-direction:column; gap:4px; min-width:0; line-height:1.5; color:#D9E4F5; font-size:12px}
+.char-card .cc-tx b{font-size:14.5px; color:#FFE9B8}
+.char-card .cc-tx em, .char-card .cc-tx span b{color:#FFF3D6}
+.char-card .cc-rep{
+  display:inline-flex; align-items:center; gap:4px; align-self:flex-start;
+  padding:2px 8px; border-radius:999px; font-size:11px; font-weight:800; color:#FFE6A8;
+  background:rgba(255,200,90,.12); border:1px solid rgba(255,214,120,.34);
+}
+.char-card .cc-go{flex:none; font-size:12px; font-weight:900; color:#7EE2F5}
+@media (max-width:520px){
+  .char-card{gap:10px; padding:12px}
+  .char-card .cc-ico{width:44px;height:44px;font-size:22px}
+  .char-card .cc-tx b{font-size:13.5px}
+  .char-card .cc-tx{font-size:11.5px}
+}
+
 /* ---------- nav ---------- */
 .nav{
   position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:6px;flex-wrap:nowrap;
@@ -545,6 +576,24 @@ main{flex:1 1 auto;width:100%;max-width:1180px;margin:0 auto;padding:16px 16px 4
       </div>
     </section>
 
+    <!-- 🏆 캐릭터 구매·강화 — 같은 코인으로 108명 위인 상점(shop-proto)까지 -->
+    <section aria-labelledby="charTitle" id="charSection">
+      <div class="sec-head">
+        <h2 id="charTitle"><span aria-hidden="true">🏆</span> 캐릭터 구매 · 강화</h2>
+        <span class="cap">108 HEROES</span>
+        <span class="r" id="charMeta">같은 코인 지갑</span>
+      </div>
+      <a class="char-card" id="charCard" href="shop-proto.html">
+        <span class="cc-ico" aria-hidden="true">🎖</span>
+        <span class="cc-tx">
+          <b>위인 상점에서 캐릭터 사고 키우기</b>
+          <span>지금 모은 <b>코인 그대로</b> 캐릭터를 <b>구매</b>하고 <b>레벨업(최대 Lv.20)</b> · <b>★승급(★5)</b>까지 할 수 있어요. 마음에 든는 위인은 <b>대표 캐릭터</b>로 장착하면 3D 하늘섬 학생에게 그 속성 색 휘장이 생깁니다.</span>
+          <span class="cc-rep" id="charRep">대표 캐릭터 · 아직 없음</span>
+        </span>
+        <span class="cc-go">열기 →</span>
+      </a>
+    </section>
+
     <section aria-labelledby="shopTitle">
       <div class="sec-head">
         <h2 id="shopTitle"><span aria-hidden="true">🎁</span> 상품 진열</h2>
@@ -627,10 +676,22 @@ main{flex:1 1 auto;width:100%;max-width:1180px;margin:0 auto;padding:16px 16px 4
 
 <div id="toast" role="status" aria-live="polite"></div>
 
-<script src="gns-wallet.js?v=12"></script>
+<script src="gns-wallet.js?v=13"></script>
 <script>
 (function () {
   'use strict';
+
+  /* 학생 앱(GNS 진도표 WebView · ?app=1) — 원장님 상점 관리와 시험장 링크는 감춘다.
+     코인 상점과 캐릭터 구매·강화는 학생도 그대로 쓴다. */
+  var APP = false;
+  try { APP = /GNSStudent\//.test(navigator.userAgent || '') || /(?:^|[?&])app=1(?:&|$)/.test(location.search); } catch (e) { }
+  if (APP) {
+    var appCss = document.createElement('style');
+    appCss.id = 'shopAppCss';
+    appCss.textContent = '#adminBtn,#adminPanel,nav.nav{display:none!important}';
+    (document.head || document.documentElement).appendChild(appCss);
+    try { document.documentElement.classList.add('gns-app'); } catch (e) { }
+  }
 
   var WL = window.GNS_WALLET || null;
   var SHOP_KEY = 'gns-shop-v1';
@@ -1707,16 +1768,26 @@ main{flex:1 1 auto;width:100%;max-width:1180px;margin:0 auto;padding:16px 16px 4
   function paintAll() {
     paintStudents();
     paintCoinBits();
+    paintChar();
     paintItems();
     paintCosmetics();
     paintMyOrders();
     paintAdmin();
   }
+  /* 🎖 대표 캐릭터 — 108 상점(shop-proto)에서 장착한 위인을 보여 준다 */
+  function paintChar() {
+    var el = document.getElementById('charRep');
+    if (!el) return;
+    var r = null;
+    try { r = (WL && WL.repOf) ? WL.repOf() : null; } catch (e) { r = null; }
+    if (!r) { el.textContent = '대표 캐릭터 · 아직 없음'; return; }
+    el.textContent = '🎖 대표 캐릭터 · ' + (r.name || r.id) + ' · Lv.' + r.lv + ' ★' + r.star;
+  }
   function boot() {
     paintAll();
     if (WL && WL.on) {
       try {
-        WL.on(function () { paintCoinBits(); paintItems(); paintCosmetics(); paintMyOrders(); });
+        WL.on(function () { paintCoinBits(); paintChar(); paintItems(); paintCosmetics(); paintMyOrders(); });
       } catch (e) { }
     }
     document.addEventListener('gns:admin-change', function () { paintAdmin(); });

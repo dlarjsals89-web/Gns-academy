@@ -1,57 +1,133 @@
 /* ============================================================================
-   GNS 진도표 — 학생 폰 앱이 world.html / my-report.html 안에 심는 스크립트 (v1.1.0)
+   GNS 진도표 — 학생 폰 앱이 페이지 안에 심는 스크립트 (v1.2.0)
    ----------------------------------------------------------------------------
+   대상 화면 : world.html(진도표) · my-report.html(성적표) · math-3d.html(3D)
+               · coin-shop.html(상점) · shop-proto.html(캐릭터 상점·강화)
    · 학생 폰에는 **내 데이터만** 내려온다 (서버 gns_student_pull 응답):
         GnsNative.getCloud() = { ok:true, student:{…pin·memo 없음…}, records:[내 기록만], updated_at }
    · 페이지 저장소(gns-students-v1 · gns-exams-v1)를 '내 학생 1명 + 내 기록'으로 맞춘다.
         - 이전 버전 앱에서 남은 다른 학생·다른 기록은 지운다.
         - 내 학생의 진도 깃발(conquest)은 이미 폰에 있던 것도 합집합으로 더한다(지우지 않음).
-        - world.html 이 저장소에 덧붙이는 필드(exportedAt·combat 등)는 건드리지 않는다.
-   · 공통 이동 메뉴(gns-nav)와 관리자 화면 단추는 숨긴다.
-   · window.GnsApp : 페이지가 앱에게 말을 거는 창구 (notifyPass · openSettings · syncNow)
+        - world.html·math-3d.html 이 저장소에 덧붙이는 필드(exportedAt·combat 등)는 건드리지 않는다.
+   · 공통 이동 메뉴(gns-nav)와 관리자·원장 기능을 숨긴다 (화면마다 무엇을 숨기는지는 HIDE_CSS).
+   · 화면 사이 이동은 앱 탭으로 넘긴다 : GnsApp.openTab('progress'|'report'|'3d'|'shop')
+        (상점 안에서 캐릭터 상점 shop-proto.html 은 같은 탭 안에서 열고, 뒤로가기로 돌아온다)
+   · window.GnsApp : 페이지가 앱에게 말을 거는 창구 (notifyPass · openSettings · syncNow · openTab)
    · 마지막에 'reload' 를 돌려주면 앱이 페이지를 한 번 새로 고친다 (세션당 최대 2회).
    ========================================================================== */
 (function () {
   try {
+    /* ── 0-1. 지금 화면 ─────────────────────────────────────────────────── */
+    var here = '';
+    try { here = (location.pathname.split('/').pop() || '').toLowerCase(); } catch (e) { }
+    if (here.indexOf('.html') < 0) here = 'index.html';
+
+    /* 앱 탭 이름 — 이 화면들은 앱 탭으로 넘긴다 */
+    var TABS = {
+      'world.html': 'progress',
+      'my-report.html': 'report',
+      'math-3d.html': '3d',
+      'coin-shop.html': 'shop'
+    };
+
     if (!window.GnsApp) {
       window.GnsApp = {
-        version: '1.1.0',
+        version: '1.2.0',
         notifyPass: function (t, b) {
-          try { window.GnsNative.notifyPass(String(t || '통과닷!'), String(b || '')); } catch (e) {}
+          try { window.GnsNative.notifyPass(String(t || '통과닷!'), String(b || '')); } catch (e) { }
         },
         openSettings: function () {
-          try { window.GnsNative.openSettings(); } catch (e) {}
+          try { window.GnsNative.openSettings(); } catch (e) { }
         },
         syncNow: function () {
-          try { window.GnsNative.requestSync(); } catch (e) {}
+          try { window.GnsNative.requestSync(); } catch (e) { }
+        },
+        openTab: function (name) {
+          try { window.GnsNative.openTab(String(name || '')); } catch (e) { }
+        },
+        toast: function (m) {
+          try { window.GnsNative.toast(String(m || '')); } catch (e) { }
         }
       };
     }
 
-    /* ── 0. 공통 이동 메뉴(gns-nav) · 관리자 화면 단추 숨김 ───────────────── */
+    function toast(m) {
+      try { window.GnsNative.toast(String(m || '')); } catch (e) { }
+    }
+
+    /* ── 0-2. 앱에서 숨길 것 (화면마다) ─────────────────────────────────── */
+    var COMMON_CSS =
+      '#gnsTop,#gnsNav{display:none!important}' +                 /* 공통 이동 줄 · 게임 전환 줄 */
+      'html.gns-nav body{padding-top:0!important}';
+    var HIDE_CSS = {
+      'world.html':
+        '#gnsTop,.pill.exam,.pill.map3d,#gnsTabs,a.gc.l-exam,a.gc.l-shop,a.gc.pet,a.gc.shop,' +
+        '#unlockBtn,#cloudBtn,#dirPill{display:none!important}',
+      /* 3D — 원장용 도구(체험 층 쌓기·초기화·예시 진도·진도 상태 바꾸기·서버 설정·학생 관리·내보내기)는 감춘다 */
+      'math-3d.html':
+        '#buildbar,#bb-reset,#progress-flag,#progress-reset,#cloud-chip,#cloud-pop,' +
+        '.status-block,#student-menu,#student-menu-add,#stu-export,#stu-import{display:none!important}',
+      /* 코인 상점 — 원장님 상점 관리와 화면 이동 줄(앱 탭이 대신한다)은 감춘다. 교환·옷장·캐릭터 상점은 그대로 */
+      'coin-shop.html':
+        '#adminBtn,#adminPanel,nav.nav{display:none!important}',
+      /* 캐릭터 상점 — 위쪽 게임 전환 줄(배틀·디펜스·펫)만 감춘다 */
+      'shop-proto.html': ':root{--gnsnav:0px!important}'
+    };
     try {
       var css = document.getElementById('gnsAppHideCss');
       if (!css) {
         css = document.createElement('style');
         css.id = 'gnsAppHideCss';
-        css.textContent =
-          '#gnsTop,.pill.exam,.pill.map3d,#gnsTabs,a.gc.l-exam,a.gc.l-shop,a.gc.pet,a.gc.shop,' +
-          '#unlockBtn,#cloudBtn,#dirPill{display:none!important}' +
-          'html.gns-nav body{padding-top:0!important}';
         (document.head || document.documentElement).appendChild(css);
       }
+      var rules = COMMON_CSS + (HIDE_CSS[here] || '');
+      if (css.textContent !== rules) css.textContent = rules;
       var top = document.getElementById('gnsTop');
       if (top && top.parentNode) top.parentNode.removeChild(top);
       document.documentElement.classList.remove('gns-nav');
-    } catch (e) {}
+    } catch (e) { }
 
+    /* ── 0-3. 화면 이동 — 앱 탭으로 넘기고, 관리자 화면은 막는다 ───────── */
+    function fileNameOf(href) {
+      var h = String(href || '').split('#')[0].split('?')[0];
+      var n = h.split('/').pop().toLowerCase();
+      return n;
+    }
+    function routeTo(file) {
+      if (file === 'shop-proto.html') { location.href = 'shop-proto.html'; return; }
+      if (file === 'privacy.html') { location.href = 'privacy.html'; return; }
+      var tab = TABS[file];
+      if (tab) {
+        try { window.GnsNative.openTab(tab); return; } catch (e) { }
+        location.href = file;
+        return;
+      }
+      toast('앱에서는 이 화면을 열 수 없어요');
+    }
+    try {
+      document.addEventListener('click', function (e) {
+        var a = (e.target && e.target.closest) ? e.target.closest('a[href]') : null;
+        if (!a) return;
+        var href = a.getAttribute('href') || '';
+        if (!href || href.charAt(0) === '#') return;
+        if (/^(https?:|mailto:|tel:|javascript:|data:)/i.test(href)) return;
+        var file = fileNameOf(href);
+        if (!/\.html?$/.test(file)) return;
+        if (file === here) return;
+        e.preventDefault();
+        e.stopPropagation();
+        routeTo(file);
+      }, true);
+    } catch (e) { }
+
+    /* ── 1. 내 학생·내 기록을 페이지 저장소에 맞춘다 ──────────────────── */
     var A = {};
-    try { A = JSON.parse(window.GnsNative.getConfig() || '{}') || {}; } catch (e) {}
+    try { A = JSON.parse(window.GnsNative.getConfig() || '{}') || {}; } catch (e) { }
     var myId = String(A.sid || '').trim();
     if (!myId) return 'ok';
 
     var cloud = null;
-    try { cloud = JSON.parse(window.GnsNative.getCloud() || 'null'); } catch (e) {}
+    try { cloud = JSON.parse(window.GnsNative.getCloud() || 'null'); } catch (e) { }
     if (!cloud || !cloud.ok || !cloud.student || !cloud.student.id) return 'ok';
 
     var mine = cloud.student;
@@ -62,9 +138,9 @@
     var changed = false;
     function same(a, b) { try { return JSON.stringify(a) === JSON.stringify(b); } catch (e) { return a === b; } }
 
-    /* ── 1. 학생 저장소 : 내 학생 1명만 남긴다 ───────────────────────────── */
+    /* ── 1-1. 학생 저장소 : 내 학생 1명만 남긴다 ─────────────────────── */
     var store = null;
-    try { store = JSON.parse(localStorage.getItem(STU) || 'null'); } catch (e) {}
+    try { store = JSON.parse(localStorage.getItem(STU) || 'null'); } catch (e) { }
     var stuList = (store && Array.isArray(store.students)) ? store.students : [];
     var curMine = null, hasOtherStu = false;
     for (var i = 0; i < stuList.length; i++) {
@@ -83,10 +159,10 @@
     }
     if (hasOtherStu || stuList.length !== 1) writeStore = true;
 
-    /* 서버 학생 객체의 필드를 그대로 반영 (conquest 는 아래에서 합집합) */
+    /* 서버 학생 객체의 필드를 그대로 반영 (conquest·avatar 는 아래에서 따로) */
     for (var k in mine) {
       if (!Object.prototype.hasOwnProperty.call(mine, k)) continue;
-      if (k === 'conquest') continue;
+      if (k === 'conquest' || k === 'avatar') continue;
       if (!same(target[k], mine[k])) { target[k] = mine[k]; writeStore = true; }
     }
     /* 진도 깃발 — 폰에 있던 것 + 서버 것 (켜기만 하고 끄지 않는다) */
@@ -101,6 +177,10 @@
         if (src[stg] && !dst[stg]) { dst[stg] = true; writeStore = true; }
       }
     }
+    /* 내 캐릭터 — 폰에서 꾸민 것(옷장 cos 포함)을 지우지 않는다. 폰에 아직 없을 때만 서버 값을 받는다 */
+    if (mine.avatar && typeof mine.avatar === 'object') {
+      if (!target.avatar || typeof target.avatar !== 'object') { target.avatar = mine.avatar; writeStore = true; }
+    }
     if (!store || String(store.selected || '') !== myId) writeStore = true;
 
     if (writeStore) {
@@ -110,15 +190,15 @@
           version: 4, students: [target], selected: myId
         }));
         changed = true;
-      } catch (e) {}
+      } catch (e) { }
     }
     try {
       if (String(localStorage.getItem(ACTIVE) || '') !== myId) {
         localStorage.setItem(ACTIVE, myId); changed = true;
       }
-    } catch (e) {}
+    } catch (e) { }
 
-    /* ── 2. 시험 기록 : 내 기록만 남긴다 ───────────────────────────────── */
+    /* ── 1-2. 시험 기록 : 내 기록만 남긴다 ───────────────────────────── */
     var recs = [];
     var cr = Array.isArray(cloud.records) ? cloud.records : [];
     for (var r = 0; r < cr.length; r++) {
@@ -130,7 +210,7 @@
       recs.push(rec);
     }
     var curEx = null;
-    try { curEx = JSON.parse(localStorage.getItem(EXAM) || 'null'); } catch (e) {}
+    try { curEx = JSON.parse(localStorage.getItem(EXAM) || 'null'); } catch (e) { }
     var curRecs = (curEx && Array.isArray(curEx.records)) ? curEx.records : [];
     var mineNow = [], otherNow = false;
     for (var j = 0; j < curRecs.length; j++) {
@@ -145,13 +225,13 @@
       try {
         localStorage.setItem(EXAM, JSON.stringify({ version: 1, records: recs }));
         changed = true;
-      } catch (e) {}
+      } catch (e) { }
     }
 
     if (changed) {
       var cnt = parseInt(sessionStorage.getItem('gnsPrepN') || '0', 10) || 0;
       if (cnt < 2) {
-        try { sessionStorage.setItem('gnsPrepN', String(cnt + 1)); } catch (e) {}
+        try { sessionStorage.setItem('gnsPrepN', String(cnt + 1)); } catch (e) { }
         return 'reload';
       }
       return 'changed';

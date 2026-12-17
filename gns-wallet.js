@@ -152,8 +152,27 @@
     STARTER.forEach(function (id) { if (!o[id]) o[id] = { lv: 1, star: 1 }; });
     return o;
   }
+  /* 🎖 대표 캐릭터 — 108 상점(shop-proto)에서 장착한 위인.
+     3D(math-3d)의 학생 캐릭터가 이 위인의 속성 색 휘장을 달고 걷는다.
+     지갑의 다른 값과 마찬가지로 학생별로 따로 저장된다. */
+  function normRep(raw) {
+    if (!isObj(raw)) return null;
+    var id = (typeof raw.id === 'string' && /^[a-z0-9_]{1,24}$/.test(raw.id)) ? raw.id : '';
+    if (!id) return null;
+    return {
+      id: id,
+      name: String(raw.name == null ? '' : raw.name).slice(0, 20),
+      color: /^#[0-9a-f]{6}$/i.test(String(raw.color || '')) ? String(raw.color).toLowerCase() : '',
+      elem: /^(fire|water|grass|light|dark)$/.test(String(raw.elem || '')) ? String(raw.elem) : '',
+      stage: clamp(num(raw.stage, 1), 1, 5),
+      star: clamp(num(raw.star, 1), 1, MAX_STAR),
+      lv: clamp(num(raw.lv, 1), 1, MAX_LV),
+      at: +raw.at || 0
+    };
+  }
   function norm(raw) {
     var s = Object.assign(defaultState(), isObj(raw) ? raw : {});
+    s.rep = normRep(s.rep);
     ['coins', 'xp', 'wins', 'pvpWins', 'battleClears', 'defenseWave', 'coopClears'].forEach(function (k) {
       s[k] = Math.max(0, num(s[k], 0));
     });
@@ -307,6 +326,22 @@
   function exists() {
     var b = ensure();
     return !!b.byStudent[activeId()];
+  }
+
+  /* ----------------------------------------------------------- 🎖 대표 캐릭터 */
+  function repOf(sid) {
+    var r = record(sid);
+    return (r && r.rep) ? Object.assign({}, r.rep) : null;
+  }
+  function setRep(rep, sid) {
+    var id = sid == null ? activeId() : String(sid);
+    var r = record(id);
+    if (!r) return { ok: false, reason: 'student' };
+    var next = Object.assign({}, r);
+    var v = normRep(rep);
+    if (v) next.rep = v; else delete next.rep;
+    var saved = writeOf(id, next, 'rep');
+    return { ok: true, rep: saved ? (saved.rep || null) : null };
   }
 
   /* ----------------------------------------------------------- 디펜스 챕터 (학생별) */
@@ -3934,6 +3969,7 @@ var AV_SPR = {"v":"v9-sd","scale":0.55,"fixed":{"cx":515,"feet":1414,"hh":1338},
     activeId: activeId, setActive: setActive, students: studentList, activeStudent: activeStudent,
     state: state, write: write, record: record, stateOf: record, writeOf: writeOf, exists: exists,
     defGet: defGet, defSet: defSet,
+    repOf: repOf, setRep: setRep,
     roomRead: roomRead, roomWrite: roomWrite, roomClear: roomClear,
     defaultState: defaultState, norm: norm,
     on: on, emit: emit,

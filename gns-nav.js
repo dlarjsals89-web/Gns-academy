@@ -12,9 +12,12 @@
 (function () {
   'use strict';
   if (window.__GNS_NAV) return;
-  /* 학생 앱(GNS 진도표 WebView — User-Agent 에 GNSStudent/)에서는 공통 이동 메뉴를 띄우지 않는다.
+  /* 학생 앱(GNS 진도표 WebView — User-Agent 에 GNSStudent/ · 또는 주소에 ?app=1)에서는 공통 이동 메뉴를 띄우지 않는다.
      학생 폰에서 시험장·명부·성적표 같은 관리자 화면으로 가는 길을 막기 위한 것이다. */
-  try { if (/GNSStudent\//.test(navigator.userAgent || '')) return; } catch (e) { }
+  try {
+    if (/GNSStudent\//.test(navigator.userAgent || '')) return;
+    if (/(?:^|[?&])app=1(?:&|$)/.test(location.search || '')) return;
+  } catch (e) { }
   window.__GNS_NAV = true;
 
   var H = 38;
