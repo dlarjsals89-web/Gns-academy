@@ -109,7 +109,7 @@ def q2(r):
     ch, an = ints(r, ans, [e for e in ex if e > 0], 4)
     return dict(type="mc", prompt="모든 항이 실수인 등비수열 {a_{n}}의 첫째항부터 제n항까지의 합을 S_{n}이라 하자. S_{%d} = %d, S_{%d} = %d일 때, %s의 값은? (단, 공비는 1이 아니다.)" % (m, A0, 3 * m, C, ask),
                 choices=ch, answer=an, topic="등비수열의 합",
-                why="공비를 r, t = r^(%d)이라 하면 S_{%d} = S_{%d}(1 + t + t^2) → 1 + t + t^2 = %d → t = %d 또는 t = %d. %d은(는) 짝수이므로 t = r^(%d) > 0 → t = %d. 구하는 값 = %d" % (m, 3 * m, m, C // A0, t, t2, m, m, t, ans))
+                why="공비를 r, t = r^(%d)이라 하면 S_{%d} = S_{%d}(1 + t + t^2) → 1 + t + t^2 = %d → t = %d 또는 t = %d. %d%s 짝수이므로 t = r^(%d) > 0 → t = %d. 구하는 값 = %d" % (m, 3 * m, m, C // A0, t, t2, m, "은" if str(m)[-1] in "013678" else "는", m, t, ans))
 
 
 # 3. |a_p| = |a_q| 와 한 항 → |a_1| + ⋯ + |a_N|

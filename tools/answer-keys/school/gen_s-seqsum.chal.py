@@ -93,29 +93,34 @@ def q1(r):
                 why="a_{1} = S_{1} = %d, n ≥ 2일 때 a_{n} = S_{n} − S_{n−1} = %s%s. 부분분수로 나누어 더하면 %s" % (a1, poly([2 * p, q - p]), "(첫째항은 이 식과 다르므로 따로 더한다)" if r0 else "", plain(ans)))
 
 
-# 2. 무리식 꼴의 합이 자연수가 되는 m
+# 2. 등차수열의 무리식 꼴 합 — 합이 자연수가 되는 L 이하의 모든 m (Z조 2라운드: 4점 수준으로 올림)
+#    a_1 = t^2, 공차 d → 합 = (√{a_{m+1}} − t)/d. 자연수 ⇔ a_{m+1} = j^2 이고 j − t 가 d 의 양의 배수.
+#    함정: j^2 ≡ t^2 (mod d) 이지만 j ≢ t (mod d) 인 m (제곱수이지만 합은 분수)
 def q2(r):
-    kind = r.choice(["a", "a", "odd"])
-    if kind == "a":
-        s = r.choice([1, 2, 3]); a = s * s - 1; Nn = r.randint(3, 12)
-        m = (Nn + s) ** 2 - s * s
-        t1 = "√{k}" if a == 0 else "√{k + %d}" % a
-        t2 = "√{k + %d}" % (a + 1)
-        term = "[[1/%s + %s]]" % (t1, t2)
-        val = lambda mm: (mm + a + 1) ** 0.5 - (a + 1) ** 0.5
-        ex = [(Nn + s) ** 2, Nn * Nn, (Nn + s) ** 2 - s, (Nn + s) ** 2 - a, Nn * Nn + s, (Nn + s + 1) ** 2 - s * s, (Nn + s - 1) ** 2 - s * s]
-        why = "분모를 유리화하면 √{k + %d} − %s → 합 = √{m + %d} − %d = %d → m + %d = %d → m = %d" % (a + 1, "√{k}" if a == 0 else "√{k + %d}" % a, a + 1, s, Nn, a + 1, (Nn + s) ** 2, m)
-    else:
-        Nn = r.choice([2, 4, 6, 8, 10, 12, 14, 16])
-        m = ((Nn + 1) ** 2 - 1) // 2
-        term = "[[2/√{2k − 1} + √{2k + 1}]]"
-        val = lambda mm: (2 * mm + 1) ** 0.5 - 1
-        ex = [(Nn + 1) ** 2, ((Nn + 1) ** 2 + 1) // 2, (Nn + 1) ** 2 // 2 + Nn, Nn * Nn, (Nn * Nn) // 2, ((Nn + 3) ** 2 - 1) // 2, ((Nn - 1) ** 2 - 1) // 2]
-        why = "분모를 유리화하면 √{2k + 1} − √{2k − 1} → 합 = √{2m + 1} − 1 = %d → 2m + 1 = %d → m = %d" % (Nn, (Nn + 1) ** 2, m)
-    assert abs(val(m) - Nn) < 1e-9
-    ch, an = ints(r, m, [e for e in ex if e > 0], 3, pos=True)
-    return dict(type="mc", prompt="자연수 m에 대하여 %s %s = %d일 때, m의 값은?" % (SIG("m"), term, Nn),
-                choices=ch, answer=an, topic="무리식 꼴의 합", why=why)
+    while True:
+        d = r.randint(2, 6); t = r.randint(1, 5); L = r.randint(25, 90)
+        a = lambda n: t * t + (n - 1) * d
+        good, sq = [], []
+        for m in range(1, L + 1):
+            j = isqrt(a(m + 1))
+            if j * j == a(m + 1):
+                sq.append(m)
+                if (j - t) % d == 0:
+                    good.append(m)
+        trap = [m for m in sq if m not in good]
+        ans = sum(good)
+        if not (3 <= len(good) <= 6 and trap and ans <= 1500):
+            continue
+        i, j2 = sorted(r.sample(range(2, 9), 2))
+        break
+    nxt = next(m for m in range(L + 1, 10 * L) if isqrt(a(m + 1)) ** 2 == a(m + 1) and (isqrt(a(m + 1)) - t) % d == 0)
+    ex = [sum(sq), ans - good[-1], ans + nxt, ans - good[0], sum(sq) - trap[0], ans + trap[0]]
+    ch, an = ints(r, ans, [e for e in ex if e > 0 and e != ans], 3, pos=True)
+    term = "[[1/√{a_{k}} + √{a_{k+1}}]]"
+    return dict(type="mc", prompt="등차수열 {a_{n}}에 대하여 a_{%d} = %d, a_{%d} = %d이다. %s %s의 값이 자연수가 되도록 하는 %d 이하의 모든 자연수 m의 값의 합은?" % (i, a(i), j2, a(j2), SIG("m"), term, L),
+                choices=ch, answer=an, topic="무리식 꼴의 합(자연수 조건)",
+                why="공차 %d, a_{1} = %d. 분모를 유리화하면 [[√{a_{k+1}} − √{a_{k}}/%d]] → 합 = [[√{a_{m+1}} − %d/%d]]. 자연수이려면 a_{m+1}이 제곱수 j^2이고 j − %d%s %d의 배수 → m = %s (제곱수이지만 합이 분수인 m = %s%s 제외) → 합 %d"
+                    % (d, t * t, d, t, d, t, jo(t, "이", "가"), d, ", ".join(map(str, good)), ", ".join(map(str, trap)), jo(trap[-1], "은", "는"), ans))
 
 
 # 3. 계차수열이 일차식인 수열의 최솟값
@@ -292,7 +297,7 @@ def q9(r):
                 break
         ans = hits[0]
         pr = "자연수 n에 대하여 √{n}에 가장 가까운 정수를 f(n)이라 할 때, %s [[1/f(k)]] = %d%s 만족시키는 자연수 m의 값을 구하시오." % (SIG("m"), T, jo(T, "을", "를"))
-        why = "f(n) = m인 n은 2m개이므로 그 묶음의 합은 2. %s → m = %d" % ("%d은(는) 짝수 → 묶음 %d개를 꼭 채울 때" % (T, T // 2) if T % 2 == 0 else "%d은(는) 홀수 → 묶음 %d개 뒤에 다음 묶음의 절반(%d개)을 더할 때" % (T, T // 2, T // 2 + 1), ans)
+        why = "f(n) = m인 n은 2m개이므로 그 묶음의 합은 2. %s → m = %d" % ("%d%s 짝수 → 묶음 %d개를 꼭 채울 때" % (T, jo(T, "은", "는"), T // 2) if T % 2 == 0 else "%d%s 홀수 → 묶음 %d개 뒤에 다음 묶음의 절반(%d개)을 더할 때" % (T, jo(T, "은", "는"), T // 2, T // 2 + 1), ans)
     return dict(type="short", prompt=pr, answer=str(ans), topic="여러 가지 수열의 합(가까운 정수)", why=why)
 
 

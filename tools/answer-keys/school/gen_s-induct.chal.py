@@ -63,22 +63,36 @@ def lin(p, q, x="n"):
     return s
 
 
-# 1. a_{n+1} = (n + u)/(n + w) × a_n  (곱으로 정리)
+# 1. (n + u + 2)a_{n+1} = (n + u)a_n → 곱으로 일반항 → ∑a_k(부분분수) 또는 ∑1/a_k(거듭제곱의 합)  (Z조 2라운드: 4점 수준으로 올림)
 def q1(r):
     while True:
-        u, w = r.sample([0, 1, 2, 3], 2); c = r.randint(1, 6); m = r.randint(8, 20)
+        u = r.choice([0, 1, 2]); w = u + 2; c = r.randint(1, 6); m = r.randint(8, 20); kind = r.choice(["sum", "inv"])
         a = [None, F(c)]
-        for n in range(1, m + 3):
+        for n in range(1, m + 4):
             a.append(a[n] * F(n + u, n + w))
-        ans = a[m]
-        if ans.numerator <= 3000 and ans.denominator <= 400 and ans != c:
+        S = lambda t: sum((a[k] if kind == "sum" else 1 / a[k]) for k in range(1, t + 1))
+        ans = S(m)
+        # 일반항 a_n = c(1+u)(2+u)/((n+u)(n+u+1)) 와 대조
+        assert all(a[n] == F(c * (1 + u) * (2 + u), (n + u) * (n + u + 1)) for n in range(1, m + 3))
+        if kind == "sum":
+            assert ans == F(c * (2 + u) * m, m + u + 1)
+        if ans.denominator <= 60 and ans.numerator <= 5000:
             break
-    frac = "[[%s/%s]]" % (lin(1, u), lin(1, w))
-    ex = [a[m - 1], a[m + 1], a[m + 2], ans * 2, ans / 2, a[m] * F(m + u, m + w), a[m - 2] if m > 2 else ans + 1]
-    ch, an = fr_choices(r, ans, [e for e in ex if e > 0])
-    return dict(type="mc", prompt="수열 {a_{n}}이 a_{1} = %d이고 모든 자연수 n에 대하여 a_{n+1} = %sa_{n}을 만족시킬 때, a_{%d}의 값은?" % (c, frac, m),
-                choices=ch, answer=an, topic="a_{n+1} = f(n)a_{n} 꼴",
-                why="a_{%d} = a_{1} × [[%s/%s]] × [[%s/%s]] × ⋯ × [[%s/%s]] → 약분되는 것을 지우면 %s" % (m, 1 + u, 1 + w, 2 + u, 2 + w, m - 1 + u, m - 1 + w, plain(ans)))
+    if kind == "sum":
+        ex = [S(m - 1), S(m + 1), S(m - 2), S(m + 2), F(c * (2 + u)), F(c * (2 + u) * m, m + u), F(c * (2 + u) * m, m + u + 2), F(c * (1 + u) * m, m + u + 1)]
+        ask = "%s a_{k}" % SIG(m)
+        why = "a_{n} = a_{1} × [[%d/%d]] × [[%d/%d]] × ⋯ × [[n − 1 + %d/n + %d]] = [[%d/(n + %d)(n + %d)]] → 부분분수로 나누어 더하면 %s" % (
+            1 + u, 3 + u, 2 + u, 4 + u, u, u + 1, c * (1 + u) * (2 + u), u, u + 1, plain(ans)) if u else \
+            "a_{n} = a_{1} × [[1/3]] × [[2/4]] × ⋯ × [[n − 1/n + 1]] = [[%d/n(n + 1)]] → 부분분수로 나누어 더하면 %s" % (2 * c, plain(ans))
+    else:
+        ex = [S(m - 1), S(m + 1), S(m - 2), S(m + 2), ans * 2, ans / 2, ans + 1, ans - 1]
+        ask = "%s [[1/a_{k}]]" % SIG(m)
+        why = "a_{n} = [[%d/(n + %d)(n + %d)]] (곱으로 약분) → [[1/a_{k}]] = [[(k + %d)(k + %d)/%d]] → 자연수 거듭제곱의 합으로 더하면 %s" % (
+            c * (1 + u) * (2 + u), u, u + 1, u, u + 1, c * (1 + u) * (2 + u), plain(ans)) if u else \
+            "a_{n} = [[%d/n(n + 1)]] (곱으로 약분) → [[1/a_{k}]] = [[k(k + 1)/%d]] → 자연수 거듭제곱의 합으로 더하면 %s" % (2 * c, 2 * c, plain(ans))
+    ch, an = fr_choices(r, ans, [e for e in ex if e > 0], 3)
+    return dict(type="mc", prompt="수열 {a_{n}}이 a_{1} = %d이고 모든 자연수 n에 대하여 (%s)a_{n+1} = %sa_{n}을 만족시킬 때, %s의 값은?" % (c, lin(1, w), lin(1, u) if u == 0 else "(%s)" % lin(1, u), ask),
+                choices=ch, answer=an, topic="a_{n+1} = f(n)a_{n} 꼴과 ∑", why=why)
 
 
 # 2. 수학적 귀납법(등식) 빈칸 (가)(나)
@@ -162,7 +176,7 @@ INEQ = [
          lines=["(ⅰ) n = 5일 때, (좌변) = (가), (우변) = 25이므로 성립한다.",
                 "(ⅱ) n = k (k ≥ 5)일 때 성립한다고 가정하면 2^k > k^2이다.",
                 "양변에 2를 곱하면 2^(k+1) > 2k^2이고,",
-                "2k^2 − (k + 1)^2 = (나) = (k − 1)^2 − 2 > 0 (k ≥ 5)이므로",
+                "2k^2 − (k + 1)^2 = (나) > 0 (k ≥ 5)이므로",
                 "2^(k+1) > (k + 1)^2이다. 따라서 n = k + 1일 때도 성립한다."],
          p=F(32), g=k_ ** 2 - 2 * k_ - 1, n0=5,
          chk=lambda: sp.expand(2 * k_ ** 2 - (k_ + 1) ** 2 - (k_ ** 2 - 2 * k_ - 1)) == 0 and all(2 ** n > n * n for n in range(5, 60)) and not 2 ** 4 > 16),
@@ -199,52 +213,67 @@ def q3(r):
                 why="(가) = %s, (나) = %s → p + g(%d) = %s + %s = %s" % (plain(e["p"]), str(sp.expand(e["g"])).replace("**", "^").replace("*", "").replace("-", "−"), m, plain(e["p"]), plain(gF(m)), plain(ans)))
 
 
-# 4. 이웃한 세 항 사이의 관계
+# 4. 이웃한 세 항 사이의 관계 (Z조 2라운드: 4점 수준으로 올림)
+#    abs : a_{n+2} = |a_{n+1}| − a_n  (주기 9를 스스로 찾아야 함) → 앞 M항의 합
+#    diff: a_{n+2} = a_{n+1} − a_n, a_2 모름, 부분합 조건으로 a_2 결정 → a_Q
+#    quad: a_{n+2} − 2a_{n+1} + a_n = c, a_1·a_M 으로 a_2 결정 → a_N
 def q4(r):
-    kind = r.choice(["diff", "ratio", "quad"])
+    kind = r.choice(["abs", "diff", "quad"])
+    if kind == "abs":
+        while True:
+            x, y = r.randint(-9, 9), r.randint(-9, 9)
+            if x == 0 or y == 0 or x == y or (x > 0 and y > 0):
+                continue
+            M = r.choice([m_ for m_ in range(30, 100) if m_ % 9])
+            a = [None, x, y]
+            for n in range(1, M + 12):
+                a.append(abs(a[n + 1]) - a[n])
+            assert all(a[n + 9] == a[n] for n in range(1, M + 1))
+            P = sum(a[1:10]); ans = sum(a[1:M + 1])
+            if ans != 0 and P != 0:
+                break
+        rule = "a_{n+2} = |a_{n+1}| − a_{n}"; head = "a_{1} = %s, a_{2} = %s이고" % (N(x), N(y)); ask = "%s a_{k}" % SIG(M)
+        ex = [sum(a[1:M]), sum(a[1:M + 1 + 1]), sum(a[1:M - 1]), P * (M // 9), -ans, ans + x, ans - y, ans + P]
+        why = "차례로 구하면 %s → a_{n+9} = a_{n} (9개의 합 %s). %d = 9 × %d + %d → %d × (%s) + (앞 %d개의 합) = %s" % (
+            ", ".join(N(v) for v in a[1:12]), N(P), M, M // 9, M % 9, M // 9, N(P), M % 9, N(ans))
+    elif kind == "diff":
+        while True:
+            x = r.randint(-9, 12); y = r.randint(-12, 12)
+            if x == 0 or y in (0, x):
+                continue
+            P = r.choice([m_ for m_ in range(20, 70) if m_ % 6 in (2, 3, 4, 5)])
+            Q = r.choice([m_ for m_ in range(40, 130) if m_ % 6 in (0, 2, 3, 5) and m_ != P])
+            a = [None, x, y]
+            for n in range(1, max(P, Q) + 3):
+                a.append(a[n + 1] - a[n])
+            Ssum = sum(a[1:P + 1]); ans = a[Q]
+            if Ssum != 0 and ans != 0:
+                break
+        rule = "a_{n+2} = a_{n+1} − a_{n}"; head = "a_{1} = %s이고" % N(x); ask = "a_{%d}" % Q
+        ex = [y, y - x, -y, x - y, x, -x, ans + x, ans - x]
+        why = "a_{2} = t로 두면 a_{n}: %s, t, t − %s, %s, −t, %s − t, ⋯ (주기 6, 6개의 합 0). %d = 6 × %d + %d → 앞 %d개의 합 = %s → t = %s. a_{%d} = a_{%d} = %s" % (
+            N(x), "(%s)" % N(x) if x < 0 else N(x), N(-x), N(x), P, P // 6, P % 6, P % 6, N(Ssum), N(y), Q, Q % 6 or 6, N(ans))
+        head += " 모든 자연수 n에 대하여 %s을 만족시킨다. %s a_{k} = %s일 때," % (rule, SIG(P), N(Ssum))
+    else:
+        while True:
+            x = r.randint(-8, 10); b1 = r.randint(-12, 12); c = r.choice([1, 2, 3, -1, -2, -3]); M = r.randint(6, 12); Nq = r.randint(13, 25)
+            a = [None, x, x + b1]
+            for n in range(1, max(M, Nq) + 2):
+                a.append(2 * a[n + 1] - a[n] + c)
+            T = a[M]; ans = a[Nq]
+            if T != 0 and ans != 0 and abs(ans) <= 999 and b1 != 0:
+                break
+        rule = "a_{n+2} − 2a_{n+1} + a_{n} = %s" % N(c); head = "a_{1} = %s, a_{%d} = %s이고" % (N(x), M, N(T)); ask = "a_{%d}" % Nq
+        ex = [a[Nq - 1], a[Nq + 1], ans + c, ans - c, x + (Nq - 1) * b1, ans + b1, ans - b1]
+        why = "b_{n} = a_{n+1} − a_{n}이라 하면 b_{n+1} − b_{n} = %s → b_{n} = b_{1} + (n − 1) × %s. a_{%d} = a_{1} + %db_{1} + %s × [[%d × %d/2]] = %s → b_{1} = %s → a_{%d} = %s" % (
+            N(c), "(%s)" % N(c) if c < 0 else N(c), M, M - 1, "(%s)" % N(c) if c < 0 else N(c), M - 1, M - 2, N(T), N(b1), Nq, N(ans))
+    ch, an = fr_choices(r, ans, ex, 4)
     if kind == "diff":
-        x, y = r.randint(1, 12), r.randint(1, 12)
-        while x == y:
-            y = r.randint(1, 12)
-        M = r.choice([m_ for m_ in range(20, 100) if m_ % 6])
-        a = [None, F(x), F(y)]
-        for n in range(1, M + 3):
-            a.append(a[n + 1] - a[n])
-        ans = sum(a[1:M + 1])
-        rule = "a_{n+2} = a_{n+1} − a_{n}"; ask = "%s a_{k}" % SIG(M)
-        ex = [sum(a[1:M]), sum(a[1:M + 2]), sum(a[1:M + 3]), sum(a[1:M - 1]), -ans if ans else 1, ans + x, ans - y]
-        why = "a_{n+3} = −a_{n}, a_{n+6} = a_{n} → 6개씩 합이 0. %d = 6 × %d + %d → 앞 %d개의 합 %s" % (M, M // 6, M % 6, M % 6, plain(ans))
-    elif kind == "ratio":
-        x, y = r.choice([2, 3, 4, 5]), r.choice([2, 3, 4, 5, 6])
-        while x == y:
-            y = r.choice([2, 3, 6])
-        M = r.choice([m_ for m_ in range(20, 100) if m_ % 6])
-        a = [None, F(x), F(y)]
-        for n in range(1, M + 3):
-            a.append(a[n + 1] / a[n])
-        ans = F(1)
-        for v in a[1:M + 1]:
-            ans *= v
-        rule = "a_{n+2} = [[a_{n+1}/a_{n}]]"; ask = "a_{1} × a_{2} × a_{3} × ⋯ × a_{%d}" % M
-        pr = lambda t: eval("*".join(["1"] + ["F(%d,%d)" % (v.numerator, v.denominator) for v in a[1:t + 1]]))
-        ex = [pr(M - 1), pr(M + 1), pr(M + 2), pr(M - 2), F(x * y), F(1), F(y, x), F(x, y), F(y * y), F(x * x)]
-        why = "a_{n+6} = a_{n}이고 연속한 6개의 곱은 1. %d = 6 × %d + %d → 앞 %d개의 곱 %s" % (M, M // 6, M % 6, M % 6, plain(ans))
+        prompt = "수열 {a_{n}}이 %s %s의 값은?" % (head, ask)
     else:
-        x = r.randint(-5, 10); y = x + r.randint(-6, 6); c = r.choice([1, 2, 3, -1, -2]); M = r.randint(10, 25)
-        a = [None, F(x), F(y)]
-        for n in range(1, M + 3):
-            a.append(2 * a[n + 1] - a[n] + c)
-        ans = a[M]
-        rule = "a_{n+2} − 2a_{n+1} + a_{n} = %s" % N(c); ask = "a_{%d}" % M
-        ex = [a[M - 1], a[M + 1], a[M] + c, a[M] - c, a[M] + 2 * c, x + (M - 1) * (y - x)]
-        why = "b_{n} = a_{n+1} − a_{n}이라 하면 b_{n+1} − b_{n} = %s (등차) → b_{n} = %s + (n − 1) × (%s) → a_{%d} = a_{1} + (b_{1} + ⋯ + b_{%d}) = %s" % (N(c), N(y - x), N(c), M, M - 1, plain(ans))
-    if kind == "ratio":
-        ch, an = fr_choices(r, ans, [e for e in ex if e > 0], 0)
-    else:
-        ch, an = fr_choices(r, ans, ex, 4)
-    josa = jo(c, "을", "를") if kind == "quad" else "을"
-    return dict(type="mc", prompt="수열 {a_{n}}이 a_{1} = %s, a_{2} = %s이고 모든 자연수 n에 대하여 %s%s 만족시킬 때, %s의 값은?" % (N(a[1]), N(a[2]), rule, josa, ask),
-                choices=ch, answer=an, topic="이웃한 세 항 사이의 관계", why=why)
+        josa = jo(c, "을", "를") if kind == "quad" else "을"
+        prompt = "수열 {a_{n}}이 %s 모든 자연수 n에 대하여 %s%s 만족시킬 때, %s의 값은?" % (head, rule, josa, ask)
+    return dict(type="mc", prompt=prompt, choices=ch, answer=an, topic="이웃한 세 항 사이의 관계", why=why)
 
 
 # 5. 홀짝으로 갈라지는 점화식 — a_m = T 가 되는 모든 a_1 의 합 (역추적)
@@ -267,7 +296,7 @@ def q5(r):
     return dict(type="short", prompt="모든 항이 자연수인 수열 {a_{n}}이 모든 자연수 n에 대하여 다음을 만족시킨다. a_{%d} = %d일 때, 가능한 모든 a_{1}의 값의 합을 구하시오." % (m, T),
                 box={"title": "", "lines": ["a_{n+1} = [[a_{n}/2]] (a_{n}이 짝수인 경우)", "a_{n+1} = %s (a_{n}이 홀수인 경우)" % odd]},
                 answer=str(ans), topic="수열의 귀납적 정의(역추적)",
-                why="a_{%d} = %d에서 거꾸로: a_{n+1} = x이면 a_{n} = 2x(항상 가능) 또는 a_{n} = %s(홀수인 자연수일 때만). 끝까지 따라가면 a_{1} = %s → %d" % (m, T, "x − %d" % p if kind == "plus" else "[[x − 1/3]]", ", ".join(map(str, sols)), ans))
+                why="a_{%d} = %d에서 거꾸로: a_{n+1} = x이면 a_{n} = 2x(항상 가능) 또는 a_{n} = %s (홀수인 자연수일 때만). 끝까지 따라가면 a_{1} = %s → %d" % (m, T, "x − %d" % p if kind == "plus" else "[[x − 1/3]]", ", ".join(map(str, sols)), ans))
 
 
 # 6. a_n + a_{n+1} = pn + q → ∑_{k=1}^{2m+1} a_k
@@ -326,7 +355,7 @@ def q8(r):
         if 1 <= ans <= 999 and any(v < 0 for v in a[1:M + 1]):
             break
     ask = "%s a_{k}의 값" % SIG(M) if kind == "sum" else "a_{k} < 0을 만족시키는 %d 이하의 자연수 k의 개수" % M
-    return dict(type="short", prompt="수열 {a_{n}}이 a_{1} = %d이고 모든 자연수 n에 대하여 다음을 만족시킬 때, %s을 구하시오." % (A0, ask),
+    return dict(type="short", prompt="수열 {a_{n}}이 a_{1} = %d이고 모든 자연수 n에 대하여 다음을 만족시킬 때, %s%s 구하시오." % (A0, ask, "을" if kind == "sum" else "를"),
                 box={"title": "", "lines": ["a_{n+1} = a_{n} − %d (a_{n} > 0인 경우)" % p, "a_{n+1} = a_{n} + %d (a_{n} ≤ 0인 경우)" % q]},
                 answer=str(ans), topic="수열의 귀납적 정의(주기)",
                 why="차례로 구하면 %s, ⋯ → %d" % (", ".join(map(str, a[1:min(M, 24) + 1])), ans))
@@ -352,9 +381,9 @@ def q9(r):
             break
     rule = "a_{n+2} = a_{n+1} + %sa_{n}" % ("" if c == 1 else "2")
     ask = "순서쌍 (a_{1}, a_{2})의 개수" if kind == "cnt" else "a_{1} + a_{2}의 최솟값"
-    return dict(type="short", prompt="모든 항이 자연수인 수열 {a_{n}}이 모든 자연수 n에 대하여 %s을 만족시킨다. a_{%d} = %d일 때, %s을 구하시오." % (rule, m, T, ask),
+    return dict(type="short", prompt="모든 항이 자연수인 수열 {a_{n}}이 모든 자연수 n에 대하여 %s을 만족시킨다. a_{%d} = %d일 때, %s%s 구하시오." % (rule, m, T, ask, "를" if kind == "cnt" else "을"),
                 answer=str(ans), topic="이웃한 세 항(조건을 만족하는 첫째항)",
-                why="a_{%d}을 a_{1}, a_{2}로 나타내면 일차식 → 자연수해 (a_{1}, a_{2}) = %s → %d" % (m, ", ".join("(%d, %d)" % s for s in sols), ans))
+                why="a_{%d}%s a_{1}, a_{2}로 나타내면 일차식 → 자연수해 (a_{1}, a_{2}) = %s → %d" % (m, jo(m, "을", "를"), ", ".join("(%d, %d)" % s for s in sols), ans))
 
 
 # 10. n 에 따라 갈라지는 점화식 — a_m = T 인 모든 a_1 의 합
@@ -380,4 +409,4 @@ def q10(r):
 
 
 if __name__ == "__main__":
-    run_chal(META, [q1, q2, q3, q4, q5, q6, q7, q8, q9, q10])
+    run_chal(META, [q1, q2, q4, q3, q5, q6, q7, q8, q9, q10])   # Z조: 증명 상자 두 문항을 왼쪽·오른쪽 단에 나눠 1쪽 왼쪽 단 빽빽함 해소
