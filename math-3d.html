@@ -3218,6 +3218,12 @@ const GNS = (function () {
     if (layoutMode !== 'port' || view === 'all') return;
     var ids = [view].concat(REL.targets || []);
     if (ids.length <= 1) return;
+    if (ids.length > 3) {
+      /* 관련 단원이 여러 마을에 흩어져 있으면 여정 전체를 펼쳐 어디가 켜졌는지 한눈에 */
+      setView('all', false, { keepSelection: true });
+      return;
+    }
+    setMood('all');   /* 여러 마을을 함께 볼 때는 한 마을 색으로 덮지 않는다 */
     var fc = relatedFrameCamera(ids);
     if (!fc) return;
     fly.pos.copy(fc.pos); fly.target.copy(fc.target); fly.active = true; controls.enabled = false;
@@ -6870,6 +6876,7 @@ const GNS = (function () {
   }
   function refitSheet() {
     if (layoutMode !== 'port' || view === 'all') return;
+    setMood(view);
     var isl = islById[view]; if (!isl) return;
     var fc = islandFocusCamera(isl);
     fly.pos.copy(fc.pos); fly.target.copy(fc.target); fly.active = true; controls.enabled = false;
