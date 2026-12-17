@@ -209,8 +209,8 @@ input[type=password]{font:inherit;font-size:18px;padding:12px 14px;border:2px so
   const $ = id => document.getElementById(id);
   const L = window.GNS_LOCK || null;
   const CODE_KEY = "gns-print-staff-v1";
-  const STAGE = { concept: "① 개념", calc: "② 연산", app: "③ 학교·모의고사" };
-  const STAGE_NO = { concept: "01", calc: "02", app: "03" };
+  const STAGE = { concept: "① 개념", calc: "② 연산", app: "③ 학교·모의고사", chal: "④ 도전·킬러" };
+  const STAGE_NO = { concept: "01", calc: "02", app: "03", chal: "04" };
   let LIST = [], grade = "", unit = "", stage = "concept";
   let staff = "";
   try { staff = localStorage.getItem(CODE_KEY) || ""; } catch (e) { }
@@ -299,7 +299,7 @@ input[type=password]{font:inherit;font-size:18px;padding:12px 14px;border:2px so
     $("pick").hidden = !u;
     if (!u) return;
     $("pickT").textContent = u.tag + " " + u.title;
-    const sts = ["concept", "calc", "app"].filter(s => u.stages[s]);
+    const sts = ["concept", "calc", "app", "chal"].filter(s => u.stages[s]);
     if (sts.indexOf(stage) < 0) stage = sts[0];
     $("stages").innerHTML = sts.map(s => '<button type="button" data-s="' + s + '" class="' + (s === stage ? "on" : "") + '">' + STAGE[s] + "</button>").join("") +
       (u.stages.calc ? "" : '<span class="mut" style="align-self:center">이 단원은 연산 시험이 없어요</span>');
@@ -407,7 +407,8 @@ input[type=password]{font:inherit;font-size:18px;padding:12px 14px;border:2px so
     concept: "답은 <b>번호가 적힌 칸 안에만</b>, 숫자와 기호를 <b>또박또박 크게</b> 쓰세요. 칸 밖에 쓴 답은 채점하지 않아요.",
     calc: "연산은 <b>시간 안에 정확하게</b>. 답은 오른쪽 칸 안에만 쓰고, 분수는 기약분수로, 음수는 부호를 크게 쓰세요.",
     app: "객관식은 고른 번호(1~5)를 <b>답 칸에 숫자로</b> 쓰세요. 서답형은 답 칸에 답만, 풀이는 왼쪽 빈 곳에 쓰세요.",
-    app2: "선택형은 고른 번호를 <b>답 칸에 숫자로</b> 쓰세요. 서술형은 <b>풀이 과정</b>을 쓰지 않으면 점수가 없습니다. 계산은 빈 곳에 하세요."
+    app2: "선택형은 고른 번호를 <b>답 칸에 숫자로</b> 쓰세요. 서술형은 <b>풀이 과정</b>을 쓰지 않으면 점수가 없습니다. 계산은 빈 곳에 하세요.",
+    chal: "④ 도전 — 1~4번은 고른 번호를, 5~10번은 답(자연수)을 <b>답 칸에 크게</b> 쓰세요. 풀이는 빈 곳이나 연습장에 하세요. 문항마다 10점."
   };
   function rich(s) {
     s = esc(s);
@@ -492,7 +493,7 @@ input[type=password]{font:inherit;font-size:18px;padding:12px 14px;border:2px so
   /* ③ 응용·심화 새 형식 — 문항에 서술형(type essay)이 있으면 이 배치로 그린다.
        1쪽 1~9번(왼쪽 5 · 오른쪽 4), 2쪽 10~16번(왼쪽 선택형·서답형 · 오른쪽 서술형).
        넘치면 글자를 조금씩 줄여 한 쪽 안에 맞춘다(fitV2). */
-  function isV2(ex) { return ex && ex.stage === "app" && (ex.pages || []).some(p => (p.parts || []).some(pt => (pt.items || []).some(it => it.type === "essay"))); }
+  function isV2(ex) { return ex && (ex.stage === "chal" || ex.stage === "app" && (ex.pages || []).some(p => (p.parts || []).some(pt => (pt.items || []).some(it => it.type === "essay")))); }
   function v2Extras(it) {
     let h = "";
     if (it.table) {
@@ -526,10 +527,10 @@ input[type=password]{font:inherit;font-size:18px;padding:12px 14px;border:2px so
       const its = [];
       (pg.parts || []).forEach(pt => (pt.items || []).forEach(it => its.push(it)));
       const html = its.map(it => { if (it.type !== "mc") n++; return v2Item(it, n); });
-      const left = Math.min(5, html.length);
+      const left = ex.stage === "chal" ? Math.ceil(html.length / 2) : Math.min(5, html.length);   /* ④ 도전: 쪽마다 5문항을 두 단에 */
       const side = i + 1, rg = its.length ? its[0].no + "–" + its[its.length - 1].no + "번" : "";
       const body = '<div class="v2cols"><div class="col">' + html.slice(0, left).join("") + '</div><div class="col">' + html.slice(left).join("") + "</div></div>";
-      return page(ex, side, rg, body, side === 1 ? RULE.app2 : null).replace('<section class="page">', '<section class="page v2">');
+      return page(ex, side, rg, body, side === 1 ? (ex.stage === "chal" ? RULE.chal : RULE.app2) : null).replace('<section class="page">', '<section class="page v2">');
     }).join("");
   }
   /* 한 쪽 안에 다 들어가게 — 넘치는 쪽만 글자·서술 칸을 4%씩 줄인다(최대 7번 · 72%까지) */

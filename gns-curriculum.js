@@ -138,10 +138,12 @@ const GNS = (function () {
   /* ── 대수 ──────────────────────────────────── */
     ['s-exp',        '지수와 로그',               'alg',   'alg',  '지수법칙을 실수로 넓히고 그 역인 로그를 정의합니다.'],
     ['s-expfn',      '지수함수와 로그함수',       'alg',   'fn',   '지수·로그 함수의 그래프와 실생활 모델을 다룹니다.'],
-    ['s-trig',       '삼각함수',                  'alg',   'fn',   '일반각으로 삼각함수를 정의하고 주기 그래프를 그립니다.'],
+    ['s-trig',       '삼각함수',                  'alg',   'fn',   '일반각·호도법으로 삼각함수를 정의하고 관계식을 익힙니다.'],
+    ['s-trigfn',     '삼각함수의 그래프',         'alg',   'fn',   '사인·코사인·탄젠트 함수의 그래프와 주기·최대·최소를 다룹니다.'],
     ['s-trigapp',    '삼각함수의 활용',           'alg',   'fn',   '삼각방정식·부등식과 사인·코사인 법칙으로 문제를 풉니다.'],
     ['s-seq',        '등차수열과 등비수열',       'alg',   'fn',   '규칙적인 수의 나열을 일반항과 점화식으로 표현합니다.'],
-    ['s-seqsum',     '수열의 합과 수학적 귀납법', 'alg',   'fn',   '합의 기호와 귀납법으로 증명하는 힘을 기릅니다.'],
+    ['s-seqsum',     '여러 가지 수열',            'alg',   'fn',   '합의 기호 Σ와 여러 가지 수열의 합을 구합니다.'],
+    ['s-induct',     '수학적 귀납법',             'alg',   'fn',   '수열의 귀납적 정의와 수학적 귀납법으로 증명하는 힘을 기릅니다.'],
 
   /* ── 미적분1 ───────────────────────────────── */
     ['c1-limit',     '함수의 극한과 연속',        'cal',   'fn',   '다가가는 방식으로 함수의 값을 따지는 미적분의 입구입니다.'],
@@ -208,8 +210,8 @@ const GNS = (function () {
     ['h2-move','h2-ratfn'], ['h1-factor','h2-ratfn'], ['m3-sqrt','h2-ratfn'],
 
     ['m2-poly','s-exp'], ['m3-sqrt','s-exp'], ['s-exp','s-expfn'], ['h2-func','s-expfn'], ['h2-move','s-expfn'],
-    ['m3-sin','s-trig'], ['h2-func','s-trig'], ['h2-circle','s-trig'], ['s-trig','s-trigapp'], ['m3-circle','s-trigapp'],
-    ['m2-pyth','s-trigapp'], ['h2-func','s-seq'], ['m2-linfn','s-seq'], ['s-exp','s-seq'], ['s-seq','s-seqsum'],
+    ['m3-sin','s-trig'], ['h2-func','s-trig'], ['h2-circle','s-trig'], ['s-trig','s-trigfn'], ['s-trigfn','s-trigapp'], ['m3-circle','s-trigapp'],
+    ['m2-pyth','s-trigapp'], ['h2-func','s-seq'], ['m2-linfn','s-seq'], ['s-exp','s-seq'], ['s-seq','s-seqsum'], ['s-seqsum','s-induct'],
     ['h2-set','s-seqsum'],
 
     ['h2-func','c1-limit'], ['h2-ratfn','c1-limit'], ['c1-limit','c1-diff'], ['h2-line','c1-diff'], ['h1-poly','c1-diff'],
@@ -300,7 +302,7 @@ const GNS = (function () {
          (중3 인수분해→공통수학1 다항식, 이차함수→미적분 그래프, 삼각비→대수 삼각함수 등).
        · 기하 · 미적분Ⅱ는 2028 수능 범위에서 제외(진로선택) → 붉은 테두리 없음. */
   const NEED = {
-    direct: ['s-exp', 's-expfn', 's-trig', 's-trigapp', 's-seq', 's-seqsum',
+    direct: ['s-exp', 's-expfn', 's-trig', 's-trigfn', 's-trigapp', 's-seq', 's-seqsum', 's-induct',
              'c1-limit', 'c1-diff', 'c1-diffapp', 'c1-int', 'c1-intapp',
              'p-prob', 'p-cond', 'p-dist', 'p-est'],
     common: ['h1-poly', 'h1-rem', 'h1-factor', 'h1-complex', 'h1-quadeq', 'h1-quadfn',
