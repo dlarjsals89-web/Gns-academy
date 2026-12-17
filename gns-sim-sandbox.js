@@ -7,6 +7,7 @@
   var on = /[?&]sim=1(&|$)/.test(location.search);
   if (!on) return;
   window.GNS_SIM = true;
+  var SIM_PAGES = /^(report|exam-zone|world|math-3d|coin-shop|shop-proto|my-report|lab|roster)\.html/;
   var P = "gnssim:";
   function map(k) { k = String(k); return /^gns[-_]/.test(k) ? P + k : k; }
   try {
@@ -45,13 +46,21 @@
   document.addEventListener("DOMContentLoaded", function () {
     var b = document.createElement("div");
     b.id = "simBadge";
-    b.textContent = "🧪 시뮬레이션 모드 — 가상 학생 전용 · 실제 원생·클라우드와 분리됨";
+    b.innerHTML = "🧪 실험 공간 — 가상 학생 전용 · 실제 원생·클라우드와 분리됨 · <a href=\"lab.html?sim=1\" style=\"color:#FFE27A;pointer-events:auto\">실험실로</a>";
     b.style.cssText = "position:fixed;left:50%;top:0;transform:translateX(-50%);z-index:2147483600;background:#5B2B9E;color:#fff;" +
-      "font:800 12px/1.2 system-ui,'Malgun Gothic',sans-serif;padding:5px 12px;border-radius:0 0 10px 10px;box-shadow:0 4px 14px rgba(0,0,0,.3);pointer-events:none";
+      "font:800 12px/1.2 system-ui,'Malgun Gothic',sans-serif;padding:5px 12px;border-radius:0 0 10px 10px;box-shadow:0 4px 14px rgba(0,0,0,.3);pointer-events:none;white-space:nowrap;max-width:96vw;overflow:hidden;text-overflow:ellipsis";
     document.body.appendChild(b);
     document.querySelectorAll('a[href]').forEach(function (a) {
       var h = a.getAttribute("href") || "";
-      if (/^(report|exam-zone|world|math-3d)\.html/.test(h) && !/sim=1/.test(h)) a.setAttribute("href", h + (h.indexOf("?") < 0 ? "?" : "&") + "sim=1");
+      if (SIM_PAGES.test(h) && !/sim=1/.test(h)) a.setAttribute("href", h + (h.indexOf("?") < 0 ? "?" : "&") + "sim=1");
     });
   });
+  /* 나중에 그려지는 메뉴(gns-nav 등)도 — 누르는 순간 ?sim=1 을 붙여 실험 공간 밖으로 새지 않게 */
+  document.addEventListener("click", function (e) {
+    var a = e.target && e.target.closest ? e.target.closest("a[href]") : null; if (!a) return;
+    var h = a.getAttribute("href") || "";
+    if (SIM_PAGES.test(h) && !/sim=1/.test(h)) a.setAttribute("href", h + (h.indexOf("?") < 0 ? "?" : "&") + "sim=1");
+  }, true);
+  /* location.href 로 옮겨 가는 화면도 */
+  window.GNS_SIM_URL = function (h) { h = String(h || ""); return (SIM_PAGES.test(h) && !/sim=1/.test(h)) ? h + (h.indexOf("?") < 0 ? "?" : "&") + "sim=1" : h; };
 })();

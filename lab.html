@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<script src="gns-sim-sandbox.js?v=3"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>🧪 원장 실험실 · GNS</title>
+<style>
+  :root{--bg:#0B1020;--card:#141B33;--line:rgba(255,255,255,.1);--txt:#F4F1E8;--sub:#9FA8C3;--gold:#FFD36E;--mint:#5BE3B0;--red:#FF7A7A;--violet:#B79BFF}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.45 system-ui,"Pretendard","Noto Sans KR","Malgun Gothic",sans-serif;-webkit-tap-highlight-color:transparent}
+  button{font:inherit;color:inherit;cursor:pointer}
+  .wrap{max-width:1080px;margin:0 auto;padding:18px 14px 80px}
+  h1{font-size:20px;margin:6px 0 2px} .sub{color:var(--sub);font-size:12.5px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:12px}
+  .card h2{font-size:15px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .btn{background:#222B4D;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-weight:700}
+  .btn:active{transform:scale(.97)} .btn.pri{background:linear-gradient(135deg,#6A5BFF,#9B6BFF);border:0}
+  .btn.ok{background:#1E5E4A;border-color:#2E8E6E} .btn.warn{background:#5E2A2A;border-color:#8E3E3E}
+  .btn.on{outline:2px solid var(--gold)} .btn.sm{padding:5px 9px;font-size:12.5px;border-radius:8px}
+  input,select{background:#0F1530;border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:8px 10px;font:inherit}
+  .tabs{display:flex;gap:6px;overflow:auto;margin-top:12px;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:5}
+  .tabs .btn{white-space:nowrap}
+  .pane[hidden]{display:none}
+  .big{font-size:28px;font-weight:900;color:var(--gold)}
+  .heroes{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;max-height:430px;overflow:auto;padding:2px}
+  .hc{position:relative;background:#0F1530;border:1px solid var(--line);border-radius:12px;padding:4px 4px 6px;text-align:center;font-size:11px}
+  .hc img{width:100%;aspect-ratio:1;object-fit:contain;display:block}
+  .hc.own{border-color:#3FAF85;background:#10261F} .hc.rep{outline:2px solid var(--gold)} .hc.sel{box-shadow:0 0 0 2px var(--violet)}
+  .hc .tag{position:absolute;left:4px;top:4px;font-size:10px;background:rgba(0,0,0,.6);border-radius:6px;padding:1px 5px}
+  .split{display:grid;grid-template-columns:1fr 300px;gap:12px}
+  @media (max-width:760px){.split{grid-template-columns:1fr}}
+  #pv{width:100%;height:300px;background:radial-gradient(circle at 50% 70%,#2A3466,#121833);border-radius:14px;display:block}
+  .kv{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;align-items:center;margin-top:10px}
+  .kv b{font-size:16px}
+  .units{display:grid;gap:6px;max-height:520px;overflow:auto}
+  .u{display:flex;align-items:center;gap:8px;background:#0F1530;border:1px solid var(--line);border-radius:10px;padding:6px 8px}
+  .u .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .fl{display:flex;gap:3px} .fl button{width:30px;height:28px;border-radius:7px;border:1px solid var(--line);background:#1A2245;font-weight:800;font-size:12px}
+  .fl button.on{background:var(--gold);color:#221A00;border-color:var(--gold)}
+  .fl button.on.f4{background:var(--violet)}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .log{font-size:12px;color:var(--sub);max-height:120px;overflow:auto;margin-top:8px}
+  .gate{max-width:360px;margin:12vh auto 0;text-align:center}
+  .gate input{font-size:26px;letter-spacing:10px;text-align:center;width:180px;margin:14px 0}
+  .note{font-size:12px;color:var(--sub);margin-top:6px}
+  .open{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+  .open a{display:block;text-decoration:none;color:var(--txt);background:#222B4D;border:1px solid var(--line);border-radius:12px;padding:12px;font-weight:800}
+  .open a small{display:block;color:var(--sub);font-weight:500;margin-top:2px}
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#000c;padding:9px 16px;border-radius:999px;font-weight:700;opacity:0;transition:.25s;pointer-events:none;z-index:50}
+  .toast.on{opacity:1}
+</style>
+</head>
+<body>
+<div id="gate" class="gate" hidden>
+  <h1>🧪 원장 실험실</h1>
+  <div class="sub">가상 학생으로 코인·캐릭터·단원을 마음대로 바꿔 보고<br>진도표·3D·상점에서 어떻게 보이는지 확인하는 곳이에요.</div>
+  <input id="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••">
+  <div><button class="btn pri" id="pinGo">원장 PIN으로 들어가기</button></div>
+  <div class="note" id="pinMsg">실제 원생 자료·서버와 완전히 분리된 공간이라 무엇을 바꿔도 실제 학생에게 영향이 없어요.</div>
+</div>
+
+<div id="lab" class="wrap" hidden>
+  <h1>🧪 원장 실험실</h1>
+  <div class="sub">가상 학생 전용 · 실제 원생·클라우드와 분리됨 · 여기서 바꾼 것은 아래 '화면 열기'의 진도표·3D·상점에 그대로 보여요</div>
+
+  <div class="card">
+    <h2>🧑‍🎓 실험 학생</h2>
+    <div class="row">
+      <select id="stuSel"></select>
+      <input id="newName" placeholder="새 가상 학생 이름" style="width:150px">
+      <select id="newGrade"></select>
+      <button class="btn ok" id="addStu">만들기</button>
+      <button class="btn warn sm" id="delStu">이 학생 지우기</button>
+    </div>
+    <div class="note">학년은 '지금 하는 단원'의 학년이에요. 진도표는 이 학년 화면으로 열려요.</div>
+  </div>
+
+  <div class="tabs" id="tabs">
+    <button class="btn on" data-t="coin">🪙 코인</button>
+    <button class="btn" data-t="hero">🎖 캐릭터</button>
+    <button class="btn" data-t="unit">🏗 단원 깨기</button>
+    <button class="btn" data-t="open">🔎 화면 열기</button>
+  </div>
+
+  <section class="pane card" id="p-coin">
+    <h2>🪙 코인 조절</h2>
+    <div class="big" id="coinNow">0</div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn sm" data-c="-1000">−1000</button><button class="btn sm" data-c="-100">−100</button>
+      <button class="btn sm" data-c="100">+100</button><button class="btn sm" data-c="1000">+1000</button>
+      <button class="btn sm" data-c="4000">+4000 (밥 한 끼)</button><button class="btn sm" data-c="20000">+20000</button>
+    </div>
+    <div class="row" style="margin-top:8px"><input id="coinSet" type="number" inputmode="numeric" placeholder="원하는 금액" style="width:140px"><button class="btn" id="coinSetGo">이 금액으로 맞추기</button></div>
+    <div class="note">코인 상점·108 캐릭터 상점에서 쓰는 학생 지갑 코인이에요.</div>
+    <div class="log" id="coinLog"></div>
+  </section>
+
+  <section class="pane card" id="p-hero" hidden>
+    <h2>🎖 캐릭터 — 사기 · 레벨업 · 별 올리기 · 대표 장착</h2>
+    <div class="split">
+      <div>
+        <div class="row" style="margin-bottom:8px">
+          <input id="heroQ" placeholder="이름 찾기" style="width:140px">
+          <button class="btn sm" id="ownAll">전부 갖기</button>
+          <button class="btn sm" id="ownNone">시작 캐릭터만 남기기</button>
+        </div>
+        <div class="heroes" id="heroes"></div>
+      </div>
+      <div>
+        <canvas id="pv"></canvas>
+        <div id="hInfo" style="margin-top:8px;font-weight:800"></div>
+        <div class="kv">
+          <span>레벨</span><b id="hLv">-</b><span class="row"><button class="btn sm" data-h="lv-">−</button><button class="btn sm" data-h="lv+">+</button><button class="btn sm" data-h="lvMax">최대</button></span>
+          <span>별</span><b id="hStar">-</b><span class="row"><button class="btn sm" data-h="st-">−</button><button class="btn sm" data-h="st+">+</button><button class="btn sm" data-h="stMax">★5</button></span>
+          <span>단계</span><b id="hStage">-</b><span></span>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn ok" data-h="own">갖기</button>
+          <button class="btn warn sm" data-h="unown">빼기</button>
+          <button class="btn pri" data-h="rep">대표로 장착</button>
+          <button class="btn sm" data-h="wave">👋 인사</button>
+        </div>
+        <div class="note">레벨·별에 따라 각성 단계(1~5)가 바뀌고, 상점·진도표·3D 그림 옷도 그 단계로 바뀌어요.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="pane card" id="p-unit" hidden>
+    <h2>🏗 단원 깨기 — 층을 눌러 바로 바꾸기</h2>
+    <div class="chips" id="tierChips"></div>
+    <div class="row" style="margin:10px 0">
+      <span class="sub">이 학년 전체:</span>
+      <button class="btn sm" data-all="0">모두 터(0층)</button>
+      <button class="btn sm" data-all="1">모두 1층</button>
+      <button class="btn sm" data-all="3">모두 완공(3층)</button>
+      <button class="btn sm" data-all="4">모두 도전(4층)</button>
+    </div>
+    <div class="units" id="units"></div>
+    <div class="note">1층 개념 · 2층 계산력 · 3층 완성(완공) · 4층 도전. 계산 시험이 없는 단원은 1층 다음이 바로 3층이에요.</div>
+  </section>
+
+  <section class="pane card" id="p-open" hidden>
+    <h2>🔎 화면 열기 (실험 학생으로)</h2>
+    <div class="open">
+      <a href="world.html?sim=1">🗺️ 진도표<small>대표 캐릭터 · 단원 진행</small></a>
+      <a href="math-3d.html?sim=1">🏝 3D 하늘섬<small>건물 층 · 산 위인들</small></a>
+      <a href="shop-proto.html?sim=1">🛒 108 캐릭터 상점<small>사기 · 강화</small></a>
+      <a href="coin-shop.html?sim=1">🎁 코인 상점<small>교환 · 옷장</small></a>
+      <a href="my-report.html?sim=1">📊 성적표<small>학생용 리포트</small></a>
+      <a href="exam-zone.html?sim=1">📝 시험장 시뮬레이션<small>가상 채점</small></a>
+    </div>
+    <div class="row" style="margin-top:12px"><button class="btn warn" id="wipe">🧹 실험 자료 전부 지우기</button><button class="btn" id="leave">실험실 나가기</button></div>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="gns-curriculum.js"></script>
+<script src="gns-wallet.js?v=13"></script>
+<script src="heroes-108.js?v=10"></script>
+<script>
+(function () {
+  'use strict';
+  var SIM = !!window.GNS_SIM;
+  var OK_KEY = 'labok', OK_MS = 12 * 3600 * 1000;
+  var W = window.GNS_WALLET, LOCK = window.GNS_LOCK;
+  function $(id) { return document.getElementById(id); }
+  function toast(m) { var t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(function () { t.classList.remove('on'); }, 1600); }
+  function okFresh() { var t = +sessionStorage.getItem(OK_KEY) || 0; return t && Date.now() - t < OK_MS; }
+
+  /* ---------- 0. 원장 PIN 관문 (실제 저장소의 원장 PIN으로 확인 → 시뮬레이션 공간으로 이동) ---------- */
+  if (!SIM || !okFresh()) {
+    if (SIM) { location.replace('lab.html'); return; }
+    if (okFresh()) { location.replace('lab.html?sim=1'); return; }
+    $('gate').hidden = false;
+    var go = function () {
+      var v = $('pin').value.replace(/\D/g, '');
+      if (LOCK && LOCK.checkPin && LOCK.checkPin(v)) {
+        sessionStorage.setItem(OK_KEY, String(Date.now()));
+        location.replace('lab.html?sim=1');
+      } else { $('pinMsg').textContent = 'PIN이 맞지 않아요.'; $('pin').value = ''; }
+    };
+    $('pinGo').onclick = go;
+    $('pin').addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+    setTimeout(function () { $('pin').focus(); }, 50);
+    return;
+  }
+  $('lab').hidden = false;
+  /* 실험 공간 안에서는 원장 모드로 — 3D 체험 도구·잠금 해제 등이 PIN 없이 열린다(실험 공간에만 저장) */
+  try {
+    var ac = JSON.parse(localStorage.getItem('gns-admin-v1') || '{}') || {};
+    ac.desk = true; ac.lockSwitch = false; localStorage.setItem('gns-admin-v1', JSON.stringify(ac));
+    sessionStorage.setItem('gns-admin-session', String(Date.now()));
+    localStorage.setItem('gns-admin-keep', String(Date.now() + OK_MS));
+  } catch (e) { }
+
+  var G = window.GNS, UNITS = G.UNITS.map(function (a) { return { id: a[0], n: a[1], t: a[2] }; });
+  var NC = G.UNIT_NO_CALC || {};
+  var TIERS = G.TIERS;
+  var STU = 'gns-students-v1', ACT = 'gns-active-student-v1';
+  function load(k, d) { try { return JSON.parse(localStorage.getItem(k) || 'null') || d; } catch (e) { return d; } }
+  function save(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
+  function roster() { var r = load(STU, null); if (!r || !Array.isArray(r.students)) r = { app: 'GNS', version: 4, students: [], selected: '' }; return r; }
+  function cur() { var r = roster(); return r.students.find(function (s) { return s.id === r.selected; }) || r.students[0] || null; }
+  function saveStu(st) { var r = roster(); var i = r.students.findIndex(function (s) { return s.id === st.id; }); if (i >= 0) r.students[i] = st; else r.students.push(st); r.selected = st.id; save(STU, r); localStorage.setItem(ACT, st.id); try { W.setActive && W.setActive(st.id); } catch (e) { } }
+  function rec(sid) { try { return W.record(sid) || W.defaultState(); } catch (e) { return { coins: 0, owned: {} }; } }
+  function writeRec(sid, r, why) { try { W.writeOf(sid, r, why || 'lab'); } catch (e) { toast('저장 실패'); } }
+
+  /* ---------- 1. 학생 ---------- */
+  TIERS.forEach(function (t) { var o = document.createElement('option'); o.value = t.id; o.textContent = t.label; $('newGrade').appendChild(o); });
+  $('newGrade').value = 'm2';
+  function paintStudents() {
+    var r = roster(), sel = $('stuSel'); sel.innerHTML = '';
+    if (!r.students.length) { var o0 = document.createElement('option'); o0.textContent = '— 먼저 가상 학생을 만드세요 —'; o0.value = ''; sel.appendChild(o0); }
+    r.students.forEach(function (s) { var o = document.createElement('option'); o.value = s.id; o.textContent = s.name + ' · ' + ((TIERS.find(function (t) { return t.id === s.grade; }) || {}).label || s.grade); sel.appendChild(o); });
+    sel.value = r.selected || '';
+  }
+  $('stuSel').onchange = function () { var r = roster(); r.selected = this.value; save(STU, r); localStorage.setItem(ACT, this.value); try { W.setActive(this.value); } catch (e) { } paintAll(); };
+  $('addStu').onclick = function () {
+    var name = ($('newName').value || '').trim() || ('실험' + (roster().students.length + 1));
+    var st = { id: 'lab-' + Date.now().toString(36), name: name + '(가상)', grade: $('newGrade').value, conquest: {}, challenge: {}, exams: [], statuses: {}, memo: '원장 실험실' };
+    saveStu(st);
+    var r0 = rec(st.id); r0.coins = 3000; writeRec(st.id, r0, 'lab-new');
+    $('newName').value = ''; paintAll(); toast('🧑‍🎓 ' + st.name + ' 만들었어요 (코인 3000)');
+  };
+  $('delStu').onclick = function () {
+    var r = roster(), id = r.selected; if (!id) return;
+    if (!confirm('이 가상 학생을 지울까요?')) return;
+    r.students = r.students.filter(function (s) { return s.id !== id; }); r.selected = (r.students[0] || {}).id || ''; save(STU, r);
+    localStorage.setItem(ACT, r.selected); paintAll();
+  };
+
+  /* ---------- 2. 코인 ---------- */
+  function paintCoin() { var st = cur(); $('coinNow').textContent = st ? (rec(st.id).coins || 0).toLocaleString() + ' 코인' : '학생 없음'; }
+  function addCoin(d) { var st = cur(); if (!st) return toast('먼저 학생을 만드세요'); var r = rec(st.id); r.coins = Math.max(0, (r.coins || 0) + d); writeRec(st.id, r, 'lab-coin'); paintCoin(); logC((d > 0 ? '+' : '') + d); }
+  function logC(t) { var l = $('coinLog'); l.innerHTML = new Date().toLocaleTimeString() + ' · ' + t + '<br>' + l.innerHTML; }
+  document.querySelectorAll('[data-c]').forEach(function (b) { b.onclick = function () { addCoin(+b.getAttribute('data-c')); }; });
+  $('coinSetGo').onclick = function () { var st = cur(); if (!st) return; var v = Math.max(0, +$('coinSet').value || 0); var r = rec(st.id); r.coins = v; writeRec(st.id, r, 'lab-coin'); paintCoin(); logC('= ' + v); };
+
+  /* ---------- 3. 캐릭터 ---------- */
+  var HEROES = window.GNS_HEROES_108 || [], selId = (HEROES[0] || {}).id, MAXLV = 20, MAXST = 5;
+  var STARTER = (W && W.STARTER) || [];
+  function ownedOf(sid) { var r = rec(sid); return r.owned || {}; }
+  function stageOf(o) { try { return window.getHero108Stage ? window.getHero108Stage(selId, { lv: o.lv, star: o.star }) : 1; } catch (e) { return 1; } }
+  function paintHeroes() {
+    var st = cur(), own = st ? ownedOf(st.id) : {}, rep = st && W.repOf ? (W.repOf() || {}) : {};
+    var q = ($('heroQ').value || '').trim();
+    var box = $('heroes'), html = '';
+    HEROES.forEach(function (h) {
+      if (q && h.name.indexOf(q) < 0) return;
+      var o = own[h.id], stg = o ? window.getHero108Stage(h.id, { lv: o.lv, star: o.star }) : 1;
+      var src = window.getHero108PNG ? window.getHero108PNG(h.id, { stage: stg }) : '';
+      html += '<div class="hc' + (o ? ' own' : '') + (rep.id === h.id ? ' rep' : '') + (selId === h.id ? ' sel' : '') + '" data-id="' + h.id + '">' +
+        (o ? '<span class="tag">Lv' + o.lv + ' ★' + o.star + '</span>' : '') +
+        '<img loading="lazy" src="' + src + '" alt="">' + h.name + (rep.id === h.id ? ' 🎖' : '') + '</div>';
+    });
+    box.innerHTML = html;
+    paintSel();
+  }
+  $('heroes').addEventListener('click', function (e) { var c = e.target.closest('.hc'); if (!c) return; selId = c.getAttribute('data-id'); paintHeroes(); showPreview(); });
+  $('heroQ').oninput = paintHeroes;
+  function paintSel() {
+    var st = cur(), h = HEROES.find(function (x) { return x.id === selId; }); if (!h) return;
+    var o = st ? ownedOf(st.id)[selId] : null;
+    $('hInfo').textContent = (h.glyph ? h.glyph + ' ' : '') + h.name + (o ? ' · 가지고 있음' : ' · 아직 없음');
+    $('hLv').textContent = o ? o.lv : '-'; $('hStar').textContent = o ? '★' + o.star : '-';
+    $('hStage').textContent = (o ? stageOf(o) : 1) + '단계' + (window.getHero108StageName ? ' · ' + window.getHero108StageName(o ? stageOf(o) : 1) : '');
+  }
+  function changeHero(act) {
+    var st = cur(); if (!st) return toast('먼저 학생을 만드세요');
+    var r = rec(st.id); r.owned = r.owned || {};
+    var o = r.owned[selId];
+    if (act === 'own') { if (!o) r.owned[selId] = { lv: 1, star: 1, floor: st.grade, at: Date.now() }; }
+    else if (act === 'unown') { delete r.owned[selId]; }
+    else if (act === 'rep') { if (!o) r.owned[selId] = o = { lv: 1, star: 1, floor: st.grade, at: Date.now() }; }
+    else if (o) {
+      if (act === 'lv-') o.lv = Math.max(1, o.lv - 1); if (act === 'lv+') o.lv = Math.min(MAXLV, o.lv + 1); if (act === 'lvMax') o.lv = MAXLV;
+      if (act === 'st-') o.star = Math.max(1, o.star - 1); if (act === 'st+') o.star = Math.min(MAXST, o.star + 1); if (act === 'stMax') o.star = MAXST;
+    } else if (act !== 'wave') return toast('먼저 "갖기"를 누르세요');
+    if (act === 'wave') { if (SH) SH.play('wave'); return; }
+    writeRec(st.id, r, 'lab-hero');
+    var o2 = r.owned[selId], rp = W.repOf ? W.repOf() : null;
+    if (act === 'rep' || (rp && rp.id === selId && o2)) {
+      var h = HEROES.find(function (x) { return x.id === selId; });
+      try { W.setRep({ id: selId, name: h.name, elem: h.elem, stage: stageOf(o2), star: o2.star, lv: o2.lv, at: Date.now() }); } catch (e) { }
+      if (act === 'rep') toast('🎖 대표 캐릭터로 장착 — 진도표·3D에 나와요');
+    }
+    paintHeroes(); showPreview();
+  }
+  document.querySelectorAll('[data-h]').forEach(function (b) { b.onclick = function () { changeHero(b.getAttribute('data-h')); }; });
+  $('ownAll').onclick = function () { var st = cur(); if (!st) return; var r = rec(st.id); r.owned = r.owned || {}; HEROES.forEach(function (h) { if (!r.owned[h.id]) r.owned[h.id] = { lv: 1, star: 1, floor: st.grade, at: Date.now() }; }); writeRec(st.id, r, 'lab-hero'); paintHeroes(); toast('108명 전부 가졌어요'); };
+  $('ownNone').onclick = function () { var st = cur(); if (!st) return; var r = rec(st.id); var keep = {}; STARTER.forEach(function (id) { if (r.owned && r.owned[id]) keep[id] = r.owned[id]; }); r.owned = keep; writeRec(st.id, r, 'lab-hero'); paintHeroes(); };
+
+  /* 3D 미리보기 — 진도표·하늘섬과 같은 그림 인형 */
+  var R3 = null, SH = null;
+  function libs(cb) {
+    if (window.THREE && window.GNS_HERO3D) return cb();
+    var a = document.createElement('script'); a.src = 'vendor/three-r128.min.js';
+    a.onload = function () { var b = document.createElement('script'); b.src = 'gns-hero3d.js?v=5'; b.onload = cb; document.head.appendChild(b); };
+    document.head.appendChild(a);
+  }
+  function showPreview() {
+    libs(function () {
+      var THREE = window.THREE, cv = $('pv');
+      if (!R3) {
+        var r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
+        r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+        var sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(28, 1, 0.1, 50);
+        cam.position.set(0, 1.2, 5.2); cam.lookAt(0, 1.05, 0);
+        R3 = { r: r, sc: sc, cam: cam, rig: null };
+        var last = 0;
+        (function loop(now) {
+          requestAnimationFrame(loop);
+          if (document.hidden || now - last < 32) return;
+          var dt = Math.min(0.1, (now - (last || now)) / 1000); last = now;
+          var w = cv.clientWidth, h = cv.clientHeight;
+          if (cv.width !== Math.round(w * r.getPixelRatio())) { r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+          if (SH) SH.tick(now / 1000, dt);
+          r.render(sc, cam);
+        })(0);
+      }
+      var st = cur(), o = st ? ownedOf(st.id)[selId] : null;
+      if (R3.rig) { R3.sc.remove(R3.rig.group); window.GNS_HERO3D.dispose(R3.rig); }
+      var rig = window.GNS_HERO3D.build(selId, { stage: o ? stageOf(o) : 1 });
+      if (!rig) return;
+      R3.sc.add(rig.group); R3.rig = rig;
+      SH = new window.GNS_HERO3D.Show(rig, 1); SH.play('wave');
+    });
+  }
+
+  /* ---------- 4. 단원 깨기 ---------- */
+  var tierNow = null;
+  function stagesOf(u) { return NC[u.id] ? ['concept', 'app'] : ['concept', 'calc', 'app']; }
+  function floorOf(st, u) {
+    var c = st.conquest && st.conquest[u.id]; if (!c) return 0;
+    var ids = stagesOf(u), p = ids.filter(function (k) { return c[k]; }).length;
+    if (p >= ids.length) return (st.challenge && st.challenge[u.id]) ? 4 : 3;
+    if (!p) return 0; return NC[u.id] ? 1 : p;
+  }
+  function setFloor(st, u, f) {
+    st.conquest = st.conquest || {}; st.challenge = st.challenge || {};
+    var ids = stagesOf(u), c = {};
+    if (f >= 3) ids.forEach(function (k) { c[k] = true; });
+    else if (f === 2) { c.concept = true; if (ids.indexOf('calc') >= 0) c.calc = true; else c.app = true; }
+    else if (f === 1) c.concept = true;
+    if (Object.keys(c).length) st.conquest[u.id] = c; else delete st.conquest[u.id];
+    if (f >= 4) st.challenge[u.id] = { at: Date.now(), score: 100, lab: true }; else delete st.challenge[u.id];
+    var sv = f >= 3 ? 'done' : f > 0 ? 'active' : 'planned';
+    if (st._live && typeof st._live === 'object') st._live[u.id] = sv;
+    st.statuses = st.statuses || {}; if (f > 0) st.statuses[u.id] = sv; else delete st.statuses[u.id];
+  }
+  function paintTiers() {
+    var st = cur(); if (!tierNow) tierNow = (st && st.grade) || 'm2';
+    $('tierChips').innerHTML = TIERS.map(function (t) { return '<button class="btn sm' + (t.id === tierNow ? ' on' : '') + '" data-tier="' + t.id + '">' + t.label + '</button>'; }).join('');
+  }
+  $('tierChips').addEventListener('click', function (e) { var b = e.target.closest('[data-tier]'); if (!b) return; tierNow = b.getAttribute('data-tier'); paintTiers(); paintUnits(); });
+  function paintUnits() {
+    var st = cur(); if (!st) { $('units').innerHTML = '<div class="sub">먼저 가상 학생을 만드세요</div>'; return; }
+    $('units').innerHTML = UNITS.filter(function (u) { return u.t === tierNow; }).map(function (u) {
+      var f = floorOf(st, u), btns = '';
+      for (var k = 0; k <= 4; k++) { if (NC[u.id] && k === 2) continue; btns += '<button class="' + (k === f ? 'on' : '') + (k === 4 ? ' f4' : '') + '" data-u="' + u.id + '" data-f="' + k + '">' + (k === 0 ? '터' : k) + '</button>'; }
+      return '<div class="u"><span class="n">' + u.n + '</span><span class="fl">' + btns + '</span></div>';
+    }).join('');
+  }
+  $('units').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-u]'); if (!b) return;
+    var st = cur(), u = UNITS.find(function (x) { return x.id === b.getAttribute('data-u'); });
+    setFloor(st, u, +b.getAttribute('data-f')); saveStu(st); paintUnits();
+  });
+  document.querySelectorAll('[data-all]').forEach(function (b) { b.onclick = function () {
+    var st = cur(); if (!st) return; var f = +b.getAttribute('data-all');
+    UNITS.filter(function (u) { return u.t === tierNow; }).forEach(function (u) { setFloor(st, u, NC[u.id] && f === 2 ? 1 : f); });
+    saveStu(st); paintUnits(); toast('이 학년 단원을 모두 ' + (f ? f + '층' : '터') + '으로');
+  }; });
+
+  /* ---------- 5. 화면 열기 · 정리 ---------- */
+  $('wipe').onclick = function () {
+    if (!confirm('실험 공간의 모든 자료(가상 학생·코인·캐릭터·단원)를 지울까요? 실제 원생 자료는 그대로예요.')) return;
+    var ks = []; for (var i = 0; i < localStorage.length; i++) ks.push(localStorage.key(i));
+    /* 샌드박스는 gns- 키를 실험 칸으로 옮겨 주므로, 여기서는 실험 칸의 키만 보인 그대로 지운다 */
+    ['gns-students-v1', 'gns-exams-v1', 'gns_shared_by_student_v1', 'gns_shared_v1', 'gns-active-student-v1'].forEach(function (k) { localStorage.removeItem(k); });
+    location.reload();
+  };
+  $('leave').onclick = function () { sessionStorage.removeItem(OK_KEY); location.href = 'index.html'; };
+
+  /* 탭 */
+  $('tabs').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-t]'); if (!b) return;
+    document.querySelectorAll('#tabs .btn').forEach(function (x) { x.classList.toggle('on', x === b); });
+    document.querySelectorAll('.pane').forEach(function (p) { p.hidden = p.id !== 'p-' + b.getAttribute('data-t'); });
+    if (b.getAttribute('data-t') === 'hero') showPreview();
+    if (b.getAttribute('data-t') === 'unit') { paintTiers(); paintUnits(); }
+  });
+  function paintAll() { paintStudents(); paintCoin(); paintHeroes(); tierNow = (cur() || {}).grade || tierNow; paintTiers(); paintUnits(); }
+  paintAll();
+  if (!roster().students.length) toast('먼저 가상 학생을 하나 만들어 주세요');
+})();
+</script>
+<script src="gns-nav.js?v=5"></script>
+</body>
+</html>
