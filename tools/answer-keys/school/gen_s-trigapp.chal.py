@@ -389,5 +389,19 @@ def q10(r):
                 why="cos B = %s, sin B = %s → 삼각형 ABC 넓이 %s. 삼각형 ABD와 CBD의 넓이 비 = AB·AD : CB·CD = %s → AE : EC = %d : %d → 삼각형 ABE 넓이 %s → %d" % (sfr(cosB), fs(sB), fs(ABC), fs(ratio), ratio.numerator, ratio.denominator, fs(ABE), ans))
 
 
+
+def _uminus(g):
+    """Y r2: 학생이 보는 글(prompt·choices·why)의 ASCII '-' (숫자·문자 앞) → '−'. 난수 소비 그대로."""
+    import re as _re
+    fx = lambda t: _re.sub(r"(?<![A-Za-z])-(?=[\d(a-z\[√])", "−", t) if isinstance(t, str) else t
+    def w(r):
+        it = g(r)
+        for key in ("prompt", "why"):
+            if key in it: it[key] = fx(it[key])
+        if it.get("choices"): it["choices"] = [fx(c) for c in it["choices"]]
+        return it
+    return w
+
+
 if __name__ == "__main__":
-    run_chal(META, [q1, q2, q3, q4, q5, q6, q7, q8, q9, q10])
+    run_chal(META, [_uminus(g) for g in [q1, q2, q3, q4, q5, q6, q7, q8, q9, q10]])

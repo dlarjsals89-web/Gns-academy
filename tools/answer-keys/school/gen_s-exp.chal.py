@@ -255,7 +255,7 @@ def q9(r):
     ans = d + c
     return dict(type="short", prompt="log 2 = 0.3010, log 3 = 0.4771로 계산할 때, %s은 m자리의 수이고 최고 자리의 숫자는 n이다. m + n의 값을 구하시오." % nm,
                 answer=str(ans), topic="상용로그(자릿수·최고 자리 숫자)",
-                why="log(%s) = %s → %d자리, 소수 부분 %s은(는) log %d 이상 log %d 미만 → 최고 자리 %d → %d" % (nm, "%.4f" % float(L), d, "%.4f" % float(m), c, c + 1, c, ans))
+                why="log(%s) = %s → %d자리, 소수 부분(%s)은 log %d 이상 log %d 미만 → 최고 자리 %d → %d" % (nm, "%.4f" % float(L), d, "%.4f" % float(m), c, c + 1, c, ans))
 
 
 # 10. f(2) + ⋯ + f(N) = T 가 되는 모든 k 의 합
@@ -280,5 +280,19 @@ def q10(r):
                 why="k > %d 이면 합은 항상 %d. k = 1, …, %d 각각에 대해 합이 %d인 k = %s → %d" % (N, lim, N, T, ", ".join(map(str, ks)), ans))
 
 
+
+def _uminus(g):
+    """Y r2: 학생이 보는 글(prompt·choices·why)의 ASCII '-' (숫자·문자 앞) → '−'. 난수 소비 그대로."""
+    import re as _re
+    fx = lambda t: _re.sub(r"(?<![A-Za-z])-(?=[\d(a-z\[√])", "−", t) if isinstance(t, str) else t
+    def w(r):
+        it = g(r)
+        for key in ("prompt", "why"):
+            if key in it: it[key] = fx(it[key])
+        if it.get("choices"): it["choices"] = [fx(c) for c in it["choices"]]
+        return it
+    return w
+
+
 if __name__ == "__main__":
-    run_chal(META, [q1, q2, q3, q4, q5, q6, q7, q8, q9, q10])
+    run_chal(META, [_uminus(g) for g in [q1, q2, q3, q4, q5, q6, q7, q8, q9, q10]])

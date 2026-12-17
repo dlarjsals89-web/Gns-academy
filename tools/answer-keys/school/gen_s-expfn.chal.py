@@ -121,7 +121,7 @@ def q3(r):
     pr = pr.replace("%d가 되도록" % n, "%d%s 되도록" % (n, jo(n, "이", "가")))
     ch, aa = mcx(r, (cnt, str(cnt)), numc(cnt, [-b ** (s + n - 1) // 2, -4, -2, -1, 1, 2, 4, b ** (s + n - 1) // 2, b ** (s + n - 1), cnt]))
     return dict(type="mc", prompt=pr, choices=ch, answer=aa, topic="지수부등식",
-                why="%d^x 가 %d과(와) k 사이(양 끝 포함)에 있어야 한다. k ≥ %d인 경우와 k < %d인 경우로 나누어 정수 x 가 %d개인 k를 세면 %d" % (b, b ** s, b ** s, b ** s, n, cnt))
+                why="%d^x의 값이 %d 이상 k 이하 또는 k 이상 %d 이하여야 한다. k ≥ %d인 경우와 k < %d인 경우로 나누어 정수 x가 %d개인 k를 세면 %d" % (b, b ** s, b ** s, b ** s, b ** s, n, cnt))
 
 
 # 4. 밑이 다른 로그부등식의 정수해
@@ -277,5 +277,19 @@ def q10(r):
                 why="1 ≤ x ≤ %d 인 정수 x마다 log%sx ≤ y ≤ log%sx 인 정수 y 를 센다 (%d^y ≤ x ≤ %d^y) → 합 %d" % (M, SUB[B], SUB[b], b, B, tot))
 
 
+
+def _uminus(g):
+    """Y r2: 학생이 보는 글(prompt·choices·why)의 ASCII '-' (숫자·문자 앞) → '−'. 난수 소비 그대로."""
+    import re as _re
+    fx = lambda t: _re.sub(r"(?<![A-Za-z])-(?=[\d(a-z\[√])", "−", t) if isinstance(t, str) else t
+    def w(r):
+        it = g(r)
+        for key in ("prompt", "why"):
+            if key in it: it[key] = fx(it[key])
+        if it.get("choices"): it["choices"] = [fx(c) for c in it["choices"]]
+        return it
+    return w
+
+
 if __name__ == "__main__":
-    run_chal(META, [q1, q2, q3, q4, q5, q6, q7, q8, q9, q10])
+    run_chal(META, [_uminus(g) for g in [q1, q2, q3, q4, q5, q6, q7, q8, q9, q10]])

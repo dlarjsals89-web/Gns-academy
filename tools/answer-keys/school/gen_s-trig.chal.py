@@ -240,12 +240,12 @@ def q7(r):
         k = P * s * c
         assert k.denominator == 1 and (P * sm).denominator == 1 and sm * sm == 1 + 2 * k / P
         A = -k * sm / (s * c); B = k / (s * c)
-        ans = B - A
+        ans = k + B - A
         if ans.denominator == 1 and 0 < ans <= 999:
             break
-    pr = "x에 대한 이차방정식 %dx^2 − %dx + k = 0의 두 근이 sinθ, cosθ이고, x에 대한 이차방정식 kx^2 + ax + b = 0의 두 근이 [[1/sinθ]], [[1/cosθ]]이다. b − a의 값을 구하시오. (단, k, a, b는 상수이다.)" % (P, P * sm)
+    pr = "x에 대한 이차방정식 %dx^2 − %dx + k = 0의 두 근이 sinθ, cosθ이고, x에 대한 이차방정식 kx^2 + ax + b = 0의 두 근이 [[1/sinθ]], [[1/cosθ]]이다. k + b − a의 값을 구하시오. (단, k, a, b는 상수이다.)" % (P, P * sm)
     return dict(type="short", prompt=pr, answer=str(int(ans)), topic="삼각함수 사이의 관계(근과 계수)",
-                why="sinθ + cosθ = %s, sinθcosθ = [[k/%d]] → (sinθ + cosθ)^2 = 1 + 2sinθcosθ 에서 k = %s. 두 근의 합 [[sinθ + cosθ/sinθcosθ]] = −[[a/k]], 곱 [[1/sinθcosθ]] = [[b/k]] → a = %s, b = %s → %d" % (fs(sm), P, sfr(k), sfr(A), sfr(B), ans))
+                why="sinθ + cosθ = %s, sinθcosθ = [[k/%d]] → (sinθ + cosθ)^2 = 1 + 2sinθcosθ 에서 k = %s. 두 근의 합 [[sinθ + cosθ/sinθcosθ]] = −[[a/k]], 곱 [[1/sinθcosθ]] = [[b/k]] → a = %s, b = %s → k + b − a = %d" % (fs(sm), P, sfr(k), sfr(A), sfr(B), ans))
 
 
 # 8. 단위원과 직선 x = 1 — 삼각형 APT 의 넓이
@@ -327,5 +327,19 @@ def q10(r):
                 why="관계식에서 θ = [[(정수)π/(n ± 1)]] 꼴 → %s 범위에 드는 개수 f(2), …, f(%d) = %s → 합 %d" % (rng, N, ", ".join(map(str, fs_)), tot))
 
 
+
+def _uminus(g):
+    """Y r2: 학생이 보는 글(prompt·choices·why)의 ASCII '-' (숫자·문자 앞) → '−'. 난수 소비 그대로."""
+    import re as _re
+    fx = lambda t: _re.sub(r"(?<![A-Za-z])-(?=[\d(a-z\[√])", "−", t) if isinstance(t, str) else t
+    def w(r):
+        it = g(r)
+        for key in ("prompt", "why"):
+            if key in it: it[key] = fx(it[key])
+        if it.get("choices"): it["choices"] = [fx(c) for c in it["choices"]]
+        return it
+    return w
+
+
 if __name__ == "__main__":
-    run_chal(META, [q1, q2, q3, q4, q5, q6, q7, q8, q9, q10])
+    run_chal(META, [_uminus(g) for g in [q1, q2, q3, q4, q5, q6, q7, q8, q9, q10]])
