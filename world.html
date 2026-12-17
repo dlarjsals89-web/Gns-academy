@@ -2905,16 +2905,26 @@ body.sheet-open #unitMiniBar{opacity:0!important;pointer-events:none!important}
     m1: { n: '중1', ico: '🧭', col: '#6FA8F0' },
     m2: { n: '중2', ico: '🛰️', col: '#8F94F5' },
     m3: { n: '중3', ico: '🌌', col: '#B78CF5' },
-    g1: { n: '고1', ico: '📐', col: '#FFC868' },
-    g2: { n: '고2', ico: '📈', col: '#FF9F7A' },
-    g3: { n: '고3', ico: '🪐', col: '#FF7C9E' }
+    /* 고등은 학년(고1·고2·고3) 대신 책(과목)별 줄 — 2026-12-17 원장님 */
+    ch1: { n: '공통수학1', ico: '📐', col: '#FFC868' },
+    ch2: { n: '공통수학2', ico: '📏', col: '#FFB45E' },
+    alg: { n: '대수', ico: '✨', col: '#FF9F7A' },
+    cal: { n: '미적분Ⅰ', ico: '📈', col: '#FF8A8A' },
+    cal2: { n: '미적분Ⅱ', ico: '∫', col: '#FF7C9E' },
+    geo: { n: '기하', ico: '🧭', col: '#E88AD8' },
+    prob: { n: '확률과 통계', ico: '🎲', col: '#C49BFF' }
   };
-  var GRADE_ROWS = { 1: ['e4', 'e5', 'e6'], 2: ['m1', 'm2', 'm3'], 3: ['g1', 'g2', 'g3'] };
-  var ROW_TIERS = { g1: ['ch1', 'ch2'], g2: ['alg', 'cal'], g3: ['prob', 'adv'] };
-  function rowTiersOf(k) { return ROW_TIERS[k] || [k]; }
+  var GRADE_ROWS = { 1: ['e4', 'e5', 'e6'], 2: ['m1', 'm2', 'm3'], 3: ['ch1', 'ch2', 'alg', 'cal', 'cal2', 'geo', 'prob'] };
+  /* 줄 하나에 들어갈 단원 — 교육과정 데이터(티어)는 그대로 두고 화면에서만 나눈다.
+     '기하·미적분Ⅱ'(adv) 티어는 단원 id 머리(g- 기하 · c2- 미적분Ⅱ)로 두 줄로 가른다.
+     → 단원 id·시험지·채점·코인 기록은 하나도 바뀌지 않는다. */
+  var ROW_FILTER = {
+    cal2: function (u) { return u.t === 'adv' && /^c2-/.test(u.id); },
+    geo: function (u) { return u.t === 'adv' && !/^c2-/.test(u.id); }
+  };
   function gradeRowUnits(stage, key) {
-    var t = rowTiersOf(key);
-    return (STAGE_UNITS[stage] || []).filter(function (u) { return t.indexOf(u.t) >= 0; });
+    var f = ROW_FILTER[key] || function (u) { return u.t === key; };
+    return (STAGE_UNITS[stage] || []).filter(f);
   }
   var LANE_META = GRADE_META;
   var CHILDREN = {};
