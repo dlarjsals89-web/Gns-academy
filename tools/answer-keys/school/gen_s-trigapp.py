@@ -75,7 +75,7 @@ def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None):
 # ------------------------------------------------------------------------------------------------------------
 
 
-META = dict(unit="s-trigapp", tag="대수-04", title="삼각함수의 활용", grade="대수")
+META = dict(unit="s-trigapp", tag="대수-05", title="삼각함수의 활용", grade="대수")
 
 M = "−"
 SETS = ["ㄱ", "ㄴ", "ㄷ", "ㄱ, ㄴ", "ㄱ, ㄷ", "ㄴ, ㄷ", "ㄱ, ㄴ, ㄷ"]

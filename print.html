@@ -515,7 +515,7 @@ input[type=password]{font:inherit;font-size:18px;padding:12px 14px;border:2px so
         '<div class="ab' + (long ? " long" : "") + '"><small>답</small><span class="box" data-n="' + it.no + '"></span></div></div>';
     }
     if (it.type === "short") {
-      return '<div class="it es"><div class="q"><b class="no">서답형 ' + sub + ".</b>" + rich(it.prompt) + p + "</div>" + v2Extras(it) +
+      return '<div class="it es"><div class="q"><b class="no">' + (it._chal ? it.no : "서답형 " + sub) + ".</b>" + rich(it.prompt) + p + "</div>" + v2Extras(it) +
         '<div class="ab long"><small>답' + (it.unit ? " (" + esc(it.unit) + ")" : "") + '</small><span class="box w" data-n="' + it.no + '"></span></div></div>';
     }
     return '<div class="it es"><div class="q"><b class="no">서술형 ' + sub + ".</b>" + rich(it.prompt) + p + "</div>" + v2Extras(it) +
@@ -526,6 +526,7 @@ input[type=password]{font:inherit;font-size:18px;padding:12px 14px;border:2px so
     return ex.pages.map((pg, i) => {
       const its = [];
       (pg.parts || []).forEach(pt => (pt.items || []).forEach(it => its.push(it)));
+      if (ex.stage === "chal") its.forEach(it => { it._chal = true; });   /* ④ 도전 단답형은 '서답형 1.' 이 아니라 문항 번호 그대로 */
       const html = its.map(it => { if (it.type !== "mc") n++; return v2Item(it, n); });
       const left = ex.stage === "chal" ? Math.ceil(html.length / 2) : Math.min(5, html.length);   /* ④ 도전: 쪽마다 5문항을 두 단에 */
       const side = i + 1, rg = its.length ? its[0].no + "–" + its[its.length - 1].no + "번" : "";

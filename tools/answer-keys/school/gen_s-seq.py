@@ -46,7 +46,7 @@ def mcb(r, ans, wrong, fmt=None, lo=None, hi=None, keep_order=False):
     assert an == str(t + 1)
     return ch, an
 
-META = dict(unit="s-seq", tag="대수-05", title="등차수열과 등비수열", grade="대수")
+META = dict(unit="s-seq", tag="대수-06", title="등차수열과 등비수열", grade="대수")
 
 
 

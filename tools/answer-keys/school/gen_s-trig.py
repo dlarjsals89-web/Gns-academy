@@ -1,155 +1,12 @@
 #!/usr/bin/env python3
-"""대수-03 「삼각함수」(s-trig) ③ 응용·심화 — 학교 시험형 20회분 생성기 (출제팀 15)."""
+"""대수-03 「삼각함수」(s-trig) ③ 응용·심화 — 학교 시험형 20회분 생성기 (출제팀 15 → 12/18 2층 T팀 개편).
+12/18 대수 8단원 재구성: 이 단원은 일반각·호도법·부채꼴·삼각함수의 정의·부호·삼각함수 사이의 관계만 다룬다.
+그래프·주기·최대최소·성질(2nπ+θ, −θ, π±θ, π/2±θ) 문항은 s-trigfn(대수-04 삼각함수의 그래프)으로 옮겼다(옛 판: work/alg/T/orig)."""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 import math
-
-# ---- 정답 번호 고르게 (2층 검수팀 H, 12/15) ------------------------------------------------------------------
-# common.mc 는 정답보다 작은/큰 오답 후보가 모자라면 정답 자리를 가운데로 당겨 ②·③에 몰린다.
-# 여기서는 정답 자리(①~⑤)를 먼저 정하고 — 지금까지 가장 덜 쓰인 자리부터 — 그 자리에 맞게
-# 정답보다 작은 오답·큰 오답을 고른다. 출제자가 준 실수 유형 오답을 먼저 쓰고, 모자란 쪽만 정답 근처 값(같은 간격)으로 채운다.
-# 양수 정답에 0·음수 채움값은 넣지 않고, lo/hi 범위도 지킨다. 최종 검사(서로 다른 5개·정답 하나)는 common.mc 가 한다.
-_mc_common = mc
-_SLOT_USE = [0, 0, 0, 0, 0]
-
-
-def _pick_slot(r, feasible):
-    m = min(_SLOT_USE[t] for t in feasible)
-    t = r.choice([t for t in feasible if _SLOT_USE[t] == m])
-    _SLOT_USE[t] += 1
-    return t
-
-
-def mc(r, ans, wrong, fmt=None, keep_order=False, lo=None, hi=None):
-    isnum = lambda v: isinstance(v, (int, F)) and not isinstance(v, bool)
-    if not isnum(ans) or keep_order:
-        if keep_order:
-            return _mc_common(r, ans, wrong, fmt=fmt, keep_order=True, lo=lo, hi=hi)
-        # 문자열 보기: 순서에 뜻이 없으므로 정답 자리를 고르게 정하고 오답은 준 순서대로 둔다
-        f = fmt or str
-        others = []
-        for w in wrong:
-            if w != ans and w not in others and len(others) < 4:
-                others.append(w)
-        assert len(others) == 4, ("보기가 5개가 안 됨", ans, wrong)
-        t = _pick_slot(r, range(5))
-        opts = others[:t] + [ans] + others[t:]
-        shown = [f(o) for o in opts]
-        assert len(set(shown)) == 5
-        return shown, str(t + 1)
-    ok = lambda v: v != ans and (lo is None or v > lo) and (hi is None or v <= hi)
-    norm = lambda v: int(v) if isinstance(v, F) and v.denominator == 1 and isinstance(ans, int) else v
-    f = fmt or fs
-    given = []
-    for w in wrong:
-        if isnum(w) and ok(w) and norm(w) not in given:
-            given.append(norm(w))
-    intonly = isinstance(ans, int) or F(ans).denominator == 1
-    if intonly:
-        diffs = [abs(w - ans) for w in given if F(w).denominator == 1]
-        step = min(diffs) if diffs else 1
-        if step > max(3, abs(ans)):       # 오답이 정답에서 아주 멀리만 있으면 1 간격으로
-            step = 1
-    else:
-        step = F(1, F(ans).denominator)
-    def fill(side, have):
-        out, k = list(have), 1
-        while len(out) < 4 and k <= 40:
-            c = norm(ans + side * k * step)
-            k += 1
-            if not ok(c) or c in out or c in given:
-                continue
-            if ans > 0 and c <= 0:          # 양수 정답에 0·음수 채움값 금지
-                continue
-            if f(c) in [f(x) for x in out] or f(c) == f(ans):
-                continue
-            out.append(c)
-        return out[:4]
-    lows = fill(-1, [w for w in given if w < ans])
-    highs = fill(1, [w for w in given if w > ans])
-    feasible = [t for t in range(5) if t <= len(lows) and 4 - t <= len(highs)]
-    if not feasible:
-        return _mc_common(r, ans, wrong, fmt=fmt, lo=lo, hi=hi)
-    t = _pick_slot(r, feasible)
-    return _mc_common(r, ans, lows[:t] + highs[:4 - t], fmt=fmt, lo=lo, hi=hi)
-# ------------------------------------------------------------------------------------------------------------
-
+from trig_tlib import mc, mc_str, kset, _mc_common, num, pis, pplain, jo, cst, coef, M, SETS, QN
 
 META = dict(unit="s-trig", tag="대수-03", title="삼각함수", grade="대수")
-
-M = "−"
-SETS = ["ㄱ", "ㄴ", "ㄷ", "ㄱ, ㄴ", "ㄱ, ㄷ", "ㄴ, ㄷ", "ㄱ, ㄴ, ㄷ"]
-QN = {1: "제1사분면", 2: "제2사분면", 3: "제3사분면", 4: "제4사분면"}
-
-
-def jo(s, kind):
-    """조사 붙이기: kind = 을/이/은/으로/와 (받침 있는 꼴로 적는다)"""
-    t = str(s).rstrip()
-    while t and t[-1] in ")} ":
-        t = t[:-1]
-    if t.endswith("]]"):
-        t = t[t.rindex("[[") + 2:-2].split("/")[0]
-    c = t[-1] if t else ""
-    bat = c in "0136783" or c in "lmnr"
-    rieul = c in "178lr"
-    pair = {"을": ("을", "를"), "이": ("이", "가"), "은": ("은", "는"), "와": ("과", "와")}
-    if kind == "으로":
-        return str(s) + ("으로" if bat and not rieul else "로")
-    return str(s) + pair[kind][0 if bat else 1]
-
-
-def num(x):
-    return fs(x).replace("-", M)
-
-
-def pis(c):
-    """π의 계수 c → '[[2π/3]]', 'π', '3π', '−[[π/6]]'"""
-    c = F(c)
-    if c == 0:
-        return "0"
-    sg = M if c < 0 else ""
-    c = abs(c)
-    p, q = c.numerator, c.denominator
-    top = ("π" if p == 1 else "%dπ" % p)
-    return sg + (top if q == 1 else "[[%s/%d]]" % (top, q))
-
-
-def pplain(c):
-    c = F(c)
-    if c == 0:
-        return "0"
-    sg = "-" if c < 0 else ""
-    c = abs(c)
-    p, q = c.numerator, c.denominator
-    top = "π" if p == 1 else "%dπ" % p
-    return sg + (top if q == 1 else "%s/%d" % (top, q))
-
-
-def cst(c):
-    if c == 0:
-        return ""
-    return " %s %s" % ("+" if c > 0 else "−", plain(abs(F(c))))
-
-
-def coef(a, s):
-    """계수 a와 문자열 s: 1 → s, −1 → −s, 2 → 2s"""
-    if a == 1:
-        return s
-    if a == -1:
-        return M + s
-    return num(a) + s
-
-
-SIN6 = {0: F(0), 1: F(1, 2), 3: F(1), 5: F(1, 2), 6: F(0), 7: F(-1, 2), 9: F(-1), 11: F(-1, 2)}      # sin(kπ/6), 유리수인 것만
-COS6 = {0: F(1), 2: F(1, 2), 3: F(0), 4: F(-1, 2), 6: F(-1), 8: F(-1, 2), 9: F(0), 10: F(1, 2)}       # cos(kπ/6)
-
-
-def sin6(k):
-    return SIN6.get(k % 12)
-
-
-def cos6(k):
-    return COS6.get(k % 12)
-
 
 # ------------------------------------------------------------------ 선택형
 def q1(r):
@@ -248,239 +105,6 @@ def q5(r):
                 topic="삼각함수 사이의 관계", level="중")
 
 
-def q6(r):
-    while True:
-        k1 = r.choice([k for k in list(range(7, 31)) + list(range(-23, -6)) if sin6(k) is not None and k % 6])
-        k2 = r.choice([k for k in list(range(4, 20)) + list(range(-14, -3)) if k % 3])
-        k3 = r.choice([k for k in list(range(5, 22)) + list(range(-17, -4)) if k % 2])
-        v1, v2, v3 = sin6(k1), cos6(2 * k2), (F(1) if k3 % 4 == 1 else F(-1))
-        ans = v1 + v2 + v3
-        assert math.isclose(math.sin(k1 * math.pi / 6) + math.cos(k2 * math.pi / 3) + math.tan(k3 * math.pi / 4), float(ans), abs_tol=1e-9)
-        wrong = [-v1 + v2 + v3, v1 - v2 + v3, v1 + v2 - v3, -v1 - v2 + v3, -ans]
-        if len({ans, *wrong}) >= 5:
-            break
-    ch, an = mc(r, ans, wrong, fmt=num)
-    def ang(c):
-        s = pis(c)
-        return "(%s)" % s if s.startswith(M) else s
-    prompt = "sin %s + cos %s + tan %s의 값은?" % (ang(F(k1, 6)), ang(F(k2, 3)), ang(F(k3, 4)))
-    return dict(type="mc", prompt=prompt, choices=ch, answer=an,
-                why="주기를 이용해 작은 각으로 바꾸면 차례로 %s, %s, %s이므로 합은 %s." % (plain(v1), plain(v2), plain(v3), plain(ans)),
-                topic="삼각함수의 성질(일반각)", level="중")
-
-
-def q7(r):
-    fn = r.choice(["sin", "cos"])
-    a = r.choice([-3, -2, 2, 3, 4])
-    b = r.choice([1, 2, 3, 4])
-    d = r.randint(-3, 3)
-    T = F(2, b)
-    f_str = "f(x) = %s %s%s" % (coef(a, fn), "x" if b == 1 else "%dx" % b, cst(d))
-    truth = r.choice([(1, 0, 0), (1, 1, 0), (1, 0, 1), (0, 1, 1), (1, 1, 1), (0, 1, 0), (0, 0, 1)])
-    wT = F(1, b) if (b == 1 or r.random() < 0.5) else F(2 * b)
-    assert wT != T
-    st1 = "함수 f(x)의 주기는 %s이다." % pis(T if truth[0] else wT)
-    mn = d - abs(a)
-    st2 = "함수 f(x)의 최솟값은 %s이다." % num(mn if truth[1] else d + abs(a))
-    tbl = SIN6 if fn == "sin" else COS6
-    k = r.choice([k for k in range(1, 12) if k % 12 in tbl])
-    val = tbl[k % 12]
-    x0 = F(k, 6 * b)
-    v = a * val + d
-    vf = (-a * val + d) if val != 0 else d + a
-    assert vf != v
-    st3 = "f(%s) = %s이다." % (pis(x0), num(v if truth[2] else vf))
-    # 실제 계산 검산
-    ff = (math.sin if fn == "sin" else math.cos)
-    assert math.isclose(a * ff(b * float(x0) * math.pi) + d, float(v), abs_tol=1e-9)
-    key = ", ".join("ㄱㄴㄷ"[i] for i, t in enumerate(truth) if t)
-    others = [s for s in SETS if s != key]
-    r.shuffle(others)
-    opts = sorted([key] + others[:4], key=SETS.index)
-    return dict(type="mc", prompt="함수 %s에 대하여 옳은 것만을 <보기>에서 있는 대로 고른 것은?" % f_str,
-                box={"title": "보기", "lines": ["ㄱ. " + st1, "ㄴ. " + st2, "ㄷ. " + st3]}, choices=opts, answer=str(opts.index(key) + 1),
-                why="주기 [[2π/%d]] = %s, 최솟값 %d − %d = %d, f(%s) = %s." % (b, pplain(T), d, abs(a), mn, pplain(x0), plain(v)),
-                topic="삼각함수의 그래프와 성질", level="중")
-
-
-def graph_svg(fn, a, b, c):
-    T = 2 * math.pi / b
-    Mv, mv = a + c, -a + c
-    ylo, yhi = min(mv, 0) - 0.7, max(Mv, 0) + 0.7
-    W, H = 230, 120
-    x0, x1 = 22, 214
-    sx = (x1 - x0) / (1.2 * T)
-    sy = (H - 16) / (yhi - ylo)
-    X = lambda x: x0 + x * sx
-    Y = lambda y: 8 + (yhi - y) * sy
-    f = (math.sin if fn == "sin" else math.cos)
-    pts = " ".join("%.1f,%.1f" % (X(i * 1.2 * T / 160), Y(a * f(b * i * 1.2 * T / 160) + c)) for i in range(161))
-    lab = lambda v: plain(v).replace("-", "−")
-    Tc = F(2, b)
-    tl = pplain(Tc).replace("-", "−")
-    s = ['<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" font-size="11">' % (W, H, W, H),
-         '<line x1="%d" y1="%.1f" x2="%d" y2="%.1f" stroke="#000"/>' % (x0 - 6, Y(0), W - 4, Y(0)),
-         '<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="#000"/>' % (x0, H - 2, x0, 2),
-         '<text x="%d" y="%.1f">x</text><text x="%d" y="10">y</text>' % (W - 10, Y(0) - 3, x0 + 4),
-         '<text x="%d" y="%.1f">O</text>' % (x0 - 11, Y(0) + 11),
-         '<polyline fill="none" stroke="#000" stroke-width="1.3" points="%s"/>' % pts]
-    for v in (Mv, mv):
-        s.append('<line x1="%d" y1="%.1f" x2="%d" y2="%.1f" stroke="#000" stroke-dasharray="3,3" stroke-width=".7"/>' % (x0, Y(v), x1, Y(v)))
-        s.append('<text x="%d" y="%.1f" text-anchor="end">%s</text>' % (x0 - 3, Y(v) + 4, lab(v)))
-    s.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#000" stroke-dasharray="3,3" stroke-width=".7"/>' % (X(T), Y(a * f(b * T) + c), X(T), Y(0)))
-    s.append('<text x="%.1f" y="%.1f" text-anchor="middle">%s</text>' % (X(T) + 2, Y(0) + (12 if Mv + mv >= 0 or Y(0) < H - 14 else -4), tl))
-    s.append("</svg>")
-    return "".join(s)
-
-
-def q8(r):
-    fn = r.choice(["sin", "cos"])
-    a = r.randint(1, 4)
-    b = r.randint(1, 4)
-    c = r.choice([x for x in range(-3, 4) if abs(x) != a])
-    Mv, mv = a + c, c - a
-    ans = a + b + c
-    # 그래프 표본으로 최대·최소·주기 검산
-    f = (math.sin if fn == "sin" else math.cos)
-    ys = [a * f(b * i * 2 * math.pi / 3600) + c for i in range(3601)]
-    assert math.isclose(max(ys), Mv) and math.isclose(min(ys), mv)
-    ch, an = mc(r, ans, [(Mv - mv) + b + c, a + F(1, b) + c, a + 2 * b + c, a + b - c, a + b + Mv])
-    prompt = ("함수 y = a %s bx + c의 그래프가 그림과 같이 최댓값 %s, 최솟값 %s 갖고 주기가 %s일 때, 세 양수 또는 상수 a, b, c에 대하여 a + b + c의 값은? (단, a > 0, b > 0)" % (fn, num(Mv), jo(num(mv), "을"), pis(F(2, b))))
-    prompt = prompt.replace("세 양수 또는 상수 a, b, c", "상수 a, b, c")
-    return dict(type="mc", prompt=prompt, figure=graph_svg(fn, a, b, c), choices=ch, answer=an,
-                why="a = [[%s − (%s)/2]] = %d, c = [[%s + (%s)/2]] = %s, 주기 [[2π/b]] = %s에서 b = %d. a + b + c = %d." % (
-                    num(Mv), num(mv), a, num(Mv), num(mv), num(c), pplain(F(2, b)), b, ans),
-                topic="그래프에서 삼각함수 결정", level="중")
-
-
-def q9(r):
-    kind = r.choice(["sin", "cos"])
-    while True:
-        a = r.choice([-4, -3, -2, -1, 1, 2, 3, 4])
-        b = r.randint(-3, 3)
-        g = lambda t: -t * t + a * t + 1 + b
-        tv = F(a, 2)
-        Mx = g(tv) if abs(tv) <= 1 else max(g(F(1)), g(F(-1)))
-        mn = min(g(F(1)), g(F(-1)))
-        if Mx != mn:
-            break
-    # 실수 표본으로 검산
-    other = "cos" if kind == "sin" else "sin"
-    f = lambda x: (math.sin(x) ** 2 + a * math.cos(x) + b) if kind == "sin" else (math.cos(x) ** 2 + a * math.sin(x) + b)
-    ys = [f(i * 2 * math.pi / 7200) for i in range(7201)]
-    assert math.isclose(max(ys), float(Mx), abs_tol=1e-6) and math.isclose(min(ys), float(mn), abs_tol=1e-6)
-    ch, an = mc(r, mn, [Mx - 2 * abs(a), mn + 1, mn - 1, g(-tv), -Mx, mn + 2])
-    prompt = "함수 y = %s^2 x %s %s x + k의 최댓값이 %s일 때, 최솟값은? (단, k는 상수이다.)" % (kind, "+" if a > 0 else "−", (str(abs(a)) if abs(a) != 1 else "") + other, num(Mx))
-    return dict(type="mc", prompt=prompt, choices=ch, answer=an,
-                why="%s x = t (−1 ≤ t ≤ 1)로 놓으면 y = −t^2 %s %st + %s. 최댓값에서 k = %d, 최솟값 %s." % (
-                    other, "+" if a > 0 else "−", str(abs(a)) if abs(a) != 1 else "", "1 + k", b, plain(mn)),
-                topic="삼각함수의 최대·최소(치환)", level="중상")
-
-
-def q10(r):
-    while True:
-        b = r.choice([1, 2, 3, 4])
-        a = r.choice([-3, -2, -1, 1, 2, 3])
-        c = r.randint(-3, 4)
-        v, w = a + c, -a + c
-        break
-    x0 = F(1, 4 * b)
-    T = F(1, b)
-    f = lambda x: a * math.tan(b * x) + c
-    assert math.isclose(f(float(x0) * math.pi), v, abs_tol=1e-9) and math.isclose(f(-float(x0) * math.pi), w, abs_tol=1e-9)
-    ans = a + b + c
-    ch, an = mc(r, ans, [a + c + 2 * b, -a + b + c, a + F(1, b) + c, a + b, b + c])
-    prompt = "함수 f(x) = a tan bx + c의 주기가 %s이고 f(%s) = %s, f(−%s) = %s일 때, a + b + c의 값은? (단, a, b, c는 상수이고 b > 0)" % (
-        pis(T), pis(x0), num(v), pis(x0), num(w))
-    return dict(type="mc", prompt=prompt, choices=ch, answer=an,
-                why="주기 [[π/b]] = %s에서 b = %d. f(%s) = a + c = %d, f(−%s) = −a + c = %d → a = %d, c = %d. 합 %d." % (pplain(T), b, pplain(x0), v, pplain(x0), w, a, c, ans),
-                topic="탄젠트함수의 그래프", level="중상")
-
-
-def q11(r):
-    fn = r.choice(["sin", "cos"])
-    d = r.choice([1, 2, 3, 5, 6, 9, 10, 15])
-    rng = r.choice(["in", "0to90", "dto90"])
-    if rng == "in":
-        ks = range(1, 90 // d)
-    elif rng == "0to90":
-        ks = range(0, 90 // d + 1)
-    else:
-        ks = range(1, 90 // d + 1)
-    angles = [k * d for k in ks]
-    # 짝짓기로 정확한 값: sin^2θ + sin^2(90°−θ) = 1
-    def exact(angles):
-        S = F(0); rest = sorted(angles)
-        used = set()
-        for t in rest:
-            if t in used:
-                continue
-            u = 90 - t
-            if u != t and u in rest:
-                S += 1; used |= {t, u}
-            elif u == t:
-                S += F(1, 2); used.add(t)
-            else:
-                v = F(1) if (t == 90) == (fn == "sin") else F(0)
-                if t not in (0, 90):
-                    raise ValueError
-                S += v; used.add(t)
-        return S
-    ans = exact(angles)
-    real = sum((math.sin if fn == "sin" else math.cos)(math.radians(t)) ** 2 for t in angles)
-    assert math.isclose(real, float(ans), abs_tol=1e-9)
-    n = len(angles)
-    ch, an = mc(r, ans, [F(n), F(n + 1, 2), F(n - 1, 2), ans + 1, ans - F(1, 2)], lo=0)
-    seq = "%s^2 %d° + %s^2 %d° + %s^2 %d° + ⋯ + %s^2 %d°" % (fn, angles[0], fn, angles[1], fn, angles[2], fn, angles[-1])
-    return dict(type="mc", prompt="%s의 값은?" % seq, choices=ch, answer=an,
-                why="%s(90° − θ) = %s θ이므로 %s^2 θ + %s^2 (90° − θ) = 1을 이용해 짝을 지으면 %s." % (fn, "cos" if fn == "sin" else "sin", fn, fn, plain(ans)),
-                topic="삼각함수의 성질(모의고사 변형)", level="상")
-
-
-def q12(r):
-    fn = r.choice(["sin", "cos"])
-    b = r.choice([1, 2, 3])
-    P = r.choice([1, 2]) if b == 1 else r.choice([1, 2, 3])
-    sign = r.choice([1, -1])
-    kv = r.choice([F(1, 3), F(2, 5), F(1, 4), F(3, 4), F(2, 3), F(3, 5)])
-    k = sign * kv
-    T = F(2, b)
-    # 0 ≤ x < P·T 에서 f(bx) = k 의 해: 주기마다 대칭축
-    if fn == "sin":
-        ax = F(1, 2 * b) if sign > 0 else F(3, 2 * b)
-    else:
-        ax = F(1, b)
-    ans = sum(2 * (ax + j * T) for j in range(P))
-    # 수치 검산
-    f = (math.sin if fn == "sin" else math.cos)
-    xs = []
-    N = 200000
-    L = float(P * T) * math.pi
-    prev = f(0) - float(k)
-    for i in range(1, N + 1):
-        x = L * i / N
-        cur = f(b * x) - float(k)
-        if prev == 0 or prev * cur < 0:
-            # 이분법
-            lo, hi = L * (i - 1) / N, x
-            for _ in range(60):
-                mid = (lo + hi) / 2
-                if (f(b * lo) - float(k)) * (f(b * mid) - float(k)) <= 0:
-                    hi = mid
-                else:
-                    lo = mid
-            xs.append((lo + hi) / 2)
-        prev = cur
-    assert len(xs) == 2 * P and math.isclose(sum(xs) / math.pi, float(ans), abs_tol=1e-6), (xs, ans)
-    end = P * T
-    wrong = [ans / 2, ans + T, ans - T / 2, 2 * ans, sum(2 * (F(1, 2 * b) * (3 if sign > 0 else 1) + j * T) for j in range(P)) if fn == "sin" else ans + F(1, 2 * b)]
-    ch, an = mc(r, ans, wrong, fmt=pis, lo=0)
-    fx = "y = %s %s" % (fn, "x" if b == 1 else "%dx" % b)
-    prompt = "0 ≤ x < %s에서 함수 %s의 그래프와 직선 y = %s 만나는 모든 점의 x좌표의 합은?" % (pis(end), fx, jo(num(k), "이"))
-    return dict(type="mc", prompt=prompt, choices=ch, answer=an,
-                why="한 주기 안의 두 교점은 직선 x = %s(+ 주기의 배수)에 대하여 대칭이므로 두 x좌표의 합은 2 × (대칭축). 모두 더하면 %s." % (pplain(ax), pplain(ans)),
-                topic="삼각함수의 그래프의 대칭성(모의고사 변형)", level="상")
-
 
 # ------------------------------------------------------------------ 서답·서술
 def s13(r):
@@ -542,45 +166,338 @@ def s15(r):
                 topic="삼각함수 사이의 관계와 부호", level="상")
 
 
-def s16(r):
-    fn, T = r.choice([("cos", 3), ("cos", 4), ("cos", 6), ("sin", 4), ("cos", 6), ("cos", 3)])
-    a = r.randint(1, 4)
-    c = r.randint(-2, 4)
-    N = r.randint(10, 30)
-    b = F(2, T)
-    Mv, mv = a + c, c - a
-    if fn == "cos":
-        tb = {3: [F(1), F(-1, 2), F(-1, 2)], 4: [F(1), F(0), F(-1), F(0)], 6: [F(1), F(1, 2), F(-1, 2), F(-1), F(-1, 2), F(1, 2)]}[T]
+
+
+# ------------------------------------------------------------------ 12/18 새 문항
+def q2b(r):
+    """호도법: 옳지 않은 것"""
+    while True:
+        ds = r.sample([d for d in range(15, 721, 15) if d % 90] + [-30, -45, -60, -120, -135, -150, -210, -240, -315], 5)
+        bad = r.randrange(5)
+        st = []
+        for i, d in enumerate(ds):
+            c = F(d, 180)
+            if i == bad:
+                w = r.choice([F(d, 360), F(180, d), c + F(1, 6), c - F(1, 12), F(d, 90)])
+                if w == c or w == 0:
+                    break
+                c = w
+            st.append((d, c))
+        else:
+            if all((F(d, 180) == c) == (i != bad) for i, (d, c) in enumerate(st)):
+                break
+    form = [r.random() < 0.5 for _ in st]
+    show = lambda d, c, f: ("%s° = %s" % (num(d), pis(c))) if f else ("%s = %s°" % (pis(c), num(d)))
+    ans = show(*st[bad], form[bad])
+    wrong = [show(d, c, f) for i, ((d, c), f) in enumerate(zip(st, form)) if i != bad]
+    ch, an = mc_str(r, ans, wrong)
+    return dict(type="mc", prompt="다음 중 옳지 않은 것은?", choices=ch, answer=an,
+                why="180° = π(라디안)이므로 d° = [[dπ/180]]. 옳지 않은 것: %s (바르게: %s° = %s)." % (ans, num(st[bad][0]), pplain(F(st[bad][0], 180))),
+                topic="호도법", level="하")
+
+
+def quad_of_deg(x):
+    x = x % 360
+    assert x % 90
+    return int(x // 90) + 1
+
+
+def qset(S):
+    return "제" + ", ".join(str(q) for q in sorted(S)) + "사분면"
+
+
+def q6n(r):
+    """θ/n 의 사분면"""
+    q = r.randint(1, 4)
+    n = r.choice([2, 3])
+    S = set()
+    for m in range(-6, 7):
+        lo, hi = 90 * (q - 1) + 360 * m, 90 * q + 360 * m
+        a, b = F(lo, n), F(hi, n)
+        mid = (a + b) / 2
+        # 구간 (a, b) 가 한 사분면 안에 있는지 확인
+        assert quad_of_deg(float(a) + 1e-6) == quad_of_deg(float(b) - 1e-6) == quad_of_deg(float(mid))
+        S.add(quad_of_deg(float(mid)))
+    assert len(S) == n
+    import itertools
+    pool = [set(c) for k in (n - 1, n, n + 1) for c in itertools.combinations(range(1, 5), k) if set(c) != S and 0 < k < 5]
+    r.shuffle(pool)
+    ch, an = mc_str(r, qset(S), [qset(x) for x in pool])
+    frac = "[[θ/%d]]" % n
+    return dict(type="mc", prompt="θ가 제%d사분면의 각일 때, 각 %s를 나타내는 동경이 있을 수 있는 사분면을 모두 고른 것은?" % (q, frac), choices=ch, answer=an,
+                why="360° × k%s < θ < 360° × k + %d°에서 %s 나누면 %s의 범위는 k를 %s 나눈 나머지에 따라 %s." % (
+                    (" + %d°" % (90 * (q - 1))) if q > 1 else "", 90 * q, jo(n, "으로"), frac, jo(n, "으로"), qset(S)), topic="일반각과 사분면", level="중")
+
+
+RANGE = {1: "0 < θ < [[π/2]]", 2: "[[π/2]] < θ < π", 3: "π < θ < [[3π/2]]", 4: "[[3π/2]] < θ < 2π"}
+SGN = {1: {"s": 1, "c": 1, "t": 1}, 2: {"s": 1, "c": -1, "t": -1}, 3: {"s": -1, "c": -1, "t": 1}, 4: {"s": -1, "c": 1, "t": -1}}
+NAME = {"s": "sinθ", "c": "cosθ", "t": "tanθ"}
+
+
+def lin(v):
+    """(sin, cos, tan) 계수 → '2sinθ − tanθ'"""
+    out = ""
+    for k, c in zip("sct", v):
+        if c == 0:
+            continue
+        body = ("" if abs(c) == 1 else str(abs(c))) + NAME[k]
+        if not out:
+            out = (M if c < 0 else "") + body
+        else:
+            out += (" − " if c < 0 else " + ") + body
+    return out or "0"
+
+
+def q7n(r):
+    """부호와 절댓값: 식 간단히"""
+    q = r.choice([2, 3, 4])
+    X, Y = r.sample("sct", 2)
+    Z = "s-c" if q in (2, 4) else "s+c"
+    sgn = SGN[q]
+    zs = (sgn["s"] if q == 2 else -1) if Z == "s-c" else -1     # Q2: sin−cos>0, Q4: <0, Q3: sin+cos<0
+    e1, e2 = r.choice([1, -1]), r.choice([1, -1])
+    vec = {"s": 0, "c": 0, "t": 0}
+    vec[X] += sgn[X]
+    vec[Y] += e1 * sgn[Y]
+    zt = {"s": 1, "c": (-1 if Z == "s-c" else 1)}
+    for k in "sc":
+        vec[k] += e2 * zs * zt[k]
+    ans = tuple(vec[k] for k in "sct")
+    # 수치 검산
+    for d in (7, 33, 61, 83):
+        th = math.radians(90 * (q - 1) + d)
+        s, c, t = math.sin(th), math.cos(th), math.tan(th)
+        val = {"s": s, "c": c, "t": t}
+        z = s - c if Z == "s-c" else s + c
+        lhs = abs(val[X]) + e1 * abs(val[Y]) + e2 * abs(z)
+        assert math.isclose(lhs, ans[0] * s + ans[1] * c + ans[2] * t, abs_tol=1e-12)
+    wrong = []
+    for f1 in (1, -1):
+        for f2 in (1, -1):
+            for f3 in (1, -1):
+                v = {"s": 0, "c": 0, "t": 0}
+                v[X] += f1 * sgn[X]; v[Y] += f2 * e1 * sgn[Y]
+                for k in "sc":
+                    v[k] += f3 * e2 * zs * zt[k]
+                w = tuple(v[k] for k in "sct")
+                if w != ans and w not in wrong:
+                    wrong.append(w)
+    r.shuffle(wrong)
+    ch, an = mc_str(r, lin(ans), [lin(w) for w in wrong])
+    zstr = "sinθ − cosθ" if Z == "s-c" else "sinθ + cosθ"
+    expr = "√{%s^2 θ} %s |%s| %s |%s|" % (NAME[X][:3], "+" if e1 > 0 else "−", NAME[Y], "+" if e2 > 0 else "−", zstr)
+    return dict(type="mc", prompt="%s일 때, %s를 간단히 하면?" % (RANGE[q], expr), choices=ch, answer=an,
+                why="%s에서 sinθ %s 0, cosθ %s 0, tanθ %s 0, %s %s 0이므로 정리하면 %s." % (
+                    QN[q], *[">" if sgn[k] > 0 else "<" for k in "sct"], zstr, ">" if zs > 0 else "<", lin(ans)),
+                topic="삼각함수의 부호", level="중")
+
+
+IDT = [("(1 − sin^2 θ)(1 + tan^2 θ) = 1", lambda s, c, t: (1 - s * s) * (1 + t * t), lambda s, c, t: 1),
+       ("[[1/cosθ]] − cosθ = sinθ tanθ", lambda s, c, t: 1 / c - c, lambda s, c, t: s * t),
+       ("tan^2 θ − sin^2 θ = tan^2 θ sin^2 θ", lambda s, c, t: t * t - s * s, lambda s, c, t: t * t * s * s),
+       ("(sinθ + cosθ)^2 + (sinθ − cosθ)^2 = 2", lambda s, c, t: (s + c) ** 2 + (s - c) ** 2, lambda s, c, t: 2),
+       ("[[cosθ/1 − sinθ]] − [[cosθ/1 + sinθ]] = 2tanθ", lambda s, c, t: c / (1 - s) - c / (1 + s), lambda s, c, t: 2 * t),
+       ("sin^4 θ − cos^4 θ = 2sin^2 θ − 1", lambda s, c, t: s ** 4 - c ** 4, lambda s, c, t: 2 * s * s - 1),
+       ("[[1/1 + sinθ]] + [[1/1 − sinθ]] = [[2/cos^2 θ]]", lambda s, c, t: 1 / (1 + s) + 1 / (1 - s), lambda s, c, t: 2 / (c * c)),
+       ("tanθ + [[1/tanθ]] = [[1/sinθ cosθ]]", lambda s, c, t: t + 1 / t, lambda s, c, t: 1 / (s * c)),
+       # 성립하지 않는 것
+       ("(sinθ + cosθ)^2 = 1", lambda s, c, t: (s + c) ** 2, lambda s, c, t: 1),
+       ("[[1/cosθ]] − cosθ = cosθ tanθ", lambda s, c, t: 1 / c - c, lambda s, c, t: c * t),
+       ("sin^4 θ + cos^4 θ = 1", lambda s, c, t: s ** 4 + c ** 4, lambda s, c, t: 1),
+       ("tan^2 θ − sin^2 θ = tan^2 θ cos^2 θ", lambda s, c, t: t * t - s * s, lambda s, c, t: t * t * c * c),
+       ("(1 − cos^2 θ)(1 + tan^2 θ) = 1", lambda s, c, t: (1 - c * c) * (1 + t * t), lambda s, c, t: 1),
+       ("[[1/1 + sinθ]] + [[1/1 − sinθ]] = [[2/sin^2 θ]]", lambda s, c, t: 1 / (1 + s) + 1 / (1 - s), lambda s, c, t: 2 / (s * s)),
+       ("tanθ + [[1/tanθ]] = sinθ cosθ", lambda s, c, t: t + 1 / t, lambda s, c, t: s * c),
+       ("[[cosθ/1 − sinθ]] − [[cosθ/1 + sinθ]] = 2sinθ", lambda s, c, t: c / (1 - s) - c / (1 + s), lambda s, c, t: 2 * s)]
+
+
+def ident_true(i):
+    res = []
+    for d in (0.3, 1.1, 2.0, 2.9, 4.0, 5.5):
+        s, c = math.sin(d), math.cos(d)
+        L, R = IDT[i][1](s, c, s / c), IDT[i][2](s, c, s / c)
+        res.append(math.isclose(L, R, rel_tol=1e-9, abs_tol=1e-12))
+    assert all(res) or not any(res[:3]), IDT[i][0]
+    return all(res)
+
+
+def q9n(r):
+    while True:
+        idx = r.sample(range(len(IDT)), 3)
+        truth = [ident_true(i) for i in idx]
+        if any(truth):
+            break
+    ch, an = kset(r, truth)
+    lines = ["%s. %s" % ("ㄱㄴㄷ"[j], IDT[i][0]) for j, i in enumerate(idx)]
+    return dict(type="mc", prompt="<보기>의 등식 중 항상 성립하는 것만을 있는 대로 고른 것은? (단, 각 식의 분모는 0이 아니다.)",
+                box={"title": "보기", "lines": lines}, choices=ch, answer=an,
+                why="sin^2 θ + cos^2 θ = 1, tanθ = [[sinθ/cosθ]]를 이용해 좌변을 정리하면 성립하는 것은 %s." % ch[int(an) - 1],
+                topic="삼각함수 사이의 관계(모의고사 변형)", level="중상")
+
+
+def q10n(r):
+    while True:
+        a = r.choice([2, 3, 4, 5, 6, 8, 9])
+        b = r.choice([x for x in range(-a + 1, a) if x != 0])
+        s = F(b, a)
+        p = (s * s - 1) / 2
+        ask = r.choice(["k", "sin^3 θ + cos^3 θ", "tanθ + [[1/tanθ]]"])
+        if ask == "k":
+            ans = a * p
+            wrong = [a * (s * s + 1) / 2, a * (1 - s * s) / 2, p, a * (s * s - 1), -a * p - 1]
+        elif ask == "sin^3 θ + cos^3 θ":
+            ans = s ** 3 - 3 * p * s
+            wrong = [s ** 3, s * (1 + p), s ** 3 + 3 * p * s, -ans, s * (1 - 2 * p)]
+        else:
+            ans = 1 / p
+            wrong = [p, -1 / p, 2 / p, 1 / (s * s), a * p]
+        if ans.denominator <= 64 and abs(ans.numerator) <= 200:
+            break
+    # 실제 θ로 검산: sinθ + cosθ = s
+    th = math.asin(float(s) / math.sqrt(2)) - math.pi / 4
+    sn, cs = math.sin(th), math.cos(th)
+    k = a * sn * cs
+    assert math.isclose(a * sn * sn - b * sn + k, 0, abs_tol=1e-12) and math.isclose(a * cs * cs - b * cs + k, 0, abs_tol=1e-12)
+    real = {"k": k, "sin^3 θ + cos^3 θ": sn ** 3 + cs ** 3, "tanθ + [[1/tanθ]]": sn / cs + cs / sn}[ask]
+    assert math.isclose(real, float(ans), rel_tol=1e-9)
+    ch, an = mc(r, ans, wrong, fmt=num)
+    eq = "%dx^2 %s %sx + k = 0" % (a, "−" if b > 0 else "+", "" if abs(b) == 1 else str(abs(b)))
+    tail = " (단, k는 상수이다.)" if ask != "k" else ""
+    return dict(type="mc", prompt="x에 대한 이차방정식 %s의 두 근이 sinθ, cosθ일 때, %s의 값은?%s" % (eq, "상수 k" if ask == "k" else ask, tail),
+                choices=ch, answer=an,
+                why="근과 계수의 관계에서 sinθ + cosθ = %s, sinθ cosθ = [[k/%d]]. 첫 식을 제곱하면 1 + 2sinθ cosθ = %s → sinθ cosθ = %s. 구하는 값 %s." % (
+                    plain(s), a, plain(s * s), plain(p), plain(ans)), topic="삼각함수 사이의 관계(근과 계수)", level="중상")
+
+
+TRIP = [(3, 4, 5), (4, 3, 5), (5, 12, 13), (12, 5, 13), (8, 15, 17), (15, 8, 17), (7, 24, 25), (24, 7, 25)]
+COND = {"sinθ cosθ < 0": lambda s, c: s * c < 0, "sinθ cosθ > 0": lambda s, c: s * c > 0,
+        "sinθ tanθ < 0": lambda s, c: s * s / c < 0, "sinθ tanθ > 0": lambda s, c: s * s / c > 0}
+
+
+def q11n(r):
+    """(가) 부호 조건 (나) 분수식 = k"""
+    a, b, h = r.choice(TRIP)
+    kind = r.choice(["sin", "cos"])
+    sg = r.choice([1, -1])
+    v = F(sg * b, h)                       # sinθ 또는 cosθ
+    k = 2 / v
+    cond = r.choice(list(COND))
+    # 조건을 만족하는 (sinθ, cosθ) 후보
+    sols = []
+    for o in (1, -1):
+        w = F(o * a, h)
+        s, c = (v, w) if kind == "sin" else (w, v)
+        if COND[cond](s, c):
+            sols.append((s, c))
+    if len(sols) != 1:
+        return q11n(r)
+    s, c = sols[0]
+    ask = r.choice(["tanθ", "sinθ + cosθ", "sinθ − cosθ" if kind == "cos" else "cosθ"])
+    vals = {"tanθ": s / c, "sinθ + cosθ": s + c, "sinθ − cosθ": s - c, "cosθ": c}
+    ans = vals[ask]
+    wrong = [-ans, 1 / ans if ans else F(7), s + c, s - c, c - s, -s - c, c / s, -c / s]
+    th = math.atan2(float(s), float(c))
+    f = (math.sin(th) / (1 + math.cos(th)) + (1 + math.cos(th)) / math.sin(th)) if kind == "sin" else (math.cos(th) / (1 + math.sin(th)) + (1 + math.sin(th)) / math.cos(th))
+    assert math.isclose(f, float(k), rel_tol=1e-9)
+    ch, an = mc(r, ans, wrong, fmt=num)
+    na = "[[sinθ/1 + cosθ]] + [[1 + cosθ/sinθ]]" if kind == "sin" else "[[cosθ/1 + sinθ]] + [[1 + sinθ/cosθ]]"
+    prompt = "다음 조건을 만족시키는 θ에 대하여 %s의 값은?\n(가) %s\n(나) %s = %s" % (ask, cond, na, num(k))
+    return dict(type="mc", prompt=prompt, choices=ch, answer=an,
+                why="(나)를 통분하면 분자가 %s^2 θ + (1 + %sθ)^2 = 2(1 + %sθ)이므로 (나)의 좌변 = [[2/%sθ]] = %s → %sθ = %s. "
+                    "(가)에서 %s, 따라서 sinθ = %s, cosθ = %s, 구하는 값 %s." % (
+                        kind, "cos" if kind == "sin" else "sin", "cos" if kind == "sin" else "sin", kind, plain(k), kind, plain(v),
+                        "/".join(QN[q] for q in range(1, 5) if (SGN[q]["s"] > 0) == (s > 0) and (SGN[q]["c"] > 0) == (c > 0)), plain(s), plain(c), plain(ans)),
+                topic="삼각함수 사이의 관계(모의고사 변형)", level="상")
+
+
+KQ = [F(5, 4), F(4, 3), F(7, 5), F(6, 5), F(7, 6), F(9, 7), F(11, 8), F(8, 7), F(10, 9), F(11, 9), F(13, 10)]
+
+
+def q12n(r):
+    """단위원 위 점 P의 접선과 좌표축이 만드는 삼각형"""
+    q = r.randint(1, 4)
+    root = r.choice(KQ)
+    k = 1 / (root * root - 1)               # 넓이 = 1/(2|sinθ cosθ|),  (s±c)^2 = 1 + 1/k
+    sc = SGN[q]["s"] * SGN[q]["c"] * F(1, 2) / k
+    if q in (1, 3):
+        e, val = "sinθ + cosθ", (1 if q == 1 else -1) * root
     else:
-        tb = [F(0), F(1), F(0), F(-1)]
-    vals = [a * tb[j % T] + c for j in range(1, N + 1)]
-    ans = sum(vals)
-    ff = math.cos if fn == "cos" else math.sin
-    assert math.isclose(sum(a * ff(float(b) * math.pi * j) + c for j in range(1, N + 1)), float(ans), abs_tol=1e-9)
-    assert sum(tb) == 0
-    q, rem = divmod(N, T)
-    part = sum(vals[:rem]) if rem else F(0)
-    per = sum(vals[:T])
-    assert per == T * c and ans == q * per + part
-    par = lambda x: "(%s)" % num(x) if x < 0 else num(x)
-    split = "%d = %d × %d" % (N, T, q) + ("" if rem == 0 else " + %d" % rem)
-    calc = "%d × %s" % (q, par(per)) + ("" if rem == 0 or part == 0 else " + %s" % par(part))
-    bpi = "[[%dπ/%d]]" % (b.numerator, b.denominator) if b.numerator > 1 else "[[π/%d]]" % b.denominator
-    prompt = ("함수 f(x) = a %s bπx + c의 최댓값이 %s, 최솟값이 %s이고 주기가 %d이다. 다음 물음에 답하시오. (단, a > 0, b > 0) (풀이 과정을 쓰시오.)\n"
-              "(1) 상수 a, b, c의 값을 구하시오.\n(2) f(1) + f(2) + f(3) + ⋯ + f(%d)의 값을 구하시오.") % (fn, num(Mv), num(mv), T, N)
-    fstr = "%s %s %sx%s" % (str(a) if a > 1 else "", fn, bpi, cst(c))
-    first = ", ".join("f(%d) = %s" % (j, plain(vals[j - 1])) for j in range(1, T + 1))
-    model = ("(1) a = [[(%s) − (%s)/2]] = %d, c = [[(%s) + (%s)/2]] = %d, 주기 [[2π/bπ]] = %d에서 b = %s. f(x) = %s. "
-             "(2) 주기가 %d이므로 %s이고 한 주기의 합은 %s. %s이므로 합은 %s = %s.") % (
-        num(Mv), num(mv), a, num(Mv), num(mv), c, T, plain(b), fstr.strip(), T, first, num(per), split, calc, num(ans))
-    return dict(type="essay", prompt=prompt, answer="(1) a = %d, b = %s, c = %d (2) %s" % (a, plain(b), c, plain(ans)), h=72, model=model,
-                keyPoints=["a = %d, b = %s, c = %d" % (a, plain(b), c), "주기 %d마다 같은 값" % T, "한 주기 합 %s" % plain(per), "답 %s" % plain(ans)],
-                rubric=[{"text": "(1) a = %d" % a, "points": 2}, {"text": "(1) b = %s" % plain(b), "points": 2}, {"text": "(1) c = %d" % c, "points": 2},
-                        {"text": "(2) f(1)부터 f(%d)까지 한 주기의 값을 구하고 그 합이 %s임을 보임" % (T, num(per)), "points": 3},
-                        {"text": "(2) 주기성을 이용함 (%s)" % split, "points": 3},
-                        {"text": "(2) 답 %s" % plain(ans), "points": 2}],
-                topic="삼각함수의 주기성과 함숫값의 합", level="최상")
+        e, val = "sinθ − cosθ", (1 if q == 2 else -1) * root
+    ask = r.choice([e, "tanθ + [[1/tanθ]]"])
+    ans = val if ask == e else 1 / sc
+    # 수치 검산: 사분면 안에서 넓이 조건을 만족하는 θ를 찾아 값 확인
+    found = []
+    for i in range(1, 20000):
+        th = math.pi / 2 * (q - 1 + i / 20000)
+        area = 0.5 * abs(1 / math.cos(th)) * abs(1 / math.sin(th))
+        found.append((abs(area - float(k)), th))
+    th = min(found)[1]
+    sn, cs = math.sin(th), math.cos(th)
+    realv = (sn + cs if e.endswith("+ cosθ") else sn - cs) if ask == e else sn / cs + cs / sn
+    assert math.isclose(realv, float(ans), rel_tol=1e-3), (realv, ans)
+    wrong = [-ans, ans * ans, 1 / ans, ans + 1 if ans > 0 else ans - 1, 2 * ans, ans / 2, (root * root) * (1 if ans > 0 else -1)]
+    ch, an = mc(r, ans, wrong, fmt=num)
+    prompt = ("좌표평면에서 원 x^2 + y^2 = 1 위의 점 P에 대하여 동경 OP가 나타내는 각의 크기를 θ(%s)라 하자. 점 P에서의 접선이 x축, y축과 만나는 점을 각각 Q, R라 할 때, "
+              "삼각형 OQR의 넓이가 %s이다. %s의 값은? (단, O는 원점이다.)") % (RANGE[q], num(k), ask)
+    return dict(type="mc", prompt=prompt, choices=ch, answer=an,
+                why="P(cosθ, sinθ)에서의 접선 x cosθ + y sinθ = 1 → Q([[1/cosθ]], 0), R(0, [[1/sinθ]]). 넓이 [[1/2|sinθ cosθ|]] = %s → sinθ cosθ = %s(%s). 구하는 값 %s." % (
+                    plain(k), plain(sc), QN[q], plain(ans)), topic="삼각함수의 정의와 관계(모의고사 변형)", level="상")
+
+
+AX = {"x축": "x", "y축": "y", "원점": "o"}
+SCOND = {"sinθ cosθ > 0": (1, 3), "sinθ cosθ < 0": (2, 4), "cosθ tanθ > 0": (1, 2), "cosθ tanθ < 0": (3, 4), "sinθ tanθ > 0": (1, 4), "sinθ tanθ < 0": (2, 3)}
+
+
+def s16n(r):
+    while True:
+        k = r.randint(3, 8)
+        axis = r.choice(list(AX))
+        if axis == "x축":
+            cand = [F(2 * n, k + 1) for n in range(0, 2 * k + 4)]
+            eqs = "%dθ = −θ + 2nπ" % k
+            form = ("θ = [[2nπ/%d]]" % (k + 1)) if (k + 1) % 2 else ("θ = [[nπ/%d]]" % ((k + 1) // 2) if (k + 1) > 2 else "θ = nπ")   # X r2: 약분
+        elif axis == "y축":
+            cand = [F(2 * n + 1, k + 1) for n in range(0, 2 * k + 4)]
+            eqs = "%dθ = π − θ + 2nπ" % k
+            form = "θ = [[(2n + 1)π/%d]]" % (k + 1)
+        else:
+            cand = [F(2 * n + 1, k - 1) for n in range(0, 2 * k + 4)]
+            eqs = "%dθ = θ + π + 2nπ" % k
+            form = "θ = [[(2n + 1)π/%d]]" % (k - 1)
+        th = sorted({c for c in cand if 0 < c < 2 and (2 * c).denominator != 1})
+        # 수치 검산: 두 동경의 대칭
+        for c in th:
+            x = float(c) * math.pi
+            p, q2 = (math.cos(x), math.sin(x)), (math.cos(k * x), math.sin(k * x))
+            want = {"x축": (p[0], -p[1]), "y축": (-p[0], p[1]), "원점": (-p[0], -p[1])}[axis]
+            assert math.isclose(q2[0], want[0], abs_tol=1e-9) and math.isclose(q2[1], want[1], abs_tol=1e-9)
+        cond = r.choice(list(SCOND))
+        sel = [c for c in th if (int(c * 2) % 4) + 1 in SCOND[cond]]
+        if 3 <= len(th) <= 12 and sel and len(sel) < len(th):
+            break
+    for c in sel:
+        x = float(c) * math.pi
+        s, co, t = math.sin(x), math.cos(x), math.tan(x)
+        v = {"sinθ cosθ": s * co, "cosθ tanθ": co * t, "sinθ tanθ": s * t}[cond[:-4]]
+        assert (v > 0) == (cond.endswith("> 0"))
+    tot = sum(sel)
+    prompt = ("0 < θ < 2π인 θ에 대하여 각 θ를 나타내는 동경과 각 %dθ를 나타내는 동경이 %s에 대하여 대칭이다. 다음 물음에 답하시오. "
+              "(단, 각 θ를 나타내는 동경은 좌표축 위에 있지 않다.) (풀이 과정을 쓰시오.)\n(1) 가능한 θ의 개수를 구하시오.\n"
+              "(2) (1)의 θ 중에서 %s 만족시키는 모든 θ의 값의 합을 구하시오.") % (k, axis, jo(cond, "을"))
+    lst = ", ".join(pplain(c) for c in th)
+    sl = ", ".join(pplain(c) for c in sel)
+    model = ("(1) 두 동경이 %s에 대하여 대칭이므로 %s (n은 정수), 즉 %s. 0 < θ < 2π이고 동경이 좌표축 위에 있지 않은 것은 %s %d개. "
+             "(2) %s이면 θ는 %s의 각이므로 %s. 합은 %s.") % (
+        axis, eqs, form, jo(lst, "으로"), len(th), cond, " 또는 ".join(QN[q] for q in SCOND[cond]), sl, pplain(tot))
+    return dict(type="essay", prompt=prompt, answer="(1) %d (2) %s" % (len(th), pplain(tot)), h=80, model=model,
+                keyPoints=["대칭 조건 %s" % eqs, "θ = %s" % lst, "(1) %d개" % len(th), "%s → %s" % (cond, " 또는 ".join(QN[q] for q in SCOND[cond])), "(2) %s" % pplain(tot)],
+                rubric=[{"text": "(1) 대칭 조건을 식으로 나타냄 (%s, n은 정수) — 그림으로 설명해도 인정" % eqs, "points": 3},
+                        {"text": "(1) 0 < θ < 2π에서 좌표축 위의 각을 빼고 θ를 모두 구함 (%s)" % lst, "points": 3},
+                        {"text": "(1) 개수 %d" % len(th), "points": 2},
+                        {"text": "(2) %s 만족시키는 θ가 %s의 각임을 밝힘" % (jo(cond, "을"), " 또는 ".join(QN[q] for q in SCOND[cond])), "points": 3},
+                        {"text": "(2) 해당하는 θ (%s)를 고르고 합 %s" % (sl, pplain(tot)), "points": 3}],
+                topic="일반각과 동경의 대칭, 삼각함수의 부호", level="최상")
 
 
 if __name__ == "__main__":
-    run(META, [q1, q2, q3, q4, q5, q6, q7, q8, q9, q10, q11, q12, s13, s14, s15, s16])
+    run(META, [q1, q2b, q2, q3, q4, q6n, q5, q7n, q9n, q10n, q11n, q12n, s13, s14, s15, s16n])
