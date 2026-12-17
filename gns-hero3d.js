@@ -472,9 +472,10 @@
     var sway = walk * 0.16 + (waving ? Math.sin(t * 9) * 0.07 : 0) + r.body.rotation.z * 0.8;
     p.body.material.rotation = sway;
     /* 머리: 목을 축으로 갸웃(z)·두리번(y는 살짝 기울기로)·끄덕(x는 내려앉기) — 몸 흔들림을 조금 따라감 */
-    p.head.material.rotation = sway * 0.6 - r.head.rotation.z * 0.8 + r.head.rotation.y * 0.12;
-    p.head.position.y = p.neckH * sy - Math.max(0, r.head.rotation.x) * 0.1 + (waving ? Math.abs(Math.sin(t * 9)) * 0.02 : 0);
-    p.head.position.x = -Math.sin(sway) * p.neckH * 0.9;
+    /* 머리는 몸과 한 덩어리로 — 따로 까딱이지 않게(2026-12-18 원장님: 무섭다) */
+    p.head.material.rotation = sway;
+    p.head.position.y = p.neckH * sy;
+    p.head.position.x = -Math.sin(sway) * p.neckH;
     if (p.wave) {
       p.wave.visible = waving;
       if (waving) { p.wave.material.rotation = Math.sin(t * 10) * 0.35; var k = 0.5 + Math.abs(Math.sin(t * 5)) * 0.06; p.wave.scale.set(k, k, 1); }
@@ -738,5 +739,5 @@
     });
   }
 
-  window.GNS_HERO3D = { build: build, heroById: heroById, Show: Show, fxTick: fxTick, dispose: dispose, version: 6 };
+  window.GNS_HERO3D = { build: build, heroById: heroById, Show: Show, fxTick: fxTick, dispose: dispose, version: 7 };
 })();
