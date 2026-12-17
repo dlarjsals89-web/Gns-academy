@@ -7777,23 +7777,81 @@ const GNS = (function () {
     r.baseY = r.isl.terrain.heightAt(r.x, r.z);
     r.grp.position.set(r.x, r.baseY + yOff, r.z);
   }
+  /* 🎖 대표 위인 3D — 대표 캐릭터가 있을 때만 위인 데이터·3D 위인 모듈을 불러온다 */
+  var heroLibs = 0;   /* 0 없음 · 1 불러오는 중 · 2 준비됨 */
+  function heroLibsReady() {
+    if (window.GNS_HERO3D && window.GNS_HEROES_108) return true;
+    if (heroLibs) return false;
+    heroLibs = 1;
+    function ld(src, cb) { var sc = document.createElement('script'); sc.src = src; sc.onload = cb; sc.onerror = function () { heroLibs = 0; }; document.head.appendChild(sc); }
+    function step2() { if (window.GNS_HERO3D) { heroLibs = 2; try { refreshResidents(); } catch (e) { } return; } ld('gns-hero3d.js?v=1', function () { heroLibs = 2; try { refreshResidents(); } catch (e) { } }); }
+    if (window.GNS_HEROES_108) step2(); else ld('heroes-108.js?v=10', step2);
+    return false;
+  }
+  /* 🎖 산 위인 — 학생 아바타와 별개로, 학생이 산 위인들이 산 순간의 학년 섬에서 3D로 걷고 · 서고 · 손 흔든다.
+     (owned[id].floor = 산 때 학년 · 시작 위인 6명은 제외 · 대표 캐릭터는 늘 포함) */
+  var HERO_CAP = 4;   /* 섬 하나에 위인 최대 4명 — 드로우콜 아끼기 */
+  var heroKeyNow = '';
+  function heroList() {
+    var st = currentStudent(); if (!st) return [];
+    var W = window.GNS_WALLET, rec = null;
+    try { rec = W && W.record ? W.record(st.id) : null; } catch (e) { rec = null; }
+    var owned = (rec && rec.owned) || {}, starter = (W && W.STARTER) || [];
+    var rp = repSpec(), out = [];
+    Object.keys(owned).forEach(function (id) {
+      if (starter.indexOf(id) >= 0 && !(rp && rp.id === id)) return;
+      out.push({ id: id, floor: owned[id].floor || st.grade || '', rep: !!(rp && rp.id === id) });
+    });
+    if (rp && rp.id && !owned[rp.id]) out.push({ id: rp.id, floor: st.grade || '', rep: true });
+    out.sort(function (a, b) { return (b.rep - a.rep) || (a.id < b.id ? -1 : 1); });
+    return out;
+  }
+  function heroKey() { return heroList().map(function (h) { return h.id + '@' + h.floor; }).join(','); }
+  /* 상점(다른 탭)에서 사거나 장착하면 하늘섬에도 바로 나타난다 */
+  setInterval(function () { var k = heroKey(); if (k !== heroKeyNow) { try { refreshResidents(); } catch (e) { } } }, 2500);
+  function addHeroResidents(isl) {
+    var list = heroList().filter(function (h) { return islById[tierThemeId(h.floor)] === isl; }).slice(0, HERO_CAP);
+    if (!list.length || !heroLibsReady()) return;
+    var lots = isl.lots;
+    list.forEach(function (h, k) {
+      var rig = null;
+      try { rig = window.GNS_HERO3D.build(h.id); } catch (e) { rig = null; }
+      if (!rig) return;
+      var lot = lots[(k * 5 + 2) % lots.length];
+      var grp = rig.group;
+      grp.scale.setScalar(4.3);   /* 학생 아바타(2.6)보다 크게 — 섬을 볼 때 위인이 눈에 띄게 */
+      var path = residentPath(isl, lot), start = path[(k + 1) % path.length];
+      var rng = mulberry32((seedOf(h.id) + k * 131 + 7) | 0);
+      var r = {
+        isl: isl, u: lot.u, grp: grp, body: rig.body, head: rig.head, armL: rig.armL, armR: rig.armR, legL: rig.legL, legR: rig.legR,
+        x: start.x, z: start.z, baseY: isl.terrain.heightAt(start.x, start.z), path: path, pi: (k + 1) % path.length,
+        face: rng() * 6.28, state: 'wave', t: 0, dur: 1.6 + rng(), ph: rng() * 6.28, rnd: rng, walkPh: rng() * 6.28,
+        hero: true, heroId: h.id
+      };
+      grp.rotation.y = r.face; grp.position.set(r.x, r.baseY, r.z);
+      isl.group.add(grp); isl.residents.push(r);
+    });
+  }
   function addResident(isl, u, idx) {
     var lot = isl.lotOf[u.id]; if (!lot) return;
+    var grp, legL, legR, body, armL, armR, head;
+    {
     var pal = resPalette(isl, idx), tpl = resTemplate(pal);
-    var grp = new THREE.Group();
-    var legL = new THREE.Mesh(tpl.leg, RES_MAT); legL.position.set(-0.16, 0.86, 0);
-    var legR = new THREE.Mesh(tpl.leg, RES_MAT); legR.position.set(0.16, 0.86, 0);
-    var body = new THREE.Group(); body.position.y = 0.86;
+    grp = new THREE.Group();
+    legL = new THREE.Mesh(tpl.leg, RES_MAT); legL.position.set(-0.16, 0.86, 0);
+    legR = new THREE.Mesh(tpl.leg, RES_MAT); legR.position.set(0.16, 0.86, 0);
+    body = new THREE.Group(); body.position.y = 0.86;
     var bodyM = new THREE.Mesh(tpl.body, RES_MAT); body.add(bodyM);
-    var armL = new THREE.Mesh(tpl.arm, RES_MAT); armL.position.set(-0.4, 0.62, 0);
-    var armR = new THREE.Mesh(tpl.arm, RES_MAT); armR.position.set(0.4, 0.62, 0);
-    var head = new THREE.Mesh(tpl.head, RES_MAT); head.position.y = 0.98;
+    armL = new THREE.Mesh(tpl.arm, RES_MAT); armL.position.set(-0.4, 0.62, 0);
+    armR = new THREE.Mesh(tpl.arm, RES_MAT); armR.position.set(0.4, 0.62, 0);
+    head = new THREE.Mesh(tpl.head, RES_MAT); head.position.y = 0.98;
     body.add(armL); body.add(armR); body.add(head);
     grp.add(legL); grp.add(legR); grp.add(body);
     /* 첫 번째 거주 학생 = 지금 학생의 캐릭터 — 옷장 꾸미기·대표 캐릭터를 얹는다 */
     if (idx === 0) addAvatarDeco(body, head);
     /* 4층 옥상 댄서(1.5배)와 같은 모델·재질. 섬 전체가 보일 때도 사람으로 읽히도록 살짝 크게 */
     grp.scale.setScalar(2.6);
+    }
     /* 발밑은은한 빛 — 섬 전체가 보이는 줌에서도 거주 학생이 눈에 띄게 */
     var th0 = THEME[isl.themeId];
     var foot = sprite(TEX.glow, th0.palette.glow, 3.0, 0.5);
@@ -7816,7 +7874,11 @@ const GNS = (function () {
   }
   function clearResidents(isl) {
     if (!isl.residents) { isl.residents = []; return; }
-    isl.residents.forEach(function (r) { isl.group.remove(r.grp); });
+    isl.residents.forEach(function (r) {
+      isl.group.remove(r.grp);
+      /* 대표 위인 모델은 학생마다 새로 병합한 것이라 지울 때 메모리도 돌려준다 */
+      if (r.hero) r.grp.traverse(function (o) { if (o.geometry) o.geometry.dispose(); });
+    });
     isl.residents = [];
   }
   function refreshResidents() {
@@ -7832,7 +7894,9 @@ const GNS = (function () {
       cands.sort(function (a, b) { return (b.act - a.act) || (b.fl - a.fl) || (a.u.index - b.u.index); });
       cands = cands.slice(0, RES_CAP);
       for (var k = 0; k < cands.length; k++) addResident(isl, cands[k].u, k);
+      addHeroResidents(isl);
     }
+    heroKeyNow = heroKey();
   }
 
   /* ==================================================================
