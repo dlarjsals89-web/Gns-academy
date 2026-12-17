@@ -2585,7 +2585,7 @@ const GNS = (function () {
            EXAM_NEED, NEED, NEED_SOURCES, EXAM_STAGES, NO_CALC, UNIT_NO_CALC };
 })();
 </script>
-<script src="gns-wallet.js?v=14"></script>
+<script src="gns-wallet.js?v=15"></script>
 <script>
 (function () {
   'use strict';
@@ -6577,6 +6577,45 @@ const GNS = (function () {
     }
   }
 
+  /* ---------- 🕺 학생 캐릭터 옥상 댄서 ----------
+     지금 학생의 아바타(머리·표정·옷장)를 머리·몸통·팔·다리로 나눈 그림 캐릭터(GNS_AVATAR.rig)로 한 장의 캔버스에 그리고,
+     모든 옥상 무대가 그 캔버스를 같은 그림판(스프라이트)으로 나눠 쓴다 → 무대가 많아도 그리기는 한 번(초당 15장).
+     춤은 코인 상점 '춤 상점'에서 사서 고른 것(지갑 dances.on). */
+  var STU_RIG = { cv: null, ctx: null, tex: null, mat: null, rig: null, key: '', dance: 'groove', last: -1, users: 0 };
+  function stuRigInit() {
+    if (STU_RIG.cv) return;
+    var c = document.createElement('canvas'); c.width = 256; c.height = 320;
+    STU_RIG.cv = c; STU_RIG.ctx = c.getContext('2d');
+    STU_RIG.tex = new THREE.CanvasTexture(c);
+    STU_RIG.mat = new THREE.SpriteMaterial({ map: STU_RIG.tex, transparent: true, alphaTest: 0.05, depthWrite: true });
+  }
+  function stuDancer() {
+    stuRigInit();
+    var g = new THREE.Group();
+    var sp = new THREE.Sprite(STU_RIG.mat);
+    sp.center.set(0.5, 0.04); sp.scale.set(2.5, 3.125, 1); sp.position.y = 0.02;
+    g.add(sp);
+    var foot = sprite(TEX.glow, 0xFFF2CE, 2.4, 0.4); foot.position.y = 0.08; g.add(foot);
+    return { group: g, sprite: sp };
+  }
+  function stuRigTick(t) {
+    var A = window.GNS_AVATAR;
+    if (!STU_RIG.users || !A || !A.rig) { STU_RIG.users = 0; return; }
+    STU_RIG.users = 0;
+    if (t - STU_RIG.last < 1 / 15) return;
+    STU_RIG.last = t;
+    var st = currentStudent(), av = null, dance = 'groove';
+    try { av = st && A.of ? A.of(st.id) : A.DEF; dance = st && A.danceOf ? A.danceOf(st.id).on : 'groove'; } catch (e) { }
+    var key = JSON.stringify(av) + '|' + dance;
+    if (key !== STU_RIG.key || !STU_RIG.rig || !STU_RIG.rig.ready) {
+      STU_RIG.rig = A.rig(av || A.DEF); STU_RIG.dance = dance;
+      if (STU_RIG.rig && STU_RIG.rig.ready) STU_RIG.key = key; else STU_RIG.key = '';
+    }
+    if (!STU_RIG.rig || !STU_RIG.rig.ready) return;
+    var x = STU_RIG.ctx; x.clearRect(0, 0, 256, 320);
+    A.rigDraw(x, 256, 320, STU_RIG.rig, A.pose(STU_RIG.dance, t));
+    STU_RIG.tex.needsUpdate = true;
+  }
   function makeDancer(pal, seedv) {
     var g = new THREE.Group();
     var skin = stdMat(0xF3CDA8, { roughness: 0.85 });
@@ -6648,7 +6687,9 @@ const GNS = (function () {
     var res = fn(staticGrp, dynGrp, Math.min(stage, 3), P, seed) || {};
     var out = new THREE.Group();
     out.add(bakeGroup(staticGrp));
-    var top = res.top || 8, tick = res.tick || null, deckY = 0;
+    /* 건물 14종 중 10종은 꼭대기 높이를 숫자로 돌려준다 — 예전엔 이걸 못 읽어 높이 8로 두는 바람에
+       탑·회관·대장간·첨탑 같은 높은 건물은 4층 옥상 무대가 건물 속에 파묻혔다 (2026-12-18) */
+    var top = (typeof res === 'number') ? res : (res.top || 8), tick = (typeof res === 'object' && res.tick) || null, deckY = 0;
     if (stage >= 4) {
       var staticC = new THREE.Group();
       var ctop = addChallengeTop(staticC, top, P, seed);
@@ -6927,7 +6968,8 @@ const GNS = (function () {
       var th = THEME[isl.themeId];
       pal = Object.assign({}, th.ava);
       if (st && st.avatar && /^#[0-9a-f]{6}$/i.test(st.avatar.color || '')) pal.shirt = new THREE.Color(st.avatar.color).getHex();
-      var dv = makeDancer(pal, (u.tierRank + 1) * 0.37);
+      /* 🕺 옥상 무대 — 학생 캐릭터(팔다리가 움직이는 그림)가 코인 상점에서 고른 춤을 춘다 */
+      var dv = stuDancer();
       dv.baseY = built.deckY; dv.group.position.set(0, built.deckY, 0.25); dv.group.scale.setScalar(0.001);
       dv.pop = 0;
       built.group.add(dv.group); nr.dancer = dv;
@@ -8256,7 +8298,7 @@ const GNS = (function () {
         if (rec.dancer) {
           var dv = rec.dancer;
           if (dv.pop < 1) { dv.pop = Math.min(1, dv.pop + dt / 0.7); dv.group.scale.setScalar(Math.max(0.001, (1 - Math.pow(1 - dv.pop, 3)) * 1.5)); }
-          danceAva(dv, elapsed);
+          if (dv.sprite) STU_RIG.users++; else danceAva(dv, elapsed);
         }
       }
       if (isl.residents && isl.residents.length) {
@@ -8290,6 +8332,7 @@ const GNS = (function () {
     }
     controls.update();
     renderer.render(scene, camera);
+    stuRigTick(elapsed);
     updateLabels();
     updateLotTags();
     relTick(dt, elapsed);

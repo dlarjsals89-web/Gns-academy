@@ -3417,6 +3417,195 @@ var AV_SPR = {"v":"v12-sd","scale":0.55,"fixed":{"cx":515,"feet":1414,"hh":1338}
     return av;
   }
 
+  /* =====================================================================
+     🕺 움직이는 학생 캐릭터 (GNS_AVATAR.rig) — 같은 SD 그림을 머리·몸통·양팔·양다리로 나눠
+     관절마다 돌려서 걷고 · 손 흔들고 · 뛰고 · 춤춘다. 머리 모양·표정·옷장 아이템도 부위에 붙어 같이 움직인다.
+     · 20가지 옷 색 몸 그림이 모두 같은 틀이라 부위 경계(틀 좌표)를 한 번만 정해 두면 모든 학생에게 맞는다.
+     · 부위 그림은 처음 한 번 만들어 두고(오프스크린 캔버스), 매 프레임엔 6장을 돌려 그리기만 한다 → 가볍다.
+     ===================================================================== */
+  var RIG_FW = 1040, RIG_FH = 1460, RIG_Q = 0.5;      /* 틀 크기 · 부위 캔버스 해상도(틀의 절반) */
+  function rigF(x, y) { return [205 + x * 619 / 340, 69 + y * 1350 / 743]; }   /* 몸 그림(340×743) → 틀 좌표 */
+  var RIG_POLY = {
+    head:  [[0, 0], [340, 0], [340, 323], [0, 323]],
+    /* 몸통 — 어깨 둥근 부분까지는 몸통에도 남겨 팔을 들어도 어깨가 비지 않게 */
+    torso: [[100, 300], [240, 300], [236, 380], [240, 445], [244, 562], [96, 562], [100, 445], [104, 380]],
+    /* 팔 — 어깨 이음선(소매 위) → 겨드랑이 → 옆구리 바깥을 따라 나눈다 (짧은 소매·후드 긴 소매 모두) */
+    armL:  [[0, 300], [124, 324], [113, 380], [100, 446], [92, 562], [0, 590]],
+    armR:  [[340, 300], [216, 324], [227, 380], [240, 446], [248, 562], [340, 590]],
+    legL:  [[80, 505], [170, 505], [170, 743], [34, 743]],
+    legR:  [[166, 505], [262, 505], [306, 743], [166, 743]]
+  };
+  var RIG_PIV = { head: rigF(170, 322), torso: rigF(170, 520), armL: rigF(110, 352), armR: rigF(230, 352), legL: rigF(126, 512), legR: rigF(212, 512) };
+  function rigClip(ctx, name) {
+    var P = RIG_POLY[name]; ctx.beginPath();
+    for (var i = 0; i < P.length; i++) { var q = rigF(P[i][0], P[i][1]); if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }
+    ctx.closePath(); ctx.clip();
+  }
+  function rigCanvas() {
+    var c = document.createElement('canvas'); c.width = Math.round(RIG_FW * RIG_Q); c.height = Math.round(RIG_FH * RIG_Q);
+    var x = c.getContext('2d'); x.scale(RIG_Q, RIG_Q); x.imageSmoothingEnabled = true; if ('imageSmoothingQuality' in x) x.imageSmoothingQuality = 'high';
+    return { c: c, x: x };
+  }
+  function rigBuild(av) {
+    av = normAvatar(av);
+    var cos = av.cos || [];
+    var W = { aura: cosWornOf(cos, 'aura'), back: cosWornOf(cos, 'back'), body: cosWornOf(cos, 'body'), eye: cosWornOf(cos, 'eye'), head: cosWornOf(cos, 'head'), hand: cosWornOf(cos, 'hand') };
+    var L = {
+      body: avPic('body', avColorId(av.color)), bodyCos: avPic('cos', W.body), back: avPic('cos', W.back), hair: avPic('hair', av.hair),
+      headCos: avPic('cos', W.head), face: avPic('face', av.face), eyeCos: avPic('cos', W.eye),
+      acc: avPic('acc', av.acc && av.acc !== 'none' ? av.acc : null), hand: avPic('cos', W.hand)
+    };
+    var need = Object.keys(L).filter(function (k) { return L[k]; });
+    var imgs = {}, missing = 0;
+    need.forEach(function (k) { var im = avLoad(L[k]); if (im) imgs[k] = im; else if (avImgState(L[k]) !== 2) missing++; });
+    var rig = { av: av, ready: false, parts: null, aura: W.aura, lock: {} };
+    /* 손 소품 그림에는 쥔 손·팔까지 그려져 있다 → 소품과 겹치는 손은 소품을 쥔 채 고정한다 */
+    if (L.hand) {
+      var hb = [L.hand.x, L.hand.y, L.hand.x + L.hand.w, L.hand.y + L.hand.h];
+      var hit = function (a, b) { var p0 = rigF(a[0], a[1]), p1 = rigF(b[0], b[1]); return hb[0] < p1[0] && hb[2] > p0[0] && hb[1] < p1[1] && hb[3] > p0[1]; };
+      if (hit([18, 468], [88, 548])) rig.lock.armL = 1;
+      if (hit([252, 468], [322, 548])) rig.lock.armR = 1;
+    }
+    if (missing) return rig;                       /* 그림이 오는 중 — 다시 부르면 된다 */
+    function lay(ctx, k) { var a = L[k], im = imgs[k]; if (a && im) ctx.drawImage(im, a.x, a.y, a.w, a.h); }
+    var parts = {};
+    /* 몸통 — 날개·망토(뒤) + 몸 + 의상 + 목도리 */
+    ['torso', 'armL', 'armR', 'legL', 'legR'].forEach(function (nm) {
+      var p = rigCanvas(); p.x.save(); rigClip(p.x, nm); lay(p.x, 'body'); lay(p.x, 'bodyCos');
+      if (nm === 'torso' && av.acc === 'scarf') lay(p.x, 'acc');
+      p.x.restore();
+      parts[nm] = p.c;
+    });
+    if (L.hand) { var hn = rigCanvas(); lay(hn.x, 'hand'); parts.hand = hn.c; }
+    var bk = rigCanvas(); lay(bk.x, 'back'); parts.back = bk.c;
+    /* 머리 — 얼굴·머리카락(모자 가림)·모자·안경·장신구 */
+    var hd = rigCanvas();
+    hd.x.save(); rigClip(hd.x, 'head'); lay(hd.x, 'body'); hd.x.restore();
+    var hatKeys = [];
+    if (W.head && AV_HATCLIP['cos:' + W.head]) hatKeys.push('cos:' + W.head);
+    if (av.acc && AV_HATCLIP['acc:' + av.acc]) hatKeys.push('acc:' + av.acc);
+    hd.x.save(); avHairClip(hd.x, hatKeys); lay(hd.x, 'hair'); hd.x.restore();
+    lay(hd.x, 'headCos'); lay(hd.x, 'face'); lay(hd.x, 'eyeCos');
+    if (av.acc && av.acc !== 'none' && av.acc !== 'scarf') lay(hd.x, 'acc');
+    parts.head = hd.c;
+    rig.parts = parts; rig.ready = true;
+    return rig;
+  }
+  /* 한 프레임 그리기 — pose: { x, y(위로 +), rot, sx, sy, torso, head, armL, armR, legL, legR } (라디안, 화면 시계방향 +) */
+  function rigDraw(ctx, W, H, rig, pose) {
+    if (!rig || !rig.ready) return false;
+    pose = Object.assign({}, pose || {});
+    /* 소품을 쥔 손이 인사·춤 동작을 맡으면 반대 손이 대신한다 */
+    if (rig.lock.armR && !rig.lock.armL && (pose.armR || 0) < -0.9 && Math.abs(pose.armL || 0) < 0.6) { pose.armL = -pose.armR; }
+    if (rig.lock.armL && !rig.lock.armR && (pose.armL || 0) > 0.9 && Math.abs(pose.armR || 0) < 0.6) { pose.armR = -pose.armL; }
+    var F = AV_SPR.fixed, S = (H * 0.86) / F.hh, sw = (W * 0.98) / 700; if (sw < S) S = sw;
+    var P = rig.parts;
+    function part(nm, ang, piv) {
+      var c = P[nm]; if (!c) return;
+      piv = piv || RIG_PIV[nm];
+      ctx.save();
+      if (ang) { ctx.translate(piv[0], piv[1]); ctx.rotate(ang); ctx.translate(-piv[0], -piv[1]); }
+      ctx.drawImage(c, 0, 0, RIG_FW, RIG_FH);
+      ctx.restore();
+    }
+    ctx.save();
+    ctx.translate(W / 2, H * 0.95);
+    ctx.scale(S * (pose.sx || 1), S * (pose.sy || 1));
+    if (pose.flip) ctx.scale(-1, 1);
+    ctx.translate(-F.cx + (pose.x || 0), -F.feet - (pose.y || 0));
+    if (rig.aura) avAuraSprite(ctx, rig.aura, false);
+    /* 그림자 */
+    ctx.fillStyle = 'rgba(18,24,36,.18)'; ctx.beginPath(); ctx.ellipse(F.cx - (pose.x || 0), F.feet - 6 + (pose.y || 0), 190 * (1 - Math.min(0.5, (pose.y || 0) / 400)), 34, 0, 0, Math.PI * 2); ctx.fill();
+    /* 몸 전체 기울기(허리 기준) */
+    var hip = RIG_PIV.torso;
+    if (pose.rot) { ctx.translate(hip[0], hip[1]); ctx.rotate(pose.rot); ctx.translate(-hip[0], -hip[1]); }
+    part('legL', pose.legL); part('legR', pose.legR);
+    /* 몸통 위쪽(머리·팔)은 허리를 축으로 함께 기운다 */
+    ctx.save();
+    if (pose.torso) { ctx.translate(hip[0], hip[1]); ctx.rotate(pose.torso); ctx.translate(-hip[0], -hip[1]); }
+    part('back', pose.back || 0, RIG_PIV.torso);
+    part('torso', 0);
+    part('head', pose.head);
+    /* 팔은 머리보다 나중에 — 손을 머리 위로 들어도 팔이 보이게 */
+    part('armL', rig.lock.armL ? 0 : pose.armL); part('armR', rig.lock.armR ? 0 : pose.armR);
+    part('hand', 0, RIG_PIV.torso);
+    ctx.restore();
+    if (rig.aura) avAuraSprite(ctx, rig.aura, true);
+    ctx.restore();
+    return true;
+  }
+  /* 🎵 움직임 — t(초)로 자세를 만든다. 춤은 상점에서 사는 '춤 상품'의 id 와 같다 */
+  var RIG_MOVES = {
+    idle: function (t) { return { sy: 1 + Math.sin(t * 2) * 0.012, armL: 0.05 + Math.sin(t * 1.3) * 0.04, armR: -0.05 - Math.sin(t * 1.3) * 0.04, head: Math.sin(t * 0.8) * 0.04 }; },
+    walk: function (t) { var s = Math.sin(t * 7); return { y: Math.abs(s) * 14, legL: s * 0.32, legR: -s * 0.32, armL: -s * 0.45, armR: -s * 0.45, torso: s * 0.03, head: -s * 0.03 }; },
+    wave: function (t) { return { armR: -2.5 + Math.sin(t * 10) * 0.35, armL: 0.08, head: -0.1, torso: Math.sin(t * 10) * 0.02, y: Math.abs(Math.sin(t * 5)) * 6 }; },
+    jump: function (t) { var k = (t % 1.1) / 1.1, up = Math.max(0, Math.sin(k * Math.PI * 1.25 - 0.2)); return { y: up * 120, sy: 1 + (up > 0.1 ? 0.04 : -0.06), armL: 2.4 * up, armR: -2.4 * up, legL: 0.15 * up, legR: -0.15 * up }; }
+  };
+  /* 🕺 춤 상품 — 코인 상점에서 사서 '추기'로 고르면, 3D 하늘섬 4층 건물 옥상에서 학생 캐릭터가 이 춤을 춘다.
+     2026년 숏폼 유행(파라파라·캣댄스·포인트 안무 챌린지 등)에서 동작을 따 왔고, 곡·가수 이름은 쓰지 않는다. */
+  function rigSm(x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }
+  function rigBeat(t, bpm) { return t * (bpm || 120) / 60; }
+  var GNS_DANCES_LIST = [
+    { id: 'groove', name: '기본 리듬', icon: '🎶', price: 0, rarity: 'common', ds: '무릎으로 리듬 타며 어깨 들썩 — 처음부터 가지고 있어요',
+      pose: function (t) { var b = rigBeat(t, 110) * Math.PI * 2, s = Math.sin(b); return { y: Math.abs(Math.sin(b / 2)) * 16, torso: s * 0.05, head: -s * 0.05, armL: 0.25 + s * 0.15, armR: -0.25 + s * 0.15, legL: Math.max(0, s) * 0.08, legR: Math.min(0, s) * 0.08 }; } },
+    { id: 'parapara', name: '파라파라', icon: '🙌', price: 280, rarity: 'rare', ds: '2026년 최고 유행 밈 — 박자마다 팔을 번갈아 뻗는 손 춤',
+      pose: function (t) { var b = rigBeat(t, 128), k = b % 2, a = rigSm(k < 1 ? k * 3 : (k - 1) * 3), up = k < 1 ? a : 1 - a;
+        var st = Math.sin(b * Math.PI); return { armR: -0.35 - up * 1.95, armL: 0.35 + (1 - up) * 1.95, head: (up - 0.5) * 0.14, torso: (0.5 - up) * 0.06, y: Math.abs(st) * 10, legL: Math.max(0, st) * 0.1, legR: Math.min(0, st) * 0.1 }; } },
+    { id: 'catdance', name: '냥냥 캣댄스', icon: '🐱', price: 180, rarity: 'common', ds: '고양이 손을 머리 옆에 들고 냥냥 — 숏폼 캣댄스 밈',
+      pose: function (t) { var b = rigBeat(t, 120) * Math.PI * 2, s = Math.sin(b); return { armL: 2.05 + Math.sin(b * 2) * 0.18, armR: -2.05 + Math.sin(b * 2 + 1) * 0.18, rot: s * 0.07, head: s * 0.1, y: Math.abs(s) * 8 }; } },
+    { id: 'heart', name: '손하트 포인트', icon: '💗', price: 150, rarity: 'common', ds: '머리 위 큰 하트 → 가슴 앞 하트, 쉬운 포인트 안무',
+      pose: function (t) { var b = rigBeat(t, 100), k = b % 4, up = k < 2 ? rigSm(k) : 1 - rigSm(k - 2); return { armL: 0.5 + up * 2.2, armR: -0.5 - up * 2.2, head: Math.sin(b * Math.PI) * 0.08, rot: (up - 0.5) * 0.06, y: up * 8 }; } },
+    { id: 'shuffle', name: '셔플 스텝', icon: '👟', price: 320, rarity: 'rare', ds: '발을 번갈아 차며 미끄러지는 신나는 스텝',
+      pose: function (t) { var b = rigBeat(t, 130) * Math.PI * 2, s = Math.sin(b), c = Math.cos(b); return { legL: Math.max(0, s) * 0.55, legR: Math.min(0, s) * 0.55, armL: 0.35 - s * 0.5, armR: -0.35 - s * 0.5, x: c * 30, y: Math.abs(s) * 18, torso: -s * 0.05 }; } },
+    { id: 'robot', name: '로봇 춤', icon: '🤖', price: 260, rarity: 'rare', ds: '삐빅— 딱딱 끊어지는 로봇 동작',
+      pose: function (t) { var q = Math.floor(t * 3) % 8, P = [[0.3, -0.3, 0, 0], [1.57, -0.3, 0.1, 0], [1.57, -1.57, 0.1, 0], [0.3, -1.57, -0.1, 0.05], [0.3, -0.3, 0, -0.05], [2.4, -2.4, 0, 0], [1.57, -1.57, -0.12, 0], [0.3, -0.3, 0.12, 0]][q];
+        return { armL: P[0], armR: P[1], head: P[2], torso: P[3], y: (q % 2) * 6 }; } },
+    { id: 'armwave', name: '팔 웨이브', icon: '🌊', price: 520, rarity: 'epic', ds: '양팔을 펼치고 물결이 어깨를 타고 넘어가는 웨이브',
+      pose: function (t) { var b = rigBeat(t, 90) * Math.PI * 2; return { armL: 1.5 + Math.sin(b) * 0.35, armR: -1.5 + Math.sin(b - 1.6) * 0.35, head: Math.sin(b - 0.8) * 0.12, torso: Math.sin(b - 0.8) * 0.06, y: (Math.sin(b * 2) + 1) * 5 }; } },
+    { id: 'floss', name: '플로스', icon: '🕺', price: 480, rarity: 'epic', ds: '팔은 한쪽으로, 엉덩이는 반대로 — 전 세계 어린이 인기 춤',
+      pose: function (t) { var b = rigBeat(t, 140) * Math.PI * 2, s = Math.sin(b); return { armL: 0.45 + s * 0.6, armR: -0.45 + s * 0.6, rot: -s * 0.1, x: -s * 24, head: s * 0.05 }; } },
+    { id: 'cheer', name: '응원단 치어', icon: '📣', price: 300, rarity: 'rare', ds: 'V자로 팔 뻗고 점프! 시험 통과 응원 세리머니',
+      pose: function (t) { var k = (t % 1) , up = Math.max(0, Math.sin(k * Math.PI)); var v = Math.floor(t) % 2; return { y: up * 70, armL: v ? 2.5 : 1.2, armR: v ? -2.5 : -1.2, legL: up * 0.2, legR: -up * 0.2, head: v ? -0.06 : 0.06 }; } },
+    { id: 'gise', name: '기세 막춤', icon: '🔥', price: 650, rarity: 'epic', ds: '흥만 있으면 된다 — 팔다리 아무렇게나 기세 좋게',
+      pose: function (t) { var b = rigBeat(t, 150) * Math.PI * 2; return { armL: 1.2 + Math.sin(b * 1.3) * 1.1, armR: -1.2 + Math.sin(b * 0.9 + 2) * 1.1, legL: Math.max(0, Math.sin(b)) * 0.35, legR: Math.min(0, Math.sin(b + 1)) * 0.35, rot: Math.sin(b * 0.5) * 0.12, head: Math.sin(b * 1.7) * 0.15, y: Math.abs(Math.sin(b)) * 26 }; } },
+    { id: 'spin', name: '빙글빙글 턴', icon: '🌀', price: 900, rarity: 'legendary', ds: '팔을 펼치고 제자리에서 빙그르르 한 바퀴',
+      pose: function (t) { var k = (t % 2.4) / 2.4, ang = rigSm(Math.min(1, k * 1.6)) * Math.PI * 2, c = Math.cos(ang); return { sx: Math.max(0.12, Math.abs(c)), flip: c < 0, armL: 1.3 + (1 - Math.abs(c)) * 0.6, armR: -1.3 - (1 - Math.abs(c)) * 0.6, y: Math.sin(Math.min(1, k * 1.6) * Math.PI) * 30 }; } },
+    { id: 'victory', name: '승리의 세리머니', icon: '🏆', price: 1500, rarity: 'mythic', ds: '점프 → 주먹 불끈 → 한 바퀴 돌고 브이! 단원 완공 기념 최종 세리머니',
+      pose: function (t) { var k = t % 4;
+        if (k < 1) { var u = Math.sin(k * Math.PI); return { y: u * 110, armL: 2.6 * u, armR: -2.6 * u, legL: 0.2 * u, legR: -0.2 * u }; }
+        if (k < 2) { var p = Math.sin((k - 1) * Math.PI * 4); return { armR: -2.2 - p * 0.3, armL: 0.3, torso: -0.06, head: -0.08, y: Math.abs(p) * 10 }; }
+        if (k < 3.2) { var a = rigSm((k - 2) / 1.2) * Math.PI * 2, c = Math.cos(a); return { sx: Math.max(0.12, Math.abs(c)), flip: c < 0, armL: 1.4, armR: -1.4 }; }
+        return { armR: -2.7, armL: 0.25, head: -0.12, torso: -0.04 }; } }
+  ];
+  var GNS_DANCES = {}; GNS_DANCES_LIST.forEach(function (d) { GNS_DANCES[d.id] = d; });
+  window.GNS_DANCES = GNS_DANCES;
+  function danceOf(sid) {
+    var r = record(sid) || {}; var d = isObj(r.dances) ? r.dances : {};
+    var owned = { groove: true }; if (isObj(d.owned)) Object.keys(d.owned).forEach(function (k) { if (GNS_DANCES[k] && d.owned[k]) owned[k] = true; });
+    var on = (typeof d.on === 'string' && owned[d.on]) ? d.on : 'groove';
+    return { owned: owned, on: on };
+  }
+  function danceBuy(sid, id) {
+    var d = GNS_DANCES[id]; if (!d) return { ok: false, reason: 'item' };
+    var r = record(sid); if (!r) return { ok: false, reason: 'student' };
+    var cur = danceOf(sid);
+    if (cur.owned[id]) return { ok: false, reason: 'owned' };
+    if (r.coins < d.price) return { ok: false, reason: 'coins', need: d.price - r.coins };
+    var next = Object.assign({}, r); next.coins = r.coins - d.price;
+    var owned = Object.assign({}, cur.owned); owned[id] = true;
+    next.dances = { owned: owned, on: id };          /* 사면 바로 그 춤을 춘다 */
+    writeOf(sid, next, 'dance-buy');
+    return { ok: true, coins: next.coins };
+  }
+  function danceSet(sid, id) {
+    var r = record(sid); if (!r) return false; var cur = danceOf(sid);
+    if (!cur.owned[id]) return false;
+    var next = Object.assign({}, r); next.dances = { owned: cur.owned, on: id }; writeOf(sid, next, 'dance-on'); return true;
+  }
+  function rigPose(name, t) {
+    var f = RIG_MOVES[name] || (window.GNS_DANCES && window.GNS_DANCES[name] && window.GNS_DANCES[name].pose) || RIG_MOVES.idle;
+    try { return f(t) || {}; } catch (e) { return {}; }
+  }
   /* 예전 그림(도형) — 그림 파일을 못 받았을 때만 쓴다 */
   function avDrawLegacy(ctx, W, H, av, opt) {
     if (!ctx) return null;
@@ -3699,6 +3888,11 @@ var AV_SPR = {"v":"v12-sd","scale":0.55,"fixed":{"cx":515,"feet":1414,"hh":1338}
     SETS: AV_SETS.map(function (s) { return Object.assign({}, s, { items: s.items.slice() }); }),
     cosmeticItem: cosItem, slotOf: cosSlot, wornOf: cosWornOf,
     norm: normAvatar, draw: drawAvatar, label: avLabel, picker: avPicker,
+    /* 🕺 움직이는 학생 캐릭터 */
+    rig: rigBuild, rigDraw: rigDraw, pose: rigPose, MOVES: RIG_MOVES,
+    DANCES: GNS_DANCES_LIST, danceOf: function (sid) { return danceOf(sid == null ? activeId() : sid); },
+    buyDance: function (id, sid) { return danceBuy(sid == null ? activeId() : sid, id); },
+    setDance: function (id, sid) { return danceSet(sid == null ? activeId() : sid, id); },
     of: stuAvatar, set: stuSetAvatar,
     canvas: function (av, w, h) {
       w = w || 264; h = h || 352;
