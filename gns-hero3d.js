@@ -39,6 +39,7 @@
     M = {
       grad: grad,
       toon: new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap: grad }),
+      flatToon: new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap: grad, flatShading: true }),
       glow: new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true }),
       line: new THREE.MeshBasicMaterial({ color: OUTLINE, side: THREE.BackSide })
     };
@@ -59,7 +60,7 @@
       bk.c.push(cc.r, cc.g, cc.b);
     }
   }
-  Part.prototype.bake = function (lineW) {
+  Part.prototype.bake = function (lineW, flat) {
     var THREE = three(), MM = mats();
     var bks = { toon: { p: [], n: [], c: [] }, glow: { p: [], n: [], c: [] }, line: { p: [], n: [] } };
     var m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
@@ -87,7 +88,7 @@
       src.dispose(); g.dispose();
     });
     var out = new THREE.Group();
-    [['toon', MM.toon], ['glow', MM.glow], ['line', MM.line]].forEach(function (pr) {
+    [['toon', flat ? MM.flatToon : MM.toon], ['glow', MM.glow], ['line', MM.line]].forEach(function (pr) {
       var bk = bks[pr[0]]; if (!bk.p.length) return;
       var geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(bk.p, 3));
@@ -122,7 +123,11 @@
       tor: new THREE.TorusGeometry(1, 0.14, 8, 24),
       torThin: new THREE.TorusGeometry(1, 0.06, 6, 28),
       torHalf: new THREE.TorusGeometry(1, 0.08, 6, 16, Math.PI),
-      oct: new THREE.OctahedronGeometry(1, 0)
+      oct: new THREE.OctahedronGeometry(1, 0),
+      ico1: new THREE.IcosahedronGeometry(1, 1),
+      ico0: new THREE.IcosahedronGeometry(1, 0),
+      cyl6: new THREE.CylinderGeometry(1, 1, 1, 6),
+      cone5: new THREE.ConeGeometry(1, 1, 5)
     };
     return G;
   }
@@ -222,6 +227,8 @@
     var THREE = three(); if (!THREE) return null;
     opts = opts || {};
     var hero = (typeof heroOrId === 'string') ? heroById(heroOrId) : heroOrId;
+    /* 피타고라스 전용: 로우폴리 3D + 목·어깨·팔꿈치·고관절·무릎 전 관절 가동 모델 */
+    if (hero && hero.id === 'pythagoras' && opts.puppet !== true) return buildPythagorasLowPoly3D(hero, opts);
     /* 기본: 상점 그림 그대로 움직이는 '그림 인형' — 그림이 없거나 opts.puppet === false 면 3D 모델 */
     if (hero && opts.puppet !== false && PUPPET[hero.id]) return buildPuppet(hero, opts);
     var lk = Object.assign({}, DEF_LOOK, (hero && hero.look) || {});
@@ -332,6 +339,195 @@
       lab.position.set(0, 0.86 + 1.6, 0); root.add(lab); fx.label = lab;
     }
     return { group: root, body: body, head: head, armL: armL, armR: armR, legL: legL, legR: legR, cape: cape, fx: fx, look: lk, hero: hero, elem: elem, stage: stage, baseY: 0 };
+  }
+
+  /* =====================================================================
+     🗿 피타고라스 전용 로우폴리 3D 모델 (목·어깨·팔꿈치·고관절·무릎 관절)
+     ===================================================================== */
+  function buildPythagorasLowPoly3D(hero, opts) {
+    var THREE = three(), g = geos(), MM = mats(), LW = opts.line == null ? 0.011 : opts.line;
+    var elem = opts.elem || (hero && hero.elem) || 'grass';
+    var stage = opts.stage;
+    if (!stage && hero && window.getHero108Stage) { try { stage = window.getHero108Stage(hero.id); } catch (e) { } }
+    stage = Math.max(1, Math.min(5, stage || 5));
+    var E = (window.GNS_ELEM && window.GNS_ELEM[elem]) || null;
+    var EC = col((E && E.color) || ELEM_COL[elem] || '#37C98F');
+    var C = {
+      skin: col('#F5D0B5'), skinD: col('#E0B08E'),
+      hair: col('#F4F5F7'), hairD: col('#D6DDE6'),
+      robe: col('#F2EFE6'), robe2: col('#236B43'), robeD: col('#17492E'),
+      gold: col('#E8B84B'), goldD: col('#B38224'),
+      glove: col('#6E472B'), wood: col('#7A4E2D'),
+      leaf: col('#4DB857'), leafD: col('#2F8A3A'),
+      gem: col('#2CE078'), elem: EC, elemL: mix(EC, col('#FFFFFF'), 0.45),
+      eye: '#2BA84A'
+    };
+    var root = new THREE.Group();
+
+    /* --- 다리: 고관절(y=0.44) → 허벅지 → 무릎(y=-0.18) → 정강이 + 부츠 --- */
+    function makeLeg(x) {
+      var hip = new THREE.Group(); hip.position.set(x, 0.44, 0);
+      var UP = new Part();
+      UP.add(g.cyl6, C.robe2, [0, -0.09, 0], 0, [0.085, 0.2, 0.085]);
+      UP.add(g.ico0, C.gold, [0, -0.18, 0.04], 0, [0.065, 0.055, 0.055]); /* 무릎 보호대 */
+      hip.add(UP.bake(LW, true));
+
+      var knee = new THREE.Group(); knee.position.set(0, -0.18, 0);
+      var DN = new Part();
+      DN.add(g.cyl6, C.glove, [0, -0.1, 0], 0, [0.072, 0.2, 0.072]);
+      DN.add(g.cyl6, C.gold, [0, -0.04, 0], 0, [0.082, 0.05, 0.082]);
+      DN.add(g.box, C.gold, [0, -0.22, 0.04], [0.06, 0, 0], [0.145, 0.11, 0.23]);
+      DN.add(g.cone5, C.goldD, [0, -0.22, 0.16], [Math.PI / 2, 0, 0], [0.072, 0.08, 0.06]);
+      knee.add(DN.bake(LW, true));
+      hip.add(knee);
+      root.add(hip);
+      return { hip: hip, knee: knee };
+    }
+    var L = makeLeg(-0.115), R = makeLeg(0.115);
+
+    /* --- 몸통(y=0.44): 화이트·골드·에메랄드 로브 + 어깨갑옷 + 보석 벨트 --- */
+    var body = new THREE.Group(); body.position.set(0, 0.44, 0);
+    var B = new Part();
+    B.add(g.cyl6, C.robe, [0, 0.23, 0], 0, [0.21, 0.42, 0.16]);
+    B.add(g.cone5, C.robe, [0, -0.03, 0], 0, [0.33, 0.38, 0.26]);
+    B.add(g.box, C.robe2, [0, -0.02, 0.14], [0.12, 0, 0], [0.12, 0.34, 0.04]);
+    B.add(g.box, C.gold, [0, -0.02, 0.162], [0.12, 0, 0], [0.045, 0.33, 0.02], false, true);
+    B.add(g.cyl6, C.gold, [0, 0.08, 0], 0, [0.225, 0.06, 0.175]);
+    B.add(g.oct, C.gem, [0, 0.08, 0.185], 0, [0.052, 0.065, 0.035], true);
+    /* 흉갑 & 에메랄드 브로치 */
+    B.add(g.box, C.gold, [0, 0.29, 0.115], [0.08, 0, 0], [0.28, 0.18, 0.07]);
+    B.add(g.oct, C.gem, [0, 0.29, 0.16], 0, [0.04, 0.05, 0.025], true);
+    /* 로우폴리 금빛 어깨갑옷 */
+    [-1, 1].forEach(function (sx) {
+      B.add(g.ico0, C.gold, [sx * 0.24, 0.38, 0], [0, 0, -sx * 0.45], [0.14, 0.1, 0.13]);
+      B.add(g.oct, C.gem, [sx * 0.27, 0.42, 0.06], 0, [0.032, 0.038, 0.024], true);
+    });
+    body.add(B.bake(LW, true));
+
+    /* 망토 (등 피벗) */
+    var cape = new THREE.Group(); cape.position.set(0, 0.42, -0.14);
+    var CP = new Part();
+    CP.add(g.box, C.robe, [0, -0.32, -0.03], [0.12, 0, 0], [0.54, 0.72, 0.035]);
+    CP.add(g.box, C.robe2, [0, -0.32, -0.005], [0.12, 0, 0], [0.47, 0.66, 0.02], false, true);
+    CP.add(g.box, C.gold, [0, -0.67, -0.07], [0.12, 0, 0], [0.56, 0.05, 0.045], false, true);
+    cape.add(CP.bake(LW, true)); body.add(cape);
+
+    /* --- 팔: 어깨 → 상완 → 팔꿈치(y=-0.16) → 하완·장갑 (+ 왼손 에메랄드 지팡이) --- */
+    function makeArm(x, withStaff) {
+      var sh = new THREE.Group(); sh.position.set(x, 0.37, 0);
+      var UA = new Part();
+      UA.add(g.cyl6, C.robe, [0, -0.08, 0], 0, [0.072, 0.17, 0.072]);
+      UA.add(g.ico0, C.gold, [0, -0.16, 0], 0, [0.068, 0.06, 0.068]);
+      sh.add(UA.bake(LW, true));
+
+      var el = new THREE.Group(); el.position.set(0, -0.16, 0);
+      var FA = new Part();
+      FA.add(g.cyl6, C.robe, [0, -0.07, 0], 0, [0.064, 0.15, 0.064]);
+      FA.add(g.cyl6, C.gold, [0, -0.13, 0], 0, [0.075, 0.045, 0.075]);
+      FA.add(g.ico0, C.glove, [0, -0.18, 0.01], 0, [0.068, 0.068, 0.072]);
+      if (withStaff) {
+        var hy = -0.18;
+        FA.add(g.cyl6, C.wood, [0, hy + 0.28, 0.06], 0, [0.028, 1.18, 0.028]);
+        FA.add(g.cyl6, C.gold, [0, hy + 0.82, 0.06], 0, [0.048, 0.05, 0.048]);
+        /* 나뭇가지 지팡이 상단 + 로우폴리 에메랄드 크리스탈 */
+        FA.add(g.cone5, C.wood, [-0.07, hy + 0.98, 0.06], [0, 0, 0.45], [0.032, 0.24, 0.032]);
+        FA.add(g.cone5, C.wood, [0.07, hy + 0.98, 0.06], [0, 0, -0.45], [0.032, 0.24, 0.032]);
+        FA.add(g.cone5, C.gold, [0, hy + 1.14, 0.06], 0, [0.04, 0.14, 0.04]);
+        FA.add(g.oct, C.gem, [0, hy + 0.98, 0.06], 0, [0.068, 0.105, 0.052], true);
+        FA.add(g.ico0, C.leaf, [-0.11, hy + 0.96, 0.06], [0, 0, 0.6], [0.035, 0.022, 0.045]);
+        FA.add(g.ico0, C.leaf, [0.11, hy + 0.96, 0.06], [0, 0, -0.6], [0.035, 0.022, 0.045]);
+      }
+      el.add(FA.bake(LW, true));
+      sh.add(el);
+      body.add(sh);
+      return { sh: sh, el: el };
+    }
+    var AL = makeArm(-0.285, true), AR = makeArm(0.285, false);
+
+    /* --- 목 + 머리(y=0.45): 로우폴리 백발·풍성한 수염·월계관·에메랄드 서클릿·큰 애니 눈 --- */
+    var head = new THREE.Group(); head.position.set(0, 0.45, 0);
+    var H = new Part(), HR = 0.44, hy = 0.42;
+    H.add(g.cyl6, C.skinD, [0, 0.03, 0], 0, [0.095, 0.12, 0.095], false, true); /* 목 기둥 */
+    H.add(g.ico1, C.skin, [0, hy, 0], 0, [HR, HR * 0.94, HR * 0.92]);
+
+    /* 로우폴리 백발 (정수리·앞머리·옆머리·뒷머리 풍성한 각진 갈래) */
+    H.add(g.ico1, C.hair, [0, hy + 0.08, -0.04], [-0.25, 0, 0], [HR * 1.07, HR * 1.02, HR * 1.07]);
+    for (var bi = 0; bi < 5; bi++) {
+      var ba = (bi - 2) * 0.34;
+      H.add(g.cone5, bi % 2 ? C.hair : C.hairD, [Math.sin(ba) * HR * 0.72, hy + 0.22, Math.cos(ba) * HR * 0.84], [Math.PI * 0.85, 0, -ba * 0.45], [0.11, 0.24, 0.09]);
+    }
+    [-1, 1].forEach(function (sx) {
+      H.add(g.cone5, C.hair, [sx * HR * 0.88, hy + 0.02, -0.02], [Math.PI * 0.92, 0, sx * 0.28], [0.14, 0.36, 0.14]);
+      H.add(g.cone5, C.hairD, [sx * HR * 0.76, hy - 0.1, -0.22], [Math.PI * 0.86, 0, sx * 0.18], [0.16, 0.44, 0.16]);
+    });
+    for (var bki = -2; bki <= 2; bki++) {
+      H.add(g.cone5, bki % 2 ? C.hairD : C.hair, [bki * 0.15, hy - 0.06, -HR * 0.86], [Math.PI * 0.84, 0, bki * 0.08], [0.15, 0.46, 0.14]);
+    }
+
+    /* 로우폴리 수염 (각진 콧수염 + 풍성한 턱수염 갈래) */
+    [-1, 1].forEach(function (sx) {
+      H.add(g.cone5, C.hair, [sx * 0.11, hy - 0.14, HR * 0.92], [0.2, 0, sx * 1.25], [0.065, 0.18, 0.06]);
+    });
+    H.add(g.cone5, C.hair, [0, hy - 0.31, HR * 0.78], [Math.PI * 0.96, 0, 0], [0.22, 0.38, 0.16]);
+    H.add(g.cone5, C.hairD, [-0.12, hy - 0.27, HR * 0.72], [Math.PI * 0.94, 0, -0.22], [0.13, 0.3, 0.12]);
+    H.add(g.cone5, C.hairD, [0.12, hy - 0.27, HR * 0.72], [Math.PI * 0.94, 0, 0.22], [0.13, 0.3, 0.12]);
+
+    /* 황금 월계관 + 에메랄드 이마 서클릿 */
+    H.add(g.torThin, C.gold, [0, hy + 0.19, 0.01], [Math.PI / 2 - 0.22, 0, 0], [HR * 1.02, HR * 1.02, HR * 1.02]);
+    H.add(g.oct, C.gem, [0, hy + 0.23, HR * 0.98], 0, [0.048, 0.06, 0.032], true);
+    for (var li = 0; li < 12; li++) {
+      var la = (li / 11) * Math.PI * 1.55 - Math.PI * 0.775 + Math.PI;
+      if (Math.abs(Math.sin(la)) < 0.25 && Math.cos(la) > 0) continue;
+      H.add(g.cone5, li % 2 ? C.gold : C.leaf, [Math.sin(la) * HR * 1.04, hy + 0.24 + Math.cos(la) * 0.03, Math.cos(la) * HR * 0.98], [0, la, 0.65], [0.045, 0.11, 0.025]);
+    }
+    head.add(H.bake(LW, true));
+
+    /* 큰 에메랄드빛 애니 눈 얼굴 패치 */
+    var pythLook = Object.assign({}, DEF_LOOK, { skin: '#F5D0B5', hair: '#F4F5F7', hairD: '#D6DDE6', eye: '#2BA84A', brow: 'gentle', mouth: 'smile', blush: 0.25 });
+    var faceGeo = new THREE.SphereGeometry(HR * 1.008, 22, 16, Math.PI / 2 - 0.9, 1.8, Math.PI * 0.3, Math.PI * 0.42);
+    var face = new THREE.Mesh(faceGeo, new THREE.MeshToonMaterial({ map: faceTexture(pythLook), transparent: true, gradientMap: MM.grad, depthWrite: false }));
+    face.scale.set(1, 0.94, 0.92); face.position.y = hy; face.renderOrder = 2;
+    head.add(face);
+
+    body.add(head);
+    root.add(body);
+
+    /* --- 속성 연출 --- */
+    var fx = { ring: null, circle: null, aura: null, halo: null, sparks: null };
+    if (opts.fx !== false) {
+      var F = new Part();
+      F.add(g.torThin, C.elem, [0, 0.015, 0], [Math.PI / 2, 0, 0], [0.42, 0.42, 0.42], true);
+      fx.ring = F.bake(0); root.add(fx.ring);
+      if (stage >= 3) {
+        var sm = new THREE.SpriteMaterial({ map: glowTexture(), color: EC, transparent: true, opacity: 0.36, depthWrite: false, blending: THREE.AdditiveBlending });
+        fx.aura = new THREE.Sprite(sm); fx.aura.scale.set(2.0, 2.4, 1); fx.aura.position.set(0, 1.0, -0.35); root.add(fx.aura);
+      }
+      if (stage >= 4) {
+        var cm = new THREE.MeshBasicMaterial({ map: circleTexture(), color: EC, transparent: true, opacity: 0.72, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+        fx.circle = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 1.35), cm); fx.circle.rotation.x = -Math.PI / 2; fx.circle.position.y = 0.02; root.add(fx.circle);
+        var pts = [];
+        for (var i = 0; i < 14; i++) pts.push((Math.random() - 0.5) * 1.1, Math.random() * 1.8, (Math.random() - 0.5) * 0.8);
+        var pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+        fx.sparks = new THREE.Points(pg, new THREE.PointsMaterial({ color: C.elemL, size: 0.07, map: glowTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+        root.add(fx.sparks);
+      }
+      if (stage >= 5) {
+        var Hh = new Part();
+        Hh.add(g.torThin, C.gold, [0, 0, 0], 0, [0.36, 0.36, 0.36], true);
+        fx.halo = Hh.bake(0); fx.halo.position.set(0, hy + 0.2, -0.32); head.add(fx.halo);
+      }
+    }
+    if (opts.label && hero) {
+      var lab = labelSprite(hero, EC);
+      lab.position.set(0, 2.45, 0); root.add(lab); fx.label = lab;
+    }
+    return {
+      group: root, body: body, head: head,
+      armL: AL.sh, armR: AR.sh, legL: L.hip, legR: R.hip,
+      cape: cape,
+      joints: { elbowL: AL.el, elbowR: AR.el, kneeL: L.knee, kneeR: R.knee },
+      fx: fx, look: pythLook, hero: hero, elem: elem, stage: stage, baseY: 0
+    };
   }
   function labelSprite(hero, EC) {
     var THREE = three(), W = 400, Hh = 80, c = document.createElement('canvas'); c.width = W; c.height = Hh;
@@ -690,34 +886,74 @@
     r.body.rotation.set(0, 0, 0); r.head.rotation.set(0, 0, 0); r.body.scale.y = 1;
     if (this.state === 'wave') {
       var up = Math.min(1, this.t / 0.3) * Math.min(1, Math.max(0, (this.dur - this.t) / 0.3));
-      r.armR.rotation.z = up * (2.4 + Math.sin(t * 10 + ph) * 0.35);
+      r.armR.rotation.z = up * (2.25 + Math.sin(t * 10 + ph) * 0.25);
       r.armL.rotation.z = -up * 0.15;
-      r.head.rotation.z = -up * 0.14; r.head.rotation.y = Math.sin(t * 2.4) * 0.12;
+      r.head.rotation.z = -up * 0.14; r.head.rotation.y = Math.sin(t * 2.4) * 0.16; r.head.rotation.x = -up * 0.06;
       r.body.rotation.z = up * Math.sin(t * 10 + ph) * 0.03;
       y = Math.abs(Math.sin(t * 5)) * 0.02 * up;
+      if (r.joints) {
+        r.joints.elbowR.rotation.set(0, 0, up * (0.55 + Math.sin(t * 10 + ph) * 0.45));
+        r.joints.elbowL.rotation.set(-0.35, 0, 0);
+        r.joints.kneeL.rotation.x = 0.05; r.joints.kneeR.rotation.x = 0.05;
+      }
     } else if (this.state === 'step') {
       s = Math.sin(this.t * 7.2);
-      r.legL.rotation.x = s * 0.5; r.legR.rotation.x = -s * 0.5;
+      r.legL.rotation.x = s * 0.55; r.legR.rotation.x = -s * 0.55;
       r.armL.rotation.x = -s * 0.45; r.armR.rotation.x = s * 0.45;
       r.body.rotation.z = s * 0.03; y = Math.abs(s) * 0.05;
+      r.head.rotation.y = Math.sin(t * 1.8) * 0.1; r.head.rotation.x = -0.04;
+      if (r.joints) {
+        r.joints.kneeL.rotation.x = Math.max(0, -s) * 0.85;
+        r.joints.kneeR.rotation.x = Math.max(0, s) * 0.85;
+        r.joints.elbowL.rotation.set(-0.35 - Math.max(0, s) * 0.35, 0, 0);
+        r.joints.elbowR.rotation.set(-0.35 - Math.max(0, -s) * 0.35, 0, 0);
+      }
     } else if (this.state === 'hop') {
       var k = Math.min(1, this.t / this.dur);
       y = Math.abs(Math.sin(k * Math.PI * 2)) * 0.2;
       r.armL.rotation.z = -1.7 * Math.sin(k * Math.PI); r.armR.rotation.z = 1.7 * Math.sin(k * Math.PI);
-      r.legL.rotation.x = -0.2; r.legR.rotation.x = -0.2;
+      r.legL.rotation.x = -0.25; r.legR.rotation.x = -0.25;
+      r.head.rotation.x = -0.14 * Math.sin(k * Math.PI);
+      if (r.joints) {
+        var bend = Math.sin(k * Math.PI);
+        r.joints.kneeL.rotation.x = 0.65 * bend; r.joints.kneeR.rotation.x = 0.65 * bend;
+        r.joints.elbowL.rotation.set(0, 0, -0.45 * bend); r.joints.elbowR.rotation.set(0, 0, 0.45 * bend);
+      }
     } else {
       r.armL.rotation.x = Math.sin(t * 1.3 + ph) * 0.06; r.armR.rotation.x = -Math.sin(t * 1.3 + ph) * 0.06;
-      r.head.rotation.y = Math.sin(t * 0.7 + ph) * 0.4; r.head.rotation.x = Math.sin(t * 1.1) * 0.04;
+      r.head.rotation.y = Math.sin(t * 0.7 + ph) * 0.4; r.head.rotation.x = Math.sin(t * 1.1) * 0.05;
       r.body.scale.y = 1 + Math.sin(t * 1.8 + ph) * 0.02; y = Math.sin(t * 1.8 + ph) * 0.012;
+      if (r.joints) {
+        r.joints.elbowL.rotation.set(-0.32 + Math.sin(t * 1.4 + ph) * 0.06, 0, 0);
+        r.joints.elbowR.rotation.set(-0.22 - Math.sin(t * 1.4 + ph) * 0.06, 0, 0);
+        r.joints.kneeL.rotation.x = 0.04; r.joints.kneeR.rotation.x = 0.04;
+      }
     }
     if (r.cape) r.cape.rotation.x = 0.06 + Math.sin(t * 2.2 + ph) * 0.05 + (this.state === 'step' ? 0.1 : 0);
+    r._showManaged = true;
     fxTick(r, t);
+    r._showManaged = false;
     r.group.position.y = (r.baseY || 0) + y;
     if (this.t >= this.dur) { this.qi = (this.qi + 1) % this.queue.length; this.play(this.queue[this.qi]); }
   };
   /* 속성 연출 움직임 — 하늘섬 resTick 쪽에서도 부른다 */
   function fxTick(r, t) {
     if (r && r.puppet) puppetSync(r, t);
+    if (r && r.joints && !r._showManaged) {
+      var j = r.joints, ll = r.legL.rotation.x || 0, lr = r.legR.rotation.x || 0;
+      var al = r.armL.rotation.x || 0, ar = r.armR.rotation.x || 0, arz = r.armR.rotation.z || 0;
+      /* 무릎: 걷기·점프 시 자연스럽게 뒤로 굽힘 */
+      j.kneeL.rotation.x = ll < -0.15 ? Math.min(0.9, -ll * 1.2) : 0.04;
+      j.kneeR.rotation.x = lr < -0.15 ? Math.min(0.9, -lr * 1.2) : 0.04;
+      /* 팔꿈치: 인사할 때 팔꿈치로 흔들기 + 걸을 때 팔꿈치 굽힘 */
+      if (arz > 1.2) {
+        j.elbowR.rotation.set(0, 0, 0.55 + Math.sin(t * 9.5) * 0.42);
+        j.elbowL.rotation.set(-0.35, 0, 0);
+      } else {
+        j.elbowL.rotation.set(-0.32 - Math.max(0, -al) * 0.7, 0, 0);
+        j.elbowR.rotation.set(-0.24 - Math.max(0, -ar) * 0.7, 0, 0);
+      }
+    }
     var f = r && r.fx; if (!f) return;
     if (f.circle) f.circle.rotation.z = t * 0.35;
     if (f.aura) f.aura.material.opacity = 0.3 + Math.sin(t * 2.0) * 0.08;
@@ -739,5 +975,5 @@
     });
   }
 
-  window.GNS_HERO3D = { build: build, heroById: heroById, Show: Show, fxTick: fxTick, dispose: dispose, version: 7 };
+  window.GNS_HERO3D = { build: build, heroById: heroById, Show: Show, fxTick: fxTick, dispose: dispose, version: 8 };
 })();
