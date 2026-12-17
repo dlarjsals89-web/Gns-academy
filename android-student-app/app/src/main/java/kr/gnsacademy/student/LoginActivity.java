@@ -35,6 +35,9 @@ import java.util.List;
  *
  *   · 같은 이름이 여러 명이면 서버가 AMBIGUOUS_NAME + 학년 목록을 돌려준다 → 학년 선택 칸이 나타난다.
  *   · 아직 PIN 을 정하지 않은 학생은 PIN_NOT_SET → "선생님께 받아 주세요" 안내.
+ *   · 원장 이름 로그인 (v1.2.1) — 이름에 '임건민' · '원장' · '원장님' · 'principal' 을 넣고
+ *     원장 PIN(기본 9393, 서버 gns_state 의 adminPin 이 있으면 그 값)을 넣으면 sid='principal' 세션을 준다.
+ *     이때 서버는 개인정보 없는 원장 체험용 학생 객체만 내려보낸다.
  *   · 재실행 시 저장된 세션 토큰이 있으면 바로 MainActivity 로 (자동 로그인).
  */
 public class LoginActivity extends AppCompatActivity {
@@ -130,7 +133,7 @@ public class LoginActivity extends AppCompatActivity {
         }
 
         if (name.isEmpty()) {
-            errorText.setText("이름을 넣어 주세요.");
+            errorText.setText("이름을 넣어 주세요. (원장님은 '임건민' 또는 '원장')");
             nameInput.requestFocus();
             return;
         }

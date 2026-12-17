@@ -133,6 +133,25 @@ public class NotificationFlowTest {
     }
 
     @Test
+    public void 원장_체험_로그인은_기록없이_열리고_알림이_없다() {
+        Prefs.setSession(ctx, "tok-p", "principal", "임건민 (원장)", "전체", System.currentTimeMillis() + 3600_000L);
+        Prefs.setLastAt(ctx, 0L);
+        server.setResponse(200, "{\"ok\":true,\"principal\":true,"
+                + "\"student\":{\"id\":\"principal\",\"name\":\"임건민 (원장)\",\"grade\":\"전체\","
+                + "\"statuses\":{},\"conquest\":{}},\"records\":[],"
+                + "\"updated_at\":\"2026-12-17T00:00:00Z\"}");
+
+        PassChecker.Result r = PassChecker.check(ctx);
+
+        assertTrue(r.ok());
+        assertEquals(0, r.newPass);
+        assertEquals(0, notifications().length);
+        assertEquals("원장 체험 모드로 로그인되었습니다.", r.message);
+        assertTrue(Prefs.cloud(ctx).contains("\"principal\""));
+        assertTrue(Prefs.cloud(ctx).contains("\"records\":[]"));
+    }
+
+    @Test
     public void 세션이_없으면_조용히_실패하고_알림은_없다() {
         Prefs.clearSession(ctx);
 

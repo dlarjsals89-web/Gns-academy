@@ -63,6 +63,23 @@ public class CloudClientTest {
     }
 
     @Test
+    public void 원장_이름_로그인_응답을_그대로_받는다() throws Exception {
+        server.setResponse(200, "{\"ok\":true,\"token\":\"tok-p\",\"sid\":\"principal\","
+                + "\"name\":\"임건민 (원장)\",\"grade\":\"전체\",\"principal\":true,\"expiresIn\":2592000}");
+
+        JSONObject res = CloudClient.login(server.url(), "k", "원장", "9393", null);
+
+        assertTrue(res.optBoolean("ok"));
+        assertEquals("principal", res.optString("sid"));
+        assertEquals("임건민 (원장)", res.optString("name"));
+        assertEquals("전체", res.optString("grade"));
+        assertTrue(res.optBoolean("principal"));
+        JSONObject body = new JSONObject(server.lastBody());
+        assertEquals("원장", body.optString("p_name"));
+        assertEquals("9393", body.optString("p_pin"));
+    }
+
+    @Test
     public void 로그인_실패_응답은_그대로_돌려준다() throws Exception {
         server.setResponse(200, "{\"ok\":false,\"error\":\"WRONG_PIN\",\"message\":\"비밀번호가 맞지 않아요.\",\"remaining\":3}");
 

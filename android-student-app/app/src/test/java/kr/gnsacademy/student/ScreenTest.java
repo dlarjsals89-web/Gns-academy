@@ -38,6 +38,15 @@ public class ScreenTest {
         assertEquals(View.GONE, a.findViewById(R.id.gradeBox).getVisibility());   // 동명이인일 때만 보인다
         TextView err = a.findViewById(R.id.errorText);
         assertNotNull(err);
+
+        // v1.2.1 — 로그인 화면 안내에 원장 이름 로그인(임건민/원장)을 알린다
+        TextView hint = a.findViewById(R.id.loginHint);
+        assertNotNull(hint);
+        String ht = String.valueOf(hint.getText());
+        assertTrue(ht, ht.contains("원장") && ht.contains("임건민") && ht.contains("4자리"));
+        TextView ver = a.findViewById(R.id.verText);
+        assertNotNull(ver);
+        assertTrue(String.valueOf(ver.getText()), String.valueOf(ver.getText()).contains("1.2.1"));
     }
 
     @Test

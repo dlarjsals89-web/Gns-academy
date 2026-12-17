@@ -1,5 +1,5 @@
 /* ============================================================================
-   GNS 진도표 — 학생 폰 앱이 페이지 안에 심는 스크립트 (v1.2.0)
+   GNS 진도표 — 학생 폰 앱이 페이지 안에 심는 스크립트 (v1.2.1 · 원장 이름 로그인)
    ----------------------------------------------------------------------------
    대상 화면 : world.html(진도표) · my-report.html(성적표) · math-3d.html(3D)
                · coin-shop.html(상점) · shop-proto.html(캐릭터 상점·강화)
@@ -13,6 +13,10 @@
    · 화면 사이 이동은 앱 탭으로 넘긴다 : GnsApp.openTab('progress'|'report'|'3d'|'shop')
         (상점 안에서 캐릭터 상점 shop-proto.html 은 같은 탭 안에서 열고, 뒤로가기로 돌아온다)
    · window.GnsApp : 페이지가 앱에게 말을 거는 창구 (notifyPass · openSettings · syncNow · openTab)
+   · 원장(체험) 로그인 — sid 가 'principal' 이면 서버가 개인정보 없는 원장 체험용 학생 객체
+        { id:'principal', name:'임건민 (원장)', grade:'전체' } + records:[] 를 준다.
+        이 폰에 아직 원장 지갑이 없을 때만 체험용 코인(100,000) 지갑을 채워 상점·캐릭터 구매를 시험해 볼 수 있게 한다
+        (localStorage 에만 쓰고 학원 서버에는 쓰지 않는다).
    · 마지막에 'reload' 를 돌려주면 앱이 페이지를 한 번 새로 고친다 (세션당 최대 2회).
    ========================================================================== */
 (function () {
@@ -32,7 +36,7 @@
 
     if (!window.GnsApp) {
       window.GnsApp = {
-        version: '1.2.0',
+        version: '1.2.1',
         notifyPass: function (t, b) {
           try { window.GnsNative.notifyPass(String(t || '통과닷!'), String(b || '')); } catch (e) { }
         },
@@ -225,6 +229,42 @@
       try {
         localStorage.setItem(EXAM, JSON.stringify({ version: 1, records: recs }));
         changed = true;
+      } catch (e) { }
+    }
+
+    /* ── 1-3. 원장(체험) 로그인 — 이 폰에만 체험용 지갑(코인)을 채워 둔다 ── */
+    if (myId === 'principal') {
+      try {
+        var WKEY = 'gns_shared_by_student_v1', WMIRROR = 'gns_shared_v1';
+        var box = null;
+        try { box = JSON.parse(localStorage.getItem(WKEY) || 'null'); } catch (e) { box = null; }
+        var wDirty = false;
+        if (!box || typeof box !== 'object' || Array.isArray(box)) { box = { v: 1, byStudent: {} }; wDirty = true; }
+        if (!box.byStudent || typeof box.byStudent !== 'object' || Array.isArray(box.byStudent)) { box.byStudent = {}; wDirty = true; }
+        if (!box.byStudent.principal) {
+          box.byStudent.principal = {
+            v: 2, coins: 100000, xp: 0,
+            pet: { species: 'dragon', lv: 1, name: '청룡', icon: '🐉' },
+            wins: 0, pvpWins: 0, battleClears: 0, defenseWave: 0, coopClears: 0,
+            owned: {}, def: { cleared: {}, chapter: 1, diff: 'normal' },
+            cosmetics: { owned: {} }, updated: Date.now()
+          };
+          wDirty = true;
+        }
+        if (wDirty) {
+          try {
+            localStorage.setItem(WKEY, JSON.stringify(box));
+            var mir = box.byStudent.principal;
+            try {
+              localStorage.setItem(WMIRROR, JSON.stringify(Object.assign({}, mir, {
+                v: 1, at: new Date().toISOString(), updated: Date.now(),
+                source: 'gns-wallet · 학생별 지갑', mirrorOf: 'principal',
+                student: { id: 'principal', name: myName, grade: String(mine.grade || '전체') }
+              })));
+            } catch (e) { }
+            changed = true;
+          } catch (e) { }
+        }
       } catch (e) { }
     }
 

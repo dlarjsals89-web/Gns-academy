@@ -34,7 +34,7 @@ import androidx.core.view.WindowInsetsCompat;
 import org.json.JSONObject;
 
 /**
- * GNS 진도표 — 로그인한 학생의 화면 (v1.2.0).
+ * GNS 진도표 — 로그인한 학생의 화면 (v1.2.1 · 원장 이름 로그인).
  *
  *   상단 : 앱 이름 · [⚙ 내 정보] (이름/학년 · 알림 설정 · 알림 테스트 · 개인정보처리방침 · 로그아웃)
  *   하단 탭 4개
@@ -283,7 +283,7 @@ public class MainActivity extends AppCompatActivity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         s.setJavaScriptCanOpenWindowsAutomatically(false);
-        s.setUserAgentString(s.getUserAgentString() + " GNSStudent/1.2.0");
+        s.setUserAgentString(s.getUserAgentString() + " GNSStudent/1.2.1");
 
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
@@ -430,7 +430,7 @@ public class MainActivity extends AppCompatActivity {
                 o.put("grade", Prefs.studentGrade(MainActivity.this));
                 o.put("notify", Prefs.notifyOn(MainActivity.this));
                 o.put("app", true);
-                o.put("version", "1.2.0");
+                o.put("version", "1.2.1");
             } catch (Exception ignored) {
             }
             return o.toString();
@@ -482,7 +482,7 @@ public class MainActivity extends AppCompatActivity {
         String name = Prefs.studentName(this);
         String grade = UnitNames.grade(Prefs.studentGrade(this));
         who.setText(name + (grade.isEmpty() ? "" : " · " + grade));
-        sub.setText("지엔에스영어수학학원 · GNS 진도표 v1.2.0 · 내 기기에만 로그인 정보가 저장돼요");
+        sub.setText("지엔에스영어수학학원 · GNS 진도표 v1.2.1 · 내 기기에만 로그인 정보가 저장돼요");
 
         notify.setChecked(Prefs.notifyOn(this));
         notify.setOnCheckedChangeListener((b, on) -> {

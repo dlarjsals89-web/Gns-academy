@@ -134,7 +134,9 @@ final class PassChecker {
             Prefs.setLastAt(c, baseline);
             res.baseline = baseline;
             res.message = mine.isEmpty()
-                    ? "로그인되었습니다. 이 학생의 시험 기록은 아직 없습니다."
+                    ? ("principal".equals(sid)
+                        ? "원장 체험 모드로 로그인되었습니다."
+                        : "로그인되었습니다. 이 학생의 시험 기록은 아직 없습니다.")
                     : "로그인되었습니다. 지금까지 시험 기록 " + mine.size() + "건을 기준으로 잡았습니다.";
             Prefs.setLastCheck(c, System.currentTimeMillis(), res.message);
             return res;

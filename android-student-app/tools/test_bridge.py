@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""GNS 진도표 앱 — 페이지에 심는 다리(assets/inject.js) · 학생 화면 검증 (v1.2.0).
+"""GNS 진도표 앱 — 페이지에 심는 다리(assets/inject.js) · 학생 화면 검증 (v1.2.1).
 
-실제 페이지를 headless Chromium 으로 열고(앱 WebView 와 같은 User-Agent: GNSStudent/1.2.0),
+실제 페이지를 headless Chromium 으로 열고(앱 WebView 와 같은 User-Agent: GNSStudent/1.2.1),
 앱이 넘겨준 '내 데이터만' 들어 있는 gns_student_pull 응답이 페이지 저장소에 어떻게 들어가는지 확인한다.
   · 내 학생 1명 + 내 기록만 남고, 다른 학생은 지워지는지
   · 이전 버전에서 남은 다른 학생·기록이 정리되는지, 내 진도 깃발은 합집합으로 남는지
@@ -13,6 +13,8 @@
     3D 학생 캐릭터(옷장 꾸미기 + 대표 캐릭터 휘장)에 반영되는지
   · 화면 사이 이동이 앱 탭(GnsApp.openTab)으로 넘어가는지
   · privacy.html 이 열리는지
+  · (v1.2.1) 원장 이름 로그인(sid='principal') — 개인정보 없는 원장 체험용 학생 객체 + 체험 코인 지갑으로
+    진도표·성적표·3D 하늘섬·코인 상점·캐릭터 상점이 오류 없이 열리는지
   · (회귀) 일반 브라우저에서는 gns-nav 가 그대로 뜨는지
 """
 import json, os, threading, time
@@ -27,7 +29,7 @@ WORK = os.path.dirname(REPO)
 PORT_SITE = 8898
 PORT_API = 8899
 UA_APP = ("Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) "
-          "Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36 GNSStudent/1.2.0")
+          "Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36 GNSStudent/1.2.1")
 
 # gns_student_pull(p_token) 응답 — 서버가 내 학생 1명 + 내 기록만 돌려준 것
 PULL = {
@@ -50,8 +52,20 @@ PULL = {
     "updated_at": "2026-12-16T00:00:00.000Z",
 }
 
-writes = []
+# 원장 이름 로그인 (v1.2.1) — 서버 gns_student_pull 응답: 개인정보 없는 원장 체험용 학생 + 빈 기록
+PRINCIPAL_PULL = {
+    "ok": True,
+    "principal": True,
+    "student": {
+        "id": "principal", "name": "임건민 (원장)", "grade": "전체",
+        "statuses": {}, "conquest": {},
+        "avatar": {"hair": "short", "color": "#34518F", "acc": "none"},
+    },
+    "records": [],
+    "updated_at": "2026-12-17T00:00:00.000Z",
+}
 
+writes = []
 
 class Api(BaseHTTPRequestHandler):
     def log_message(self, *a):
@@ -92,7 +106,7 @@ window.__openedSettings = 0;
 window.__synced = 0;
 window.__tabs = [];
 window.__toasts = [];
-window.__cfg = {sid:'s2', name:'홍길동', grade:'m2', notify:true, app:true, version:'1.2.0'};
+window.__cfg = {sid:'s2', name:'홍길동', grade:'m2', notify:true, app:true, version:'1.2.1'};
 window.__cloud = %s;   // gns_student_pull 응답 JSON 문자열 그대로
 window.GnsNative = {
   getConfig: function(){ return JSON.stringify(window.__cfg || {}); },
@@ -327,11 +341,11 @@ def main():
         page.wait_for_timeout(400)
         star = page.evaluate("(id) => JSON.parse(localStorage.getItem('gns_shared_by_student_v1')).byStudent.s2.owned[id].star", hid)
         check("★승급 — ★2", star == 2, star)
-        page.locator('#mContent [data-act="rep"]').click()
-        page.wait_for_timeout(400)
+        # 사면 바로 대표 캐릭터로 장착된다 (2026-12-17 변경) — 따로 [대표로 장착] 을 누르지 않는다
+        page.wait_for_timeout(200)
         rep = page.evaluate("() => (JSON.parse(localStorage.getItem('gns_shared_by_student_v1')).byStudent.s2.rep)||null")
         mirror = page.evaluate("() => (JSON.parse(localStorage.getItem('gns_shared_v1')||'null')||{}).rep||null")
-        check("대표 캐릭터 — 지갑에 적혔다", bool(rep) and rep.get("id") == hid, rep)
+        check("대표 캐릭터 — 구매 즉시 지갑에 적혔다", bool(rep) and rep.get("id") == hid, rep)
         check("대표 캐릭터 — gns_shared_v1 거울에도 비친다", bool(mirror) and mirror.get("id") == hid, mirror)
         page.locator("#mClose").click()
         page.wait_for_timeout(300)
@@ -392,6 +406,102 @@ def main():
         pr = page.evaluate("() => document.body.innerText")
         check("개인정보처리방침에 학원명이 있다", "지엔에스영어수학학원" in pr)
         check("수집 항목·문의처가 있다", "수집하는 개인정보 항목" in pr and "문의" in pr and "053-986-9393" in pr)
+
+        # ── 11-B) 원장 이름 로그인 (v1.2.1 · sid = 'principal') — 개인정보 없이 4탭이 모두 열린다
+        page.add_init_script(
+            "window.__cfg = {sid:'principal', name:'임건민 (원장)', grade:'전체', notify:true, app:true, version:'1.2.1'};"
+            "window.__cloud = " + json.dumps(json.dumps(PRINCIPAL_PULL, ensure_ascii=False)) + ";"
+        )
+        perr = []
+        page.on("pageerror", lambda e: perr.append(str(e)[:160]))
+        page.goto(f"http://127.0.0.1:{PORT_SITE}/world.html", wait_until="load", timeout=60000)
+        page.evaluate("() => { localStorage.clear(); sessionStorage.clear(); }")
+        rp1 = page.evaluate(PRELUDE)
+        stp = ls(page, "gns-students-v1") or {}
+        lp = stp.get("students", [])
+        print("11-B) 원장 로그인 첫 주입:", rp1)
+        check("원장 — 첫 주입은 reload 를 요청", rp1 == "reload", rp1)
+        check("원장 — 학생은 원장 1명뿐(id=principal, grade=전체)",
+              len(lp) == 1 and lp[0].get("id") == "principal" and lp[0].get("grade") == "전체"
+              and lp[0].get("name") == "임건민 (원장)",
+              [(s.get("id"), s.get("name"), s.get("grade")) for s in lp])
+        check("원장 — 선택도 principal", stp.get("selected") == "principal", stp.get("selected"))
+        exp = ls(page, "gns-exams-v1") or {}
+        check("원장 — 시험 기록은 비어 있다", exp.get("records", []) == [], exp.get("records"))
+        wbox = ls(page, "gns_shared_by_student_v1") or {}
+        wpr = (wbox.get("byStudent") or {}).get("principal") or {}
+        check("원장 — 체험 지갑에 코인 100,000 이 채워진다", wpr.get("coins") == 100000, wpr.get("coins"))
+        wmir = ls(page, "gns_shared_v1") or {}
+        check("원장 — 지갑 거울(gns_shared_v1)도 principal", wmir.get("mirrorOf") == "principal", wmir.get("mirrorOf"))
+
+        page.reload(wait_until="load", timeout=60000)
+        page.wait_for_timeout(1800)
+        rp2 = page.evaluate(PRELUDE)
+        check("원장 — 두 번째 주입은 아무것도 바꾸지 않는다", rp2 == "ok", rp2)
+        wtext = page.evaluate("() => document.body.innerText")
+        check("원장 — 진도표(world.html)가 열리고 이름이 보인다",
+              "임건민 (원장)" in wtext and len(wtext) > 200, wtext[:60])
+        check("원장 — 진도표 시험장 단추가 숨는다",
+              page.evaluate("() => { var el=document.querySelector('.pill.exam'); return !el || getComputedStyle(el).display === 'none'; }"))
+
+        # 성적표
+        page.goto(f"http://127.0.0.1:{PORT_SITE}/my-report.html", wait_until="load", timeout=60000)
+        page.wait_for_timeout(800)
+        page.evaluate(PRELUDE)
+        whop = page.evaluate("() => document.getElementById('who').textContent")
+        recp = page.evaluate("() => document.getElementById('recBox').textContent")
+        donep = page.evaluate("() => document.getElementById('cDone').textContent")
+        print("   성적표:", whop, "|", donep)
+        check("원장 — 성적표에 '임건민 (원장) · 전체'가 나온다", "임건민 (원장)" in whop and "전체" in whop, whop)
+        check("원장 — 성적표는 기록 없음 안내를 보여 준다", "아직 시험 기록이 없어요" in recp, recp[:60])
+        check("원장 — 성적표 완공 0단원", donep.strip().startswith("0"), donep)
+
+        # 3D 하늘섬
+        page.goto(f"http://127.0.0.1:{PORT_SITE}/math-3d.html", wait_until="load", timeout=90000)
+        page.wait_for_timeout(3000)
+        page.evaluate(PRELUDE)
+        page.wait_for_timeout(1500)
+        check("원장 — 3D 하늘섬이 열린다", page.evaluate("() => !!window.__HSL"))
+        check("원장 — 3D 에 원장 학생 1명이 선택돼 있다",
+              page.evaluate("() => window.__HSL.currentStudent() === 'principal' && window.__HSL.students.length === 1"),
+              page.evaluate("() => [window.__HSL.currentStudent(), window.__HSL.students.length]"))
+        check("원장 — 3D 원장 도구(체험 층·초기화·예시 진도)가 숨는다",
+              page.evaluate("() => ['buildbar','bb-reset','progress-flag'].every(id => { var el = document.getElementById(id); return !el || getComputedStyle(el).display === 'none'; })"))
+
+        # 코인 상점 · 캐릭터 상점
+        page.goto(f"http://127.0.0.1:{PORT_SITE}/coin-shop.html", wait_until="load", timeout=60000)
+        page.wait_for_timeout(1000)
+        page.evaluate(PRELUDE)
+        page.wait_for_timeout(800)
+        cp = page.locator("#heroCoin").inner_text()
+        print("   코인 상점:", cp, "|", page.title())
+        check("원장 — 코인 상점에 체험 코인 100,000 이 보인다", "100,000" in cp, cp)
+        check("원장 — 코인 상점 상품·옷장·캐릭터 상점 카드가 그려진다",
+              page.locator("#charCard").count() == 1
+              and page.evaluate("() => document.querySelectorAll('#itemGrid [data-buy]').length >= 8")
+              and page.evaluate("() => document.querySelectorAll('#cosGrid [data-cos]').length > 0"))
+        check("원장 — 코인 상점의 원장님 '상점 관리'는 숨는다",
+              page.evaluate("() => getComputedStyle(document.getElementById('adminBtn')).display === 'none'"))
+
+        page.locator("#charCard").click()
+        page.wait_for_url("**/shop-proto.html", timeout=20000)
+        page.wait_for_timeout(1500)
+        check("원장 — 캐릭터 상점 카드 108명", page.locator(".card").count() == 108, page.locator(".card").count())
+        hidp = page.evaluate("() => { var S=window.GNS_SHARED, L=window.GNS_HEROES_108; var c=S.state().coins;"
+                             " var h=L.filter(x => !S.own(x.id) && x.price > 0 && x.price <= c - 500).sort((a,b)=>a.price-b.price)[0]; return h ? h.id : null; }")
+        page.locator(f'.card[data-id="{hidp}"]').first.scroll_into_view_if_needed()
+        page.locator(f'.card[data-id="{hidp}"]').first.click()
+        page.wait_for_timeout(400)
+        page.locator('#mContent [data-act="buy"]').click()
+        page.wait_for_timeout(200)
+        page.locator('#mContent [data-act="buy"]').click()
+        page.wait_for_timeout(500)
+        ownp = page.evaluate("(id) => { var b = JSON.parse(localStorage.getItem('gns_shared_by_student_v1')||'{}'); var p=b.byStudent.principal||{}; return {own:(p.owned||{})[id]||null, coins:p.coins}; }", hidp)
+        check("원장 — 체험 코인으로 캐릭터를 산다",
+              bool(ownp.get("own")) and ownp.get("own", {}).get("lv") == 1 and ownp.get("coins", 0) < 100000, ownp)
+
+        check("원장 — 4탭 화면에서 JS 오류가 없다", not perr, perr[:3])
+        check("원장 — 학원 서버에 POST 0건 (읽기 전용)", len(writes) == 0, writes[:3])
 
         # ── 12) 회귀 : 일반 브라우저(앱 UA 아님)에서는 gns-nav 가 그대로 보인다
         ctx2 = b.new_context(viewport={"width": 1200, "height": 900})

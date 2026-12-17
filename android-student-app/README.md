@@ -1,7 +1,8 @@
-# 📱 GNS 진도표 — 학생용 안드로이드 앱 (v1.2.0)
+# 📱 GNS 진도표 — 학생용 안드로이드 앱 (v1.2.1)
 
 지엔에스영어수학학원 학생이 자기 폰에서 **로그인 → 진도표(world.html) → 성적표(my-report.html) →
 3D 진도표(math-3d.html) → 상점(coin-shop.html)** 을 쓰고, 시험에 통과하면 **"🎉 통과닷!" 알림**을 받는 앱입니다.
+v1.2.1부터는 **원장 이름(임건민/원장) + 원장 PIN**으로도 로그인해 4탭을 체험용으로 둘러볼 수 있습니다.
 상점에서는 간식·선물 교환과 **내 캐릭터 옷장**을 쓰고, **🏆 캐릭터 구매·강화**로 108명 위인 상점
 (shop-proto.html)에 들어가 **캐릭터 구매 · 레벨업(Lv.20) · ★승급(★5)** 까지 같은 코인으로 할 수 있습니다.
 
@@ -9,7 +10,7 @@
 |---|---|
 | 앱 이름 | GNS 진도표 |
 | 패키지 | `kr.gnsacademy.student` |
-| 버전 | 1.2.0 (versionCode 3) |
+| 버전 | 1.2.1 (versionCode 4) |
 | minSdk / targetSdk | 24 (Android 7.0) / **36 (Android 16)** |
 | 화면 | `https://dlarjsals89-web.github.io/Gns-academy/` 의 `world.html` · `my-report.html` · `math-3d.html` · `coin-shop.html` · `shop-proto.html` · `privacy.html` |
 
@@ -33,6 +34,12 @@
 
 * **로그인 (서버 RPC 검증)** — 앱에는 Supabase 주소·공개(publishable) 키만 빌드 때 들어가고,
   학생은 이름과 선생님께 받은 4자리 비밀번호만 넣습니다. (anon 키 입력 화면 없음)
+* **원장 이름 로그인 (v1.2.1)** — 이름에 `임건민` · `원장` · `원장님` · `principal` 을 넣고 원장 PIN(기본 `9393`,
+  `gns_state`의 students 문서에 `adminPin`이 있으면 그 값)을 넣으면 서버가 `sid='principal'`,
+  `name='임건민 (원장)'`, `grade='전체'` 세션을 줍니다. 이 세션의 `gns_student_pull`은 개인정보 없는
+  원장 체험용 학생 객체(`id:'principal'`)와 `records: []`만 돌려주므로 다른 학생 정보는 폰에 오지 않습니다.
+  앱은 이 폰에 원장 지갑이 없을 때만 체험용 코인 **100,000**을 채워 상점·캐릭터 구매를 시험해 볼 수 있게 합니다
+  (localStorage 에만 쓰고 서버에는 쓰지 않습니다). 원장 PIN을 5번 틀리면 학생과 같이 10분 잠깁니다.
 * **내 데이터만** — 서버 함수가 PIN 해시와 학원 기록을 대조한 뒤, 로그인한 학생의 객체 1명(`pin`·`memo` 제외)과
   그 학생의 `exams.records` 만 돌려줍니다. 다른 학생 정보는 폰에 오지 않습니다.
 * **읽기 전용** — 학생 앱은 학원 기록을 고치지 않습니다. 로그인·조회·로그아웃 RPC만 부릅니다.
@@ -54,6 +61,9 @@
 ## 2. 서버 준비 (원장님 · 한 번만)
 
 Supabase → SQL Editor → 저장소 루트의 **`supabase-student-login.sql`** 전체를 붙여넣고 Run.
+
+* **v1.2.1 확인:** 원장 이름 로그인은 서버 함수(`gns_student_login` · `gns_student_pull`)가 바뀌므로,
+  v1.2.1 앱을 쓰기 전에 이 SQL 파일을 SQL Editor에서 **한 번 다시 실행**해야 합니다 (여러 번 실행해도 안전).
 
 * 만드는 것: `gns_sessions`(세션 토큰) · `gns_login_attempts`(5회 실패 → 10분 잠금) 표와
   `gns_student_login` · `gns_student_pull` · `gns_student_logout` 함수.
@@ -80,10 +90,10 @@ android-student-app/
 │  ├─ assets/inject.js       페이지에 심는 스크립트 (내 학생 1명 + 내 기록만 주입 · 관리자 UI 숨김 · 탭 이동)
 │  ├─ assets/units.json      단원 102개 이름표 (exam-zone.html 의 __GNS_UNITS__)
 │  └─ res/                   아이콘·스플래시·화면(로그인·메인·내 정보)
-├─ app/src/test/…            JVM 검사 26개 (CloudClient 7 · NotificationFlow 6 · PassChecker 6 · Screen 2 · 화면 잠금 2 · 탭 규칙 3)
+├─ app/src/test/…            JVM 검사 28개 (CloudClient 8 · NotificationFlow 7 · PassChecker 6 · Screen 2 · 화면 잠금 2 · 탭 규칙 3)
 └─ tools/
    ├─ make_icons.py          학원 로고로 앱 아이콘 다시 만들기
-   └─ test_bridge.py         실제 페이지(진도표·성적표·3D·코인 상점·캐릭터 상점)에 심어 보는 검사 66개 (headless Chromium)
+   └─ test_bridge.py         실제 페이지(진도표·성적표·3D·코인 상점·캐릭터 상점·원장 로그인)에 심어 보는 검사 88개 (headless Chromium)
 ```
 
 ## 4. 빌드
@@ -157,9 +167,10 @@ python3 tools/test_bridge.py     # 이 환경은 LD_LIBRARY_PATH=…/libs 를 �
 
 1. 앱 설치 → 첫 화면에서 **이름**과 선생님께 받은 **4자리 비밀번호** 입력 → 로그인
 2. 같은 이름이 여러 명이면 **학년 선택** 칸이 나타납니다.
-3. 로그인 후: 아래 탭 **진도표 · 성적표 · 3D · 상점**, 위 오른쪽 **⚙ 내 정보**에서
+3. 원장님은 이름에 **임건민** 또는 **원장**을 넣고 원장 PIN(기본 9393)을 입력하면 원장 체험 모드로 열립니다.
+4. 로그인 후: 아래 탭 **진도표 · 성적표 · 3D · 상점**, 위 오른쪽 **⚙ 내 정보**에서
    알림 설정 · 알림 테스트 · 개인정보처리방침 · 로그아웃.
-4. 다음부터는 앱을 열면 저장된 세션으로 자동 로그인됩니다 (30일, 그 뒤에는 다시 로그인).
+5. 다음부터는 앱을 열면 저장된 세션으로 자동 로그인됩니다 (30일, 그 뒤에는 다시 로그인).
 
 ## 8. 알림이 안 올 때
 
