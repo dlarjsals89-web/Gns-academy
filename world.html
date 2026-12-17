@@ -5858,7 +5858,7 @@ document.addEventListener('click',function(ev){
     if (loaded) return loaded;
     loaded = (window.THREE ? Promise.resolve() : load('vendor/three-r128.min.js'))
       .then(function () { return window.GNS_HEROES_108 ? null : load('heroes-108.js?v=10'); })
-      .then(function () { return window.GNS_HERO3D ? null : load('gns-hero3d.js?v=1'); });
+      .then(function () { return window.GNS_HERO3D ? null : load('gns-hero3d.js?v=2'); });
     return loaded;
   }
   function rep() { try { var W = window.GNS_WALLET; return (W && W.repOf) ? W.repOf() : null; } catch (e) { return null; } }
@@ -5867,9 +5867,9 @@ document.addEventListener('click',function(ev){
     var r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, powerPreference: 'low-power' });
     r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); r.setClearColor(0x000000, 0);
     var sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(26, 118 / 156, 0.1, 50);
-    cam.position.set(0, 1.2, 6.2); cam.lookAt(0, 0.95, 0);
-    sc.add(new THREE.HemisphereLight(0xFFF4E0, 0x3A4A66, 0.95));
-    var d = new THREE.DirectionalLight(0xFFFFFF, 0.75); d.position.set(2, 4, 5); sc.add(d);
+    cam.position.set(0, 1.25, 6.0); cam.lookAt(0, 1.0, 0);
+    sc.add(new THREE.HemisphereLight(0xFFF4E0, 0x3A4A66, 0.62));
+    var d = new THREE.DirectionalLight(0xFFFFFF, 0.6); d.position.set(2, 4, 5); sc.add(d);
     R = { r: r, sc: sc, cam: cam, rig: null, show: null, w: 0, h: 0, last: 0, run: false, vis: true };
   }
   function resize() {
@@ -5890,8 +5890,8 @@ document.addEventListener('click',function(ev){
     libs().then(function () {
       if (!window.GNS_HERO3D || !window.THREE) return;
       if (!R) setup();
-      if (R.rig) { R.sc.remove(R.rig.group); }
-      var rig = window.GNS_HERO3D.build(rp.id, { elem: rp.elem || null });
+      if (R.rig) { R.sc.remove(R.rig.group); if (window.GNS_HERO3D.dispose) window.GNS_HERO3D.dispose(R.rig); }
+      var rig = window.GNS_HERO3D.build(rp.id, { elem: rp.elem || null, stage: rp.stage || null });
       if (!rig) return;
       rig.group.rotation.y = -0.32; rig.group.position.y = 0.1; rig.baseY = 0.1;
       R.sc.add(rig.group); R.rig = rig;
@@ -5905,7 +5905,7 @@ document.addEventListener('click',function(ev){
   function hide() { stage.hidden = true; if (R) R.run = false; }
   function check() {
     var rp = rep();
-    var k = rp && rp.id ? (rp.id + '|' + (rp.elem || '')) : '';
+    var k = rp && rp.id ? (rp.id + '|' + (rp.elem || '') + '|' + (rp.stage || 1)) : '';
     if (k === key) return;
     key = k;
     if (k) show(rp); else hide();

@@ -7773,6 +7773,7 @@ const GNS = (function () {
       if (r.t >= r.dur) resNext(r);
     }
     r.grp.rotation.y = r.face;
+    if (r.rig) { if (r.rig.cape) r.rig.cape.rotation.x = 0.06 + Math.sin(t * 2.2 + ph) * 0.05 + (r.state === 'walk' ? 0.14 : 0); window.GNS_HERO3D.fxTick(r.rig, t); }
     /* 지형 높이를 따라 걷게 — 터와 터 사이 경사에서도 발이 뜨지 않게 */
     r.baseY = r.isl.terrain.heightAt(r.x, r.z);
     r.grp.position.set(r.x, r.baseY + yOff, r.z);
@@ -7784,7 +7785,7 @@ const GNS = (function () {
     if (heroLibs) return false;
     heroLibs = 1;
     function ld(src, cb) { var sc = document.createElement('script'); sc.src = src; sc.onload = cb; sc.onerror = function () { heroLibs = 0; }; document.head.appendChild(sc); }
-    function step2() { if (window.GNS_HERO3D) { heroLibs = 2; try { refreshResidents(); } catch (e) { } return; } ld('gns-hero3d.js?v=1', function () { heroLibs = 2; try { refreshResidents(); } catch (e) { } }); }
+    function step2() { if (window.GNS_HERO3D) { heroLibs = 2; try { refreshResidents(); } catch (e) { } return; } ld('gns-hero3d.js?v=2', function () { heroLibs = 2; try { refreshResidents(); } catch (e) { } }); }
     if (window.GNS_HEROES_108) step2(); else ld('heroes-108.js?v=10', step2);
     return false;
   }
@@ -7826,7 +7827,7 @@ const GNS = (function () {
         isl: isl, u: lot.u, grp: grp, body: rig.body, head: rig.head, armL: rig.armL, armR: rig.armR, legL: rig.legL, legR: rig.legR,
         x: start.x, z: start.z, baseY: isl.terrain.heightAt(start.x, start.z), path: path, pi: (k + 1) % path.length,
         face: rng() * 6.28, state: 'wave', t: 0, dur: 1.6 + rng(), ph: rng() * 6.28, rnd: rng, walkPh: rng() * 6.28,
-        hero: true, heroId: h.id
+        hero: true, heroId: h.id, rig: rig
       };
       grp.rotation.y = r.face; grp.position.set(r.x, r.baseY, r.z);
       isl.group.add(grp); isl.residents.push(r);
@@ -7877,7 +7878,7 @@ const GNS = (function () {
     isl.residents.forEach(function (r) {
       isl.group.remove(r.grp);
       /* 대표 위인 모델은 학생마다 새로 병합한 것이라 지울 때 메모리도 돌려준다 */
-      if (r.hero) r.grp.traverse(function (o) { if (o.geometry) o.geometry.dispose(); });
+      if (r.hero) { if (window.GNS_HERO3D && window.GNS_HERO3D.dispose) window.GNS_HERO3D.dispose(r.grp); else r.grp.traverse(function (o) { if (o.geometry) o.geometry.dispose(); }); }
     });
     isl.residents = [];
   }
