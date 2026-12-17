@@ -465,6 +465,16 @@
   }
   .cq-step:hover{background:rgba(255,255,255,.09);}
   .cq-step.on{border-color:rgba(43,217,160,.45); background:rgba(43,217,160,.09);}
+  .cq-champ{margin:8px 0 0;padding:8px 10px;border-radius:10px;font-size:12px;line-height:1.45;color:#FFE7A3;background:rgba(255,200,80,.12);border:1px solid rgba(255,200,80,.3)}
+  .cq-champ.dim{color:#cfc6e6;background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.1)}
+  .cq-pub{margin-top:6px;width:100%;padding:9px;border-radius:10px;border:1px solid rgba(198,166,240,.45);background:rgba(198,166,240,.1);color:#E6D8FF;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+  .cq-pub.on{background:rgba(120,220,170,.14);border-color:rgba(120,220,170,.5);color:#BFF5DA}
+  .chal-pop{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(10,8,30,.6);backdrop-filter:blur(4px)}
+  .chal-pop .cp{width:min(360px,90vw);padding:22px 20px 18px;border-radius:18px;background:linear-gradient(180deg,#2d2560,#1d1840);color:#fff;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.5);border:1px solid rgba(255,215,120,.35)}
+  .chal-pop h3{margin:6px 0 6px;font-size:18px}.chal-pop p{margin:0 0 14px;font-size:13px;line-height:1.55;color:#dcd6f5}
+  .chal-pop input{width:120px;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font-size:20px;text-align:center;font-weight:800;margin-bottom:14px}
+  .chal-pop .bts{display:flex;gap:8px}.chal-pop button{flex:1;padding:11px;border-radius:12px;border:0;font:inherit;font-weight:800;font-size:14px;cursor:pointer}
+  .chal-pop .y{background:linear-gradient(90deg,#FFC94D,#FF9F43);color:#3a2300}.chal-pop .n{background:rgba(255,255,255,.12);color:#fff}
   .cq-step.chal.on{border-color:rgba(198,166,240,.55); background:rgba(198,166,240,.1);}
   .cq-step:disabled{opacity:.5; cursor:default;}
   .cq-step .csi{font-size:15px; width:22px; text-align:center;}
@@ -2773,10 +2783,52 @@ const GNS = (function () {
   }
   function normChallenge(raw) {
     var out = {}, src = (raw && typeof raw === 'object') ? raw : {};
-    Object.keys(src).forEach(function (id) { if (byId[id] && src[id]) out[id] = true; });
+    Object.keys(src).forEach(function (id) {
+      if (!byId[id] || !src[id]) return;
+      var r = src[id];
+      if (typeof r === 'object' && isFinite(+r.score)) {
+        out[id] = { at: +r.at || 0, score: Math.max(0, Math.min(100, Math.round(+r.score))), pub: !!r.pub };
+        if (r.pubAt) out[id].pubAt = +r.pubAt || 0;
+        if (r.lab) out[id].lab = true;
+      } else out[id] = true;
+    });
     return out;
   }
   function chalDone(st, unitId) { return !!(st && st.challenge && st.challenge[unitId]); }
+  /* 🏆 도전모드 기록 · 단원 챔피언 (2026-12-18)
+     기록 = true(예전) 또는 {at, score, pub, pubAt}. 그 단원 최고 점수 학생이 '공개'를 고르면
+     모든 학생 화면에서 그 단원 옥상 무대에 그 학생 캐릭터가 춤춘다(챔피언 무대). */
+  function chalRec(st, unitId) {
+    var r = st && st.challenge && st.challenge[unitId];
+    if (!r) return null;
+    return (typeof r === 'object') ? r : { score: null };
+  }
+  function chalScore(st, unitId) { var r = chalRec(st, unitId); return (r && r.score != null && isFinite(+r.score)) ? +r.score : -1; }
+  /* 최고 기록 학생(공개 여부 무관) — 공개 선택 창은 이 학생에게만 */
+  function chalTop(unitId) {
+    var best = null, bs = -1, bt = Infinity;
+    for (var i = 0; i < stuStore.students.length; i++) {
+      var st = stuStore.students[i], sc = chalScore(st, unitId);
+      if (sc < 0) continue;
+      var at = +(chalRec(st, unitId).at || 0) || Infinity;
+      if (sc > bs || (sc === bs && at < bt)) { best = st; bs = sc; bt = at; }
+    }
+    return best ? { st: best, score: bs } : null;
+  }
+  /* 챔피언 = 최고 기록 학생이 공개를 골랐을 때만 */
+  var CHAMP_CACHE = { t: 0, m: {} };
+  function championOf(unitId) {
+    var now = Date.now();
+    if (now - CHAMP_CACHE.t > 1500) CHAMP_CACHE = { t: now, m: {} };
+    if (unitId in CHAMP_CACHE.m) return CHAMP_CACHE.m[unitId];
+    return (CHAMP_CACHE.m[unitId] = championCalc(unitId));
+  }
+  function championCalc(unitId) {
+    var t = chalTop(unitId);
+    if (!t) return null;
+    var r = chalRec(t.st, unitId);
+    return (r && r.pub) ? t : null;
+  }
 
   /* ==================================================================
      채점 기록 저장소 (gns-exams-v1) — exam-zone.html 과 같은 규격
@@ -3197,13 +3249,24 @@ const GNS = (function () {
         '<em>' + s.how + (last ? ' · 최근 ' + last.score + '점' : '') + '</em></span>' +
         '<span class="cs">' + (on ? '통과' : '미통과') + '</span></button>';
     });
-    var chOn = chalDone(st, u.id);
+    var chOn = chalDone(st, u.id), myScore = chalScore(st, u.id), champ = championOf(u.id), top = chalTop(u.id);
     html += '<button type="button" class="cq-step chal' + (chOn ? ' on' : '') + '" data-chal="1"' + (st && lv >= n ? '' : ' disabled') + '>' +
       '<span class="csi">' + (chOn ? '🏆' : '✨') + '</span>' +
-      '<span class="cst"><b>4층 도전모드</b><em>건물 옥상 특별 무대에서 미니 학생이 춤춥니다 · ' +
-      (st ? (lv >= n ? (chOn ? '클리어! 학생이 춤추는 중 🎵' : '눌러서 도전모드 클리어 기록') : '3층(응용력)까지 통과하면 열립니다')
+      '<span class="cst"><b>4층 도전모드' + (myScore >= 0 ? ' · ' + myScore + '점' : '') + '</b><em>옥상 무대에 내 황금 동상이 서요 · 누르면 살아나 춤춰요 · ' +
+      (st ? (lv >= n ? (chOn ? '클리어! 다시 누르면 기록 지우기' : '눌러서 도전모드 점수 기록') : '3층(응용력)까지 통과하면 열립니다')
            : '학생을 선택하면 기록할 수 있습니다') + '</em></span>' +
       '<span class="cs">' + (chOn ? '도전 완료' : '미도전') + '</span></button>';
+    if (champ) {
+      var meCh = st && champ.st.id === st.id;
+      html += '<p class="cq-champ">👑 <b>' + (meCh ? '내가 챔피언!' : '챔피언 ' + esc(champ.st.name)) + '</b> · ' + champ.score + '점 · ' +
+        (meCh ? '모든 학생 화면의 이 옥상에서 내 캐릭터가 춤춰요' : '이 점수를 넘으면 이 옥상 무대는 내 차지') + '</p>';
+    } else if (top) {
+      html += '<p class="cq-champ dim">👑 최고 기록 ' + top.score + '점 · 챔피언이 공개를 고르지 않아 비어 있어요</p>';
+    }
+    if (st && top && top.st.id === st.id) {
+      var pubOn = !!(chalRec(st, u.id) || {}).pub;
+      html += '<button type="button" class="cq-pub' + (pubOn ? ' on' : '') + '" data-pub="1">' + (pubOn ? '🌐 모두에게 공개 중 · 눌러서 비공개' : '🔒 비공개 · 눌러서 모두에게 공개') + '</button>';
+    }
     var emb = emberStage(st, u, lv);
     if (emb) html += '<p class="cq-ember" style="margin:6px 0 0;font-size:11px;color:#FFC58A">🔥 <b>' + emb.stage.name + '</b>은 아직 불씨예요 · 합격선까지 <b>' + Math.max(1, emb.mark - emb.best) + '점</b> · 지금까지 최고 ' + emb.best + '점</p>';
     html += '</div>' +
@@ -3337,6 +3400,8 @@ const GNS = (function () {
   card.addEventListener('click', function (ev) {
     var chip = ev.target.closest('.link-chip');
     if (chip) { selectUnit(chip.dataset.id); return; }
+    var pubBtn = ev.target.closest('.cq-pub');
+    if (pubBtn && state.selected) { chalSetPub(state.selected, !(chalRec(currentStudent(), state.selected) || {}).pub); return; }
     var cqStep = ev.target.closest('.cq-step');
     if (cqStep && state.selected) {
       if (cqStep.dataset.chal) { toggleChallenge(state.selected); return; }
@@ -3392,13 +3457,69 @@ const GNS = (function () {
     if (!st) { toast('학생을 선택하면 도전모드 클리어를 기록할 수 있습니다 · 체험은 아래 🏆 4층 도전'); return false; }
     if (!cqFull(st, unitId)) { toast('3층(응용력)까지 통과하면 도전모드가 열립니다'); return false; }
     st.challenge = st.challenge || {};
-    if (st.challenge[unitId]) delete st.challenge[unitId]; else st.challenge[unitId] = true;
+    if (st.challenge[unitId]) {
+      delete st.challenge[unitId];
+      chalSaved(st, unitId);
+      toast(st.name + ' · ' + u.name + ' 도전모드 기록을 지웠습니다');
+      return true;
+    }
+    /* 도전모드 시험 점수 입력 → 저장 → 그 단원 최고 기록이면 '모두에게 공개' 선택 창 */
+    chalPop({
+      icon: '🏆', title: u.name + ' 도전모드 통과!', body: esc(st.name) + ' 학생의 도전모드 시험 점수를 넣어 주세요', input: true,
+      yes: '기록 저장', no: '취소',
+      onYes: function (v) {
+        var sc = Math.max(0, Math.min(100, Math.round(+v)));
+        if (!isFinite(sc)) sc = 0;
+        var prevTop = chalTop(unitId);
+        st.challenge[unitId] = { at: Date.now(), score: sc, pub: false };
+        chalSaved(st, unitId);
+        var top = chalTop(unitId);
+        if (top && top.st.id === st.id) {
+          var beat = prevTop && prevTop.st.id !== st.id;
+          setTimeout(function () {
+            chalPop({
+              icon: '👑', title: '이 단원 최고 기록 ' + sc + '점!',
+              body: (beat ? esc(prevTop.st.name) + ' 학생의 ' + prevTop.score + '점을 넘었어요.<br>' : '') +
+                '모든 학생 화면의 <b>' + esc(u.name) + '</b> 옥상 무대에서<br>내 캐릭터가 춤추게 공개할까요?<br><small>공개해도 이름·점수·캐릭터만 보여요 · 언제든 끌 수 있어요</small>',
+              yes: '🌐 모두에게 공개', no: '🔒 나만 보기',
+              onYes: function () { chalSetPub(unitId, true); }, onNo: function () { chalSetPub(unitId, false); }
+            });
+          }, 250);
+        } else {
+          toast(st.name + ' · ' + u.name + ' 🏆 ' + sc + '점 — 옥상에 황금 동상이 섰어요!');
+        }
+      }
+    });
+    return true;
+  }
+  function chalSaved(st, unitId) {
+    CHAMP_CACHE.t = 0;
     persistStudents();
     refreshVisuals();
     if (state.selected === unitId) openDetail(byId[unitId]);
     renderTierPanel();
-    toast(st.name + ' · ' + u.name + (st.challenge[unitId] ? ' 🏆 4층 도전모드 클리어 — 학생이 춤춥니다!' : ' 도전모드 기록을 지웠습니다'));
-    return true;
+  }
+  function chalSetPub(unitId, on) {
+    var st = currentStudent(), r = chalRec(st, unitId);
+    if (!st || !r || r.score == null) return;
+    st.challenge[unitId] = Object.assign({}, r, { pub: !!on, pubAt: Date.now() });
+    chalSaved(st, unitId);
+    toast(on ? '🌐 공개했어요 — 모든 학생 화면에서 이 옥상에 내 캐릭터가 춤춰요' : '🔒 비공개 — 내 화면에서만 보여요');
+  }
+  function chalPop(o) {
+    var w = document.createElement('div'); w.className = 'chal-pop';
+    w.innerHTML = '<div class="cp" role="dialog" aria-modal="true"><div style="font-size:38px">' + o.icon + '</div><h3>' + esc(o.title) + '</h3><p>' + o.body + '</p>' +
+      (o.input ? '<input type="number" inputmode="numeric" min="0" max="100" placeholder="점수">' : '') +
+      '<div class="bts"><button type="button" class="n">' + o.no + '</button><button type="button" class="y">' + o.yes + '</button></div></div>';
+    document.body.appendChild(w);
+    var inp = w.querySelector('input'); if (inp) setTimeout(function () { inp.focus(); }, 50);
+    function close() { if (w.parentNode) w.parentNode.removeChild(w); }
+    w.querySelector('.y').onclick = function () {
+      if (inp && inp.value === '') { inp.focus(); return; }
+      close(); if (o.onYes) o.onYes(inp ? inp.value : null);
+    };
+    w.querySelector('.n').onclick = function () { close(); if (o.onNo) o.onNo(); };
+    if (inp) inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') w.querySelector('.y').click(); });
   }
 
   /* ==================================================================
@@ -4293,7 +4414,17 @@ const GNS = (function () {
       });
       mine.challenge = mine.challenge || {};
       var ch = (s.challenge && typeof s.challenge === 'object') ? s.challenge : {};
-      Object.keys(ch).forEach(function (uid) { if (ch[uid]) mine.challenge[uid] = true; });
+      Object.keys(ch).forEach(function (uid) {
+        var a = mine.challenge[uid], b = ch[uid];
+        if (!b) return;
+        /* 도전모드 기록 {at, score, pub} — 점수가 더 높은 쪽을 남기고, 공개 선택은 더 최근 것을 따른다 */
+        if (typeof b !== 'object') { if (!a) mine.challenge[uid] = true; return; }
+        if (!a || typeof a !== 'object') { mine.challenge[uid] = b; return; }
+        var best = ((+b.score || 0) > (+a.score || 0)) ? Object.assign({}, b) : Object.assign({}, a);
+        var pa = a.pubAt || 0, pb = b.pubAt || 0;
+        if (pb > pa) { best.pub = b.pub; best.pubAt = pb; } else if (pa) { best.pub = a.pub; best.pubAt = pa; }
+        mine.challenge[uid] = best;
+      });
       mergeFirst(mine, s);
       gnsCqOff(mine);
     });
@@ -6577,44 +6708,110 @@ const GNS = (function () {
     }
   }
 
-  /* ---------- 🕺 학생 캐릭터 옥상 댄서 ----------
-     지금 학생의 아바타(머리·표정·옷장)를 머리·몸통·팔·다리로 나눈 그림 캐릭터(GNS_AVATAR.rig)로 한 장의 캔버스에 그리고,
-     모든 옥상 무대가 그 캔버스를 같은 그림판(스프라이트)으로 나눠 쓴다 → 무대가 많아도 그리기는 한 번(초당 15장).
-     춤은 코인 상점 '춤 상점'에서 사서 고른 것(지갑 dances.on). */
-  var STU_RIG = { cv: null, ctx: null, tex: null, mat: null, rig: null, key: '', dance: 'groove', last: -1, users: 0 };
-  function stuRigInit() {
-    if (STU_RIG.cv) return;
+  /* ---------- 🏆 옥상 무대 — 황금 동상 · 살아나는 내 캐릭터 · 단원 챔피언 (2026-12-18) ----------
+     · 4층을 깬 옥상마다 내 캐릭터가 '황금 동상'으로 선다. 자세는 단원마다 달라 트로피 전시관처럼 모인다.
+     · 그 건물을 고르면 동상이 원래 색으로 살아나 내가 고른 춤을 춘다.
+     · 그 단원 최고 기록 학생이 '공개'를 골랐으면, 모든 학생 화면에서 그 옥상엔 챔피언 캐릭터가 춤춘다.
+     그림은 GNS_AVATAR.rig(팔다리 나뉜 학생 캐릭터). 움직이는 그림판은 (학생·춤)마다 하나를 나눠 쓰고 초당 15장,
+     동상은 한 번만 그린다. */
+  var STATUE_POSES = [['victory', 3.6], ['cheer', 0.5], ['heart', 1.0], ['catdance', 0.3], ['parapara', 0.2], ['armwave', 0.4],
+    ['robot', 1.4], ['floss', 0.2], ['shuffle', 0.2], ['gise', 0.3], ['victory', 1.5], ['cheer', 1.5]];
+  var RIGM = { anim: {}, statue: {}, last: -1 };
+  function rigCanvas() {
     var c = document.createElement('canvas'); c.width = 256; c.height = 320;
-    STU_RIG.cv = c; STU_RIG.ctx = c.getContext('2d');
-    STU_RIG.tex = new THREE.CanvasTexture(c);
-    STU_RIG.mat = new THREE.SpriteMaterial({ map: STU_RIG.tex, transparent: true, alphaTest: 0.05, depthWrite: true });
+    var tex = new THREE.CanvasTexture(c);
+    return { cv: c, ctx: c.getContext('2d'), tex: tex, mat: new THREE.SpriteMaterial({ map: tex, transparent: true, alphaTest: 0.05, depthWrite: true }), rig: null, ready: false };
   }
-  function stuDancer() {
-    stuRigInit();
+  function avOfStu(st) { var A = window.GNS_AVATAR; try { return (st && A.of) ? A.of(st.id) : A.DEF; } catch (e) { return A.DEF; } }
+  function danceOfStu(st) { var A = window.GNS_AVATAR; try { return (st && A.danceOf) ? A.danceOf(st.id).on : 'groove'; } catch (e) { return 'groove'; } }
+  function animEntry(st) {
+    var av = avOfStu(st), dance = danceOfStu(st), key = (st ? st.id : '-') + '|' + JSON.stringify(av) + '|' + dance;
+    var e = RIGM.anim[key];
+    if (!e) { e = RIGM.anim[key] = rigCanvas(); e.av = av; e.dance = dance; }
+    e.users = (e.users || 0) + 1;
+    return e;
+  }
+  function statueEntry(st, poseIdx) {
+    var av = avOfStu(st), key = JSON.stringify(av) + '|' + poseIdx;
+    var e = RIGM.statue[key];
+    if (!e) { e = RIGM.statue[key] = rigCanvas(); e.av = av; e.pose = STATUE_POSES[poseIdx % STATUE_POSES.length]; }
+    if (!e.ready) statueDraw(e);
+    return e;
+  }
+  function statueDraw(e) {
+    var A = window.GNS_AVATAR; if (!A || !A.rig) return;
+    if (!e.rig) e.rig = A.rig(e.av);
+    if (!e.rig || !e.rig.ready) { e.rig = null; return; }
+    var x = e.ctx; x.clearRect(0, 0, 256, 320);
+    A.rigDraw(x, 256, 320, e.rig, A.pose(e.pose[0], e.pose[1]));
+    /* 밝기 → 황금 색 띠(어두운 청동 ~ 밝은 금) */
+    var im = x.getImageData(0, 0, 256, 320), d = im.data;
+    for (var i = 0; i < d.length; i += 4) {
+      if (!d[i + 3]) continue;
+      var l = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255;
+      l = Math.pow(l, 0.8) * 0.82 + 0.16;
+      l = l * l * (3 - 2 * l);
+      d[i] = Math.min(255, 70 + l * 185); d[i + 1] = Math.min(255, 38 + l * 172); d[i + 2] = Math.min(255, 6 + l * 70);
+    }
+    x.putImageData(im, 0, 0);
+    /* 진한 청동 윤곽선 — 금빛 무대·섬 빛에 묻히지 않게 */
+    var o = document.createElement('canvas'); o.width = 256; o.height = 320; var ox = o.getContext('2d');
+    ox.drawImage(e.cv, 0, 0); ox.globalCompositeOperation = 'source-in'; ox.fillStyle = '#3a1f04'; ox.fillRect(0, 0, 256, 320);
+    x.globalCompositeOperation = 'destination-over';
+    [[-3, 0], [3, 0], [0, -3], [0, 3], [-2, -2], [2, 2], [2, -2], [-2, 2]].forEach(function (q) { x.drawImage(o, q[0], q[1]); });
+    x.globalCompositeOperation = 'source-over';
+    e.tex.needsUpdate = true; e.ready = true;
+  }
+  function textBadge(text) {
+    var c = document.createElement('canvas'); c.width = 512; c.height = 96;
+    var x = c.getContext('2d');
+    x.font = '800 40px "Pretendard","Apple SD Gothic Neo","Noto Sans KR",sans-serif';
+    var w = Math.min(500, x.measureText(text).width + 50);
+    x.fillStyle = 'rgba(40,24,6,.82)';
+    var r = 30, x0 = (512 - w) / 2;
+    x.beginPath(); x.moveTo(x0 + r, 14); x.arcTo(x0 + w, 14, x0 + w, 82, r); x.arcTo(x0 + w, 82, x0, 82, r); x.arcTo(x0, 82, x0, 14, r); x.arcTo(x0, 14, x0 + w, 14, r); x.fill();
+    x.strokeStyle = '#FFD45A'; x.lineWidth = 4; x.stroke();
+    x.fillStyle = '#FFE7A3'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 256, 50, 470);
+    var t = new THREE.CanvasTexture(c);
+    var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }));
+    sp.scale.set(4.4, 0.83, 1); sp.renderOrder = 5;
+    return sp;
+  }
+  function stuDancer(unitId) {
     var g = new THREE.Group();
-    var sp = new THREE.Sprite(STU_RIG.mat);
+    var sp = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, opacity: 0 }));
     sp.center.set(0.5, 0.04); sp.scale.set(2.5, 3.125, 1); sp.position.y = 0.02;
     g.add(sp);
-    var foot = sprite(TEX.glow, 0xFFF2CE, 2.4, 0.4); foot.position.y = 0.08; g.add(foot);
-    return { group: g, sprite: sp };
+    var foot = sprite(TEX.glow, 0xFFF2CE, 2.4, 0.35); foot.position.y = 0.08; g.add(foot);
+    return { group: g, sprite: sp, unitId: unitId, poseIdx: seedOf(unitId) % STATUE_POSES.length, mode: '', badge: null, badgeText: '' };
+  }
+  function roofUpdate(dv) {
+    var A = window.GNS_AVATAR; if (!A || !A.rig) return;
+    var me = currentStudent(), champ = championOf(dv.unitId), e, mode, label = '';
+    if (champ && (!me || champ.st.id !== me.id)) { e = animEntry(champ.st); mode = 'champ'; label = '👑 ' + champ.st.name + ' · ' + champ.score + '점'; }
+    else if (state.selected === dv.unitId) { e = animEntry(me); mode = 'alive'; if (champ) label = '👑 내가 챔피언 · ' + champ.score + '점'; }
+    else { e = statueEntry(me, dv.poseIdx); mode = 'statue'; if (champ) label = '👑 ' + champ.score + '점'; }
+    if (dv.sprite.material !== e.mat) dv.sprite.material = e.mat;
+    if (label !== dv.badgeText) {
+      if (dv.badge) { dv.group.remove(dv.badge); dv.badge.material.map.dispose(); dv.badge.material.dispose(); dv.badge = null; }
+      if (label) { dv.badge = textBadge(label); dv.badge.position.set(0, 3.7, 0); dv.group.add(dv.badge); }
+      dv.badgeText = label;
+    }
+    dv.mode = mode;
   }
   function stuRigTick(t) {
-    var A = window.GNS_AVATAR;
-    if (!STU_RIG.users || !A || !A.rig) { STU_RIG.users = 0; return; }
-    STU_RIG.users = 0;
-    if (t - STU_RIG.last < 1 / 15) return;
-    STU_RIG.last = t;
-    var st = currentStudent(), av = null, dance = 'groove';
-    try { av = st && A.of ? A.of(st.id) : A.DEF; dance = st && A.danceOf ? A.danceOf(st.id).on : 'groove'; } catch (e) { }
-    var key = JSON.stringify(av) + '|' + dance;
-    if (key !== STU_RIG.key || !STU_RIG.rig || !STU_RIG.rig.ready) {
-      STU_RIG.rig = A.rig(av || A.DEF); STU_RIG.dance = dance;
-      if (STU_RIG.rig && STU_RIG.rig.ready) STU_RIG.key = key; else STU_RIG.key = '';
+    var A = window.GNS_AVATAR; if (!A || !A.rig) return;
+    if (t - RIGM.last < 1 / 15) { for (var k0 in RIGM.anim) RIGM.anim[k0].users = 0; return; }
+    RIGM.last = t;
+    for (var k in RIGM.anim) {
+      var e = RIGM.anim[k];
+      if (!e.users) continue;
+      e.users = 0;
+      if (!e.rig || !e.rig.ready) { e.rig = A.rig(e.av); if (!e.rig || !e.rig.ready) { e.rig = null; continue; } }
+      e.ctx.clearRect(0, 0, 256, 320);
+      A.rigDraw(e.ctx, 256, 320, e.rig, A.pose(e.dance, t));
+      e.tex.needsUpdate = true;
     }
-    if (!STU_RIG.rig || !STU_RIG.rig.ready) return;
-    var x = STU_RIG.ctx; x.clearRect(0, 0, 256, 320);
-    A.rigDraw(x, 256, 320, STU_RIG.rig, A.pose(STU_RIG.dance, t));
-    STU_RIG.tex.needsUpdate = true;
   }
   function makeDancer(pal, seedv) {
     var g = new THREE.Group();
@@ -6969,7 +7166,7 @@ const GNS = (function () {
       pal = Object.assign({}, th.ava);
       if (st && st.avatar && /^#[0-9a-f]{6}$/i.test(st.avatar.color || '')) pal.shirt = new THREE.Color(st.avatar.color).getHex();
       /* 🕺 옥상 무대 — 학생 캐릭터(팔다리가 움직이는 그림)가 코인 상점에서 고른 춤을 춘다 */
-      var dv = stuDancer();
+      var dv = stuDancer(u.id);
       dv.baseY = built.deckY; dv.group.position.set(0, built.deckY, 0.25); dv.group.scale.setScalar(0.001);
       dv.pop = 0;
       built.group.add(dv.group); nr.dancer = dv;
@@ -8298,7 +8495,7 @@ const GNS = (function () {
         if (rec.dancer) {
           var dv = rec.dancer;
           if (dv.pop < 1) { dv.pop = Math.min(1, dv.pop + dt / 0.7); dv.group.scale.setScalar(Math.max(0.001, (1 - Math.pow(1 - dv.pop, 3)) * 1.5)); }
-          if (dv.sprite) STU_RIG.users++; else danceAva(dv, elapsed);
+          if (dv.sprite) roofUpdate(dv); else danceAva(dv, elapsed);
         }
       }
       if (isl.residents && isl.residents.length) {
