@@ -6758,9 +6758,9 @@ const GNS = (function () {
          연속으로 굽이치며 올라간다. 심화 별관은 성채 곁가지로 왼쪽에 비커 놓았다.
          섬끼리 겹치지 않게, 대각선으로 지나가는 구간은 y 간격을 줄이고
          같은 쪽에 두 섬이 서는 구간은 y 간격을 크게 두었다(겹침 0 실측). */
-      e4: [-160, 0, 22], e5: [-30, 55, -18], e6: [140, 110, 16], m1: [160, 218, -16],
-      m2: [20, 273, 18], m3: [-145, 328, -22], ch1: [-160, 436, 14], ch2: [-10, 491, -20],
-      alg: [145, 546, 18], cal: [158, 654, -14], prob: [0, 709, 12], adv: [-152, 676, -26]
+      e4: [-165, 0, 22], e5: [-35, 48, -18], e6: [135, 96, 16], m1: [168, 190, -16],
+      m2: [25, 238, 18], m3: [-150, 286, -22], ch1: [-172, 380, 14], ch2: [-20, 428, -20],
+      alg: [140, 476, 18], cal: [170, 570, -14], prob: [0, 618, 12], adv: [-160, 590, -26]
     }
   };
   var layoutMode = 'land';
@@ -6808,8 +6808,9 @@ const GNS = (function () {
         pts.push(new THREE.Vector3(x, c.y - 34, z));
         pts.push(new THREE.Vector3(x, c.y + 30, z));
       }
-      /* 라벨 여유는 상태와 무관하게 고정 — 건물을 지어도 전체 구도(줌)가 흔들리지 않게 */
-      var labelAllow = (layoutMode === 'port') ? 84 : Math.max(44, isl.labelY + 8);
+      /* 폰에서는 라벨이 건물 높이를 따라 올라가므로 실제 라벨 위치로 여유를 잡는다
+         (건물을 지어도 라벨이 잘리지 않게). 가로보기에서는 고정 여유. */
+      var labelAllow = (layoutMode === 'port') ? (isl.labelY + 18) : Math.max(44, isl.labelY + 8);
       pts.push(new THREE.Vector3(c.x, c.y + labelAllow, c.z));
     });
     var minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, minZ = 1e9, maxZ = -1e9;
@@ -6857,7 +6858,7 @@ const GNS = (function () {
         pts.push(new THREE.Vector3(x, c.y - 34, z));
         pts.push(new THREE.Vector3(x, c.y + 30, z));
       }
-      pts.push(new THREE.Vector3(c.x, c.y + (layoutMode === 'port' ? 84 : Math.max(44, isl.labelY + 8)), c.z));
+      pts.push(new THREE.Vector3(c.x, c.y + (layoutMode === 'port' ? (isl.labelY + 18) : Math.max(44, isl.labelY + 8)), c.z));
       minX = Math.min(minX, c.x - R); maxX = Math.max(maxX, c.x + R);
       minY = Math.min(minY, c.y); maxY = Math.max(maxY, c.y);
       minZ = Math.min(minZ, c.z - R); maxZ = Math.max(maxZ, c.z + R);
