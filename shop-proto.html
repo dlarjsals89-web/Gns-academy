@@ -724,6 +724,9 @@ button{font-family:inherit; color:inherit; cursor:pointer}
   *{transition-duration:.01s !important; animation-duration:.01s !important; animation-iteration-count:1 !important}
   .mart .fxring, .mart .fxp, .coinfloat{display:none !important}
 }
+.home-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;grid-column:1/-1;margin-top:4px;font-weight:800;font-size:13px}
+.home-row select{background:#0f1530;color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:8px;padding:6px 8px;font:inherit}
+.home-row small{color:#9fa8c3;font-weight:500}
 </style>
 </head>
 <body>
@@ -925,6 +928,24 @@ function isDirector(){
    보유한 위인 하나를 '내 대표 캐릭터'로 장착한다. 지갑(학생별)에 적히고
    gns_shared_v1 거울에도 비춰져서 3D(math-3d)의 학생 캐릭터가 그 위인의
    속성 색 휘장을 달고 걷는다. */
+/* 🏝 영웅 이사 — 3D 하늘섬에서 이 영웅이 사는 섬(학년 섬). 지갑 owned[id].floor 에 저장된다 */
+const HOME_ISLANDS = [['e4','초4 숲'],['e5','초5 불꽃'],['e6','초6 물'],['m1','중1 나무'],['m2','중2 톱니'],['m3','중3 돌'],
+  ['ch1','공통수학1 달'],['ch2','공통수학2 해'],['alg','대수'],['cal','미적분Ⅰ'],['prob','확률과 통계'],['adv','심화']];
+function homeOf(id){
+  try{ const W = window.GNS_WALLET, st = W && W.state ? W.state() : null, o = st && st.owned ? st.owned[id] : null;
+    if(o && o.floor) return o.floor;
+    const s0 = W && W.activeStudent ? W.activeStudent() : null; return (s0 && s0.grade) || 'm2'; }catch(e){ return 'm2'; }
+}
+function setHome(id, tier){
+  try{ const W = window.GNS_WALLET; const st = W.state(); if(!st.owned || !st.owned[id]) return false;
+    st.owned[id].floor = tier; W.write(st, 'hero-move'); return true; }catch(e){ return false; }
+}
+document.addEventListener('change', function(e){
+  const sel = e.target && e.target.closest ? e.target.closest('select[data-home]') : null; if(!sel) return;
+  const id = sel.getAttribute('data-home'), t = sel.value, nm = (HOME_ISLANDS.find(function(x){ return x[0] === t; }) || [])[1] || t;
+  if(setHome(id, t)) toast('🏝 ' + (S.hero(id) ? S.hero(id).name : '위인') + ' — ' + nm + ' 섬으로 이사했어요');
+  else toast('이사하지 못했어요', true);
+});
 function repOf(){
   try{ const W = window.GNS_WALLET; return (W && W.repOf) ? W.repOf() : null; }catch(e){ return null; }
 }
@@ -1200,8 +1221,11 @@ function openModal(id){
         <button class="btn ghost wide${repNow && repNow.id === id ? ' on' : ''}" data-act="${repNow && repNow.id === id ? 'unrep' : 'rep'}">
           ${repNow && repNow.id === id
             ? `✅ 대표 캐릭터 · 3D 하늘섬에 반영 중 <small>누르면 해제</small>`
-            : `🎖 대표 캐릭터로 장착 <small>3D 하늘섬 학생이 이 속성 색 휘장을 답니다</small>`}
+            : `🎖 대표 캐릭터로 장착 <small>진도표·3D 하늘섬에 이 위인이 나와요</small>`}
         </button>
+        ${o ? `<label class="home-row">🏝 사는 섬 <select data-home="${id}">${HOME_ISLANDS.map(function (t) {
+          return '<option value="' + t[0] + '"' + (homeOf(id) === t[0] ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('')}</select>
+          <small>3D 하늘섬에서 이 섬을 돌아다녀요</small></label>` : ''}
       </div>`;
 
   $('#mContent').innerHTML = `

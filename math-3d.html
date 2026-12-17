@@ -7801,14 +7801,17 @@ const GNS = (function () {
     var owned = (rec && rec.owned) || {}, starter = (W && W.STARTER) || [];
     var rp = repSpec(), out = [];
     Object.keys(owned).forEach(function (id) {
-      if (starter.indexOf(id) >= 0 && !(rp && rp.id === id)) return;
-      out.push({ id: id, floor: owned[id].floor || st.grade || '', rep: !!(rp && rp.id === id) });
+      var o = owned[id] || {};
+      /* 시작 위인은 강화(레벨·별)했거나 대표일 때만 — 손대지 않은 기본 6명까지 섬에 다 나오지 않게 */
+      if (starter.indexOf(id) >= 0 && !(rp && rp.id === id) && (o.lv | 0) <= 1 && (o.star | 0) <= 1 && !o.home) return;
+      out.push({ id: id, floor: o.home || o.floor || st.grade || '', rep: !!(rp && rp.id === id), lv: o.lv | 0, star: o.star | 0 });
     });
     if (rp && rp.id && !owned[rp.id]) out.push({ id: rp.id, floor: st.grade || '', rep: true });
     out.sort(function (a, b) { return (b.rep - a.rep) || (a.id < b.id ? -1 : 1); });
     return out;
   }
-  function heroKey() { return heroList().map(function (h) { return h.id + '@' + h.floor; }).join(','); }
+  /* 레벨·별(=각성 단계)이 바뀌어도 다시 그린다 */
+  function heroKey() { return heroList().map(function (h) { return h.id + '@' + h.floor + ':' + h.lv + '/' + h.star; }).join(','); }
   /* 상점(다른 탭)에서 사거나 장착하면 하늘섬에도 바로 나타난다 */
   setInterval(function () { var k = heroKey(); if (k !== heroKeyNow) { try { refreshResidents(); } catch (e) { } } }, 2500);
   function addHeroResidents(isl) {
