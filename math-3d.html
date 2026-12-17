@@ -465,6 +465,44 @@
   }
   .cq-step:hover{background:rgba(255,255,255,.09);}
   .cq-step.on{border-color:rgba(43,217,160,.45); background:rgba(43,217,160,.09);}
+  /* 🔗 연관 단원 한 줄 보기 (시안 2026-12-18) */
+  .rl-wrap{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;justify-content:center;background:rgba(12,10,32,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;transition:opacity .25s}
+  .rl-wrap.show{opacity:1}
+  .rl-top{display:flex;align-items:center;gap:10px;padding:0 28px 14px;color:#fff}
+  .rl-top b{font-size:20px}.rl-top span{font-size:13px;opacity:.75}
+  .rl-x{margin-left:auto;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font-size:18px;cursor:pointer}
+  .rl-row{display:flex;align-items:stretch;gap:0;overflow-x:auto;padding:8px 28px 18px;scroll-snap-type:x proximity}
+  .rl-grp{display:flex;flex-direction:column;gap:8px}
+  .rl-gh{font-size:12px;font-weight:800;letter-spacing:.02em;color:rgba(255,255,255,.7);padding-left:4px}
+  .rl-grp.me .rl-gh{color:#FFD86B}
+  .rl-cards{display:flex;align-items:center}
+  .rl-card{flex:0 0 auto;width:150px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 8px 12px;border-radius:18px;background:rgba(255,255,255,.07);border:1.5px solid rgba(255,255,255,.14);color:#fff;cursor:pointer;scroll-snap-align:center;font:inherit;text-align:center;transform:translateY(14px) scale(.94);opacity:0;transition:transform .4s cubic-bezier(.2,.9,.3,1.2),opacity .3s}
+  .rl-wrap.show .rl-card{transform:none;opacity:1}
+  .rl-card img{width:128px;height:128px;object-fit:contain;filter:drop-shadow(0 8px 12px rgba(0,0,0,.35))}
+  .rl-card .gr{font-size:11px;font-weight:800;padding:2px 9px;border-radius:99px;background:rgba(255,255,255,.14)}
+  .rl-card .nm{font-size:15px;font-weight:800;line-height:1.3;min-height:39px;display:flex;align-items:center}
+  .rl-card .fl{font-size:11px;font-weight:700;display:flex;align-items:center;gap:5px;opacity:.9}
+  .rl-card .fl i{width:9px;height:9px;border-radius:50%;display:inline-block}
+  .rl-card.me{width:200px;background:linear-gradient(180deg,rgba(255,216,107,.22),rgba(255,216,107,.06));border-color:#FFD86B;box-shadow:0 0 0 4px rgba(255,216,107,.15),0 14px 40px rgba(0,0,0,.35)}
+  .rl-card.me img{width:172px;height:172px}.rl-card.me .nm{font-size:18px}
+  .rl-card.gap{border-color:rgba(255,150,60,.7)}
+  .rl-arr{flex:0 0 auto;width:34px;text-align:center;color:rgba(255,255,255,.55);font-size:20px}
+  .rl-sep{flex:0 0 auto;width:46px;display:flex;align-items:center;justify-content:center;color:#FFD86B;font-size:26px}
+  .rl-hint{text-align:center;color:rgba(255,255,255,.6);font-size:12px;padding-top:4px}
+  @media (max-width:760px){
+    .rl-wrap{justify-content:flex-start;padding-top:64px}
+    .rl-row{flex-direction:column;align-items:stretch;overflow-x:hidden;overflow-y:auto;max-height:calc(100vh - 170px);padding:4px 16px 14px}
+    .rl-cards{flex-direction:column;align-items:stretch}
+    .rl-arr,.rl-sep{width:auto;height:18px;line-height:18px;transform:rotate(90deg);font-size:16px;align-self:center}
+    .rl-sep{height:26px}
+    .rl-card{width:auto!important;flex-direction:row;text-align:left;gap:10px;padding:8px 12px;border-radius:14px}
+    .rl-card img{width:64px!important;height:64px!important;flex:0 0 64px}
+    .rl-card .nm{min-height:0;font-size:14px!important;flex:1}
+    .rl-card .gr{order:3}.rl-card .fl{order:4;white-space:nowrap}
+    .rl-card.me img{width:84px!important;height:84px!important;flex-basis:84px}
+    .rl-top{padding:0 16px 8px}.rl-hint{padding:6px 16px}
+  }
+  @media (min-width:761px){.rl-card{width:150px}.rl-card img{width:96px;height:96px}.rl-card.me{width:150px}.rl-card.me img{width:128px;height:128px}.rl-card .nm{font-size:13px}.rl-top{padding:0 16px 10px}.rl-row{padding:6px 16px 14px}}
   .cq-champ{margin:8px 0 0;padding:8px 10px;border-radius:10px;font-size:12px;line-height:1.45;color:#FFE7A3;background:rgba(255,200,80,.12);border:1px solid rgba(255,200,80,.3)}
   .cq-champ.dim{color:#cfc6e6;background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.1)}
   .cq-pub{margin-top:6px;width:100%;padding:9px;border-radius:10px;border:1px solid rgba(198,166,240,.45);background:rgba(198,166,240,.1);color:#E6D8FF;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
@@ -6893,11 +6931,12 @@ const GNS = (function () {
       var bakedC = bakeGroup(staticC);
       out.add(bakedC);
       deckY = ctop.deckY;
-      var halo = sprite(TEX.glow, P.glow, 16, 0.5); halo.position.set(0, top + 2.2, 0); dynGrp.add(halo);
-      var halo2 = sprite(TEX.glow, P.glow2, 26, 0.22); halo2.position.set(0, top + 1.2, 0); dynGrp.add(halo2);
+      /* 평소엔 은은하게(원장님 2026-12-18) — 강한 빛이 옥상 캐릭터·동상을 덮지 않도록 */
+      var halo = sprite(TEX.glow, P.glow, 16, 0.2); halo.position.set(0, top + 2.2, 0); dynGrp.add(halo);
+      var halo2 = sprite(TEX.glow, P.glow2, 26, 0.08); halo2.position.set(0, top + 1.2, 0); dynGrp.add(halo2);
       (function (h1, h2, base) {
         var prev = tick;
-        tick = function (t, dt) { if (prev) prev(t, dt); h1.scale.setScalar(16 * (0.92 + 0.1 * Math.sin(t * 2.3))); h2.scale.setScalar(26 * (0.94 + 0.08 * Math.sin(t * 1.7))); };
+        tick = function (t, dt) { if (prev) prev(t, dt); h1.scale.setScalar(13 * (0.94 + 0.06 * Math.sin(t * 1.6))); h2.scale.setScalar(20 * (0.96 + 0.04 * Math.sin(t * 1.2))); };
       })(halo, halo2, top);
     }
     out.add(dynGrp);
@@ -7600,6 +7639,71 @@ const GNS = (function () {
     }
   }
 
+
+  /* ==================================================================
+     🔗 연관 단원 한 줄 보기 (시안 2026-12-18 원장님 아이디어)
+     건물을 누르면 섬을 확대하지 않고, 그 단원의 선수 단원(왼쪽, 저학년부터) → 이 단원(가운데) → 이어지는 단원(오른쪽)이
+     건물 모양 + 단원 이름만 크게 한 줄로 화면 가득 펼쳐진다. 카드를 누르면 그 단원 기준으로 다시 펼친다.
+     ================================================================== */
+  var RL = { r: null, scene: null, cam: null, cache: {} };
+  var FLOOR_TXT = ['터', '1층 개념', '2층 계산력', '3층 완성', '4층 도전'];
+  var FLOOR_COL = ['#8a90a6', '#5BB8FF', '#3FD8A0', '#FFC94D', '#C6A6F0'];
+  function rlThumb(u, stage) {
+    var key = u.id + '|' + stage;
+    if (RL.cache[key]) return RL.cache[key];
+    if (!RL.r) {
+      RL.r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+      RL.r.setSize(256, 256); RL.r.setPixelRatio(1);
+      RL.scene = new THREE.Scene();
+      RL.scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7a66, 0.95));
+      var dl = new THREE.DirectionalLight(0xffffff, 0.85); dl.position.set(8, 14, 10); RL.scene.add(dl);
+      RL.cam = new THREE.PerspectiveCamera(30, 1, 1, 400);
+    }
+    var b = buildUnitBuildingObj(u, Math.max(1, Math.min(stage, 3)));
+    var g = b.group; RL.scene.add(g);
+    var box = new THREE.Box3().setFromObject(g), c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
+    var r = Math.max(sz.x, sz.y * 1.05, sz.z) * 0.5;
+    RL.cam.position.set(c.x + r * 2.7, c.y + r * 1.6, c.z + r * 3.5); RL.cam.lookAt(c);
+    RL.r.render(RL.scene, RL.cam);
+    var url = RL.r.domElement.toDataURL('image/png');
+    RL.scene.remove(g);
+    g.traverse(function (o) { if (o.geometry) o.geometry.dispose(); });
+    return (RL.cache[key] = url);
+  }
+  function rlCard(id, me) {
+    var u = byId[id], st = currentStudent(), fl = floorOfUnit(u);
+    var gap = st && !me && fl === 0 && u.tierIndex < byId[RL.cur].tierIndex;
+    return '<button type="button" class="rl-card' + (me ? ' me' : '') + (gap ? ' gap' : '') + '" data-rl="' + id + '">' +
+      '<span class="gr">' + esc(TIER[u.tier].label) + '</span><img alt="" src="' + rlThumb(u, fl) + '">' +
+      '<span class="nm">' + esc(u.name) + '</span>' +
+      '<span class="fl"><i style="background:' + FLOOR_COL[fl] + '"></i>' + (gap ? '구멍 · 먼저 채우기' : FLOOR_TXT[fl]) + '</span></button>';
+  }
+  function relLineOpen(id) {
+    var u = byId[id]; if (!u) return;
+    RL.cur = id;
+    var pre = prereqClosure([id], u.tierIndex).ids.slice(-6);
+    var next = (u.postreqs || []).filter(function (p) { return byId[p]; }).slice(0, 5);
+    var w = document.getElementById('rl-wrap');
+    if (!w) { w = document.createElement('div'); w.id = 'rl-wrap'; w.className = 'rl-wrap'; document.body.appendChild(w);
+      w.addEventListener('click', function (e) {
+        var c = e.target.closest('[data-rl]');
+        if (c) { if (c.dataset.rl !== RL.cur) relLineOpen(c.dataset.rl); return; }
+        if (e.target.closest('.rl-x') || e.target === w) relLineClose();
+      }); }
+    function grp(cls, head, ids, meFlag) {
+      if (!ids.length) return '';
+      return '<div class="rl-grp ' + cls + '"><div class="rl-gh">' + head + '</div><div class="rl-cards">' +
+        ids.map(function (x, i) { return (i ? '<span class="rl-arr">›</span>' : '') + rlCard(x, meFlag); }).join('') + '</div></div>';
+    }
+    w.innerHTML = '<div class="rl-top"><b>🔗 ' + esc(u.name) + '</b><span>먼저 배울 단원 ' + pre.length + ' · 이어지는 단원 ' + next.length + '</span><button type="button" class="rl-x" aria-label="닫기">✕</button></div>' +
+      '<div class="rl-row">' + grp('pre', '◀ 먼저 배워야 할 단원', pre, false) + (pre.length ? '<span class="rl-sep">❯</span>' : '') +
+      grp('me', '★ 이 단원', [id], true) + (next.length ? '<span class="rl-sep">❯</span>' : '') + grp('next', '이어서 배우는 단원 ▶', next, false) + '</div>' +
+      '<div class="rl-hint">카드를 누르면 그 단원을 기준으로 다시 펼쳐져요 · 빈 곳을 누르면 닫혀요</div>';
+    w.classList.remove('show'); void w.offsetWidth;
+    var cards = w.querySelectorAll('.rl-card'); cards.forEach(function (c, i) { c.style.transitionDelay = (i * 0.04) + 's'; });
+    requestAnimationFrame(function () { w.classList.add('show'); var m = w.querySelector('.rl-card.me'); if (m) m.scrollIntoView({ inline: 'center', block: 'center' }); });
+  }
+  function relLineClose() { var w = document.getElementById('rl-wrap'); if (w) { w.classList.remove('show'); setTimeout(function () { if (w.parentNode && !w.classList.contains('show')) w.parentNode.removeChild(w); }, 260); } }
   function relTargetsFor(id) {
     var u = byId[id]; if (!u) return [];
     var out = [], seen = {};
@@ -8615,7 +8719,7 @@ const GNS = (function () {
     currentStudent: function () { var s = currentStudent(); return s ? s.id : null; },
     selectStudent: selectStudent,
     addStudent: function (data) { var st = makeStudent(data || {}); stuStore.students.push(st); persistStudents(); updateStudentUI(); return st.id; },
-    toggleConquest: toggleConquest, toggleChallenge: toggleChallenge,
+    toggleConquest: toggleConquest, toggleChallenge: toggleChallenge, relLine: relLineOpen,
     mood: function () { return moodName; },
     camera: camera, controls: controls, scene: scene, renderer: renderer, islands: ISLANDS,
     relayout: function (map) {
