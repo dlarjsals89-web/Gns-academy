@@ -3223,7 +3223,10 @@ const GNS = (function () {
       setView('all', false, { keepSelection: true });
       return;
     }
-    setMood('all');   /* 여러 마을을 함께 볼 때는 한 마을 색으로 덮지 않는다 */
+    /* 여러 마을을 함께 볼 때는 한 마을 색으로 덮지 않는다(카드 이름은 지금 마을 그대로) */
+    setMood('all');
+    var mT = document.getElementById('mood-title');
+    if (mT && islById[view]) mT.textContent = THEME[islById[view].themeId].name;
     var fc = relatedFrameCamera(ids);
     if (!fc) return;
     fly.pos.copy(fc.pos); fly.target.copy(fc.target); fly.active = true; controls.enabled = false;
