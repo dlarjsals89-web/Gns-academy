@@ -74,7 +74,7 @@
       <button class="btn ok" id="addStu">만들기</button>
       <button class="btn warn sm" id="delStu">이 학생 지우기</button>
     </div>
-    <div class="note">학년은 '지금 하는 단원'의 학년이에요. 진도표는 이 학년 화면으로 열려요.</div>
+    <div class="note">처음엔 '실험이(가상)'가 자동으로 만들어져요. 학생을 더 만들어 비교해 볼 수도 있어요 · 학년은 '지금 하는 단원'의 학년이에요.</div>
   </div>
 
   <div class="tabs" id="tabs">
@@ -219,10 +219,8 @@
   $('stuSel').onchange = function () { var r = roster(); r.selected = this.value; save(STU, r); localStorage.setItem(ACT, this.value); try { W.setActive(this.value); } catch (e) { } paintAll(); };
   $('addStu').onclick = function () {
     var name = ($('newName').value || '').trim() || ('실험' + (roster().students.length + 1));
-    var st = { id: 'lab-' + Date.now().toString(36), name: name + '(가상)', grade: $('newGrade').value, conquest: {}, challenge: {}, exams: [], statuses: {}, memo: '원장 실험실' };
-    saveStu(st);
-    var r0 = rec(st.id); r0.coins = 3000; writeRec(st.id, r0, 'lab-new');
-    $('newName').value = ''; paintAll(); toast('🧑‍🎓 ' + st.name + ' 만들었어요 (코인 3000)');
+    var st = makeStudent(name + '(가상)', $('newGrade').value, 5000);
+    $('newName').value = ''; paintAll(); toast('🧑‍🎓 ' + st.name + ' 만들었어요 (코인 5000)');
   };
   $('delStu').onclick = function () {
     var r = roster(), id = r.selected; if (!id) return;
@@ -393,8 +391,16 @@
     if (b.getAttribute('data-t') === 'unit') { paintTiers(); paintUnits(); }
   });
   function paintAll() { paintStudents(); paintCoin(); paintHeroes(); tierNow = (cur() || {}).grade || tierNow; paintTiers(); paintUnits(); }
+  /* 처음 들어오면 가상 학생을 자동으로 하나 만들어 둔다 — 들어오자마자 코인·캐릭터·단원을 바로 바꿔 볼 수 있게 */
+  function makeStudent(name, grade, coins) {
+    var st = { id: 'lab-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: name, grade: grade, conquest: {}, challenge: {}, exams: [], statuses: {}, memo: '원장 실험실' };
+    saveStu(st);
+    var r0 = rec(st.id); r0.coins = coins; writeRec(st.id, r0, 'lab-new');
+    return st;
+  }
+  if (!roster().students.length) { makeStudent('실험이(가상)', 'm2', 5000); toast('🧑‍🎓 가상 학생 \'실험이\'를 만들어 뒀어요 (중2 · 코인 5000)'); }
+  else if (!cur()) { var r1 = roster(); r1.selected = r1.students[0].id; save(STU, r1); }
   paintAll();
-  if (!roster().students.length) toast('먼저 가상 학생을 하나 만들어 주세요');
 })();
 </script>
 <script src="gns-nav.js?v=5"></script>
