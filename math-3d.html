@@ -3629,13 +3629,20 @@ const GNS = (function () {
     tpList.innerHTML = list.map(tlRowHTML).join('');
     tpFoot.innerHTML = (isDemoMode() ? '🧪 체험 모드 — 아래 <b>🎓 체험 +1층</b> · <b>🏆 4층 도전</b>으로 건물 성장을 눌러 확인하세요.'
       : '👩‍🎓 ' + esc(currentStudent().name) + ' 학생의 실제 진도가 건물에 반영됩니다.') +
-      ' · 건물을 누르면 단원 미니바가 뜨고, [상세 보기]를 누르면 카드가 열립니다.';
+      ' · 단원을 누르면 그 섬으로 이동해 건물을 고릅니다 · 건물을 누르면 연관 단원이 한 줄로 펼쳐집니다.';
   }
   function closeTierPanel() { tierPanel.classList.remove('show'); }
   tpList.addEventListener('click', function (ev) {
     var b = ev.target.closest('.tl-row');
-    if (b) { selectUnit(b.dataset.id); closeTierPanel(); }
+    if (b) { closeTierPanel(); goUnitIsland(b.dataset.id); }
   });
+  /* 단원을 고르면 그 단원의 섬으로 날아가서 그 건물을 고른다 (원장님 2026-12-18) */
+  function goUnitIsland(id) {
+    var u = byId[id]; if (!u) return;
+    var th = tierThemeId(u.tier);
+    if (state.view !== th) setView(th, undefined, { keepSelection: true });
+    selectUnit(id);
+  }
   document.getElementById('tp-close').addEventListener('click', closeTierPanel);
   function highlightList(id) {
     if (!tpList) return;
@@ -7512,6 +7519,8 @@ const GNS = (function () {
     if (fl) { focusLight.color.set(THEME[fl.themeId].palette.glow); focusLight.intensity = 0.28; focusLight.distance = fl.R * 3.0; focusLight.position.set(fl.center.x, fl.center.y + 44, fl.center.z + 8); }
     else { focusLight.intensity = 0; }
     var pos, target;
+    /* 전체 보기에서는 확대·축소를 끈다 — 단원은 건물 누르기(한 줄 보기)·단원 찾기로 고르고, 섬 안에서만 줌 */
+    controls.enableZoom = !!fl;
     if (fl) { var fc = islandFocusCamera(fl); pos = fc.pos; target = fc.target; }
     else { pos = VIEW_ALL_POS; target = VIEW_ALL_TARGET; }
     fly.pos.copy(pos); fly.target.copy(target);
@@ -7524,7 +7533,7 @@ const GNS = (function () {
     if (tpt) {
       tpt.style.display = 'inline-flex';
       tpt.innerHTML = fl ? '📋 단원 목록' : '🔍 단원 찾기';
-      tpt.title = fl ? '이 섬의 단원 목록 열기' : '전체 단원 검색 · 고르기 (고르면 전체 보기에서 연관 단원이 빛납니다)';
+      tpt.title = fl ? '이 섬의 단원 목록 열기' : '전체 단원 검색 · 고르면 그 섬으로 이동';
     }
     renderTierPanel();
     updateBuildbar();
@@ -7547,7 +7556,7 @@ const GNS = (function () {
     flashTransientUI();
     var h = document.getElementById('hint'); if (!h) return;
     h.textContent = view === 'all'
-      ? '건물을 누르면 선수·후속 단원이 빛나요 · 빈 곳을 누르면 그 섬 확대 · 드래그 회전 · 오른쪽 버튼/두 손가락 이동 · 휠/핀치 줌'
+      ? '건물을 누르면 연관 단원이 한 줄로 펼쳐져요 · 섬을 누르면 그 섬으로 · 🔍 단원 찾기로 고르면 그 섬으로 이동'
       : '건물을 누르면 연관 단원이 한 줄로 펼쳐져요 · 빈 곳을 누르면 전체 보기 · 드래그 회전 · 오른쪽 버튼/두 손가락 이동 · 휠/핀치 줌';
   }
 
@@ -7690,7 +7699,7 @@ const GNS = (function () {
     if (!w) { w = document.createElement('div'); w.id = 'rl-wrap'; w.className = 'rl-wrap'; document.body.appendChild(w);
       w.addEventListener('click', function (e) {
         var c = e.target.closest('[data-rl]');
-        if (c) { if (c.dataset.rl !== RL.cur) relLineOpen(c.dataset.rl); return; }
+        if (c) { if (c.dataset.rl !== RL.cur) relLineOpen(c.dataset.rl); else { relLineClose(); goUnitIsland(c.dataset.rl); } return; }
         if (e.target.closest('.rl-open')) { var id0 = RL.cur; relLineClose(); selectUnit(id0, { detail: true }); return; }
         if (e.target.closest('.rl-x') || e.target === w || e.target.classList.contains('rl-row')) relLineClose();
       }); }
@@ -7702,7 +7711,7 @@ const GNS = (function () {
     w.innerHTML = '<div class="rl-top"><b>🔗 ' + esc(u.name) + '</b><span>먼저 배울 단원 ' + pre.length + ' · 이어지는 단원 ' + next.length + '</span><button type="button" class="rl-open">📋 단원 카드</button><button type="button" class="rl-x" aria-label="닫기">✕</button></div>' +
       '<div class="rl-row">' + grp('pre', '◀ 먼저 배워야 할 단원', pre, false) + (pre.length ? '<span class="rl-sep">❯</span>' : '') +
       grp('me', '★ 이 단원', [id], true) + (next.length ? '<span class="rl-sep">❯</span>' : '') + grp('next', '이어서 배우는 단원 ▶', next, false) + '</div>' +
-      '<div class="rl-hint">카드를 누르면 그 단원 기준으로 다시 펼쳐져요 · 주황 테두리 = 아직 비어 있는 선수 단원 · 빈 곳을 누르면 닫혀요</div>';
+      '<div class="rl-hint">카드를 누르면 그 단원 기준으로 다시 펼쳐져요 · 가운데 카드를 누르면 그 섬으로 이동 · 주황 테두리 = 아직 비어 있는 선수 단원 · 빈 곳을 누르면 닫혀요</div>';
     w.classList.remove('show'); void w.offsetWidth;
     var cards = w.querySelectorAll('.rl-card'); cards.forEach(function (c, i) { c.style.transitionDelay = (i * 0.04) + 's'; });
     requestAnimationFrame(function () { w.classList.add('show'); var m = w.querySelector('.rl-card.me'); if (m) m.scrollIntoView({ inline: 'center', block: 'center' }); });
