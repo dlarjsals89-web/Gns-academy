@@ -3184,16 +3184,14 @@ const GNS = (function () {
     closeTierPanel();
     card.classList.add('show');
   }
-  function closeDetail() {
-    card.classList.remove('show');
-    /* 폰: 카드가 닫히면 그만큼 지도가 넓어지므로 카메라를 다시 맞춘다 */
-    if (layoutMode === 'port' && view !== 'all') setTimeout(refitSheet, 30);
-  }
+  function closeDetail() { card.classList.remove('show'); }
   function closeCard() {
     state.selected = null;
     closeDetail();
     onUnitSelected(null);
     highlightList(null);
+    /* 폰: 관련 섬까지 넓게 보던 카메라를 다시 고른 마을 한 곳으로 */
+    if (layoutMode === 'port') setTimeout(refitSheet, 40);
   }
   function selectUnit(id, opts) {
     opts = opts || {};
@@ -3215,11 +3213,11 @@ const GNS = (function () {
 
   /* 관련 단원이 섬 두 곳 이상에 걸쳐 있으면 그 섬들을 함께 담는 카메라로 */
   function frameRelView() {
-    if (layoutMode !== 'port' || view === 'all') { refitSheet(); return; }
+    if (layoutMode !== 'port' || view === 'all') return;
     var ids = [view].concat(REL.targets || []);
-    if (ids.length <= 1) { refitSheet(); return; }
+    if (ids.length <= 1) return;
     var fc = relatedFrameCamera(ids);
-    if (!fc) { refitSheet(); return; }
+    if (!fc) return;
     fly.pos.copy(fc.pos); fly.target.copy(fc.target); fly.active = true; controls.enabled = false;
   }
 
@@ -6759,7 +6757,7 @@ const GNS = (function () {
          섬끼리 겹치지 않게, 대각선으로 지나가는 구간은 y 간격을 줄이고
          같은 쪽에 두 섬이 서는 구간은 y 간격을 크게 두었다(겹침 0 실측). */
       e4: [-165, 0, 22], e5: [-35, 48, -18], e6: [135, 96, 16], m1: [168, 190, -16],
-      m2: [25, 238, 18], m3: [-150, 286, -22], ch1: [-172, 380, 14], ch2: [-20, 428, -20],
+      m2: [8, 238, 18], m3: [-150, 286, -22], ch1: [-172, 380, 14], ch2: [-20, 428, -20],
       alg: [140, 476, 18], cal: [170, 570, -14], prob: [0, 618, 12], adv: [-160, 590, -26]
     }
   };
@@ -6794,14 +6792,6 @@ const GNS = (function () {
   /* 폰 화면에서 위(상단 바·마을 카드)와 아래(섬 이동·건설 바)가 가리지 않는 영역 */
   var PORT_TOP = 108, PORT_BOT = 128;
 
-  /* 단원 상세 카드(폰)가 화면 아래를 차지하면 그만큼 지도가 위로 올라오게 여백을 준다 */
-  function sheetPx() {
-    if (layoutMode !== 'port') return 0;
-    var el = document.getElementById('detail');
-    if (!el || !el.classList.contains('show')) return 0;
-    return Math.min(420, Math.round(window.innerHeight * 0.43));
-  }
-
   function computeViewAll() {
     var pts = [];
     ISLANDS.forEach(function (isl) {
@@ -6826,7 +6816,7 @@ const GNS = (function () {
     var aspect = window.innerWidth / Math.max(1, window.innerHeight);
     var el = layoutMode === 'port' ? 0.15 : 0.34, az = 0.0;
     var dir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
-    var fit = fitView(pts, target, dir, aspect < 0.9 ? PORT_TOP : 74, (aspect < 0.9 ? PORT_BOT : 140) + sheetPx(), aspect < 0.9 ? 8 : 24);
+    var fit = fitView(pts, target, dir, aspect < 0.9 ? PORT_TOP : 74, aspect < 0.9 ? PORT_BOT : 140, aspect < 0.9 ? 8 : 24);
     VIEW_ALL_POS.copy(fit.pos); VIEW_ALL_TARGET.copy(fit.target);
   }
 
@@ -6845,7 +6835,7 @@ const GNS = (function () {
     pts.push(new THREE.Vector3(c.x, c.y + Math.max(40, isl.labelY + 8), c.z));
     var aspect = window.innerWidth / Math.max(1, window.innerHeight);
     var narrow = aspect < 0.9;
-    var fit = fitView(pts, target, dir, narrow ? 96 : 84, (narrow ? PORT_BOT : 136) + sheetPx(), narrow ? 8 : 20);
+    var fit = fitView(pts, target, dir, narrow ? 96 : 84, narrow ? PORT_BOT : 136, narrow ? 8 : 20);
     return { pos: fit.pos, target: fit.target };
   }
 
@@ -6872,16 +6862,11 @@ const GNS = (function () {
     var dir = new THREE.Vector3(0, Math.sin(el), Math.cos(el));
     var aspect = window.innerWidth / Math.max(1, window.innerHeight);
     var narrow = aspect < 0.9;
-    var fit = fitView(pts, target, dir, narrow ? PORT_TOP : 74, (narrow ? PORT_BOT : 140) + sheetPx(), narrow ? 10 : 24);
+    var fit = fitView(pts, target, dir, narrow ? PORT_TOP : 74, narrow ? PORT_BOT : 140, narrow ? 10 : 24);
     return { pos: fit.pos, target: fit.target };
   }
   function refitSheet() {
-    if (layoutMode !== 'port') return;
-    if (view === 'all') {
-      computeViewAll();
-      fly.pos.copy(VIEW_ALL_POS); fly.target.copy(VIEW_ALL_TARGET); fly.active = true; controls.enabled = false;
-      return;
-    }
+    if (layoutMode !== 'port' || view === 'all') return;
     var isl = islById[view]; if (!isl) return;
     var fc = islandFocusCamera(isl);
     fly.pos.copy(fc.pos); fly.target.copy(fc.target); fly.active = true; controls.enabled = false;
