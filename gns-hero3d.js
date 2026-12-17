@@ -228,7 +228,7 @@
     opts = opts || {};
     var hero = (typeof heroOrId === 'string') ? heroById(heroOrId) : heroOrId;
     /* 피타고라스 전용: 로우폴리 3D + 목·어깨·팔꿈치·고관절·무릎 전 관절 가동 모델 */
-    if (hero && hero.id === 'pythagoras' && opts.puppet !== true) return buildPythagorasLowPoly3D(hero, opts);
+    if (hero && GLB_HERO[hero.id] && opts.puppet !== true && !GLB_FAILED[hero.id]) return buildGLBHero(hero, opts);
     /* 기본: 상점 그림 그대로 움직이는 '그림 인형' — 그림이 없거나 opts.puppet === false 면 3D 모델 */
     if (hero && opts.puppet !== false && PUPPET[hero.id]) return buildPuppet(hero, opts);
     var lk = Object.assign({}, DEF_LOOK, (hero && hero.look) || {});
@@ -342,8 +342,59 @@
   }
 
   /* =====================================================================
-     🗿 피타고라스 전용 GLB 3D 모델 (TRELLIS 생성 + 10관절 스키닝: 목·어깨·팔꿈치·고관절·무릎)
+     🗿 GLB 3D 모델 히어로 — 피타고라스(TRELLIS)·가우스(Meshy) 등
+     10관절(목·어깨·팔꿈치·고관절·무릎) 이름을 우리 관절 이름에 맞춰 움직인다.
+     · 파일: assets/models/{id}.glb  · 키를 기준으로 자동 크기 정규화(발이 바닥에 닿게)
+     · 뼈대 이름은 Meshy·Mixamo·직접 스키닝 이름을 모두 받아 준다.
+     · 못 불러오면 그림 인형으로 자동 폴백(빈 허공에 연출만 뜨는 일 없게)
      ===================================================================== */
+  var GLB_HERO = {
+    pythagoras: { file: 'pythagoras.glb', h: 2.15, v: 2 }
+    /* 가우스 3D 모델(gauss.glb)이 assets/models 에 들어오면 아래 한 줄만 풀면 된다:
+       gauss: { file: 'gauss.glb', h: 2.15, v: 1 } */
+  };
+  var GLB_FAILED = {};
+  /* 이름을 소문자·영숫자만 남겨 비교한다(mixamorig:LeftArm → mixamorigleftarm) */
+  var BONE_ALIAS = {
+    body: ['body', 'hips', 'pelvis', 'spine', 'spine1', 'spine2', 'root'],
+    head: ['head', 'neck', 'neck1'],
+    armL: ['arml', 'leftarm', 'leftupperarm', 'upperarml', 'lupperarm', 'leftshoulder', 'shoulderl', 'leftarm1'],
+    elbowL: ['elbowl', 'leftforearm', 'leftlowerarm', 'forearml', 'lforearm', 'leftarm2'],
+    armR: ['armr', 'rightarm', 'rightupperarm', 'upperarmr', 'rupperarm', 'rightshoulder', 'shoulderr', 'rightarm1'],
+    elbowR: ['elbowr', 'rightforearm', 'rightlowerarm', 'forearmr', 'rforearm', 'rightarm2'],
+    legL: ['legl', 'leftupleg', 'leftupperleg', 'uplegl', 'lupleg', 'leftthigh', 'thighl', 'leftleg1', 'lefthip'],
+    kneeL: ['kneel', 'leftleg', 'leftlowerleg', 'legl2', 'lleg', 'leftshin', 'shinl', 'leftcalf', 'calfl', 'leftleg2'],
+    legR: ['legr', 'rightupleg', 'rightupperleg', 'uplegr', 'rupleg', 'rightthigh', 'thighr', 'rightleg1', 'righthip'],
+    kneeR: ['kneer', 'rightleg', 'rightlowerleg', 'legr2', 'rleg', 'rightshin', 'shinr', 'rightcalf', 'calfr', 'rightleg2']
+  };
+  function normBone(n) { return String(n || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+  function mapBones(raw) {
+    var out = {}, used = {};
+    var names = Object.keys(raw);
+    /* 1차: 별칭과 정확히 같은 이름 */
+    Object.keys(BONE_ALIAS).forEach(function (key) {
+      var al = BONE_ALIAS[key];
+      for (var i = 0; i < al.length; i++) {
+        for (var j = 0; j < names.length; j++) {
+          if (used[names[j]]) continue;
+          if (normBone(names[j]) === al[i]) { out[key] = raw[names[j]]; used[names[j]] = 1; return; }
+        }
+      }
+    });
+    /* 2차: 이름 끝에 별칭이 붙은 경우(mixamorig:LeftArm 등) */
+    Object.keys(BONE_ALIAS).forEach(function (key) {
+      if (out[key]) return;
+      var al = BONE_ALIAS[key];
+      for (var i = 0; i < al.length; i++) {
+        for (var j = 0; j < names.length; j++) {
+          if (used[names[j]]) continue;
+          var nn = normBone(names[j]);
+          if (nn.length > al[i].length && nn.slice(-al[i].length) === al[i]) { out[key] = raw[names[j]]; used[names[j]] = 1; return; }
+        }
+      }
+    });
+    return out;
+  }
   var GLTF_CACHE = { loaderReady: 0, cbs: [], gltf: null, loading: false, modelCbs: [] };
   function withGLTFLoader(cb) {
     var THREE = three();
@@ -357,8 +408,9 @@
     sc.onerror = function () { GLTF_CACHE.loaderReady = 0; };
     document.head.appendChild(sc);
   }
-  function buildPythagorasLowPoly3D(hero, opts) {
+  function buildGLBHero(hero, opts) {
     var THREE = three(), g = geos();
+    var cfg = (hero && GLB_HERO[hero.id]) || {};
     var elem = opts.elem || (hero && hero.elem) || 'grass';
     var stage = opts.stage;
     if (!stage && hero && window.getHero108Stage) { try { stage = window.getHero108Stage(hero.id); } catch (e) { } }
@@ -377,15 +429,24 @@
     };
     withGLTFLoader(function () {
       var loader = new THREE.GLTFLoader();
-      loader.load(ASSET_BASE + 'assets/models/pythagoras.glb?v=1', function (gltf) {
+      var url = ASSET_BASE + 'assets/models/' + (cfg.file || (hero.id + '.glb')) + '?v=' + (cfg.v || 1);
+      loader.load(url, function (gltf) {
         var model = gltf.scene;
-        var SCL = 2.18;
+        /* 자동 크기 정규화 — 키를 cfg.h 로 맞추고 발이 y=0 에 닿게, 가운데를 축에 맞춘다 */
+        var box = new THREE.Box3().setFromObject(model);
+        var size = box.getSize(new THREE.Vector3());
+        var SCL = cfg.h / ((size.y || 1) || 1);
         model.scale.setScalar(SCL);
-        model.position.set(0, 0.487 * SCL, 0);
+        model.position.set(
+          -((box.min.x + box.max.x) / 2) * SCL,
+          -box.min.y * SCL,
+          -((box.min.z + box.max.z) / 2) * SCL
+        );
+        if (cfg.yaw) model.rotation.y = cfg.yaw;
         var bones = {};
         model.traverse(function (o) {
           if (o.isBone && o.name) bones[o.name] = o;
-          if (o.isMesh) {
+          if (o.isMesh || o.isSkinnedMesh) {
             o.frustumCulled = false;
             var m = o.material;
             if (m && m.map) {
@@ -399,7 +460,18 @@
           }
         });
         root.add(model);
-        rig.glbBones = bones;
+        rig.glbRawBones = bones;
+        rig.glbBones = mapBones(bones);
+      }, undefined, function () {
+        /* 불러오기 실패 → 그림 인형으로 폴백 */
+        if (GLB_FAILED[hero.id]) return;
+        GLB_FAILED[hero.id] = 1;
+        try {
+          var p = buildPuppet(hero, { elem: elem, stage: stage, fx: false });
+          while (p.group.children.length) root.add(p.group.children[0]);
+          rig.body = p.body; rig.head = p.head; rig.armL = p.armL; rig.armR = p.armR;
+          rig.legL = p.legL; rig.legR = p.legR; rig.joints = null; rig.puppet = p.puppet;
+        } catch (e) { }
       });
     });
 
@@ -894,5 +966,5 @@
     });
   }
 
-  window.GNS_HERO3D = { build: build, heroById: heroById, Show: Show, fxTick: fxTick, dispose: dispose, version: 9 };
+  window.GNS_HERO3D = { build: build, heroById: heroById, Show: Show, fxTick: fxTick, dispose: dispose, version: 10 };
 })();
