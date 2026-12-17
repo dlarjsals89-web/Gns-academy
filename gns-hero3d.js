@@ -154,7 +154,8 @@
       x.strokeStyle = '#1A1220'; x.lineCap = 'round'; x.lineWidth = 7.5;
       x.beginPath(); x.ellipse(ex, cy, w + 2, h + 2, 0, Math.PI * 1.08, Math.PI * 1.92); x.stroke();
       x.lineWidth = 4.5; x.beginPath(); x.moveTo(ex + sx * (w + 1), cy - h * 0.5); x.lineTo(ex + sx * (w + 10), cy - h * 0.82); x.stroke();
-      x.lineWidth = 2.5; x.beginPath(); x.ellipse(ex, cy, w, h + 1, 0, Math.PI * 0.2, Math.PI * 0.8); x.stroke();
+      x.lineWidth = 3; x.beginPath(); x.ellipse(ex, cy, w, h + 1, 0, Math.PI * 0.18, Math.PI * 0.82); x.stroke();
+      x.fillStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.ellipse(ex, cy + h * 0.55, w * 0.55, h * 0.18, 0, 0, Math.PI * 2); x.fill();
       /* 눈썹 — 위인 성격(엄격·온화·걱정…) */
       var by = cy - h - 20, tilt = { stern: 0.34, angry: 0.48, worry: -0.32, gentle: -0.08, easy: 0, playful: -0.16 }[brow] || 0;
       x.strokeStyle = shadeHex(lk.hairD || lk.hair || '#3A2A22', 0.75); x.lineWidth = (brow === 'stern' || brow === 'angry') ? 8 : 6;
@@ -164,6 +165,7 @@
       rg.addColorStop(0, 'rgba(255,120,130,' + bl + ')'); rg.addColorStop(1, 'rgba(255,120,130,0)');
       x.fillStyle = rg; x.beginPath(); x.arc(ex + sx * 12, cy + 50, 24, 0, Math.PI * 2); x.fill();
     });
+    x.fillStyle = 'rgba(170,90,70,.55)'; x.beginPath(); x.ellipse(S / 2 + 2, cy + 44, 4, 2.6, 0, 0, Math.PI * 2); x.fill();   /* 코 */
     var my = cy + 68; x.strokeStyle = '#5A2A2A'; x.lineWidth = 4.5; x.lineCap = 'round';
     if (mouth === 'open' || mouth === 'smile') {
       x.fillStyle = '#7A2C30'; x.beginPath(); x.moveTo(S / 2 - 15, my - 2); x.quadraticCurveTo(S / 2, my + (mouth === 'open' ? 24 : 16), S / 2 + 15, my - 2); x.closePath(); x.fill();
@@ -277,23 +279,16 @@
     }
     var armL = arm(-0.27, true), armR = arm(0.27, false);
 
-    /* --- 머리 (목 관절 y=0.46) — SD 비율로 크게 --- */
+    /* --- 머리 (목 관절 y=0.46) — 상점 그림에서 잘라 낸 그 위인의 얼굴·머리를 그대로 얹는다 ---
+       그림 머리는 늘 카메라를 보는 판(스프라이트)이라 어느 쪽에서 봐도 상점 그림과 같은 얼굴.
+       그림을 못 불러오면 3D로 만든 머리로 대신한다. */
     var head = new THREE.Group(); head.position.y = 0.46;
-    var H = new Part(), HR = 0.46, hy = 0.4;
-    H.add(g.sph, C.skin, [0, hy, 0], 0, [HR, HR * 0.95, HR * 0.92]);
-    H.add(g.sphLo, C.skin, [-HR * 0.96, hy - 0.02, 0], 0, [0.06, 0.09, 0.06]);
-    H.add(g.sphLo, C.skin, [HR * 0.96, hy - 0.02, 0], 0, [0.06, 0.09, 0.06]);
-    H.add(g.cylLo, C.skin, [0, 0.02, 0], 0, [0.08, 0.1, 0.08], false, true);
-    addHair(H, lk, C, g, HR, hy);
-    addBeard(H, lk.beard, C, g, HR, hy);
-    addAcc(H, lk.acc, C, g, HR, hy);
-    head.add(H.bake(LW));
-    /* 얼굴 — 앞쪽 구면 조각에 그린 눈·눈썹·입·볼터치 */
-    var faceGeo = new THREE.SphereGeometry(HR * 1.006, 28, 20, Math.PI / 2 - 0.95, 1.9, Math.PI * 0.3, Math.PI * 0.42);
-    var faceMat = new THREE.MeshToonMaterial({ map: faceTexture(lk), transparent: true, gradientMap: MM.grad, depthWrite: false });
-    var face = new THREE.Mesh(faceGeo, faceMat);
-    face.scale.set(1, 0.95, 0.92); face.position.y = hy; face.renderOrder = 2;
-    head.add(face);
+    var hy = 0.4, HR = 0.46;
+    var headSprite = null;
+    if (hero && opts.photo !== false) {
+      headSprite = pictureHead(hero.id, function () { head.remove(headSprite); headSprite = null; head.add(make3DHead(lk, C, g, MM, LW)); });
+      head.add(headSprite);
+    } else head.add(make3DHead(lk, C, g, MM, LW));
     body.add(head);
     root.add(body);
 
@@ -319,10 +314,71 @@
       if (stage >= 5) {
         var Hh = new Part();
         Hh.add(g.torThin, C.gold, [0, 0, 0], 0, [0.36, 0.36, 0.36], true);
-        fx.halo = Hh.bake(0); fx.halo.position.set(0, hy + 0.12, -0.32); head.add(fx.halo);
+        fx.halo = Hh.bake(0); fx.halo.position.set(0, hy + 0.2, -0.3); head.add(fx.halo);
       }
     }
-    return { group: root, body: body, head: head, armL: armL, armR: armR, legL: legL, legR: legR, cape: cape, fx: fx, look: lk, hero: hero, elem: elem, stage: stage, baseY: 0 };
+    /* 머리 위 이름표 — 상징 기호(Σ·π·E=mc²…) + 이름. 하늘섬처럼 멀리서 볼 때 누가 누군지 알게 */
+    if (opts.label && hero) {
+      var lab = labelSprite(hero, EC);
+      lab.position.set(0, 0.86 + 1.6, 0); root.add(lab); fx.label = lab;
+    }
+    return { group: root, body: body, head: head, headSprite: headSprite, armL: armL, armR: armR, legL: legL, legR: legR, cape: cape, fx: fx, look: lk, hero: hero, elem: elem, stage: stage, baseY: 0 };
+  }
+  function labelSprite(hero, EC) {
+    var THREE = three(), W = 400, Hh = 80, c = document.createElement('canvas'); c.width = W; c.height = Hh;
+    var x = c.getContext('2d'), name = hero.name || '', gl = hero.glyph || '';
+    x.font = '900 30px "Noto Sans KR", sans-serif';
+    var gw = gl ? x.measureText(gl).width : 0; x.font = '800 30px "Noto Sans KR", sans-serif';
+    var nw = x.measureText(name).width, tw = Math.min(W - 8, gw + nw + (gl ? 52 : 28)), x0 = (W - tw) / 2;
+    x.fillStyle = 'rgba(10,14,26,.84)'; roundRect(x, x0, 14, tw, 52, 26); x.fill();
+    x.strokeStyle = '#' + EC.getHexString(); x.lineWidth = 3.5; roundRect(x, x0, 14, tw, 52, 26); x.stroke();
+    x.textBaseline = 'middle';
+    var cx = x0 + 14;
+    if (gl) { x.font = '900 30px "Noto Sans KR", sans-serif'; x.fillStyle = '#' + EC.getHexString(); x.fillText(gl, cx, 41); cx += gw + 10; }
+    x.font = '800 30px "Noto Sans KR", sans-serif'; x.fillStyle = '#FFF6DC'; x.fillText(name, cx, 41);
+    var t = new THREE.CanvasTexture(c); t.anisotropy = 4;
+    var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false }));
+    sp.scale.set(3.4, 3.4 * Hh / W, 1); sp.renderOrder = 10;
+    return sp;
+  }
+  function roundRect(x, a, b, w, h, r) { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }
+
+
+  /* ---------- 그림 머리 — assets/heroes-head/<id>.png (상점 기본 그림에서 자동으로 잘라 낸 머리) ---------- */
+  var HEAD_CUT = {"ada":0.649,"ahmose":0.774,"alhazen":0.968,"aljabr":0.986,"ampere":0.726,"anaximander":0.903,"angle":0.779,"apollodorus":0.889,"apollonius":0.89,"archimedes":0.755,"aristotle":0.983,"bayes":0.852,"bell":0.747,"bernoulli":0.825,"biruni":0.986,"bohr":0.789,"boyle":0.85,"briggs":0.769,"brunelleschi":0.699,"burgi":0.858,"cantor":0.816,"chance":0.614,"choiseokjeong":0.698,"circle":0.988,"copernicus":0.989,"ctesibius":0.983,"curie":0.988,"curve":0.888,"davinci":0.847,"demorgan":0.695,"desargues":0.988,"descartes":0.829,"dinostratus":0.691,"diophantus":0.728,"durer":0.799,"edison":0.85,"einstein":0.7,"equal":0.988,"escher":0.789,"euclid":0.776,"eudoxus":0.984,"euler":0.685,"eutocius":0.982,"faraday":0.731,"fermat":0.988,"fibonacci":0.77,"foucault":0.768,"fourier":0.84,"fractio":0.702,"galileo":0.877,"galois":0.64,"gauss":0.652,"guericke":0.989,"harriot":0.823,"heisenberg":0.908,"hipparchus":0.79,"hooke":0.64,"hypatia":0.924,"ictinus":0.683,"imhotep":0.833,"jangyeongsil":0.694,"joule":0.621,"kepler":0.921,"khayyam":0.989,"klein":0.881,"laplace":0.798,"lavoisier":0.931,"leibniz":0.816,"liuhui":0.899,"mahavira":0.983,"mendel":0.887,"menelaus":0.797,"mersenne":0.873,"mirror":0.988,"mobius":0.643,"monge":0.933,"napier":0.912,"newton":0.874,"noether":0.81,"oresme":0.984,"pappus":0.726,"pascal":0.906,"peano":0.653,"plato":0.989,"poincare":0.896,"polykleitos":0.988,"poncelet":0.667,"prime":0.909,"ptolemy":0.981,"pythagoras":0.862,"ramanujan":0.984,"ratio":0.838,"recorde":0.737,"riemann":0.986,"roentgen":0.706,"schrodinger":0.733,"shannon":0.849,"shenkuo":0.983,"stevin":0.904,"tartaglia":0.764,"tesla":0.808,"thales":0.849,"theodorus":0.686,"turing":0.907,"vitruvius":0.988,"watt":0.682,"zeno":0.735,"zhangheng":0.983};   /* 그림 속 턱 위치(위에서부터 비율) — 턱을 목에 맞춘다 */
+  var HEAD_BASE = (function () { try { var s = document.currentScript && document.currentScript.src; return s ? s.replace(/[^\/]*$/, '') : ''; } catch (e) { return ''; } })();
+  var HEAD_TEX = {};
+  function pictureHead(id, onFail) {
+    var THREE = three();
+    var tex = HEAD_TEX[id];
+    if (!tex) {
+      tex = HEAD_TEX[id] = new THREE.TextureLoader().load(HEAD_BASE + 'assets/heroes-head/' + id + '.png', undefined, undefined, function () { delete HEAD_TEX[id]; if (onFail) onFail(); });
+      tex.anisotropy = 4;
+    }
+    var mat = new THREE.SpriteMaterial({ map: tex, transparent: true, alphaTest: 0.08, depthWrite: true });
+    var sp = new THREE.Sprite(mat);
+    var size = 1.32, cut = HEAD_CUT[id] || 0.92;
+    sp.center.set(0.5, Math.max(0, 1 - cut - 0.03));   /* 턱 = 목 */
+    sp.scale.set(size, size, 1);
+    sp.position.set(0, 0.02, 0.06);
+    sp.userData.pictureHead = true;
+    return sp;
+  }
+  /* 그림을 못 불러올 때 쓰는 3D 머리 */
+  function make3DHead(lk, C, g, MM, LW) {
+    var THREE = three(), hg = new THREE.Group();
+    var H = new Part(), HR = 0.46, hy = 0.4;
+    H.add(g.sph, C.skin, [0, hy, 0], 0, [HR, HR * 0.95, HR * 0.92]);
+    H.add(g.cylLo, C.skin, [0, 0.02, 0], 0, [0.08, 0.1, 0.08], false, true);
+    addHair(H, lk, C, g, HR, hy);
+    addBeard(H, lk.beard, C, g, HR, hy);
+    addAcc(H, lk.acc, C, g, HR, hy);
+    hg.add(H.bake(LW));
+    var faceGeo = new THREE.SphereGeometry(HR * 1.006, 28, 20, Math.PI / 2 - 0.95, 1.9, Math.PI * 0.3, Math.PI * 0.42);
+    var face = new THREE.Mesh(faceGeo, new THREE.MeshToonMaterial({ map: faceTexture(lk), transparent: true, gradientMap: MM.grad, depthWrite: false }));
+    face.scale.set(1, 0.95, 0.92); face.position.y = hy; face.renderOrder = 2;
+    hg.add(face);
+    return hg;
   }
 
   /* ---------- 머리 모양 — 위인을 알아보는 첫째 단서 ---------- */
@@ -347,6 +403,8 @@
       clump(Math.sin(a) * R * 0.78, hy + 0.2 - Math.abs(i - 2) * 0.03, Math.cos(a) * R * 0.74, 2.6, 0, -a * 0.9, 0.1, 0.26, i % 2 ? hc : hl);
     }
     [-1, 1].forEach(function (s) { clump(s * R * 0.9, hy - 0.06, R * 0.18, Math.PI, 0, s * 0.18, 0.09, 0.3, hd); });
+    /* 머리 윤기 — 정수리 앞쪽 하이라이트 띠 */
+    H.add(g.torHalf, mix(C.hair, col('#FFFFFF'), 0.55), [0, hy + R * 0.62, R * 0.12], [-0.55, 0, 0], [R * 0.78, R * 0.78, R * 0.6], false, true);
     if (st === 'spiky') {
       for (var k = 0; k < 11; k++) {
         var b = (k / 10 - 0.5) * 2.8, up = 0.5 + 0.5 * Math.cos(b);
@@ -542,6 +600,11 @@
   };
   /* 속성 연출 움직임 — 하늘섬 resTick 쪽에서도 부른다 */
   function fxTick(r, t) {
+    /* 그림 머리는 판이라 회전 대신 기울기로 — 고개 갸웃·끄덕임이 보이게 */
+    if (r && r.headSprite && r.head) {
+      r.headSprite.material.rotation = -r.head.rotation.z * 1.2 + r.head.rotation.y * 0.18;
+      r.headSprite.position.y = 0.02 - Math.max(0, r.head.rotation.x) * 0.12;
+    }
     var f = r && r.fx; if (!f) return;
     if (f.circle) f.circle.rotation.z = t * 0.35;
     if (f.aura) f.aura.material.opacity = 0.3 + Math.sin(t * 2.0) * 0.08;
@@ -556,11 +619,11 @@
       if (o.geometry) o.geometry.dispose();
       var m = o.material;
       if (m && keep.indexOf(m) < 0) {
-        if (m.map && m.map !== TX.circle && m.map !== TX.glow) m.map.dispose();
+        if (m.map && m.map !== TX.circle && m.map !== TX.glow && !(o.userData && o.userData.pictureHead)) m.map.dispose();
         m.dispose();
       }
     });
   }
 
-  window.GNS_HERO3D = { build: build, heroById: heroById, Show: Show, fxTick: fxTick, dispose: dispose, version: 2 };
+  window.GNS_HERO3D = { build: build, heroById: heroById, Show: Show, fxTick: fxTick, dispose: dispose, version: 4 };
 })();

@@ -1466,7 +1466,7 @@ body.sheet-open #unitMiniBar{opacity:0!important;pointer-events:none!important}
 .map-legend{transition:opacity .18s}
 .mapwrap.mb-on .map-legend{opacity:0;pointer-events:none}
 /* 🎖 내 대표 캐릭터 — 진도 보드 오른쪽 아래에 3D로 서서 숨 쉬고 · 걷고 · 손 흔든다 (누르면 인사) */
-.hero-stage{position:absolute;right:10px;bottom:8px;z-index:5;width:118px;height:156px;pointer-events:none;transition:opacity .18s}
+.hero-stage{position:absolute;right:10px;bottom:8px;z-index:5;width:156px;height:206px;pointer-events:none;transition:opacity .18s}
 .hero-stage[hidden]{display:none}
 .hero-stage canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:auto;cursor:pointer;touch-action:manipulation}
 .hero-stage .hs-name{position:absolute;left:50%;bottom:0;transform:translateX(-50%);white-space:nowrap;pointer-events:none;
@@ -1474,7 +1474,7 @@ body.sheet-open #unitMiniBar{opacity:0!important;pointer-events:none!important}
   background:rgba(6,14,26,.82);border:1px solid rgba(255,214,120,.45)}
 .mapwrap.mb-on .hero-stage{opacity:0}
 .mapwrap.mb-on .hero-stage canvas{pointer-events:none}
-@media (max-width:759px){ .hero-stage{width:96px;height:128px;right:6px;bottom:6px} .hero-stage .hs-name{font-size:9.5px} }
+@media (max-width:759px){ .hero-stage{width:120px;height:160px;right:4px;bottom:4px} .hero-stage .hs-name{font-size:10px} }
 /* 상세 시트 헤더의 [▾ 지도] — 상세를 접고 미니바로 내린다 */
 .u-down{
   flex:0 0 auto;height:30px;padding:0 9px;border-radius:8px;border:1px solid rgba(72,196,224,.22);
@@ -5868,7 +5868,7 @@ document.addEventListener('click',function(ev){
     if (loaded) return loaded;
     loaded = (window.THREE ? Promise.resolve() : load('vendor/three-r128.min.js'))
       .then(function () { return window.GNS_HEROES_108 ? null : load('heroes-108.js?v=10'); })
-      .then(function () { return window.GNS_HERO3D ? null : load('gns-hero3d.js?v=2'); });
+      .then(function () { return window.GNS_HERO3D ? null : load('gns-hero3d.js?v=4'); });
     return loaded;
   }
   function rep() { try { var W = window.GNS_WALLET; return (W && W.repOf) ? W.repOf() : null; } catch (e) { return null; } }
@@ -5876,14 +5876,14 @@ document.addEventListener('click',function(ev){
     var THREE = window.THREE;
     var r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, powerPreference: 'low-power' });
     r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); r.setClearColor(0x000000, 0);
-    var sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(26, 118 / 156, 0.1, 50);
-    cam.position.set(0, 1.25, 6.0); cam.lookAt(0, 1.0, 0);
+    var sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(26, 156 / 206, 0.1, 50);
+    cam.position.set(0, 1.3, 5.0); cam.lookAt(0, 1.02, 0);
     sc.add(new THREE.HemisphereLight(0xFFF4E0, 0x3A4A66, 0.62));
     var d = new THREE.DirectionalLight(0xFFFFFF, 0.6); d.position.set(2, 4, 5); sc.add(d);
     R = { r: r, sc: sc, cam: cam, rig: null, show: null, w: 0, h: 0, last: 0, run: false, vis: true };
   }
   function resize() {
-    var w = stage.clientWidth || 118, h = stage.clientHeight || 156;
+    var w = stage.clientWidth || 156, h = stage.clientHeight || 206;
     if (w === R.w && h === R.h) return;
     R.w = w; R.h = h; R.r.setSize(w, h, false); R.cam.aspect = w / h; R.cam.updateProjectionMatrix();
   }
