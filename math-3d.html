@@ -107,6 +107,21 @@
     opacity:0; transition:opacity .3s ease; will-change:transform,opacity;
   }
   .rel-tag i{font-style:normal; margin-right:3px; color:#FFD98A; font-weight:900;}
+  /* 단원 터 이름표 — 섬 안에 들어가면 터마다 단원 이름과 층(색 점)이 뜬다 (상담용) */
+  .lot-tag{
+    position:absolute; left:0; top:0; pointer-events:none; white-space:nowrap;
+    display:inline-flex; align-items:center; gap:5px;
+    padding:3px 9px 4px 7px; border-radius:999px; max-width:150px;
+    font-size:11px; font-weight:700; letter-spacing:-.02em; color:#FBF7EE;
+    background:rgba(10,14,24,.62); border:1px solid rgba(255,255,255,.16);
+    box-shadow:0 3px 12px rgba(0,0,0,.28);
+    opacity:0; transition:opacity .25s ease; will-change:transform,opacity;
+  }
+  .lot-tag span{overflow:hidden; text-overflow:ellipsis;}
+  .lot-tag i{flex:none; width:8px; height:8px; border-radius:50%; background:var(--f0); box-shadow:0 0 0 2px rgba(255,255,255,.12);}
+  .lot-tag[data-f="1"] i{background:var(--f1);} .lot-tag[data-f="2"] i{background:var(--f2);}
+  .lot-tag[data-f="3"] i{background:var(--f3);} .lot-tag[data-f="4"] i{background:var(--f4); box-shadow:0 0 8px var(--f4);}
+  @media (max-width: 560px){ .lot-tag{font-size:10px; padding:2px 7px 3px 6px; max-width:116px;} }
   .rel-tag em{font-style:normal; font-weight:700; color:rgba(255,235,190,.72);}
   @media (max-width: 560px){
     .rel-tag{padding:2px 8px 3px; font-size:10px;}
@@ -355,13 +370,18 @@
     background:rgba(10,14,22,.34); border:1px solid rgba(255,255,255,.10);
     backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); pointer-events:none;
   }
+  /* 사용법 안내·전체 보기 카드는 화면이 바뀔 때 잠깐 보였다가 사라진다 (섬·이름표를 가리지 않게) */
+  .hint{transition:opacity .6s ease;} .moodcard{transition:border-color .5s ease, opacity .6s ease;}
+  .hint.fade, .moodcard.fade{opacity:0 !important; pointer-events:none;}
   .legend-inline{
     position:fixed; z-index:6; left:16px; bottom:20px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;
     font-size:11px; color:rgba(255,255,255,.66); pointer-events:none;
   }
   .legend-inline .lg{display:inline-flex; align-items:center; gap:5px;}
   .lg-sq{display:inline-block; width:10px; height:10px; border-radius:3px;}
-  .lg-1{background:#B89674;} .lg-2{background:#E0B070;} .lg-3{background:linear-gradient(135deg,#FFE3AE,#F6C979);} .lg-4{background:linear-gradient(135deg,#E8D6FF,#C6A6F0);}
+  :root{--f0:#9AA3B5; --f1:#7CC8FF; --f2:#6FE0A0; --f3:#FFD36E; --f4:#C9A4FF;}
+  /* 층 색 — 터(회색) · 1층(하늘) · 2층(초록) · 3층(금색) · 4층(보라). 섬 안 단원 이름표의 점과 같은 색 */
+  .lg-0{background:var(--f0); box-shadow:0 0 0 1px rgba(255,255,255,.55);} .lg-1{background:var(--f1);} .lg-2{background:var(--f2);} .lg-3{background:var(--f3);} .lg-4{background:var(--f4);}
 
   /* ---------- 툴팁 ---------- */
   .tip{
@@ -887,8 +907,8 @@ create policy gns_state_rw on public.gns_state
 
 <div class="hint" id="hint">섬을 눌러 확대 · 건물을 누르면 단원 카드 · 드래그 회전 · 휠/핀치 줌</div>
 <div class="legend-inline" aria-label="건물 성장 범례">
-  <span class="lg"><i class="lg-sq lg-1"></i>터</span>
-  <span class="lg"><i class="lg-sq lg-2"></i>1층 개념</span>
+  <span class="lg"><i class="lg-sq lg-0"></i>터</span>
+  <span class="lg"><i class="lg-sq lg-1"></i>1층 개념</span>
   <span class="lg"><i class="lg-sq lg-2"></i>2층 계산력</span>
   <span class="lg"><i class="lg-sq lg-3"></i>3층 완성</span>
   <span class="lg"><i class="lg-sq lg-4"></i>4층 도전·춤</span>
@@ -4089,6 +4109,19 @@ const GNS = (function () {
   function updateJourney() {
     var j = journeyStats();
     var set = function (id, v) { var el = document.getElementById(id); if (el) el.textContent = v; };
+    /* 학생을 고르지 않았을 때(체험·상담 모드)는 예시 진도로 만든 완주율을 보이지 않는다
+       — 섬은 빈 터인데 "65% 완주"가 떠서 학부모가 헷갈리던 문제. */
+    var gs = document.getElementById('goal-strip');
+    if (gs) gs.style.display = currentStudent() ? '' : 'none';
+    if (!currentStudent()) {
+      set('goal-pct', '–'); set('goal-pct-strip', '–');
+      set('goal-left', j.total); set('goal-left-strip', '학생을 고르면 표시');
+      set('goal-done', 0); set('goal-now', 0);
+      var d0 = document.getElementById('gb-done'), n0 = document.getElementById('gb-now');
+      if (d0) d0.style.width = '0%';
+      if (n0) { n0.style.left = '0%'; n0.style.width = '0%'; }
+      return;
+    }
     set('goal-pct', j.pct + '%'); set('goal-pct-strip', j.pct + '%');
     set('goal-left', j.left); set('goal-left-strip', j.left + '단원 남음');
     set('goal-done', j.done); set('goal-now', j.now);
@@ -5562,6 +5595,8 @@ const GNS = (function () {
         dot.position.set(wx, archBaseY + wy, sgn * 1.32); dot.scale.set(1, 1.7, 0.55); dot.castShadow = false; runes.add(dot);
       });
     }
+    /* 룬 점 30개를 한 덩어리로 병합 (드로우콜 30 → 1) — 흔들림은 덩어리째 그대로 */
+    runes = bakeGroup(runes);
     g.add(runes);
     // 보름달
     var moonGrp = new THREE.Group(); moonGrp.position.set(-2, y0 + 27, -24);
@@ -6797,6 +6832,8 @@ const GNS = (function () {
     pInst.instanceMatrix.needsUpdate = true; pInst.receiveShadow = true; g.add(pInst);
   }
 
+  var PICK_GEO = new THREE.BoxGeometry(8.4, 16, 8.4);
+  var PICK_MAT = new THREE.MeshBasicMaterial({ visible: false });
   function createIsland(id) {
     var th = THEME[id], tier = th.tier, list = byTier[tier], R = th.R;
     var cfg = {};
@@ -6842,8 +6879,9 @@ const GNS = (function () {
     };
     lots.forEach(function (lot) {
       isl.lotOf[lot.u.id] = lot;
-      // 단원 집기 상자 (보이지 않음)
-      var pk = new THREE.Mesh(new THREE.BoxGeometry(8.4, 16, 8.4), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+      // 단원 집기 상자 (보이지 않음) — 그리지는 않고(visible:false → 드로우콜 0) 누르기 판정에만 쓴다.
+      //   예전에는 투명(opacity 0) 상자 156개를 매 프레임 그리느라 패드에서 렉의 큰 몫이었다.
+      var pk = new THREE.Mesh(PICK_GEO, PICK_MAT);
       pk.position.set(lot.x, lot.gy + 8, lot.z); pk.userData.unitId = lot.u.id; pk.userData.island = isl;
       g.add(pk); isl.unitPicks[lot.u.id] = pk;
     });
@@ -6947,8 +6985,9 @@ const GNS = (function () {
   var LAYOUT = {
     land: {
       e4: [-470, 30, 90], e5: [-210, 0, 115], e6: [60, 20, 85], m1: [330, 95, 40],
-      m2: [490, 160, -40], m3: [350, 220, -115], ch1: [120, 250, -150], ch2: [-170, 270, -150],
-      alg: [-400, 295, -100], cal: [-320, 385, 25], prob: [-20, 445, 15], adv: [285, 400, -60]
+      /* 2026-12-17 — 대수·미적분Ⅰ 섬과 이름표가 겹치던 것을 벌림(대수는 왼쪽 아래, 미적분Ⅰ은 위로) */
+      m2: [490, 160, -40], m3: [350, 220, -115], ch1: [70, 250, -150], ch2: [-200, 270, -150],
+      alg: [-470, 265, -100], cal: [-290, 430, 20], prob: [-20, 445, 15], adv: [285, 400, -60]
     },
     port: {
       /* 폰 세로 — 좌우 2열을 버리고 한 줄기 S자 등반로.
@@ -6959,8 +6998,8 @@ const GNS = (function () {
          섬끼리 겹치지 않게, 대각선으로 지나가는 구간은 y 간격을 줄이고
          같은 쪽에 두 섬이 서는 구간은 y 간격을 크게 두었다(겹침 0 실측). */
       e4: [-165, 0, 22], e5: [-35, 48, -18], e6: [135, 96, 16], m1: [168, 190, -16],
-      m2: [8, 238, 18], m3: [-150, 286, -22], ch1: [-172, 380, 14], ch2: [-20, 428, -20],
-      alg: [140, 476, 18], cal: [170, 570, -14], prob: [0, 618, 12], adv: [-160, 590, -26]
+      m2: [8, 238, 18], m3: [-150, 286, -22], ch1: [-172, 402, 14], ch2: [-20, 450, -20],
+      alg: [140, 498, 18], cal: [170, 592, -14], prob: [0, 640, 12], adv: [-160, 612, -26]   /* 공통수학1부터 위로 22씩 올림 — 중3 이름표가 공통수학1 섬에 닿던 것 */
     }
   };
   var layoutMode = 'land';
@@ -7210,7 +7249,20 @@ const GNS = (function () {
     updateSelBeam();
     updateHintForView();
   }
+  var transientTimer = null;
+  function flashTransientUI() {
+    var h = document.getElementById('hint'), mc = document.getElementById('moodcard');
+    if (h) h.classList.remove('fade');
+    if (mc) mc.classList.remove('fade');
+    clearTimeout(transientTimer);
+    transientTimer = setTimeout(function () {
+      if (h) h.classList.add('fade');
+      /* 섬 안에서는 섬 소개 카드를 남겨 두고, 전체 보기에서만 카드도 숨긴다 */
+      if (mc && view === 'all') mc.classList.add('fade');
+    }, 6000);
+  }
   function updateHintForView() {
+    flashTransientUI();
     var h = document.getElementById('hint'); if (!h) return;
     h.textContent = view === 'all'
       ? '건물을 누르면 선수·후속 단원이 빛나요 · 빈 곳을 누르면 그 섬 확대 · 드래그 회전 · 오른쪽 버튼/두 손가락 이동 · 휠/핀치 줌'
@@ -8024,10 +8076,93 @@ const GNS = (function () {
     }
   }
 
+  /* ---------- 단원 터 이름표 (섬 안 보기 전용) ----------
+     아무 기록이 없어도 상담 때 "이 터가 ○○ 단원"이라고 바로 짚을 수 있게,
+     보고 있는 섬의 터마다 단원 이름 + 층 색 점을 띄운다. 가까운 것부터 자리를 잡고
+     겹치는 이름표는 잠깐 숨긴다. 단원을 고르면 그 단원·관련 단원 이름표는 빠지고 나머지는 흐려진다. */
+  var LOT_TAGS = { islId: null, list: [] };
+  var lotV = new THREE.Vector3();
+  function clearLotTags() {
+    LOT_TAGS.list.forEach(function (t) { if (t.el.parentNode) t.el.parentNode.removeChild(t.el); });
+    LOT_TAGS.list = []; LOT_TAGS.islId = null;
+  }
+  function ensureLotTags(isl) {
+    if (LOT_TAGS.islId === isl.id) return;
+    clearLotTags();
+    isl.lots.forEach(function (lot) {
+      var el = document.createElement('div');
+      el.className = 'lot-tag';
+      var dot = document.createElement('i'), nm = document.createElement('span');
+      nm.textContent = lot.u.name;
+      el.appendChild(dot); el.appendChild(nm);
+      labelHost.appendChild(el);
+      LOT_TAGS.list.push({ el: el, lot: lot, f: -1, w: 0, h: 0, op: '' });
+    });
+    LOT_TAGS.islId = isl.id;
+  }
+  function placeLotTags(isl) {
+    var W = window.innerWidth, H = window.innerHeight;
+    var relIds = {};
+    for (var r = 0; r < REL.tags.length; r++) { var rt = REL.tags[r]; if (rt.lot && rt.lot.u) relIds[rt.lot.u.id] = 1; }
+    var items = [];
+    for (var i = 0; i < LOT_TAGS.list.length; i++) {
+      var t = LOT_TAGS.list[i], u = t.lot.u;
+      var f = Math.max(0, Math.min(4, floorOfUnit(u) || 0));
+      if (f !== t.f) { t.f = f; t.el.setAttribute('data-f', String(f)); }
+      if (!t.w) { t.w = t.el.offsetWidth; t.h = t.el.offsetHeight; }
+      var rec = isl.buildings[u.id], top = rec ? rec.top : 1;
+      lotV.set(isl.center.x + t.lot.x, isl.center.y + t.lot.gy + top + 2.5, isl.center.z + t.lot.z);
+      var dist = lotV.distanceTo(camera.position);
+      lotV.project(camera);
+      var x = (lotV.x * 0.5 + 0.5) * W, y = (-lotV.y * 0.5 + 0.5) * H - 12;
+      var ok = !fly.active && lotV.z > -1 && lotV.z < 1 && x > 0 && x < W && y > 70 && y < H - 140 &&
+        state.selected !== u.id && !relIds[u.id];
+      items.push({ t: t, x: x, y: y, d: dist, ok: ok });
+    }
+    items.sort(function (a, b) { return a.d - b.d; });
+    var placed = [], dim = !!state.selected;
+    for (var k = 0; k < items.length; k++) {
+      var it = items[k], tt = it.t, show = it.ok;
+      var x0 = it.x - tt.w / 2 - 2, y0 = it.y - tt.h / 2 - 2, x1 = it.x + tt.w / 2 + 2, y1 = it.y + tt.h / 2 + 2;
+      if (show) for (var q = 0; q < placed.length; q++) { var p = placed[q]; if (x0 < p[2] && x1 > p[0] && y0 < p[3] && y1 > p[1]) { show = false; break; } }
+      if (show) {
+        placed.push([x0, y0, x1, y1]);
+        tt.el.style.transform = 'translate(-50%,-50%) translate(' + it.x.toFixed(1) + 'px,' + it.y.toFixed(1) + 'px)';
+      }
+      var op = show ? (dim ? '0.45' : '1') : '0';
+      if (op !== tt.op) { tt.op = op; tt.el.style.opacity = op; }
+    }
+  }
+  function updateLotTags() {
+    var li = (view !== 'all') ? islById[view] : null;
+    if (!li) { if (LOT_TAGS.islId) clearLotTags(); return; }
+    ensureLotTags(li); placeLotTags(li);
+  }
+
   var clock = new THREE.Clock();
   var elapsed = 0, frameCount = 0, fpsAvg = 60;
+  /* ⚡ 손 안 댈 때 쉬기 — 만지거나 화면이 날아가는 동안은 매 프레임 그리고,
+     가만히 두면 가벼운 모드는 초당 30장, 20초 넘게 두면(두 모드 모두) 초당 20장만 그린다.
+     구름·반짝임은 그대로 움직이고, 패드 발열·배터리·다른 화면 렉이 줄어든다. */
+  var lastInputAt = performance.now(), lastFrameAt = 0;
+  ['pointerdown', 'pointermove', 'wheel', 'touchstart', 'touchmove', 'keydown'].forEach(function (ev) {
+    window.addEventListener(ev, function (e) {
+      if (ev === 'pointermove' && !e.buttons && e.pointerType === 'mouse') { lastInputAt = Math.max(lastInputAt, performance.now() - 1200); return; }
+      lastInputAt = performance.now();
+    }, { passive: true, capture: true });
+  });
+  function frameGap(now) {
+    if (fly.active || WORLD_FX.length) return 0;
+    var idle = now - lastInputAt;
+    if (idle < 1800) return 0;
+    if (idle > 20000) return 50;
+    return qualityMode === 'lite' ? 33 : 0;
+  }
   function animate() {
     requestAnimationFrame(animate);
+    var nowMs = performance.now(), gap = frameGap(nowMs);
+    if (gap && nowMs - lastFrameAt < gap - 3) return;
+    lastFrameAt = nowMs;
     var dt = Math.min(0.1, clock.getDelta());
     elapsed += dt; frameCount++;
     if (dt > 0) fpsAvg += ((1 / dt) - fpsAvg) * 0.05;
@@ -8087,6 +8222,7 @@ const GNS = (function () {
     controls.update();
     renderer.render(scene, camera);
     updateLabels();
+    updateLotTags();
     relTick(dt, elapsed);
     if (frameCount === 3) window.__ready = true;
   }
