@@ -167,71 +167,64 @@ const GNS = (function () {
   ];
 
   /* 선수 → 후수 */
-  const EDGES = [
-    ['e34-num','e34-mul'], ['e34-mul','e34-frac'], ['e34-frac','e34-add'],
-    ['e34-plane','e34-angle'], ['e34-plane','e34-circle'], ['e34-angle','e34-circle'],
+  const EDGES = [  /* 선수 → 후수 — 2022 개정 교육과정 기준 재정비(2026-12-18): '먼저 반드시 알아야 하는 단원'만, 간접 선수는 사슬로 */
+    ['e34-num','e34-mul'], ['e34-mul','e34-frac'], ['e34-frac','e34-add'], ['e34-plane','e34-angle'], ['e34-plane','e34-circle'],
     ['e34-angle','e34-tri'], ['e34-num','e34-meas'], ['e34-num','e34-graph'], ['e34-num','e34-rule'], ['e34-tri','e34-polygon'],
+    ['e34-mul','e56-mixed'], ['e56-mixed','e56-div'], ['e56-div','e56-fracop'], ['e34-frac','e56-fracop'], ['e56-fracop','e56-fracadd'],
+    ['e34-add','e56-fracadd'], ['e56-fracop','e56-fracmul'], ['e56-fracmul','e56-decmul'], ['e34-add','e56-decmul'], ['e34-tri','e56-cong'],
+    ['e34-tri','e56-cuboid'], ['e34-polygon','e56-area'], ['e34-meas','e56-area'], ['e34-rule','e56-pattern'], ['e34-graph','e56-avg'],
+    ['e56-mixed','e56-avg'], ['e34-frac','e56-prob'],
 
-    ['e34-mul','e56-mixed'], ['e56-mixed','e56-div'], ['e56-div','e56-fracop'], ['e34-frac','e56-fracop'],
-    ['e56-fracop','e56-fracadd'], ['e34-add','e56-fracadd'], ['e56-fracop','e56-fracmul'],
-    ['e56-fracmul','e56-fracdiv'], ['e56-fracmul','e56-decmul'], ['e34-add','e56-decmul'],
-    ['e56-decmul','e56-decdiv'], ['e34-tri','e56-cong'], ['e34-tri','e56-cuboid'],
-    ['e56-cuboid','e56-prism'], ['e56-prism','e56-round'], ['e34-circle','e56-round'],
-    ['e34-tri','e56-area'], ['e56-cong','e56-area'],
-    ['e56-area','e56-vol'], ['e56-round','e56-vol'], ['e34-rule','e56-pattern'],
-    ['e56-fracop','e56-ratio'], ['e56-pattern','e56-ratio'], ['e56-ratio','e56-prop'],
-    ['e34-graph','e56-avg'], ['e56-fracop','e56-prob'], ['e34-graph','e56-line'],
+    ['e56-fracmul','e56-fracdiv'], ['e56-decmul','e56-decdiv'], ['e56-fracdiv','e56-decdiv'], ['e56-cuboid','e56-prism'], ['e56-prism','e56-round'],
+    ['e34-circle','e56-round'], ['e56-area','e56-vol'], ['e56-cuboid','e56-vol'], ['e34-circle','e56-vol'], ['e56-fracop','e56-ratio'],
+    ['e56-pattern','e56-ratio'], ['e56-ratio','e56-prop'], ['e56-fracdiv','e56-prop'], ['e34-graph','e56-line'],
 
-    ['e56-div','m1-prime'], ['e56-fracadd','m1-int'], ['e56-decdiv','m1-int'], ['m1-int','m1-expr'],
-    ['m1-expr','m1-lineq'], ['m1-lineq','m1-lineq-app'], ['m1-int','m1-coord'],
-    ['m1-coord','m1-prop'], ['e56-prop','m1-prop'], ['e34-angle','m1-basic'],
-    ['m1-basic','m1-construct'], ['e56-cong','m1-construct'], ['m1-construct','m1-planefig'],
-    ['e34-polygon','m1-planefig'],   /* 초5 다각형 삭제 → 초4 다각형의 유일한 후속을 중1 평면도형으로 */
-    ['e56-round','m1-solid'], ['e56-vol','m1-solid'],
-    ['e56-line','m1-stat'], ['e56-avg','m1-stat'],
+    ['e56-div','m1-prime'], ['e56-fracadd','m1-int'], ['e56-decdiv','m1-int'], ['m1-int','m1-expr'], ['e56-pattern','m1-expr'],
+    ['m1-expr','m1-lineq'], ['m1-lineq','m1-lineq-app'], ['m1-int','m1-coord'], ['e56-pattern','m1-coord'], ['m1-coord','m1-prop'],
+    ['m1-expr','m1-prop'], ['e56-prop','m1-prop'], ['e34-plane','m1-basic'], ['e34-angle','m1-basic'], ['m1-basic','m1-construct'],
+    ['e56-cong','m1-construct'], ['m1-basic','m1-planefig'], ['e34-polygon','m1-planefig'], ['e56-vol','m1-planefig'], ['e56-prism','m1-solid'],
+    ['e56-round','m1-solid'], ['e56-vol','m1-solid'], ['m1-planefig','m1-solid'], ['e56-avg','m1-stat'], ['e56-line','m1-stat'],
+    ['m1-int','m2-rat'], ['m1-prime','m2-rat'], ['e56-decdiv','m2-rat'], ['m1-expr','m2-poly'], ['m1-prime','m2-poly'],
+    ['m1-lineq','m2-ineq'], ['m1-lineq','m2-sys'], ['m1-lineq-app','m2-sys'], ['m1-prop','m2-linfn'], ['m1-lineq','m2-linfn'],
+    ['m2-linfn','m2-linfn-eq'], ['m2-sys','m2-linfn-eq'], ['e56-prob','m2-case'], ['m2-case','m2-prob'], ['e56-prob','m2-prob'],
+    ['m1-construct','m2-trig'], ['m1-planefig','m2-trig'], ['m2-trig','m2-quad'], ['m2-trig','m2-sim'], ['m2-quad','m2-sim'],
+    ['e56-prop','m2-sim'], ['m2-sim','m2-pyth'], ['e56-area','m2-pyth'], ['m1-stat','m2-stat'],
 
-    ['m1-int','m2-rat'], ['e56-decdiv','m2-rat'], ['m1-expr','m2-poly'], ['m2-rat','m2-poly'],
-    ['m1-lineq','m2-ineq'], ['m1-lineq','m2-sys'], ['m1-lineq-app','m2-sys'],
-    ['m1-prop','m2-linfn'], ['e56-ratio','m2-linfn'],   /* 비와 비율 → 정비례·반비례 → 일차함수 */
-    ['m2-poly','m2-linfn'], ['m2-linfn','m2-linfn-eq'], ['m2-sys','m2-linfn-eq'],
-    ['e56-prob','m2-case'], ['m2-case','m2-prob'], ['m1-planefig','m2-trig'], ['m2-trig','m2-quad'],
-    ['m2-trig','m2-sim'], ['e56-ratio','m2-sim'], ['m2-sim','m2-pyth'], ['e56-area','m2-pyth'],
-    ['m1-stat','m2-stat'],
+    ['m2-rat','m3-sqrt'], ['m2-poly','m3-sqrt'], ['m2-pyth','m3-sqrt'], ['m1-prime','m3-sqrt'], ['m2-poly','m3-factor'],
+    ['m1-prime','m3-factor'], ['m3-factor','m3-quadeq'], ['m3-sqrt','m3-quadeq'], ['m2-linfn','m3-quadfn'], ['m3-quadeq','m3-quadfn'],
+    ['m2-sim','m3-sin'], ['m2-pyth','m3-sin'], ['m3-sqrt','m3-sin'], ['m2-trig','m3-circle'], ['m1-planefig','m3-circle'],
+    ['m2-pyth','m3-circle'], ['m2-stat','m3-stat'], ['m3-sqrt','m3-stat'],
 
-    ['m2-pyth','m3-sqrt'], ['m2-rat','m3-sqrt'], ['m1-prime','m3-sqrt'],   /* 소인수분해 → 제곱근(근호 계산) */
-    ['m2-poly','m3-factor'], ['m1-prime','m3-factor'], ['m3-sqrt','m3-factor'],
-    ['m3-factor','m3-quadeq'], ['m2-sys','m3-quadeq'], ['m2-linfn','m3-quadfn'], ['m3-factor','m3-quadfn'],
-    ['m2-pyth','m3-sin'], ['m2-sim','m3-sin'], ['m1-planefig','m3-circle'], ['m2-trig','m3-circle'],
-    ['m2-stat','m3-stat'], ['m2-prob','m3-stat'],
+    ['m2-poly','h1-poly'], ['m3-factor','h1-poly'], ['h1-poly','h1-rem'], ['h1-rem','h1-factor'], ['m3-factor','h1-factor'],
+    ['m3-sqrt','h1-complex'], ['m3-quadeq','h1-complex'], ['h1-poly','h1-complex'], ['h1-complex','h1-quadeq'], ['h1-factor','h1-quadeq'],
+    ['m3-quadeq','h1-quadeq'], ['h1-quadeq','h1-quadfn'], ['m3-quadfn','h1-quadfn'], ['h1-quadeq','h1-eqineq'], ['h1-quadfn','h1-eqineq'],
+    ['h1-factor','h1-eqineq'], ['m2-ineq','h1-eqineq'], ['m2-sys','h1-eqineq'], ['m2-case','h1-perm'], ['m2-sys','h1-matrix'],
+    ['m1-int','h1-matrix'],
 
-    ['m3-factor','h1-poly'], ['h1-poly','h1-rem'], ['h1-rem','h1-factor'], ['m3-sqrt','h1-complex'],
-    ['h1-complex','h1-quadeq'], ['h1-factor','h1-quadeq'], ['m3-quadeq','h1-quadeq'],
-    ['h1-quadeq','h1-quadfn'], ['m3-quadfn','h1-quadfn'], ['h1-quadeq','h1-eqineq'],
-    ['m2-ineq','h1-eqineq'], ['h1-factor','h1-eqineq'], ['m2-case','h1-perm'], ['m1-expr','h1-matrix'],
-    ['m1-coord','h2-plane'], ['m2-pyth','h2-plane'],
-    ['h2-plane','h2-line'], ['m2-linfn','h2-line'], ['m2-linfn-eq','h2-line'],   /* 그래프의 교점 → 직선의 방정식 */
-    ['h2-plane','h2-circle'], ['h2-line','h2-circle'], ['m3-circle','h2-circle'],
-    ['h2-line','h2-move'], ['h2-circle','h2-move'], ['m3-quadfn','h2-move'],
-    ['m1-int','h2-set'],
-    ['m2-linfn','h2-func'], ['h2-set','h2-func'], ['h1-quadfn','h2-func'],
-    ['h2-func','h2-ratfn'], ['m3-sqrt','h2-ratfn'],
+    ['m1-coord','h2-plane'], ['m2-sim','h2-plane'], ['m2-pyth','h2-plane'], ['m3-sqrt','h2-plane'], ['h2-plane','h2-line'],
+    ['m2-linfn','h2-line'], ['m2-linfn-eq','h2-line'], ['h2-plane','h2-circle'], ['h2-line','h2-circle'], ['m3-circle','h2-circle'],
+    ['h1-quadeq','h2-circle'], ['h2-line','h2-move'], ['h2-circle','h2-move'], ['m3-quadfn','h2-move'], ['m1-prime','h2-set'],
+    ['m2-ineq','h2-set'], ['h2-set','h2-func'], ['m2-linfn','h2-func'], ['h1-quadfn','h2-func'], ['h2-func','h2-ratfn'],
+    ['h2-move','h2-ratfn'], ['h1-factor','h2-ratfn'], ['m3-sqrt','h2-ratfn'],
 
-    ['h2-func','s-exp'], ['m3-sqrt','s-exp'], ['s-exp','s-expfn'], ['h2-ratfn','s-expfn'],
-    ['m3-sin','s-trig'], ['h2-func','s-trig'], ['s-trig','s-trigapp'], ['h1-eqineq','s-trigapp'],
-    ['h2-func','s-seq'], ['m3-factor','s-seq'], ['s-seq','s-seqsum'], ['h2-set','s-seqsum'],
-    ['h2-ratfn','c1-limit'], ['s-expfn','c1-limit'], ['c1-limit','c1-diff'], ['c1-diff','c1-diffapp'],
-    ['h1-eqineq','c1-diffapp'], ['h2-line','c1-diffapp'],   /* 직선의 방정식 → 접선(도함수의 활용) */
-    ['c1-diffapp','c1-int'], ['c1-int','c1-intapp'],
-    ['m3-quadfn','c1-intapp'], ['e56-area','c1-intapp'],
-    ['m2-case','p-case'], ['h1-perm','p-case'], ['p-case','p-prob'], ['m2-prob','p-prob'], ['h1-perm','p-prob'],
-    ['p-case','p-dist'],   /* 이항정리 → 확률분포(이항분포) */
-    ['p-prob','p-cond'], ['p-cond','p-dist'],
-    ['p-dist','p-est'], ['m3-stat','p-est'],
-    ['h2-circle','g-conic'], ['h2-move','g-conic'], ['m3-factor','g-conic'],
-    ['m3-sin','g-vector'], ['h2-line','g-vector'], ['h2-move','g-vector'],
-    ['g-vector','g-space'], ['m1-solid','g-space'],
-    ['s-seq','c2-seq'], ['c1-limit','c2-seq'], ['c1-diffapp','c2-diff'], ['s-trig','c2-diff'],
-    ['s-expfn','c2-diff'], ['c2-diff','c2-int'], ['c1-int','c2-int']
+    ['m2-poly','s-exp'], ['m3-sqrt','s-exp'], ['s-exp','s-expfn'], ['h2-func','s-expfn'], ['h2-move','s-expfn'],
+    ['m3-sin','s-trig'], ['h2-func','s-trig'], ['h2-circle','s-trig'], ['s-trig','s-trigapp'], ['m3-circle','s-trigapp'],
+    ['m2-pyth','s-trigapp'], ['h2-func','s-seq'], ['m2-linfn','s-seq'], ['s-exp','s-seq'], ['s-seq','s-seqsum'],
+    ['h2-set','s-seqsum'],
+
+    ['h2-func','c1-limit'], ['h2-ratfn','c1-limit'], ['c1-limit','c1-diff'], ['h2-line','c1-diff'], ['h1-poly','c1-diff'],
+    ['c1-diff','c1-diffapp'], ['h1-eqineq','c1-diffapp'], ['h2-line','c1-diffapp'], ['c1-diff','c1-int'], ['c1-int','c1-intapp'],
+    ['c1-diffapp','c1-intapp'], ['h1-eqineq','c1-intapp'],
+
+    ['h1-perm','p-case'], ['p-case','p-prob'], ['m2-prob','p-prob'], ['h2-set','p-prob'], ['p-prob','p-cond'],
+    ['p-case','p-dist'], ['p-cond','p-dist'], ['s-seqsum','p-dist'], ['m3-stat','p-dist'], ['p-dist','p-est'],
+    ['m3-stat','p-est'],
+
+    ['h2-circle','g-conic'], ['h2-move','g-conic'], ['h1-quadeq','g-conic'], ['m3-quadfn','g-conic'], ['h2-plane','g-vector'],
+    ['h2-line','g-vector'], ['h2-circle','g-vector'], ['m3-sin','g-vector'], ['m1-solid','g-space'], ['h2-plane','g-space'],
+    ['m2-pyth','g-space'], ['m3-sin','g-space'], ['s-seq','c2-seq'], ['s-seqsum','c2-seq'], ['c1-limit','c2-seq'],
+    ['c1-diffapp','c2-diff'], ['s-trig','c2-diff'], ['s-expfn','c2-diff'], ['c2-seq','c2-diff'], ['c2-diff','c2-int'],
+    ['c1-int','c2-int'], ['c1-intapp','c2-int'], ['c2-seq','c2-int'],
   ];
 
   /* 상담용 발표 코스 (스텝 = 단원 + 설명) */

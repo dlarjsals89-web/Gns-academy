@@ -470,7 +470,8 @@
   .rl-wrap.show{opacity:1}
   .rl-top{display:flex;align-items:center;gap:10px;padding:0 28px 14px;color:#fff}
   .rl-top b{font-size:20px}.rl-top span{font-size:13px;opacity:.75}
-  .rl-x{margin-left:auto;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font-size:18px;cursor:pointer}
+  .rl-open{margin-left:auto;padding:9px 14px;border-radius:99px;border:1px solid rgba(255,216,107,.5);background:rgba(255,216,107,.14);color:#FFE7A3;font:inherit;font-size:13px;font-weight:800;cursor:pointer}
+  .rl-x{width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font-size:18px;cursor:pointer}
   .rl-row{display:flex;align-items:stretch;gap:0;overflow-x:auto;padding:8px 28px 18px;scroll-snap-type:x proximity}
   .rl-grp{display:flex;flex-direction:column;gap:8px}
   .rl-gh{font-size:12px;font-weight:800;letter-spacing:.02em;color:rgba(255,255,255,.7);padding-left:4px}
@@ -2408,65 +2409,64 @@ const GNS = (function () {
   ];
 
   /* 선수 → 후수 */
-  const EDGES = [
-    ['e34-num','e34-mul'], ['e34-mul','e34-frac'], ['e34-frac','e34-add'],
-    ['e34-plane','e34-angle'], ['e34-plane','e34-circle'], ['e34-angle','e34-circle'],
+  const EDGES = [  /* 선수 → 후수 — 2022 개정 교육과정 기준 재정비(2026-12-18): '먼저 반드시 알아야 하는 단원'만, 간접 선수는 사슬로 */
+    ['e34-num','e34-mul'], ['e34-mul','e34-frac'], ['e34-frac','e34-add'], ['e34-plane','e34-angle'], ['e34-plane','e34-circle'],
     ['e34-angle','e34-tri'], ['e34-num','e34-meas'], ['e34-num','e34-graph'], ['e34-num','e34-rule'], ['e34-tri','e34-polygon'],
+    ['e34-mul','e56-mixed'], ['e56-mixed','e56-div'], ['e56-div','e56-fracop'], ['e34-frac','e56-fracop'], ['e56-fracop','e56-fracadd'],
+    ['e34-add','e56-fracadd'], ['e56-fracop','e56-fracmul'], ['e56-fracmul','e56-decmul'], ['e34-add','e56-decmul'], ['e34-tri','e56-cong'],
+    ['e34-tri','e56-cuboid'], ['e34-polygon','e56-area'], ['e34-meas','e56-area'], ['e34-rule','e56-pattern'], ['e34-graph','e56-avg'],
+    ['e56-mixed','e56-avg'], ['e34-frac','e56-prob'],
 
-    ['e34-mul','e56-mixed'], ['e56-mixed','e56-div'], ['e56-div','e56-fracop'], ['e34-frac','e56-fracop'],
-    ['e56-fracop','e56-fracadd'], ['e34-add','e56-fracadd'], ['e56-fracop','e56-fracmul'],
-    ['e56-fracmul','e56-fracdiv'], ['e56-fracmul','e56-decmul'], ['e34-add','e56-decmul'],
-    ['e56-decmul','e56-decdiv'], ['e34-tri','e56-cong'], ['e34-tri','e56-cuboid'],
-    ['e56-cuboid','e56-prism'], ['e56-prism','e56-round'], ['e34-circle','e56-round'],
-    ['e34-tri','e56-poly'], ['e56-poly','e56-area'], ['e56-cong','e56-area'],
-    ['e56-area','e56-vol'], ['e56-round','e56-vol'], ['e34-rule','e56-pattern'],
-    ['e56-fracop','e56-ratio'], ['e56-pattern','e56-ratio'], ['e56-ratio','e56-prop'],
-    ['e34-graph','e56-avg'], ['e56-fracop','e56-prob'], ['e34-graph','e56-line'],
+    ['e56-fracmul','e56-fracdiv'], ['e56-decmul','e56-decdiv'], ['e56-fracdiv','e56-decdiv'], ['e56-cuboid','e56-prism'], ['e56-prism','e56-round'],
+    ['e34-circle','e56-round'], ['e56-area','e56-vol'], ['e56-cuboid','e56-vol'], ['e34-circle','e56-vol'], ['e56-fracop','e56-ratio'],
+    ['e56-pattern','e56-ratio'], ['e56-ratio','e56-prop'], ['e56-fracdiv','e56-prop'], ['e34-graph','e56-line'],
 
-    ['e56-div','m1-prime'], ['e56-fracadd','m1-int'], ['e56-decdiv','m1-int'], ['m1-int','m1-expr'],
-    ['m1-expr','m1-lineq'], ['m1-lineq','m1-lineq-app'], ['m1-int','m1-coord'],
-    ['m1-coord','m1-prop'], ['e56-prop','m1-prop'], ['e34-angle','m1-basic'],
-    ['m1-basic','m1-construct'], ['e56-cong','m1-construct'], ['m1-construct','m1-planefig'],
-    ['e56-poly','m1-planefig'], ['e56-round','m1-solid'], ['e56-vol','m1-solid'],
-    ['e56-line','m1-stat'], ['e56-avg','m1-stat'],
+    ['e56-div','m1-prime'], ['e56-fracadd','m1-int'], ['e56-decdiv','m1-int'], ['m1-int','m1-expr'], ['e56-pattern','m1-expr'],
+    ['m1-expr','m1-lineq'], ['m1-lineq','m1-lineq-app'], ['m1-int','m1-coord'], ['e56-pattern','m1-coord'], ['m1-coord','m1-prop'],
+    ['m1-expr','m1-prop'], ['e56-prop','m1-prop'], ['e34-plane','m1-basic'], ['e34-angle','m1-basic'], ['m1-basic','m1-construct'],
+    ['e56-cong','m1-construct'], ['m1-basic','m1-planefig'], ['e34-polygon','m1-planefig'], ['e56-vol','m1-planefig'], ['e56-prism','m1-solid'],
+    ['e56-round','m1-solid'], ['e56-vol','m1-solid'], ['m1-planefig','m1-solid'], ['e56-avg','m1-stat'], ['e56-line','m1-stat'],
+    ['m1-int','m2-rat'], ['m1-prime','m2-rat'], ['e56-decdiv','m2-rat'], ['m1-expr','m2-poly'], ['m1-prime','m2-poly'],
+    ['m1-lineq','m2-ineq'], ['m1-lineq','m2-sys'], ['m1-lineq-app','m2-sys'], ['m1-prop','m2-linfn'], ['m1-lineq','m2-linfn'],
+    ['m2-linfn','m2-linfn-eq'], ['m2-sys','m2-linfn-eq'], ['e56-prob','m2-case'], ['m2-case','m2-prob'], ['e56-prob','m2-prob'],
+    ['m1-construct','m2-trig'], ['m1-planefig','m2-trig'], ['m2-trig','m2-quad'], ['m2-trig','m2-sim'], ['m2-quad','m2-sim'],
+    ['e56-prop','m2-sim'], ['m2-sim','m2-pyth'], ['e56-area','m2-pyth'], ['m1-stat','m2-stat'],
 
-    ['m1-int','m2-rat'], ['e56-decdiv','m2-rat'], ['m1-expr','m2-poly'], ['m2-rat','m2-poly'],
-    ['m1-lineq','m2-ineq'], ['m1-lineq','m2-sys'], ['m1-lineq-app','m2-sys'],
-    ['m1-prop','m2-linfn'], ['m2-poly','m2-linfn'], ['m2-linfn','m2-linfn-eq'], ['m2-sys','m2-linfn-eq'],
-    ['e56-prob','m2-case'], ['m2-case','m2-prob'], ['m1-planefig','m2-trig'], ['m2-trig','m2-quad'],
-    ['m2-trig','m2-sim'], ['e56-ratio','m2-sim'], ['m2-sim','m2-pyth'], ['e56-area','m2-pyth'],
-    ['m1-stat','m2-stat'],
+    ['m2-rat','m3-sqrt'], ['m2-poly','m3-sqrt'], ['m2-pyth','m3-sqrt'], ['m1-prime','m3-sqrt'], ['m2-poly','m3-factor'],
+    ['m1-prime','m3-factor'], ['m3-factor','m3-quadeq'], ['m3-sqrt','m3-quadeq'], ['m2-linfn','m3-quadfn'], ['m3-quadeq','m3-quadfn'],
+    ['m2-sim','m3-sin'], ['m2-pyth','m3-sin'], ['m3-sqrt','m3-sin'], ['m2-trig','m3-circle'], ['m1-planefig','m3-circle'],
+    ['m2-pyth','m3-circle'], ['m2-stat','m3-stat'], ['m3-sqrt','m3-stat'],
 
-    ['m2-pyth','m3-sqrt'], ['m2-rat','m3-sqrt'], ['m2-poly','m3-factor'], ['m3-sqrt','m3-factor'],
-    ['m3-factor','m3-quadeq'], ['m2-sys','m3-quadeq'], ['m2-linfn','m3-quadfn'], ['m3-factor','m3-quadfn'],
-    ['m2-pyth','m3-sin'], ['m2-sim','m3-sin'], ['m1-planefig','m3-circle'], ['m2-trig','m3-circle'],
-    ['m2-stat','m3-stat'], ['m2-prob','m3-stat'],
+    ['m2-poly','h1-poly'], ['m3-factor','h1-poly'], ['h1-poly','h1-rem'], ['h1-rem','h1-factor'], ['m3-factor','h1-factor'],
+    ['m3-sqrt','h1-complex'], ['m3-quadeq','h1-complex'], ['h1-poly','h1-complex'], ['h1-complex','h1-quadeq'], ['h1-factor','h1-quadeq'],
+    ['m3-quadeq','h1-quadeq'], ['h1-quadeq','h1-quadfn'], ['m3-quadfn','h1-quadfn'], ['h1-quadeq','h1-eqineq'], ['h1-quadfn','h1-eqineq'],
+    ['h1-factor','h1-eqineq'], ['m2-ineq','h1-eqineq'], ['m2-sys','h1-eqineq'], ['m2-case','h1-perm'], ['m2-sys','h1-matrix'],
+    ['m1-int','h1-matrix'],
 
-    ['m3-factor','h1-poly'], ['h1-poly','h1-rem'], ['h1-rem','h1-factor'], ['m3-sqrt','h1-complex'],
-    ['h1-complex','h1-quadeq'], ['h1-factor','h1-quadeq'], ['m3-quadeq','h1-quadeq'],
-    ['h1-quadeq','h1-quadfn'], ['m3-quadfn','h1-quadfn'], ['h1-quadeq','h1-eqineq'],
-    ['m2-ineq','h1-eqineq'], ['h1-factor','h1-eqineq'], ['m2-case','h1-perm'], ['m1-expr','h1-matrix'],
-    ['m1-coord','h2-plane'], ['m2-pyth','h2-plane'],
-    ['h2-plane','h2-line'], ['m2-linfn','h2-line'],
-    ['h2-plane','h2-circle'], ['h2-line','h2-circle'], ['m3-circle','h2-circle'],
-    ['h2-line','h2-move'], ['h2-circle','h2-move'], ['m3-quadfn','h2-move'],
-    ['m1-int','h2-set'],
-    ['m2-linfn','h2-func'], ['h2-set','h2-func'], ['h1-quadfn','h2-func'],
-    ['h2-func','h2-ratfn'], ['m3-sqrt','h2-ratfn'],
+    ['m1-coord','h2-plane'], ['m2-sim','h2-plane'], ['m2-pyth','h2-plane'], ['m3-sqrt','h2-plane'], ['h2-plane','h2-line'],
+    ['m2-linfn','h2-line'], ['m2-linfn-eq','h2-line'], ['h2-plane','h2-circle'], ['h2-line','h2-circle'], ['m3-circle','h2-circle'],
+    ['h1-quadeq','h2-circle'], ['h2-line','h2-move'], ['h2-circle','h2-move'], ['m3-quadfn','h2-move'], ['m1-prime','h2-set'],
+    ['m2-ineq','h2-set'], ['h2-set','h2-func'], ['m2-linfn','h2-func'], ['h1-quadfn','h2-func'], ['h2-func','h2-ratfn'],
+    ['h2-move','h2-ratfn'], ['h1-factor','h2-ratfn'], ['m3-sqrt','h2-ratfn'],
 
-    ['h2-func','s-exp'], ['m3-sqrt','s-exp'], ['s-exp','s-expfn'], ['h2-ratfn','s-expfn'],
-    ['m3-sin','s-trig'], ['h2-func','s-trig'], ['s-trig','s-trigapp'], ['h1-eqineq','s-trigapp'],
-    ['h2-func','s-seq'], ['m3-factor','s-seq'], ['s-seq','s-seqsum'], ['h2-set','s-seqsum'],
-    ['h2-ratfn','c1-limit'], ['s-expfn','c1-limit'], ['c1-limit','c1-diff'], ['c1-diff','c1-diffapp'],
-    ['h1-eqineq','c1-diffapp'], ['c1-diffapp','c1-int'], ['c1-int','c1-intapp'],
-    ['m3-quadfn','c1-intapp'], ['e56-area','c1-intapp'],
-    ['m2-prob','p-prob'], ['h1-perm','p-prob'], ['p-prob','p-cond'], ['p-cond','p-dist'],
-    ['p-dist','p-est'], ['m3-stat','p-est'],
-    ['h2-circle','g-conic'], ['h2-move','g-conic'], ['m3-factor','g-conic'],
-    ['m3-sin','g-vector'], ['h2-line','g-vector'], ['h2-move','g-vector'],
-    ['g-vector','g-space'], ['m1-solid','g-space'],
-    ['s-seq','c2-seq'], ['c1-limit','c2-seq'], ['c1-diffapp','c2-diff'], ['s-trig','c2-diff'],
-    ['s-expfn','c2-diff'], ['c2-diff','c2-int'], ['c1-int','c2-int']
+    ['m2-poly','s-exp'], ['m3-sqrt','s-exp'], ['s-exp','s-expfn'], ['h2-func','s-expfn'], ['h2-move','s-expfn'],
+    ['m3-sin','s-trig'], ['h2-func','s-trig'], ['h2-circle','s-trig'], ['s-trig','s-trigapp'], ['m3-circle','s-trigapp'],
+    ['m2-pyth','s-trigapp'], ['h2-func','s-seq'], ['m2-linfn','s-seq'], ['s-exp','s-seq'], ['s-seq','s-seqsum'],
+    ['h2-set','s-seqsum'],
+
+    ['h2-func','c1-limit'], ['h2-ratfn','c1-limit'], ['c1-limit','c1-diff'], ['h2-line','c1-diff'], ['h1-poly','c1-diff'],
+    ['c1-diff','c1-diffapp'], ['h1-eqineq','c1-diffapp'], ['h2-line','c1-diffapp'], ['c1-diff','c1-int'], ['c1-int','c1-intapp'],
+    ['c1-diffapp','c1-intapp'], ['h1-eqineq','c1-intapp'],
+
+    ['h1-perm','p-case'], ['p-case','p-prob'], ['m2-prob','p-prob'], ['h2-set','p-prob'], ['p-prob','p-cond'],
+    ['p-case','p-dist'], ['p-cond','p-dist'], ['s-seqsum','p-dist'], ['m3-stat','p-dist'], ['p-dist','p-est'],
+    ['m3-stat','p-est'],
+
+    ['h2-circle','g-conic'], ['h2-move','g-conic'], ['h1-quadeq','g-conic'], ['m3-quadfn','g-conic'], ['h2-plane','g-vector'],
+    ['h2-line','g-vector'], ['h2-circle','g-vector'], ['m3-sin','g-vector'], ['m1-solid','g-space'], ['h2-plane','g-space'],
+    ['m2-pyth','g-space'], ['m3-sin','g-space'], ['s-seq','c2-seq'], ['s-seqsum','c2-seq'], ['c1-limit','c2-seq'],
+    ['c1-diffapp','c2-diff'], ['s-trig','c2-diff'], ['s-expfn','c2-diff'], ['c2-seq','c2-diff'], ['c2-diff','c2-int'],
+    ['c1-int','c2-int'], ['c1-intapp','c2-int'], ['c2-seq','c2-int'],
   ];
 
   /* 상담용 발표 코스 (스텝 = 단원 + 설명) */
@@ -7688,17 +7688,18 @@ const GNS = (function () {
       w.addEventListener('click', function (e) {
         var c = e.target.closest('[data-rl]');
         if (c) { if (c.dataset.rl !== RL.cur) relLineOpen(c.dataset.rl); return; }
-        if (e.target.closest('.rl-x') || e.target === w) relLineClose();
+        if (e.target.closest('.rl-open')) { var id0 = RL.cur; relLineClose(); selectUnit(id0, { detail: true }); return; }
+        if (e.target.closest('.rl-x') || e.target === w || e.target.classList.contains('rl-row')) relLineClose();
       }); }
     function grp(cls, head, ids, meFlag) {
       if (!ids.length) return '';
       return '<div class="rl-grp ' + cls + '"><div class="rl-gh">' + head + '</div><div class="rl-cards">' +
         ids.map(function (x, i) { return (i ? '<span class="rl-arr">›</span>' : '') + rlCard(x, meFlag); }).join('') + '</div></div>';
     }
-    w.innerHTML = '<div class="rl-top"><b>🔗 ' + esc(u.name) + '</b><span>먼저 배울 단원 ' + pre.length + ' · 이어지는 단원 ' + next.length + '</span><button type="button" class="rl-x" aria-label="닫기">✕</button></div>' +
+    w.innerHTML = '<div class="rl-top"><b>🔗 ' + esc(u.name) + '</b><span>먼저 배울 단원 ' + pre.length + ' · 이어지는 단원 ' + next.length + '</span><button type="button" class="rl-open">📋 단원 카드</button><button type="button" class="rl-x" aria-label="닫기">✕</button></div>' +
       '<div class="rl-row">' + grp('pre', '◀ 먼저 배워야 할 단원', pre, false) + (pre.length ? '<span class="rl-sep">❯</span>' : '') +
       grp('me', '★ 이 단원', [id], true) + (next.length ? '<span class="rl-sep">❯</span>' : '') + grp('next', '이어서 배우는 단원 ▶', next, false) + '</div>' +
-      '<div class="rl-hint">카드를 누르면 그 단원을 기준으로 다시 펼쳐져요 · 빈 곳을 누르면 닫혀요</div>';
+      '<div class="rl-hint">카드를 누르면 그 단원 기준으로 다시 펼쳐져요 · 주황 테두리 = 아직 비어 있는 선수 단원 · 빈 곳을 누르면 닫혀요</div>';
     w.classList.remove('show'); void w.offsetWidth;
     var cards = w.querySelectorAll('.rl-card'); cards.forEach(function (c, i) { c.style.transitionDelay = (i * 0.04) + 's'; });
     requestAnimationFrame(function () { w.classList.add('show'); var m = w.querySelector('.rl-card.me'); if (m) m.scrollIntoView({ inline: 'center', block: 'center' }); });
@@ -8442,7 +8443,8 @@ const GNS = (function () {
       return;
     }
     if (hit.kind === 'island') { setView(hit.isl.id); return; }
-    if (hit.kind === 'unit') { selectUnit(hit.u.id); }
+    /* 건물을 누르면 섬은 그대로, 연관 단원이 한 줄로 펼쳐진다(원장님 2026-12-18) */
+    if (hit.kind === 'unit') { selectUnit(hit.u.id); relLineOpen(hit.u.id); }
   });
   renderer.domElement.addEventListener('pointermove', function (e) {
     if (pointerDown) return;
