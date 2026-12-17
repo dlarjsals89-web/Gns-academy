@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>GNS 수학 하늘섬 · 11개 속성 마을 수학 여정 (2022 개정)</title>
+<title>GNS 수학 하늘섬 · 학년별 수학 여정 (2022 개정)</title>
 <!-- 앱(PWA) — 태블릿·PC 크롬에서 '앱으로 설치 / 홈 화면에 추가'로 주소창 없는 전체화면 실행 -->
 <meta name="theme-color" content="#05080F">
 <meta name="mobile-web-app-capable" content="yes">
@@ -43,7 +43,7 @@
   document.head.appendChild(link);
 })();
 </script>
-<meta name="description" content="2022 개정 수학 전 단원(초4~고3) 102개를 11개 속성 마을 하늘섬으로 보는 학원 상담용 3D 지도">>
+<meta name="description" content="2022 개정 수학 전 단원(초4~고3) 102개를 12개 하늘섬으로 보는 학원 상담용 3D 지도">
 <style>
   :root{
     --ink:#0b0f18;
@@ -257,6 +257,39 @@
   }
   .in-pill .dot{display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:5px; vertical-align:1px;}
 
+  /* ---------- 단원 미니바 (1단계) — 지도 위 하단 컴팩트 바 ----------
+     단원을 처음 누르면 상세 카드를 열지 않고 이 작은 바만 띄운다. [상세 보기] → #detail */
+  #unitMiniBar{
+    position:fixed; left:50%; bottom:132px; transform:translate(-50%,10px); z-index:24;
+    width:min(540px,calc(100% - 20px)); display:flex; align-items:center; gap:9px;
+    padding:8px 10px 8px 11px; border-radius:16px;
+    background:rgba(12,16,26,.84); border:1px solid rgba(246,201,121,.42);
+    box-shadow:0 14px 34px rgba(0,0,0,.5), 0 0 22px rgba(246,201,121,.14), inset 0 1px 0 rgba(255,255,255,.12);
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    opacity:0; pointer-events:none; transition:opacity .18s ease, transform .18s ease;
+  }
+  #unitMiniBar.on{opacity:1; pointer-events:auto; transform:translate(-50%,0);}
+  body.detail-open #unitMiniBar{opacity:0!important; pointer-events:none!important;}
+  body.mb-on .tp-toggle{opacity:0; pointer-events:none;}
+  body.mb-on .hint{bottom:198px;}
+  body.mb-on .toast{bottom:196px;}
+  body.mb-on .bb-toast{bottom:196px;}
+  .mb-ic{
+    width:36px; height:36px; flex:0 0 auto; border-radius:10px; display:grid; place-items:center; font-size:18px;
+    border:1px solid rgba(246,201,121,.4); background:rgba(246,201,121,.12);
+  }
+  .mb-main{flex:1 1 auto; min-width:0;}
+  .mb-t{display:flex; align-items:center; gap:6px; min-width:0;}
+  .mb-t b{font-size:13.5px; font-weight:800; letter-spacing:-.01em; color:#FFF8E9; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .mb-st{flex:0 0 auto; font-size:10px; font-weight:800; padding:2px 7px; border-radius:999px; white-space:nowrap; border:1px solid rgba(255,255,255,.18);}
+  .mb-s{margin-top:3px; display:flex; align-items:center; gap:5px; overflow:hidden; font-size:10.5px; font-weight:700; color:var(--sub); white-space:nowrap;}
+  .mb-s .mb-tag{flex:0 0 auto; font-size:9.5px; font-weight:800; padding:1px 6px; border-radius:999px; border:1px solid rgba(255,255,255,.18); color:rgba(255,255,255,.82); background:rgba(255,255,255,.06);}
+  .mb-s .mb-tx{overflow:hidden; text-overflow:ellipsis;}
+  .mb-more{flex:0 0 auto; height:32px; padding:0 12px; border-radius:10px; cursor:pointer; font-size:11.5px; font-weight:800; color:#231705; border:1px solid rgba(255,255,255,.5); background:linear-gradient(180deg,#FFE9BE 0%, var(--gold) 55%, #E0A44E 100%); box-shadow:0 6px 16px rgba(240,170,80,.32), inset 0 1px 0 rgba(255,255,255,.65);}
+  .mb-more:hover{filter:brightness(1.06);}
+  .mb-x{flex:0 0 auto; width:32px; height:32px; border-radius:10px; border:1px solid rgba(255,255,255,.2); background:rgba(255,255,255,.08); color:#FBF7EE; cursor:pointer; font-size:12px;}
+  .mb-x:hover{background:rgba(255,255,255,.18);}
+
   /* ---------- 하단 체험·성장 바 ---------- */
   .buildbar{
     position:fixed; z-index:17; left:50%; bottom:16px; transform:translateX(-50%);
@@ -449,6 +482,14 @@
 
   /* 섬 단원 목록 패널 */
   .tp-sub{margin:4px 0 0; font-size:11.5px; color:var(--sub); line-height:1.45;}
+  .tp-search{
+    display:block; width:100%; margin-top:8px; padding:8px 11px; border-radius:10px;
+    border:1px solid rgba(255,255,255,.18); background:rgba(255,255,255,.07); color:var(--text);
+    font-size:12px; outline:none; user-select:text; -webkit-user-select:text;
+  }
+  .tp-search:focus{border-color:rgba(246,201,121,.55);}
+  .tp-search[hidden]{display:none;}
+  .tl-group{font-size:10.5px; font-weight:800; letter-spacing:.04em; color:rgba(255,255,255,.55); padding:8px 4px 2px;}
   .tier-list{padding:10px 12px 18px; overflow:auto; flex:1; display:flex; flex-direction:column; gap:5px;}
   .tl-row{
     appearance:none; cursor:pointer; display:flex; align-items:center; gap:8px; width:100%; text-align:left;
@@ -728,6 +769,13 @@
     .modal-card{max-height:92vh; border-radius:18px;}
     .cloud-pop{right:8px; left:8px; width:auto; top:60px;}
     .mood-row{display:none;}
+    #unitMiniBar{bottom:116px; width:calc(100% - 20px); padding:7px 8px 7px 9px; gap:7px;}
+    .mb-ic{width:32px; height:32px; font-size:16px;}
+    .mb-t b{font-size:12.5px;}
+    .mb-s{font-size:10px;}
+    .mb-more{height:30px; padding:0 10px; font-size:11px;}
+    .mb-x{width:30px; height:30px;}
+    body.mb-on .toast, body.mb-on .bb-toast{bottom:178px;}
   }
 
 </style>
@@ -741,7 +789,7 @@
   <div class="brand">
     <div class="brand-mark">GNS</div>
     <div class="brand-txt">
-      <h1>GNS 수학 하늘섬 <span>11개 속성 마을 · 수능 완주 여정</span></h1>
+      <h1>GNS 수학 하늘섬 <span>12개 섬 · 수능 완주 여정</span></h1>
     </div>
   </div>
 
@@ -812,7 +860,7 @@ create policy gns_state_rw on public.gns_state
 
 <div class="moodcard" id="moodcard">
   <div class="mood-title" id="mood-title">🗺️ 전체 보기</div>
-  <div class="mood-sub" id="mood-sub">11개 속성 마을이 떠 있는 하늘 · 해 질 무렵</div>
+  <div class="mood-sub" id="mood-sub">12개 섬이 떠 있는 하늘 · 초4부터 고3 수능까지</div>
   <div class="mood-row" id="mood-chips"></div>
   <div class="rel-row" id="rel-chips"></div>
 </div>
@@ -822,6 +870,8 @@ create policy gns_state_rw on public.gns_state
   <div class="in-pills" id="island-pills" role="tablist"></div>
   <button type="button" class="in-btn" id="pg-next" title="다음 섬">›</button>
 </nav>
+
+<div id="unitMiniBar" role="dialog" aria-label="단원 빠른 보기"></div>
 
 <div class="buildbar" id="buildbar">
   <button type="button" class="bb-btn bb-main" id="bb-build">🎓 체험 <b>+1층</b></button>
@@ -844,7 +894,7 @@ create policy gns_state_rw on public.gns_state
   <span class="lg"><i class="lg-sq lg-4"></i>4층 도전·춤</span>
 </div>
 
-<button type="button" class="pill-btn tp-toggle" id="tp-toggle" style="display:none" title="이 마을의 단원 목록 열기">📋 단원 목록</button>
+<button type="button" class="pill-btn tp-toggle" id="tp-toggle" style="display:none" title="이 섬의 단원 목록 열기">📋 단원 목록</button>
 <div class="tip" id="tip"></div>
 
 <!-- 왼쪽 메뉴 서랍 -->
@@ -889,9 +939,10 @@ create policy gns_state_rw on public.gns_state
     <div class="filter-card">
       <h3>이 화면 쓰는 법 <em>HELP</em></h3>
       <p class="hintmini" style="margin:0">
-        · <b>섬 클릭</b> 또는 아래 <b>섬 이름 칩</b> → 그 마을로 확대되며 하늘·안개·조명·파티클이 부드럽게 바뀝니다.<br>
-        · <b>건물 클릭</b> → 그 단원의 카드(3단계 도장·패드 시험·선수 단원)가 열립니다.<br>
-        · <b>드래그</b> 회전 · <b>휠/핀치</b> 줌.<br>
+        · <b>섬 클릭</b> 또는 아래 <b>섬 이름 칩</b> → 그 섬으로 확대되며 하늘·안개·조명·파티클이 부드럽게 바뀝니다.<br>
+        · <b>전체 보기</b>에서 <b>건물 클릭</b> 또는 <b>🔍 단원 찾기</b> → 선수·후속 단원 전체가 빛납니다.<br>
+        · <b>건물 클릭</b> → 그 단원의 미니바가 뜨고, <b>[상세 보기]</b>를 누르면 자세한 카드가 열립니다.<br>
+        · <b>드래그</b> 회전 · <b>두 손가락</b> 이동·핀치 줌 · <b>우클릭(또는 Shift+드래그)</b> 이동.<br>
         · 학생을 고르면 건물이 <b>실제 진도</b>(개념·계산력·응용력·도전모드)대로 자랍니다. 학생을 고르지 않으면 아래 <b>체험 +1층</b>·<b>4층 도전</b>으로 직접 확인할 수 있습니다.
       </p>
     </div>
@@ -903,9 +954,10 @@ create policy gns_state_rw on public.gns_state
 <aside class="drawer drawer-right tier-panel" id="tier-panel" aria-live="polite">
   <div class="detail-head">
     <div class="detail-meta" id="tp-meta"></div>
-    <h2 id="tp-title">마을</h2>
+    <h2 id="tp-title">단원</h2>
     <p class="tp-sub" id="tp-sub"></p>
     <button type="button" class="detail-close" id="tp-close" aria-label="닫기">✕</button>
+    <input id="tp-search" class="tp-search" type="search" placeholder="🔍 단원 이름 · 학년 · 영역으로 찾기" autocomplete="off" spellcheck="false" hidden>
   </div>
   <div class="tier-list" id="tier-list"></div>
   <div class="tier-foot" id="tp-foot"></div>
@@ -3077,7 +3129,7 @@ const GNS = (function () {
   function journeyBlock(u) {
     var j = unitJourney(u);
     if (!j.exam) {
-      return '<div class="jv out"><div class="jv-out-t"><b>수능 범위 밖 · 심화 별관</b></div><div class="jv-note">' + GOAL.note + '</div></div>';
+      return '<div class="jv out"><div class="jv-out-t"><b>수능 범위 밖 · 심화</b></div><div class="jv-note">' + GOAL.note + '</div></div>';
     }
     var pct = j.pct, seg = Math.max(1.5, j.endPct - pct);
     return '<div class="jv"><div class="jv-bar"><i class="jvd" style="width:' + pct + '%"></i>' +
@@ -3185,51 +3237,80 @@ const GNS = (function () {
     updateStatusHint();
     closeTierPanel();
     card.classList.add('show');
+    document.body.classList.add('detail-open');
   }
-  function closeDetail() { card.classList.remove('show'); }
+  function closeDetail() { card.classList.remove('show'); document.body.classList.remove('detail-open'); }
   function closeCard() {
     state.selected = null;
     closeDetail();
+    hideMiniBar();
     onUnitSelected(null);
     highlightList(null);
-    /* 폰: 관련 섬까지 넓게 보던 카메라를 다시 고른 마을 한 곳으로 */
-    if (layoutMode === 'port') setTimeout(refitSheet, 40);
   }
+
+  /* ---------- 단원 미니바 (1단계) ----------
+     단원을 처음 누르면 상세 카드(#detail)를 바로 열지 않고, 화면 하단에
+     단원명 · 학년/영역 · 현재 단계 · [상세 보기] · [✕] 만 담은 작은 바를 띄운다.
+     [상세 보기]를 눌러야 #detail 카드가 열린다. */
+  var miniBarEl = document.getElementById('unitMiniBar');
+  function miniStageText(stg, active) {
+    if (stg >= 4) return '🏆 4층 도전';
+    if (stg === 3) return '3층 완성';
+    if (stg === 2) return '2층 계산력';
+    if (stg === 1) return '1층 개념';
+    return active ? '진행 중' : '0층 터';
+  }
+  function paintMiniBar(u) {
+    if (!miniBarEl || !u) return;
+    var tid = tierThemeId(u.tier), th = THEME[tid];
+    var dom = DOM[u.domain], tier = TIER[u.tier], rm = roleOfUnit(u);
+    var stg = floorOfUnit(u);
+    var emoji = (th.name.split(' ')[0] || '🏝️');
+    miniBarEl.innerHTML =
+      '<div class="mb-ic" aria-hidden="true">' + emoji + '</div>' +
+      '<div class="mb-main">' +
+        '<div class="mb-t"><b>' + esc(u.name) + '</b>' +
+          '<span class="mb-st st-tag s' + stg + '">' + esc(miniStageText(stg, statuses[u.id] === 'active')) + '</span></div>' +
+        '<div class="mb-s"><span class="mb-tag">' + esc(tier.short || tier.label) + '</span>' +
+          '<span class="mb-tx">' + esc(dom.name) + ' · ' + esc(rm.name) + '</span></div>' +
+      '</div>' +
+      '<button class="mb-more" type="button" data-mb="more">상세 보기</button>' +
+      '<button class="mb-x" type="button" data-mb="close" aria-label="미니바 닫기">✕</button>';
+    miniBarEl.classList.add('on');
+    document.body.classList.add('mb-on');
+  }
+  function showMiniBar(u) {
+    if (!u) { hideMiniBar(); return; }
+    closeDetail();
+    paintMiniBar(u);
+  }
+  function hideMiniBar() {
+    if (miniBarEl) { miniBarEl.classList.remove('on'); miniBarEl.innerHTML = ''; }
+    document.body.classList.remove('mb-on');
+  }
+  if (miniBarEl) miniBarEl.addEventListener('click', function (ev) {
+    if (ev.target.closest('[data-mb="more"]')) {
+      if (state.selected && byId[state.selected]) openDetail(byId[state.selected]);
+      return;
+    }
+    if (ev.target.closest('[data-mb="close"]')) { closeCard(); }
+  });
+
   function selectUnit(id, opts) {
     opts = opts || {};
     if (!byId[id]) return;
     var u = byId[id];
     var themeId = tierThemeId(u.tier);
-    if (themeId !== state.view) {
-      /* 다른 섬의 단원이면 그 섬으로 확대 */
+    if (state.view !== 'all' && themeId !== state.view) {
+      /* 섬 안에서 다른 섬의 단원이면 그 섬으로 확대 */
       setView(themeId, undefined, { keepSelection: true });
     }
     state.selected = id;
     onUnitSelected(id);
-    openDetail(u);
     highlightList(id);
-    /* 폰: 고른 단원 + 관련 단원이 있는 섬들이 한 화면에 들어오게 */
-    if (layoutMode === 'port') frameRelView();
-    if (opts.scroll !== false) { /* noop */ }
-  }
-
-  /* 관련 단원이 섬 두 곳 이상에 걸쳐 있으면 그 섬들을 함께 담는 카메라로 */
-  function frameRelView() {
-    if (layoutMode !== 'port' || view === 'all') return;
-    var ids = [view].concat(REL.targets || []);
-    if (ids.length <= 1) return;
-    if (ids.length > 3) {
-      /* 관련 단원이 여러 마을에 흩어져 있으면 여정 전체를 펼쳐 어디가 켜졌는지 한눈에 */
-      setView('all', false, { keepSelection: true });
-      return;
-    }
-    /* 여러 마을을 함께 볼 때는 한 마을 색으로 덮지 않는다(카드 이름은 지금 마을 그대로) */
-    setMood('all');
-    var mT = document.getElementById('mood-title');
-    if (mT && islById[view]) mT.textContent = THEME[islById[view].themeId].name;
-    var fc = relatedFrameCamera(ids);
-    if (!fc) return;
-    fly.pos.copy(fc.pos); fly.target.copy(fc.target); fly.active = true; controls.enabled = false;
+    /* 상세 카드가 이미 열려 있을 때만 카드를 세 단계로 넘기고, 그 외에는 미니바만 */
+    if (opts.detail || card.classList.contains('show')) openDetail(u);
+    else showMiniBar(u);
   }
 
   card.addEventListener('click', function (ev) {
@@ -3255,8 +3336,8 @@ const GNS = (function () {
       return;
     }
     if (ev.target.closest('#detail-close') || ev.target.closest('.detail-close')) {
-      /* 폰에서는 시트를 닫으면 단원 선택도 함께 해제해 지도가 원래대로 돌아온다 */
-      if (layoutMode === 'port') closeCard(); else closeDetail();
+      /* 상세 카드만 닫고 선택은 유지 → 미니바가 다시 보인다. 선택 해제는 미니바의 ✕ */
+      closeDetail();
     }
   });
 
@@ -3315,39 +3396,65 @@ const GNS = (function () {
     for (var i = 0; i < 4; i++) s += '<span class="tl-dot' + (i < n ? ' on' : '') + (i === 3 ? ' star' : '') + '"></span>';
     return s;
   }
+  var tpSearchEl = document.getElementById('tp-search');
+  var tpQuery = '';
+  if (tpSearchEl) tpSearchEl.addEventListener('input', function () { tpQuery = tpSearchEl.value || ''; renderTierPanel(); });
+  function tlRowHTML(u) {
+    var rm = roleMetaOf(u);
+    var fl = floorOfUnit(u);
+    var dom = DOM[u.domain];
+    return '<button type="button" class="tl-row' + (state.selected === u.id ? ' sel' : '') + '" data-id="' + u.id + '">' +
+      '<span class="tl-role">' + rm.icon + '</span>' +
+      '<span class="tl-main"><span class="tl-name">' + esc(u.name) + '</span>' +
+      '<span class="tl-meta"><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:' + dom.color + ';margin-right:4px"></i>' + esc(dom.name) + ' · ' + rm.name +
+      (u.need ? ' · <b style="color:#FF9FB2">수능 필수</b>' : '') + '</span></span>' +
+      '<span class="tl-dots">' + tlDots(fl) + '</span></button>';
+  }
   function renderTierPanel() {
     if (!tierPanel) return;
+    if (state.view === 'all') {
+      /* 전체 보기 — 단원 찾기 목록(검색). 누르면 전체 군도 위에서 연관 단원이 빛난다. */
+      var q = (tpQuery || '').trim().toLowerCase();
+      var allList = units.filter(function (u) {
+        if (!q) return true;
+        var hay = (u.name + ' ' + TIER[u.tier].label + ' ' + (TIER[u.tier].short || '') + ' ' + DOM[u.domain].name + ' ' + THEME[tierThemeId(u.tier)].name).toLowerCase();
+        return hay.indexOf(q) >= 0;
+      });
+      tpMeta.innerHTML = '<span class="pill">전체 ' + units.length + '단원</span><span class="pill">' + (q ? '검색 ' + allList.length + '개' : '초4 → 고3 · 12개 섬') + '</span>';
+      tpTitle.textContent = '🔍 단원 찾기';
+      tpSub.textContent = '단원을 고르면 전체 지도에서 그 단원과 선수·후속 단원이 함께 빛납니다.';
+      if (tpSearchEl) tpSearchEl.hidden = false;
+      var html = '', lastTier = null;
+      if (!allList.length) html = '<p class="empty-note">‘' + esc(tpQuery) + '’에 맞는 단원이 없습니다.</p>';
+      allList.forEach(function (u) {
+        if (u.tier !== lastTier) { lastTier = u.tier; html += '<div class="tl-group">' + THEME[tierThemeId(u.tier)].name + '</div>'; }
+        html += tlRowHTML(u);
+      });
+      tpList.innerHTML = html;
+      tpFoot.innerHTML = '🔍 단원 이름 · 학년 · 영역으로 찾아 누르면 <b>전체 보기</b> 위에서 선수·후속 단원이 함께 빛납니다.';
+      return;
+    }
     var isl = (typeof islandById === 'function') ? islandById(state.view) : null;
     if (!isl) { return; }
+    if (tpSearchEl) tpSearchEl.hidden = true;
     var tid = isl.tier, t = TIER[tid], list = byTier[tid];
     tpMeta.innerHTML = '<span class="pill">' + (t.exam ? '수능 범위' : '수능 범위 밖 · 심화') + '</span><span class="pill">단원 ' + list.length + '개</span>';
-    tpTitle.textContent = (isl ? isl.name : t.label) + ' · ' + t.label;
+    tpTitle.textContent = isl.name;
     var done = 0, full = 0;
     list.forEach(function (u) {
       if (statuses[u.id] === 'done') done++;
       if (floorOfUnit(u) >= 3) full++;
     });
-    tpSub.textContent = (isl ? isl.sub : '') + ' · 완성 건물 ' + full + '/' + list.length + ' · 진도 완료 ' + done + '/' + list.length;
-    tpList.innerHTML = list.map(function (u) {
-      var rm = roleMetaOf(u);
-      var fl = floorOfUnit(u);
-      var dom = DOM[u.domain];
-      return '<button type="button" class="tl-row' + (state.selected === u.id ? ' sel' : '') + '" data-id="' + u.id + '">' +
-        '<span class="tl-role">' + rm.icon + '</span>' +
-        '<span class="tl-main"><span class="tl-name">' + esc(u.name) + '</span>' +
-        '<span class="tl-meta"><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:' + dom.color + ';margin-right:4px"></i>' + esc(dom.name) + ' · ' + rm.name +
-        (u.need ? ' · <b style="color:#FF9FB2">수능 필수</b>' : '') + '</span></span>' +
-        '<span class="tl-dots">' + tlDots(fl) + '</span></button>';
-    }).join('');
+    tpSub.textContent = isl.sub + ' · 완성 건물 ' + full + '/' + list.length + ' · 진도 완료 ' + done + '/' + list.length;
+    tpList.innerHTML = list.map(tlRowHTML).join('');
     tpFoot.innerHTML = (isDemoMode() ? '🧪 체험 모드 — 아래 <b>🎓 체험 +1층</b> · <b>🏆 4층 도전</b>으로 건물 성장을 눌러 확인하세요.'
       : '👩‍🎓 ' + esc(currentStudent().name) + ' 학생의 실제 진도가 건물에 반영됩니다.') +
-      ' · 건물을 누르면 단원 카드가 열립니다.';
+      ' · 건물을 누르면 단원 미니바가 뜨고, [상세 보기]를 누르면 카드가 열립니다.';
   }
-  function openTierPanel() { if (state.view !== 'all' && TIER[state.view]) { renderTierPanel(); tierPanel.classList.add('show'); closeDetail(); } }
   function closeTierPanel() { tierPanel.classList.remove('show'); }
   tpList.addEventListener('click', function (ev) {
     var b = ev.target.closest('.tl-row');
-    if (b) selectUnit(b.dataset.id);
+    if (b) { selectUnit(b.dataset.id); closeTierPanel(); }
   });
   document.getElementById('tp-close').addEventListener('click', closeTierPanel);
   function highlightList(id) {
@@ -4348,12 +4455,17 @@ const GNS = (function () {
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
   controls.rotateSpeed = 0.52;
-  controls.zoomSpeed = 0.85;
-  controls.enablePan = false;
-  controls.minDistance = 46;
-  controls.maxDistance = 4200;
+  controls.zoomSpeed = 0.95;
+  /* 전체 보기에서도 자유롭게 확대·축소·이동(패닝) — 휴대폰 두 손가락 / 마우스 오른쪽 드래그 */
+  controls.enablePan = true;
+  controls.screenSpacePanning = true;
+  controls.panSpeed = 1.0;
+  controls.enableZoom = true;
+  controls.minDistance = 34;
+  controls.maxDistance = 6800;
   controls.minPolarAngle = 0.16;
   controls.maxPolarAngle = Math.PI * 0.492;
+  controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
   controls.target.set(0, 40, 0);
 
   /* ---------- 작은 수학 도구 ---------- */
@@ -4839,7 +4951,7 @@ const GNS = (function () {
      ================================================================== */
   var MOODS = {
     all: {
-      title: '🗺️ 전체 보기', sub: '11개 속성 마을이 떠 있는 하늘 · 해 질 무렵',
+      title: '🗺️ 전체 보기', sub: '12개 섬이 떠 있는 하늘 · 초4부터 고3 수능까지',
       top: 0x2E4E9A, mid: 0x4E7AC4, bot: 0x9AA8D4,
       glowC: 0xFFD49A, glowDir: [-0.55, 0.10, -0.82], glowPow: 6.0, glowInt: 0.16, star: 0.35,
       fog: 0x8EA4D0, fogNear: 1300, fogFar: 5200,
@@ -4849,7 +4961,7 @@ const GNS = (function () {
       cloud: 0xFFF4E6, cloudOp: 0.34, chips: ['#2E4E9A', '#9AA8D4', '#F2E0C6']
     },
     basic: {
-      title: '🌿 기본 마을', sub: '초4 · 맑고 포근한 초원 하늘 · 따뜻한 햇살',
+      title: '🌿 초4', sub: '초등 4학년 · 맑고 포근한 초원 하늘 · 따뜻한 햇살',
       top: 0x3380D2, mid: 0x8CC8EE, bot: 0xCFE6F6,
       glowC: 0xFFC46B, glowDir: [-0.62, 0.12, 0.55], glowPow: 12.0, glowInt: 0.22, star: 0.0,
       fog: 0xD2E6F4, fogNear: 280, fogFar: 1400,
@@ -4859,7 +4971,7 @@ const GNS = (function () {
       cloud: 0xFFFFFF, cloudOp: 0.42, chips: ['#3884D6', '#D9ECF8', '#FFC46B']
     },
     fire: {
-      title: '🔥 불의 마을', sub: '초5 · 짙은 붉은 연기 · 뜨거운 화로 빛',
+      title: '🔥 초5', sub: '초등 5학년 · 짙은 붉은 연기 · 뜨거운 화로 빛',
       top: 0x24080F, mid: 0x5A160E, bot: 0x9A3418,
       glowC: 0xFF5E18, glowDir: [0.30, -0.05, 0.95], glowPow: 4.0, glowInt: 0.42, star: 0.2,
       fog: 0x41150F, fogNear: 250, fogFar: 1100,
@@ -4869,7 +4981,7 @@ const GNS = (function () {
       cloud: 0x3E2822, cloudOp: 0.3, chips: ['#24080F', '#A03616', '#FF5E18']
     },
     water: {
-      title: '💧 물의 마을', sub: '초6 · 맑은 청록 바다 하늘 · 반짝이는 물안개',
+      title: '💧 초6', sub: '초등 6학년 · 맑은 청록 바다 하늘 · 반짝이는 물안개',
       top: 0x1E7FC4, mid: 0x63C4E8, bot: 0xC4F0F4,
       glowC: 0x9FF2FF, glowDir: [0.55, 0.12, 0.6], glowPow: 9.0, glowInt: 0.24, star: 0.0,
       fog: 0xBFE4EE, fogNear: 260, fogFar: 1300,
@@ -4879,7 +4991,7 @@ const GNS = (function () {
       cloud: 0xFFFFFF, cloudOp: 0.38, chips: ['#1E7FC4', '#C4F0F4', '#7FE6FF']
     },
     tree: {
-      title: '🌳 나무의 마을', sub: '중1 · 싱그러운 숲 아침 · 나뭇잎 사이 햇살',
+      title: '🌳 중1', sub: '중학 1학년 · 싱그러운 숲 아침 · 나뭇잎 사이 햇살',
       top: 0x3C8A4E, mid: 0x86C772, bot: 0xDAF0B6,
       glowC: 0xFFE9A0, glowDir: [-0.45, 0.25, 0.55], glowPow: 8.0, glowInt: 0.24, star: 0.0,
       fog: 0xC8E4B4, fogNear: 260, fogFar: 1300,
@@ -4889,7 +5001,7 @@ const GNS = (function () {
       cloud: 0xFFFFFF, cloudOp: 0.36, chips: ['#3C8A4E', '#DAF0B6', '#FFE9A0']
     },
     metal: {
-      title: '⚙️ 금속의 마을', sub: '중2 · 황동빛 스팀펑크 황혼 · 증기와 금빛 스파크',
+      title: '⚙️ 중2', sub: '중학 2학년 · 황동빛 스팀펑크 황혼 · 증기와 금빛 스파크',
       top: 0x3A2E22, mid: 0x8A6A3E, bot: 0xE0B46A,
       glowC: 0xFFD070, glowDir: [0.4, 0.1, 0.75], glowPow: 7.0, glowInt: 0.3, star: 0.15,
       fog: 0x8E7146, fogNear: 250, fogFar: 1100,
@@ -4899,7 +5011,7 @@ const GNS = (function () {
       cloud: 0xE8D2A8, cloudOp: 0.28, chips: ['#3A2E22', '#C89A50', '#FFD070']
     },
     earth: {
-      title: '🪨 흙의 마을', sub: '중3 · 사암 협곡의 황금 오후 · 모래바람',
+      title: '🪨 중3', sub: '중학 3학년 · 사암 협곡의 황금 오후 · 모래바람',
       top: 0x6E4A24, mid: 0xC08A42, bot: 0xF0CC84,
       glowC: 0xFFE0A0, glowDir: [0.2, 0.18, 0.85], glowPow: 6.0, glowInt: 0.3, star: 0.0,
       fog: 0xD8B070, fogNear: 250, fogFar: 1150,
@@ -4909,7 +5021,7 @@ const GNS = (function () {
       cloud: 0xF4DCAE, cloudOp: 0.26, chips: ['#6E4A24', '#F0CC84', '#FFE0A0']
     },
     moon: {
-      title: '🌙 달의 마을', sub: '고1 공통수학1 · 깊은 미드나잇 · 은빛 월광',
+      title: '🌙 공통수학1', sub: '고1 · 깊은 미드나잇 · 은빛 월광 · 다항식·방정식·순열과 조합',
       top: 0x05071A, mid: 0x161640, bot: 0x33295E,
       glowC: 0xA9C8FF, glowDir: [-0.25, 0.55, -0.80], glowPow: 12.0, glowInt: 0.22, star: 1.0,
       fog: 0x121130, fogNear: 230, fogFar: 1000,
@@ -4919,7 +5031,7 @@ const GNS = (function () {
       cloud: 0x2A2C55, cloudOp: 0.22, chips: ['#05071A', '#3A2F68', '#A9C8FF']
     },
     sun: {
-      title: '☀️ 해의 마을', sub: '고1 공통수학2 · 타오르는 황금 새벽 · 금빛 광휘',
+      title: '☀️ 공통수학2', sub: '고1 · 타오르는 황금 새벽 · 금빛 광휘 · 도형의 방정식·집합과 명제·함수',
       top: 0xB84E18, mid: 0xF09A2E, bot: 0xFFE08A,
       glowC: 0xFFF2B0, glowDir: [0.1, 0.35, 0.9], glowPow: 5.0, glowInt: 0.3, star: 0.0,
       fog: 0xF2B45A, fogNear: 270, fogFar: 1200,
@@ -4929,7 +5041,7 @@ const GNS = (function () {
       cloud: 0xFFE2A8, cloudOp: 0.34, chips: ['#B84E18', '#FFE08A', '#FFD070']
     },
     light: {
-      title: '✨ 빛의 마을', sub: '고2 대수 · 순백의 유리 첨탑 · 무지개 프리즘 성광',
+      title: '✨ 대수', sub: '고2 · 순백의 유리 첨탑 · 무지개 프리즘 성광 · 지수·로그·삼각함수·수열',
       top: 0x5FA8E0, mid: 0xA6D2F4, bot: 0xDAECFC,
       glowC: 0xFFFFFF, glowDir: [-0.3, 0.3, 0.7], glowPow: 5.0, glowInt: 0.15, star: 0.12,
       fog: 0xBEDAF2, fogNear: 260, fogFar: 1150,
@@ -4939,7 +5051,7 @@ const GNS = (function () {
       cloud: 0xFFFFFF, cloudOp: 0.30, rainbow: 0.55, chips: ['#5FA8E0', '#DAECFC', '#FFE9B0']
     },
     dark: {
-      title: '🌑 어둠의 마을', sub: '고2 미적분1 · 자수정 동굴 · 보라빛 네온 룬',
+      title: '🌑 미적분Ⅰ', sub: '고2 · 자수정 동굴 · 보라빛 네온 룬 · 극한·미분·적분',
       top: 0x0A0620, mid: 0x24154A, bot: 0x4A2A7A,
       glowC: 0xB06CFF, glowDir: [0.2, 0.25, 0.9], glowPow: 4.0, glowInt: 0.42, star: 0.9,
       fog: 0x1C1140, fogNear: 230, fogFar: 1050,
@@ -4949,7 +5061,7 @@ const GNS = (function () {
       cloud: 0x2A2050, cloudOp: 0.22, aurora: 0.55, auroraC: 0x8A5CFF, chips: ['#0A0620', '#4A2A7A', '#B06CFF']
     },
     castle: {
-      title: '👑 수능 천상 성채', sub: '고3 확률과 통계 · 10개 원소가 어우러진 최종 관문',
+      title: '👑 확률과 통계', sub: '고3 수능 · 10개 원소가 어우러진 최종 관문',
       top: 0x1E2A6E, mid: 0x6A5AC8, bot: 0xF6C98A,
       glowC: 0xFFE9A8, glowDir: [0.0, 0.32, 0.9], glowPow: 5.0, glowInt: 0.26, star: 0.75,
       fog: 0x4A4A9A, fogNear: 280, fogFar: 1400,
@@ -4959,7 +5071,7 @@ const GNS = (function () {
       cloud: 0xFFE9D0, cloudOp: 0.3, aurora: 0.35, auroraC: 0xFFD98A, rainbow: 0.25, chips: ['#1E2A6E', '#6A5AC8', '#FFE9A8']
     },
     annex: {
-      title: '🌌 심화 별관', sub: '수능 밖 심화 · 기하·미적분2 · 별의 천체의전',
+      title: '🌌 심화', sub: '수능 밖 심화 · 기하·미적분Ⅱ · 별의 천체의전',
       top: 0x05061A, mid: 0x101438, bot: 0x2A2A6A,
       glowC: 0x9FD0FF, glowDir: [-0.2, 0.4, -0.7], glowPow: 10.0, glowInt: 0.26, star: 1.0,
       fog: 0x0E1234, fogNear: 230, fogFar: 1050,
@@ -5640,7 +5752,7 @@ const GNS = (function () {
      ================================================================== */
   var THEME = {
     basic: {
-      tier: 'e4', name: '🌿 기본 마을', sub: '초4 · 따뜻한 시작 마을', short: '🌿 기본', color: '#7CC35A',
+      tier: 'e4', name: '🌿 초4', sub: '초등 4학년 · 수와 연산, 평면도형', short: '🌿 초4', color: '#7CC35A',
       R: 54, seed: 8.3,
       terrain: { seed: 8.3, jag: 0.07, depth: 44, chunks: 5, noiseAmp: 1.5, rimDip: 2.4,
         hills: [{ x: -40, z: -28, r: 14, h: 7.5 }, { x: 40, z: -30, r: 13, h: 6.0 }, { x: 42, z: 28, r: 12, h: 5.2 }, { x: -38, z: 30, r: 13, h: 6.6 }],
@@ -5661,7 +5773,7 @@ const GNS = (function () {
       ava: { hair: 0x3A2C22, shirt: 0xF2A8B8, pants: 0x3E5C8A, trim: 0xFFE3AE }
     },
     fire: {
-      tier: 'e5', name: '🔥 불의 마을', sub: '초5 · 화산 대장간', short: '🔥 불', color: '#FF6A18',
+      tier: 'e5', name: '🔥 초5', sub: '초등 5학년 · 약수와 배수, 분수 연산', short: '🔥 초5', color: '#FF6A18',
       R: 55, seed: 23.7,
       terrain: { seed: 23.7, jag: 0.115, depth: 44, chunks: 6, noiseAmp: 2.4, rimDip: 3.0,
         hills: [{ x: -36, z: 24, r: 11, h: 5.0 }, { x: 34, z: 26, r: 10, h: 4.4 }, { x: 30, z: -30, r: 12, h: 5.8 }, { x: -32, z: -30, r: 11, h: 5.0 }],
@@ -5679,7 +5791,7 @@ const GNS = (function () {
       ava: { hair: 0x2A2220, shirt: 0xD9563A, pants: 0x2E2A33, trim: 0xFFA83A }
     },
     water: {
-      tier: 'e6', name: '💧 물의 마을', sub: '초6 · 산호와 등대의 바다 마을', short: '💧 물', color: '#4FD2E8',
+      tier: 'e6', name: '💧 초6', sub: '초등 6학년 · 입체도형, 비와 비율', short: '💧 초6', color: '#4FD2E8',
       R: 50, seed: 31.1,
       terrain: { seed: 31.1, jag: 0.05, depth: 42, chunks: 5, noiseAmp: 1.2, rimDip: 2.6,
         hills: [{ x: -34, z: -26, r: 12, h: 5.0 }, { x: 34, z: -24, r: 11, h: 4.4 }, { x: 32, z: 26, r: 11, h: 4.0 }, { x: -32, z: 26, r: 12, h: 4.6 }],
@@ -5697,7 +5809,7 @@ const GNS = (function () {
       ava: { hair: 0x2A4A5A, shirt: 0x4FD2E8, pants: 0x2E5A6A, trim: 0xE8FBFF }
     },
     tree: {
-      tier: 'm1', name: '🌳 나무의 마을', sub: '중1 · 세계수와 나무 위 오두막', short: '🌳 나무', color: '#4FA34A',
+      tier: 'm1', name: '🌳 중1', sub: '중학 1학년 · 정수와 유리수, 일차방정식', short: '🌳 중1', color: '#4FA34A',
       R: 54, seed: 44.9,
       terrain: { seed: 44.9, jag: 0.07, depth: 44, chunks: 5, noiseAmp: 1.8, rimDip: 2.4,
         hills: [{ x: -38, z: -28, r: 13, h: 6.6 }, { x: 38, z: -28, r: 13, h: 6.2 }, { x: 40, z: 28, r: 12, h: 5.6 }, { x: -38, z: 30, r: 13, h: 6.2 }],
@@ -5715,7 +5827,7 @@ const GNS = (function () {
       ava: { hair: 0x3A2C1E, shirt: 0x6FBF5A, pants: 0x4A3A26, trim: 0xD8F7A0 }
     },
     metal: {
-      tier: 'm2', name: '⚙️ 금속의 마을', sub: '중2 · 스팀펑크 황동 톱니와 시계탑', short: '⚙️ 금속', color: '#D9A950',
+      tier: 'm2', name: '⚙️ 중2', sub: '중학 2학년 · 일차함수, 도형의 닮음', short: '⚙️ 중2', color: '#D9A950',
       R: 55, seed: 52.4,
       terrain: { seed: 52.4, jag: 0.05, depth: 42, chunks: 5, noiseAmp: 1.4, rimDip: 2.2,
         hills: [{ x: -40, z: -28, r: 12, h: 5.4 }, { x: 40, z: -26, r: 12, h: 5.0 }, { x: 40, z: 28, r: 12, h: 4.6 }, { x: -40, z: 28, r: 12, h: 5.0 }],
@@ -5733,7 +5845,7 @@ const GNS = (function () {
       ava: { hair: 0x4A3A26, shirt: 0xD9A950, pants: 0x4A4038, trim: 0xFFD98A }
     },
     earth: {
-      tier: 'm3', name: '🪨 흙의 마을', sub: '중3 · 사암 협곡과 피라미드 유적', short: '🪨 흙', color: '#E0B060',
+      tier: 'm3', name: '🪨 중3', sub: '중학 3학년 · 이차방정식, 이차함수', short: '🪨 중3', color: '#E0B060',
       R: 50, seed: 63.8,
       terrain: { seed: 63.8, jag: 0.10, depth: 42, chunks: 6, noiseAmp: 2.2, rimDip: 2.8,
         hills: [{ x: -36, z: -26, r: 12, h: 9.5 }, { x: 36, z: -28, r: 12, h: 8.5 }, { x: 38, z: 28, r: 12, h: 8.0 }, { x: -36, z: 28, r: 13, h: 9.0 }],
@@ -5751,7 +5863,7 @@ const GNS = (function () {
       ava: { hair: 0x4A3420, shirt: 0xE0B060, pants: 0x8A6844, trim: 0xFFE9B0 }
     },
     moon: {
-      tier: 'ch1', name: '🌙 달의 마을', sub: '고1 공통수학1 · 월광 성소', short: '🌙 달', color: '#A9C8FF',
+      tier: 'ch1', name: '🌙 공통수학1', sub: '고1 · 다항식, 방정식, 순열과 조합', short: '🌙 공통수학1', color: '#A9C8FF',
       R: 51, seed: 41.3,
       terrain: { seed: 41.3, jag: 0.075, depth: 44, chunks: 5, noiseAmp: 1.9, rimDip: 2.6,
         hills: [{ x: -36, z: -28, r: 12, h: 6.4 }, { x: 36, z: -28, r: 12, h: 6.8 }, { x: 38, z: 28, r: 12, h: 7.4 }, { x: -36, z: 28, r: 12, h: 6.6 }],
@@ -5769,7 +5881,7 @@ const GNS = (function () {
       ava: { hair: 0x3D3760, shirt: 0xBCB2EC, pants: 0x4E4878, trim: 0xD9F0FF }
     },
     sun: {
-      tier: 'ch2', name: '☀️ 해의 마을', sub: '고1 공통수학2 · 황금 신전', short: '☀️ 해', color: '#FFD36A',
+      tier: 'ch2', name: '☀️ 공통수학2', sub: '고1 · 도형의 방정식, 집합과 명제, 함수', short: '☀️ 공통수학2', color: '#FFD36A',
       R: 50, seed: 71.2,
       terrain: { seed: 71.2, jag: 0.06, depth: 42, chunks: 5, noiseAmp: 1.5, rimDip: 2.4,
         hills: [{ x: -36, z: -26, r: 12, h: 5.4 }, { x: 36, z: -26, r: 12, h: 5.8 }, { x: 36, z: 28, r: 12, h: 5.0 }, { x: -36, z: 28, r: 12, h: 5.2 }],
@@ -5787,7 +5899,7 @@ const GNS = (function () {
       ava: { hair: 0x5A4020, shirt: 0xFFD36A, pants: 0x8A6428, trim: 0xFFF1CE }
     },
     light: {
-      tier: 'alg', name: '✨ 빛의 마을', sub: '고2 대수 · 순백 유리 첨탑과 무지개 프리즘', short: '✨ 빛', color: '#BFE0FF',
+      tier: 'alg', name: '✨ 대수', sub: '고2 · 지수·로그, 삼각함수, 수열', short: '✨ 대수', color: '#BFE0FF',
       R: 47, seed: 82.6,
       terrain: { seed: 82.6, jag: 0.05, depth: 40, chunks: 4, noiseAmp: 1.2, rimDip: 2.2,
         hills: [{ x: -32, z: -24, r: 11, h: 4.0 }, { x: 32, z: -24, r: 11, h: 4.4 }, { x: 32, z: 26, r: 11, h: 3.8 }, { x: -32, z: 26, r: 11, h: 4.0 }],
@@ -5805,7 +5917,7 @@ const GNS = (function () {
       ava: { hair: 0xC8D4EC, shirt: 0xFFFFFF, pants: 0x9CC0E8, trim: 0xFFE9B0 }
     },
     dark: {
-      tier: 'cal', name: '🌑 어둠의 마을', sub: '고2 미적분1 · 자수정 동굴과 보라 룬', short: '🌑 어둠', color: '#B06CFF',
+      tier: 'cal', name: '🌑 미적분Ⅰ', sub: '고2 · 함수의 극한, 미분, 적분', short: '🌑 미적분Ⅰ', color: '#B06CFF',
       R: 47, seed: 93.1,
       terrain: { seed: 93.1, jag: 0.10, depth: 44, chunks: 6, noiseAmp: 2.0, rimDip: 2.6,
         hills: [{ x: -32, z: -24, r: 11, h: 6.4 }, { x: 32, z: -24, r: 11, h: 7.0 }, { x: 32, z: 26, r: 11, h: 5.8 }, { x: -32, z: 26, r: 11, h: 6.2 }],
@@ -5826,7 +5938,7 @@ const GNS = (function () {
       ava: { hair: 0x2A1E4A, shirt: 0x8A5AD8, pants: 0x241C44, trim: 0xE0B8FF }
     },
     castle: {
-      tier: 'prob', name: '👑 수능 천상 성채', sub: '고3 확률과 통계 · 최종 관문', short: '👑 수능', color: '#FFD86A',
+      tier: 'prob', name: '👑 확률과 통계', sub: '고3 수능 · 확률, 통계', short: '👑 확률과 통계', color: '#FFD86A',
       R: 45, seed: 101.7,
       terrain: { seed: 101.7, jag: 0.05, depth: 42, chunks: 5, noiseAmp: 1.2, rimDip: 2.2,
         hills: [{ x: -30, z: -22, r: 10, h: 4.0 }, { x: 30, z: -22, r: 10, h: 4.4 }, { x: 30, z: 24, r: 10, h: 3.8 }, { x: -30, z: 24, r: 10, h: 4.0 }],
@@ -5847,7 +5959,7 @@ const GNS = (function () {
       ava: { hair: 0x5A4420, shirt: 0xFFD86A, pants: 0x6A5AC8, trim: 0xBFF0FF }
     },
     annex: {
-      tier: 'adv', name: '🌌 심화 별관', sub: '수능 밖 심화 · 기하·미적분2', short: '🌌 심화', color: '#9FB4FF',
+      tier: 'adv', name: '🌌 심화', sub: '수능 밖 심화 · 기하, 미적분Ⅱ', short: '🌌 심화', color: '#9FB4FF',
       R: 46, seed: 113.5,
       terrain: { seed: 113.5, jag: 0.07, depth: 40, chunks: 4, noiseAmp: 1.4, rimDip: 2.4,
         hills: [{ x: -30, z: -22, r: 10, h: 4.4 }, { x: 30, z: -22, r: 10, h: 4.8 }, { x: 30, z: 24, r: 10, h: 4.0 }, { x: -30, z: 24, r: 10, h: 4.2 }],
@@ -6447,7 +6559,7 @@ const GNS = (function () {
     return ({ e4: 'basic', e5: 'fire', e6: 'water', m1: 'tree', m2: 'metal', m3: 'earth', ch1: 'moon', ch2: 'sun', alg: 'light', cal: 'dark', prob: 'castle', adv: 'annex' })[tid] || 'basic';
   }
 
-  var SUB_SHORT = { basic: '초4 · 시작 마을', fire: '초5 · 화산 대장간', water: '초6 · 산호와 등대', tree: '중1 · 세계수', metal: '중2 · 스팀펑크', earth: '중3 · 사막 유적', moon: '고1 · 월광 성소', sun: '고1 · 황금 신전', light: '고2 · 유리 첨탑', dark: '고2 · 자수정 동굴', castle: '고3 · 최종 관문', annex: '수능 밖 심화' };
+  var SUB_SHORT = { basic: '수와 연산 · 도형', fire: '약수·배수 · 분수', water: '입체도형 · 비율', tree: '정수 · 일차방정식', metal: '일차함수 · 닮음', earth: '이차방정식 · 이차함수', moon: '다항식 · 방정식 · 순열', sun: '도형의 방정식 · 함수', light: '지수·로그 · 삼각함수', dark: '극한 · 미분 · 적분', castle: '고3 수능', annex: '수능 밖 심화' };
   var ISLANDS = [], islById = {};
   function islandById(id) { return islById[id] || null; }
 
@@ -6729,6 +6841,7 @@ const GNS = (function () {
       counts[isl.id] = c;
     }
     worldCounts = counts;
+    refreshResidents();   // 진행 중·1~3층 단원 앞 거주 학생 아바타 다시 배치
     updateJourney();
     updateBuildbar();
     if (layoutMode === 'port') {
@@ -6988,7 +7101,7 @@ const GNS = (function () {
     if (name !== 'all' && !islById[name]) name = 'all';
     view = name;
     state.view = name;
-    if (!opts.keepSelection && name === 'all') { state.selected = null; closeDetail(); }
+    if (!opts.keepSelection) { state.selected = null; closeDetail(); hideMiniBar(); }
     var btnEls = document.querySelectorAll('.in-pill');
     Array.prototype.forEach.call(btnEls, function (b) { b.classList.toggle('on', b.dataset.id === name); });
     var sel = document.querySelector('.in-pill.on'); if (sel && sel.scrollIntoView) { try { sel.scrollIntoView({ inline: 'center', block: 'nearest' }); } catch (e) { } }
@@ -7009,8 +7122,12 @@ const GNS = (function () {
     } else { fly.active = true; controls.enabled = false; }
     closeTierPanel();
     var tpt = document.getElementById('tp-toggle');
-    if (tpt) tpt.style.display = fl ? 'inline-flex' : 'none';
-    if (fl) renderTierPanel();
+    if (tpt) {
+      tpt.style.display = 'inline-flex';
+      tpt.innerHTML = fl ? '📋 단원 목록' : '🔍 단원 찾기';
+      tpt.title = fl ? '이 섬의 단원 목록 열기' : '전체 단원 검색 · 고르기 (고르면 전체 보기에서 연관 단원이 빛납니다)';
+    }
+    renderTierPanel();
     updateBuildbar();
     updateSelBeam();
     updateHintForView();
@@ -7018,8 +7135,8 @@ const GNS = (function () {
   function updateHintForView() {
     var h = document.getElementById('hint'); if (!h) return;
     h.textContent = view === 'all'
-      ? '섬을 눌러 확대 · 아래 섬 이름으로 이동 · 드래그 회전 · 휠/핀치 줌'
-      : '건물을 누르면 단원 카드 · 빈 곳을 누르면 전체 보기 · 드래그 회전 · 휠/핀치 줌';
+      ? '건물을 누르면 선수·후속 단원이 빛나요 · 빈 곳을 누르면 그 섬 확대 · 드래그 회전 · 오른쪽 버튼/두 손가락 이동 · 휠/핀치 줌'
+      : '건물을 누르면 단원 미니바가 떠요 · 빈 곳을 누르면 전체 보기 · 드래그 회전 · 오른쪽 버튼/두 손가락 이동 · 휠/핀치 줌';
   }
 
   /* 섬 이동 칩 */
@@ -7028,7 +7145,7 @@ const GNS = (function () {
     var html = '<button type="button" class="in-pill on" data-id="all" role="tab">🗺️ 전체</button>';
     ISLAND_ORDER.forEach(function (id) {
       var th = THEME[id];
-      html += '<button type="button" class="in-pill" data-id="' + id + '" role="tab"><span class="dot" style="background:' + th.color + '"></span>' + th.short + '</button>';
+      html += '<button type="button" class="in-pill" data-id="' + id + '" role="tab">' + th.short + '</button>';
     });
     host.innerHTML = html;
     host.addEventListener('click', function (e) {
@@ -7185,7 +7302,12 @@ const GNS = (function () {
 
   function refreshRelHighlight() {
     var id = state.selected;
-    if (!id || !byId[id]) { if (REL.sig !== null || REL.tags.length) clearRelHighlight(); return; }
+    /* 연관 단원 발광(확대·금빛·이름표)은 전체 보기(view === 'all')에서만.
+       섬 안(view !== 'all')에서는 선택한 단원의 링·빛기둥만 깔끔하게 남긴다. */
+    if (!id || !byId[id] || view !== 'all') {
+      if (REL.sig !== null || REL.tags.length || REL.recs.length || REL.glow.length) clearRelHighlight();
+      return;
+    }
     var rel = relTargetsFor(id);
     var sig = id + '|' + view + '|' + rel.map(function (t) { return t.dir + t.id; }).join(',');
     if (sig === REL.sig) return;
@@ -7193,11 +7315,11 @@ const GNS = (function () {
     REL.sig = sig;
     REL.targets = [];
     var list = [{ id: id, dir: 'self' }].concat(rel);
-    /* 관련 단원이 다른 섬에 있어도 그 섬을 켜 두어 빛나는 모습이 보이게 */
+    /* 전체 보기는 모든 섬이 이미 보이므로 따로 켜 둘 섬이 없다 */
     list.forEach(function (it) {
       var u = byId[it.id]; if (!u) return;
       var isl = islById[tierThemeId(u.tier)]; if (!isl) return;
-      if (isl.id !== view) {
+      if (view !== 'all' && isl.id !== view) {
         isl.group.visible = true;
         REL.extraVis[isl.id] = 1;
         if (REL.targets.indexOf(isl.id) < 0) REL.targets.push(isl.id);
@@ -7339,9 +7461,245 @@ const GNS = (function () {
         }
       }
     }
+    /* 섬 이름 라벨과 겹치면 이름표를 한 칸 더 위로 — 라벨이 지저분해지지 않게 */
+    for (var p1 = 0; p1 < pos.length; p1++) {
+      if (!pos[p1].vis) continue;
+      for (var k1 = 0; k1 < ISLANDS.length; k1++) {
+        var il = ISLANDS[k1];
+        if (il === pos[p1].tg.isl || il._sx == null) continue;
+        var iw = il._sw || 80;
+        if (Math.abs(pos[p1].x - il._sx) < (pos[p1].w + iw) / 2 - 2 && Math.abs(pos[p1].y - il._sy) < 30) {
+          pos[p1].y = il._sy - 26;
+        }
+      }
+    }
     for (var q = 0; q < pos.length; q++) {
       pos[q].tg.el.style.transform = 'translate(-50%,-50%) translate(' + pos[q].x.toFixed(1) + 'px,' + pos[q].y.toFixed(1) + 'px)';
       pos[q].tg.el.style.opacity = pos[q].vis ? '1' : '0';
+    }
+  }
+
+  /* ==================================================================
+     🧑‍🎓 거주 학생 — 진행 중(active)이거나 1~3층 단원 건물 앞을 거니는 3D 아바타
+        · 4층 도전모드의 옥상 춤추는 학생(makeDancer)과 같은 스타일·크기(1.5배)
+        · 부품(머리·몸통·팔2·다리2)을 정점색으로 구워 6개 메시로 줄여 가볍게
+        · 상태 머신: idle(호흡·두리번) ↔ walk(건물 앞·광장 쪽 왕복) → wave / jump / nod
+        · 섬당 상주 인원은 RES_CAP 명까지 (성능) */
+  var RES_CAP = 3;
+  var RES_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0.04, flatShading: true, emissive: 0x6B5A46, emissiveIntensity: 0.32 });
+  var resTplCache = {};
+  function bakeAvatarPart(fn) {
+    var root = new THREE.Group();
+    fn(root);
+    var bg = bakeGroup(root);
+    var geo = null;
+    bg.traverse(function (o) { if (o.isMesh && !geo) geo = o.geometry; });
+    return geo;
+  }
+  function resTemplate(pal) {
+    var key = pal.hair + ',' + pal.shirt + ',' + pal.pants + ',' + pal.trim;
+    if (resTplCache[key]) return resTplCache[key];
+    var skin = stdMat(0xF3CDA8, { roughness: 0.85 });
+    var hairM = stdMat(pal.hair, { flat: true, roughness: 0.9 });
+    var shirtM = stdMat(pal.shirt, { flat: true, roughness: 0.85 });
+    var pantsM = stdMat(pal.pants, { flat: true, roughness: 0.88 });
+    var shoeM = stdMat(0x3A3230, { flat: true });
+    var trimM = stdMat(pal.trim, { flat: true });
+    var leg = bakeAvatarPart(function (g) {
+      put(g, new THREE.BoxGeometry(0.23, 0.72, 0.24), pantsM, 0, -0.36, 0);
+      put(g, new THREE.BoxGeometry(0.27, 0.15, 0.38), shoeM, 0, -0.78, 0.06);
+    });
+    var body = bakeAvatarPart(function (g) {
+      put(g, new THREE.BoxGeometry(0.64, 0.68, 0.38), shirtM, 0, 0.34, 0);
+      put(g, new THREE.BoxGeometry(0.68, 0.16, 0.42), trimM, 0, 0.02, 0);
+    });
+    var arm = bakeAvatarPart(function (g) {
+      put(g, new THREE.BoxGeometry(0.17, 0.5, 0.17), shirtM, 0, -0.24, 0);
+      put(g, new THREE.SphereGeometry(0.115, 8, 6), skin, 0, -0.55, 0);
+    });
+    var head = bakeAvatarPart(function (g) {
+      put(g, new THREE.SphereGeometry(0.35, 14, 10), skin, 0, 0, 0);
+      var hair = new THREE.Mesh(new THREE.SphereGeometry(0.37, 14, 10, 0, TAU, 0, Math.PI * 0.62), hairM);
+      hair.position.y = 0.03; g.add(hair);
+      put(g, new THREE.BoxGeometry(0.5, 0.2, 0.1), hairM, 0, 0.02, 0.3);
+      [-0.13, 0.13].forEach(function (x) { put(g, new THREE.SphereGeometry(0.048, 6, 5), stdMat(0x2A2A33, { roughness: 0.4 }), x, 0, 0.33); });
+      put(g, new THREE.SphereGeometry(0.06, 6, 5), stdMat(0xE8A08A, { roughness: 0.7 }), 0, -0.14, 0.31);
+    });
+    var tpl = { leg: leg, body: body, arm: arm, head: head };
+    resTplCache[key] = tpl;
+    return tpl;
+  }
+  /* 거주 학생 색 — 섬 팔레트에 묻히지 않도록 학생복(빨강·파랑·노랑)으로 고정.
+     학생을 고른 뒤에는 그 학생의 아바타 색을 첫 번째 학생이 입는다. */
+  var RES_SHIRT = [0xEF6A5A, 0x4E8BE0, 0xF2B84B];
+  function resPalette(isl, idx) {
+    var th = THEME[isl.themeId], ava = th.ava;
+    var st = currentStudent();
+    var shirt = RES_SHIRT[idx % RES_SHIRT.length];
+    if (idx === 0 && st && st.avatar && /^#[0-9a-f]{6}$/i.test(st.avatar.color || '')) shirt = new THREE.Color(st.avatar.color).getHex();
+    return { hair: ava.hair, shirt: shirt, pants: 0x2F3A55, trim: 0xFFF6E8 };
+  }
+  function residentPath(isl, lot) {
+    /* 건물 문 앞에서 자기 구역 광장(마당) 쪽으로 조금 나온 자리 — 건물 사이 좁은 틈에 끼지 않고
+       빙 돌아 걷는 작은 길을 만든다. */
+    var foot = lot.foot || 5.2;
+    var dx = lot.gx - lot.x, dz = lot.gz - lot.z, dl = Math.hypot(dx, dz);
+    if (dl < 0.6) { dx = Math.sin(lot.ry); dz = Math.cos(lot.ry); dl = 1; }
+    dx /= dl; dz /= dl;
+    var back = Math.min(dl * 0.55, foot * 0.5 + 3.2);
+    var bx = lot.x + dx * back, bz = lot.z + dz * back;
+    var px = -dz, pz = dx, w = Math.min(2.6, foot * 0.34);
+    var pts = [
+      { x: bx + px * w, z: bz + pz * w },
+      { x: bx + dx * 1.6, z: bz + dz * 1.6 },
+      { x: bx - px * w, z: bz - pz * w }
+    ];
+    var lim = isl.R * 0.93;
+    pts.forEach(function (p) {
+      var rr = Math.hypot(p.x, p.z);
+      if (rr > lim) { p.x *= lim / rr; p.z *= lim / rr; }
+    });
+    return pts;
+  }
+  function resEnter(r, st) {
+    r.state = st; r.t = 0;
+    if (st === 'idle') r.dur = 1.4 + r.rnd() * 2.4;
+    else if (st === 'walk') { r.pi = (r.pi + 1) % r.path.length; r.dur = 7; }
+    else if (st === 'wave') r.dur = 1.4 + r.rnd() * 0.8;
+    else if (st === 'jump') r.dur = 0.95;
+    else if (st === 'nod') r.dur = 1.1 + r.rnd() * 0.5;
+  }
+  function resNext(r) {
+    var q = r.rnd();
+    if (q < 0.42) resEnter(r, 'walk');
+    else if (q < 0.60) resEnter(r, 'wave');
+    else if (q < 0.74) resEnter(r, 'jump');
+    else if (q < 0.88) resEnter(r, 'nod');
+    else resEnter(r, 'idle');
+  }
+  function resTick(r, dt, t) {
+    r.t += dt;
+    var ph = r.ph, yOff = 0, s;
+    if (r.state === 'walk') {
+      var tp = r.path[r.pi];
+      var dx = tp.x - r.x, dz = tp.z - r.z, d = Math.hypot(dx, dz);
+      if (d < 0.16) {
+        r.x = tp.x; r.z = tp.z;
+        resNext(r);
+      } else {
+        var sp = Math.min(d, 1.55 * dt);
+        r.x += dx / d * sp; r.z += dz / d * sp;
+        r.face = Math.atan2(dx, dz);
+        r.walkPh = (r.walkPh || 0) + dt * 7.4;
+      }
+    }
+    if (r.state === 'walk') {
+      s = Math.sin(r.walkPh || 0);
+      r.legL.rotation.x = s * 0.62; r.legR.rotation.x = -s * 0.62;
+      r.armL.rotation.x = -s * 0.5; r.armR.rotation.x = s * 0.5;
+      r.armL.rotation.z = 0; r.armR.rotation.z = 0;
+      r.body.rotation.x = 0.05; r.body.rotation.z = s * 0.025;
+      r.head.rotation.y = 0; r.head.rotation.x = -0.03;
+      r.body.scale.y = 1;
+      yOff = Math.abs(s) * 0.06;
+    } else if (r.state === 'wave') {
+      r.legL.rotation.x = 0; r.legR.rotation.x = 0;
+      r.armL.rotation.x = 0; r.armL.rotation.z = 0;
+      r.armR.rotation.x = 0;
+      r.armR.rotation.z = 2.15 + Math.sin(t * 9.5 + ph) * 0.4;
+      r.body.rotation.x = 0; r.body.rotation.z = Math.sin(t * 9.5 + ph) * 0.03;
+      r.head.rotation.y = Math.sin(t * 3 + ph) * 0.25; r.head.rotation.x = -0.05;
+      r.body.scale.y = 1;
+      yOff = Math.abs(Math.sin(t * 4.7 + ph)) * 0.03;
+      if (r.t >= r.dur) resEnter(r, 'idle');
+    } else if (r.state === 'jump') {
+      var ju = Math.min(1, r.t / r.dur);
+      yOff = Math.abs(Math.sin(r.t * 9.2)) * 0.34 * (1 - ju * 0.4);
+      r.legL.rotation.x = -0.25; r.legR.rotation.x = -0.25;
+      r.armL.rotation.z = -1.9 - Math.abs(Math.sin(r.t * 9.2)) * 0.3;
+      r.armR.rotation.z = 1.9 + Math.abs(Math.sin(r.t * 9.2)) * 0.3;
+      r.armL.rotation.x = 0; r.armR.rotation.x = 0;
+      r.body.rotation.x = 0; r.body.rotation.z = 0;
+      r.head.rotation.y = 0; r.head.rotation.x = -0.12;
+      r.body.scale.y = 1;
+      if (r.t >= r.dur) resEnter(r, 'idle');
+    } else if (r.state === 'nod') {
+      r.legL.rotation.x = 0; r.legR.rotation.x = 0;
+      r.armL.rotation.x = 0; r.armR.rotation.x = 0; r.armL.rotation.z = 0; r.armR.rotation.z = 0;
+      r.body.rotation.x = 0; r.body.rotation.z = 0;
+      r.head.rotation.y = Math.sin(t * 1.4 + ph) * 0.15;
+      r.head.rotation.x = Math.sin(r.t * 7.5) * 0.28;
+      r.body.scale.y = 1;
+      if (r.t >= r.dur) resEnter(r, 'idle');
+    } else { /* idle — 호흡 + 좌우 두리번 */
+      r.legL.rotation.x = 0; r.legR.rotation.x = 0;
+      r.armL.rotation.x = Math.sin(t * 1.25 + ph) * 0.06; r.armR.rotation.x = -Math.sin(t * 1.25 + ph) * 0.06;
+      r.armL.rotation.z = 0; r.armR.rotation.z = 0;
+      r.body.rotation.x = Math.sin(t * 1.6 + ph) * 0.02; r.body.rotation.z = 0;
+      r.head.rotation.y = Math.sin(t * 0.75 + ph) * 0.62;
+      r.head.rotation.x = Math.sin(t * 1.1 + ph) * 0.03;
+      r.body.scale.y = 1 + Math.sin(t * 1.8 + ph) * 0.018;
+      yOff = Math.sin(t * 1.8 + ph) * 0.02;
+      if (r.t >= r.dur) resNext(r);
+    }
+    r.grp.rotation.y = r.face;
+    /* 지형 높이를 따라 걷게 — 터와 터 사이 경사에서도 발이 뜨지 않게 */
+    r.baseY = r.isl.terrain.heightAt(r.x, r.z);
+    r.grp.position.set(r.x, r.baseY + yOff, r.z);
+  }
+  function addResident(isl, u, idx) {
+    var lot = isl.lotOf[u.id]; if (!lot) return;
+    var pal = resPalette(isl, idx), tpl = resTemplate(pal);
+    var grp = new THREE.Group();
+    var legL = new THREE.Mesh(tpl.leg, RES_MAT); legL.position.set(-0.16, 0.86, 0);
+    var legR = new THREE.Mesh(tpl.leg, RES_MAT); legR.position.set(0.16, 0.86, 0);
+    var body = new THREE.Group(); body.position.y = 0.86;
+    var bodyM = new THREE.Mesh(tpl.body, RES_MAT); body.add(bodyM);
+    var armL = new THREE.Mesh(tpl.arm, RES_MAT); armL.position.set(-0.4, 0.62, 0);
+    var armR = new THREE.Mesh(tpl.arm, RES_MAT); armR.position.set(0.4, 0.62, 0);
+    var head = new THREE.Mesh(tpl.head, RES_MAT); head.position.y = 0.98;
+    body.add(armL); body.add(armR); body.add(head);
+    grp.add(legL); grp.add(legR); grp.add(body);
+    /* 4층 옥상 댄서(1.5배)와 같은 모델·재질. 섬 전체가 보일 때도 사람으로 읽히도록 살짝 크게 */
+    grp.scale.setScalar(2.6);
+    /* 발밑은은한 빛 — 섬 전체가 보이는 줌에서도 거주 학생이 눈에 띄게 */
+    var th0 = THEME[isl.themeId];
+    var foot = sprite(TEX.glow, th0.palette.glow, 3.0, 0.5);
+    foot.position.y = 0.1; grp.add(foot);
+    grp.traverse(function (o) { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+    var path = residentPath(isl, lot);
+    var start = path[idx % path.length];
+    var baseY = isl.terrain.heightAt(start.x, start.z);
+    var rng = mulberry32((seedOf(u.id) + idx * 7919 + 17) | 0);
+    var r = {
+      isl: isl, u: u, grp: grp, body: body, head: head, armL: armL, armR: armR, legL: legL, legR: legR,
+      x: start.x, z: start.z, baseY: baseY, path: path, pi: idx % path.length,
+      face: Math.atan2(lot.gx - lot.x, lot.gz - lot.z) + (rng() - 0.5) * 0.8,
+      state: 'idle', t: 0, dur: 0.6 + rng() * 1.8, ph: rng() * 6.28, rnd: rng, walkPh: rng() * 6.28
+    };
+    r.grp.rotation.y = r.face;
+    r.grp.position.set(r.x, r.baseY, r.z);
+    isl.group.add(grp);
+    isl.residents.push(r);
+  }
+  function clearResidents(isl) {
+    if (!isl.residents) { isl.residents = []; return; }
+    isl.residents.forEach(function (r) { isl.group.remove(r.grp); });
+    isl.residents = [];
+  }
+  function refreshResidents() {
+    for (var i = 0; i < ISLANDS.length; i++) {
+      var isl = ISLANDS[i];
+      if (!isl.residents) isl.residents = [];
+      clearResidents(isl);
+      var list = byTier[isl.tier], cands = [];
+      for (var j = 0; j < list.length; j++) {
+        var u = list[j], fl = floorOfUnit(u), act = statuses[u.id] === 'active';
+        if (act || (fl >= 1 && fl <= 3)) cands.push({ u: u, fl: fl, act: act });
+      }
+      cands.sort(function (a, b) { return (b.act - a.act) || (b.fl - a.fl) || (a.u.index - b.u.index); });
+      cands = cands.slice(0, RES_CAP);
+      for (var k = 0; k < cands.length; k++) addResident(isl, cands[k].u, k);
     }
   }
 
@@ -7381,7 +7739,7 @@ const GNS = (function () {
     var anyOn = 0; for (var i = 1; i <= 4; i++) if (lvls[i] > 0) anyOn = i;
     bbDots.innerHTML = buildDots(anyOn);
     if (view === 'all') {
-      bbCount.textContent = '전체 11개 마을 · 완성 ' + full + '/' + n + ' · 4층 도전 ' + chal;
+      bbCount.textContent = '전체 12개 섬 · 완성 ' + full + '/' + n + ' · 4층 도전 ' + chal;
     } else {
       var th = islById[view];
       bbCount.textContent = (th ? th.short + ' ' : '') + '단원 ' + n + '개 · 1층↑ ' + (lvls[1] + lvls[2] + lvls[3] + lvls[4]) + ' · 완성 ' + full + ' · 🏆 ' + chal;
@@ -7406,14 +7764,14 @@ const GNS = (function () {
     if (!isDemoMode()) { bbToast('👩‍🎓 학생 실제 진도 표시 중 — 체험은 ‘전체 교육과정’에서'); return; }
     var list = demoUnitsForView(), made = 0;
     list.forEach(function (u) { var cur = demoStage[u.id] || 0; if (cur < 3) { demoStage[u.id] = cur + 1; made++; } });
-    if (!made) { bbToast(view === 'all' ? '🎓 전체 마을이 3층까지 완성됐습니다 — 섬을 골라 🏆 4층 도전!' : '🎓 이 마을 단원이 모두 3층까지 완성됐습니다 — 🏆 4층 도전을 눌러 보세요'); return; }
+    if (!made) { bbToast(view === 'all' ? '🎓 전체 섬이 3층까지 완성됐습니다 — 섬을 골라 🏆 4층 도전!' : '🎓 이 섬 단원이 모두 3층까지 완성됐습니다 — 🏆 4층 도전을 눌러 보세요'); return; }
     saveDemo(); refreshVisuals();
     var lb = 3; list.forEach(function (u) { if ((demoStage[u.id] || 0) <= 3) lb = Math.min(lb, 3); });
-    bbToast('🎓 ' + (view === 'all' ? '전체 마을' : (islById[view] ? islById[view].name : '')) + ' ' + made + '개 건물 증축!');
+    bbToast('🎓 ' + (view === 'all' ? '전체 섬' : (islById[view] ? islById[view].name : '')) + ' ' + made + '개 건물 증축!');
   }
   function pressChallenge() {
     if (!isDemoMode()) { bbToast('👩‍🎓 학생 실제 진도 표시 중 — 도전모드는 단원 카드에서 기록합니다'); return; }
-    if (view === 'all') { bbToast('🏆 섬을 골라 확대한 뒤 4층 도전을 눌러 주세요 — 그 마을 건물 위에서 학생들이 춤춥니다 🎵'); return; }
+    if (view === 'all') { bbToast('🏆 섬을 골라 확대한 뒤 4층 도전을 눌러 주세요 — 그 섬 건물 위에서 학생들이 춤춥니다 🎵'); return; }
     var list = demoUnitsForView(), made = 0;
     list.forEach(function (u) { if ((demoStage[u.id] || 0) === 3) { demoStage[u.id] = 4; made++; } });
     if (!made) { bbToast('🏆 3층을 완성하면 4층 도전모드가 열립니다 (체험 +1층 ×3)'); return; }
@@ -7444,6 +7802,26 @@ const GNS = (function () {
     ndc.x = (cx / window.innerWidth) * 2 - 1; ndc.y = -(cy / window.innerHeight) * 2 + 1;
     ray.setFromCamera(ndc, camera);
     if (view === 'all') {
+      /* 전체 보기 — 건물(단원)을 먼저 집는다. 단원을 고르면 섬으로 줌인하지 않고
+         전체 군도 위에서 그 단원 + 선수·후속이 함께 빛난다. 섬의 빈 땅을 누르면 그 섬으로 확대. */
+      var allPicks = [];
+      for (var ai = 0; ai < ISLANDS.length; ai++) {
+        var apl = ISLANDS[ai].unitPicks;
+        for (var ak in apl) allPicks.push(apl[ak]);
+      }
+      var uh = ray.intersectObjects(allPicks, false);
+      if (uh.length) {
+        /* 겹쳐 보이는 집기 상자가 많다 — 화면에서 누른 지점에 가장 가까운 단원을 고른다 */
+        var pickV = new THREE.Vector3(), bestU = null, bestD = 1e9;
+        for (var hi = 0; hi < uh.length && hi < 12; hi++) {
+          var ob = uh[hi].object; if (!ob) continue;
+          ob.getWorldPosition(pickV); pickV.project(camera);
+          var sx = (pickV.x * 0.5 + 0.5) * window.innerWidth, sy = (-pickV.y * 0.5 + 0.5) * window.innerHeight;
+          var dd = Math.hypot(sx - cx, sy - cy);
+          if (dd < bestD) { bestD = dd; bestU = ob.userData.unitId; }
+        }
+        if (bestU && byId[bestU]) return { kind: 'unit', u: byId[bestU] };
+      }
       var hits = ray.intersectObjects(islandPickList, false);
       if (hits.length) {
         // ray 뒤쪽에 있는 다른 섬보다 가까운 것 — pick 실린더는 섬 로컬이므로 world 로 변환됨
@@ -7469,7 +7847,7 @@ const GNS = (function () {
       tipEl.innerHTML = '<b>' + isl.name + '</b>' +
         '<span class="tip-sub">' + isl.sub + '</span>' +
         '<span class="tip-sub">단원 ' + c.n + '개 · 완성 ' + (c.f[3] + c.f[4]) + ' · 4층 도전 ' + c.f[4] + '</span>' +
-        '<span class="tip-sub tip-go">누르면 이 마을로 확대됩니다 →</span>';
+        '<span class="tip-sub tip-go">누르면 이 섬으로 확대됩니다 →</span>';
     } else {
       var u = hit.u, isl2 = islById[tierThemeId(u.tier)], rm = roleOfUnit(u), stg = floorOfUnit(u);
       var dom = DOM[u.domain];
@@ -7484,19 +7862,39 @@ const GNS = (function () {
     tipEl.classList.add('show');
   }
 
+  /* 비행(fly) 중에도 사용자가 먼저 손을 대면 즉시 카메라 조작을 넘겨준다.
+     capture 단계에서 먼저 받아야 OrbitControls가 같은 입력을 바로 처리한다. */
+  function yieldFly() { if (fly.active) { fly.active = false; controls.enabled = true; } }
+  ['pointerdown', 'wheel', 'touchstart'].forEach(function (evt) {
+    renderer.domElement.addEventListener(evt, yieldFly, { passive: true, capture: true });
+  });
+
+  /* 두 손가락 이동·핀치 중에는 단원을 고르지 않는다 */
+  var activePointers = 0, multiTouch = false;
   renderer.domElement.addEventListener('pointerdown', function (e) {
+    activePointers++;
+    if (activePointers > 1) multiTouch = true;
     pointerDown = { x: e.clientX, y: e.clientY };
-    if (fly.active) { fly.active = false; controls.enabled = true; }
+    yieldFly();
+  });
+  renderer.domElement.addEventListener('pointercancel', function () {
+    activePointers = Math.max(0, activePointers - 1);
+    pointerDown = null;
+    if (!activePointers) multiTouch = false;
   });
   renderer.domElement.addEventListener('pointerup', function (e) {
+    activePointers = Math.max(0, activePointers - 1);
+    var wasMulti = multiTouch;
+    if (!activePointers) multiTouch = false;
     if (!pointerDown) return;
     var dx = e.clientX - pointerDown.x, dy = e.clientY - pointerDown.y;
     pointerDown = null;
+    if (wasMulti) return;
     if (Math.hypot(dx, dy) > 8) return;
     var hit = pickAt(e.clientX, e.clientY);
     showTip(null);
     if (!hit) {
-      if (view !== 'all' && state.selected) { closeCard(); }
+      if (state.selected) { closeCard(); }
       return;
     }
     if (hit.kind === 'island') { setView(hit.isl.id); return; }
@@ -7519,6 +7917,7 @@ const GNS = (function () {
       if (pad.open) closePad();
       else if (stuModal.classList.contains('show')) closeStudentModal();
       else if (menuDrawer.classList.contains('show')) closeMenu();
+      else if (card.classList.contains('show')) closeDetail();
       else if (state.selected) { closeCard(); }
       else if (view !== 'all') setView('all');
     } else if (e.key === 'ArrowRight') stepView(1);
@@ -7539,6 +7938,9 @@ const GNS = (function () {
       var show = inFront && (view === 'all' || !!(REL.extraVis && REL.extraVis[isl.id])) && x > -80 && x < window.innerWidth + 80 && y > -40 && y < window.innerHeight + 40;
       isl.labelEl.style.transform = 'translate(-50%,-50%) translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
       isl.labelEl.style.opacity = show ? '1' : '0';
+      /* 관련 단원 이름표가 섬 이름 라벨을 덮지 않도록 화면 좌표를 재 둔다 */
+      if (show) { isl._sx = x; isl._sy = y; if (!isl._sw) isl._sw = isl.labelEl.offsetWidth || 80; }
+      else { isl._sx = null; }
     }
   }
 
@@ -7571,6 +7973,16 @@ const GNS = (function () {
           var dv = rec.dancer;
           if (dv.pop < 1) { dv.pop = Math.min(1, dv.pop + dt / 0.7); dv.group.scale.setScalar(Math.max(0.001, (1 - Math.pow(1 - dv.pop, 3)) * 1.5)); }
           danceAva(dv, elapsed);
+        }
+      }
+      if (isl.residents && isl.residents.length) {
+        /* 전체 보기에서 섬이 화면에 작게 보일 때는 거주 학생을 숨겨 드로우콜을 아끼고,
+           가까이 다가가거나 그 섬에 들어가면 보이게 한다(카메라 자유 이동 대응). */
+        var near = (view !== 'all') || camera.position.distanceTo(isl.center) < 1500;
+        for (var ri = 0; ri < isl.residents.length; ri++) {
+          var rsd = isl.residents[ri];
+          if (rsd.grp.visible !== near) rsd.grp.visible = near;
+          if (near) resTick(rsd, dt, elapsed);
         }
       }
     }
@@ -7709,6 +8121,20 @@ const GNS = (function () {
     islandPos: function (id) { var isl = islById[id]; if (!isl) return null; var v = isl.center.clone().project(camera); return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight, visible: isl.group.visible }; },
     unitPos: function (id) { var u = byId[id]; if (!u) return null; var isl = islById[tierThemeId(u.tier)], lot = isl.lotOf[id]; var v = new THREE.Vector3(isl.center.x + lot.x, isl.center.y + lot.gy + 3, isl.center.z + lot.z).project(camera); return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight }; },
     info: function () { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geoms: renderer.info.memory.geometries, tex: renderer.info.memory.textures, fps: Math.round(fpsAvg), quality: qualityMode, layout: layoutMode }; },
+    residents: function () {
+      return ISLANDS.map(function (isl) {
+        return { id: isl.id, n: (isl.residents || []).length, list: (isl.residents || []).map(function (r) {
+          return { u: r.u.id, state: r.state, x: +r.x.toFixed(2), z: +r.z.toFixed(2), rot: +r.grp.rotation.y.toFixed(2) };
+        }) };
+      });
+    },
+    selUI: function () {
+      var bar = document.getElementById('unitMiniBar');
+      return { selected: state.selected, mini: !!(bar && bar.classList.contains('on')), miniText: bar ? bar.textContent : '', detail: card.classList.contains('show'),
+        relSig: REL.sig, relTags: REL.tags.length, relGlow: REL.glow.length, relRecs: REL.recs.length,
+        beam: selBeam.visible, ring: selRing.visible };
+    },
+    controlsInfo: function () { return { enablePan: controls.enablePan, minDistance: controls.minDistance, maxDistance: controls.maxDistance, screenSpacePanning: controls.screenSpacePanning, enabled: controls.enabled, dist: +camera.position.distanceTo(controls.target).toFixed(1) }; },
     pad: function () { return pad; },
     state: state
   };
