@@ -34,6 +34,18 @@
       isls.forEach(function(i){ im[i.id]=i; });
       var W0 = 390, H0 = 844;
       var bad = [];
+      /* 상단 바·마을 카드·하단 바 같은 고정 UI와 라벨이 겹치는지 */
+      var uiSel = ['.topbar', '.moodcard', '.island-nav', '.buildbar', '.tp-toggle'];
+      var uiRects = [];
+      var doc = document.getElementById('f').contentDocument;
+      uiSel.forEach(function(sel){
+        var el = doc.querySelector(sel);
+        if (!el) return;
+        var r = el.getBoundingClientRect();
+        var cs = document.getElementById('f').contentWindow.getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') return;
+        uiRects.push({sel: sel, r: [r.x, r.y, r.x + r.width, r.y + r.height]});
+      });
       ORDER.forEach(function(a,ai){
         ORDER.forEach(function(b,bi){
           if (bi<=ai) return;
@@ -50,8 +62,12 @@
           var ov = inter(lr, rect(I.x-I.w/2, I.y-I.h/2, I.w, I.h));
           if (ov>60) bad.push('label-island '+o+'/'+o2+' '+ov);
         });
-        if (L.y < 92) bad.push('label-top '+o+' y='+L.y);
-        if (L.y + L.h > H0-158) bad.push('label-bottom '+o+' y='+(L.y+L.h));
+        if (L.y < 84) bad.push('label-top '+o+' y='+L.y);
+        if (L.y + L.h > H0-118) bad.push('label-bottom '+o+' y='+(L.y+L.h));
+        uiRects.forEach(function(u){
+          var ov = inter(lr, u.r);
+          if (ov > 40) bad.push('label-ui '+o+'/'+u.sel+' '+ov);
+        });
       });
       var rows = ORDER.map(function(o){
         var I=im[o], L=lm[o];

@@ -6791,6 +6791,9 @@ const GNS = (function () {
     return { pos: tgt.clone().addScaledVector(dir, d), target: tgt };
   }
 
+  /* 폰 화면에서 위(상단 바·마을 카드)와 아래(섬 이동·건설 바)가 가리지 않는 영역 */
+  var PORT_TOP = 108, PORT_BOT = 128;
+
   /* 단원 상세 카드(폰)가 화면 아래를 차지하면 그만큼 지도가 위로 올라오게 여백을 준다 */
   function sheetPx() {
     if (layoutMode !== 'port') return 0;
@@ -6823,7 +6826,7 @@ const GNS = (function () {
     var aspect = window.innerWidth / Math.max(1, window.innerHeight);
     var el = layoutMode === 'port' ? 0.15 : 0.34, az = 0.0;
     var dir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
-    var fit = fitView(pts, target, dir, aspect < 0.9 ? 84 : 74, (aspect < 0.9 ? 152 : 140) + sheetPx(), aspect < 0.9 ? 8 : 24);
+    var fit = fitView(pts, target, dir, aspect < 0.9 ? PORT_TOP : 74, (aspect < 0.9 ? PORT_BOT : 140) + sheetPx(), aspect < 0.9 ? 8 : 24);
     VIEW_ALL_POS.copy(fit.pos); VIEW_ALL_TARGET.copy(fit.target);
   }
 
@@ -6842,7 +6845,7 @@ const GNS = (function () {
     pts.push(new THREE.Vector3(c.x, c.y + Math.max(40, isl.labelY + 8), c.z));
     var aspect = window.innerWidth / Math.max(1, window.innerHeight);
     var narrow = aspect < 0.9;
-    var fit = fitView(pts, target, dir, narrow ? 88 : 84, (narrow ? 156 : 136) + sheetPx(), narrow ? 8 : 20);
+    var fit = fitView(pts, target, dir, narrow ? 96 : 84, (narrow ? PORT_BOT : 136) + sheetPx(), narrow ? 8 : 20);
     return { pos: fit.pos, target: fit.target };
   }
 
@@ -6869,7 +6872,7 @@ const GNS = (function () {
     var dir = new THREE.Vector3(0, Math.sin(el), Math.cos(el));
     var aspect = window.innerWidth / Math.max(1, window.innerHeight);
     var narrow = aspect < 0.9;
-    var fit = fitView(pts, target, dir, narrow ? 84 : 74, (narrow ? 152 : 140) + sheetPx(), narrow ? 10 : 24);
+    var fit = fitView(pts, target, dir, narrow ? PORT_TOP : 74, (narrow ? PORT_BOT : 140) + sheetPx(), narrow ? 10 : 24);
     return { pos: fit.pos, target: fit.target };
   }
   function refitSheet() {
