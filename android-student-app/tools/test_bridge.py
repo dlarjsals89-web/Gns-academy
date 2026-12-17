@@ -337,6 +337,22 @@ def main():
         page.wait_for_timeout(300)
         check("대표 캐릭터 — 머리줄에 보인다", bool(rep) and (rep.get("name") or "") in page.locator("#repBar").inner_text())
         check("대표 캐릭터 — 카드에 🎖 배지", page.locator(f'.card[data-id="{hid}"] .repb').count() == 1)
+
+        # 해제 → 다시 장착 (학생이 마음을 바꿀 수 있다)
+        page.locator("#repBar [data-rep-off]").click()
+        page.wait_for_timeout(400)
+        check("대표 캐릭터 — 해제하면 지갑에서 빠지고 머리줄도 사라진다",
+              page.evaluate("() => (JSON.parse(localStorage.getItem('gns_shared_by_student_v1')).byStudent.s2.rep)||null") is None
+              and not page.locator("#repBar").is_visible())
+        page.locator(f'.card[data-id="{hid}"]').first.scroll_into_view_if_needed()
+        page.locator(f'.card[data-id="{hid}"]').first.click()
+        page.wait_for_timeout(400)
+        page.locator('#mContent [data-act="rep"]').click()
+        page.wait_for_timeout(400)
+        page.locator("#mClose").click()
+        page.wait_for_timeout(300)
+        check("대표 캐릭터 — 다시 장착된다",
+              page.evaluate("() => ((JSON.parse(localStorage.getItem('gns_shared_by_student_v1')).byStudent.s2.rep)||{}).id") == hid)
         check("캐릭터 상점 — 서버로 쓰지 않는다", len(writes) == 0, writes[:2])
 
         # ── 9) 3D 다시 — 대표 캐릭터 휘장이 학생에게 붙는다

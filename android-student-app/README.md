@@ -83,7 +83,7 @@ android-student-app/
 ├─ app/src/test/…            JVM 검사 26개 (CloudClient 7 · NotificationFlow 6 · PassChecker 6 · Screen 2 · 화면 잠금 2 · 탭 규칙 3)
 └─ tools/
    ├─ make_icons.py          학원 로고로 앱 아이콘 다시 만들기
-   └─ test_bridge.py         실제 페이지(진도표·성적표·3D·코인 상점·캐릭터 상점)에 심어 보는 검사 64개 (headless Chromium)
+   └─ test_bridge.py         실제 페이지(진도표·성적표·3D·코인 상점·캐릭터 상점)에 심어 보는 검사 66개 (headless Chromium)
 ```
 
 ## 4. 빌드
