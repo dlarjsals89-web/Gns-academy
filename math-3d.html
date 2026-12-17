@@ -108,7 +108,7 @@
   }
   .rel-tag i{font-style:normal; margin-right:5px; color:#FFD98A; font-weight:900;}
   @media (max-width: 560px){
-    .rel-tag{padding:3px 9px 4px; font-size:11px;}
+    .rel-tag{padding:2px 8px 3px; font-size:10px;}
   }
 
   /* ---------- 상단 바 ---------- */
@@ -7094,8 +7094,8 @@ const GNS = (function () {
       if (k <= 0.002) {
         r.m.emissive.copy(r.e0); r.m.emissiveIntensity = r.i0;
       } else {
-        r.m.emissive.copy(r.e0).lerp(REL_GOLD, Math.min(1, 0.92 * k));
-        r.m.emissiveIntensity = r.i0 + 1.05 * k;
+        r.m.emissive.copy(r.e0).lerp(REL_GOLD, Math.min(1, 0.74 * k));
+        r.m.emissiveIntensity = r.i0 + 0.8 * k;
       }
     }
   }
@@ -7134,10 +7134,10 @@ const GNS = (function () {
       if (g.isl === isl && Math.abs(g.lot.x - lot.x) < 0.01 && Math.abs(g.lot.z - lot.z) < 0.01) { g.hiT = 1; if (rec) g.rec = rec; return; }
     }
     /* 금빛 후광 + 하늘빛 큰 후광 — 건물보다 훨씬 큰 발광 */
-    var s = sprite(TEX.glow, 0xFFE7B0, 26, 0);
+    var s = sprite(TEX.glow, 0xFFE7B0, 20, 0);
     s.position.set(lot.x, lot.gy + 5.5, lot.z);
     isl.group.add(s);
-    var s2 = sprite(TEX.glow, 0xA9E8FF, 38, 0);
+    var s2 = sprite(TEX.glow, 0xA9E8FF, 30, 0);
     s2.position.set(lot.x, lot.gy + 7.0, lot.z);
     isl.group.add(s2);
     /* 바닥에 도는 금빛 고리 + 바깥 하늘빛 고리 */
@@ -7257,12 +7257,12 @@ const GNS = (function () {
       var pulse = 0.84 + 0.16 * Math.sin(t * 3.0 + g);
       /* 건물 자체를 금빛으로 빛나게 (emissive) */
       if (gl.rec) setRelEmit(gl.rec, gl.hi * pulse);
-      gl.s.material.opacity = Math.min(1, 0.88 * gl.hi * pulse);
-      var sc = 25 * (0.95 + 0.06 * Math.sin(t * 3.0 + g));
+      gl.s.material.opacity = Math.min(1, 0.58 * gl.hi * pulse);
+      var sc = 20 * (0.95 + 0.06 * Math.sin(t * 3.0 + g));
       gl.s.scale.set(sc, sc, 1);
       if (gl.s2) {
-        gl.s2.material.opacity = Math.min(1, 0.5 * gl.hi * (0.86 + 0.14 * Math.sin(t * 2.1 + g)));
-        var sc2 = 37 * (0.94 + 0.07 * Math.sin(t * 2.1 + g));
+        gl.s2.material.opacity = Math.min(1, 0.3 * gl.hi * (0.86 + 0.14 * Math.sin(t * 2.1 + g)));
+        var sc2 = 30 * (0.94 + 0.07 * Math.sin(t * 2.1 + g));
         gl.s2.scale.set(sc2, sc2, 1);
       }
       if (gl.ring) {
@@ -7280,7 +7280,7 @@ const GNS = (function () {
       if (gl.beam) {
         var bh = gl.hi;
         gl.beam.visible = bh > 0.02;
-        gl.beam.material.opacity = Math.min(0.5, 0.34 * bh * pulse);
+        gl.beam.material.opacity = Math.min(0.4, 0.28 * bh * pulse);
         gl.beam.scale.set(1 + 0.05 * Math.sin(t * 2.6 + g), 1, 1 + 0.05 * Math.sin(t * 2.6 + g));
         gl.beam.rotation.y = t * 0.45 + g;
       }
