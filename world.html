@@ -4810,6 +4810,11 @@ body.sheet-open #unitMiniBar{opacity:0!important;pointer-events:none!important}
       '<div class="prog" style="margin-top:10px"><i style="width:' + pct + '%"></i></div>' +
       (p.full ? '' : '<div class="u-pass"><button class="btn emerald" type="button" id="uComplete"' + (locked ? ' disabled title="선수 단원을 먼저 완공해 주세요"' : '') + '>🏁 이 단원 완공 — 전체 통과</button></div>') +
       '</div>' +
+      (function () {
+        var qs = window.GnsQuiz ? window.GnsQuiz.stamp(st.id, u.id) : null;
+        return '<div class="ublk"><h3>📖 개념 예습 퀴즈 <em style="font-style:normal;font-weight:800;font-size:9.5px;color:' + (qs ? '#7AFFCC' : '#7E9AAF') + '">' + (qs ? '✓ 예습 도장 받음' : '— 5문제 중 4개 맞히면 도장') + '</em></h3>' +
+          '<button class="btn ghost" type="button" id="uQuiz" style="width:100%">' + (qs ? '🔁 개념 퀴즈 다시 풀기' : '📖 개념 퀴즈 풀기 (1~2분)') + '</button></div>';
+      })() +
       preBlk +
       '<div class="ublk"><h3>기록 · 수확</h3><div class="kv">' +
         '<span>시험 최고점</span><b>' + (p.best.score ? p.best.score + '점' : '—') + '</b>' +
@@ -4836,6 +4841,11 @@ body.sheet-open #unitMiniBar{opacity:0!important;pointer-events:none!important}
       dots.innerHTML = [0, 1, 2].map(function (i) { return '<i class="' + (i < nToday ? 'on' : '') + '">🙋</i>'; }).join('');
       document.getElementById('stampTxt').textContent = '오늘 ' + nToday + '/' + STAMP_PER_DAY + ' · 누적 ' + c.stamps + '개';
     }
+    var qzb = document.getElementById('uQuiz');
+    if (qzb) qzb.addEventListener('click', function () {
+      if (!window.GnsQuiz) return;
+      window.GnsQuiz.open({ unit: u.id, studentId: st.id, title: u.n, onClose: function () { if (document.getElementById('unitSheet').classList.contains('open')) openUnitSheet(n); } });
+    });
     var sb = document.getElementById('stampBtn');
     if (sb) sb.addEventListener('click', function () { giveStamp(st); openUnitSheet(n); });
     body.querySelectorAll('[data-jump]').forEach(function (b) {
@@ -5935,5 +5945,6 @@ document.addEventListener('click',function(ev){
 })();
 </script>
 <script src="gns-nav.js?v=5"></script>
+<script src="gns-quiz.js?v=1" defer></script>
 </body>
 </html>
