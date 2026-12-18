@@ -592,7 +592,7 @@
     if (STU3D_Q) { STU3D_Q.push(cb); return; }
     STU3D_Q = [cb];
     var sc = document.createElement('script');
-    sc.src = ASSET_BASE + 'gns-student3d.js?v=1';
+    sc.src = ASSET_BASE + 'gns-student3d.js?v=2';
     sc.onload = function () { var q = STU3D_Q || []; STU3D_Q = null; q.forEach(function (fn) { try { fn(); } catch (e) { } }); };
     sc.onerror = function () { STU3D_Q = null; };
     document.head.appendChild(sc);
@@ -1059,5 +1059,5 @@
     });
   }
 
-  window.GNS_HERO3D = { build: build, heroById: heroById, Show: Show, fxTick: fxTick, dispose: dispose, version: 12, buildStudent: buildStudent, studentModelKey: studentModelKey, GLB_STUDENT: GLB_STUDENT };
+  window.GNS_HERO3D = { build: build, heroById: heroById, Show: Show, fxTick: fxTick, dispose: dispose, version: 13, buildStudent: buildStudent, studentModelKey: studentModelKey, GLB_STUDENT: GLB_STUDENT };
 })();
