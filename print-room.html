@@ -973,7 +973,8 @@ th{color:var(--t2);font-size:14px}
      창마다 생존 신호 줄이 따로 있다: printack-elem · printack-mid (예전 하나짜리 창은 printack — 모두 뽑음) */
   function jobClass(u) { return /^e\d/.test(String(u || "")) ? "elem" : "mid"; }
   async function aliveRow(job) {
-    const rows = job ? [PA_ROW + "-" + jobClass(job.u), PA_ROW] : [PA_ROW + "-elem", PA_ROW + "-mid", PA_ROW];
+    /* 그 학년 대기 창이 꺼져 있으면 → 공용 창 → 다른 학년 창 순서로 (2026-12-18: 중고등 흑백 창을 닫았더니 중고등 인쇄가 멈췄다) */
+    const rows = job ? [PA_ROW + "-" + jobClass(job.u), PA_ROW, PA_ROW + "-" + (jobClass(job.u) === "mid" ? "elem" : "mid")] : [PA_ROW + "-elem", PA_ROW + "-mid", PA_ROW];
     for (const id of rows) {
       try { const a = await rowGet(id); if (a.at && Date.now() - a.at < STATION_ALIVE_MS) return id; } catch (e) { }
     }
@@ -1047,7 +1048,7 @@ th{color:var(--t2);font-size:14px}
   async function stnPrint(job) {
     const sh = await loadSheet(job.u, job.s, Number(job.v) || 0);
     await paintSheet(sh, job.n);
-    $("sheet").style.filter = (STN_MONO && jobClass(job.u) === "mid") ? "grayscale(1)" : "";
+    $("sheet").style.filter = ((STN_MONO || STN_ONLY === "elem") && jobClass(job.u) === "mid") ? "grayscale(1)" : "";   /* 초등 컬러 창이 대신 뽑는 중고등 시험지는 회색으로 */
     const title = document.title; document.title = (job.c || "") + " " + (job.n || "");
     await new Promise(r => setTimeout(r, 80));
     window.print(); document.title = title;
