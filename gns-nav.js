@@ -17,6 +17,7 @@
   try {
     if (/GNSStudent\//.test(navigator.userAgent || '')) return;
     if (/(?:^|[?&])app=1(?:&|$)/.test(location.search || '')) return;
+    if (/(?:^|[?&])guest=1(?:&|$)/.test(location.search || "")) return;   /* 공개 둘러보기 */
   } catch (e) { }
   window.__GNS_NAV = true;
 
