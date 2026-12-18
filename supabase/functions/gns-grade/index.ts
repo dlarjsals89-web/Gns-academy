@@ -545,6 +545,52 @@ Deno.serve(async (req: Request) => {
     return out({ ok: true }, 200, cors);
   }
 
+  /* ---------- 🟠 Claude 단독 채점 (Gemini 과부하 때) ----------
+     Claude 키는 원장님 PC 브라우저에서 이번 요청에만 실려 오고, 서버는 저장·기록하지 않는다.
+     정답표는 서버에서만 채워 넣는다 (브라우저에 정답이 내려가지 않게). */
+  if (action === "claude-grade") {
+    const ckey = String(body.claude_key ?? "");
+    if (!/^sk-ant-/.test(ckey)) return out({ error: "Claude 키가 없습니다" }, 400, cors);
+    let cprompt = body.prompt;
+    let ckeyObj: Json | null = null;
+    if (typeof body.exam_code === "string" && body.exam_code) {
+      ckeyObj = await loadKey(cleanId(body.exam_code));
+      if (!ckeyObj) return out({ error: "NO_KEY · 이 회차의 정답표가 아직 서버에 없습니다 (" + body.exam_code + ")" }, 404, cors);
+      const sides = (Array.isArray(body.sides) ? body.sides : [1, 2]).map(Number).filter((n: number) => n === 1 || n === 2);
+      if (typeof cprompt === "string") cprompt = cprompt.replace("{{KEY}}", keyBlock(ckeyObj, sides.length ? sides : [1, 2]));
+    }
+    if (typeof cprompt !== "string" || cprompt.length > 200_000) return out({ error: "prompt 가 필요합니다" }, 400, cors);
+    const cimgs = Array.isArray(body.images) ? body.images.map((x) => String(x)).slice(0, 2) : [];
+    if (!cimgs.length) return out({ error: "사진이 없습니다" }, 400, cors);
+    const cmodel = /^claude-[a-z0-9.-]+$/.test(String(body.claude_model ?? "")) ? String(body.claude_model) : "claude-sonnet-5-5";
+    const hwc = hwText(await loadHw(cleanId(body.student_id)).catch(() => null));
+    const content: unknown[] = cimgs.map((im) => {
+      const m = /^data:([^;,]+)[;,]/.exec(im);
+      return { type: "image", source: { type: "base64", media_type: m ? m[1] : "image/jpeg", data: im.replace(/^data:[^,]+,/, "").replace(/\s/g, "") } };
+    });
+    content.push({ type: "text", text: cprompt + (hwc ? "\n\n" + hwc.replace(/바로 다음 사진은[^\n]*\n?/, "") : "") +
+      "\n\n반드시 아래 JSON 스키마를 따르는 JSON 객체 하나만 답한다. 다른 말은 쓰지 않는다.\n" + JSON.stringify(body.schema ?? {}) });
+    const ctl = new AbortController();
+    const tm = setTimeout(() => ctl.abort(), 110_000);
+    try {
+      const r = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST", signal: ctl.signal,
+        headers: { "content-type": "application/json", "x-api-key": ckey, "anthropic-version": "2023-06-01" },
+        body: JSON.stringify({ model: cmodel, max_tokens: 12000, messages: [{ role: "user", content }] }),
+      });
+      const d = await r.json().catch(() => ({})) as Json;
+      if (!r.ok) return out({ error: "Claude " + r.status + " " + String(((d.error as Json) || {}).message ?? "").slice(0, 120) }, 502, cors);
+      const text = ((d.content as Json[]) || []).filter((c) => c.type === "text").map((c) => String(c.text)).join("");
+      const m = text.match(/\{[\s\S]*\}/);
+      let primary: Json | null = null;
+      try { primary = m ? JSON.parse(m[0]) : null; } catch { primary = null; }
+      if (!primary) return out({ error: "Claude 응답을 읽지 못했습니다" }, 502, cors);
+      return out({ primary, model: cmodel, plan: ckeyObj ? skeleton(ckeyObj) : undefined, second: null, second_model: "" }, 200, cors);
+    } catch (err) {
+      return out({ error: "Claude " + String((err as Error)?.message ?? err).slice(0, 120) }, 502, cors);
+    } finally { clearTimeout(tm); }
+  }
+
   if (action !== "grade") return out({ error: "알 수 없는 요청" }, 400, cors);
 
   /* ---------- 채점 (Gemini 전용 · 무료) ---------- */
