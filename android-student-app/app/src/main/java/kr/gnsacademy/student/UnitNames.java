@@ -89,6 +89,8 @@ final class UnitNames {
                 return "계산력";
             case "app":
                 return "응용·심화";
+            case "chal":
+                return "도전·킬러";
             default:
                 return stageId;
         }

@@ -3309,6 +3309,7 @@ const GNS = (function () {
     }
     var emb = emberStage(st, u, lv);
     if (emb) html += '<p class="cq-ember" style="margin:6px 0 0;font-size:11px;color:#FFC58A">🔥 <b>' + emb.stage.name + '</b>은 아직 불씨예요 · 합격선까지 <b>' + Math.max(1, emb.mark - emb.best) + '점</b> · 지금까지 최고 ' + emb.best + '점</p>';
+    if (appLocked()) return html + '</div><p class="cq-note">통과는 학원 시험장에서 시험을 쳐서 기록돼요.</p></div>';
     html += '</div>' +
       '<button type="button" class="cq-pad-btn" id="cq-pad-btn">📝 이 단원 패드 시험 채점하기</button>' +
       '<p class="cq-note">' + (st ? esc(st.name) + ' 학생 기록으로 저장됩니다 · 단계를 직접 눌러 통과/미통과를 바꿀 수도 있습니다.'
@@ -3444,6 +3445,8 @@ const GNS = (function () {
     var pubBtn = ev.target.closest('.cq-pub');
     if (pubBtn && state.selected) { chalSetPub(state.selected, !(chalRec(currentStudent(), state.selected) || {}).pub); return; }
     var cqStep = ev.target.closest('.cq-step');
+    /* 📱 학생 앱에서는 학생이 자기 단원을 직접 통과시키거나 패드 점수를 넣지 못하게 한다 (원장 체험 로그인은 그대로) */
+    if ((cqStep || ev.target.closest('#cq-pad-btn')) && appLocked()) { toast('통과는 학원 시험장에서 시험을 쳐야 기록돼요'); return; }
     if (cqStep && state.selected) {
       if (cqStep.dataset.chal) { toggleChallenge(state.selected); return; }
       toggleConquest(state.selected, cqStep.dataset.cq);
@@ -3468,6 +3471,13 @@ const GNS = (function () {
     }
   });
 
+  function appLocked() {
+    var inApp = false;
+    try { inApp = /GNSStudent\//.test(navigator.userAgent || '') || /(?:^|[?&])app=1(?:&|$)/.test(location.search); } catch (e) { }
+    if (!inApp) return false;
+    var st = currentStudent();
+    return !(st && st.id === 'principal');
+  }
   function toggleConquest(unitId, stageId) {
     var st = currentStudent(), u = byId[unitId];
     if (!st || !u || !STAGE[stageId] || u.stageIds.indexOf(stageId) < 0) {
