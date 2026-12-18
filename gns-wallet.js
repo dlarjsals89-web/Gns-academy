@@ -3768,6 +3768,19 @@ var AV_SPR = {"v":"v12-sd","scale":0.55,"fixed":{"cx":515,"feet":1414,"hh":1338}
 
   /* el 안에 미리보기 + 머리·표정·옷·소품 고르개를 그린다.
      picker = GNS_AVATAR.picker(el, 초기값, function(av){…})  → {get, set, draw} */
+  /* 🧊 3D 학생 모델 불러오기 — 캐릭터는 이제 3D 로만 보여 준다(2026-12-19) */
+  var AV3D_BASE = (function () { try { var sc = document.currentScript && document.currentScript.src; return sc ? sc.replace(/[^\/]*$/, '') : ''; } catch (e) { return ''; } })();
+  var av3dWait = null;
+  function load3d(cb) {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return cb(false);
+    if (window.THREE && window.GNS_HERO3D && window.GNS_HERO3D.studentViewer) return cb(true);
+    if (av3dWait) { av3dWait.push(cb); return; }
+    av3dWait = [cb];
+    var fin = function (ok) { var w = av3dWait || []; av3dWait = null; w.forEach(function (f) { try { f(ok); } catch (e) { } }); };
+    function ld(src, next) { var sc = document.createElement('script'); sc.src = AV3D_BASE + src; sc.onload = next; sc.onerror = function () { fin(false); }; document.head.appendChild(sc); }
+    var go = function () { if (window.GNS_HERO3D && window.GNS_HERO3D.studentViewer) return fin(true); ld('gns-hero3d.js?v=15', function () { fin(!!(window.GNS_HERO3D && window.GNS_HERO3D.studentViewer)); }); };
+    if (window.THREE) go(); else ld('vendor/three-r128.min.js', go);
+  }
   function avPicker(el, initial, onChange) {
     if (!el || typeof document === 'undefined') return null;
     avCss();
@@ -3810,6 +3823,14 @@ var AV_SPR = {"v":"v12-sd","scale":0.55,"fixed":{"cx":515,"feet":1414,"hh":1338}
       if (onChange) { try { onChange(Object.assign({}, cur)); } catch (err) { } }
     });
     paint();
+    /* 미리보기는 3D 학생 모델 — 머리·표정·옷 색을 고르면 바로 갈아입는다 */
+    if (cv) load3d(function (ok) {
+      if (!ok || !cv.parentNode) return;
+      var c3 = document.createElement('canvas'); c3.className = 'gav-cv'; c3.style.cssText = 'width:' + CW + 'px;height:' + CH + 'px';
+      c3.setAttribute('role', 'img'); c3.setAttribute('aria-label', '내 3D 캐릭터 미리보기');
+      var v = window.GNS_HERO3D.studentViewer(c3, { av: function () { return cur; }, sid: function () { return ''; }, dist: 6.4, ty: 1.15 });
+      if (v) { cv.parentNode.replaceChild(c3, cv); ctx = null; }
+    });
     return {
       el: el,
       get: function () { return Object.assign({}, cur); },
@@ -3887,7 +3908,7 @@ var AV_SPR = {"v":"v12-sd","scale":0.55,"fixed":{"cx":515,"feet":1414,"hh":1338}
     RARITY: AV_RARITY, RARITY_ORDER: AV_RARITY_ORDER,
     SETS: AV_SETS.map(function (s) { return Object.assign({}, s, { items: s.items.slice() }); }),
     cosmeticItem: cosItem, slotOf: cosSlot, wornOf: cosWornOf,
-    norm: normAvatar, draw: drawAvatar, label: avLabel, picker: avPicker,
+    norm: normAvatar, draw: drawAvatar, label: avLabel, picker: avPicker, load3d: load3d,
     /* 🕺 움직이는 학생 캐릭터 */
     rig: rigBuild, rigDraw: rigDraw, pose: rigPose, MOVES: RIG_MOVES,
     DANCES: GNS_DANCES_LIST, danceOf: function (sid) { return danceOf(sid == null ? activeId() : sid); },

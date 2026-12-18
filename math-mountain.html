@@ -223,7 +223,7 @@ body.tone-h .say,body.tone-h .cpet,body.tone-h .guest img{animation:none}
 <div id="toast" role="status"></div>
 
 <script src="gns-curriculum.js?v=3"></script>
-<script src="gns-wallet.js?v=15"></script>
+<script src="gns-wallet.js?v=16"></script>
 <script src="heroes-108.js?v=9"></script>
 <script>
 (function () {
@@ -822,7 +822,15 @@ body.tone-h .say,body.tone-h .cpet,body.tone-h .guest img{animation:none}
     var c = L.camp, camp = el('div', '', 'left:' + c.x0 + 'px;top:' + (c.y - c.ah - 2) + 'px;width:' + (c.x1 - c.x0) + 'px;height:' + (c.ah + 4) + 'px'); camp.id = 'camp';
     if (me) {
       camp.insertAdjacentHTML('beforeend', shelterSVG(gradeCount(lvlB), c.ah * 1.05));
-      try { var cv = window.GNS_AVATAR.canvas(me.avatar, 264, 352); cv.className = 'me'; cv.style.width = c.aw + 'px'; cv.style.height = c.ah + 'px'; camp.appendChild(cv); } catch (e) {}
+      /* 내 캐릭터 — 3D 학생 모델 한 장 사진(2D 그림은 없앰 · 2026-12-19) */
+      (function () {
+        var im = new Image(); im.className = 'me'; im.alt = ''; im.style.width = c.aw + 'px'; im.style.height = c.ah + 'px'; im.style.visibility = 'hidden'; camp.appendChild(im);
+        var A = window.GNS_AVATAR; if (!A || !A.load3d) return;
+        A.load3d(function (ok) {
+          if (!ok) return;
+          window.GNS_HERO3D.studentSnapshot(A.norm ? A.norm(me.avatar) : me.avatar, me.id || '', 264, 352, function (url) { if (url) { im.src = url; im.style.visibility = ''; } });
+        });
+      })();
       var w = wallet();
       if (w && w.pet) { var pi = new Image(); pi.className = 'pet'; pi.alt = ''; pi.src = 'assets/pets/' + (w.pet.species || 'dragon') + '_lv' + Math.max(1, Math.min(9, +w.pet.lv || 1)) + '.png'; pi.style.cssText = 'left:' + c.aw * 0.72 + 'px;width:' + c.ah * 0.58 + 'px;height:' + c.ah * 0.58 + 'px'; pi.onerror = function () { pi.remove(); }; camp.appendChild(pi); }
       heroes(3).forEach(function (h, k) { var hi = new Image(); hi.className = 'hero'; hi.alt = ''; hi.src = h.src; var hs2 = c.ah * 0.3; hi.style.cssText = 'left:' + (2 + k * hs2 * 0.78) + 'px;width:' + hs2 + 'px;height:' + hs2 + 'px;bottom:' + (-hs2 - 22) + 'px'; hi.onerror = function () { hi.remove(); }; camp.appendChild(hi); });

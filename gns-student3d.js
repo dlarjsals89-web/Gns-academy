@@ -102,11 +102,12 @@
   var ANCH = {};
   function anchors(rig) {
     var key = rig.model, THREE = T();
-    if (ANCH[key]) return ANCH[key];
     var mesh = null, model = rig.modelObj;
     model.traverse(function (o) { if (!mesh && o.isSkinnedMesh) mesh = o; });
     if (!mesh) return null;
     deinterleave(mesh.geometry);
+    /* 잰 값은 모델마다 한 번만 · 고칠 꼭짓점 색(메시)은 학생(rig)마다 따로 */
+    if (ANCH[key]) { var o2 = Object.create(ANCH[key]); o2.mesh = mesh; return o2; }
     model.updateMatrixWorld(true);
     var bonePos = {};
     mesh.skeleton.bones.forEach(function (b) { var v = new THREE.Vector3().setFromMatrixPosition(b.matrixWorld); model.worldToLocal(v); bonePos[b.name] = v; });
@@ -144,7 +145,11 @@
       mesh: mesh, names: names
     };
     a.headR = Math.max(a.head.rx, a.head.rz);
-    return (ANCH[key] = a);
+    /* 등 표면(날개 뿌리) · 어깨 높이 */
+    var shY = a.neckY - (a.neckY - a.hipY) * 0.22, bz = 1e9, kneeY = bonePos.kneeL ? bonePos.kneeL.y : a.hipY - 0.15;
+    for (var j = 0; j < n; j++) { var yy = P.getY(j); if (Math.abs(yy - shY) < 0.03 && Math.abs(P.getX(j)) < 0.05 && P.getZ(j) < bz) bz = P.getZ(j); }
+    a.backPt = new THREE.Vector3(0, shY, bz < 1e8 ? bz : a.backZ); a.kneeY = kneeY;
+    ANCH[key] = a; var o3 = Object.create(a); o3.mesh = mesh; return o3;
   }
   /* 꼭짓점 색을 고치려면 속성이 따로 떨어져 있어야 한다(최적화한 GLB 는 한 버퍼에 섞여 올 수 있다) */
   function deinterleave(g) {
@@ -298,7 +303,7 @@
   function dist3(a, b) { var x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2]; return Math.sqrt(x * x + y * y + z * z); }
   /* 모델마다 한 번: 얼굴 지울 꼭짓점(무게) · 겉옷 꼭짓점 마스크 */
   function colorMasks(rig) {
-    var a = rig.stu.a; if (a.masks) return a.masks;
+    var a = rig.stu.a; if (a.masks) return a.masks; var proto = Object.getPrototypeOf(a) === Object.prototype ? a : Object.getPrototypeOf(a);
     var mesh = a.mesh, C = mesh.geometry.attributes.color, P = mesh.geometry.attributes.position, n = P.count;
     var O = rig.stu.origColor || C.array, ic = C.itemSize, nm = (O instanceof Uint8Array) ? 255 : (O instanceof Uint16Array ? 65535 : 1);
     var f = a.face, fc = f.c, sk = hexNum(f.skin), skin = [((sk >> 16) & 255) / 255, ((sk >> 8) & 255) / 255, (sk & 255) / 255];
@@ -342,7 +347,7 @@
       top[k] = 1;
     }
     var G = null;
-    return (a.masks = { faceW: faceW, skin: skinC, top: top, topAll: topAll, garment: G, nm: nm, ic: ic });
+    return (proto.masks = { faceW: faceW, skin: skinC, top: top, topAll: topAll, garment: G, nm: nm, ic: ic });
   }
   /* 꼭짓점 색 잡티 다듬기 — 이웃 꼭짓점 중 색이 비슷한 것끼리만 섞는다(옷·머리 경계는 그대로) */
   var SMOOTH = {};
@@ -410,12 +415,12 @@
     wizard: function () { return HEAD.wizard_hat(); },
     visor: function () { return grp(M(G.star(0.26, 0.11, 0.08), mat('#FFD34D', { emissive: '#6B4F00', metalness: 0.4 }), [0.55, 0.72, 0.62], [0, 0.5, 0.2])); },
     cat_ears: function (c) { var h = mat(c.hair || '#4A3229'), pk = mat('#F3A1B4'); return grp(M(G.cone(0.3, 0.52, 4), h, [-0.55, 1.02, 0.05], [0, 0.4, 0.25]), M(G.cone(0.3, 0.52, 4), h, [0.55, 1.02, 0.05], [0, -0.4, -0.25]), M(G.cone(0.17, 0.32, 4), pk, [-0.53, 0.99, 0.15], [0, 0.4, 0.25]), M(G.cone(0.17, 0.32, 4), pk, [0.53, 0.99, 0.15], [0, -0.4, -0.25])); },
-    hood: function () { var g = grp(M(G.half(1.14, 14), sideMat('#1E2A44'), [0, 0.08, -0.08], [-0.2, 0, 0], [1, 1.05, 1.05]), M(G.tor(0.98, 0.07, 6, 24, Math.PI * 1.2), glowMat('#38E4FF', 0.9), [0, 0.15, 0.32], [0, 0, -0.1 * Math.PI - Math.PI * 0.0])); g.children[1].rotation.set(0.25, 0, Math.PI * -0.1 + Math.PI * 0.0); g.children[1].rotation.z = -Math.PI * 0.1; return g; },
+    hood: function () { var sh = M(geo('hoodShell', function () { return new (T().SphereGeometry)(1.12, 18, 12, Math.PI * 0.62, Math.PI * 1.76, 0, Math.PI * 0.62); }), sideMat('#1E2A44'), [0, 0.02, -0.05], [-0.15, 0, 0], [1.02, 1.04, 1.08]); var rim = M(G.tor(0.92, 0.06, 6, 24, Math.PI * 1.15), glowMat('#38E4FF', 0.9), [0, 0.18, 0.42], [0.35, 0, -Math.PI * 0.075]); return grp(sh, rim); },
     bunny_ears: function () { var w = mat('#F6F2EE'), pk = mat('#F3A1B4'); return grp(M(G.cyl(0.13, 0.16, 1.2, 8), w, [-0.32, 1.5, -0.05], [0, 0, 0.18], [1, 1, 0.55]), M(G.cyl(0.13, 0.16, 1.2, 8), w, [0.32, 1.5, -0.05], [0, 0, -0.18], [1, 1, 0.55]), M(G.cyl(0.07, 0.09, 1.0, 6), pk, [-0.31, 1.5, 0.01], [0, 0, 0.18], [1, 1, 0.4]), M(G.cyl(0.07, 0.09, 1.0, 6), pk, [0.31, 1.5, 0.01], [0, 0, -0.18], [1, 1, 0.4])); },
     wizard_hat: function () { var b = mat('#3A2B78'), g = grp(M(G.cyl(1.45, 1.45, 0.08, 18), b, [0, 0.72, 0]), M(G.cone(0.85, 1.7, 12), b, [0, 1.55, -0.05], [-0.12, 0, 0.08]), M(G.tor(0.84, 0.08, 5, 18), mat('#E8B730', { metalness: 0.5 }), [0, 0.8, 0], [Math.PI / 2, 0, 0]));
       g.add(M(G.star(0.18, 0.08, 0.06), mat('#FFD34D', { emissive: '#6B4F00' }), [0.3, 1.35, 0.62], [0, 0.3, 0])); g.add(M(G.star(0.12, 0.05, 0.05), mat('#FFF3B0', { emissive: '#6B5A00' }), [-0.25, 1.8, 0.42], [0, -0.3, 0])); return g; },
-    dragon_horns: function () { var h = mat('#3B2A2A', { roughness: 0.4 }), e = glowMat('#FF7A2E', 0.85); return grp(M(G.cone(0.2, 0.9, 6), h, [-0.55, 1.15, -0.1], [-0.5, 0, 0.5]), M(G.cone(0.2, 0.9, 6), h, [0.55, 1.15, -0.1], [-0.5, 0, -0.5]), M(G.cone(0.1, 0.3, 6), e, [-0.85, 1.5, -0.32], [-0.5, 0, 0.5]), M(G.cone(0.1, 0.3, 6), e, [0.85, 1.5, -0.32], [-0.5, 0, -0.5])); },
-    halo: function (c, tk) { var h = M(G.tor(0.62, 0.07, 6, 28), mat('#FFE07A', { emissive: '#B08A10', metalness: 0.3 }), [0, 1.45, 0], [Math.PI / 2, 0, 0]), gl = M(G.tor(0.62, 0.18, 6, 28), glowMat('#FFE9A0', 0.35), [0, 1.45, 0], [Math.PI / 2, 0, 0]); var g = grp(h, gl); tk.push(function (t) { g.position.y = Math.sin(t * 2) * 0.04; h.rotation.z = t * 0.6; }); return g; },
+    dragon_horns: function () { var h = mat('#3B2A2A', { roughness: 0.4 }), e = glowMat('#FF7A2E', 0.85); return grp(M(G.cone(0.3, 1.0, 7), h, [-0.5, 1.12, -0.05], [-0.45, 0, 0.55]), M(G.cone(0.3, 1.0, 7), h, [0.5, 1.12, -0.05], [-0.45, 0, -0.55]), M(G.cone(0.13, 0.32, 6), e, [-0.85, 1.48, -0.25], [-0.45, 0, 0.55]), M(G.cone(0.13, 0.32, 6), e, [0.85, 1.48, -0.25], [-0.45, 0, -0.55])); },
+    halo: function (c, tk) { var h = M(G.tor(0.6, 0.07, 6, 28), mat('#FFE07A', { emissive: '#B08A10', metalness: 0.3 }), [0, 1.62, -0.05], [Math.PI / 2 - 0.2, 0, 0]), gl = M(G.tor(0.6, 0.18, 6, 28), glowMat('#FFE9A0', 0.35), [0, 1.62, -0.05], [Math.PI / 2 - 0.2, 0, 0]); var g = grp(h, gl); tk.push(function (t) { g.position.y = Math.sin(t * 2) * 0.04; h.rotation.z = t * 0.6; }); return g; },
     hairpin_blossom: function () { var p = mat('#F7B6C8'), g = grp(); for (var i = 0; i < 5; i++) { var a = i / 5 * Math.PI * 2; g.add(M(G.sph(0.11, 6, 4), p, [Math.cos(a) * 0.12, Math.sin(a) * 0.12, 0], null, [1, 1, 0.45])); } g.add(M(G.sph(0.06, 6, 4), mat('#FFD34D'), [0, 0, 0.04])); g.position.set(0.62, 0.68, 0.6); g.rotation.y = 0.6; return grp(g); },
     santa_hat: function (c, tk) { var r = mat('#D3323A'), w = mat('#F7F4EF', { roughness: 0.9 }), cn = M(G.cone(0.95, 1.5, 12), r, [0.15, 1.35, -0.15], [-0.35, 0, -0.45]); return grp(M(G.tor(0.98, 0.2, 6, 20), w, [0, 0.72, 0], [Math.PI / 2, 0, 0]), cn, M(G.sph(0.2, 8, 6), w, [0.75, 1.75, -0.6])); },
     tiara: function () { var s = mat('#D8E2EE', { metalness: 0.7, roughness: 0.25 }), q = mat('#9FE6FF', { metalness: 0.1, roughness: 0.05, emissive: '#1E5A70' }), g = grp(M(G.tor(0.9, 0.04, 4, 20, Math.PI * 0.9), s, [0, 0.72, 0.05], [Math.PI / 2 + 0.25, 0, Math.PI * 0.05]));
@@ -445,8 +450,8 @@
     hoodie: function () { return grp(M(G.half(0.55, 12), sideMat('#7C8494'), [0, 1.0, -0.38], [-1.9, 0, 0], [1, 0.9, 0.8]), M(G.cyl(0.02, 0.02, 0.5, 4), mat('#F2F2F2'), [-0.12, 0.65, 0.5]), M(G.cyl(0.02, 0.02, 0.5, 4), mat('#F2F2F2'), [0.12, 0.65, 0.5])); },
     detective_coat: function () { var c = sideMat('#B08A55'); return grp(M(G.cyl(0.62, 0.92, 0.9, 10, true), c, [0, -0.75, -0.02]), M(G.cone(0.2, 0.45, 3), mat('#9A7646'), [-0.28, 0.85, 0.42], [0.3, 0, 0.6]), M(G.cone(0.2, 0.45, 3), mat('#9A7646'), [0.28, 0.85, 0.42], [0.3, 0, -0.6]), M(G.tor(0.6, 0.05, 4, 16), mat('#5A4330'), [0, -0.38, 0], [Math.PI / 2, 0, 0])); },
     archmage_robe: function () { var r = sideMat('#2A1F5A'), gd = mat('#E8B730', { metalness: 0.5 }); return grp(M(G.cyl(0.62, 1.05, 1.45, 12, true), r, [0, -1.0, 0]), M(G.tor(1.05, 0.04, 4, 24), gd, [0, -1.72, 0], [Math.PI / 2, 0, 0]), M(G.box(0.12, 1.4, 0.03), gd, [0, -1.0, 0.82], [-0.27, 0, 0]), M(G.tor(0.5, 0.06, 4, 16), gd, [0, 0.95, 0], [Math.PI / 2, 0, 0])); },
-    paladin_armor: function () { var s = mat('#C9D2DE', { metalness: 0.75, roughness: 0.3 }), gd = mat('#E8B730', { metalness: 0.6, roughness: 0.3 }); return grp(M(G.half(0.38, 8), gd, [-1.0, 0.92, 0], [0, 0, 0.5], [1, 0.8, 1]), M(G.half(0.38, 8), gd, [1.0, 0.92, 0], [0, 0, -0.5], [1, 0.8, 1]), M(G.cyl(0.62, 0.66, 0.8, 10, true), sideMat('#C9D2DE', { metalness: 0.3, roughness: 0.4 }), [0, 0.35, 0.02], null, [1.02, 1, 1.0]), M(G.oct(0.12), mat('#3AA0E8', { emissive: '#103A60' }), [0, 0.4, 0.56], null, [1, 1.3, 0.4]), M(G.tor(0.62, 0.06, 4, 16), gd, [0, -0.15, 0], [Math.PI / 2, 0, 0])); },
-    astronaut_suit: function (c, tk) { var w = mat('#F2F4F7', { roughness: 0.5 }), g = grp(M(G.box(0.9, 0.95, 0.42), w, [0, 0.35, -0.68]), M(G.box(0.48, 0.34, 0.06), mat('#2C3446'), [0, 0.38, 0.5]), M(G.tor(0.55, 0.12, 6, 18), mat('#D9DDE4'), [0, 1.0, 0], [Math.PI / 2, 0, 0]));
+    paladin_armor: function () { var s = mat('#C9D2DE', { metalness: 0.75, roughness: 0.3 }), gd = mat('#E8B730', { metalness: 0.6, roughness: 0.3 }); return grp(M(G.half(0.38, 8), gd, [-1.0, 0.92, 0], [0, 0, 0.5], [1, 0.8, 1]), M(G.half(0.38, 8), gd, [1.0, 0.92, 0], [0, 0, -0.5], [1, 0.8, 1]), M(geo('plateFront', function () { return new (T().CylinderGeometry)(0.66, 0.7, 0.85, 12, 1, true, -Math.PI * 0.42, Math.PI * 0.84); }), sideMat('#C9D2DE', { metalness: 0.3, roughness: 0.4 }), [0, 0.35, 0.0]), M(G.oct(0.12), mat('#3AA0E8', { emissive: '#103A60' }), [0, 0.4, 0.56], null, [1, 1.3, 0.4]), M(G.tor(0.62, 0.06, 4, 16), gd, [0, -0.15, 0], [Math.PI / 2, 0, 0])); },
+    astronaut_suit: function (c, tk) { var w = mat('#F2F4F7', { roughness: 0.5 }), g = grp(M(G.box(0.85, 0.9, 0.4), w, [0, 0.35, -0.72]), M(G.box(0.42, 0.3, 0.05), mat('#2C3446'), [0, 0.38, 0.62]));
       var bt = []; ['#FF4B4B', '#45D66B', '#3AA0E8'].forEach(function (cc, i) { var b = M(G.sph(0.05, 6, 4), glowMat(cc, 0.95), [-0.13 + i * 0.13, 0.38, 0.54]); bt.push(b); g.add(b); }); tk.push(function (t) { bt.forEach(function (b, i) { b.visible = ((t * 2 + i) | 0) % 3 !== 0; }); }); return g; },
     sailor: function () { var n = mat('#2A3A78'), r = mat('#D8343F'); return grp(M(G.box(1.1, 0.55, 0.05), n, [0, 0.75, -0.5], [-0.15, 0, 0]), M(G.box(0.8, 0.06, 0.06), mat('#F7F4EF'), [0, 0.52, -0.52]), M(G.cone(0.22, 0.5, 3), r, [0, 0.55, 0.5], [Math.PI, 0, 0], [1, 1, 0.3])); },
     padding_parka: function () { return grp(M(G.tor(0.5, 0.17, 6, 18), mat('#F7F2E6', { roughness: 1 }), [0, 0.98, -0.12], [Math.PI / 2 - 0.35, 0, 0], [1, 0.9, 1]), M(G.half(0.5, 10), sideMat('#EDE3CC', { roughness: 0.95 }), [0, 0.98, -0.5], [-1.9, 0, 0], [1, 0.85, 0.7])); },
@@ -460,7 +465,7 @@
   function wingPair(shape, m, sc, tk, flap) {
     var L = new (T().Group)(), R = new (T().Group)();
     L.add(M(G.wing(shape, 0.05), m, [0, 0, 0], null, [-sc, sc, 1])); R.add(M(G.wing(shape, 0.05), m, [0, 0, 0], null, [sc, sc, 1]));
-    L.position.set(-0.12, 0.25, -0.62); R.position.set(0.12, 0.25, -0.62);
+    L.position.set(-0.1, 0.05, -0.02); R.position.set(0.1, 0.05, -0.02);
     var g = grp(L, R);
     tk.push(function (t) { var a = Math.sin(t * (flap || 3)) * 0.28; L.rotation.y = 0.35 + a; R.rotation.y = -0.35 - a; });
     return g;
@@ -469,18 +474,18 @@
   var BAT = [[0, 0], [0.4, 0.6], [1.0, 1.0], [1.7, 0.85], [1.45, 0.3], [1.2, 0.45], [1.0, -0.05], [0.75, 0.2], [0.5, -0.3]];
   var BUTTER = [[0, 0], [0.4, 0.85], [1.1, 1.05], [1.3, 0.55], [0.8, 0.05], [1.05, -0.45], [0.6, -0.75], [0.2, -0.35]];
   var BACK = {
-    cloak: function (c, tk) { var cl = M(G.cyl(0.7, 1.05, 1.9, 10, true), sideMat('#5B3A9E'), [0, -0.55, -0.35], null, [1, 1, 0.55]); cl.geometry = geo('cloakHalf', function () { return new (T().CylinderGeometry)(0.7, 1.05, 1.9, 10, 1, true, Math.PI / 2 + 0.25, Math.PI - 0.5); }); var g = grp(cl); tk.push(function (t) { cl.rotation.x = 0.08 + Math.sin(t * 2.2) * 0.05; }); return g; },
-    hero_cape: function (c, tk) { var g = BACK.cloak(c, tk); g.children[0].material = sideMat('#C2283A'); return g; },
+    cloak: function (c, tk) { var cl = M(geo('capeBack', function () { var g = new (T().CylinderGeometry)(0.95, 1.35, 1, 14, 1, true, Math.PI / 2 + 0.35, Math.PI - 0.7); g.translate(0, -0.5, 0); return g; }), sideMat(c.capeCol || '#5B3A9E'), [0, 0, 0]), col = M(G.tor(0.9, 0.08, 4, 18, Math.PI * 1.1), mat('#E8B730'), [0, -0.01, 0], [Math.PI / 2, 0, -Math.PI * 0.05 + Math.PI]); var g = grp(cl, col); g.userData.cape = 1; tk.push(function (t) { cl.rotation.x = -0.06 - Math.sin(t * 2.2) * 0.04; }); return g; },
+    hero_cape: function (c, tk) { c.capeCol = '#C2283A'; var g = BACK.cloak(c, tk); c.capeCol = null; return g; },
     butterfly_wings: function (c, tk) { return wingPair(BUTTER, sideMat('#F59AD0', { emissive: '#5A1E48', transparent: true, opacity: 0.9 }), 0.95, tk, 4); },
     wings: function (c, tk) { return wingPair(FEATHER, sideMat('#FFFFFF', { emissive: '#4A4A3A', roughness: 0.8 }), 0.95, tk, 2.6); },
     demon_wings: function (c, tk) { return wingPair(BAT, sideMat('#5A1424', { emissive: '#2A0008' }), 0.95, tk, 3.2); },
     rainbow_wings: function (c, tk) { var g = wingPair(FEATHER, sideMat('#BFD9FF'), 0.85, tk, 2.8); var cols = ['#FFB3C6', '#FFE29A', '#B8F0C4', '#B3D4FF']; cols.forEach(function (cc, i) { [g.children[0], g.children[1]].forEach(function (side, k) { side.add(M(G.wing(FEATHER, 0.06), sideMat(cc), [0, -0.02 - i * 0.02, 0.01 + i * 0.01], null, [(k ? 1 : -1) * (0.75 - i * 0.12), 0.75 - i * 0.12, 1])); }); }); return g; },
     snow_wings: function (c, tk) { return wingPair(FEATHER, sideMat('#CFF3FF', { transparent: true, opacity: 0.75, emissive: '#2A5A70', roughness: 0.2 }), 0.95, tk, 2.4); },
     phoenix_wings: function (c, tk) { var g = wingPair(FEATHER, sideMat('#FF6A2A', { emissive: '#8A2000' }), 1.05, tk, 3.6); [g.children[0], g.children[1]].forEach(function (side, k) { side.add(M(G.wing(FEATHER, 0.06), glowMat('#FFD24A', 0.6), [0, 0, 0.03], null, [(k ? 1 : -1) * 0.7, 0.7, 1])); }); return g; },
-    jetpack: function (c, tk) { var m = mat('#8E98A8', { metalness: 0.7, roughness: 0.35 }), f = [M(G.cone(0.14, 0.45, 8), glowMat('#FF9A2E', 0.85), [-0.25, -0.72, -0.8], [Math.PI, 0, 0]), M(G.cone(0.14, 0.45, 8), glowMat('#FF9A2E', 0.85), [0.25, -0.72, -0.8], [Math.PI, 0, 0])];
-      var g = grp(M(G.cyl(0.2, 0.2, 0.9, 10), m, [-0.25, 0.05, -0.8]), M(G.cyl(0.2, 0.2, 0.9, 10), m, [0.25, 0.05, -0.8]), M(G.box(0.4, 0.6, 0.2), mat('#4A5468', { metalness: 0.5 }), [0, 0.1, -0.68]), f[0], f[1]); tk.push(function (t) { var s = 0.8 + Math.random() * 0.4; f[0].scale.set(1, s, 1); f[1].scale.set(1, 1.2 - s + 0.8, 1); }); return g; },
-    fox_tail: function (c, tk) { var g = new (T().Group)(), tails = []; for (var i = 0; i < 9; i++) { var a = (i - 4) * 0.28, tl = grp(M(G.cone(0.26, 1.5, 7), mat('#FF8A3A', { emissive: '#7A2A00' }), [0, 0.75, 0]), M(G.cone(0.14, 0.5, 7), glowMat('#FFE07A', 0.9), [0, 1.45, 0])); tl.position.set(0, -0.85, -0.6); tl.rotation.set(-0.9, 0, a); tails.push(tl); g.add(tl); }
-      tk.push(function (t) { tails.forEach(function (tl, i) { tl.rotation.z = (i - 4) * 0.28 + Math.sin(t * 2 + i) * 0.08; }); }); return g; }
+    jetpack: function (c, tk) { var m = mat('#8E98A8', { metalness: 0.7, roughness: 0.35 }), f = [M(G.cone(0.14, 0.45, 8), glowMat('#FF9A2E', 0.85), [-0.25, -0.75, -0.2], [Math.PI, 0, 0]), M(G.cone(0.14, 0.45, 8), glowMat('#FF9A2E', 0.85), [0.25, -0.75, -0.2], [Math.PI, 0, 0])];
+      var g = grp(M(G.cyl(0.2, 0.2, 0.9, 10), m, [-0.25, -0.05, -0.2]), M(G.cyl(0.2, 0.2, 0.9, 10), m, [0.25, -0.05, -0.2]), M(G.box(0.55, 0.7, 0.3), mat('#4A5468', { metalness: 0.3 }), [0, 0.0, 0.02]), f[0], f[1]); g.scale.setScalar(1.7); g.position.set(0, -0.35, 0.22); g = grp(g); tk.push(function (t) { var s = 0.8 + Math.random() * 0.4; f[0].scale.set(1, s, 1); f[1].scale.set(1, 1.2 - s + 0.8, 1); }); return g; },
+    fox_tail: function (c, tk) { var g = new (T().Group)(), tails = []; for (var i = 0; i < 9; i++) { var a = (i - 4) * 0.14, tl = grp(M(G.cone(0.22, 1.3, 7), mat('#FF8A3A', { emissive: '#7A2A00' }), [0, 0.65, 0]), M(G.cone(0.12, 0.42, 7), glowMat('#FFE07A', 0.9), [0, 1.27, 0])); tl.position.set(0, -1.6, -0.1); tl.rotation.set(-0.55 - Math.abs(i - 4) * 0.06, 0, a); tl.scale.setScalar(1.45); tails.push(tl); g.add(tl); }
+      tk.push(function (t) { tails.forEach(function (tl, i) { tl.rotation.z = (i - 4) * 0.14 + Math.sin(t * 2 + i) * 0.06; }); }); return g; }
   };
   /* 손 소품: 원점 = 손, 단위 = 머리 반지름, y+ 위로 세워 든다 */
   var HAND = {
@@ -557,7 +562,7 @@
     addFace(rig, av.face);
     var hc = a.head.c, hr = a.headR;
     /* 머리 — 머리 가운데 · 머리 반지름 단위 */
-    if (w.head && HEAD[w.head]) { var h = HEAD[w.head](ctx, tk); h.scale.setScalar(hr * 0.98); attach(rig, 'head', h, V(hc.x, hc.y - a.head.ry * 0.05, hc.z)); }
+    if (w.head && HEAD[w.head]) { var h = HEAD[w.head](ctx, tk); h.scale.set(a.head.rx * 1.0, a.head.ry * 0.98, a.head.rz * 1.0); attach(rig, 'head', h, V(hc.x, hc.y - a.head.ry * 0.05, hc.z)); }
     /* 눈 — 얼굴 구 단위 */
     if (w.eye && EYE[w.eye]) { var e = EYE[w.eye](ctx, tk); e.scale.setScalar(a.face.r); attach(rig, 'head', e, a.face.c); }
     /* 몸 — 몸통 가운데 · 어깨 반폭 단위 */
@@ -565,9 +570,14 @@
     function bodyAt(o) { o.scale.set(sw, (a.neckY - a.hipY) / 2, sw * Math.max(0.55, tz * 1.6)); attach(rig, 'body', o, tc); }
     if (w.scarf) bodyAt(BODYX.scarf(ctx, tk));
     if (w.body && BODYX[w.body]) bodyAt(BODYX[w.body](ctx, tk));
-    if (w.back && BACK[w.back]) { var bk = BACK[w.back](ctx, tk); bk.scale.set(sw, sw, sw); attach(rig, 'body', bk, V(0, a.neckY - (a.neckY - a.hipY) * 0.42, tc.z + (a.backZ - tc.z) * 0.2)); }
+    if (w.back && BACK[w.back]) {
+      var bk = BACK[w.back](ctx, tk);
+      if (bk.userData.cape) {   /* 망토: 목에서 무릎까지, 어깨 너비 */
+        var capeH = a.neckY - a.kneeY; bk.scale.set(sw * 1.05, capeH, Math.max(0.6, tz) * sw * 1.15); attach(rig, 'body', bk, V(0, a.neckY - 0.01, tc.z));
+      } else { bk.scale.setScalar(sw * 1.25); attach(rig, 'body', bk, V(0, a.backPt.y, a.backPt.z - 0.006)); }
+    }
     /* 손 — 오른손(armR 쪽)에 든다 */
-    if (w.hand && HAND[w.hand]) { var hd = HAND[w.hand](ctx, tk); hd.scale.setScalar(hr * 0.85); attach(rig, 'elbowR', hd, V(a.handR.x + 0.01, a.handR.y - 0.03, a.handR.z + 0.035)); hd.rotation.set(0.1, 0, -0.35); }
+    if (w.hand && HAND[w.hand]) { var hd = HAND[w.hand](ctx, tk); hd.scale.setScalar(hr * 0.85); attach(rig, 'elbowR', hd, V(a.handR.x, a.handR.y - 0.025, a.handR.z + 0.03)); var rr0 = Math.atan2(Math.abs(a.handR.x - a.bone.armR.x), Math.max(0.01, a.bone.armR.y - a.handR.y)); hd.rotation.set(0.12, 0, rr0 - 0.12); }
     /* 오라 — 학생 뿌리(무대) 기준 */
     if (w.aura && AURA[w.aura]) { var au = AURA[w.aura](ctx, tk); rig.group.add(au); rig.stu.parts.push(au); }
     rig.stu.worn = w;
@@ -646,5 +656,29 @@
     return p;
   }
 
-  window.GNS_STU3D = { version: 3, dress: dress, undress: undress, tick: tick, dance: dance, DANCES: Object.keys(DANCE), FACE: FACE, faceCanvas: faceCanvas, ITEMS: { head: Object.keys(HEAD), eye: Object.keys(EYE), body: Object.keys(BODYX), back: Object.keys(BACK), hand: Object.keys(HAND), aura: Object.keys(AURA) } };
+  /* 🏆 황금 동상 — 같은 3D 학생(소품까지)을 금빛 재질로 바꾼다. off 면 원래 재질로 */
+  var GOLD = null;
+  function goldMats() {
+    if (GOLD) return GOLD;
+    var THREE = T(), p = { color: 0xE3B341, roughness: 0.34, metalness: 0.3, emissive: 0x4A3000, emissiveIntensity: 0.35, flatShading: false };
+    var a = new THREE.MeshStandardMaterial(p), b = new THREE.MeshStandardMaterial(p); b.skinning = true;
+    a.userData.stuShared = 1; b.userData.stuShared = 1;
+    return (GOLD = { mesh: a, skin: b });
+  }
+  function setGold(rig, on) {
+    if (!rig || !rig.group) return;
+    var g = goldMats();
+    rig.group.traverse(function (o) {
+      if (!o.isMesh) return;
+      if (on) {
+        if (!o.userData.origMat) o.userData.origMat = o.material;
+        var om = o.userData.origMat;
+        if (om && om.blending === 2) { o.visible = false; return; }          /* 빛 효과(더하기 섞기)는 동상에서 감춘다 */
+        if (om && om.map && om.transparent && o.renderOrder === 2) { o.visible = false; return; }   /* 얼굴 그림도 금상에선 감춘다 */
+        o.material = o.isSkinnedMesh ? g.skin : g.mesh;
+      } else if (o.userData.origMat) { o.material = o.userData.origMat; o.visible = true; o.userData.origMat = null; }
+    });
+    rig.stuGold = !!on;
+  }
+  window.GNS_STU3D = { version: 4, setGold: setGold, dress: dress, undress: undress, tick: tick, dance: dance, DANCES: Object.keys(DANCE), FACE: FACE, faceCanvas: faceCanvas, ITEMS: { head: Object.keys(HEAD), eye: Object.keys(EYE), body: Object.keys(BODYX), back: Object.keys(BACK), hand: Object.keys(HAND), aura: Object.keys(AURA) } };
 })();

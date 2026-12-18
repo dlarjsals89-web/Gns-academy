@@ -592,7 +592,7 @@
     if (STU3D_Q) { STU3D_Q.push(cb); return; }
     STU3D_Q = [cb];
     var sc = document.createElement('script');
-    sc.src = ASSET_BASE + 'gns-student3d.js?v=3';
+    sc.src = ASSET_BASE + 'gns-student3d.js?v=4';
     sc.onload = function () { var q = STU3D_Q || []; STU3D_Q = null; q.forEach(function (fn) { try { fn(); } catch (e) { } }); };
     sc.onerror = function () { STU3D_Q = null; };
     document.head.appendChild(sc);
@@ -1059,5 +1059,98 @@
     });
   }
 
-  window.GNS_HERO3D = { build: build, heroById: heroById, Show: Show, fxTick: fxTick, dispose: dispose, version: 14, buildStudent: buildStudent, studentModelKey: studentModelKey, GLB_STUDENT: GLB_STUDENT };
+  /* =====================================================================
+     🧊 3D 학생 뷰어 — 피팅룸 · 춤 미리보기 · 캐릭터 고르기 화면이 함께 쓴다
+     studentViewer(canvas, { av:()=>아바타, sid:()=>학생id, dance:()=>춤id, dist, ty, spin, gold })
+     · 화면에 보일 때만 그린다(30fps) · 끌면 돌아간다 · 옷만 바뀌면 다시 불러오지 않고 갈아입힌다
+     ===================================================================== */
+  function studentViewer(cv, o) {
+    var THREE = three(); o = o || {};
+    if (!THREE || !cv) return null;
+    var R;
+    try { R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); } catch (e) { return null; }
+    R.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    var scene = new THREE.Scene();
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x4a5468, 1.0));
+    var dl = new THREE.DirectionalLight(0xffffff, 0.75); dl.position.set(2, 4, 3); scene.add(dl);
+    var floor = new THREE.Mesh(new THREE.CircleGeometry(1.25, 40), new THREE.MeshBasicMaterial({ color: 0x8FD3FF, transparent: true, opacity: 0.14 }));
+    floor.rotation.x = -Math.PI / 2; floor.position.y = 0.005; scene.add(floor);
+    var cam = new THREE.PerspectiveCamera(30, 1, 0.05, 60);
+    var v = { rig: null, key: '', raf: 0, t0: performance.now(), yaw: o.yaw == null ? 0.35 : o.yaw, drag: null, last: 0, dead: false };
+    cv.style.touchAction = 'pan-y'; cv.style.cursor = 'grab';
+    cv.addEventListener('pointerdown', function (e) { v.drag = { x: e.clientX, y0: v.yaw }; try { cv.setPointerCapture(e.pointerId); } catch (er) { } });
+    cv.addEventListener('pointermove', function (e) { if (v.drag) v.yaw = v.drag.y0 - (e.clientX - v.drag.x) * 0.012; });
+    var up = function () { v.drag = null; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    function avNow() { try { return o.av ? o.av() : {}; } catch (e) { return {}; } }
+    function sync() {
+      var av = avNow(), sid = o.sid ? o.sid() : '', key = String(sid) + '|' + JSON.stringify(av);
+      if (key === v.key && v.rig) return;
+      var mk = studentModelKey(av, sid);
+      v.key = key;
+      if (v.rig && v.rig.model === mk && v.rig.ready && v.rig.dress) { v.rig.dress(av); return; }
+      if (v.rig) { scene.remove(v.rig.group); try { dispose(v.rig); } catch (e) { } v.rig = null; }
+      var rig = buildStudent(av, sid, { onFail: function () { v.dead = true; if (o.onFail) o.onFail(); }, onLoad: function (r) { if (o.gold && window.GNS_STU3D) setTimeout(function () { window.GNS_STU3D.setGold(r, true); }, 0); } });
+      if (rig && !rig.failed) { v.rig = rig; scene.add(rig.group); }
+    }
+    function loop(now) {
+      v.raf = requestAnimationFrame(loop);
+      if (now - v.last < 32) return; v.last = now;
+      var r = cv.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight || !r.width) return;
+      var w = Math.round(r.width), h = Math.round(r.height), pr = R.getPixelRatio();
+      if (cv.width !== Math.round(w * pr) || cv.height !== Math.round(h * pr)) { R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+      sync();
+      var t = (now - v.t0) / 1000, rig = v.rig;
+      if (rig && rig.ready && rig.modelObj && window.GNS_STU3D) {
+        window.GNS_STU3D.dance(rig, (o.dance && o.dance()) || 'idle', t);
+        var off = rig.stuOffset || { x: 0, y: 0 }; rig.group.position.set(off.x, off.y, 0);
+        rig._showManaged = true; fxTick(rig, t); rig._showManaged = false;
+      }
+      if (!v.drag && o.spin !== false) v.yaw += 0.0025;
+      var d = o.dist || 7.6, ty = o.ty == null ? 1.2 : o.ty;
+      cam.position.set(Math.sin(v.yaw) * d, ty + 0.55, Math.cos(v.yaw) * d); cam.lookAt(0, ty, 0);
+      R.render(scene, cam);
+    }
+    v.raf = requestAnimationFrame(loop);
+    return {
+      refresh: function () { v.key = ''; },
+      stop: function () { if (v.raf) cancelAnimationFrame(v.raf); v.raf = 0; },
+      start: function () { if (!v.raf) v.raf = requestAnimationFrame(loop); },
+      get failed() { return v.dead; }
+    };
+  }
+  /* 📸 3D 학생 한 장 사진 — 작은 자리(산 야영지 등)에 쓸 정지 그림. 렌더러 하나를 나눠 쓰고 결과는 캐시 */
+  var SNAP = { R: null, cache: {}, q: [] };
+  function studentSnapshot(av, sid, w, h, cb, opt) {
+    var THREE = three(); opt = opt || {};
+    var key = String(sid) + '|' + JSON.stringify(av) + '|' + w + 'x' + h + '|' + (opt.pose || 'idle');
+    if (SNAP.cache[key]) return cb(SNAP.cache[key]);
+    if (!THREE) return cb(null);
+    try {
+      if (!SNAP.R) { SNAP.cv = document.createElement('canvas'); SNAP.R = new THREE.WebGLRenderer({ canvas: SNAP.cv, antialias: true, alpha: true, preserveDrawingBuffer: true }); }
+    } catch (e) { return cb(null); }
+    var scene = new THREE.Scene();
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x4a5468, 1.0));
+    var dl = new THREE.DirectionalLight(0xffffff, 0.75); dl.position.set(2, 4, 3); scene.add(dl);
+    var done = false;
+    var rig = buildStudent(av, sid, { onFail: function () { if (!done) { done = true; cb(null); } } });
+    if (!rig || rig.failed) return cb(null);
+    scene.add(rig.group);
+    var tries = 0;
+    (function wait() {
+      if (done) return;
+      if (!(rig.ready && rig.modelObj && window.GNS_STU3D && rig.stu)) { if (++tries > 200) { done = true; return cb(null); } return setTimeout(wait, 60); }
+      setTimeout(function () {
+        window.GNS_STU3D.dance(rig, opt.pose || 'idle', opt.t || 0.6);
+        rig._showManaged = true; fxTick(rig, 0); rig._showManaged = false;
+        SNAP.R.setPixelRatio(1); SNAP.R.setSize(w, h, false);
+        var cam = new THREE.PerspectiveCamera(30, w / h, 0.05, 60);
+        cam.position.set(Math.sin(0.35) * 6.6, 1.7, Math.cos(0.35) * 6.6); cam.lookAt(0, 1.15, 0);
+        SNAP.R.setClearColor(0x000000, 0); SNAP.R.render(scene, cam);
+        var url = null; try { url = SNAP.cv.toDataURL('image/png'); } catch (e) { }
+        try { dispose(rig); } catch (e) { }
+        done = true; if (url) SNAP.cache[key] = url; cb(url);
+      }, 120);
+    })();
+  }
+  window.GNS_HERO3D = { build: build, heroById: heroById, Show: Show, fxTick: fxTick, dispose: dispose, version: 15, studentViewer: studentViewer, studentSnapshot: studentSnapshot, buildStudent: buildStudent, studentModelKey: studentModelKey, GLB_STUDENT: GLB_STUDENT };
 })();
