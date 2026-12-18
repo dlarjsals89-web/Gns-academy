@@ -3971,6 +3971,15 @@ create policy gns_state_rw on public.gns_state
     if (!raw && settings.apiKey) {
       try { raw = await directPaperId(prompt, img, model); } catch (err) { raw = null; }
     }
+    /* 🟠 Gemini가 과부하(503)로 이름·단원을 못 읽었으면 Claude가 대신 읽는다 (2026-12-18: 과부하 날 모든 시험지가 한 학생으로 붙던 문제) */
+    if (!raw && claudeReady()) {
+      try {
+        const t = await claudeCall([img], prompt + "\n\n반드시 JSON 객체 하나만 답한다. 형식은 위 스키마 필드 그대로.", 1500);
+        const m = String(t || "").match(/\{[\s\S]*\}/);
+        raw = m ? JSON.parse(m[0]) : null;
+        if (raw) raw._by = "claude";
+      } catch (err) { raw = null; }
+    }
     return raw ? normalizePaperPick(raw) : null;
   }
 
@@ -4045,7 +4054,7 @@ create policy gns_state_rw on public.gns_state
       try { if (p1) await photoSave(key + "#done" + stamp, 1, p1); if (p2) await photoSave(key + "#done" + stamp, 2, p2); scanPruneDone(); } catch (err) {}
     } else if (p1 || p2 || d.result) {
       const id = "INBOX|" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5) + "|0";
-      const why = "같은 자리에 새 시험지가 와서 확인함으로 옮김" + (d._autoHold ? " · " + d._autoHold : "");
+      const why = (d.result ? "같은 자리에 새 시험지가 와서 확인함으로 옮김" : "채점 전에 같은 학생·단원의 새 시험지가 와서 옮김 (스캔이 한가할 때 자동으로 다시 채점)") + (d._autoHold ? " · " + d._autoHold : "");
       const c = Object.assign({}, d, { photo: p1, photo2: p2, hasPhoto: !!p1, hasPhoto2: !!p2, _inK: k, _inStu: sid, _inName: stu.name || "학생", _inAt: Date.now(), _inWhy: why.slice(0, 90) });
       delete c._autoSavePending; delete c._paperPick;
       zone[id] = c;
@@ -4708,6 +4717,34 @@ create policy gns_state_rw on public.gns_state
      원장님이 확인함에서 ‘열기’를 누르면 그 학생·단원·자리로 되돌려 놓고 평소처럼 O/X·확정한다. */
   function inboxKeys() { return Object.keys(zone).filter(k2 => k2.indexOf("INBOX|") === 0).sort((a, b) => ((zone[a] || {})._inAt || 0) - ((zone[b] || {})._inAt || 0)); }
   function inboxCount() { return inboxKeys().length; }
+  /* 🔁 확인함에 ‘채점 전’(채점 실패·채점 전에 자리에서 밀려남)으로 들어온 시험지는 스캔이 한가할 때 자동으로 다시 채점한다
+     (2026-12-18 원장님: 채점 전인 시험지가 왜 확인함에 있냐) · 시험지마다 2번까지 · 원장님이 화면을 만지는 중이면 기다린다 */
+  let inboxRegradeAt = 0;
+  async function inboxAutoRegrade() {
+    if (!SCAN.watching || SCAN.busy || grading || (SCAN.queue && SCAN.queue.length)) return;
+    if (Date.now() - inboxRegradeAt < 30000) return;
+    if (Date.now() - (window.__gnsLastTouch || 0) < 20000) return;
+    if ($("#inboxReview") && $("#inboxReview").style.display === "block") return;
+    const id = inboxKeys().find(x => { const c = zone[x]; return c && !c.result && !c.confirmed && (c.photo || c.hasPhoto) && (c._regrade || 0) < 2; });
+    if (!id) return;
+    inboxRegradeAt = Date.now();
+    const c = zone[id];
+    c._regrade = (c._regrade || 0) + 1;
+    persistZone();
+    const k = c._inK || 1;
+    SCAN.busy = true;
+    try {
+      await inboxOpen(id);
+      const e = entry(k);
+      if (e && !e.result && (e.photo || e.hasPhoto)) {
+        toast("🔁 확인함의 채점 전 시험지를 다시 채점합니다 · " + studentName() + " · " + k + "번 자리");
+        await scanGradeAndMaybeSave(k, !!SCAN.autoSave);
+      }
+    } catch (err) { }
+    finally { SCAN.busy = false; }
+  }
+  setInterval(() => { inboxAutoRegrade().catch(() => {}); }, 15000);
+  ["pointerdown", "keydown"].forEach(ev => document.addEventListener(ev, () => { window.__gnsLastTouch = Date.now(); }, { passive: true }));
   async function inboxPark(k, why) {
     const fromKey = storeKey(k), e = zone[fromKey];
     if (!e || e.confirmed || !(e.photo || e.hasPhoto || e.photo2 || e.hasPhoto2)) return false;
@@ -4740,7 +4777,7 @@ create policy gns_state_rw on public.gns_state
     /* 그 자리에 다른 시험지가 있으면 — 확정된 건 비우고, 확정 전이면 그것을 확인함으로 바꿔 넣는다 */
     if (cur && (cur.photo || cur.hasPhoto || cur.photo2 || cur.hasPhoto2)) {
       if (cur.confirmed) await scanClearSlot(k);
-      else await inboxPark(k, "확인함 시험지를 열면서 자리를 비움");
+      else await inboxPark(k, cur.result ? "확인함 시험지를 열면서 자리를 비움" : "채점 전 — 확인함 시험지를 여느라 잠시 옮김 (스캔이 한가할 때 자동으로 다시 채점)");
     }
     const t = Object.assign({}, c);
     ["_inK", "_inStu", "_inName", "_inAt", "_inWhy"].forEach(x => delete t[x]);
@@ -5305,7 +5342,7 @@ create policy gns_state_rw on public.gns_state
     fin._autoSavePending = false;
     /* 📥 확정되지 않은 시험지는 확인함으로 — 자리를 비워 다음 시험지가 바로 들어오게 */
     if (!fin.confirmed && (fin.result || fin.lastError) && (fin.result || {}).src !== "sample") {
-      if (threw || fin.lastError) holdWhy = "채점 실패 — 열어서 ‘AI 채점 실행’을 다시 눌러 주세요";
+      if (threw || fin.lastError) holdWhy = "채점 실패(" + scanErrText(threw || fin.lastError).slice(0, 40) + ") — 스캔이 한가할 때 자동으로 다시 채점합니다";
       try { await inboxPark(k, holdWhy); } catch (err) {}
     }
     return fin;
@@ -8390,6 +8427,8 @@ create policy gns_state_rw on public.gns_state
       sides: verSheet(e) ? (keyPlan(e) || { pages: [] }).pages.map(x => x.slot) : undefined
     }, 120000);
     if (!j || !j.primary) throw new Error("서버 응답을 해석하지 못했습니다");
+    /* Gemini 과부하로 서버가 가벼운 모델(flash-lite)로 대신 채점했으면 정확도가 떨어진다 — 버리고 다시 채점한다 */
+    if (/lite/.test(String(j.model || "")) && !/lite/.test(model)) throw new Error("Gemini 과부하 — 가벼운 모델로만 채점돼 다시 채점합니다");
     const res = normalizeResult(j.primary, e, "ai", j.model || model);
     if (j.second && Array.isArray(j.second.items)) applySecond(res, j.second.items, j.second_model);
     else if (settings.dual && !claudeReady()) res.dual = { model: "", diff: 0, compared: 0, failed: true };
