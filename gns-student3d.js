@@ -13,11 +13,12 @@
   'use strict';
   /* 모델별 얼굴 구(球) — 모델 좌표(정규화 전) · 얼굴 피부색. tools 로 꼭짓점에서 맞춰 낸 값 */
   var FACE = {
-    boy1:  { c: [-0.0001, 0.3093, 0.0955], r: 0.0944, skin: '#C49D85' },
-    boy2:  { c: [-0.0011, 0.2699, 0.0394], r: 0.0905, skin: '#BC957F' },
-    girl1: { c: [-0.0018, 0.3009, 0.0791], r: 0.0976, skin: '#C1957D' },
-    girl2: { c: [-0.0018, 0.3042, 0.1110], r: 0.0897, skin: '#C19986' }
+    boy1:  { c: [-0.0001, 0.3093, 0.0955], r: 0.0944, skin: '#C49D85', L: [73, 119], R: [183, 119], M: [128, 208], ew: 21, eh: 16 },
+    boy2:  { c: [-0.0011, 0.2699, 0.0394], r: 0.0905, skin: '#BC957F', L: [73, 102], R: [183, 102], M: [128, 184], ew: 21, eh: 15 },
+    girl1: { c: [-0.0018, 0.3009, 0.0791], r: 0.0976, skin: '#C1957D', L: [72, 106], R: [184, 106], M: [128, 190], ew: 22, eh: 17 },
+    girl2: { c: [-0.0018, 0.3042, 0.1110], r: 0.0897, skin: '#C19986', L: [75, 104], R: [181, 104], M: [128, 166], ew: 21, eh: 17 }
   };
+
   /* 모델별 겉옷 범위 — 허리선(모델 좌표 y) · 소매 포함 여부 · 흰 셔츠 밝기 기준 */
   var GARMENT = {
     boy1:  { waist: -0.105, arms: 1, white: 0.6 },
@@ -169,89 +170,120 @@
      😊 표정 16종 — 얼굴 앞 구면 조각에 캔버스 그림
      ===================================================================== */
   var FACE_W = 256;
-  function faceCanvas(id, skin) {
+  /* 얼굴 그림 좌표 = 얼굴 구 조각 텍스처(256×256) · 모델마다 원래 눈·입 자리(FACE.L·R·M)에 그 크기로 그린다 */
+  function faceCanvas(id, skin, lay) {
+    lay = lay || FACE.girl2;
     var c = document.createElement('canvas'); c.width = c.height = FACE_W;
-    var x = c.getContext('2d'), W = FACE_W;
-    /* 바탕은 투명 — 원래 눈코입은 꼭짓점 색에서 피부색으로 지워 두고(cleanFace), 여기엔 표정만 그린다 */
+    var x = c.getContext('2d');
     x.lineCap = 'round'; x.lineJoin = 'round';
-    x.translate(W / 2, 0); x.scale(1.45, 1.45); x.translate(-W / 2, -38);
-    var EL = [99, 134], ER = [157, 134], MO = [128, 180], INK = '#2A1A14', BROW = '#4A3226';
+    var EL = lay.L, ER = lay.R, MO = lay.M, ew = lay.ew, eh = lay.eh, INK = 'rgba(46,28,22,.95)', BROW = 'rgba(70,46,36,.85)';
+    var by = EL[1] - eh - 15;   /* 눈썹 높이 */
     function eye(p, o) {
       o = o || {};
-      var rx = o.rx || 15, ry = o.ry || 20, cx = p[0], cy = p[1];
-      x.fillStyle = '#FFFFFF'; x.beginPath(); x.ellipse(cx, cy, rx + 2, ry + 2, 0, 0, 7); x.fill();
-      var gi = x.createLinearGradient(0, cy - ry, 0, cy + ry); gi.addColorStop(0, o.c0 || '#1B1210'); gi.addColorStop(0.6, o.c1 || '#4A2E22'); gi.addColorStop(1, o.c2 || '#9A6644');
-      x.fillStyle = gi; x.beginPath(); x.ellipse(cx, cy + 1, rx, ry, 0, 0, 7); x.fill();
-      x.fillStyle = '#FFFFFF'; x.beginPath(); x.arc(cx - rx * 0.35, cy - ry * 0.4, rx * 0.42, 0, 7); x.fill();
-      x.beginPath(); x.arc(cx + rx * 0.4, cy + ry * 0.45, rx * 0.18, 0, 7); x.fill();
-      x.strokeStyle = INK; x.lineWidth = 5; x.beginPath(); x.ellipse(cx, cy - 2, rx + 3, ry + 1, 0, Math.PI * 1.08, Math.PI * 1.92); x.stroke();
+      var rx = (o.rx || 1) * ew * 0.98, ry = (o.ry || 1) * eh * 1.12, cx = p[0], cy = p[1];
+      x.save(); x.beginPath(); x.ellipse(cx, cy, rx + 2, ry + 1, 0, 0, 7); x.clip();
+      x.fillStyle = '#FAF7F3'; x.fillRect(cx - rx - 3, cy - ry - 3, rx * 2 + 6, ry * 2 + 6);
+      var gi = x.createLinearGradient(0, cy - ry, 0, cy + ry); gi.addColorStop(0, o.c0 || '#1E1310'); gi.addColorStop(0.55, o.c1 || '#4E3124'); gi.addColorStop(1, o.c2 || '#9C6A48');
+      x.fillStyle = gi; x.beginPath(); x.ellipse(cx, cy + ry * 0.08, rx * 0.86, ry * 1.02, 0, 0, 7); x.fill();
+      x.fillStyle = 'rgba(14,8,6,.85)'; x.beginPath(); x.ellipse(cx, cy + ry * 0.05, rx * 0.4, ry * 0.5, 0, 0, 7); x.fill();
+      /* 윗눈꺼풀 그늘 */
+      var sh = x.createLinearGradient(0, cy - ry, 0, cy - ry * 0.2); sh.addColorStop(0, 'rgba(40,20,14,.45)'); sh.addColorStop(1, 'rgba(40,20,14,0)');
+      x.fillStyle = sh; x.fillRect(cx - rx - 3, cy - ry - 3, rx * 2 + 6, ry);
+      x.restore();
+      x.fillStyle = 'rgba(255,255,255,.95)'; x.beginPath(); x.ellipse(cx - rx * 0.32, cy - ry * 0.36, rx * 0.26, ry * 0.26, 0, 0, 7); x.fill();
+      x.fillStyle = 'rgba(255,255,255,.7)'; x.beginPath(); x.arc(cx + rx * 0.34, cy + ry * 0.4, rx * 0.11, 0, 7); x.fill();
+      /* 윗속눈썹 선 — 바깥 끝을 살짝 뺀다 */
+      var s = p === EL ? -1 : 1;
+      x.strokeStyle = INK; x.lineWidth = 3.4; x.beginPath(); x.moveTo(cx - s * (rx + 1), cy - ry * 0.25); x.quadraticCurveTo(cx, cy - ry * 1.32, cx + s * (rx + 2), cy - ry * 0.4); x.lineTo(cx + s * (rx + 5), cy - ry * 0.62); x.stroke();
+      x.strokeStyle = 'rgba(46,28,22,.35)'; x.lineWidth = 1.6; x.beginPath(); x.ellipse(cx, cy + 1, rx * 0.85, ry * 0.98, 0, Math.PI * 0.2, Math.PI * 0.8); x.stroke();
     }
-    function shut(p, up) { x.strokeStyle = INK; x.lineWidth = 5.5; x.beginPath(); if (up === false) { x.moveTo(p[0] - 15, p[1] - 4); x.quadraticCurveTo(p[0], p[1] + 10, p[0] + 15, p[1] - 4); } else { x.moveTo(p[0] - 16, p[1] + 5); x.quadraticCurveTo(p[0], p[1] - 12, p[0] + 16, p[1] + 5); } x.stroke(); }
-    function line(p, w) { x.strokeStyle = INK; x.lineWidth = 5; x.beginPath(); x.moveTo(p[0] - (w || 14), p[1]); x.lineTo(p[0] + (w || 14), p[1]); x.stroke(); }
+    function shut(p, up) { var w = ew * 1.0; x.strokeStyle = INK; x.lineWidth = 3.4; x.beginPath(); if (up === false) { x.moveTo(p[0] - w, p[1] - 1); x.quadraticCurveTo(p[0], p[1] + eh * 0.55, p[0] + w, p[1] - 1); } else { x.moveTo(p[0] - w, p[1] + eh * 0.25); x.quadraticCurveTo(p[0], p[1] - eh * 0.75, p[0] + w, p[1] + eh * 0.25); } x.stroke(); }
     function brows(lift, tilt) {
-      x.strokeStyle = BROW; x.lineWidth = 5;
-      var y0 = 106 - (lift || 0), t = tilt || 0;
-      x.beginPath(); x.moveTo(EL[0] - 16, y0 + t); x.quadraticCurveTo(EL[0], y0 - 5, EL[0] + 14, y0 - t); x.stroke();
-      x.beginPath(); x.moveTo(ER[0] - 14, y0 - t); x.quadraticCurveTo(ER[0], y0 - 5, ER[0] + 16, y0 + t); x.stroke();
+      x.strokeStyle = BROW; x.lineWidth = 3; var y0 = by - (lift || 0), t = tilt || 0, w = ew * 0.8;
+      x.beginPath(); x.moveTo(EL[0] - w, y0 + 2 + t); x.quadraticCurveTo(EL[0], y0 - 3, EL[0] + w * 0.9, y0 - t); x.stroke();
+      x.beginPath(); x.moveTo(ER[0] - w * 0.9, y0 - t); x.quadraticCurveTo(ER[0], y0 - 3, ER[0] + w, y0 + 2 + t); x.stroke();
     }
-    function blush(a) { [[80, 164], [176, 164]].forEach(function (q) { var b = x.createRadialGradient(q[0], q[1], 1, q[0], q[1], 18); b.addColorStop(0, 'rgba(255,120,130,' + (a || 0.45) + ')'); b.addColorStop(1, 'rgba(255,120,130,0)'); x.fillStyle = b; x.fillRect(q[0] - 20, q[1] - 20, 40, 40); }); }
+    function blush(a) { [[EL[0] - 4, EL[1] + eh + 14], [ER[0] + 4, ER[1] + eh + 14]].forEach(function (q) { var b = x.createRadialGradient(q[0], q[1], 1, q[0], q[1], ew * 0.9); b.addColorStop(0, 'rgba(240,110,110,' + (a || 0.32) + ')'); b.addColorStop(1, 'rgba(240,110,110,0)'); x.fillStyle = b; x.fillRect(q[0] - ew, q[1] - ew, ew * 2, ew * 2); }); }
     function mouth(kind) {
-      var cx = MO[0], cy = MO[1];
-      x.strokeStyle = '#8E3B33'; x.fillStyle = '#B4473E'; x.lineWidth = 4.5;
-      if (kind === 'smile') { x.beginPath(); x.moveTo(cx - 10, cy - 2); x.quadraticCurveTo(cx, cy + 8, cx + 10, cy - 2); x.stroke(); }
-      else if (kind === 'open') { x.beginPath(); x.moveTo(cx - 12, cy - 3); x.quadraticCurveTo(cx, cy + 16, cx + 12, cy - 3); x.closePath(); x.fill(); x.fillStyle = '#F07F86'; x.beginPath(); x.ellipse(cx, cy + 5, 6, 3, 0, 0, 7); x.fill(); }
-      else if (kind === 'grin') { x.beginPath(); x.moveTo(cx - 16, cy - 5); x.quadraticCurveTo(cx, cy + 20, cx + 16, cy - 5); x.closePath(); x.fill(); x.fillStyle = '#FFFFFF'; x.fillRect(cx - 12, cy - 5, 24, 4); }
-      else if (kind === 'o') { x.beginPath(); x.ellipse(cx, cy + 2, 6, 8, 0, 0, 7); x.fill(); }
-      else if (kind === 'frown') { x.beginPath(); x.moveTo(cx - 9, cy + 4); x.quadraticCurveTo(cx, cy - 5, cx + 9, cy + 4); x.stroke(); }
-      else if (kind === 'cat') { x.beginPath(); x.moveTo(cx - 12, cy - 2); x.quadraticCurveTo(cx - 6, cy + 6, cx, cy - 1); x.quadraticCurveTo(cx + 6, cy + 6, cx + 12, cy - 2); x.stroke(); }
-      else if (kind === 'smirk') { x.beginPath(); x.moveTo(cx - 9, cy + 1); x.quadraticCurveTo(cx + 4, cy + 4, cx + 11, cy - 5); x.stroke(); }
-      else if (kind === 'tongue') { x.beginPath(); x.moveTo(cx - 11, cy - 3); x.quadraticCurveTo(cx, cy + 8, cx + 11, cy - 3); x.stroke(); x.fillStyle = '#F07F86'; x.beginPath(); x.ellipse(cx + 3, cy + 6, 5, 6, 0, 0, 7); x.fill(); }
-      else if (kind === 'small') { x.beginPath(); x.moveTo(cx - 5, cy); x.lineTo(cx + 5, cy); x.stroke(); }
+      var cx = MO[0], cy = MO[1], w = ew * 0.6;
+      x.strokeStyle = 'rgba(110,40,34,.95)'; x.fillStyle = 'rgba(150,56,48,.97)'; x.lineWidth = 3.4;
+      if (kind === 'smile') { x.beginPath(); x.moveTo(cx - w, cy - 1); x.quadraticCurveTo(cx, cy + w * 0.7, cx + w, cy - 1); x.stroke(); }
+      else if (kind === 'open') { x.beginPath(); x.moveTo(cx - w * 1.05, cy - 2); x.quadraticCurveTo(cx, cy + w * 1.4, cx + w * 1.05, cy - 2); x.closePath(); x.fill(); x.fillStyle = 'rgba(232,120,126,.95)'; x.beginPath(); x.ellipse(cx, cy + w * 0.5, w * 0.5, w * 0.25, 0, 0, 7); x.fill(); }
+      else if (kind === 'grin') { x.beginPath(); x.moveTo(cx - w * 1.4, cy - 3); x.quadraticCurveTo(cx, cy + w * 1.8, cx + w * 1.4, cy - 3); x.closePath(); x.fill(); x.fillStyle = '#FFFFFF'; x.fillRect(cx - w * 1.1, cy - 3, w * 2.2, 3); }
+      else if (kind === 'o') { x.beginPath(); x.ellipse(cx, cy + 2, w * 0.45, w * 0.6, 0, 0, 7); x.fill(); }
+      else if (kind === 'frown') { x.beginPath(); x.moveTo(cx - w * 0.8, cy + 3); x.quadraticCurveTo(cx, cy - 3, cx + w * 0.8, cy + 3); x.stroke(); }
+      else if (kind === 'cat') { x.beginPath(); x.moveTo(cx - w * 1.1, cy - 1); x.quadraticCurveTo(cx - w * 0.55, cy + w * 0.6, cx, cy); x.quadraticCurveTo(cx + w * 0.55, cy + w * 0.6, cx + w * 1.1, cy - 1); x.stroke(); }
+      else if (kind === 'smirk') { x.beginPath(); x.moveTo(cx - w * 0.8, cy + 1); x.quadraticCurveTo(cx + w * 0.3, cy + 3, cx + w, cy - 3); x.stroke(); }
+      else if (kind === 'tongue') { x.beginPath(); x.moveTo(cx - w, cy - 2); x.quadraticCurveTo(cx, cy + w * 0.7, cx + w, cy - 2); x.stroke(); x.fillStyle = 'rgba(232,120,126,.95)'; x.beginPath(); x.ellipse(cx + w * 0.25, cy + w * 0.5, w * 0.4, w * 0.5, 0, 0, 7); x.fill(); }
+      else if (kind === 'small') { x.beginPath(); x.moveTo(cx - w * 0.45, cy); x.lineTo(cx + w * 0.45, cy); x.stroke(); }
     }
+    function cut(p, h) { x.globalCompositeOperation = 'destination-out'; x.fillStyle = '#000'; x.fillRect(p[0] - ew * 1.2, p[1] - eh * 1.6, ew * 2.4, eh * h); x.globalCompositeOperation = 'source-over'; }
     function star(p, r, col) { x.fillStyle = col; x.beginPath(); for (var i = 0; i < 10; i++) { var a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; x.lineTo(p[0] + Math.cos(a) * rr, p[1] + Math.sin(a) * rr); } x.closePath(); x.fill(); }
     function heart(p, s, col) { x.fillStyle = col; x.beginPath(); x.moveTo(p[0], p[1] + s); x.bezierCurveTo(p[0] - s * 1.6, p[1] - s * 0.2, p[0] - s * 0.8, p[1] - s * 1.4, p[0], p[1] - s * 0.5); x.bezierCurveTo(p[0] + s * 0.8, p[1] - s * 1.4, p[0] + s * 1.6, p[1] - s * 0.2, p[0], p[1] + s); x.fill(); }
     switch (id) {
-      case 'wink': brows(); eye(EL); shut(ER); mouth('smile'); blush(0.35); break;
-      case 'happy': brows(2); shut(EL); shut(ER); mouth('open'); blush(0.45); break;
-      case 'cool':
-        brows(-2, -3); eye(EL, { ry: 14 }); eye(ER, { ry: 14 });
-        x.globalCompositeOperation = 'destination-out'; x.fillRect(EL[0] - 22, EL[1] - 26, 44, 16); x.fillRect(ER[0] - 22, ER[1] - 26, 44, 16); x.globalCompositeOperation = 'source-over';
-        x.strokeStyle = INK; x.lineWidth = 5; x.beginPath(); x.moveTo(EL[0] - 18, EL[1] - 9); x.lineTo(EL[0] + 17, EL[1] - 10); x.moveTo(ER[0] - 17, ER[1] - 10); x.lineTo(ER[0] + 18, ER[1] - 9); x.stroke();
-        mouth('smirk'); break;
-      case 'cat': brows(); eye(EL, { ry: 18 }); eye(ER, { ry: 18 }); mouth('cat'); blush(0.35);
-        x.strokeStyle = 'rgba(90,60,50,.55)'; x.lineWidth = 2.5; [[66, 170, 50, 166], [66, 178, 50, 182], [190, 170, 206, 166], [190, 178, 206, 182]].forEach(function (l) { x.beginPath(); x.moveTo(l[0], l[1]); x.lineTo(l[2], l[3]); x.stroke(); }); break;
-      case 'blush': brows(0, 2); eye(EL); eye(ER); mouth('small'); blush(0.75);
-        x.strokeStyle = 'rgba(220,80,90,.6)'; x.lineWidth = 2.5; [72, 80, 88, 168, 176, 184].forEach(function (xx) { x.beginPath(); x.moveTo(xx, 160); x.lineTo(xx - 5, 170); x.stroke(); }); break;
-      case 'star': brows(3); eye(EL); eye(ER); star(EL, 13, '#FFD34D'); star(ER, 13, '#FFD34D'); mouth('open'); blush(0.35); break;
-      case 'focus': brows(-4, 5); eye(EL, { ry: 15 }); eye(ER, { ry: 15 }); mouth('small'); break;
-      case 'surprise': brows(8); x.fillStyle = '#FFFFFF'; x.beginPath(); x.arc(EL[0], EL[1], 17, 0, 7); x.arc(ER[0], ER[1], 17, 0, 7); x.fill();
-        x.fillStyle = INK; x.beginPath(); x.arc(EL[0], EL[1], 7, 0, 7); x.fill(); x.beginPath(); x.arc(ER[0], ER[1], 7, 0, 7); x.fill(); mouth('o'); break;
-      case 'sulk': brows(-1, -5); eye(EL, { ry: 16 }); eye(ER, { ry: 16 }); x.globalCompositeOperation = 'destination-out'; x.fillRect(EL[0] - 22, EL[1] - 28, 44, 14); x.fillRect(ER[0] - 22, ER[1] - 28, 44, 14); x.globalCompositeOperation = 'source-over'; mouth('frown'); break;
-      case 'heart': brows(3); heart(EL, 15, '#FF4F8B'); heart(ER, 15, '#FF4F8B'); x.fillStyle = '#FFFFFF'; x.beginPath(); x.arc(EL[0] - 6, EL[1] - 6, 3.5, 0, 7); x.arc(ER[0] - 6, ER[1] - 6, 3.5, 0, 7); x.fill(); mouth('open'); blush(0.5); break;
-      case 'sleepy': brows(-2); shut(EL, false); shut(ER, false); mouth('small'); blush(0.25);
-        x.fillStyle = '#7FA8E8'; x.font = '900 18px sans-serif'; x.fillText('z', 182, 104); x.font = '900 13px sans-serif'; x.fillText('z', 196, 92); break;
-      case 'smirk': x.strokeStyle = BROW; x.lineWidth = 5; x.beginPath(); x.moveTo(EL[0] - 16, 104); x.quadraticCurveTo(EL[0], 99, EL[0] + 14, 106); x.moveTo(ER[0] - 14, 102); x.quadraticCurveTo(ER[0], 92, ER[0] + 16, 98); x.stroke();
-        eye(EL, { ry: 15 }); eye(ER, { ry: 18 }); mouth('smirk'); break;
-      case 'teary': brows(-1, -4); eye(EL, { ry: 19 }); eye(ER, { ry: 19 }); mouth('frown');
-        x.fillStyle = 'rgba(120,190,255,.9)'; [[EL[0] + 10, EL[1] + 22], [ER[0] - 10, ER[1] + 22]].forEach(function (q) { x.beginPath(); x.moveTo(q[0], q[1] - 6); x.quadraticCurveTo(q[0] + 6, q[1] + 6, q[0], q[1] + 8); x.quadraticCurveTo(q[0] - 6, q[1] + 6, q[0], q[1] - 6); x.fill(); }); break;
-      case 'wink2': brows(); shut(EL); eye(ER); mouth('tongue'); blush(0.4); break;
-      case 'grin': brows(4); shut(EL); shut(ER); mouth('grin'); blush(0.45); break;
-      default: brows(); eye(EL); eye(ER); mouth('smile'); blush(0.3);   /* sparkle(반짝) · 기본 */
-        star([EL[0] + 19, EL[1] - 20], 4.5, '#FFF6C8'); star([ER[0] + 19, ER[1] - 20], 4.5, '#FFF6C8');
+      case 'wink': brows(); eye(EL); shut(ER); mouth('smile'); blush(); break;
+      case 'happy': brows(2); shut(EL); shut(ER); mouth('open'); blush(0.38); break;
+      case 'cool': brows(-2, -2); eye(EL, { ry: 0.85 }); eye(ER, { ry: 0.85 }); cut(EL, 0.95); cut(ER, 0.95);
+        x.strokeStyle = INK; x.lineWidth = 3.2; x.beginPath(); x.moveTo(EL[0] - ew * 0.85, EL[1] - eh * 0.55); x.lineTo(EL[0] + ew * 0.85, EL[1] - eh * 0.62); x.moveTo(ER[0] - ew * 0.85, ER[1] - eh * 0.62); x.lineTo(ER[0] + ew * 0.85, ER[1] - eh * 0.55); x.stroke(); mouth('smirk'); break;
+      case 'cat': brows(); eye(EL); eye(ER); mouth('cat'); blush();
+        x.strokeStyle = 'rgba(90,60,50,.4)'; x.lineWidth = 1.6; [-1, 1].forEach(function (s) { var bx = MO[0] + s * ew * 2.4; x.beginPath(); x.moveTo(bx, MO[1] - 4); x.lineTo(bx + s * 12, MO[1] - 7); x.moveTo(bx, MO[1] + 2); x.lineTo(bx + s * 12, MO[1] + 4); x.stroke(); }); break;
+      case 'blush': brows(0, 2); eye(EL); eye(ER); mouth('small'); blush(0.6);
+        x.strokeStyle = 'rgba(210,80,90,.45)'; x.lineWidth = 1.6; [-1, 1].forEach(function (s) { var q = s < 0 ? EL : ER; for (var i = 0; i < 3; i++) { var xx = q[0] + s * 4 + (i - 1) * 6; x.beginPath(); x.moveTo(xx, q[1] + eh + 9); x.lineTo(xx - 3, q[1] + eh + 16); x.stroke(); } }); break;
+      case 'star': brows(3); eye(EL); eye(ER); star(EL, eh * 0.62, '#FFD54F'); star(ER, eh * 0.62, '#FFD54F'); mouth('open'); blush(); break;
+      case 'focus': brows(-3, 4); eye(EL, { ry: 0.78 }); eye(ER, { ry: 0.78 }); mouth('small'); break;
+      case 'surprise': brows(6); [EL, ER].forEach(function (q) { x.fillStyle = '#FAF7F3'; x.beginPath(); x.ellipse(q[0], q[1], ew * 0.72, eh * 1.05, 0, 0, 7); x.fill(); x.fillStyle = INK; x.beginPath(); x.arc(q[0], q[1], eh * 0.38, 0, 7); x.fill(); x.fillStyle = '#FFF'; x.beginPath(); x.arc(q[0] - 2, q[1] - 2, 1.8, 0, 7); x.fill(); }); mouth('o'); break;
+      case 'sulk': brows(-1, -4); eye(EL, { ry: 0.85 }); eye(ER, { ry: 0.85 }); cut(EL, 0.85); cut(ER, 0.85); mouth('frown'); break;
+      case 'heart': brows(3); heart(EL, eh * 0.78, '#FF4F8B'); heart(ER, eh * 0.78, '#FF4F8B'); x.fillStyle = 'rgba(255,255,255,.9)'; x.beginPath(); x.arc(EL[0] - 4, EL[1] - 4, 2.2, 0, 7); x.arc(ER[0] - 4, ER[1] - 4, 2.2, 0, 7); x.fill(); mouth('open'); blush(0.4); break;
+      case 'sleepy': brows(-2); shut(EL, false); shut(ER, false); mouth('small'); blush(0.22);
+        x.fillStyle = 'rgba(120,160,230,.9)'; x.font = '900 14px sans-serif'; x.fillText('z', ER[0] + ew + 4, ER[1] - eh - 6); x.font = '900 10px sans-serif'; x.fillText('z', ER[0] + ew + 14, ER[1] - eh - 16); break;
+      case 'smirk': x.strokeStyle = BROW; x.lineWidth = 3; x.beginPath(); x.moveTo(EL[0] - ew * 0.8, by + 1); x.quadraticCurveTo(EL[0], by - 2, EL[0] + ew * 0.7, by + 2); x.moveTo(ER[0] - ew * 0.7, by - 2); x.quadraticCurveTo(ER[0], by - 9, ER[0] + ew * 0.8, by - 4); x.stroke();
+        eye(EL, { ry: 0.8 }); eye(ER); mouth('smirk'); break;
+      case 'teary': brows(-1, -4); eye(EL, { ry: 1.05 }); eye(ER, { ry: 1.05 }); mouth('frown');
+        x.fillStyle = 'rgba(130,195,255,.85)'; [[EL[0] + ew * 0.5, EL[1] + eh + 4], [ER[0] - ew * 0.5, ER[1] + eh + 4]].forEach(function (q) { x.beginPath(); x.moveTo(q[0], q[1] - 4); x.quadraticCurveTo(q[0] + 4, q[1] + 4, q[0], q[1] + 6); x.quadraticCurveTo(q[0] - 4, q[1] + 4, q[0], q[1] - 4); x.fill(); }); break;
+      case 'wink2': brows(); shut(EL); eye(ER); mouth('tongue'); blush(); break;
+      case 'grin': brows(4); shut(EL); shut(ER); mouth('grin'); blush(0.38); break;
+      default: brows(); eye(EL); eye(ER); mouth('smile'); blush(0.26);   /* sparkle(반짝) · 기본 */
+        star([EL[0] + ew * 0.55, EL[1] - eh * 0.55], 2.6, 'rgba(255,255,255,.95)'); star([ER[0] + ew * 0.55, ER[1] - eh * 0.55], 2.6, 'rgba(255,255,255,.95)');
     }
     return c;
   }
   var FACE_TEX = {};
-  function faceTex(id, skin) {
-    var k = id + '|' + skin;
+  function faceTex(id, skin, model) {
+    var k = id + '|' + model;
     if (FACE_TEX[k]) return FACE_TEX[k];
-    var t = new (T().CanvasTexture)(faceCanvas(id, skin)); t.anisotropy = 4; t.userData = { stuShared: 1 };
+    var t = new (T().CanvasTexture)(faceCanvas(id, skin, FACE[model])); t.anisotropy = 4; t.userData = { stuShared: 1 };
     return (FACE_TEX[k] = t);
+  }
+  /* 표정 조각을 실제 얼굴 표면에 감싼다 — 구 조각 꼭짓점마다, 그 방향의 얼굴 꼭짓점 중 가장 바깥 거리로 밀어 낸다 */
+  function wrapFace(g, a) {
+    var f = a.face, fc = f.c, P = a.mesh.geometry.attributes.position, n = P.count, pts = [];
+    for (var i = 0; i < n; i++) {
+      var dx = P.getX(i) - fc.x, dy = P.getY(i) - fc.y, dz = P.getZ(i) - fc.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      if (dz <= 0 || d < f.r * 0.7 || d > f.r * 1.45) continue;
+      pts.push(dx / d, dy / d, dz / d, d);
+    }
+    var G = g.attributes.position, cosT = Math.cos(0.085);
+    for (var v = 0; v < G.count; v++) {
+      var x = G.getX(v), y = G.getY(v), z = G.getZ(v), l = Math.sqrt(x * x + y * y + z * z), ux = x / l, uy = y / l, uz = z / l, best = 0, wsum = 0, acc = 0;
+      for (var k = 0; k < pts.length; k += 4) {
+        var c = ux * pts[k] + uy * pts[k + 1] + uz * pts[k + 2];
+        if (c < cosT) continue;
+        var w = (c - cosT) / (1 - cosT); w = w * w;
+        if (pts[k + 3] > best) best = pts[k + 3];
+        acc += pts[k + 3] * w; wsum += w;
+      }
+      /* 가까운 표면 거리의 부드러운 평균과 최댓값을 섞는다(뾰족한 머리카락 한 가닥에 끌려가지 않게) */
+      var r = wsum > 0 ? Math.max(acc / wsum * 0.55 + best * 0.45, f.r * 0.95) : f.r * 1.03;
+      r = Math.min(r, f.r * 1.4) + 0.0035;
+      G.setXYZ(v, ux * r, uy * r, uz * r);
+    }
+    G.needsUpdate = true; g.computeVertexNormals();
+    return g;
   }
   function addFace(rig, faceId) {
     var THREE = T(), a = rig.stu.a, f = a.face;
-    var m = new THREE.MeshStandardMaterial({ map: faceTex(faceId || 'sparkle', f.skin), transparent: true, roughness: 0.92, metalness: 0.02, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    var g = geo('face|' + f.r, function () { return new THREE.SphereGeometry(f.r * 1.03, 28, 22, Math.PI / 2 - 1.05, 2.1, Math.PI / 2 - 0.95, 1.9); });
+    var m = new THREE.MeshStandardMaterial({ map: faceTex(faceId || 'sparkle', f.skin, rig.model), transparent: true, roughness: 0.92, metalness: 0.02, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    var g = geo('face|' + rig.model, function () { return wrapFace(new THREE.SphereGeometry(f.r * 1.03, 32, 26, Math.PI / 2 - 1.05, 2.1, Math.PI / 2 - 0.95, 1.9), a); });
     var mesh = new THREE.Mesh(g, m); mesh.renderOrder = 2;
     attach(rig, 'head', mesh, f.c);
     rig.stu.faceMat = m;
@@ -268,22 +300,32 @@
   function colorMasks(rig) {
     var a = rig.stu.a; if (a.masks) return a.masks;
     var mesh = a.mesh, C = mesh.geometry.attributes.color, P = mesh.geometry.attributes.position, n = P.count;
-    var O = C.array, ic = C.itemSize, nm = (O instanceof Uint8Array) ? 255 : (O instanceof Uint16Array ? 65535 : 1);
+    var O = rig.stu.origColor || C.array, ic = C.itemSize, nm = (O instanceof Uint8Array) ? 255 : (O instanceof Uint16Array ? 65535 : 1);
     var f = a.face, fc = f.c, sk = hexNum(f.skin), skin = [((sk >> 16) & 255) / 255, ((sk >> 8) & 255) / 255, (sk & 255) / 255];
-    /* 얼굴: 얼굴 구 표면 가까이(앞머리는 바깥이라 빠진다) · 앞쪽 원뿔 안 */
-    var faceW = new Float32Array(n), skinSum = [0, 0, 0], skinN = 0;
+    /* 얼굴: 원래 눈·입 자리만 피부색으로 지운다(얼굴 구 표면 가까이 · 앞머리는 바깥이라 빠진다) */
+    var faceW = new Float32Array(n), skinSum = [], skinN = 0, lay = FACE[rig.model] || FACE.girl2;
+    var spots = [[lay.L[0] - 3, lay.L[1] + 2, lay.ew * 2.35, lay.eh * 2.4], [lay.R[0] + 3, lay.R[1] + 2, lay.ew * 2.35, lay.eh * 2.4], [lay.M[0], lay.M[1] - 2, lay.ew * 2.5, lay.eh * 2.0]];
     for (var i = 0; i < n; i++) {
       var dx = P.getX(i) - fc.x, dy = P.getY(i) - fc.y, dz = P.getZ(i) - fc.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-      if (d < 1e-6 || dz <= 0) continue;
-      var ang = Math.acos(Math.min(1, dz / d)), up = dy / d;
-      if (d > f.r * 1.07 || d < f.r * 0.8) continue;
-      if (up > 0.42) continue;                         /* 이마 위(앞머리 쪽)는 건드리지 않는다 */
-      var w = 1 - sm((ang - 0.55) / 0.35);
+      if (d < 1e-6 || dz <= 0 || d > f.r * 1.08 || d < f.r * 0.8) continue;
+      var th = Math.acos(Math.max(-1, Math.min(1, dy / d))), ph = Math.atan2(dz, -dx);
+      var u = (ph - (Math.PI / 2 - 1.05)) / 2.1 * FACE_W, v = (th - (Math.PI / 2 - 0.95)) / 1.9 * FACE_W, w = 0;
+      for (var q = 0; q < spots.length; q++) { var e = Math.sqrt(Math.pow((u - spots[q][0]) / spots[q][2], 2) + Math.pow((v - spots[q][1]) / spots[q][3], 2)); w = Math.max(w, 1 - sm((e - 0.55) / 0.45)); }
       if (w <= 0) continue;
       faceW[i] = w;
-      var c = c2(O, i, ic, nm); if (dist3(c, skin) < 0.18) { skinSum[0] += c[0]; skinSum[1] += c[1]; skinSum[2] += c[2]; skinN++; }
     }
-    var skinC = skinN > 20 ? [skinSum[0] / skinN, skinSum[1] / skinN, skinSum[2] / skinN] : skin;
+    /* 피부색은 눈·입 둘레(지우지 않는 얼굴)에서 */
+    for (var i2 = 0; i2 < n; i2++) {
+      if (faceW[i2] > 0) continue;
+      var ex = P.getX(i2) - fc.x, ey = P.getY(i2) - fc.y, ez = P.getZ(i2) - fc.z, dd = Math.sqrt(ex * ex + ey * ey + ez * ez);
+      if (ez <= 0 || dd > f.r * 1.08 || dd < f.r * 0.8 || ez / dd < 0.7 || ey / dd > 0.2) continue;
+      var c = c2(O, i2, ic, nm); if (dist3(c, skin) < 0.2) { skinSum.push(c); }
+    }
+    /* 밝은 쪽 절반 평균 — 그늘진 꼭짓점까지 섞으면 지운 자리가 어둡게 뜬다 */
+    skinSum.sort(function (p, q) { return (q[0] + q[1] + q[2]) - (p[0] + p[1] + p[2]); });
+    var half = skinSum.slice(0, Math.max(1, Math.floor(skinSum.length * 0.5))); skinN = half.length;
+    var sAcc = [0, 0, 0]; half.forEach(function (cc) { sAcc[0] += cc[0]; sAcc[1] += cc[1]; sAcc[2] += cc[2]; }); skinSum = sAcc;
+    var skinC = skinN > 10 ? [skinSum[0] / skinN, skinSum[1] / skinN, skinSum[2] / skinN] : skin;
     /* 겉옷: 모델마다 정해 둔 허리선 위 몸통(+소매) — 흰 셔츠 · 넥타이 · 피부는 남긴다 */
     var gc = GARMENT[rig.model] || { waist: a.hipY + 0.09, arms: 1, white: 0.66 }, sw = a.shoulderW / 2;
     var top = new Uint8Array(n), topAll = new Uint8Array(n), wristY = Math.max(a.handR.y, a.handL.y) + 0.035;
@@ -302,10 +344,38 @@
     var G = null;
     return (a.masks = { faceW: faceW, skin: skinC, top: top, topAll: topAll, garment: G, nm: nm, ic: ic });
   }
+  /* 꼭짓점 색 잡티 다듬기 — 이웃 꼭짓점 중 색이 비슷한 것끼리만 섞는다(옷·머리 경계는 그대로) */
+  var SMOOTH = {};
+  function smoothColors(rig, O, ic) {
+    if (SMOOTH[rig.model]) return SMOOTH[rig.model].slice(0);
+    var g = rig.stu.a.mesh.geometry, idx = g.index ? g.index.array : null, n = g.attributes.position.count;
+    if (!idx) return O;
+    var nm = (O instanceof Uint8Array) ? 255 : (O instanceof Uint16Array ? 65535 : 1);
+    var deg = new Uint16Array(n), i, k;
+    for (i = 0; i < idx.length; i++) deg[idx[i]] += 2;
+    var start = new Uint32Array(n + 1); for (i = 0; i < n; i++) start[i + 1] = start[i] + deg[i];
+    var nb = new Uint32Array(start[n]), fill = new Uint32Array(n);
+    for (i = 0; i < idx.length; i += 3) { var a = idx[i], b = idx[i + 1], c = idx[i + 2];
+      nb[start[a] + fill[a]++] = b; nb[start[a] + fill[a]++] = c; nb[start[b] + fill[b]++] = a; nb[start[b] + fill[b]++] = c; nb[start[c] + fill[c]++] = a; nb[start[c] + fill[c]++] = b; }
+    var cur = new Float32Array(n * 3); for (i = 0; i < n; i++) for (k = 0; k < 3; k++) cur[i * 3 + k] = O[i * ic + k] / nm;
+    var nxt = new Float32Array(n * 3), TH = 0.16;
+    for (var it = 0; it < 4; it++) {
+      for (i = 0; i < n; i++) {
+        var r0 = cur[i * 3], g0 = cur[i * 3 + 1], b0 = cur[i * 3 + 2], sr = r0, sg = g0, sb = b0, w = 1;
+        for (var e = start[i]; e < start[i] + fill[i]; e++) { var j = nb[e], dr = cur[j * 3] - r0, dg = cur[j * 3 + 1] - g0, db = cur[j * 3 + 2] - b0, d2 = dr * dr + dg * dg + db * db;
+          if (d2 > TH * TH) continue; var ww = 1 - Math.sqrt(d2) / TH; sr += cur[j * 3] * ww; sg += cur[j * 3 + 1] * ww; sb += cur[j * 3 + 2] * ww; w += ww; }
+        nxt[i * 3] = sr / w; nxt[i * 3 + 1] = sg / w; nxt[i * 3 + 2] = sb / w;
+      }
+      var t = cur; cur = nxt; nxt = t;
+    }
+    var out = O.slice(0); for (i = 0; i < n; i++) for (k = 0; k < 3; k++) out[i * ic + k] = cur[i * 3 + k] * nm;
+    SMOOTH[rig.model] = out;
+    return out.slice(0);
+  }
   function tint(rig, hex, opt) {
     var a = rig.stu.a, mesh = a.mesh, C = mesh.geometry.attributes.color;
     if (!C) return;
-    if (!rig.stu.origColor) rig.stu.origColor = C.array.slice(0);
+    if (!rig.stu.origColor) rig.stu.origColor = smoothColors(rig, C.array.slice(0), C.itemSize);
     var O = rig.stu.origColor, A = C.array, mk = colorMasks(rig), nm = mk.nm, ic = mk.ic, n = mk.faceW.length;
     for (var i = 0; i < O.length; i++) A[i] = O[i];
     /* 원래 흐린 눈코입 → 피부색 */
@@ -318,7 +388,7 @@
       for (var k = 0; k < n; k++) {
         if (!M2[k]) continue;
         var c0 = c2(O, k, ic, nm), l0 = rgb2hsl(c0[0], c0[1], c0[2])[2];
-        var L = Math.max(0.05, Math.min(0.94, th[2] * (0.6 + 0.4 * l0 / (mean || 0.5))));
+        var L = Math.max(0.05, Math.min(0.94, th[2] * (0.78 + 0.22 * Math.min(1.6, l0 / (mean || 0.5)))));
         var rgb = hsl2rgb(th[0], Math.min(1, th[1]), L);
         A[k * ic] = rgb[0] * nm; A[k * ic + 1] = rgb[1] * nm; A[k * ic + 2] = rgb[2] * nm;
       }
@@ -559,7 +629,13 @@
     try { p = f(t) || P0(); } catch (e) { p = P0(); }
     rig.body.rotation.set(p.bx, p.by, p.bz); rig.body.scale.set(1, p.sy, 1);
     rig.head.rotation.set(p.hx, p.hy, p.hz);
-    rig.armL.rotation.set(p.aLx, p.aLy, p.aLz); rig.armR.rotation.set(p.aRx, p.aRy, p.aRz);
+    /* 모델의 기본 자세는 팔을 비스듬히 벌린 A자 — 춤 값은 '팔을 곧게 내린 자세' 기준이라 그 각도만큼 안쪽으로 돌려 준다 */
+    var an = rig.stu && rig.stu.a, rl = 0, rr = 0;
+    if (an) {
+      if (an.restL == null) { var bL = an.bone.armL, bR = an.bone.armR; an.restL = bL ? Math.atan2(Math.abs(an.handL.x - bL.x), Math.max(0.01, bL.y - an.handL.y)) : 0; an.restR = bR ? Math.atan2(Math.abs(an.handR.x - bR.x), Math.max(0.01, bR.y - an.handR.y)) : 0; }
+      rl = an.restL; rr = an.restR;
+    }
+    rig.armL.rotation.set(p.aLx, p.aLy, p.aLz + rl); rig.armR.rotation.set(p.aRx, p.aRy, p.aRz - rr);
     rig.legL.rotation.set(p.lLx, 0, p.lLz); rig.legR.rotation.set(p.lRx, 0, p.lRz);
     var j = rig.joints;
     if (j) { j.elbowL.rotation.set(p.eLx, 0, p.eLz); j.elbowR.rotation.set(p.eRx, 0, p.eRz); j.kneeL.rotation.set(p.kL, 0, 0); j.kneeR.rotation.set(p.kR, 0, 0); }
@@ -570,5 +646,5 @@
     return p;
   }
 
-  window.GNS_STU3D = { version: 2, dress: dress, undress: undress, tick: tick, dance: dance, DANCES: Object.keys(DANCE), FACE: FACE, faceCanvas: faceCanvas, ITEMS: { head: Object.keys(HEAD), eye: Object.keys(EYE), body: Object.keys(BODYX), back: Object.keys(BACK), hand: Object.keys(HAND), aura: Object.keys(AURA) } };
+  window.GNS_STU3D = { version: 3, dress: dress, undress: undress, tick: tick, dance: dance, DANCES: Object.keys(DANCE), FACE: FACE, faceCanvas: faceCanvas, ITEMS: { head: Object.keys(HEAD), eye: Object.keys(EYE), body: Object.keys(BODYX), back: Object.keys(BACK), hand: Object.keys(HAND), aura: Object.keys(AURA) } };
 })();
