@@ -181,37 +181,42 @@
     var c = document.createElement('canvas'); c.width = c.height = FACE_W;
     var x = c.getContext('2d');
     x.lineCap = 'round'; x.lineJoin = 'round';
-    var EL = lay.L, ER = lay.R, MO = lay.M, ew = lay.ew, eh = lay.eh, INK = 'rgba(46,28,22,.95)', BROW = 'rgba(70,46,36,.85)';
+    var EL = lay.L, ER = lay.R, MO = lay.M, ew = lay.ew, eh = lay.eh, INK = 'rgba(46,28,22,.95)', BROW = 'rgba(80,52,40,.55)';
     var by = EL[1] - eh - 15;   /* 눈썹 높이 */
+    /* 🧴 맨 밑에 매끈한 피부 한 겹 — 원래 모델의 울퉁불퉁한 눈두덩·얼룩을 덮는다(가장자리는 서서히 투명) */
+    (function () {
+      var cx = (EL[0] + ER[0]) / 2, top = EL[1] - eh * 1.25, bot = MO[1] + eh * 1.9, cy = (top + bot) / 2;
+      var rx = (ER[0] - EL[0]) / 2 + ew * 2.1, ry = (bot - top) / 2;
+      x.save(); x.translate(cx, cy); x.scale(rx / ry, 1);
+      var g = x.createRadialGradient(0, 0, 0, 0, 0, ry);
+      var sk = String(skin || '#C49D85');
+      g.addColorStop(0, sk); g.addColorStop(0.72, sk); g.addColorStop(1, sk + '00');
+      x.fillStyle = g; x.beginPath(); x.arc(0, 0, ry, 0, 7); x.fill(); x.restore();
+    })();
+    /* 코 — 아주 작은 그늘 점 하나 */
+    (function () { var nx = (EL[0] + ER[0]) / 2, ny = (EL[1] + MO[1]) / 2 + 4; x.fillStyle = 'rgba(150,90,70,.35)'; x.beginPath(); x.ellipse(nx, ny, 2.6, 1.8, 0, 0, 7); x.fill(); })();
     function eye(p, o) {
       o = o || {};
-      var rx = (o.rx || 1) * ew * 0.98, ry = (o.ry || 1) * eh * 1.12, cx = p[0], cy = p[1];
-      x.save(); x.beginPath(); x.ellipse(cx, cy, rx + 2, ry + 1, 0, 0, 7); x.clip();
-      x.fillStyle = '#FAF7F3'; x.fillRect(cx - rx - 3, cy - ry - 3, rx * 2 + 6, ry * 2 + 6);
-      var gi = x.createLinearGradient(0, cy - ry, 0, cy + ry); gi.addColorStop(0, o.c0 || '#1E1310'); gi.addColorStop(0.55, o.c1 || '#4E3124'); gi.addColorStop(1, o.c2 || '#9C6A48');
-      x.fillStyle = gi; x.beginPath(); x.ellipse(cx, cy + ry * 0.08, rx * 0.86, ry * 1.02, 0, 0, 7); x.fill();
-      x.fillStyle = 'rgba(14,8,6,.85)'; x.beginPath(); x.ellipse(cx, cy + ry * 0.05, rx * 0.4, ry * 0.5, 0, 0, 7); x.fill();
-      /* 윗눈꺼풀 그늘 */
-      var sh = x.createLinearGradient(0, cy - ry, 0, cy - ry * 0.2); sh.addColorStop(0, 'rgba(40,20,14,.45)'); sh.addColorStop(1, 'rgba(40,20,14,0)');
-      x.fillStyle = sh; x.fillRect(cx - rx - 3, cy - ry - 3, rx * 2 + 6, ry);
-      x.restore();
-      x.fillStyle = 'rgba(255,255,255,.95)'; x.beginPath(); x.ellipse(cx - rx * 0.32, cy - ry * 0.36, rx * 0.26, ry * 0.26, 0, 0, 7); x.fill();
-      x.fillStyle = 'rgba(255,255,255,.7)'; x.beginPath(); x.arc(cx + rx * 0.34, cy + ry * 0.4, rx * 0.11, 0, 7); x.fill();
-      /* 윗속눈썹 선 — 바깥 끝을 살짝 뺀다 */
-      var s = p === EL ? -1 : 1;
-      x.strokeStyle = INK; x.lineWidth = 3.4; x.beginPath(); x.moveTo(cx - s * (rx + 1), cy - ry * 0.25); x.quadraticCurveTo(cx, cy - ry * 1.32, cx + s * (rx + 2), cy - ry * 0.4); x.lineTo(cx + s * (rx + 5), cy - ry * 0.62); x.stroke();
-      x.strokeStyle = 'rgba(46,28,22,.35)'; x.lineWidth = 1.6; x.beginPath(); x.ellipse(cx, cy + 1, rx * 0.85, ry * 0.98, 0, Math.PI * 0.2, Math.PI * 0.8); x.stroke();
+      /* 귀여운 SD 눈 — 크고 동글, 흰자 없이 진한 갈색 + 큰 반짝이 두 개 */
+      var rx = (o.rx || 1) * ew * 1.02, ry = (o.ry || 1) * eh * 1.45, cx = p[0], cy = p[1] + eh * 0.15;
+      var gi = x.createLinearGradient(0, cy - ry, 0, cy + ry); gi.addColorStop(0, o.c0 || '#1A0F0C'); gi.addColorStop(0.6, o.c1 || '#3C2418'); gi.addColorStop(1, o.c2 || '#8A5A3A');
+      x.fillStyle = gi; x.beginPath(); x.ellipse(cx, cy, rx, ry, 0, 0, 7); x.fill();
+      x.fillStyle = 'rgba(10,5,4,.55)'; x.beginPath(); x.ellipse(cx, cy - ry * 0.05, rx * 0.5, ry * 0.55, 0, 0, 7); x.fill();
+      x.fillStyle = '#FFFFFF'; x.beginPath(); x.ellipse(cx - rx * 0.3, cy - ry * 0.38, rx * 0.36, ry * 0.3, -0.3, 0, 7); x.fill();
+      x.fillStyle = 'rgba(255,255,255,.85)'; x.beginPath(); x.arc(cx + rx * 0.35, cy + ry * 0.38, rx * 0.17, 0, 7); x.fill();
+      /* 윗선 한 줄(두껍게) */
+      x.strokeStyle = INK; x.lineWidth = 4; x.beginPath(); x.ellipse(cx, cy, rx + 1, ry + 1, 0, Math.PI * 1.12, Math.PI * 1.88); x.stroke();
     }
-    function shut(p, up) { var w = ew * 1.0; x.strokeStyle = INK; x.lineWidth = 3.4; x.beginPath(); if (up === false) { x.moveTo(p[0] - w, p[1] - 1); x.quadraticCurveTo(p[0], p[1] + eh * 0.55, p[0] + w, p[1] - 1); } else { x.moveTo(p[0] - w, p[1] + eh * 0.25); x.quadraticCurveTo(p[0], p[1] - eh * 0.75, p[0] + w, p[1] + eh * 0.25); } x.stroke(); }
+    function shut(p, up) { var w = ew * 1.15; p = [p[0], p[1] + eh * 0.2]; x.strokeStyle = INK; x.lineWidth = 4.6; x.beginPath(); if (up === false) { x.moveTo(p[0] - w, p[1] - 1); x.quadraticCurveTo(p[0], p[1] + eh * 0.55, p[0] + w, p[1] - 1); } else { x.moveTo(p[0] - w, p[1] + eh * 0.25); x.quadraticCurveTo(p[0], p[1] - eh * 0.75, p[0] + w, p[1] + eh * 0.25); } x.stroke(); }
     function brows(lift, tilt) {
-      x.strokeStyle = BROW; x.lineWidth = 3; var y0 = by - (lift || 0), t = tilt || 0, w = ew * 0.8;
+      x.strokeStyle = BROW; x.lineWidth = 2.4; var y0 = by - 4 - (lift || 0), t = tilt || 0, w = ew * 0.8;
       x.beginPath(); x.moveTo(EL[0] - w, y0 + 2 + t); x.quadraticCurveTo(EL[0], y0 - 3, EL[0] + w * 0.9, y0 - t); x.stroke();
       x.beginPath(); x.moveTo(ER[0] - w * 0.9, y0 - t); x.quadraticCurveTo(ER[0], y0 - 3, ER[0] + w, y0 + 2 + t); x.stroke();
     }
     function blush(a) { [[EL[0] - 4, EL[1] + eh + 14], [ER[0] + 4, ER[1] + eh + 14]].forEach(function (q) { var b = x.createRadialGradient(q[0], q[1], 1, q[0], q[1], ew * 0.9); b.addColorStop(0, 'rgba(240,110,110,' + (a || 0.32) + ')'); b.addColorStop(1, 'rgba(240,110,110,0)'); x.fillStyle = b; x.fillRect(q[0] - ew, q[1] - ew, ew * 2, ew * 2); }); }
     function mouth(kind) {
-      var cx = MO[0], cy = MO[1], w = ew * 0.6;
-      x.strokeStyle = 'rgba(110,40,34,.95)'; x.fillStyle = 'rgba(150,56,48,.97)'; x.lineWidth = 3.4;
+      var cx = MO[0], cy = MO[1] - 4, w = ew * (kind === 'open' || kind === 'grin' || kind === 'o' ? 0.72 : 0.55);
+      x.strokeStyle = 'rgba(120,50,44,.9)'; x.fillStyle = 'rgba(150,56,48,.97)'; x.lineWidth = 3.4;
       if (kind === 'smile') { x.beginPath(); x.moveTo(cx - w, cy - 1); x.quadraticCurveTo(cx, cy + w * 0.7, cx + w, cy - 1); x.stroke(); }
       else if (kind === 'open') { x.beginPath(); x.moveTo(cx - w * 1.05, cy - 2); x.quadraticCurveTo(cx, cy + w * 1.4, cx + w * 1.05, cy - 2); x.closePath(); x.fill(); x.fillStyle = 'rgba(232,120,126,.95)'; x.beginPath(); x.ellipse(cx, cy + w * 0.5, w * 0.5, w * 0.25, 0, 0, 7); x.fill(); }
       else if (kind === 'grin') { x.beginPath(); x.moveTo(cx - w * 1.4, cy - 3); x.quadraticCurveTo(cx, cy + w * 1.8, cx + w * 1.4, cy - 3); x.closePath(); x.fill(); x.fillStyle = '#FFFFFF'; x.fillRect(cx - w * 1.1, cy - 3, w * 2.2, 3); }
@@ -234,11 +239,11 @@
         x.strokeStyle = 'rgba(90,60,50,.4)'; x.lineWidth = 1.6; [-1, 1].forEach(function (s) { var bx = MO[0] + s * ew * 2.4; x.beginPath(); x.moveTo(bx, MO[1] - 4); x.lineTo(bx + s * 12, MO[1] - 7); x.moveTo(bx, MO[1] + 2); x.lineTo(bx + s * 12, MO[1] + 4); x.stroke(); }); break;
       case 'blush': brows(0, 2); eye(EL); eye(ER); mouth('small'); blush(0.6);
         x.strokeStyle = 'rgba(210,80,90,.45)'; x.lineWidth = 1.6; [-1, 1].forEach(function (s) { var q = s < 0 ? EL : ER; for (var i = 0; i < 3; i++) { var xx = q[0] + s * 4 + (i - 1) * 6; x.beginPath(); x.moveTo(xx, q[1] + eh + 9); x.lineTo(xx - 3, q[1] + eh + 16); x.stroke(); } }); break;
-      case 'star': brows(3); eye(EL); eye(ER); star(EL, eh * 0.62, '#FFD54F'); star(ER, eh * 0.62, '#FFD54F'); mouth('open'); blush(); break;
+      case 'star': brows(3); eye(EL); eye(ER); star([EL[0], EL[1] + eh * 0.15], eh * 0.9, '#FFD54F'); star([ER[0], ER[1] + eh * 0.15], eh * 0.9, '#FFD54F'); mouth('open'); blush(); break;
       case 'focus': brows(-3, 4); eye(EL, { ry: 0.78 }); eye(ER, { ry: 0.78 }); mouth('small'); break;
-      case 'surprise': brows(6); [EL, ER].forEach(function (q) { x.fillStyle = '#FAF7F3'; x.beginPath(); x.ellipse(q[0], q[1], ew * 0.72, eh * 1.05, 0, 0, 7); x.fill(); x.fillStyle = INK; x.beginPath(); x.arc(q[0], q[1], eh * 0.38, 0, 7); x.fill(); x.fillStyle = '#FFF'; x.beginPath(); x.arc(q[0] - 2, q[1] - 2, 1.8, 0, 7); x.fill(); }); mouth('o'); break;
+      case 'surprise': brows(6); [EL, ER].forEach(function (q) { x.fillStyle = '#FAF7F3'; x.beginPath(); x.ellipse(q[0], q[1] + eh * 0.15, ew * 0.95, eh * 1.4, 0, 0, 7); x.fill(); x.strokeStyle = INK; x.lineWidth = 3; x.stroke(); x.fillStyle = INK; x.beginPath(); x.arc(q[0], q[1] + eh * 0.15, eh * 0.55, 0, 7); x.fill(); x.fillStyle = '#FFF'; x.beginPath(); x.arc(q[0] - 2, q[1] - 2, 1.8, 0, 7); x.fill(); }); mouth('o'); break;
       case 'sulk': brows(-1, -4); eye(EL, { ry: 0.85 }); eye(ER, { ry: 0.85 }); cut(EL, 0.85); cut(ER, 0.85); mouth('frown'); break;
-      case 'heart': brows(3); heart(EL, eh * 0.78, '#FF4F8B'); heart(ER, eh * 0.78, '#FF4F8B'); x.fillStyle = 'rgba(255,255,255,.9)'; x.beginPath(); x.arc(EL[0] - 4, EL[1] - 4, 2.2, 0, 7); x.arc(ER[0] - 4, ER[1] - 4, 2.2, 0, 7); x.fill(); mouth('open'); blush(0.4); break;
+      case 'heart': brows(3); heart([EL[0], EL[1] + eh * 0.2], eh * 1.15, '#FF4F8B'); heart([ER[0], ER[1] + eh * 0.2], eh * 1.15, '#FF4F8B'); x.fillStyle = 'rgba(255,255,255,.9)'; x.beginPath(); x.arc(EL[0] - 4, EL[1] - 4, 2.2, 0, 7); x.arc(ER[0] - 4, ER[1] - 4, 2.2, 0, 7); x.fill(); mouth('open'); blush(0.4); break;
       case 'sleepy': brows(-2); shut(EL, false); shut(ER, false); mouth('small'); blush(0.22);
         x.fillStyle = 'rgba(120,160,230,.9)'; x.font = '900 14px sans-serif'; x.fillText('z', ER[0] + ew + 4, ER[1] - eh - 6); x.font = '900 10px sans-serif'; x.fillText('z', ER[0] + ew + 14, ER[1] - eh - 16); break;
       case 'smirk': x.strokeStyle = BROW; x.lineWidth = 3; x.beginPath(); x.moveTo(EL[0] - ew * 0.8, by + 1); x.quadraticCurveTo(EL[0], by - 2, EL[0] + ew * 0.7, by + 2); x.moveTo(ER[0] - ew * 0.7, by - 2); x.quadraticCurveTo(ER[0], by - 9, ER[0] + ew * 0.8, by - 4); x.stroke();
@@ -331,6 +336,21 @@
     var half = skinSum.slice(0, Math.max(1, Math.floor(skinSum.length * 0.5))); skinN = half.length;
     var sAcc = [0, 0, 0]; half.forEach(function (cc) { sAcc[0] += cc[0]; sAcc[1] += cc[1]; sAcc[2] += cc[2]; }); skinSum = sAcc;
     var skinC = skinN > 10 ? [skinSum[0] / skinN, skinSum[1] / skinN, skinSum[2] / skinN] : skin;
+    /* 볼·턱·눈가의 거뭇한 얼룩도 피부색으로(정면 가까이 · 눈높이 아래만 → 앞머리·옆머리는 그대로) */
+    (function () {
+      var sl = skinC[0] * 0.3 + skinC[1] * 0.59 + skinC[2] * 0.11;
+      for (var q = 0; q < n; q++) {
+        if (faceW[q] >= 0.85) continue;
+        var dx = P.getX(q) - fc.x, dy = P.getY(q) - fc.y, dz = P.getZ(q) - fc.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (dz <= 0 || d < f.r * 0.75 || d > f.r * 1.28) continue;
+        var ang = Math.acos(Math.min(1, dz / d)), up = dy / f.r;
+        if (ang > 0.85 || up > 0.32 || up < -1.0) continue;
+        var cc = c2(O, q, ic, nm), l = cc[0] * 0.3 + cc[1] * 0.59 + cc[2] * 0.11;
+        var bad = Math.max(0, Math.min(1, (sl * 0.88 - l) / (sl * 0.25))) + Math.max(0, Math.min(1, (dist3(cc, skinC) - 0.14) / 0.12));
+        bad = Math.min(1, bad) * Math.max(0, Math.min(1, (0.85 - ang) / 0.15)) * Math.max(0, Math.min(1, (0.32 - up) / 0.1));
+        if (bad > faceW[q]) faceW[q] = Math.min(0.9, bad);
+      }
+    })();
     /* 겉옷: 모델마다 정해 둔 허리선 위 몸통(+소매) — 흰 셔츠 · 넥타이 · 피부는 남긴다 */
     var gc = GARMENT[rig.model] || { waist: a.hipY + 0.09, arms: 1, white: 0.66 }, sw = a.shoulderW / 2;
     var top = new Uint8Array(n), topAll = new Uint8Array(n), wristY = Math.max(a.handR.y, a.handL.y) + 0.035;
@@ -376,6 +396,49 @@
     var out = O.slice(0); for (i = 0; i < n; i++) for (k = 0; k < 3; k++) out[i * ic + k] = cur[i * 3 + k] * nm;
     SMOOTH[rig.model] = out;
     return out.slice(0);
+  }
+  /* 🙂 얼굴 살 매끈하게 — 눈·코·입 둘레의 울퉁불퉁한 꼭짓점을 이웃 평균으로 다듬는다(모델마다 한 번 계산, 앞머리·귀는 거의 안 건드림) */
+  var SMOOTH_POS = {};
+  function smoothFace(rig) {
+    var a = rig.stu.a, g = a.mesh.geometry, P = g.attributes.position, n = P.count;
+    if (g.userData.faceSmoothed) return;
+    var hit = SMOOTH_POS[rig.model];
+    if (!hit) {
+      var idx = g.index ? g.index.array : null; if (!idx) return;
+      var f = a.face, fc = f.c, wt = new Float32Array(n), i, k, any = 0;
+      for (i = 0; i < n; i++) {
+        var dx = P.getX(i) - fc.x, dy = P.getY(i) - fc.y, dz = P.getZ(i) - fc.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (dz <= -f.r * 0.25 || d > f.r * 1.35) continue;
+        var ang = Math.acos(Math.max(-1, Math.min(1, dz / (d || 1))));      /* 앞에서 벗어난 각도 */
+        var up = dy / f.r;                                                  /* 위쪽(앞머리)은 덜 */
+        var w0 = Math.max(0, Math.min(1, (1.25 - ang) / 0.4)) * Math.max(0, Math.min(1, (0.75 - up) / 0.35)) * Math.max(0, Math.min(1, (1.3 - d / f.r) / 0.25));
+        if (w0 > 0) { wt[i] = w0; any++; }
+      }
+      if (window.__dbgFace) console.log("smoothFace", rig.model, "verts", any, "of", n);
+      if (!any) return;
+      var deg = new Uint16Array(n);
+      for (i = 0; i < idx.length; i++) if (wt[idx[i]]) deg[idx[i]] += 2;
+      var start = new Uint32Array(n + 1); for (i = 0; i < n; i++) start[i + 1] = start[i] + deg[i];
+      var nb = new Uint32Array(start[n]), fill = new Uint32Array(n);
+      for (i = 0; i < idx.length; i += 3) { var t = [idx[i], idx[i + 1], idx[i + 2]];
+        for (k = 0; k < 3; k++) { var v = t[k]; if (!wt[v]) continue; nb[start[v] + fill[v]++] = t[(k + 1) % 3]; nb[start[v] + fill[v]++] = t[(k + 2) % 3]; } }
+      var cur = new Float32Array(n * 3), nxt; for (i = 0; i < n; i++) { cur[i * 3] = P.getX(i); cur[i * 3 + 1] = P.getY(i); cur[i * 3 + 2] = P.getZ(i); }
+      nxt = cur.slice(0);
+      for (var it = 0; it < 24; it++) {
+        var lam = 0.6;
+        for (i = 0; i < n; i++) {
+          if (!wt[i] || !fill[i]) continue;
+          var sx = 0, sy = 0, sz = 0, c = fill[i];
+          for (var e = start[i]; e < start[i] + c; e++) { var j = nb[e]; sx += cur[j * 3]; sy += cur[j * 3 + 1]; sz += cur[j * 3 + 2]; }
+          var l = lam * wt[i];
+          nxt[i * 3] = cur[i * 3] + l * (sx / c - cur[i * 3]); nxt[i * 3 + 1] = cur[i * 3 + 1] + l * (sy / c - cur[i * 3 + 1]); nxt[i * 3 + 2] = cur[i * 3 + 2] + l * (sz / c - cur[i * 3 + 2]);
+        }
+        var sw = cur; cur = nxt; nxt = sw; nxt.set(cur);
+      }
+      hit = SMOOTH_POS[rig.model] = cur;
+    }
+    for (var q = 0; q < n; q++) P.setXYZ(q, hit[q * 3], hit[q * 3 + 1], hit[q * 3 + 2]);
+    P.needsUpdate = true; g.computeVertexNormals(); g.userData.faceSmoothed = 1;
   }
   function tint(rig, hex, opt) {
     var a = rig.stu.a, mesh = a.mesh, C = mesh.geometry.attributes.color;
@@ -559,6 +622,7 @@
     var col = w.body && OUTFIT_COLOR[w.body] ? OUTFIT_COLOR[w.body] : (av.color && String(av.color).toUpperCase() !== DEF_COLOR ? av.color : '');
     tint(rig, col, { all: w.body === 'astronaut_suit' || w.body === 'paladin_armor' });
     /* 표정 */
+    smoothFace(rig);
     addFace(rig, av.face);
     var hc = a.head.c, hr = a.headR;
     /* 머리 — 머리 가운데 · 머리 반지름 단위 */
@@ -680,5 +744,5 @@
     });
     rig.stuGold = !!on;
   }
-  window.GNS_STU3D = { version: 4, setGold: setGold, dress: dress, undress: undress, tick: tick, dance: dance, DANCES: Object.keys(DANCE), FACE: FACE, faceCanvas: faceCanvas, ITEMS: { head: Object.keys(HEAD), eye: Object.keys(EYE), body: Object.keys(BODYX), back: Object.keys(BACK), hand: Object.keys(HAND), aura: Object.keys(AURA) } };
+  window.GNS_STU3D = { version: 5, setGold: setGold, dress: dress, undress: undress, tick: tick, dance: dance, DANCES: Object.keys(DANCE), FACE: FACE, faceCanvas: faceCanvas, ITEMS: { head: Object.keys(HEAD), eye: Object.keys(EYE), body: Object.keys(BODYX), back: Object.keys(BACK), hand: Object.keys(HAND), aura: Object.keys(AURA) } };
 })();
