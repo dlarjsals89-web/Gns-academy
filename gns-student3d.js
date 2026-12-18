@@ -198,7 +198,7 @@
     function eye(p, o) {
       o = o || {};
       /* 귀여운 SD 눈 — 크고 동글, 흰자 없이 진한 갈색 + 큰 반짝이 두 개 */
-      var rx = (o.rx || 1) * ew * 1.02, ry = (o.ry || 1) * eh * 1.45, cx = p[0], cy = p[1] + eh * 0.15;
+      var rx = (o.rx || 1) * ew * 1.2, ry = (o.ry || 1) * eh * 1.72, cx = p[0], cy = p[1] + eh * 0.22;
       var gi = x.createLinearGradient(0, cy - ry, 0, cy + ry); gi.addColorStop(0, o.c0 || '#1A0F0C'); gi.addColorStop(0.6, o.c1 || '#3C2418'); gi.addColorStop(1, o.c2 || '#8A5A3A');
       x.fillStyle = gi; x.beginPath(); x.ellipse(cx, cy, rx, ry, 0, 0, 7); x.fill();
       x.fillStyle = 'rgba(10,5,4,.55)'; x.beginPath(); x.ellipse(cx, cy - ry * 0.05, rx * 0.5, ry * 0.55, 0, 0, 7); x.fill();
@@ -213,7 +213,7 @@
       x.beginPath(); x.moveTo(EL[0] - w, y0 + 2 + t); x.quadraticCurveTo(EL[0], y0 - 3, EL[0] + w * 0.9, y0 - t); x.stroke();
       x.beginPath(); x.moveTo(ER[0] - w * 0.9, y0 - t); x.quadraticCurveTo(ER[0], y0 - 3, ER[0] + w, y0 + 2 + t); x.stroke();
     }
-    function blush(a) { [[EL[0] - 4, EL[1] + eh + 14], [ER[0] + 4, ER[1] + eh + 14]].forEach(function (q) { var b = x.createRadialGradient(q[0], q[1], 1, q[0], q[1], ew * 0.9); b.addColorStop(0, 'rgba(240,110,110,' + (a || 0.32) + ')'); b.addColorStop(1, 'rgba(240,110,110,0)'); x.fillStyle = b; x.fillRect(q[0] - ew, q[1] - ew, ew * 2, ew * 2); }); }
+    function blush(a) { a = Math.min(0.75, (a || 0.32) * 1.7); [[EL[0] - 8, EL[1] + eh * 2 + 12], [ER[0] + 8, ER[1] + eh * 2 + 12]].forEach(function (q) { x.save(); x.translate(q[0], q[1]); x.scale(1.5, 1); var b = x.createRadialGradient(0, 0, 1, 0, 0, ew * 0.85); b.addColorStop(0, 'rgba(255,105,120,' + a + ')'); b.addColorStop(0.6, 'rgba(255,105,120,' + a * 0.6 + ')'); b.addColorStop(1, 'rgba(255,105,120,0)'); x.fillStyle = b; x.beginPath(); x.arc(0, 0, ew * 0.85, 0, 7); x.fill(); x.restore(); }); }
     function mouth(kind) {
       var cx = MO[0], cy = MO[1] - 4, w = ew * (kind === 'open' || kind === 'grin' || kind === 'o' ? 0.72 : 0.55);
       x.strokeStyle = 'rgba(120,50,44,.9)'; x.fillStyle = 'rgba(150,56,48,.97)'; x.lineWidth = 3.4;
@@ -344,10 +344,10 @@
         var dx = P.getX(q) - fc.x, dy = P.getY(q) - fc.y, dz = P.getZ(q) - fc.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (dz <= 0 || d < f.r * 0.75 || d > f.r * 1.28) continue;
         var ang = Math.acos(Math.min(1, dz / d)), up = dy / f.r;
-        if (ang > 0.85 || up > 0.32 || up < -1.0) continue;
+        if (ang > 0.85 || up > (ang < 0.6 ? 0.44 : 0.32) || up < -1.0) continue;
         var cc = c2(O, q, ic, nm), l = cc[0] * 0.3 + cc[1] * 0.59 + cc[2] * 0.11;
         var bad = Math.max(0, Math.min(1, (sl * 0.88 - l) / (sl * 0.25))) + Math.max(0, Math.min(1, (dist3(cc, skinC) - 0.14) / 0.12));
-        bad = Math.min(1, bad) * Math.max(0, Math.min(1, (0.85 - ang) / 0.15)) * Math.max(0, Math.min(1, (0.32 - up) / 0.1));
+        bad = Math.min(1, bad) * Math.max(0, Math.min(1, (0.85 - ang) / 0.15)) * Math.max(0, Math.min(1, ((ang < 0.6 ? 0.44 : 0.32) - up) / 0.1));
         if (bad > faceW[q]) faceW[q] = Math.min(0.9, bad);
       }
     })();
@@ -744,5 +744,5 @@
     });
     rig.stuGold = !!on;
   }
-  window.GNS_STU3D = { version: 5, setGold: setGold, dress: dress, undress: undress, tick: tick, dance: dance, DANCES: Object.keys(DANCE), FACE: FACE, faceCanvas: faceCanvas, ITEMS: { head: Object.keys(HEAD), eye: Object.keys(EYE), body: Object.keys(BODYX), back: Object.keys(BACK), hand: Object.keys(HAND), aura: Object.keys(AURA) } };
+  window.GNS_STU3D = { version: 6, setGold: setGold, dress: dress, undress: undress, tick: tick, dance: dance, DANCES: Object.keys(DANCE), FACE: FACE, faceCanvas: faceCanvas, ITEMS: { head: Object.keys(HEAD), eye: Object.keys(EYE), body: Object.keys(BODYX), back: Object.keys(BACK), hand: Object.keys(HAND), aura: Object.keys(AURA) } };
 })();
