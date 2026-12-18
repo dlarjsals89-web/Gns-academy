@@ -505,6 +505,83 @@
     }
     return rig;
   }
+
+  /* =====================================================================
+     🧑‍🎓 학생 3D 캐릭터 — assets/models/student-boy1·boy2·girl1·girl2.glb
+     · 학생 아바타(GNS_AVATAR)의 머리 모양으로 남/여를 고르고, 학생 id 로 1·2번을 나눈다
+       (아바타에 model:'boy1' 처럼 4종 중 하나를 직접 적어 두면 그걸 먼저 쓴다)
+     · 위인 GLB 와 같은 10관절 뼈대·같은 rig 모양 → fxTick 으로 그대로 움직인다
+     · 불러오지 못하면 rig.failed = true → 부르는 쪽이 기존 2D 그림으로 폴백
+     ===================================================================== */
+  var GLB_STUDENT = {
+    boy1: { file: 'student-boy1.glb', v: 1, h: 2.5 },
+    boy2: { file: 'student-boy2.glb', v: 1, h: 2.5 },
+    girl1: { file: 'student-girl1.glb', v: 1, h: 2.5 },
+    girl2: { file: 'student-girl2.glb', v: 1, h: 2.5 }
+  };
+  var STUDENT_FAILED = {};
+  /* 머리 모양 → 여학생 3D 모델. 나머지 머리(짧은·삐죽·투블럭·울프컷 등)는 남학생 3D 모델 */
+  var STUDENT_GIRL_HAIR = { bob: 1, pony: 1, twin: 1, long: 1, bun: 1, wave: 1, halfbun: 1, hime: 1, braid: 1, rollbun: 1, sidetail: 1, wavebob: 1, curlylong: 1, halfup: 1, twintail: 1, longspiky: 1, pixie: 1 };
+  function studentModelKey(av, seed) {
+    av = av || {};
+    var m = String(av.model || av.m3d || '');
+    if (GLB_STUDENT[m]) return m;
+    var fem = !!STUDENT_GIRL_HAIR[av.hair || 'short'];
+    var s = String(seed == null ? '' : seed), h = 0;
+    for (var i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) >>> 0;
+    return (fem ? 'girl' : 'boy') + ((h & 1) ? 2 : 1);
+  }
+  function buildStudent(av, seed, opts) {
+    opts = opts || {};
+    var THREE = three();
+    if (!THREE) return null;
+    var key = studentModelKey(av, seed), cfg = GLB_STUDENT[key];
+    var dummy = function () { return new THREE.Object3D(); };
+    var root = new THREE.Group();
+    var rig = {
+      group: root, body: dummy(), head: dummy(),
+      armL: dummy(), armR: dummy(), legL: dummy(), legR: dummy(),
+      joints: { elbowL: dummy(), elbowR: dummy(), kneeL: dummy(), kneeR: dummy() },
+      glbBones: null, fx: {}, baseY: 0, student: true, model: key, ready: false, failed: false
+    };
+    if (!cfg || STUDENT_FAILED[key]) {
+      rig.failed = true;
+      if (opts.onFail) { try { opts.onFail(rig); } catch (e) { } }
+      return rig;
+    }
+    withGLTFLoader(function () {
+      var loader = new THREE.GLTFLoader();
+      var url = ASSET_BASE + 'assets/models/' + cfg.file + '?v=' + (cfg.v || 1);
+      loader.load(url, function (gltf) {
+        var model = gltf.scene;
+        /* 자동 크기 정규화 — 학생 키를 cfg.h 로 맞추고 발이 y=0 에 닿게, 가운데를 축에 맞춘다 */
+        var box = new THREE.Box3().setFromObject(model);
+        var size = box.getSize(new THREE.Vector3());
+        var SCL = (cfg.h || 2.5) / ((size.y || 1) || 1);
+        model.scale.setScalar(SCL);
+        model.position.set(-((box.min.x + box.max.x) / 2) * SCL, -box.min.y * SCL, -((box.min.z + box.max.z) / 2) * SCL);
+        var bones = {};
+        model.traverse(function (o) {
+          if (o.isBone && o.name) bones[o.name] = o;
+          if (o.isMesh || o.isSkinnedMesh) {
+            o.frustumCulled = false;
+            var m = o.material;
+            if (m) { m.roughness = 0.92; m.metalness = 0.02; m.needsUpdate = true; }
+          }
+        });
+        root.add(model);
+        rig.glbRawBones = bones;
+        rig.glbBones = mapBones(bones);
+        rig.ready = true;
+        if (opts.onLoad) { try { opts.onLoad(rig); } catch (e) { } }
+      }, undefined, function () {
+        /* 불러오기 실패 → 부르는 쪽이 기존 2D 그림 인형으로 폴백 */
+        STUDENT_FAILED[key] = 1; rig.failed = true;
+        if (opts.onFail) { try { opts.onFail(rig); } catch (e) { } }
+      });
+    });
+    return rig;
+  }
   function labelSprite(hero, EC) {
     var THREE = three(), W = 400, Hh = 80, c = document.createElement('canvas'); c.width = W; c.height = Hh;
     var x = c.getContext('2d'), name = hero.name || '', gl = hero.glyph || '';
@@ -966,5 +1043,5 @@
     });
   }
 
-  window.GNS_HERO3D = { build: build, heroById: heroById, Show: Show, fxTick: fxTick, dispose: dispose, version: 10 };
+  window.GNS_HERO3D = { build: build, heroById: heroById, Show: Show, fxTick: fxTick, dispose: dispose, version: 11, buildStudent: buildStudent, studentModelKey: studentModelKey, GLB_STUDENT: GLB_STUDENT };
 })();

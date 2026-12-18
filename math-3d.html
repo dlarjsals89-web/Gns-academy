@@ -6832,21 +6832,84 @@ const GNS = (function () {
     sp.center.set(0.5, 0.04); sp.scale.set(2.5, 3.125, 1); sp.position.y = 0.02;
     g.add(sp);
     var foot = sprite(TEX.glow, 0xFFF2CE, 2.4, 0.35); foot.position.y = 0.08; g.add(foot);
-    return { group: g, sprite: sp, unitId: unitId, poseIdx: seedOf(unitId) % STATUE_POSES.length, mode: '', badge: null, badgeText: '' };
+    /* 🧑‍🎓 3D 학생 캐릭터(student-*.glb)가 서는 자리 — 준비되면 그림(sprite)은 숨긴다 */
+    var hold = new THREE.Group(); g.add(hold);
+    return { group: g, sprite: sp, unitId: unitId, poseIdx: seedOf(unitId) % STATUE_POSES.length, mode: '', badge: null, badgeText: '',
+      ph: (seedOf(unitId) % 628) / 100, s3d: { hold: hold, rig: null, key: '', failed: '', dance: 'groove' } };
+  }
+  /* ==================================================================
+     🧑‍🎓 옥상 무대 3D 학생 캐릭터 — student-boy1~2 · student-girl1~2.glb
+        · 살아난 무대(alive = 내가 고른 건물 · champ = 단원 챔피언)에서만 3D GLB 가 춤춘다
+        · 황금 동상(statue) · 불러오는 중 · 불러오기 실패 → 기존 2D 그림 인형(sprite) 그대로 폴백
+        · 모델 선택은 GNS_HERO3D.buildStudent(av, st.id): 머리 모양으로 남/여, 학생 id 로 1·2번 변형
+     ================================================================== */
+  var STU3D_LOAD = 0;
+  function stu3dLibs() {
+    if (window.GNS_HERO3D && window.GNS_HERO3D.buildStudent) return true;
+    if (!STU3D_LOAD) {
+      STU3D_LOAD = 1;
+      var sc = document.createElement('script'); sc.src = 'gns-hero3d.js?v=11';
+      sc.onload = function () { STU3D_LOAD = 2; };
+      sc.onerror = function () { STU3D_LOAD = 0; };
+      document.head.appendChild(sc);
+    }
+    return false;
+  }
+  function stu3dReady(dv, st) {
+    if (!st || !stu3dLibs()) return false;
+    var s = dv.s3d; if (!s) return false;
+    var av = avOfStu(st), key = String(st.id || st.name || '') + '|' + JSON.stringify(av);
+    s.dance = danceOfStu(st);
+    if (s.key !== key) {
+      if (s.rig) { s.hold.remove(s.rig.group); try { window.GNS_HERO3D.dispose(s.rig); } catch (e) { } s.rig = null; }
+      s.key = key;
+      if (s.failed === key) return false;
+      var rig = null;
+      try { rig = window.GNS_HERO3D.buildStudent(av, st.id || st.name || '', { onFail: function () { s.failed = key; } }); } catch (e) { rig = null; }
+      s.rig = rig;
+      if (rig && !rig.failed) { rig.group.position.set(0, 0, 0); s.hold.add(rig.group); }
+    }
+    var r = s.rig;
+    return !!(r && r.ready && !r.failed);
   }
   function roofUpdate(dv) {
     var A = window.GNS_AVATAR; if (!A || !A.rig) return;
-    var me = currentStudent(), champ = championOf(dv.unitId), e, mode, label = '';
-    if (champ && (!me || champ.st.id !== me.id)) { e = animEntry(champ.st); mode = 'champ'; label = '👑 ' + champ.st.name + ' · ' + champ.score + '점'; }
-    else if (state.selected === dv.unitId) { e = animEntry(me); mode = 'alive'; if (champ) label = '👑 내가 챔피언 · ' + champ.score + '점'; }
-    else { e = statueEntry(me, dv.poseIdx); mode = 'statue'; if (champ) label = '👑 ' + champ.score + '점'; }
-    if (dv.sprite.material !== e.mat) dv.sprite.material = e.mat;
+    var me = currentStudent(), champ = championOf(dv.unitId), e, mode, label = '', st3 = null;
+    if (champ && (!me || champ.st.id !== me.id)) { mode = 'champ'; st3 = champ.st; label = '👑 ' + champ.st.name + ' · ' + champ.score + '점'; }
+    else if (state.selected === dv.unitId) { mode = 'alive'; st3 = me; if (champ) label = '👑 내가 챔피언 · ' + champ.score + '점'; }
+    else { mode = 'statue'; if (champ) label = '👑 ' + champ.score + '점'; }
+    var use3d = (mode !== 'statue') && stu3dReady(dv, st3);
+    dv.mode = mode;
+    if (use3d) {
+      dv.sprite.visible = false;
+      var g3 = dv.s3d.rig.group; if (g3.parent !== dv.s3d.hold) dv.s3d.hold.add(g3); g3.visible = true;
+    } else {
+      if (dv.s3d && dv.s3d.rig) dv.s3d.rig.group.visible = false;
+      dv.sprite.visible = true;
+      if (mode === 'statue') e = statueEntry(me, dv.poseIdx); else e = animEntry(st3);
+      if (dv.sprite.material !== e.mat) dv.sprite.material = e.mat;
+    }
     if (label !== dv.badgeText) {
       if (dv.badge) { dv.group.remove(dv.badge); dv.badge.material.map.dispose(); dv.badge.material.dispose(); dv.badge = null; }
       if (label) { dv.badge = textBadge(label); dv.badge.position.set(0, 3.7, 0); dv.group.add(dv.badge); }
       dv.badgeText = label;
     }
-    dv.mode = mode;
+  }
+  /* 2D 그림판 춤 자세(A.pose) → 3D 뼈 회전. 그림판은 화면 기준 시계방향 +, 3D 는 오른손 법칙이라 z 부호를 뒤집는다 */
+  function stuDance3d(dv, t) {
+    var s = dv.s3d, rig = s && s.rig; if (!rig || !rig.ready || rig.failed || dv.mode === 'statue') return;
+    var A = window.GNS_AVATAR; if (!A || !A.pose) return;
+    var pose = A.pose(s.dance, t + (dv.ph || 0)) || {};
+    rig.body.rotation.set(0, 0, -((pose.torso || 0) + (pose.rot || 0)));
+    rig.head.rotation.set(0, 0, -(pose.head || 0));
+    rig.armL.rotation.set(0, 0, -(pose.armL || 0));
+    rig.armR.rotation.set(0, 0, -(pose.armR || 0));
+    rig.legL.rotation.set(0, 0, -(pose.legL || 0));
+    rig.legR.rotation.set(0, 0, -(pose.legR || 0));
+    rig.body.scale.set(1, pose.sy || 1, 1);
+    rig.group.position.y = (pose.y || 0) * 0.0022;
+    rig.group.position.x = (pose.x || 0) * 0.0022;
+    window.GNS_HERO3D.fxTick(rig, t);
   }
   function stuRigTick(t) {
     var A = window.GNS_AVATAR; if (!A || !A.rig) return;
@@ -8145,7 +8208,7 @@ const GNS = (function () {
     if (heroLibs) return false;
     heroLibs = 1;
     function ld(src, cb) { var sc = document.createElement('script'); sc.src = src; sc.onload = cb; sc.onerror = function () { heroLibs = 0; }; document.head.appendChild(sc); }
-    function step2() { if (window.GNS_HERO3D) { heroLibs = 2; try { refreshResidents(); } catch (e) { } return; } ld('gns-hero3d.js?v=10', function () { heroLibs = 2; try { refreshResidents(); } catch (e) { } }); }
+    function step2() { if (window.GNS_HERO3D) { heroLibs = 2; try { refreshResidents(); } catch (e) { } return; } ld('gns-hero3d.js?v=11', function () { heroLibs = 2; try { refreshResidents(); } catch (e) { } }); }
     if (window.GNS_HEROES_108) step2(); else ld('heroes-108.js?v=10', step2);
     return false;
   }
@@ -8617,6 +8680,7 @@ const GNS = (function () {
           var dv = rec.dancer;
           if (dv.pop < 1) { dv.pop = Math.min(1, dv.pop + dt / 0.7); dv.group.scale.setScalar(Math.max(0.001, (1 - Math.pow(1 - dv.pop, 3)) * 1.5)); }
           if (dv.sprite) roofUpdate(dv); else danceAva(dv, elapsed);
+          if (dv.mode !== 'statue' && dv.s3d && dv.s3d.rig && dv.s3d.rig.ready) stuDance3d(dv, elapsed);
         }
       }
       if (isl.residents && isl.residents.length) {
