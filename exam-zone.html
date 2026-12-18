@@ -8417,6 +8417,20 @@ create policy gns_state_rw on public.gns_state
     res.claude = { model: settings.claudeModel, diff: (res.dual || {}).diff || 0 };
     return true;
   }
+  /* 🟠 Gemini 과부하 때만 — Claude가 대신 채점 (정답표는 서버에서 채워 넣고, Claude 키는 이번 요청에만 실어 보낸다) */
+  async function claudeServerGrade(e) {
+    const j = await fnCall({
+      action: "claude-grade", claude_key: settings.claudeKey, claude_model: settings.claudeModel || CLAUDE_MODELS[0],
+      prompt: buildPrompt(e), images: [e.photo, e.photo2].filter(Boolean), schema: GEMINI_SCHEMA,
+      student_id: currentId || "",
+      exam_code: verSheet(e) ? examCode(e) : undefined,
+      sides: verSheet(e) ? (keyPlan(e) || { pages: [] }).pages.map(x => x.slot) : undefined
+    }, 120000);
+    if (!j || !j.primary) throw new Error("Claude 채점 응답을 해석하지 못했습니다");
+    const res = normalizeResult(j.primary, e, "ai", j.model || settings.claudeModel);
+    res.via = "server"; res.claudeOnly = true;
+    return res;
+  }
   async function serverGrade(e) {
     const model = settings.model || DEFAULT_MODEL;
     const j = await fnCall({
@@ -9688,6 +9702,7 @@ create policy gns_state_rw on public.gns_state
     if (btn) { btn.disabled = true; btn.textContent = "⏳ 채점 중..."; btn.style.opacity = ".75"; btn.setAttribute("aria-busy", "true"); }
     const stop = animateAnalyze(k, aiReady() ? 4200 : 1600);
     let res = null, err = null;
+    delete e._claudeTried;
     gradeLive("grading", { k: k });
     try {
       if (aiReady()) {
@@ -9697,6 +9712,14 @@ create policy gns_state_rw on public.gns_state
           catch (ex2) {
             const m2 = String(ex2 && ex2.message || ex2);
             const busy = /과부하|HTTP 50[234]|HTTP 429|Gemini 50[03]|Gemini 429|high demand|overload|UNAVAILABLE|RESOURCE_EXHAUSTED|시간 초과|abort|Failed to fetch|NetworkError/i.test(m2);
+            /* 🟠 Gemini가 막혔으면 기다리지 않고 Claude가 대신 채점한다 (Claude 키가 있을 때, 시험지당 한 번) */
+            if (busy && claudeReady() && serverReady() && !e._claudeTried) {
+              e._claudeTried = true;
+              if (btn) btn.textContent = "⏳ Gemini가 붐벼서 Claude가 대신 채점 중...";
+              gradeLive("retry", { k: k, tryN: tryN + 1, wait: 0, msg: "Gemini 과부하 → Claude 대신 채점" });
+              try { res = await claudeServerGrade(e); delete e._claudeTried; break; }
+              catch (exC) { toast("Claude 대신 채점도 실패 — 잠시 뒤 Gemini로 다시 · " + String(exC && exC.message || exC).slice(0, 60)); }
+            }
             if (!busy || tryN >= 3) throw ex2;
             const wait = 20 * (tryN + 1);
             gradeLive("retry", { k: k, tryN: tryN + 1, wait: wait, msg: m2.slice(0, 80) });
@@ -9724,7 +9747,7 @@ create policy gns_state_rw on public.gns_state
     }
     if (!err && res && aiReady() && res.src === "ai" && !res.wrongPaper) {
       reviewResult(e, res);
-      if (reviewCount(res) > 0) {
+      if (reviewCount(res) > 0 && !res.claudeOnly) {
         /* 🗳️ 3단계 — 의심 문항만 3번째 AI가 다시 읽고 세 판독 중 두 개가 같은 답으로 정한다. 셋 다 다르면 원장님 확인 */
         if (btn) btn.textContent = "⏳ 자동 검토 — 의심 " + reviewCount(res) + "문항 3번째 판독(다수결) 중...";
         try { await voteReview(e, res); } catch (ex4) { /* 그대로 — 노란 문항은 원장님 확인 */ }
