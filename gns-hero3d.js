@@ -514,10 +514,10 @@
      · 불러오지 못하면 rig.failed = true → 부르는 쪽이 기존 2D 그림으로 폴백
      ===================================================================== */
   var GLB_STUDENT = {
-    boy1: { file: 'student-boy1.glb', v: 1, h: 2.5 },
-    boy2: { file: 'student-boy2.glb', v: 1, h: 2.5 },
-    girl1: { file: 'student-girl1.glb', v: 1, h: 2.5 },
-    girl2: { file: 'student-girl2.glb', v: 1, h: 2.5 }
+    boy1: { file: 'student-boy1.glb', v: 2, h: 2.5 },
+    boy2: { file: 'student-boy2.glb', v: 2, h: 2.5 },
+    girl1: { file: 'student-girl1.glb', v: 2, h: 2.5 },
+    girl2: { file: 'student-girl2.glb', v: 2, h: 2.5 }
   };
   var STUDENT_FAILED = {};
   /* 머리 모양 → 여학생 3D 모델. 나머지 머리(짧은·삐죽·투블럭·울프컷 등)는 남학생 3D 모델 */
@@ -572,7 +572,11 @@
         root.add(model);
         rig.glbRawBones = bones;
         rig.glbBones = mapBones(bones);
+        rig.modelObj = model;
         rig.ready = true;
+        /* 👕 표정 · 옷 색 · 코인 상점 의상 · 춤 — gns-student3d.js (처음 한 번만 불러온다) */
+        rig.dress = function (nav) { av = nav || av; withStu3D(function () { try { window.GNS_STU3D.dress(rig, av); } catch (e) { } }); };
+        rig.dress(av);
         if (opts.onLoad) { try { opts.onLoad(rig); } catch (e) { } }
       }, undefined, function () {
         /* 불러오기 실패 → 부르는 쪽이 기존 2D 그림 인형으로 폴백 */
@@ -581,6 +585,17 @@
       });
     });
     return rig;
+  }
+  var STU3D_Q = null;
+  function withStu3D(cb) {
+    if (window.GNS_STU3D) return cb();
+    if (STU3D_Q) { STU3D_Q.push(cb); return; }
+    STU3D_Q = [cb];
+    var sc = document.createElement('script');
+    sc.src = ASSET_BASE + 'gns-student3d.js?v=1';
+    sc.onload = function () { var q = STU3D_Q || []; STU3D_Q = null; q.forEach(function (fn) { try { fn(); } catch (e) { } }); };
+    sc.onerror = function () { STU3D_Q = null; };
+    document.head.appendChild(sc);
   }
   function labelSprite(hero, EC) {
     var THREE = three(), W = 400, Hh = 80, c = document.createElement('canvas'); c.width = W; c.height = Hh;
@@ -1022,6 +1037,7 @@
         if (b.kneeR) b.kneeR.rotation.copy(r.joints.kneeR.rotation);
       }
     }
+    if (r && r.stu && window.GNS_STU3D) window.GNS_STU3D.tick(r, t);
     var f = r && r.fx; if (!f) return;
     if (f.circle) f.circle.rotation.z = t * 0.35;
     if (f.aura) f.aura.material.opacity = 0.3 + Math.sin(t * 2.0) * 0.08;
@@ -1034,14 +1050,14 @@
     var root = rig && (rig.group || rig); if (!root || !root.traverse) return;
     var keep = [M && M.toon, M && M.glow, M && M.line];
     root.traverse(function (o) {
-      if (o.geometry) o.geometry.dispose();
+      if (o.geometry && !(o.geometry.userData && o.geometry.userData.stuShared)) o.geometry.dispose();
       var m = o.material;
-      if (m && keep.indexOf(m) < 0) {
+      if (m && keep.indexOf(m) < 0 && !(m.userData && m.userData.stuShared)) {
         if (m.map && m.map !== TX.circle && m.map !== TX.glow && m.map !== TX.halo) m.map.dispose();   /* 그림 인형은 복제 텍스처만 지워지고 원본 그림은 공용으로 남는다 */
         m.dispose();
       }
     });
   }
 
-  window.GNS_HERO3D = { build: build, heroById: heroById, Show: Show, fxTick: fxTick, dispose: dispose, version: 11, buildStudent: buildStudent, studentModelKey: studentModelKey, GLB_STUDENT: GLB_STUDENT };
+  window.GNS_HERO3D = { build: build, heroById: heroById, Show: Show, fxTick: fxTick, dispose: dispose, version: 12, buildStudent: buildStudent, studentModelKey: studentModelKey, GLB_STUDENT: GLB_STUDENT };
 })();

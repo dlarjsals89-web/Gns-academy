@@ -280,6 +280,12 @@ main{flex:1 1 auto;width:100%;max-width:1180px;margin:0 auto;padding:16px 16px 4
 .fit-try{position:absolute;top:10px;left:10px;font-size:10px;font-weight:900;letter-spacing:.03em;padding:4px 9px;border-radius:999px;
   color:#241B05;background:linear-gradient(180deg,#FFE9A8,#F0C963);box-shadow:0 4px 12px rgba(0,0,0,.35)}
 .fit-side{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:10px}
+.fit-3d{position:absolute;top:8px;right:8px;z-index:2;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid rgba(160,200,255,.45);
+  background:rgba(12,20,40,.78);color:#DDEBFF;font:800 12px/1 inherit;cursor:pointer}
+.fit-3d[aria-pressed="true"]{background:linear-gradient(180deg,#8FD3FF,#4F8DF0);color:#06142A;border-color:transparent}
+.fit-3d:focus-visible{outline:3px solid #FFE08A;outline-offset:2px}
+#cos3d{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab}
+.fit-3d-note{position:absolute;bottom:8px;left:0;right:0;text-align:center;font-size:10.5px;color:rgba(220,232,255,.72);pointer-events:none}
 .fit-head{display:flex;flex-direction:column;gap:4px}
 .fit-head b{font-size:17px;font-weight:900;color:#F2FAFF;letter-spacing:-.01em}
 .fit-head span{font-size:11.5px;font-weight:700;color:#98B2C8;line-height:1.5}
@@ -638,6 +644,9 @@ main{flex:1 1 auto;width:100%;max-width:1180px;margin:0 auto;padding:16px 16px 4
       <div class="fit">
         <div class="fit-stage">
           <canvas id="cosPrev" width="300" height="380" role="img" aria-label="코디 피팅룸 · 내 캐릭터 미리보기"></canvas>
+          <canvas id="cos3d" hidden role="img" aria-label="3D 피팅룸 · 내 3D 캐릭터"></canvas>
+          <span class="fit-3d-note" id="cos3dNote" hidden>끌면 돌아가요 · 춤 상점에서 고른 춤을 춰요</span>
+          <button class="fit-3d" type="button" id="cos3dBtn" aria-pressed="false">🧊 3D로 보기</button>
           <span class="fit-try" id="fitTry" hidden>미리 입는 중</span>
         </div>
         <div class="fit-side">
@@ -1862,6 +1871,83 @@ main{flex:1 1 auto;width:100%;max-width:1180px;margin:0 auto;padding:16px 16px 4
     if (on) { e.stopPropagation(); A.setDance(on, activeId()); dzPreview = on; toast('🎵 이제 이 춤을 춰요'); paintDances(); return; }
     dzPreview = b.getAttribute('data-prev'); dzLabel();
   });
+  /* ---------------------------------------------------------- 🧊 3D 피팅룸
+     · 학생 3D 캐릭터(student-*.glb)에 지금 미리 입은 코디(표정·옷 색·의상 6부위)를 그대로 입혀 보여 준다
+     · 춤 상점에서 고른 춤(미리보기 포함)을 3D 로 춘다 · 끌어서 돌려 본다
+     · 3D 를 못 그리는 기기는 기존 그림 피팅룸 그대로 */
+  var c3 = { on: false, libs: 0, R: null, scene: null, cam: null, rig: null, key: '', raf: 0, t0: 0, yaw: 0.35, drag: null, last: 0 };
+  function c3Pref() { try { return localStorage.getItem('gns-cos-3d') !== '0'; } catch (e) { return true; } }
+  function c3Libs(cb) {
+    if (window.THREE && window.GNS_HERO3D && window.GNS_HERO3D.buildStudent) return cb(true);
+    if (c3.libs === 1) { (c3.wait = c3.wait || []).push(cb); return; }
+    c3.libs = 1; c3.wait = [cb];
+    function ld(src, next) { var sc = document.createElement('script'); sc.src = src; sc.onload = next; sc.onerror = function () { c3.libs = 0; (c3.wait || []).splice(0).forEach(function (f) { f(false); }); }; document.head.appendChild(sc); }
+    var go = function () { ld('gns-hero3d.js?v=12', function () { c3.libs = 2; (c3.wait || []).splice(0).forEach(function (f) { f(true); }); }); };
+    if (window.THREE) go(); else ld('vendor/three-r128.min.js', go);
+  }
+  function c3Setup() {
+    var THREE = window.THREE, cv = document.getElementById('cos3d');
+    if (c3.R || !THREE || !cv) return !!c3.R;
+    try { c3.R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); } catch (e) { c3.R = null; return false; }
+    c3.R.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    c3.scene = new THREE.Scene();
+    c3.scene.add(new THREE.HemisphereLight(0xffffff, 0x4a5468, 1.0));
+    var dl = new THREE.DirectionalLight(0xffffff, 0.75); dl.position.set(2, 4, 3); c3.scene.add(dl);
+    var floor = new THREE.Mesh(new THREE.CircleGeometry(1.25, 40), new THREE.MeshBasicMaterial({ color: 0x8FD3FF, transparent: true, opacity: 0.14 }));
+    floor.rotation.x = -Math.PI / 2; floor.position.y = 0.005; c3.scene.add(floor);
+    c3.cam = new THREE.PerspectiveCamera(30, 300 / 380, 0.05, 60);
+    cv.addEventListener('pointerdown', function (e) { c3.drag = { x: e.clientX, y0: c3.yaw }; try { cv.setPointerCapture(e.pointerId); } catch (er) { } cv.style.cursor = 'grabbing'; });
+    cv.addEventListener('pointermove', function (e) { if (c3.drag) c3.yaw = c3.drag.y0 - (e.clientX - c3.drag.x) * 0.012; });
+    var up = function () { c3.drag = null; cv.style.cursor = 'grab'; };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    return true;
+  }
+  function c3Rig() {
+    var av = shownAv(), sid = activeId(), key = String(sid) + '|' + JSON.stringify(av);
+    if (key === c3.key && c3.rig) return;
+    var H3 = window.GNS_HERO3D, keyOld = c3.rig && c3.rig.model, keyNew = H3.studentModelKey(av, sid);
+    c3.key = key;
+    if (c3.rig && keyOld === keyNew && c3.rig.ready && c3.rig.dress) { c3.rig.dress(av); return; }   /* 같은 몸이면 옷만 갈아입힌다 */
+    if (c3.rig) { c3.scene.remove(c3.rig.group); try { H3.dispose(c3.rig); } catch (e) { } c3.rig = null; }
+    var rig = H3.buildStudent(av, sid, { onFail: function () { c3Set(false, true); } });
+    if (rig && !rig.failed) { c3.rig = rig; c3.scene.add(rig.group); }
+  }
+  function c3Loop(now) {
+    c3.raf = requestAnimationFrame(c3Loop);
+    if (now - c3.last < 30) return; c3.last = now;
+    var cv = document.getElementById('cos3d'); if (!cv || !c3.R) return;
+    var r = cv.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight || !r.width) return;
+    var w = Math.round(r.width), h = Math.round(r.height);
+    if (cv.width !== Math.round(w * c3.R.getPixelRatio()) || cv.height !== Math.round(h * c3.R.getPixelRatio())) { c3.R.setSize(w, h, false); c3.cam.aspect = w / h; c3.cam.updateProjectionMatrix(); }
+    c3Rig();
+    var t = (now - c3.t0) / 1000, rig = c3.rig;
+    if (rig && rig.ready && window.GNS_STU3D && rig.modelObj) {
+      window.GNS_STU3D.dance(rig, dzPreview || 'idle', t);
+      var off = rig.stuOffset || { x: 0, y: 0 }; rig.group.position.set(off.x, off.y, 0);
+      rig._showManaged = true; window.GNS_HERO3D.fxTick(rig, t); rig._showManaged = false;
+    }
+    if (!c3.drag) c3.yaw += 0.0025;
+    c3.cam.position.set(Math.sin(c3.yaw) * 7.6, 1.75, Math.cos(c3.yaw) * 7.6); c3.cam.lookAt(0, 1.2, 0);
+    c3.R.render(c3.scene, c3.cam);
+  }
+  function c3Set(on, failed) {
+    var btn = document.getElementById('cos3dBtn'), cv3 = document.getElementById('cos3d'), cv2 = document.getElementById('cosPrev'), note = document.getElementById('cos3dNote');
+    if (!btn || !cv3 || !cv2) return;
+    if (failed) { c3.dead = true; btn.hidden = true; on = false; }
+    c3.on = !!on;
+    btn.setAttribute('aria-pressed', c3.on ? 'true' : 'false'); btn.textContent = c3.on ? '🖼 그림으로 보기' : '🧊 3D로 보기';
+    cv3.hidden = !c3.on; note.hidden = !c3.on; cv2.style.visibility = c3.on ? 'hidden' : '';
+    if (!c3.on) { if (c3.raf) cancelAnimationFrame(c3.raf); c3.raf = 0; return; }
+    c3Libs(function (ok) {
+      if (!ok || !c3Setup()) return c3Set(false, true);
+      if (!c3.raf) { c3.t0 = performance.now(); c3.raf = requestAnimationFrame(c3Loop); }
+    });
+  }
+  (function () {
+    var btn = document.getElementById('cos3dBtn'); if (!btn) return;
+    btn.addEventListener('click', function () { var on = !c3.on; try { localStorage.setItem('gns-cos-3d', on ? '1' : '0'); } catch (e) { } c3Set(on); });
+    if (c3Pref()) setTimeout(function () { c3Set(true); }, 300);
+  })();
   function boot() {
     paintAll();
     paintDances();

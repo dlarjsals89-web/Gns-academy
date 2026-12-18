@@ -6848,7 +6848,7 @@ const GNS = (function () {
     if (window.GNS_HERO3D && window.GNS_HERO3D.buildStudent) return true;
     if (!STU3D_LOAD) {
       STU3D_LOAD = 1;
-      var sc = document.createElement('script'); sc.src = 'gns-hero3d.js?v=11';
+      var sc = document.createElement('script'); sc.src = 'gns-hero3d.js?v=12';
       sc.onload = function () { STU3D_LOAD = 2; };
       sc.onerror = function () { STU3D_LOAD = 0; };
       document.head.appendChild(sc);
@@ -6898,6 +6898,15 @@ const GNS = (function () {
   /* 2D 그림판 춤 자세(A.pose) → 3D 뼈 회전. 그림판은 화면 기준 시계방향 +, 3D 는 오른손 법칙이라 z 부호를 뒤집는다 */
   function stuDance3d(dv, t) {
     var s = dv.s3d, rig = s && s.rig; if (!rig || !rig.ready || rig.failed || dv.mode === 'statue') return;
+    /* 👕 gns-student3d.js 가 있으면 10관절 3D 춤(팔꿈치·무릎·허리 비틀기·회전까지) */
+    var S3 = window.GNS_STU3D;
+    if (S3 && S3.dance && rig.modelObj) {
+      S3.dance(rig, s.dance, t + (dv.ph || 0));
+      var off = rig.stuOffset || { x: 0, y: 0 };
+      rig.group.position.x = off.x; rig.group.position.y = off.y;
+      rig._showManaged = true; window.GNS_HERO3D.fxTick(rig, t); rig._showManaged = false;
+      return;
+    }
     var A = window.GNS_AVATAR; if (!A || !A.pose) return;
     var pose = A.pose(s.dance, t + (dv.ph || 0)) || {};
     rig.body.rotation.set(0, 0, -((pose.torso || 0) + (pose.rot || 0)));
@@ -8208,7 +8217,7 @@ const GNS = (function () {
     if (heroLibs) return false;
     heroLibs = 1;
     function ld(src, cb) { var sc = document.createElement('script'); sc.src = src; sc.onload = cb; sc.onerror = function () { heroLibs = 0; }; document.head.appendChild(sc); }
-    function step2() { if (window.GNS_HERO3D) { heroLibs = 2; try { refreshResidents(); } catch (e) { } return; } ld('gns-hero3d.js?v=11', function () { heroLibs = 2; try { refreshResidents(); } catch (e) { } }); }
+    function step2() { if (window.GNS_HERO3D) { heroLibs = 2; try { refreshResidents(); } catch (e) { } return; } ld('gns-hero3d.js?v=12', function () { heroLibs = 2; try { refreshResidents(); } catch (e) { } }); }
     if (window.GNS_HEROES_108) step2(); else ld('heroes-108.js?v=10', step2);
     return false;
   }
