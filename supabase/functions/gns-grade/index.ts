@@ -630,7 +630,10 @@ Deno.serve(async (req: Request) => {
   /* 주 채점: 65초 안에 못 받으면(시간 초과·과부하) 가벼운 모델로 한 번 더 — 둘 합쳐 서버 제한 시간 안에 끝낸다 */
   const t0 = Date.now();
   let usedModel = model;
+  let primaryErr = "";
   const primaryP = callGemini(gkey, model, build(prompt), body.schema, 65_000).then((r) => r ?? Promise.reject(new Error("AI 응답을 읽지 못했습니다"))).catch(async (e) => {
+    primaryErr = String((e as Error)?.message ?? e).slice(0, 200);
+    console.log("primary fail", model, primaryErr);
     const alt = model === "gemini-3.5-flash" ? "gemini-3.5-flash-lite" : "gemini-3.5-flash";
     const left = 108_000 - (Date.now() - t0);
     if (left < 20_000) throw e;
@@ -662,7 +665,7 @@ Deno.serve(async (req: Request) => {
     const [primary, second] = await Promise.all([primaryP, secondP]);
     if (!primary) return out({ error: "AI 응답을 읽지 못했습니다" }, 502, cors);
     return out({
-      primary, model: usedModel, plan: vkey ? skeleton(vkey) : undefined,
+      primary, model: usedModel, primary_error: primaryErr || undefined, plan: vkey ? skeleton(vkey) : undefined,
       second: second && Array.isArray((second as Json).items) ? second : null,
       second_model: second ? secondModel : "",
       hw_used: !!hw?.sheet, hw_notes: hw ? hw.notes.length : 0, refs_used: refs.length,

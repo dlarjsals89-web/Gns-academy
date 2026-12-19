@@ -4384,7 +4384,9 @@ create policy gns_state_rw on public.gns_state
   function scanSaveVerdict(k) {
     const e = entry(k);
     const res = e.result;
-    if (e._autoSavePending === false || e._autoSavePending == null) return { ok: false, why: "스캔 감시 채점이 아님" };
+    /* 스캔으로 들어온 시험지(_scanReceived)는 다른 단원으로 바꿔 다시 채점하거나 확인함에서 다시 열어 채점해도 자동 저장 대상이다
+       (2026-12-19: 변환·재채점 뒤 '스캔 감시 채점이 아님'으로 확인함에 쌓이던 문제) */
+    if (!e._autoSavePending && !(e._scanReceived && SCAN.autoSave)) return { ok: false, why: "스캔 감시 채점이 아님" };
     /* 👤 시험지 이름·자리 확인이 끝나지 않은 건 — 엉뚱한 학생 성적표에 들어가지 않게 보류 */
     if (e._autoHold) return { ok: false, why: e._autoHold };
     if (!res) return { ok: false, why: e.lastError ? "AI 채점 실패" : "채점 결과 없음" };
@@ -8854,14 +8856,27 @@ create policy gns_state_rw on public.gns_state
       "· 다시 읽을 문항 (page=쪽, part=구역, no=번호): " + list.map(it => (it.page || 1) + "쪽 " + (it.part || "") + it.no).join(", ")
     ].join("\n");
   }
-  async function thirdRead(e, list) {
+  /* Claude가 3번째로 읽는다 — Gemini가 막혀 Claude가 대신 채점한 시험지, 또는 Gemini 재판독이 실패했을 때 */
+  async function claudeRead3(imgs, list) {
+    if (!claudeReady()) return null;
+    const t = await claudeCall(imgs, read3Prompt(list) + "\n\n반드시 JSON 객체 하나만 답한다. 형식: {\"items\":[{\"no\":1,\"page\":1,\"part\":\"A\",\"student_answer\":\"...\",\"confidence\":0.9}]}", 4000);
+    const m = String(t || "").match(/\{[\s\S]*\}/);
+    const j = m ? JSON.parse(m[0]) : null;
+    return j && Array.isArray(j.items) ? j.items : null;
+  }
+  async function thirdRead(e, list, claudeFirst) {
     const prompt = read3Prompt(list);
     const imgs = [e.photo, e.photo2].filter(Boolean);
     if (!imgs.length) return null;
+    if (claudeFirst) { try { const c = await claudeRead3(imgs, list); if (c) return c; } catch (err) { } }
     if (serverReady()) {
-      const j = await fnCall({ action: "grade", prompt: prompt, images: imgs, model: "gemini-3.5-flash", schema: READ3_SCHEMA, dual: false,
-        student_id: currentId || "", student_name: studentName(), unit_label: unitLabel(e.unit) }, 90000);
-      return j && j.primary && Array.isArray(j.primary.items) ? j.primary.items : null;
+      let j = null;
+      try {
+        j = await fnCall({ action: "grade", prompt: prompt, images: imgs, model: "gemini-3.5-flash", schema: READ3_SCHEMA, dual: false,
+          student_id: currentId || "", student_name: studentName(), unit_label: unitLabel(e.unit) }, 90000);
+      } catch (err) { j = null; }
+      if (j && j.primary && Array.isArray(j.primary.items) && !/lite/.test(String(j.model || ""))) return j.primary.items;
+      try { return await claudeRead3(imgs, list); } catch (err) { return null; }
     }
     const key = settings.apiKey;
     if (!key) return null;
@@ -8886,7 +8901,7 @@ create policy gns_state_rw on public.gns_state
     const flagged = (res.items || []).filter(it => it.review && !it.helped && !it.essay && !it.reviewed && !it.adjusted);
     if (!flagged.length) return { decided: 0, left: 0 };
     let third = null;
-    try { third = await thirdRead(e, flagged); } catch (err) { third = null; }
+    try { third = await thirdRead(e, flagged, !!res.claudeOnly); } catch (err) { third = null; }
     if (!third) return { decided: 0, left: flagged.length, failed: true };
     const pick = it => third.find(b => Number(b.no) === Number(it.no) && (b.page == null || it.page == null || Number(b.page) === Number(it.page)) && String(b.part || "").toUpperCase() === String(it.part || "").toUpperCase())
       || third.find(b => Number(b.no) === Number(it.no) && (b.page == null || it.page == null || Number(b.page) === Number(it.page)));
@@ -8910,7 +8925,8 @@ create policy gns_state_rw on public.gns_state
        ① Gemini 채점 ② Claude 판독 — 같으면 통과
        ③ 다르면 Gemini가 다시 읽어 Claude 쪽과 같으면 통과 (두 회사 AI가 같은 답)
        ④ 아니면 Claude가 한 번 더 읽어 넷 중 3표가 같으면 자동 반영, 2:2·셋 다 다르면 원장님 확인(확인함) */
-    const claudeMode = !!(res.claude && !res.claude.failed && claudeReady());
+    /* Claude 단독 채점(Gemini 과부하)일 때는 세 번 다 Claude가 읽었으니 2:1 다수결로 정한다 */
+    const claudeMode = !res.claudeOnly && !!(res.claude && !res.claude.failed && claudeReady());
     const need4 = [];
     flagged.forEach(it => {
       const b = pick(it);
@@ -9830,7 +9846,7 @@ create policy gns_state_rw on public.gns_state
     }
     if (!err && res && aiReady() && res.src === "ai" && !res.wrongPaper) {
       reviewResult(e, res);
-      if (reviewCount(res) > 0 && !res.claudeOnly) {
+      if (reviewCount(res) > 0) {
         /* 🗳️ 3단계 — 의심 문항만 3번째 AI가 다시 읽고 세 판독 중 두 개가 같은 답으로 정한다. 셋 다 다르면 원장님 확인 */
         if (btn) btn.textContent = "⏳ 자동 검토 — 의심 " + reviewCount(res) + "문항 3번째 판독(다수결) 중...";
         try { await voteReview(e, res); } catch (ex4) { /* 그대로 — 노란 문항은 원장님 확인 */ }
