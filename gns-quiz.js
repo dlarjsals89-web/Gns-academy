@@ -13,9 +13,20 @@
   function stamp(sid, uid) { return load()[k(sid, uid)] || null; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   /* 간단한 수식 표기: ^2 → 위첨자, sqrt(x) → √x, a/b 는 그대로 */
+  /* sqrt( … ) 는 괄호 짝을 맞춰서 √ 로 (안쪽에 괄호·sqrt 가 또 있어도) */
+  function roots(t) {
+    var out = '', i = 0, k;
+    while ((k = t.indexOf('sqrt(', i)) >= 0) {
+      var d = 0, j = k + 4, end = -1;
+      for (; j < t.length; j++) { if (t[j] === '(') d++; else if (t[j] === ')') { d--; if (d === 0) { end = j; break; } } }
+      if (end < 0) break;
+      out += t.slice(i, k) + '√<span style="border-top:1.5px solid currentColor;padding:0 1px">' + roots(t.slice(k + 5, end)) + '</span>';
+      i = end + 1;
+    }
+    return out + t.slice(i);
+  }
   function fmt(s) {
-    return esc(s).replace(/\^\{([^}]+)\}/g, '<sup>$1</sup>').replace(/\^(-?[0-9a-zA-Z])/g, '<sup>$1</sup>')
-      .replace(/sqrt\(([^()]+)\)/g, '√<span style="border-top:1.5px solid currentColor;padding:0 1px">$1</span>')
+    return roots(esc(s).replace(/\^\{([^}]+)\}/g, '<sup>$1</sup>').replace(/\^\((-?[^()]+)\)/g, '<sup>$1</sup>').replace(/\^(−?-?[0-9a-zA-Zα-ωπ])/g, '<sup>$1</sup>'))
       .replace(/\n/g, '<br>');
   }
   function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
