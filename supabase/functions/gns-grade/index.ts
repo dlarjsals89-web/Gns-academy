@@ -96,7 +96,17 @@ function hwText(hw: { sheet: string; notes: Json[] } | null): string {
   return lines.join("\n");
 }
 
+/* 하루 사용량이 끝난 모델 — 다시 채워지는 시각(미국 태평양 자정 = 한국 오후 5시)까지 부르지 않는다 (따뜻한 인스턴스 안에서만 기억) */
+const quotaOutUntil: Record<string, number> = {};
+function nextPacificMidnight(): number {
+  const now = new Date();
+  const pt = new Date(now.toLocaleString("en-US", { timeZone: "America/Los_Angeles" }));
+  const diff = now.getTime() - pt.getTime();
+  const next = new Date(pt); next.setHours(24, 0, 0, 0);
+  return next.getTime() + diff;
+}
 async function callGemini(key: string, model: string, parts: unknown[], schema: unknown, timeoutMs: number) {
+  if ((quotaOutUntil[model] || 0) > Date.now()) throw new Error(`Gemini 429 하루 사용량 초과 (${model}) · 오후 5시에 다시 채워짐`);
   const generationConfig: Json = { temperature: 0.05, topP: 0.9, maxOutputTokens: 16384, responseMimeType: "application/json" };
   if (schema && typeof schema === "object") generationConfig.responseSchema = schema;
   /* 채점은 깊게 생각할 필요가 적다 — 생각 시간을 줄여 85초 시간 초과(502)를 막는다. 모델이 이 설정을 모르면 빼고 다시 보낸다 */
@@ -116,9 +126,15 @@ async function callGemini(key: string, model: string, parts: unknown[], schema: 
         if (/thinking/i.test(tx)) { delete generationConfig.thinkingConfig; attempt--; continue; }
         throw new Error(`Gemini 400 ${tx.slice(0, 160)}`);
       }
-      if ((r.status === 429 || r.status === 503) && attempt < 2) {
-        await new Promise((res) => setTimeout(res, 1500 * Math.pow(2, attempt)));
-        continue;
+      /* 429 '하루 사용량 초과'는 기다려도 안 풀린다 — 다시 보내면 한도만 더 깎이니 바로 포기.
+         503(붐빔)·분당 한도 429는 한 번만 잠깐 쉬었다 다시 보낸다 (예전엔 3번씩 보내 하루 한도를 빨리 썼다) */
+      if (r.status === 429 || r.status === 503) {
+        const tx = await r.clone().text().catch(() => "");
+        if (r.status === 429 && /per ?day|PerDay|daily|exceeded your current quota/i.test(tx)) {
+          quotaOutUntil[model] = nextPacificMidnight();
+          throw new Error(`Gemini 429 하루 사용량 초과 (${model})`);
+        }
+        if (attempt < 1) { await new Promise((res) => setTimeout(res, 2500)); continue; }
       }
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(`Gemini ${r.status} ${(j as Json)?.error ? JSON.stringify((j as Json).error).slice(0, 160) : ""}`);
