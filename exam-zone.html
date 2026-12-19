@@ -7858,8 +7858,11 @@ create policy gns_state_rw on public.gns_state
     return slots.map(s => ({ slot: s, page: sh ? (sh.pages[s - 1] || null) : null }));
   }
   function keyPlan(e) {
-    const k = keyOf(e.unit);
     const sh = stageSheet(e);
+    /* 🔴 2026-12-20: 고등 단원(공수1·공수2·대수·미적·확통·기하)은 data/answer-keys.json 에 없어서 plan 이 비고,
+       채점 요청에 정답표({{KEY}})가 안 실려 AI가 문제를 직접 풀어 채점하고 서술형 부분점수도 안 됐다.
+       회차 시험지(서버 정답표)면 단원 정보만으로 정답표 자리를 만든다. */
+    const k = keyOf(e.unit) || (sh && sh.versioned ? { code: String(sh.versioned).replace(/-old$/, ""), tag: (UNIT[e.unit] || {}).tierLabel || "", title: (UNIT[e.unit] || {}).name || e.unit, synthetic: true } : null);
     if (!k || !sh) return null;
     const pages = slotPages(e).filter(x => x.page);
     if (!pages.length) return null;
