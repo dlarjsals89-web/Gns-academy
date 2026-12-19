@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """확통-04 통계적 추정 — ③ 응용·심화 학교 시험형 생성기 (선택형 12 + 서답 1 + 서술 3 = 100점).
-범위: 모집단과 표본, 표본평균 bar{X}의 평균·분산·표준편차와 분포, 모평균의 추정(신뢰구간과 그 길이)."""
+범위: 모집단과 표본, 표본평균 bar{X}의 평균·분산·표준편차와 분포, 모평균의 추정(신뢰구간과 그 길이), 표본비율의 분포와 모비율의 추정(2022 개정, 12/20 추가: 4·9번)."""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 
 
@@ -333,26 +333,74 @@ def q3(r):
                 topic="표본평균의 분산", level="하")
 
 
+PH = "p̂"   # 표본비율 (사이트 퀴즈와 같은 표기: p + 결합 기호)
+# √(pq)가 유한소수가 되는 모비율(표본비율): pq = 0.09, 0.16, 0.25, 0.2304
+PNICE = [F(1, 10), F(9, 10), F(1, 5), F(4, 5), F(1, 2), F(9, 25), F(16, 25)]
+CTX_P = [("어느 지역 고등학생", "안경을 쓴 학생", "명"), ("어느 도시 유권자", "정책 A에 찬성하는 사람", "명"),
+         ("어느 공장에서 생산한 제품", "불량품", "개"), ("어느 회사 직원", "대중교통으로 출근하는 직원", "명"),
+         ("어느 지역 가구", "반려동물을 키우는 가구", "가구"), ("어느 학교 학생", "아침 식사를 거르는 학생", "명")]
+OK6 = lambda x: (F(x) * 10 ** 6).denominator == 1
+
+
+def sqrt_f(x):
+    """유리수의 제곱근이 유리수일 때만"""
+    x = F(x)
+    a, b = isqrt(x.numerator), isqrt(x.denominator)
+    assert a * a == x.numerator and b * b == x.denominator, x
+    return F(a, b)
+
+
 def q4(r):
+    """(12/20 현행) 2022 개정에서 다시 들어온 표본비율 — 표본비율의 평균·분산·표준편차"""
+    c0 = r.choice(CTX_P)
+    ctx = "%s 중에서 %s" % c0[:2]
+    kind = r.choice(["V", "sd", "E2", "n"])
     while True:
-        vals, cnt = pop_cards(r)
-        T = sum(cnt)
-        ps = [F(c, T) for c in cnt]
-        dist = xbar_brute(vals, ps, 2)
-        opts = [k for k in dist if sum(1 for i in range(3) for j in range(3) if F(vals[i] + vals[j], 2) == k) >= 2]
-        if opts:
-            t = r.choice(opts)
+        p = r.choice(PNICE)
+        q = 1 - p
+        nn = r.choice([50, 100, 200, 250, 400, 500])
+        if OK6(p * q / nn) and OK6(p * q / nn + p * p):
             break
-    ans = dist[t]
-    pairs = [(i, j) for i in range(3) for j in range(3) if F(vals[i] + vals[j], 2) == t]
-    one = sum(ps[i] * ps[j] for i, j in pairs if i <= j)
-    wrong = [one, ans / 2, F(len(pairs), 9), sum(ps[i] for i, j in pairs if i == j) or F(1, 9), ans + F(1, T * T)]
-    ch, an = mc(r, ans, wrong, lo=0, hi=1)
-    prompt = ("주머니에 %s이 들어 있다. 이 주머니에서 임의로 한 장의 카드를 꺼내어 수를 확인하고 다시 넣는 시행을 2번 반복할 때, 꺼낸 카드에 적힌 두 수의 평균을 %s라 하자. "
-              "P(%s = %s)의 값은?") % (cards_desc(vals, cnt), XB, XB, fs(t))
-    return dict(type="mc", prompt=prompt, choices=ch, answer=an,
-                why="%s = %s인 경우: %s. 확률의 합 = %s." % (XB, plain(t), ", ".join("(%d, %d)" % (vals[i], vals[j]) for i, j in pairs), plain(ans)),
-                topic="표본평균의 확률분포", level="중")
+    if kind == "V":
+        ans = p * q / nn
+        wrong = [p * q, p / nn, sqrt_f(p * q) / nn, p * q / (nn * nn), p * q * nn]
+        ask = "V(%s)" % PH
+        why = "V(%s) = [[pq/n]] = %s × %s ÷ %d = %s." % (PH, dec(p), dec(q), nn, dec(ans))
+    elif kind == "sd":
+        while True:
+            k = r.choice([4, 5, 8, 10, 20, 25])
+            if OK6(sqrt_f(p * q) / k):
+                break
+        nn = k * k
+        ans = sqrt_f(p * q) / k
+        wrong = [p * q / k, p * q / nn, sqrt_f(p * q) / nn, sqrt_f(p * q), p / k]
+        ask = "σ(%s)" % PH
+        why = "σ(%s) = √{[[pq/n]]} = √{%s × %s} ÷ √{%d} = %s ÷ %d = %s." % (PH, dec(p), dec(q), nn, dec(sqrt_f(p * q)), k, dec(ans))
+    elif kind == "E2":
+        ans = p * q / nn + p * p
+        wrong = [p * p, p * q / nn, p * q / nn + p, p * q + p * p, p * p - p * q / nn]
+        ask = "E(%s^2)" % PH
+        why = "E(%s) = %s, V(%s) = %s이므로 E(%s^2) = V(%s) + {E(%s)}^2 = %s + %s = %s." % (PH, dec(p), PH, dec(p * q / nn), PH, PH, PH, dec(p * q / nn), dec(p * p), dec(ans))
+    else:
+        while True:
+            k = r.choice([4, 5, 8, 10, 20, 25])
+            if OK6((sqrt_f(p * q) / k) ** 2):
+                break
+        nn = k * k
+        sd = sqrt_f(p * q) / k
+        assert [m for m in range(1, 5000) if p * q / m == sd * sd] == [nn]
+        ans = nn
+        wrong = [k, nn * 2, F(nn, 2), int(p * q / sd) if (p * q / sd).denominator == 1 else nn + k, (k + 1) ** 2, (k - 1) ** 2]
+        wrong = [int(w) for w in wrong if F(w).denominator == 1]
+        ch, an = mc(r, ans, wrong, lo=0)
+        prompt = "%s의 비율이 %s인 모집단에서 크기가 n인 표본을 임의추출할 때, 표본비율 %s의 표준편차가 %s이다. n의 값은?" % (ctx, dec(p), PH, dec(sd))
+        return dict(type="mc", prompt=prompt, choices=ch, answer=an,
+                    why="σ(%s) = √{[[pq/n]]} = √{%s/n} = %s에서 %s/n = %s, n = %d." % (PH, dec(p * q), dec(sd), dec(p * q), dec(sd * sd), nn),
+                    topic="표본비율의 표준편차", level="중")
+    wrong = list(dict.fromkeys(w for w in wrong if w > 0 and w != ans and term(w)))
+    ch, an = mc(r, ans, wrong, fmt=dec, lo=0)
+    prompt = "%s의 비율이 %s인 모집단에서 크기가 %d인 표본을 임의추출할 때, 표본비율 %s에 대하여 %s의 값은?" % (ctx, dec(p), nn, PH, ask)
+    return dict(type="mc", prompt=prompt, choices=ch, answer=an, why=why, topic="표본비율의 평균과 분산", level="중")
 
 
 def q5(r):
@@ -477,24 +525,44 @@ def q8(r):
 
 
 def q9(r):
-    while True:
-        s = r.choice([2, 4, 5, 6, 8, 10, 12, 20])
-        k1, k2 = r.sample([4, 5, 8, 10, 16, 20], 2)
-        L1 = 2 * Z95 * F(s, k1)
-        L2 = 2 * Z99 * F(s, k2)
-        if (L1 * 1000).denominator == 1 and (L2 * 1000).denominator == 1:
+    """(12/20 현행) 모비율의 신뢰구간 — p̂ − z√(p̂q̂/n) ≤ p ≤ p̂ + z√(p̂q̂/n)"""
+    for _ in range(500):
+        pre, who, unit = r.choice(CTX_P)
+        ph = r.choice(PNICE)
+        k = r.choice([10, 20, 25, 40, 50])
+        nn = k * k
+        x = ph * nn
+        conf = r.choice([95, 99])
+        z = Z95 if conf == 95 else Z99
+        zw = Z99 if conf == 95 else Z95
+        sdv = sqrt_f(ph * (1 - ph)) / k
+        half = z * sdv
+        a, b = ph - half, ph + half
+        if x.denominator == 1 and a > 0 and b < 1 and term(half):
             break
-    assert L2 == L1 * (Z99 / Z95) * F(k1, k2)
-    # 학생 실수: 신뢰도를 안 바꿈, 표본 크기를 안 바꿈, √ 없이 n 의 비, 비를 거꾸로, σ/n, 반만, σ 를 구할 때 2 빠뜨림(2배)
-    wrong = [2 * Z95 * F(s, k2), 2 * Z99 * F(s, k1), L1 * F(k1 * k1, k2 * k2) * Z99 / Z95, L1 * F(k2, k1) * Z99 / Z95,
-             2 * Z99 * F(s, k2 * k2), L2 / 2, 2 * L2, 2 * Z99 * F(s * s, k2 * k2)]
-    wrong = list(dict.fromkeys(w for w in wrong if w > 0 and w != L2 and term(w)))
+    x = int(x)
+    ask = r.choice(["b", "a", "b − a"])
+    ans = {"b": b, "a": a, "b − a": b - a}[ask]
+    pq = ph * (1 - ph)
+    if ask == "b":
+        # 학생 실수: 아래 끝, 신뢰도 상수 혼동, √ 빠뜨림(pq/n), √n 대신 n, 길이 전체를 더함
+        wrong = [a, ph + zw * sdv, ph + z * pq / k, ph + z * sqrt_f(pq) / nn, ph + 2 * half, ph + z * pq, ph - zw * sdv, (1 - ph) + half, ph + half / 2]
+    elif ask == "a":
+        wrong = [b, ph - zw * sdv, ph - z * pq / k, ph - z * sqrt_f(pq) / nn, ph - 2 * half, ph + zw * sdv, (1 - ph) - half, ph - half / 2]
+    else:
+        wrong = [half, 2 * zw * sdv, 2 * z * pq / k, 2 * z * sqrt_f(pq) / nn, 4 * half, zw * sdv, 2 * z * pq]
+    wrong = list(dict.fromkeys(w for w in wrong if 0 < w < 1 and w != ans and OK6(w)))
     assert len(wrong) >= 4, ("q9 오답 부족", wrong)
-    ch, an = _mc(r, L2, wrong, fmt=dec, lo=0, fill=False)
-    prompt = ("정규분포를 따르는 모집단에서 크기가 %d인 표본을 임의추출하여 신뢰도 95 %%로 추정한 모평균의 신뢰구간의 길이가 %s이다. 같은 모집단에서 크기가 %d인 표본을 임의추출하여 "
-              "신뢰도 99 %%로 추정한 모평균의 신뢰구간의 길이는? %s") % (k1 * k1, dec(L1), k2 * k2, NOTEB)
+    ch, an = _mc(r, ans, wrong, fmt=dec, fill=False)
+    obj = {"명": "명을", "개": "개를", "가구": "가구를"}[unit]
+    sbj = {"명": "명이", "개": "개가", "가구": "가구가"}[unit]
+    cop = "이었다" if (ord(who[-1]) - 0xAC00) % 28 else "였다"
+    prompt = ("%s 중에서 %d%s 임의추출하여 조사하였더니 %d%s %s%s. 이 결과를 이용하여 %s 전체에서 %s의 비율 p를 신뢰도 %d %%로 추정한 신뢰구간이 a ≤ p ≤ b일 때, %s의 값은? %s"
+              % (pre, nn, obj, x, sbj, who, cop, pre.replace("어느 ", "이 ", 1), who, conf, ask, NOTE95 if conf == 95 else NOTE99))
     return dict(type="mc", prompt=prompt, choices=ch, answer=an,
-                why="2 × 1.96 × σ/%d = %s에서 σ = %d. 2 × 2.58 × %d/%d = %s." % (k1, dec(L1), s, s, k2, dec(L2)), topic="신뢰구간의 길이 비교", level="중상")
+                why="%s = %d/%d = %s, √{[[%sq̂/n]]} = √{%s × %s ÷ %d} = %s. %s − %s × %s ≤ p ≤ %s + %s × %s, 즉 %s ≤ p ≤ %s."
+                    % (PH, x, nn, dec(ph), PH, dec(ph), dec(1 - ph), nn, dec(sdv), dec(ph), dec(z), dec(sdv), dec(ph), dec(z), dec(sdv), dec(a), dec(b)),
+                topic="모비율의 신뢰구간", level="중상")
 
 
 def q10(r):

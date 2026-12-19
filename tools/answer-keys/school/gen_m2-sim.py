@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """중2-11 도형의 닮음 ③ 응용·심화 학교 시험형 20회분 생성기 (출제팀 9).
-닮음의 성질, 삼각형의 닮음 조건, 직각삼각형의 닮음, 평행선과 선분의 길이의 비, 중점연결정리, 닮은 도형의 넓이의 비.
+닮음의 성질, 삼각형의 닮음 조건, 직각삼각형의 닮음, 평행선과 선분의 길이의 비, 중점연결정리, 삼각형의 무게중심, 닮은 도형의 넓이의 비, 닮은 입체도형의 겉넓이·부피의 비.
 값은 코드로 계산하고 좌표로 한 번 더 확인한다."""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 
@@ -183,26 +183,57 @@ def q2(r):
 
 
 def q3(r):
+    """[12/20 교체] 3번(넓이비가 10·16번과 겹침) → 닮은 입체도형의 겉넓이의 비·부피의 비"""
     while True:
-        m, n = r.sample(range(1, 7), 2)
+        m, n = r.sample(range(1, 6), 2)
         if gcd(m, n) == 1 and m < n:
             break
-    kind = r.choice(["넓이", "넓이역", "둘레"])
-    if kind == "넓이":
-        S = m * m * r.randint(1, 6)
-        ans = F(S * n * n, m * m); txt = "작은 도형의 넓이가 %d cm^2일 때, 큰 도형의 넓이는?" % S; u = "cm^2"
-        wrong = [F(S * n, m), F(S * n ** 3, m ** 3) if S * n ** 3 % m ** 3 == 0 else ans + n, ans + m * n, F(S * (n + m)), ans * 2]
-    elif kind == "넓이역":
-        S = n * n * r.randint(1, 6)
-        ans = F(S * m * m, n * n); txt = "큰 도형의 넓이가 %d cm^2일 때, 작은 도형의 넓이는?" % S; u = "cm^2"
-        wrong = [F(S * m, n), ans + 1, ans * 2, F(S, n), F(S - n * n + m * m)]
+    solid = r.choice(["직육면체", "원기둥", "사각뿔", "삼각기둥", "원뿔"])
+    kind = r.choice(["부피", "겉넓이", "부피역", "비"])
+    if kind == "부피":
+        V = m ** 3 * r.randint(1, 4)
+        ans = F(V * n ** 3, m ** 3); u = "cm^3"
+        txt = "작은 %s의 부피가 %d cm^3일 때, 큰 %s의 부피는?" % (solid, V, solid)
+        wrong = [F(V * n * n, m * m) if (V * n * n) % (m * m) == 0 else ans + n, F(V * n, m) if (V * n) % m == 0 else ans + 2 * n, ans * 2, F(V * (n ** 3 - m ** 3), m ** 3) if V * (n ** 3 - m ** 3) % m ** 3 == 0 else ans - n]
+        why = "부피의 비는 %d^3 : %d^3 = %d : %d이므로 %d × [[%d/%d]] = %s cm^3." % (m, n, m ** 3, n ** 3, V, n ** 3, m ** 3, plain(ans))
+    elif kind == "부피역":
+        V = n ** 3 * r.randint(1, 3)
+        ans = F(V * m ** 3, n ** 3); u = "cm^3"
+        txt = "큰 %s의 부피가 %d cm^3일 때, 작은 %s의 부피는?" % (solid, V, solid)
+        wrong = [F(V * m * m, n * n), F(V * m, n), ans * 2, ans + 1, F(V, n)]
+        why = "부피의 비는 %d : %d이므로 %d × [[%d/%d]] = %s cm^3." % (m ** 3, n ** 3, V, m ** 3, n ** 3, plain(ans))
+    elif kind == "겉넓이":
+        S = m * m * r.randint(2, 9)
+        ans = F(S * n * n, m * m); u = "cm^2"
+        txt = "작은 %s의 겉넓이가 %d cm^2일 때, 큰 %s의 겉넓이는?" % (solid, S, solid)
+        wrong = [F(S * n, m) if (S * n) % m == 0 else ans + n, F(S * n ** 3, m ** 3) if (S * n ** 3) % m ** 3 == 0 else ans + 2 * n, ans * 2, ans - m * n]
+        why = "겉넓이의 비는 %d^2 : %d^2 = %d : %d이므로 %d × [[%d/%d]] = %s cm^2." % (m, n, m * m, n * n, S, n * n, m * m, plain(ans))
     else:
-        P = m * r.randint(3, 9)
-        ans = F(P * n, m); txt = "작은 도형의 둘레의 길이가 %d cm일 때, 큰 도형의 둘레의 길이는?" % P; u = "cm"
-        wrong = [F(P * n * n, m * m), ans + n, ans - n, F(P + n - m), ans * 2]
+        given = r.choice(["겉넓이", "부피"])
+        rt = lambda a_, b_: "%d : %d" % (a_, b_)
+        if given == "겉넓이":
+            txt = "두 %s의 겉넓이의 비가 %d : %d일 때, 두 %s의 부피의 비는?" % (solid, m * m, n * n, solid)
+            key = rt(m ** 3, n ** 3)
+            why = "겉넓이의 비가 %d^2 : %d^2이므로 닮음비는 %d : %d, 부피의 비는 %d^3 : %d^3 = %s." % (m, n, m, n, m, n, key)
+            wl = [rt(m * m, n * n), rt(m, n), rt(m ** 4, n ** 4), rt(m * m * m, n * n), rt(m * m, n ** 3)]
+        else:
+            txt = "두 %s의 부피의 비가 %d : %d일 때, 두 %s의 겉넓이의 비는?" % (solid, m ** 3, n ** 3, solid)
+            key = rt(m * m, n * n)
+            why = "부피의 비가 %d^3 : %d^3이므로 닮음비는 %d : %d, 겉넓이의 비는 %d^2 : %d^2 = %s." % (m, n, m, n, m, n, key)
+            wl = [rt(m ** 3, n ** 3), rt(m, n), rt(m ** 3, n ** 2), rt(m * m, n ** 3), rt(m, n * n)]
+        wl = [w for w in dict.fromkeys(wl) if w != key]
+        k = 2
+        while len(wl) < 4:
+            w = rt(m * k, n * k + 1)
+            if w not in wl and w != key:
+                wl.append(w)
+            k += 1
+        ch, an = mcs(r, key, wl)
+        return dict(type="mc", prompt=txt, choices=ch, answer=an, why=why, topic="닮은 입체도형의 겉넓이와 부피", level="하")
     ch, an = mc(r, ans, wrong, lo=0)
-    return dict(type="mc", prompt="닮음비가 %d : %d인 두 평면도형이 있다. %s" % (m, n, txt), choices=cm(ch, u), answer=an,
-                why="둘레의 비는 %d : %d, 넓이의 비는 %d : %d → %s." % (m, n, m * m, n * n, plain(ans)), topic="닮은 도형의 둘레와 넓이", level="하")
+    iga = "이" if (ord(solid[-1]) - 0xAC00) % 28 else "가"
+    return dict(type="mc", prompt="닮음비가 %d : %d인 두 %s%s 있다. %s" % (m, n, solid, iga, txt), choices=cm(ch, u), answer=an, why=why,
+                topic="닮은 입체도형의 겉넓이와 부피", level="하")
 
 
 def q4(r):
@@ -261,27 +292,53 @@ def q6(r):
 
 
 def q7(r):
-    kind = r.choice(["사각형", "직사각형", "삼각형"])
-    if kind == "사각형":
-        d1, d2 = r.sample(range(6, 25), 2)
-        ans = F(d1 + d2); prompt = "사각형 ABCD에서 두 대각선의 길이가 AC = %d cm, BD = %d cm이다. 네 변 AB, BC, CD, DA의 중점을 각각 E, F, G, H라 할 때, 사각형 EFGH의 둘레의 길이는?" % (d1, d2)
-        wrong = [F(2 * (d1 + d2)), F(d1 + d2, 2), F(d1 * d2, 2), ans + 2, F(2 * d1)]
-        why = "중점연결정리에서 EF = HG = [[1/2]]AC, EH = FG = [[1/2]]BD → 둘레 = AC + BD = %d cm." % (d1 + d2)
-    elif kind == "직사각형":
-        d = r.randint(5, 20)
-        ans = F(2 * d); prompt = "대각선의 길이가 %d cm인 직사각형 ABCD의 네 변 AB, BC, CD, DA의 중점을 각각 E, F, G, H라 할 때, 사각형 EFGH의 둘레의 길이는?" % d
-        wrong = [F(d), F(4 * d), F(d, 2), ans + 2, F(3 * d)]
-        why = "EF = FG = GH = HE = [[1/2]] × %d이므로 둘레 = 2 × %d = %d cm (마름모)." % (d, d, 2 * d)
+    """[12/20 교체] 7번(중점연결정리가 9·15번과 겹침) → 삼각형의 무게중심 (AG : GD = 2 : 1, 넓이 [[1/6]])"""
+    kind = r.choice(["길이", "길이", "넓이", "넓이"])
+    B, C = (0.0, 0.0), (6.0, 0.0)
+    A = (r.choice([1.6, 2.2, 2.8, 3.6, 4.2]), r.choice([4.2, 4.6, 5.0]))
+    D = along(B, C, 0.5); E = along(A, C, 0.5)
+    G = ((A[0] + B[0] + C[0]) / 3, (A[1] + B[1] + C[1]) / 3)
+    assert abs(math.dist(A, G) - 2 * math.dist(G, D)) < 1e-9 and abs(math.dist(B, G) - 2 * math.dist(G, E)) < 1e-9
+    assert abs(area(G, B, D) - area(A, B, C) / 6) < 1e-9 and abs(area(G, D, C) + area(G, C, E) - area(A, B, C) / 3) < 1e-9
+    if kind == "길이":
+        sub = r.choice(["AD→AG", "AD→GD", "GD→AD", "AG→GD", "BG→BE"])
+        if sub.startswith("AD"):
+            L = 3 * r.randint(2, 9)
+            ans = F(2 * L, 3) if sub == "AD→AG" else F(L, 3)
+            txt = "AD = %d cm일 때, %s의 길이는?" % (L, "AG" if sub == "AD→AG" else "GD")
+            wrong = [F(L, 3) if sub == "AD→AG" else F(2 * L, 3), F(L, 2), F(L, 4), ans + 1, F(3 * L, 4)]
+            why = "AG : GD = 2 : 1이므로 %s = [[%d/3]] × %d = %s cm." % ("AG" if sub == "AD→AG" else "GD", 2 if sub == "AD→AG" else 1, L, plain(ans))
+        elif sub == "GD→AD":
+            g = r.randint(2, 9); ans = F(3 * g)
+            txt = "GD = %d cm일 때, AD의 길이는?" % g
+            wrong = [F(2 * g), F(4 * g), F(g * 3, 2), ans + 1, F(5 * g)]
+            why = "AG = 2GD = %d이므로 AD = %d + %d = %d cm." % (2 * g, 2 * g, g, 3 * g)
+        elif sub == "AG→GD":
+            g = r.randint(2, 9); ans = F(g)
+            txt = "AG = %d cm일 때, GD의 길이는?" % (2 * g)
+            wrong = [F(2 * g), F(4 * g), F(3 * g), ans + 1, F(g, 2)]
+            why = "AG : GD = 2 : 1이므로 GD = [[1/2]] × %d = %d cm." % (2 * g, g)
+        else:
+            g = r.randint(2, 9); ans = F(3 * g)
+            txt = "BG = %d cm일 때, BE의 길이는?" % (2 * g)
+            wrong = [F(2 * g), F(4 * g), F(g), ans + 2, F(5 * g)]
+            why = "BG : GE = 2 : 1이므로 GE = %d, BE = %d + %d = %d cm." % (g, 2 * g, g, 3 * g)
+        u = "cm"
     else:
-        while True:
-            a, b, c = r.sample(range(6, 25), 3)
-            if a < b + c and b < a + c and c < a + b:
-                break
-        ans = F(a + b + c, 2); prompt = "세 변의 길이가 %d cm, %d cm, %d cm인 △ABC의 세 변의 중점을 연결하여 만든 삼각형의 둘레의 길이는?" % (a, b, c)
-        wrong = [F(a + b + c), F(a + b + c, 4), F(a + b + c, 3), ans + 1, ans - 1]
-        why = "중점을 이은 선분은 각각 마주 보는 변의 [[1/2]]이므로 둘레는 %d ÷ 2 = %s cm." % (a + b + c, plain(ans))
+        S = 6 * r.randint(3, 15)
+        sub = r.choice(["GBD", "ABG", "GDCE", "AGE"])
+        name = {"GBD": "△GBD", "ABG": "△ABG", "GDCE": "□GDCE", "AGE": "△AGE"}[sub]
+        ans = F(S, 6) if sub in ("GBD", "AGE") else F(S, 3)
+        txt = "△ABC의 넓이가 %d cm^2일 때, %s의 넓이는?" % (S, name)
+        wrong = [F(S, 3) if ans == F(S, 6) else F(S, 6), F(S, 2), F(S, 4), F(S, 9), F(2 * S, 3)]
+        why = "세 중선은 △ABC를 넓이가 같은 6개의 삼각형으로 나눈다. %s = %s × %d = %s cm^2." % (
+            name, "[[1/6]]" if ans == F(S, 6) else "[[2/6]]", S, plain(ans))
+        u = "cm^2"
+    P = {"A": A, "B": B, "C": C, "D": D, "E": E, "G": G}
+    fig = svgfig(P, [("A", "B"), ("B", "C"), ("C", "A"), ("A", "D"), ("B", "E")], W=150, H=100, off={"D": (0, 9), "G": (8, -6), "E": (8, -2)})
     ch, an = mc(r, ans, wrong, lo=0)
-    return dict(type="mc", prompt=prompt, choices=cm(ch), answer=an, why=why, topic="삼각형의 두 변의 중점을 연결한 선분", level="중")
+    return dict(type="mc", prompt="오른쪽 그림에서 점 G는 △ABC의 무게중심이고, 점 D, E는 각각 변 BC, AC의 중점이다. " + txt, figure=fig,
+                choices=cm(ch, u), answer=an, why=why, topic="삼각형의 무게중심", level="중")
 
 
 def q8(r):
@@ -581,5 +638,75 @@ def pick_sets(r, key, SETS):
 # ======================================================================
 
 
+# ======================================================================
+# [12/20 현행 맞춤] 바꾸지 않은 문항이 이미 서버에 올라간 21~40회와 똑같이 나오게 하는 장치.
+# 한 회차의 모든 문항이 난수 r 하나를 차례로 쓰므로, 바꾼 문항이 난수를 다르게 쓰면 뒤 문항이 모두 달라진다.
+# 그래서 바꾼 자리에서는 옛 문항(_old_…)을 먼저 만들어 r 을 예전과 똑같이 쓰고(결과는 버림),
+# 새 문항은 그 시점의 r 상태에서 갈라진 별도 난수 r2 로 만든다.
+import random as _keep_rnd
+
+
+def keep(old, new, name=None):
+    def w(r):
+        old(r)
+        saved = list(_CNT) if "_CNT" in globals() else None          # 정답 번호 고르기 카운터도 예전 그대로 되돌린다
+        r2 = _keep_rnd.Random("keep-%s-%r" % (name or new.__name__, r.getstate()[1][:8]))
+        it = new(r2)
+        if saved is not None:
+            _CNT[:] = saved
+        return it
+    w.__name__ = name or getattr(new, "__name__", "new")
+    return w
+
+
+# ---- 옛 문항(난수 소비용, 12/20 이전 코드 그대로) ----
+def _old_q3(r):
+    while True:
+        m, n = r.sample(range(1, 7), 2)
+        if gcd(m, n) == 1 and m < n:
+            break
+    kind = r.choice(["넓이", "넓이역", "둘레"])
+    if kind == "넓이":
+        S = m * m * r.randint(1, 6)
+        ans = F(S * n * n, m * m); txt = "작은 도형의 넓이가 %d cm^2일 때, 큰 도형의 넓이는?" % S; u = "cm^2"
+        wrong = [F(S * n, m), F(S * n ** 3, m ** 3) if S * n ** 3 % m ** 3 == 0 else ans + n, ans + m * n, F(S * (n + m)), ans * 2]
+    elif kind == "넓이역":
+        S = n * n * r.randint(1, 6)
+        ans = F(S * m * m, n * n); txt = "큰 도형의 넓이가 %d cm^2일 때, 작은 도형의 넓이는?" % S; u = "cm^2"
+        wrong = [F(S * m, n), ans + 1, ans * 2, F(S, n), F(S - n * n + m * m)]
+    else:
+        P = m * r.randint(3, 9)
+        ans = F(P * n, m); txt = "작은 도형의 둘레의 길이가 %d cm일 때, 큰 도형의 둘레의 길이는?" % P; u = "cm"
+        wrong = [F(P * n * n, m * m), ans + n, ans - n, F(P + n - m), ans * 2]
+    ch, an = mc(r, ans, wrong, lo=0)
+    return dict(type="mc", prompt="닮음비가 %d : %d인 두 평면도형이 있다. %s" % (m, n, txt), choices=cm(ch, u), answer=an,
+                why="둘레의 비는 %d : %d, 넓이의 비는 %d : %d → %s." % (m, n, m * m, n * n, plain(ans)), topic="닮은 도형의 둘레와 넓이", level="하")
+
+
+def _old_q7(r):
+    kind = r.choice(["사각형", "직사각형", "삼각형"])
+    if kind == "사각형":
+        d1, d2 = r.sample(range(6, 25), 2)
+        ans = F(d1 + d2); prompt = "사각형 ABCD에서 두 대각선의 길이가 AC = %d cm, BD = %d cm이다. 네 변 AB, BC, CD, DA의 중점을 각각 E, F, G, H라 할 때, 사각형 EFGH의 둘레의 길이는?" % (d1, d2)
+        wrong = [F(2 * (d1 + d2)), F(d1 + d2, 2), F(d1 * d2, 2), ans + 2, F(2 * d1)]
+        why = "중점연결정리에서 EF = HG = [[1/2]]AC, EH = FG = [[1/2]]BD → 둘레 = AC + BD = %d cm." % (d1 + d2)
+    elif kind == "직사각형":
+        d = r.randint(5, 20)
+        ans = F(2 * d); prompt = "대각선의 길이가 %d cm인 직사각형 ABCD의 네 변 AB, BC, CD, DA의 중점을 각각 E, F, G, H라 할 때, 사각형 EFGH의 둘레의 길이는?" % d
+        wrong = [F(d), F(4 * d), F(d, 2), ans + 2, F(3 * d)]
+        why = "EF = FG = GH = HE = [[1/2]] × %d이므로 둘레 = 2 × %d = %d cm (마름모)." % (d, d, 2 * d)
+    else:
+        while True:
+            a, b, c = r.sample(range(6, 25), 3)
+            if a < b + c and b < a + c and c < a + b:
+                break
+        ans = F(a + b + c, 2); prompt = "세 변의 길이가 %d cm, %d cm, %d cm인 △ABC의 세 변의 중점을 연결하여 만든 삼각형의 둘레의 길이는?" % (a, b, c)
+        wrong = [F(a + b + c), F(a + b + c, 4), F(a + b + c, 3), ans + 1, ans - 1]
+        why = "중점을 이은 선분은 각각 마주 보는 변의 [[1/2]]이므로 둘레는 %d ÷ 2 = %s cm." % (a + b + c, plain(ans))
+    ch, an = mc(r, ans, wrong, lo=0)
+    return dict(type="mc", prompt=prompt, choices=cm(ch), answer=an, why=why, topic="삼각형의 두 변의 중점을 연결한 선분", level="중")
+
+
+
 if __name__ == "__main__":
-    run(META, [q1, q2, q3, q4, q5, q6, q7, q8, q9, q10, q11, q12, s13, s14, s15, s16])
+    run(META, [q1, q2, keep(_old_q3, q3), q4, q5, q6, keep(_old_q7, q7), q8, q9, q10, q11, q12, s13, s14, s15, s16])

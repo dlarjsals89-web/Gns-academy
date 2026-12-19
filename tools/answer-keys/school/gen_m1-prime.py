@@ -341,65 +341,96 @@ def q8(r):
 
 
 def q9(r):
+    """[2022 개정: 최대공약수·최소공배수 활용 삭제 → 12/20 교체] 약수의 개수 조건으로 □ 구하기"""
     while True:
-        G = r.randint(7, 24)
-        m = r.sample(range(2, 9), 3)
-        if gcd(gcd(m[0], m[1]), m[2]) != 1:
-            continue
-        r1, r2 = r.randint(1, G - 1), r.randint(1, G - 1)
-        a, b, c = G * m[0] + r1, G * m[1] + r2, G * m[2]
-        g = gcd(gcd(a - r1, b - r2), c)
-        if g == G and r1 != r2 and max(a, b, c) <= 200:
+        p = r.choice([2, 3, 5])
+        e = r.randint(2, 4)
+        base = p ** e
+        D = r.choice([8, 9, 10, 12, 15, 16, 18, 20])
+        sols = [x for x in range(2, 400) if ndiv(base * x) == D]
+        if len(sols) >= 3:
             break
-    brute = max(n for n in range(1, a + 1) if a % n == r1 and b % n == r2 and c % n == 0)
-    assert brute == G
-    ch, an = nmc(r, G, [gcd(a, b) if gcd(a, b) != G else G * 2, G // 2 if G % 2 == 0 else G + 2, G * 2, G - 1, G + 1, G + r1], lo=0)
-    return dict(type="mc", prompt="어떤 자연수로 %d을(를) 나누면 %d이(가) 남고, %d을(를) 나누면 %d이(가) 남고, %d을(를) 나누면 나누어떨어진다. 이러한 자연수 중에서 가장 큰 수는?" % (a, r1, b, r2, c),
-                choices=ch, answer=an, why="%d, %d, %d의 최대공약수 %d (나머지 %d, %d보다 크다)." % (a - r1, b - r2, c, G, r1, r2),
-                topic="최대공약수의 활용", level="상")
+    kind = r.choice(["min", "min", "second"])
+    ans = sols[0] if kind == "min" else sols[1]
+    others = [x for x in range(2, 60) if x not in sols]
+    wrong = [sols[1] if kind == "min" else sols[0], sols[2], D // (e + 1), D - e - 1] + [x for x in others if ndiv(x) * (e + 1) == D][:3]
+    ch, an = nmc(r, ans, [w for w in wrong if w > 0 and w != ans and w not in sols[:2]], lo=1)
+    return dict(type="mc", prompt="%d^%d × □의 약수의 개수가 %d일 때, □ 안에 들어갈 수 있는 자연수 중에서 %s 수는?" % (p, e, D, "가장 작은" if kind == "min" else "두 번째로 작은"),
+                choices=ch, answer=an,
+                why="□ 안에 2부터 차례로 넣어 소인수분해하면 약수의 개수가 %d인 경우는 □ = %s, … 이다. (예: %d^%d × %d = %s, 약수 %d개) 따라서 %s 수는 %d." % (
+                    D, ", ".join(map(str, sols[:3])), p, e, ans, fstr(fdict(base * ans)), D, "가장 작은" if kind == "min" else "두 번째로 작은", ans),
+                topic="약수의 개수와 미지수", level="상")
 
 
 def q10(r):
+    """[12/20 교체] 제곱인 수 만들기 — 조건에 맞는 a의 개수 / 두 번째로 작은 a"""
     while True:
-        a, b, c = sorted(r.sample(range(3, 13), 3))
-        L = a * b // gcd(a, b); L = L * c // gcd(L, c)
-        k = r.randint(1, a - 1)
-        if 24 <= L <= 300:
+        e = {p: r.randint(0, 3) for p in (2, 3, 5, 7)}
+        N = val(e)
+        k = val({p: v % 2 for p, v in e.items()})
+        if 24 <= N <= 600 and k > 1 and sum(1 for v in e.values() if v) >= 2 and k != N:
             break
-    mode = r.choice(["가장 작은 자연수", "가장 작은 세 자리 자연수"])
-    lo_ = 1 if mode == "가장 작은 자연수" else 100
-    ans = next(x for x in range(lo_, 10000) if x % a == a - k and x % b == b - k and x % c == c - k)
-    assert (ans + k) % L == 0
-    ch, an = nmc(r, ans, [ans + 2 * k, ans + k, ans + L, ans - L if ans - L > 0 else ans + 2 * L, L + k], lo=0)
-    return dict(type="mc", prompt="%d, %d, %d(으)로 나누면 나머지가 각각 %d, %d, %d인 %s는?" % (a, b, c, a - k, b - k, c - k, mode),
-                choices=ch, answer=an,
-                why="구하는 수에 %d을(를) 더하면 %d, %d, %d의 공배수가 된다. 최소공배수 %d이므로 (%d의 배수) - %d 중 %s: %d." % (k, a, b, c, L, L, k, mode, ans),
-                topic="최소공배수의 활용", level="상")
+    mode = r.choice(["곱개수", "나눔개수", "두번째"])
+    Ls = [L_ for L_ in (100, 200, 300) if L_ // k >= 4]          # a = k × m^2 이 2개 이상 나오게
+    if mode == "곱개수" and not Ls:
+        mode = "두번째"
+    if mode == "나눔개수" and sum(1 for t in range(1, N + 1) if N % t == 0 and isqrt(N // t) ** 2 == N // t) < 2:
+        mode = "두번째"
+    if mode == "곱개수":
+        L = r.choice(Ls)
+        sols = [t for t in range(1, L + 1) if isqrt(N * t) ** 2 == N * t]
+        assert sols == [k * m * m for m in range(1, isqrt(L // k) + 1)]
+        ans = len(sols)
+        prompt = "%d × a가 어떤 자연수의 제곱이 되도록 하는 %d 이하의 자연수 a의 개수는?" % (N, L)
+        why = "%d = %s이므로 a = %d × (자연수)^2 꼴이다. %d 이하에서 %s의 %d개." % (N, fstr(fdict(N)), k, L, ", ".join(map(str, sols)), ans)
+        wrong = [ans + 1, ans - 1, ans + 2, L // k, isqrt(L)]
+        unit = "개"
+    elif mode == "나눔개수":
+        sols = [t for t in range(1, N + 1) if N % t == 0 and isqrt(N // t) ** 2 == N // t]
+        ans = len(sols)
+        prompt = "[[%d/a]]이(가) 어떤 자연수의 제곱이 되도록 하는 자연수 a의 개수는?" % N
+        why = "%d = %s. [[%d/a]]이(가) 제곱수이려면 a = %d × (제곱수) 꼴이고 %d의 약수이어야 한다: a = %s의 %d개." % (N, fstr(fdict(N)), N, k, N, ", ".join(map(str, sols)), ans)
+        wrong = [ans + 1, ans - 1, ans + 2, ndiv(N), ndiv(N // k)]
+        unit = "개"
+    else:
+        sols = [t for t in range(1, 50 * N) if isqrt(N * t) ** 2 == N * t][:3]
+        ans = sols[1]
+        prompt = "%d에 자연수 a를 곱하여 어떤 자연수의 제곱이 되게 하려고 한다. 이러한 a 중에서 두 번째로 작은 수는?" % N
+        why = "%d = %s이므로 a = %d × (자연수)^2 꼴: %d, %d, %d, … 따라서 두 번째로 작은 수는 %d." % (N, fstr(fdict(N)), k, sols[0], sols[1], sols[2], ans)
+        wrong = [sols[0], sols[2], 2 * k, k + 1, k * 3]
+        unit = ""
+    ch, an = nmc(r, ans, [w for w in wrong if w > 0 and w != ans], lo=0)
+    return dict(type="mc", prompt=prompt, choices=[c + unit for c in ch], answer=an, why=why, topic="제곱인 수 만들기", level="상")
 
 
 def q11(r):
+    """[12/20 교체] 최대공약수·최소공배수가 주어질 때 2^a × 3^b 꼴의 미지수"""
     while True:
-        d1, d2 = r.sample([4, 6, 8, 9, 10, 12, 14, 15, 16, 18, 20, 21], 2)
-        n1, n2 = r.randint(2, 40), r.randint(2, 40)
-        if gcd(n1, d1) == 1 and gcd(n2, d2) == 1 and gcd(n1, n2) > 1 and n1 != n2:
+        a1, b1 = r.randint(1, 4), r.randint(1, 4)
+        a2, b2 = r.randint(1, 4), r.randint(1, 4)
+        c1 = r.choice([0, 1])
+        c2 = 1 - c1 if r.random() < 0.6 else c1
+        A = {2: a1, 3: b1, 5: c1}; B = {2: a2, 3: b2, 5: c2}
+        G = {p: min(A[p], B[p]) for p in A}; L = {p: max(A[p], B[p]) for p in A}
+        if a1 != a2 and b1 != b2:
             break
-    ans = F(d1 * d2 // gcd(d1, d2), gcd(n1, n2))
-    best = None
-    for q in range(1, 41):
-        for p in range(1, 400):
-            f = F(p, q)
-            if (F(n1, d1) * f).denominator == 1 and (F(n2, d2) * f).denominator == 1:
-                if best is None or f < best:
-                    best = f
-                break
-    assert best == ans
-    w = [F(gcd(d1, d2), n1 * n2 // gcd(n1, n2)), F(d1 * d2 // gcd(d1, d2), n1 * n2 // gcd(n1, n2)), F(d1 * d2, gcd(n1, n2)),
-         F(gcd(d1, d2), gcd(n1, n2)), F(d1 * d2 // gcd(d1, d2))]
-    ch, an = nmc(r, ans, w, lo=0)
-    return dict(type="mc", prompt="두 분수 %s, %s의 어느 것에 곱하여도 그 결과가 자연수가 되는 가장 작은 기약분수는?" % (fs(F(n1, d1)), fs(F(n2, d2))),
+    # A 의 2 지수 = a, B 의 3 지수 = b 를 모른다 → 최대공약수·최소공배수로 정해지는지 전수 조사
+    sols = [(x, y) for x in range(1, 9) for y in range(1, 9)
+            if gcd(val({2: x, 3: b1, 5: c1}), val({2: a2, 3: y, 5: c2})) == val(G) and
+            val({2: x, 3: b1, 5: c1}) * val({2: a2, 3: y, 5: c2}) // val(G) == val(L)]
+    assert sols == [(a1, b2)], sols
+    ask = r.choice(["a + b", "a × b"] + ([] if a1 == b2 else ["a − b" if a1 > b2 else "b − a"]))
+    ans = {"a + b": a1 + b2, "a × b": a1 * b2, "a − b": a1 - b2, "b − a": b2 - a1}[ask]
+    As = fstr({2: 1, 3: b1, 5: c1}).replace("2 ×", "2^a ×", 1) if True else ""
+    As = " × ".join(["2^a", "3^%d" % b1 if b1 > 1 else "3"] + (["5"] if c1 else []))
+    Bs = " × ".join(["2^%d" % a2 if a2 > 1 else "2", "3^b"] + (["5"] if c2 else []))
+    wrong = [a2 + b1, a1 + b1, a2 + b2, ans + 1, ans - 1, ans + 2, a1 * b1]
+    ch, an = nmc(r, ans, [w for w in wrong if w != ans and w > 0], lo=0)
+    return dict(type="mc", prompt="두 수 %s, %s의 최대공약수가 %s, 최소공배수가 %s일 때, 자연수 a, b에 대하여 %s의 값은?" % (As, Bs, fstr(G), fstr(L), ask),
                 choices=ch, answer=an,
-                why="분자는 %d, %d의 최소공배수 %d, 분모는 %d, %d의 최대공약수 %d: %s." % (d1, d2, ans.numerator, n1, n2, ans.denominator, plain(ans)),
-                topic="최대공약수·최소공배수와 분수", level="상")
+                why="최대공약수는 공통인 소인수의 지수 중 작은 것, 최소공배수는 큰 것을 택한다. 2의 지수: min(a, %d) = %d, max(a, %d) = %d → a = %d. 3의 지수: min(%d, b) = %d, max(%d, b) = %d → b = %d. %s = %d." % (
+                    a2, G[2], a2, L[2], a1, b1, G[3], b1, L[3], b2, ask, ans),
+                topic="최대공약수·최소공배수와 지수", level="상")
 
 
 def q12(r):
@@ -415,38 +446,70 @@ def q12(r):
 
 # ------------------------------------------------------------------ 서답·서술
 def s13(r):
+    """[12/20 교체] 약수의 개수가 주어질 때 2^a × 3^b 꼴의 가장 작은 수"""
     while True:
-        g = r.choice([6, 8, 9, 12, 14, 15, 16, 18, 20, 24])
-        a, b = r.sample(range(2, 11), 2)
-        if gcd(a, b) == 1 and g * max(a, b) <= 240:
+        D = r.choice([6, 8, 9, 10, 12, 15, 16, 18])
+        ps = r.choice([(2, 3), (2, 5), (3, 5), (2, 7)])
+        cands = [(x, y) for x in range(1, 20) for y in range(1, 20) if (x + 1) * (y + 1) == D]
+        if len(cands) >= 2:
             break
-    W, H = g * a, g * b
-    ans = a * b
-    assert gcd(W, H) == g
-    return dict(type="short", prompt="가로의 길이가 %d cm, 세로의 길이가 %d cm인 직사각형 모양의 벽에 크기가 같은 정사각형 모양의 타일을 빈틈없이 붙이려고 한다. 타일을 가능한 한 크게 할 때, 필요한 타일은 모두 몇 장인지 구하시오." % (W, H),
-                answer=str(ans), accept=[str(ans), "%d장" % ans], unit="장",
-                why="타일 한 변은 %d, %d의 최대공약수 %d cm. (%d ÷ %d) × (%d ÷ %d) = %d × %d = %d장." % (W, H, g, W, g, H, g, a, b, ans),
-                topic="최대공약수의 활용", level="중")
+    best = min(ps[0] ** x * ps[1] ** y for x, y in cands)
+    brute = min(n for n in range(1, best + 1) if ndiv(n) == D and set(fdict(n)) == set(ps))
+    assert brute == best
+    bx, by = next((x, y) for x, y in cands if ps[0] ** x * ps[1] ** y == best)
+    return dict(type="short", prompt="자연수 a, b에 대하여 %d^a × %d^b의 약수의 개수가 %d일 때, %d^a × %d^b의 값 중에서 가장 작은 수를 구하시오." % (ps[0], ps[1], D, ps[0], ps[1]),
+                answer=str(best), accept=[str(best)], unit="",
+                why="(a + 1)(b + 1) = %d을(를) 만족시키는 (a, b)는 %s. 이 중 가장 작은 수는 %d^%d × %d^%d = %d." % (
+                    D, ", ".join("(%d, %d)" % c for c in cands), ps[0], bx, ps[1], by, best),
+                topic="약수의 개수와 미지수", level="중")
 
 
 def s14(r):
+    """[12/20 교체] 최대공약수·최소공배수가 주어질 때 세 수의 지수 구하기"""
     while True:
-        a, b = r.sample(range(12, 61), 2)
-        L = a * b // gcd(a, b)
-        if 1 < gcd(a, b) < min(a, b) and L <= 400:
+        E = [{2: r.randint(1, 4), 3: r.randint(1, 3), 5: r.randint(0, 2)} for _ in range(3)]
+        G = {p: min(e[p] for e in E) for p in (2, 3, 5)}
+        L = {p: max(e[p] for e in E) for p in (2, 3, 5)}
+        # 미지수: 첫째 수의 3 지수 a, 둘째 수의 2 지수 b, 셋째 수의 5 지수 c — 그 값이 최대공약수 또는 최소공배수로 하나로 정해져야 한다
+        ua, ub, uc = E[0][3], E[1][2], E[2][5]
+        if uc == 0:
+            continue
+        def fits(a, b, c):
+            X = [{**E[0], 3: a}, {**E[1], 2: b}, {**E[2], 5: c}]
+            g = gcd(gcd(val(X[0]), val(X[1])), val(X[2]))
+            l = val(X[0]) * val(X[1]) // gcd(val(X[0]), val(X[1])); l = l * val(X[2]) // gcd(l, val(X[2]))
+            return g == val(G) and l == val(L)
+        sols = [(a, b, c) for a in range(1, 7) for b in range(1, 7) for c in range(1, 7) if fits(a, b, c)]
+        def clean(p, who, u):
+            o = [E[i][p] for i in range(3) if i != who]
+            return (u == G[p] and min(o) > G[p]) or (u == L[p] and max(o) < L[p])
+        if sols == [(ua, ub, uc)] and val(L) <= 20000 and clean(3, 0, ua) and clean(2, 1, ub) and clean(5, 2, uc):
             break
-    ra, rb = L // a, L // b
-    brute = next(t for t in range(1, 1000) if (a * t) % b == 0)
-    assert brute == ra
-    prompt = ("톱니의 수가 각각 %d개, %d개인 두 톱니바퀴 A, B가 서로 맞물려 돌고 있다. 처음에 맞물렸던 두 톱니가 처음으로 다시 같은 위치에서 맞물리는 것은 "
-              "톱니바퀴 A가 몇 바퀴 회전한 후인지 구하시오. (풀이 과정을 쓰시오.)") % (a, b)
-    return dict(type="essay", prompt=prompt, answer="%d바퀴" % ra, h=48,
-                model="맞물린 톱니의 수는 %d, %d의 공배수이어야 하고, 처음으로 다시 맞물리는 것은 최소공배수 %d개의 톱니가 맞물렸을 때이다. %d = %s, %d = %s이므로 최소공배수는 %s = %d. A는 %d ÷ %d = %d바퀴 회전한다."
-                      % (a, b, L, a, fstr(fdict(a)), b, fstr(fdict(b)), fstr(fdict(L)), L, L, a, ra),
-                keyPoints=["톱니 수의 최소공배수를 이용", "최소공배수 %d" % L, "%d바퀴" % ra],
-                rubric=[{"text": "맞물린 톱니의 수가 %d, %d의 최소공배수임을 앎" % (a, b), "points": 2},
-                        {"text": "최소공배수 %d을(를) 구함" % L, "points": 3}, {"text": "A의 회전 수 %d ÷ %d = %d바퀴" % (L, a, ra), "points": 3}],
-                topic="최소공배수의 활용", level="중상")
+    def show(e, unk):
+        parts = []
+        for p in (2, 3, 5):
+            if p == unk[0]:
+                parts.append("%d^%s" % (p, unk[1]))
+            elif e[p]:
+                parts.append(str(p) if e[p] == 1 else "%d^%d" % (p, e[p]))
+        return " × ".join(parts)
+    n1, n2, n3 = show(E[0], (3, "a")), show(E[1], (2, "b")), show(E[2], (5, "c"))
+    ans = ua + ub + uc
+    def reason(p, who, u):
+        others = [E[i][p] for i in range(3) if i != who]
+        if u == G[p] and min(others) > G[p]:
+            return "다른 두 수의 %d의 지수는 %s이고 최대공약수의 %d의 지수가 %d이므로 %s = %d" % (p, ", ".join(map(str, others)), p, G[p], "abc"[who], u)
+        assert u == L[p] and max(others) < L[p], (p, who, u, others, G, L)
+        return "다른 두 수의 %d의 지수는 %s이고 최소공배수의 %d의 지수가 %d이므로 %s = %d" % (p, ", ".join(map(str, others)), p, L[p], "abc"[who], u)
+    rs = [reason(3, 0, ua), reason(2, 1, ub), reason(5, 2, uc)]
+    prompt = "세 수 %s, %s, %s의 최대공약수가 %s, 최소공배수가 %s일 때, 자연수 a, b, c에 대하여 a + b + c의 값을 구하시오. (풀이 과정을 쓰시오.)" % (n1, n2, n3, fstr(G), fstr(L))
+    return dict(type="essay", prompt=prompt, answer=str(ans), h=48,
+                model="최대공약수는 공통인 소인수의 지수 중 가장 작은 것, 최소공배수는 모든 소인수의 지수 중 가장 큰 것을 택한다. %s. 따라서 a + b + c = %d + %d + %d = %d." % (
+                    ", ".join(rs), ua, ub, uc, ans),
+                keyPoints=["a = %d" % ua, "b = %d" % ub, "c = %d" % uc, "a + b + c = %d" % ans],
+                rubric=[{"text": "a = %d (지수 비교 근거 포함)" % ua, "points": 2}, {"text": "b = %d (지수 비교 근거 포함)" % ub, "points": 2},
+                        {"text": "c = %d (지수 비교 근거 포함)" % uc, "points": 2}, {"text": "a + b + c = %d" % ans, "points": 2}],
+                topic="최대공약수·최소공배수와 지수", level="중상")
 
 
 def s15(r):
@@ -507,5 +570,126 @@ def s16(r):
                 topic="약수의 개수의 활용", level="최상")
 
 
+# ======================================================================
+# [12/20 현행 맞춤] 바꾸지 않은 문항이 이미 서버에 올라간 21~40회와 똑같이 나오게 하는 장치.
+# 한 회차의 모든 문항이 난수 r 하나를 차례로 쓰므로, 바꾼 문항이 난수를 다르게 쓰면 뒤 문항이 모두 달라진다.
+# 그래서 바꾼 자리에서는 옛 문항(_old_…)을 먼저 만들어 r 을 예전과 똑같이 쓰고(결과는 버림),
+# 새 문항은 그 시점의 r 상태에서 갈라진 별도 난수 r2 로 만든다.
+import random as _keep_rnd
+
+
+def keep(old, new, name=None):
+    def w(r):
+        old(r)
+        saved = list(_CNT) if "_CNT" in globals() else None          # 정답 번호 고르기 카운터도 예전 그대로 되돌린다
+        r2 = _keep_rnd.Random("keep-%s-%r" % (name or new.__name__, r.getstate()[1][:8]))
+        it = new(r2)
+        if saved is not None:
+            _CNT[:] = saved
+        return it
+    w.__name__ = name or getattr(new, "__name__", "new")
+    return w
+
+
+# ---- 옛 문항(난수 소비용, 12/20 이전 코드 그대로) ----
+def _old_q9(r):
+    while True:
+        G = r.randint(7, 24)
+        m = r.sample(range(2, 9), 3)
+        if gcd(gcd(m[0], m[1]), m[2]) != 1:
+            continue
+        r1, r2 = r.randint(1, G - 1), r.randint(1, G - 1)
+        a, b, c = G * m[0] + r1, G * m[1] + r2, G * m[2]
+        g = gcd(gcd(a - r1, b - r2), c)
+        if g == G and r1 != r2 and max(a, b, c) <= 200:
+            break
+    brute = max(n for n in range(1, a + 1) if a % n == r1 and b % n == r2 and c % n == 0)
+    assert brute == G
+    ch, an = nmc(r, G, [gcd(a, b) if gcd(a, b) != G else G * 2, G // 2 if G % 2 == 0 else G + 2, G * 2, G - 1, G + 1, G + r1], lo=0)
+    return dict(type="mc", prompt="어떤 자연수로 %d을(를) 나누면 %d이(가) 남고, %d을(를) 나누면 %d이(가) 남고, %d을(를) 나누면 나누어떨어진다. 이러한 자연수 중에서 가장 큰 수는?" % (a, r1, b, r2, c),
+                choices=ch, answer=an, why="%d, %d, %d의 최대공약수 %d (나머지 %d, %d보다 크다)." % (a - r1, b - r2, c, G, r1, r2),
+                topic="최대공약수의 활용", level="상")
+
+
+def _old_q10(r):
+    while True:
+        a, b, c = sorted(r.sample(range(3, 13), 3))
+        L = a * b // gcd(a, b); L = L * c // gcd(L, c)
+        k = r.randint(1, a - 1)
+        if 24 <= L <= 300:
+            break
+    mode = r.choice(["가장 작은 자연수", "가장 작은 세 자리 자연수"])
+    lo_ = 1 if mode == "가장 작은 자연수" else 100
+    ans = next(x for x in range(lo_, 10000) if x % a == a - k and x % b == b - k and x % c == c - k)
+    assert (ans + k) % L == 0
+    ch, an = nmc(r, ans, [ans + 2 * k, ans + k, ans + L, ans - L if ans - L > 0 else ans + 2 * L, L + k], lo=0)
+    return dict(type="mc", prompt="%d, %d, %d(으)로 나누면 나머지가 각각 %d, %d, %d인 %s는?" % (a, b, c, a - k, b - k, c - k, mode),
+                choices=ch, answer=an,
+                why="구하는 수에 %d을(를) 더하면 %d, %d, %d의 공배수가 된다. 최소공배수 %d이므로 (%d의 배수) - %d 중 %s: %d." % (k, a, b, c, L, L, k, mode, ans),
+                topic="최소공배수의 활용", level="상")
+
+
+def _old_q11(r):
+    while True:
+        d1, d2 = r.sample([4, 6, 8, 9, 10, 12, 14, 15, 16, 18, 20, 21], 2)
+        n1, n2 = r.randint(2, 40), r.randint(2, 40)
+        if gcd(n1, d1) == 1 and gcd(n2, d2) == 1 and gcd(n1, n2) > 1 and n1 != n2:
+            break
+    ans = F(d1 * d2 // gcd(d1, d2), gcd(n1, n2))
+    best = None
+    for q in range(1, 41):
+        for p in range(1, 400):
+            f = F(p, q)
+            if (F(n1, d1) * f).denominator == 1 and (F(n2, d2) * f).denominator == 1:
+                if best is None or f < best:
+                    best = f
+                break
+    assert best == ans
+    w = [F(gcd(d1, d2), n1 * n2 // gcd(n1, n2)), F(d1 * d2 // gcd(d1, d2), n1 * n2 // gcd(n1, n2)), F(d1 * d2, gcd(n1, n2)),
+         F(gcd(d1, d2), gcd(n1, n2)), F(d1 * d2 // gcd(d1, d2))]
+    ch, an = nmc(r, ans, w, lo=0)
+    return dict(type="mc", prompt="두 분수 %s, %s의 어느 것에 곱하여도 그 결과가 자연수가 되는 가장 작은 기약분수는?" % (fs(F(n1, d1)), fs(F(n2, d2))),
+                choices=ch, answer=an,
+                why="분자는 %d, %d의 최소공배수 %d, 분모는 %d, %d의 최대공약수 %d: %s." % (d1, d2, ans.numerator, n1, n2, ans.denominator, plain(ans)),
+                topic="최대공약수·최소공배수와 분수", level="상")
+
+
+def _old_s13(r):
+    while True:
+        g = r.choice([6, 8, 9, 12, 14, 15, 16, 18, 20, 24])
+        a, b = r.sample(range(2, 11), 2)
+        if gcd(a, b) == 1 and g * max(a, b) <= 240:
+            break
+    W, H = g * a, g * b
+    ans = a * b
+    assert gcd(W, H) == g
+    return dict(type="short", prompt="가로의 길이가 %d cm, 세로의 길이가 %d cm인 직사각형 모양의 벽에 크기가 같은 정사각형 모양의 타일을 빈틈없이 붙이려고 한다. 타일을 가능한 한 크게 할 때, 필요한 타일은 모두 몇 장인지 구하시오." % (W, H),
+                answer=str(ans), accept=[str(ans), "%d장" % ans], unit="장",
+                why="타일 한 변은 %d, %d의 최대공약수 %d cm. (%d ÷ %d) × (%d ÷ %d) = %d × %d = %d장." % (W, H, g, W, g, H, g, a, b, ans),
+                topic="최대공약수의 활용", level="중")
+
+
+def _old_s14(r):
+    while True:
+        a, b = r.sample(range(12, 61), 2)
+        L = a * b // gcd(a, b)
+        if 1 < gcd(a, b) < min(a, b) and L <= 400:
+            break
+    ra, rb = L // a, L // b
+    brute = next(t for t in range(1, 1000) if (a * t) % b == 0)
+    assert brute == ra
+    prompt = ("톱니의 수가 각각 %d개, %d개인 두 톱니바퀴 A, B가 서로 맞물려 돌고 있다. 처음에 맞물렸던 두 톱니가 처음으로 다시 같은 위치에서 맞물리는 것은 "
+              "톱니바퀴 A가 몇 바퀴 회전한 후인지 구하시오. (풀이 과정을 쓰시오.)") % (a, b)
+    return dict(type="essay", prompt=prompt, answer="%d바퀴" % ra, h=48,
+                model="맞물린 톱니의 수는 %d, %d의 공배수이어야 하고, 처음으로 다시 맞물리는 것은 최소공배수 %d개의 톱니가 맞물렸을 때이다. %d = %s, %d = %s이므로 최소공배수는 %s = %d. A는 %d ÷ %d = %d바퀴 회전한다."
+                      % (a, b, L, a, fstr(fdict(a)), b, fstr(fdict(b)), fstr(fdict(L)), L, L, a, ra),
+                keyPoints=["톱니 수의 최소공배수를 이용", "최소공배수 %d" % L, "%d바퀴" % ra],
+                rubric=[{"text": "맞물린 톱니의 수가 %d, %d의 최소공배수임을 앎" % (a, b), "points": 2},
+                        {"text": "최소공배수 %d을(를) 구함" % L, "points": 3}, {"text": "A의 회전 수 %d ÷ %d = %d바퀴" % (L, a, ra), "points": 3}],
+                topic="최소공배수의 활용", level="중상")
+
+
+
 if __name__ == "__main__":
-    run(META, [J(g) for g in (q1, q2, q3, q4, q5, q6, q7, q8, q9, q10, q11, q12, s13, s14, s15, s16)])
+    run(META, [J(g) for g in (q1, q2, q3, q4, q5, q6, q7, q8, keep(_old_q9, q9), keep(_old_q10, q10), keep(_old_q11, q11), q12,
+                               keep(_old_s13, s13), keep(_old_s14, s14), s15, s16)])

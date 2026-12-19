@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """기하미적2-03 공간도형과 공간좌표 — ③ 응용·심화 학교 시험형 20회분 생성기 (출제팀 18).
-직선·평면의 위치 관계, 삼수선의 정리, 정사영, 공간좌표(거리·내분점·외분점), 구의 방정식.
+직선·평면의 위치 관계, 삼수선의 정리, 정사영, 공간좌표(거리·내분점·무게중심 — 외분점은 2022 개정에서 빠짐), 구의 방정식.
 정답은 Fraction/정확한 무리수(S)로 계산하고, 좌표·외적·전수 조사로 다시 확인해 assert 한다. (공간벡터는 교육과정 밖이라 풀이에 쓰지 않는다.)"""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 
@@ -363,28 +363,41 @@ def q1(r):
 
 
 def q2(r):
-    ext = r.random() < 0.4
+    """(12/20 현행) 외분점은 2022 개정에서 빠졌다 → 내분점 또는 삼각형의 무게중심"""
+    if r.random() < 0.55:
+        while True:
+            m, n = r.randint(1, 4), r.randint(1, 4)
+            if gcd(m, n) == 1 and m != n:
+                break
+        A = tuple(r.randint(-5, 5) for _ in range(3))
+        u = tuple(r.randint(-2, 2) for _ in range(3))
+        if u == (0, 0, 0):
+            u = (1, -1, 2)
+        B = tuple(a + (m + n) * x for a, x in zip(A, u))
+        P = tuple(F(m * b + n * a, m + n) for a, b in zip(A, B))
+        assert P == tuple(a + m * x for a, x in zip(A, u))
+        ans = sum(P)
+        Pw = tuple(F(n * b + m * a, m + n) for a, b in zip(A, B))           # m, n 바꿔 씀
+        Mid = sum(F(a + b, 2) for a, b in zip(A, B))                          # 중점
+        Pd = sum(F(m * b + n * a, m * n) for a, b in zip(A, B))               # (m+n) 대신 mn 으로 나눔
+        ch, k = mcn(r, ans, [sum(Pw), Mid, Pd, ans + 1, ans - 1, sum(A) + sum(B)])
+        prompt = "좌표공간의 두 점 A%s, B%s에 대하여 선분 AB를 %d : %d%s 내분하는 점의 좌표를 (a, b, c)라 할 때, a + b + c의 값은?" % (pt(*A), pt(*B), m, n, ro(n))
+        return dict(type="mc", prompt=prompt, choices=ch, answer=k,
+                    why="내분점의 x좌표 (m·x₂ + n·x₁)/(m + n), y, z좌표도 같은 방법: %s. a + b + c = %s." % (pt(*P).replace("[[", "").replace("]]", ""), plain(ans)),
+                    topic="선분의 내분점", level="하")
     while True:
-        m, n = r.randint(1, 4), r.randint(1, 4)
-        if gcd(m, n) == 1 and (not ext or m != n):
+        A, B, C = (tuple(r.randint(-6, 6) for _ in range(3)) for _ in range(3))
+        G = tuple(F(a + b + c, 3) for a, b, c in zip(A, B, C))
+        if len({A, B, C}) == 3 and all(g.denominator == 1 for g in G) and cross(sub(B, A), sub(C, A)) != (0, 0, 0):
             break
-    A = tuple(r.randint(-5, 5) for _ in range(3))
-    u = tuple(r.randint(-2, 2) for _ in range(3))
-    if u == (0, 0, 0):
-        u = (1, -1, 2)
-    D = (m - n) if ext else (m + n)
-    B = tuple(a + D * x for a, x in zip(A, u))
-    P = tuple(F(m * b - n * a, m - n) if ext else F(m * b + n * a, m + n) for a, b in zip(A, B))
-    assert P == tuple(a + m * x for a, x in zip(A, u))
-    ans = sum(P)
-    Pw = tuple(F(n * b + m * a, m + n) if not ext else F(n * b - m * a, n - m) for a, b in zip(A, B))      # m, n 바꿔 씀
-    Pi = tuple(F(m * b + n * a, m + n) for a, b in zip(A, B)) if ext else tuple(F(m * b - n * a, m - n) if m != n else F(m * b, 1) for a, b in zip(A, B))
-    ch, k = mcn(r, ans, [sum(Pw), sum(Pi), ans + 1, ans - 1, sum(A) + sum(B)])
-    word = "외분" if ext else "내분"
-    prompt = "좌표공간의 두 점 A%s, B%s에 대하여 선분 AB를 %d : %d%s %s하는 점의 좌표를 (a, b, c)라 할 때, a + b + c의 값은?" % (pt(*A), pt(*B), m, n, ro(n), word)
+    ans = int(sum(G))
+    tot = sum(A) + sum(B) + sum(C)
+    assert 3 * ans == tot
+    wrong = [tot, F(tot, 2), sum(F(a + b, 2) for a, b in zip(A, B)), ans + 1, ans - 1, ans + 2]
+    ch, k = mcn(r, ans, wrong)
+    prompt = "좌표공간의 세 점 A%s, B%s, C%s에 대하여 삼각형 ABC의 무게중심의 좌표를 (a, b, c)라 할 때, a + b + c의 값은?" % (pt(*A), pt(*B), pt(*C))
     return dict(type="mc", prompt=prompt, choices=ch, answer=k,
-                why="%s점의 x좌표 (m·x₂ %s n·x₁)/(m %s n), y, z좌표도 같은 방법: %s. a + b + c = %s." % (word, "−" if ext else "+", "−" if ext else "+", pt(*P).replace("[[", "").replace("]]", ""), plain(ans)),
-                topic="선분의 내분점과 외분점", level="하")
+                why="무게중심의 좌표는 세 꼭짓점 좌표의 평균: G%s. a + b + c = %d." % (pt(*G), ans), topic="삼각형의 무게중심", level="하")
 
 
 REFL = {"xy평면": (1, 1, -1), "yz평면": (-1, 1, 1), "zx평면": (1, -1, 1), "x축": (1, -1, -1), "y축": (-1, 1, -1), "z축": (-1, -1, 1), "원점": (-1, -1, -1)}
@@ -657,32 +670,62 @@ def par(x):
 
 
 def s14(r):
-    while True:
-        m, n = r.randint(1, 3), r.randint(1, 3)
-        p, q = r.randint(1, 4), r.randint(1, 4)
-        if gcd(m, n) == 1 and gcd(p, q) == 1 and p != q:
-            break
-    z2 = n * r.choice([x for x in range(-3, 4) if x])
-    x1 = p * r.choice([x for x in range(-3, 4) if x])
-    y1, y2 = r.randint(-4, 4), r.randint(-4, 4)
-    a = F(-m * z2, n)
-    b = F(q * x1, p)
-    assert a.denominator == 1 and b.denominator == 1
-    a, b = int(a), int(b)
-    A, B = (x1, y1, a), (b, y2, z2)
-    Pin = tuple(F(m * B[i] + n * A[i], m + n) for i in range(3))
-    Qex = tuple(F(p * B[i] - q * A[i], p - q) for i in range(3))
-    assert Pin[2] == 0 and Qex[0] == 0
-    L = S.sqrt(n2(sub(B, A)))
-    prompt = ("좌표공간의 두 점 A(%d, %d, a), B(b, %d, %d)에 대하여 선분 AB를 %d : %d%s 내분하는 점이 xy평면 위에 있고, 선분 AB를 %d : %d%s 외분하는 점이 yz평면 위에 있다. "
-              "선분 AB의 길이를 구하시오. (풀이 과정을 쓰시오.)" % (x1, y1, y2, z2, m, n, ro(n), p, q, ro(q)))
-    return dict(type="essay", prompt=prompt, answer="%s (a = %d, b = %d)" % (L.txt(), a, b), h=48,
-                model="내분점의 z좌표 (%d × %s + %d × a) ÷ %d = 0에서 a = %d. 외분점의 x좌표 (%d × b − %d × %s) ÷ %s = 0에서 b = %d. A%s, B%s이므로 AB = %s."
-                      % (m, par(z2), n, m + n, a, p, q, par(x1), par(p - q), b, pt(*A), pt(*B), ("√%d" % n2(sub(B, A))) if ("√%d" % n2(sub(B, A))) == L.txt() else ("√%d = %s" % (n2(sub(B, A)), L.txt()))),
-                keyPoints=["a = %d" % a, "b = %d" % b, "AB = %s" % L.txt()],
-                rubric=[{"text": "내분점의 z좌표가 0임을 이용해 a = %d" % a, "points": 3}, {"text": "외분점의 x좌표가 0임을 이용해 b = %d" % b, "points": 3},
-                        {"text": "선분 AB의 길이 %s" % L.txt(), "points": 2}],
-                topic="공간에서 내분점·외분점", level="중상")
+    """(12/20 현행) 외분점 제거 → 내분점이 좌표평면 위에 있을 조건 / 무게중심이 좌표축 위에 있을 조건"""
+    if r.random() < 0.5:
+        while True:
+            m, n = r.randint(1, 3), r.randint(1, 3)
+            p, q = r.randint(1, 4), r.randint(1, 4)
+            if gcd(m, n) == 1 and gcd(p, q) == 1 and (m, n) != (p, q) and m != n and p != q:
+                break
+        z2 = n * r.choice([x for x in range(-3, 4) if x])
+        x1 = p * r.choice([x for x in range(-3, 4) if x])
+        y1, y2 = r.randint(-4, 4), r.randint(-4, 4)
+        a, b = F(-m * z2, n), F(-q * x1, p)
+        assert a.denominator == 1 and b.denominator == 1
+        a, b = int(a), int(b)
+        A, B = (x1, y1, a), (b, y2, z2)
+        P1 = tuple(F(m * B[i] + n * A[i], m + n) for i in range(3))
+        P2 = tuple(F(p * B[i] + q * A[i], p + q) for i in range(3))
+        assert P1[2] == 0 and P2[0] == 0
+        L = S.sqrt(n2(sub(B, A)))
+        prompt = ("좌표공간의 두 점 A(%d, %d, a), B(b, %d, %d)에 대하여 선분 AB를 %d : %d%s 내분하는 점이 xy평면 위에 있고, 선분 AB를 %d : %d%s 내분하는 점이 yz평면 위에 있다. "
+                  "선분 AB의 길이를 구하시오. (풀이 과정을 쓰시오.)" % (x1, y1, y2, z2, m, n, ro(n), p, q, ro(q)))
+        model = ("xy평면 위의 점은 z좌표가 0이므로 (%d × %s + %d × a) ÷ %d = 0에서 a = %d. yz평면 위의 점은 x좌표가 0이므로 (%d × b + %d × %s) ÷ %d = 0에서 b = %d. A%s, B%s이므로 AB = %s."
+                 % (m, par(z2), n, m + n, a, p, q, par(x1), p + q, b, pt(*A), pt(*B), ("√%d" % n2(sub(B, A))) if ("√%d" % n2(sub(B, A))) == L.txt() else ("√%d = %s" % (n2(sub(B, A)), L.txt()))))
+        rub = [{"text": "xy평면 위의 점은 z좌표가 0임을 이용해 a = %d" % a, "points": 3}, {"text": "yz평면 위의 점은 x좌표가 0임을 이용해 b = %d" % b, "points": 3},
+               {"text": "선분 AB의 길이 %s" % L.txt(), "points": 2}]
+        topic = "내분점이 좌표평면 위에 있을 조건"
+    else:
+        ax = r.choice(["x", "y", "z"])
+        i0 = "xyz".index(ax)
+        j, k = [t for t in range(3) if t != i0]          # 무게중심의 j, k 좌표가 0
+        while True:
+            A = [r.randint(-5, 5) for _ in range(3)]
+            B = [r.randint(-5, 5) for _ in range(3)]
+            C = [r.randint(-5, 5) for _ in range(3)]
+            a, b = -(B[j] + C[j]), -(A[k] + C[k])
+            A[j], B[k] = a, b
+            G = tuple(F(A[t] + B[t] + C[t], 3) for t in range(3))
+            if G[j] == 0 and G[k] == 0 and G[i0] != 0 and a != 0 and b != 0 and n2(sub(B, A)) > 0 and \
+                    cross(sub(tuple(B), tuple(A)), sub(tuple(C), tuple(A))) != (0, 0, 0):
+                break
+        A, B, C = tuple(A), tuple(B), tuple(C)
+        sA = ["a" if t == j else str(A[t]) for t in range(3)]
+        sB = ["b" if t == k else str(B[t]) for t in range(3)]
+        L = S.sqrt(n2(sub(B, A)))
+        nm = "xyz"
+        prompt = ("좌표공간의 세 점 A(%s), B(%s), C%s%s 꼭짓점으로 하는 삼각형 ABC의 무게중심이 %s축 위에 있을 때, 선분 AB의 길이를 구하시오. (풀이 과정을 쓰시오.)"
+                  % (", ".join(sA), ", ".join(sB), pt(*C), eul(C[2]), ax))
+        model = ("무게중심 G의 좌표는 ((x₁ + x₂ + x₃)/3, (y₁ + y₂ + y₃)/3, (z₁ + z₂ + z₃)/3). %s축 위의 점은 %s좌표와 %s좌표가 0이므로 "
+                 "(%s) ÷ 3 = 0에서 a = %d, (%s) ÷ 3 = 0에서 b = %d. A%s, B%s이므로 AB = %s."
+                 % (ax, nm[j], nm[k], " + ".join(["a"] + [par(v) for v in (B[j], C[j]) if v]), a, " + ".join([par(A[k]), "b", par(C[k])] if A[k] and C[k] else
+                    ([par(A[k]), "b"] if A[k] else (["b", par(C[k])] if C[k] else ["b"]))), b, pt(*A), pt(*B),
+                    ("√%d" % n2(sub(B, A))) if ("√%d" % n2(sub(B, A))) == L.txt() else ("√%d = %s" % (n2(sub(B, A)), L.txt()))))
+        rub = [{"text": "무게중심의 %s좌표가 0임을 이용해 a = %d" % (nm[j], a), "points": 3}, {"text": "무게중심의 %s좌표가 0임을 이용해 b = %d" % (nm[k], b), "points": 3},
+               {"text": "선분 AB의 길이 %s" % L.txt(), "points": 2}]
+        topic = "무게중심이 좌표축 위에 있을 조건"
+    return dict(type="essay", prompt=prompt, answer="%s (a = %d, b = %d)" % (L.txt(), a, b), h=48, model=model,
+                keyPoints=["a = %d" % a, "b = %d" % b, "AB = %s" % L.txt()], rubric=rub, topic=topic, level="중상")
 
 
 PYTH2 = [(3, 4, 5), (4, 3, 5), (6, 8, 10), (8, 6, 10), (5, 12, 13), (12, 5, 13), (9, 12, 15), (12, 9, 15), (8, 15, 17), (15, 8, 17), (12, 16, 20), (16, 12, 20), (15, 20, 25), (20, 15, 25)]
@@ -730,6 +773,12 @@ SP16_PLAIN = [x for x in SP16 if 2 <= x[0] <= 8 and 2 <= x[1] <= 6 and x[2] <= 8
 PLANE2 = [(x, y) for x in range(-20, 21) for y in range(-20, 21) if isqrt(x * x + y * y) ** 2 == x * x + y * y]
 
 
+def rt(n_, v):
+    """√n 표기: 정리한 값과 같으면 한 번만 (√74 = √74 방지)"""
+    a = "√%d" % n_
+    return a if a == v.txt() else "%s = %s" % (a, v.txt())
+
+
 def s16(r):
     w, rho, d, m1, m2, _ = r.choice(SP16_NICE if r.random() < 0.35 else SP16_PLAIN)       # 답이 정수인 경우와 무리수인 경우를 섞음
     c0 = r.choice([x for x in range(1, 7)]) * r.choice([1, -1])
@@ -751,8 +800,8 @@ def s16(r):
               "(1) 원 C의 중심의 좌표와 반지름의 길이를 구하시오.\n(2) 원 C 위의 점 P와 점 A%s에 대하여 선분 AP의 길이의 최댓값과 최솟값을 구하시오." % (sph(Ctr, R2), wa(R2), pt(*A)))
     return dict(type="essay", prompt=prompt, answer="(1) 중심 (%d, %d, 0), 반지름 %d (2) 최댓값 %s, 최솟값 %s" % (a0, b0, rho, mx.txt(), mn.txt()), h=70,
                 model="(1) z = 0을 대입하면 %s + %s = %d − %d = %d이므로 중심 (%d, %d, 0), 반지름 %d. (2) 점 A의 xy평면 위로의 정사영 A′(%d, %d, 0)과 원의 중심 사이 거리는 %d. "
-                      "A′P의 최댓값 %d, 최솟값 %d. AP^2 = %d + A′P^2이므로 최댓값 √%d = %s, 최솟값 √%d = %s."
-                      % (sqr("x", a0), sqr("y", b0), R2, c0 * c0, rho * rho, a0, b0, rho, u, v, d, d + rho, abs(d - rho), w * w, m1, mx.txt(), m2, mn.txt()),
+                      "A′P의 최댓값 %d, 최솟값 %d. AP^2 = %d + A′P^2이므로 최댓값 %s, 최솟값 %s."
+                      % (sqr("x", a0), sqr("y", b0), R2, c0 * c0, rho * rho, a0, b0, rho, u, v, d, d + rho, abs(d - rho), w * w, rt(m1, mx), rt(m2, mn)),
                 keyPoints=["중심 (%d, %d, 0)" % (a0, b0), "반지름 %d" % rho, "A′과 중심 사이 거리 %d" % d, "최댓값 %s, 최솟값 %s" % (mx.txt(), mn.txt())],
                 rubric=[{"text": "(1) 원 C의 중심 (%d, %d, 0)" % (a0, b0), "points": 2}, {"text": "(1) 반지름 %d" % rho, "points": 3},
                         {"text": "(2) 점 A의 정사영 A′과 원의 중심 사이 거리 %d" % d, "points": 2},

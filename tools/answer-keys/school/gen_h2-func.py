@@ -221,37 +221,31 @@ def q5(r):
 
 
 def q6(r):
-    n = r.choice([4, 5, 6])
-    Y = range(1, n + 1)
-    V = [("일대일함수", lambda f: len(set(f)) == 3),
-         ("f(1) < f(2) < f(3)을 만족시키는 함수", lambda f: f[0] < f[1] < f[2]),
-         ("f(1) ≤ f(2) ≤ f(3)을 만족시키는 함수", lambda f: f[0] <= f[1] <= f[2]),
-         ("치역의 원소의 개수가 2인 함수", lambda f: len(set(f)) == 2),
-         ("일대일함수 중 f(1) < f(3)을 만족시키는 함수", lambda f: len(set(f)) == 3 and f[0] < f[2]),
-         ("f(1) + f(2) + f(3)이 홀수인 함수", lambda f: sum(f) % 2 == 1)]
-    name, cond = r.choice(V)
-    allf = list(itertools.product(Y, repeat=3))
-    ans = sum(1 for f in allf if cond(f))
-    ref = {0: n * (n - 1) * (n - 2), 1: comb(n, 3), 2: comb(n + 2, 3), 3: comb(n, 2) * 6, 4: n * (n - 1) * (n - 2) // 2,
-           5: (n ** 3 - (n % 2) * 0) if False else None}
-    idx = [v[0] for v in V].index(name)
-    if ref.get(idx) is not None:
-        assert ref[idx] == ans
-    od, ev = (n + 1) // 2, n // 2
-    how6 = [
-        "f(1), f(2), f(3)이 서로 달라야 하므로 Y의 원소 %d개 중 3개를 골라 차례로 대응시킨다. %d × %d × %d = %d." % (n, n, n - 1, n - 2, ans),
-        "Y에서 서로 다른 3개를 고르면 작은 수부터 f(1), f(2), f(3)으로 정해진다. %d개 중 3개를 고르는 조합의 수 %d." % (n, ans),
-        "함숫값이 모두 다른 경우(3개를 골라 크기순) %d가지, 두 개만 같은 경우(2개를 고르고 f(1) = f(2) < f(3) 또는 f(1) < f(2) = f(3)) %d × 2 = %d가지, 모두 같은 경우 %d가지. %d + %d + %d = %d." % (
-            comb(n, 3), comb(n, 2), 2 * comb(n, 2), n, comb(n, 3), 2 * comb(n, 2), n, ans),
-        "치역이 될 두 원소를 고르는 방법 %d가지. X의 세 원소를 그 두 원소에 대응시키는 2^3 = 8가지 중 한 원소로만 가는 2가지를 빼면 6가지. %d × 6 = %d." % (comb(n, 2), comb(n, 2), ans),
-        "일대일함수는 %d × %d × %d = %d개이고, 이 가운데 f(1) < f(3)인 것과 f(1) > f(3)인 것이 같은 수만큼 있으므로 %d ÷ 2 = %d." % (n, n - 1, n - 2, n * (n - 1) * (n - 2), n * (n - 1) * (n - 2), ans),
-        "Y에 홀수 %d개, 짝수 %d개. 합이 홀수이려면 함숫값이 (홀, 홀, 홀)이거나 홀수가 하나뿐이어야 한다. %d^3 + 3 × %d × %d^2 = %d + %d = %d." % (od, ev, od, od, ev, od ** 3, 3 * od * ev * ev, ans)][idx]
-    assert idx != 5 or ans == od ** 3 + 3 * od * ev * ev
-    assert idx != 2 or ans == comb(n, 3) + 2 * comb(n, 2) + n
-    wrong = [n ** 3, n * (n - 1) * (n - 2), comb(n, 3), comb(n + 2, 3), comb(n, 2) * 6, ans * 2, ans + n]
+    """(12/20 현행) f(1) ≤ f(2) ≤ f(3) 꼴(중복조합)은 뺀다 → f(1) < f(2) < … 꼴, 치역의 원소가 2개인 함수만"""
+    m = r.choice([3, 3, 4])
+    nY = r.choice([4, 5, 6] if m == 3 else [5, 6, 7])
+    X, Y = list(range(1, m + 1)), list(range(1, nY + 1))
+    xs = "{%s}" % ", ".join(map(str, X))
+    kind = r.choice(["inc", "rng2"])
+    allf = list(itertools.product(Y, repeat=m))
+    if kind == "inc":
+        chain = " < ".join("f(%d)" % x for x in X)
+        name = "%s를 만족시키는 함수" % chain if X[-1] in (2, 4, 5, 9) else "%s을 만족시키는 함수" % chain
+        ans = sum(1 for f in allf if all(f[i] < f[i + 1] for i in range(m - 1)))
+        assert ans == comb(nY, m)
+        why = "Y에서 서로 다른 %d개를 고르면 작은 수부터 %s에 차례로 대응시키는 방법이 한 가지로 정해진다. %d개 중 %d개를 고르는 조합의 수 %d." % (
+            m, ", ".join("f(%d)" % x for x in X), nY, m, ans)
+        wrong = [comb(nY + m - 1, m), nY ** m, comb(nY, m) * factorial(m), comb(nY, m - 1), ans * 2, ans + nY]
+    else:
+        name = "치역의 원소의 개수가 2인 함수"
+        ans = sum(1 for f in allf if len(set(f)) == 2)
+        assert ans == comb(nY, 2) * (2 ** m - 2)
+        why = "치역이 될 두 원소를 고르는 방법 %d가지. X의 원소 %d개를 그 두 원소에 대응시키는 2^%d = %d가지 중 한 원소로만 가는 2가지를 빼면 %d가지. %d × %d = %d." % (
+            comb(nY, 2), m, m, 2 ** m, 2 ** m - 2, comb(nY, 2), 2 ** m - 2, ans)
+        wrong = [comb(nY, 2) * 2 ** m, comb(nY, 2) * m, nY * (nY - 1) * (2 ** m - 2), comb(nY, 2) * (2 ** m - 1), nY ** m - nY, ans + comb(nY, 2)]
     ch, an = mc(r, ans, wrong, lo=0)
-    return dict(type="mc", prompt="두 집합 X = {1, 2, 3}, Y = {%s}에 대하여 X에서 Y로의 함수 f 중에서 %s의 개수는?" % (", ".join(map(str, Y)), name),
-                choices=ch, answer=an, why=how6, topic="함수의 개수", level="중")
+    return dict(type="mc", prompt="두 집합 X = %s, Y = {%s}에 대하여 X에서 Y로의 함수 f 중에서 %s의 개수는?" % (xs, ", ".join(map(str, Y)), name),
+                choices=ch, answer=an, why=why, topic="함수의 개수", level="중")
 
 
 def q7(r):

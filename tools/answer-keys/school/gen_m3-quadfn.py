@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """중3-04 이차함수 — ③ 응용·심화 학교 시험형 20회 생성기 (출제팀 10).
-교육과정(중3): 이차함수의 뜻, y = a(x − p)^2 + q 의 그래프와 성질, 평행이동, y = ax^2 + bx + c 의 그래프.
-최댓값·최솟값(고1)은 내지 않는다 — 꼭짓점·축·절편·평행이동·부호로만 낸다."""
+교육과정(중3, 2022 개정): 이차함수의 뜻, y = a(x − p)^2 + q 의 그래프와 성질, 평행이동, y = ax^2 + bx + c 의 그래프, 이차함수의 최댓값·최솟값.
+[12/20] 2022 개정에서 최댓값·최솟값이 중3으로 내려와 5번(꼭짓점으로 최댓값·최솟값)·12번(활용)에 넣었다."""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 import math
 
@@ -233,20 +233,31 @@ def q4(r):
 
 
 def q5(r):
+    """[12/20 교체: 2022 개정 중3에 이차함수의 최댓값·최솟값이 내려옴] 5번(폭 비교 중복) → 꼭짓점으로 최댓값·최솟값"""
+    a = r.choice([1, 2, 3, -1, -2, -3, F(1, 2), F(-1, 2)])
     while True:
-        pool = [F(1, 3), F(1, 2), F(2, 3), F(3, 4), 1, F(3, 2), 2, F(5, 2), 3, 4, F(1, 4)]
-        As = r.sample(pool, 5)
-        As = [x * r.choice([1, -1]) for x in As]
-        ask = r.choice(["좁은", "넓은"])
-        key = (max if ask == "좁은" else min)(As, key=abs)
-        if sum(1 for x in As if abs(x) == abs(key)) == 1:
+        p, q = nz(-4, 4, r), nz(-8, 8, r)
+        b, c = -2 * a * p, a * p * p + q
+        if F(b).denominator == 1 and F(c).denominator == 1:
             break
-    ch = []
-    for x in As:
-        p, q = r.randint(-3, 3), r.randint(-4, 4)
-        ch.append(vform(x, p, q))
-    return dict(type="mc", prompt="다음 이차함수의 그래프 중에서 폭이 가장 %s 것은?" % ask, choices=ch, answer=str(As.index(key) + 1),
-                why="x^2의 계수의 절댓값이 클수록 폭이 좁다. 절댓값: " + ", ".join(plain(abs(x)) for x in As) + ".", topic="그래프의 폭", level="중")
+    f = lambda x: a * x * x + b * x + c
+    # 전수 확인: 정수 x 에서 꼭짓점 값이 최솟값(최댓값)
+    vals = [f(F(x, 2)) for x in range(-40, 41)]
+    assert (min(vals) if a > 0 else max(vals)) == q
+    word = "최솟값" if a > 0 else "최댓값"
+    kind = r.choice(["값", "합"])
+    if kind == "값":
+        ans = q
+        pr = "이차함수 %s의 %s은?" % (gform(a, b, c), word)
+        wrong = [-q, c, p, f(-p), q + 1, q - 1]
+        why = "%s = %s이므로 x = %s일 때 %s %s." % (gform(a, b, c), vform(a, p, q).replace("y = ", ""), fs(p), word, fs(q))
+    else:
+        ans = p + q
+        pr = "이차함수 %s는 x = m에서 %s M을 가진다. m + M의 값은?" % (gform(a, b, c), word)
+        wrong = [-p + q, p - q, p + c, -p + c, ans + 1, ans - 1]
+        why = "%s = %s이므로 x = %s일 때 %s %s. m + M = %s." % (gform(a, b, c), vform(a, p, q).replace("y = ", ""), fs(p), word, fs(q), fs(ans))
+    ch, an = mc(r, ans, [w for w in wrong if w != ans])
+    return dict(type="mc", prompt=pr, choices=ch, answer=an, why=why, topic="이차함수의 최댓값과 최솟값", level="중")
 
 
 def q6(r):
@@ -414,20 +425,72 @@ def q11(r):
 
 
 def q12(r):
+    """[12/20 교체] 12번(평행이동 중복) → 최댓값·최솟값의 활용(둘레가 일정한 직사각형, 최댓값 조건으로 미지수, 쏘아 올린 공)"""
+    kind = r.choice(["직사각형", "미지수", "미지수", "공"])
+    if kind == "직사각형":
+        L = 4 * r.randint(5, 20)
+        wall = r.random() < 0.4
+        if wall:     # 벽을 한 변으로: 세 변의 합 L, 넓이 x(L − 2x)
+            area = lambda x: x * (L - 2 * x)
+            best = max(area(F(x, 4)) for x in range(1, 2 * L))
+            ans = F(L * L, 8)
+            assert best == ans
+            pr = "길이가 %d m인 철망으로 오른쪽이 벽인 곳에 직사각형 모양의 울타리를 만들려고 한다. 벽 쪽에는 철망을 치지 않을 때, 울타리 안쪽의 넓이의 최댓값은?" % L
+            pr = pr.replace("오른쪽이 벽인 곳에", "한 변이 벽에 붙은")
+            why = "벽과 수직인 변의 길이를 x m라 하면 넓이 y = x(%d − 2x) = −2(x − %s)^2 + %s. x = %s일 때 최댓값 %s m^2." % (L, fs(F(L, 4)), fs(ans), fs(F(L, 4)), fs(ans))
+            wrong = [F(L * L, 16), F(L * L, 4), F(L * L, 12) if (L * L) % 12 == 0 else ans + L, ans - L, ans + 2 * L]
+        else:
+            area = lambda x: x * (F(L, 2) - x)
+            best = max(area(F(x, 2)) for x in range(1, L))
+            ans = F(L * L, 16)
+            assert best == ans
+            pr = "둘레의 길이가 %d cm인 직사각형의 넓이의 최댓값은?" % L
+            why = "가로의 길이를 x cm라 하면 세로는 (%d − x) cm이므로 넓이 y = x(%d − x) = −(x − %d)^2 + %s. x = %d일 때 최댓값 %s cm^2." % (L // 2, L // 2, L // 4, fs(ans), L // 4, fs(ans))
+            wrong = [F(L * L, 8), F(L * L, 4), F(L // 4 * (L // 4 + 2)), ans - 1, F(L // 2) ** 2 // 2]
+        u = " m^2" if wall else " cm^2"
+        ch, an = mc(r, ans, [w for w in wrong if w > 0 and w != ans], lo=0)
+        return dict(type="mc", prompt=pr, choices=[c + u for c in ch], answer=an, why=why, topic="최댓값·최솟값의 활용", level="상")
+    if kind == "미지수":
+        while True:
+            a = r.choice([1, -1, 2, -2])
+            p, M = nz(-4, 4, r), nz(-9, 9, r)
+            b = -2 * a * p
+            c = a * p * p + M                      # 꼭짓점 (p, M)
+            k = c - r.randint(-6, 6)               # 식에 쓰는 상수: y = ax^2 + bx + k + (c − k)…
+            shift = c - k
+            if shift != 0:
+                break
+        # y = ax^2 + bx + k 에서 최댓값(최솟값)이 M 이 되는 k (= c)
+        word = "최솟값" if a > 0 else "최댓값"
+        sols = [t for t in range(-200, 201) if (a * p * p + b * p + t) == M]
+        assert sols == [c]
+        ask = r.choice(["k", "k+p"])
+        ans = c if ask == "k" else c + p
+        pr = "이차함수 y = %s + k의 %s이 %d일 때, %s" % (pf([0, b, a]), word, M, "상수 k의 값은?" if ask == "k" else "그때의 x의 값을 m이라 하면 k + m의 값은?")
+        why = "y = %s + k = %s(x %s %d)^2 %s + k이므로 x = %d일 때 %s %s + k. %s + k = %d에서 k = %d.%s" % (
+            pf([0, b, a]), cf(a), "−" if p > 0 else "+", abs(p), ("− %d" % (a * p * p)) if a * p * p > 0 else ("+ %d" % (-a * p * p)), p, word,
+            fs(-a * p * p), fs(-a * p * p), M, c, "" if ask == "k" else " m = %d이므로 k + m = %d." % (p, ans))
+        why = why.replace("(x − 0)", "x")
+        wrong = [M - a * p * p, M + a * p * p if M + a * p * p != c else c + 2, -c, ans + 1, ans - 1, c - p if ask == "k+p" else c + p]
+        ch, an = mc(r, ans, [w for w in wrong if w != ans])
+        return dict(type="mc", prompt=pr, choices=ch, answer=an, why=why, topic="최댓값·최솟값과 미지수", level="상")
     while True:
-        a = r.choice([1, 2, -1, -2, 3]); p1, q1_, p2, q2_ = nz(-4, 4, r), r.randint(-6, 6), nz(-4, 4, r), r.randint(-6, 6)
-        if p1 != p2:
+        v = 10 * r.randint(2, 5)
+        h0 = r.choice([0, 1, 2, 5, 10])
+        tmax = F(v, 10)
+        H = h0 + F(v * v, 20)
+        if H.denominator == 1:
             break
-    b1, c1 = -2 * a * p1, a * p1 * p1 + q1_
-    b2, c2 = -2 * a * p2, a * p2 * p2 + q2_
-    m, n = p2 - p1, q2_ - q1_
-    # 검산: 평행이동한 식을 전개하면 두 번째 식
-    g = lambda x: a * (x - m) ** 2 + b1 * (x - m) + c1 + n
-    assert all(g(x) == a * x * x + b2 * x + c2 for x in range(-3, 4))
-    ans = m + n
-    ch, an = mc(r, ans, [-m + n, m - n, -ans, p1 + p2 + q1_ + q2_, ans + 1, ans - 1])
-    return dict(type="mc", prompt="이차함수 %s의 그래프를 x축의 방향으로 m만큼, y축의 방향으로 n만큼 평행이동하면 이차함수 %s의 그래프와 겹쳐진다. m + n의 값은?" % (gform(a, b1, c1), gform(a, b2, c2)),
-                choices=ch, answer=an, why="꼭짓점 %s → %s이므로 m = %d, n = %d." % (pt(p1, q1_), pt(p2, q2_), m, n), topic="평행이동과 꼭짓점", level="상")
+    h = lambda t: -5 * t * t + v * t + h0
+    assert max(h(F(t, 10)) for t in range(0, 100)) == H and h(tmax) == H
+    ask = r.choice(["H", "t+H"])
+    ans = H if ask == "H" else tmax + H
+    pr = ("지면으로부터 %d m 높이에서 " % h0 if h0 else "지면에서 ") + "초속 %d m로 똑바로 위로 쏘아 올린 공의 t초 후의 높이를 h m라 하면 h = −5t^2 + %dt%s이다. " % (v, v, " + %d" % h0 if h0 else "")
+    pr += "이 공이 가장 높이 올라갔을 때의 높이는?" if ask == "H" else "이 공은 쏘아 올린 지 a초 후에 최고 높이 b m에 도달한다. a + b의 값은?"
+    why = "h = −5(t − %s)^2 + %s이므로 t = %s일 때 최댓값 %s." % (fs(tmax), fs(H), fs(tmax), fs(H)) + ("" if ask == "H" else " a + b = %s." % fs(ans))
+    wrong = [H - h0 if h0 else H + 5, F(v * v, 10) + h0, H + 5, H - 5, F(v * v, 5), ans + 1]
+    ch, an = mc(r, ans, [w for w in wrong if w > 0 and w != ans], lo=0)
+    return dict(type="mc", prompt=pr, choices=[c + (" m" if ask == "H" else "") for c in ch], answer=an, why=why, topic="최댓값·최솟값의 활용", level="상")
 
 
 # ---------------------------------------------------------------- 서답·서술
@@ -696,5 +759,64 @@ def balanced(g, tries=150):
 
 
 GEN = [polish(balanced(g)) for g in GEN]
+# ======================================================================
+# [12/20 현행 맞춤] 바꾸지 않은 문항이 이미 서버에 올라간 21~40회와 똑같이 나오게 하는 장치.
+# 한 회차의 모든 문항이 난수 r 하나를 차례로 쓰므로, 바꾼 문항이 난수를 다르게 쓰면 뒤 문항이 모두 달라진다.
+# 그래서 바꾼 자리에서는 옛 문항(_old_…)을 먼저 만들어 r 을 예전과 똑같이 쓰고(결과는 버림),
+# 새 문항은 그 시점의 r 상태에서 갈라진 별도 난수 r2 로 만든다.
+import random as _keep_rnd
+
+
+def keep(old, new, name=None):
+    def w(r):
+        old(r)
+        saved = list(_CNT) if "_CNT" in globals() else None          # 정답 번호 고르기 카운터도 예전 그대로 되돌린다
+        r2 = _keep_rnd.Random("keep-%s-%r" % (name or new.__name__, r.getstate()[1][:8]))
+        it = new(r2)
+        if saved is not None:
+            _CNT[:] = saved
+        return it
+    w.__name__ = name or getattr(new, "__name__", "new")
+    return w
+
+
+# ---- 옛 문항(난수 소비용, 12/20 이전 코드 그대로) ----
+def _old_q5(r):
+    while True:
+        pool = [F(1, 3), F(1, 2), F(2, 3), F(3, 4), 1, F(3, 2), 2, F(5, 2), 3, 4, F(1, 4)]
+        As = r.sample(pool, 5)
+        As = [x * r.choice([1, -1]) for x in As]
+        ask = r.choice(["좁은", "넓은"])
+        key = (max if ask == "좁은" else min)(As, key=abs)
+        if sum(1 for x in As if abs(x) == abs(key)) == 1:
+            break
+    ch = []
+    for x in As:
+        p, q = r.randint(-3, 3), r.randint(-4, 4)
+        ch.append(vform(x, p, q))
+    return dict(type="mc", prompt="다음 이차함수의 그래프 중에서 폭이 가장 %s 것은?" % ask, choices=ch, answer=str(As.index(key) + 1),
+                why="x^2의 계수의 절댓값이 클수록 폭이 좁다. 절댓값: " + ", ".join(plain(abs(x)) for x in As) + ".", topic="그래프의 폭", level="중")
+
+
+def _old_q12(r):
+    while True:
+        a = r.choice([1, 2, -1, -2, 3]); p1, q1_, p2, q2_ = nz(-4, 4, r), r.randint(-6, 6), nz(-4, 4, r), r.randint(-6, 6)
+        if p1 != p2:
+            break
+    b1, c1 = -2 * a * p1, a * p1 * p1 + q1_
+    b2, c2 = -2 * a * p2, a * p2 * p2 + q2_
+    m, n = p2 - p1, q2_ - q1_
+    # 검산: 평행이동한 식을 전개하면 두 번째 식
+    g = lambda x: a * (x - m) ** 2 + b1 * (x - m) + c1 + n
+    assert all(g(x) == a * x * x + b2 * x + c2 for x in range(-3, 4))
+    ans = m + n
+    ch, an = mc(r, ans, [-m + n, m - n, -ans, p1 + p2 + q1_ + q2_, ans + 1, ans - 1])
+    return dict(type="mc", prompt="이차함수 %s의 그래프를 x축의 방향으로 m만큼, y축의 방향으로 n만큼 평행이동하면 이차함수 %s의 그래프와 겹쳐진다. m + n의 값은?" % (gform(a, b1, c1), gform(a, b2, c2)),
+                choices=ch, answer=an, why="꼭짓점 %s → %s이므로 m = %d, n = %d." % (pt(p1, q1_), pt(p2, q2_), m, n), topic="평행이동과 꼭짓점", level="상")
+
+
+
+GEN[4] = polish(keep(balanced(keyfix(_old_q5)), balanced(keyfix(q5)), "q5"))
+GEN[11] = polish(keep(balanced(keyfix(_old_q12)), balanced(keyfix(q12)), "q12"))
 if __name__ == "__main__":
     run(META, GEN)

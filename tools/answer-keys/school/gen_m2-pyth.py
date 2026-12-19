@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """중2-12 피타고라스 정리 ③ 응용·심화 학교 시험형 20회분 생성기 (출제팀 9).
+[12/20] 좌표 거리·x축 대칭 최단거리(고1)는 빼고 예각·둔각 판별, 대각선 직교 사각형, 세 변 위 반원, 유클리드 설명 그림을 넣었다.
 중2는 아직 제곱근을 배우지 않으므로 모든 길이는 자연수(또는 분수)가 되게 피타고라스 수를 전수 조사로 찾아 쓴다.
 값은 코드로 계산하고 좌표로 한 번 더 확인한다."""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
@@ -227,15 +228,44 @@ def q5(r):
 
 
 def q6(r):
-    a, b, c = r.choice([t for t in TR if t[2] <= 20])
-    dx, dy = (a, b) if r.random() < 0.5 else (b, a)
-    x1, y1 = r.randint(-6, 4), r.randint(-6, 4)
-    x2, y2 = x1 + dx * r.choice([1, -1]), y1 + dy * r.choice([1, -1])
-    assert (x2 - x1) ** 2 + (y2 - y1) ** 2 == c * c
-    pt = lambda x, y: "(%d, %d)" % (x, y)
-    ch, an = mc(r, F(c), [F(dx + dy), F(c + 1), F(c - 1), F(abs(x2) + abs(y2)), F(c + 2)], lo=0)
-    return dict(type="mc", prompt="좌표평면 위의 두 점 A%s, B%s 사이의 거리는?" % (pt(x1, y1), pt(x2, y2)), choices=ch, answer=an,
-                why="가로 %d, 세로 %d인 직각삼각형의 빗변: AB^2 = %d^2 + %d^2 = %d, AB = %d." % (dx, dy, dx, dy, c * c, c), topic="두 점 사이의 거리", level="중")
+    """[12/20 교체] 6번(좌표 거리 = 고1) → 세 변의 길이로 예각·직각·둔각삼각형 판별"""
+    def kind_of(t):
+        a_, b_, c_ = sorted(t)
+        return "직각" if c_ * c_ == a_ * a_ + b_ * b_ else "예각" if c_ * c_ < a_ * a_ + b_ * b_ else "둔각"
+    mode = r.choice(["고르기", "고르기", "x개수"])
+    if mode == "고르기":
+        want = r.choice(["예각", "둔각"])
+        pool = {"예각": set(), "직각": set(), "둔각": set()}
+        while min(len(v) for v in pool.values()) < 4:
+            t = tuple(sorted(r.randint(2, 15) for _ in range(3)))
+            if t[0] + t[1] > t[2] and len(set(t)) == 3:
+                pool[kind_of(t)].add(t)
+        key = r.choice(sorted(pool[want]))
+        others = [k for k in pool if k != want]
+        wrong = r.sample(sorted(pool[others[0]]), 2) + r.sample(sorted(pool[others[1]]), 2)
+        lines = ["%d cm, %d cm, %d cm" % t for t in [key] + wrong]
+        ch, an = mcs(r, lines[0], lines[1:])
+        k_ = sorted(key)
+        return dict(type="mc", prompt="세 변의 길이가 다음과 같은 삼각형 중에서 %s삼각형인 것은?" % want, choices=ch, answer=an,
+                    why="가장 긴 변의 길이를 c라 할 때 c^2 < a^2 + b^2이면 예각삼각형, c^2 = a^2 + b^2이면 직각삼각형, c^2 > a^2 + b^2이면 둔각삼각형. %d^2 = %d, %d^2 + %d^2 = %d이므로 %s삼각형." % (
+                        k_[2], k_[2] ** 2, k_[0], k_[1], k_[0] ** 2 + k_[1] ** 2, want), topic="삼각형의 변의 길이와 각의 크기", level="중")
+    while True:
+        a_, b_ = sorted(r.sample(range(3, 13), 2))
+        want = r.choice(["예각", "둔각"])
+        # x가 가장 긴 변 (x > b): 삼각형 조건 x < a + b
+        xs = [x for x in range(b_ + 1, a_ + b_) if (x * x < a_ * a_ + b_ * b_) == (want == "예각") and x * x != a_ * a_ + b_ * b_]
+        if 2 <= len(xs) <= 9:
+            break
+    brute = [x for x in range(b_ + 1, 100) if x < a_ + b_ and kind_of((a_, b_, x)) == want]
+    assert brute == xs
+    ans = len(xs)
+    wrong = [ans + 1, ans - 1, ans + 2, len([x for x in range(b_ + 1, a_ + b_)]), a_ - 1]
+    ch, an = mc(r, ans, [w for w in wrong if w > 0 and w != ans], lo=0)
+    cond = "x^2 < %d^2 + %d^2 = %d" % (a_, b_, a_ * a_ + b_ * b_) if want == "예각" else "x^2 > %d^2 + %d^2 = %d" % (a_, b_, a_ * a_ + b_ * b_)
+    return dict(type="mc", prompt="세 변의 길이가 %d cm, %d cm, x cm인 삼각형이 %s삼각형이 되도록 하는 자연수 x의 개수는? (단, x > %d)" % (a_, b_, want, b_),
+                choices=[c + "개" for c in ch], answer=an,
+                why="x가 가장 긴 변이므로 삼각형이 되려면 %d < x < %d, %s삼각형이 되려면 %s. 따라서 x = %s의 %d개." % (b_, a_ + b_, want, cond, ", ".join(map(str, xs)), ans),
+                topic="삼각형의 변의 길이와 각의 크기", level="중")
 
 
 def q7(r):
@@ -340,25 +370,114 @@ def q11(r):
                 topic="접은 도형과 피타고라스 정리", level="상", src="모의 변형")
 
 
+# [12/20 교체] 12번(x축 대칭 최단거리 = 고1) → 대각선이 직교하는 사각형 / 직각삼각형의 세 변 위의 반원(히포크라테스)
+def _chains():
+    """OA = p, OB = q, OC = s, OD = t 에서 AB, BC, CD 가 모두 자연수인 (p, q, s, t)"""
+    legs = {}
+    for a_, b_, c_ in TR:
+        if c_ <= 30:
+            legs.setdefault(a_, []).append(b_); legs.setdefault(b_, []).append(a_)
+    out = []
+    for q in legs:
+        for p in legs[q]:
+            for s_ in legs[q]:
+                for t in legs.get(s_, []):
+                    if len({p, q, s_, t}) >= 3 and max(p, q, s_, t) <= 24:
+                        out.append((p, q, s_, t))
+    return out
+
+
+CH = _chains()
+
+
+def semi_svg(Bp, Cp, Ap, W=104, H=50):
+    """∠A = 90°인 직각삼각형: AB, AC 위 반원(바깥쪽), BC 위 반원(A 쪽). 색칠: 두 초승달"""
+    pts = [Bp, Cp, Ap]
+    mids = [((Bp[0] + Ap[0]) / 2, (Bp[1] + Ap[1]) / 2), ((Cp[0] + Ap[0]) / 2, (Cp[1] + Ap[1]) / 2), ((Bp[0] + Cp[0]) / 2, (Bp[1] + Cp[1]) / 2)]
+    rads = [math.dist(Bp, Ap) / 2, math.dist(Cp, Ap) / 2, math.dist(Bp, Cp) / 2]
+    xs = [m[0] + k * rr for m, rr in zip(mids, rads) for k in (-1, 1)]
+    ys = [m[1] + k * rr for m, rr in zip(mids, rads) for k in (-1, 1)]
+    lo_y = min(Bp[1], Cp[1]) - 0.3
+    x0, x1, y0, y1 = min(xs), max(xs), lo_y, max(ys)
+    sc = min((W - 20) / (x1 - x0), (H - 20) / (y1 - y0))
+    T = lambda P: (10 + (P[0] - x0) * sc, H - 10 - (P[1] - y0) * sc)
+    def arc(P, Q, side_pt):
+        (px, py), (qx, qy) = T(P), T(Q)
+        rr = math.dist((px, py), (qx, qy)) / 2
+        sx, sy = T(side_pt)
+        cross = (qx - px) * (sy - py) - (qy - py) * (sx - px)
+        sweep = 1 if cross < 0 else 0
+        return "M %.1f %.1f A %.1f %.1f 0 0 %d %.1f %.1f" % (px, py, rr, rr, sweep, qx, qy)
+    far = lambda P, Q, R: (2 * (P[0] + Q[0]) / 2 - R[0], 2 * (P[1] + Q[1]) / 2 - R[1])     # R 의 반대쪽
+    b = []
+    b.append('<path d="%s Z" fill="#ccc" stroke="#000"/>' % arc(Ap, Bp, far(Ap, Bp, Cp)))
+    b.append('<path d="%s Z" fill="#ccc" stroke="#000"/>' % arc(Ap, Cp, far(Ap, Cp, Bp)))
+    b.append('<path d="%s Z" fill="#fff" stroke="#000"/>' % arc(Bp, Cp, Ap))
+    b.append('<polygon points="%s" fill="none" stroke="#000"/>' % " ".join("%.1f,%.1f" % T(P) for P in pts))
+    for P, nm, dx, dy in ((Ap, "A", 0, -6), (Bp, "B", -8, 10), (Cp, "C", 8, 10)):
+        X, Y = T(P)
+        b.append('<text x="%.1f" y="%.1f" text-anchor="middle" font-size="11">%s</text>' % (X + dx, Y + dy, nm))
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">%s</svg>' % (W, H, W, H, "".join(b))
+
+
 def q12(r):
-    while True:
-        d, s, m = r.choice([t for t in TR if t[2] <= 30] + [(t[1], t[0], t[2]) for t in TR if t[2] <= 30])
-        a = r.randint(1, s - 1); b = s - a
-        if a != b:
-            break
-    ans = F(m)
-    A, B = (0, a), (d, b)
-    # P는 B의 대칭점 B'(d, −b)과 A를 이은 선분이 x축과 만나는 점
-    px = d * a / (a + b)
-    tot = math.dist(A, (px, 0)) + math.dist((px, 0), B)
-    assert abs(tot - m) < 1e-9
-    assert all(math.dist(A, (t / 10, 0)) + math.dist((t / 10, 0), B) >= m - 1e-9 for t in range(-50, 10 * d + 50))
-    straight = math.dist(A, B)
-    ch, an = mc(r, ans, [F(round(straight)) if round(straight) != m else F(m - 2), F(d + a + b), F(a + b), ans + 1, ans - 1], lo=0)
-    return dict(type="mc", prompt="좌표평면 위의 두 점 A(0, %d), B(%d, %d)%s x축 위를 움직이는 점 P에 대하여 AP + PB의 최솟값은?" % (a, d, b, "과" if str(b)[-1] in "013678" else "와"),
-                choices=ch, answer=an,
-                why="점 B를 x축에 대하여 대칭이동한 점 B'(%d, −%d)에 대하여 AP + PB = AP + PB' ≥ AB'. AB'^2 = %d^2 + %d^2 = %d, 최솟값 %d." % (d, b, d, a + b, m * m, m),
-                topic="최단 거리", level="상", src="모의 변형")
+    kind = r.choice(["직교", "직교", "반원"])
+    if kind == "직교":
+        p, q, s_, t = r.choice(CH)
+        AB, BC, CD = isqrt(p * p + q * q), isqrt(q * q + s_ * s_), isqrt(s_ * s_ + t * t)
+        AD2 = p * p + t * t
+        assert AB * AB == p * p + q * q and BC * BC == q * q + s_ * s_ and CD * CD == s_ * s_ + t * t
+        assert AB * AB + CD * CD == AD2 + BC * BC
+        A, B, C, D, O = (0, p), (-q, 0), (0, -s_), (t, 0), (0, 0)
+        P = {"A": A, "B": B, "C": C, "D": D, "O": O}
+        fig = svgfig(P, [("A", "B"), ("B", "C"), ("C", "D"), ("D", "A"), ("A", "C"), ("B", "D")], right=[("O", "A", "D")], W=110, H=58, off={"O": (-7, 8)})
+        ask = "AD^2"          # (교차 검토 12/20) BC 조건이 쓰이도록 늘 AD^2 를 묻는다
+        ans = F(AD2) if ask == "AD^2" else F(AB * AB + CD * CD)
+        wrong = [F(AB * AB + BC * BC - CD * CD) if AB * AB + BC * BC - CD * CD > 0 else F(AB + CD), F(BC * BC + CD * CD - AB * AB) if BC * BC + CD * CD > AB * AB else F(AB * CD),
+                 F((AB + CD - BC) ** 2), F(AB * AB + BC * BC + CD * CD), F(AB * AB + CD * CD) if ask == "AD^2" else F(AD2)]
+        ch, an = mc(r, ans, wrong, lo=0)
+        return dict(type="mc", prompt="□ABCD에서 두 대각선 AC, BD가 서로 수직으로 만나고 그 교점을 O라 하자. AB = %d, BC = %d, CD = %d일 때, %s의 값은?" % (AB, BC, CD, ask),
+                    choices=ch, answer=an,          # (그림은 2쪽 왼쪽 단이 넘쳐서 넣지 않는다 — 조건은 글로 다 주어짐)
+                    why="△OAB, △OBC, △OCD, △ODA가 모두 직각삼각형이므로 AB^2 + CD^2 = (OA^2 + OB^2) + (OC^2 + OD^2) = (OA^2 + OD^2) + (OB^2 + OC^2) = AD^2 + BC^2. "
+                        "%d^2 + %d^2 = %d이므로 %s = %d." % (AB, CD, AB * AB + CD * CD, ask, int(ans)),
+                    topic="대각선이 직교하는 사각형", level="상")
+    a_, b_, c_ = r.choice([t for t in TR if t[2] <= 30])
+    if r.random() < 0.5:
+        a_, b_ = b_, a_
+    Bp, Cp = (0.0, 0.0), (float(c_), 0.0)
+    x = a_ * a_ / c_; Ap = (x, math.sqrt(a_ * a_ - x * x))         # AB = a_, AC = b_
+    assert abs(math.dist(Ap, Cp) - b_) < 1e-9
+    fig = semi_svg(Bp, Cp, Ap)
+    sub = r.choice(["초승달", "초승달역", "반원"])
+    if sub == "초승달":
+        ans = F(a_ * b_, 2); u = "cm^2"
+        pr = "오른쪽 그림은 ∠A = 90°인 직각삼각형 ABC의 세 변을 각각 지름으로 하는 반원을 그린 것이다. AB = %d cm, AC = %d cm일 때, 색칠한 부분의 넓이는?" % (a_, b_)
+        wrong = [w for w in (F(a_ * b_), F(a_ * c_, 2), F(b_ * c_, 2), ans + a_, ans - a_, ans + b_, F(c_ * c_, 2)) if w.denominator == 1]   # 보기가 두 줄로 넘치지 않게 정수만
+        why = "(AB 위 반원) + (AC 위 반원) = (BC 위 반원)이므로 색칠한 부분의 넓이는 △ABC의 넓이와 같다: [[1/2]] × %d × %d = %s cm^2." % (a_, b_, plain(ans))
+        ch, an = mc(r, ans, wrong, lo=0)
+        ch = cm(ch, u)
+    elif sub == "초승달역":
+        ans = F(a_ * b_, 2); u = "cm^2"
+        pr = "오른쪽 그림은 ∠A = 90°인 직각삼각형 ABC의 세 변을 각각 지름으로 하는 반원을 그린 것이다. BC = %d cm, AB = %d cm일 때, 색칠한 부분의 넓이는?" % (c_, a_)
+        wrong = [w for w in (F(a_ * c_, 2), F(a_ * b_), F((c_ - a_) * a_, 2), ans + b_, ans - a_, ans + a_, F(c_ * c_, 4)) if w.denominator == 1]
+        why = "AC^2 = %d^2 − %d^2 = %d, AC = %d. 색칠한 부분의 넓이는 △ABC의 넓이와 같으므로 [[1/2]] × %d × %d = %s cm^2." % (c_, a_, b_ * b_, b_, a_, b_, plain(ans))
+        ch, an = mc(r, ans, wrong, lo=0)
+        ch = cm(ch, u)
+    else:
+        S1, S2 = F(r.randint(4, 40)), F(r.randint(4, 40))       # 넓이만 쓰는 문항이라 변의 길이가 자연수일 필요가 없다 → 정수 넓이(보기가 한 줄에 들어가게)
+        while S1 == S2:
+            S2 = F(r.randint(4, 40))
+        ans = S1 + S2
+        pr = "∠A = 90°인 직각삼각형 ABC에서 AB, AC를 각각 지름으로 하는 반원의 넓이가 %sπ cm^2, %sπ cm^2일 때, BC를 지름으로 하는 반원의 넓이는?" % (fs(S1), fs(S2))
+        fig = None
+        wrong = [w for w in (abs(S1 - S2), ans * 2, ans + 2, ans - 2, ans / 2, S1 * 2 + S2) if w.denominator == 1]
+        why = "BC^2 = AB^2 + AC^2이고 반원의 넓이는 (지름)^2에 정비례하므로 (BC 위 반원) = %sπ + %sπ = %sπ cm^2." % (plain(S1), plain(S2), plain(ans))
+        ch, an = mc(r, ans, [w for w in wrong if w > 0 and w != ans], lo=0)
+        ch = [c + "π cm^2" for c in ch]
+    it = dict(type="mc", prompt=pr, choices=ch, answer=an, why=why, topic="직각삼각형의 세 변 위의 반원", level="상")
+    if fig:
+        it["figure"] = fig
+    return it
 
 
 # ------------------------------------------------------------------ 서답·서술
@@ -430,36 +549,66 @@ def s15(r):
                 topic="사다리꼴과 피타고라스 정리", level="상")
 
 
+def euclid_svg(a_, b_, c_, side="B"):
+    """∠A = 90°, BC 아래 정사각형 BFGC, AB 바깥 정사각형 ADEB, AC 바깥 정사각형 ACHI, A에서 BC에 내린 수선의 발 J, 연장선과 FG의 교점 K"""
+    B, C = (0.0, 0.0), (float(c_), 0.0)
+    x = a_ * a_ / c_; A = (x, math.sqrt(a_ * a_ - x * x))
+    Fp, G = (0.0, -float(c_)), (float(c_), -float(c_))
+    rotL = lambda P, O: (O[0] - (P[1] - O[1]), O[1] + (P[0] - O[0]))      # O 중심 +90°
+    rotR = lambda P, O: (O[0] + (P[1] - O[1]), O[1] - (P[0] - O[0]))      # O 중심 −90°
+    dot0 = lambda U, V: U[0] * V[0] + U[1] * V[1]
+    D = next(Q for Q in (rotL(B, A), rotR(B, A)) if dot0((Q[0] - A[0], Q[1] - A[1]), (C[0] - A[0], C[1] - A[1])) < 0)    # 정사각형 ADEB: C 반대쪽
+    E = (B[0] + D[0] - A[0], B[1] + D[1] - A[1])
+    I = next(Q for Q in (rotL(C, A), rotR(C, A)) if dot0((Q[0] - A[0], Q[1] - A[1]), (B[0] - A[0], B[1] - A[1])) < 0)    # 정사각형 ACHI: B 반대쪽
+    Hh = (C[0] + I[0] - A[0], C[1] + I[1] - A[1])
+    assert abs(math.dist(D, E) - a_) < 1e-9 and abs(math.dist(Hh, I) - b_) < 1e-9
+    assert (D[0] - A[0]) * (C[1] - A[1]) - (D[1] - A[1]) * (C[0] - A[0]) == 0 or abs((D[0] - A[0]) * (C[1] - A[1]) - (D[1] - A[1]) * (C[0] - A[0])) < 1e-9   # D, A, C 한 직선
+    dot = lambda U, V: U[0] * V[0] + U[1] * V[1]
+    sub = lambda U, V: (U[0] - V[0], U[1] - V[1])
+    assert dot(sub(D, A), sub(C, A)) < 0 and dot(sub(I, A), sub(B, A)) < 0            # 정사각형이 삼각형 바깥쪽
+    assert abs(E[0] - (B[0] + D[0] - A[0])) < 1e-9 and abs(Hh[0] - (C[0] + I[0] - A[0])) < 1e-9
+    J, K = (x, 0.0), (x, -float(c_))
+    P = {"A": A, "B": B, "C": C, "D": D, "E": E, "F": Fp, "G": G, "H": Hh, "I": I, "J": J, "K": K}
+    cx = sum(v[0] for v in P.values()) / len(P); cy = sum(v[1] for v in P.values()) / len(P)
+    segs = [("A", "B"), ("B", "C"), ("C", "A"), ("A", "D"), ("D", "E"), ("E", "B"), ("A", "I"), ("I", "H"), ("H", "C"),
+            ("B", "F"), ("F", "G"), ("G", "C"), ("A", "K")]
+    dsh = [("E", "C"), ("A", "F")] if side == "B" else [("H", "B"), ("A", "G")]      # 묻는 직사각형(□BFKJ / □JKGC)의 설명에 쓰는 점선
+    segs += dsh
+    return svgfig(P, segs, W=170, H=170, dashed=dsh, right=[("J", "A", "C")],
+                  off={"J": (7, 8), "K": (0, 10), "A": (0, -8)}), A
+
+
 def s16(r):
-    reps = {}
-    for a, b, c in TR:
-        if c <= 30:
-            reps.setdefault(c, set()).update({(a, b), (b, a)})
-    for c in range(1, 31):
-        reps.setdefault(c, set()).add((0, c))
-    while True:
-        d = r.choice([c for c in reps if len(reps[c]) >= 3])
-        (u1, v1), (u2, v2) = r.sample(sorted(reps[d]), 2)
-        p = r.randint(-4, 6)
-        A = (p - u1, v1); B = (p + u2, v2)
-        if v1 > 0 and v2 > 0 and u1 > 0 and u2 > 0 and A[0] != B[0] and (u1, v1) != (u2, v2):
-            break
-    xs = [F(x) for x in range(-60, 61) if (x - A[0]) ** 2 + A[1] ** 2 == (x - B[0]) ** 2 + B[1] ** 2]
-    # 일차방정식의 해 = p (유일)
-    k1 = 2 * (B[0] - A[0]); k0 = A[0] ** 2 + A[1] ** 2 - B[0] ** 2 - B[1] ** 2
-    assert F(-k0, k1) == p and xs == [p]
-    pt = lambda X: "(%d, %d)" % X
-    prompt = ("좌표평면 위의 두 점 A%s, B%s에서 같은 거리에 있는 x축 위의 점 P에 대하여 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n"
-              "(1) 점 P의 좌표를 구하시오.\n(2) 선분 PA의 길이를 구하시오.") % (pt(A), pt(B))
-    pa2 = lambda x: "(%s)^2 + %d^2" % ("x" if A[0] == 0 else ("x − %d" % A[0] if A[0] > 0 else "x + %d" % -A[0]), A[1])
-    pb2 = "(%s)^2 + %d^2" % ("x" if B[0] == 0 else ("x − %d" % B[0] if B[0] > 0 else "x + %d" % -B[0]), B[1])
-    return dict(type="essay", prompt=prompt, answer="(1) P(%d, 0) (2) %d" % (p, d), h=46,
-                model="(1) P(x, 0)이라 하면 PA^2 = %s, PB^2 = %s. PA^2 = PB^2에서 %dx = %d, x = %d. 따라서 P(%d, 0). (2) PA^2 = %d^2 + %d^2 = %d이므로 PA = %d."
-                      % (pa2(0), pb2, k1, -k0, p, p, abs(p - A[0]), A[1], d * d, d),
-                keyPoints=["PA^2 = %s" % pa2(0), "PB^2 = %s" % pb2, "P(%d, 0)" % p, "PA = %d" % d],
-                rubric=[{"text": "(1) PA^2, PB^2을 x에 대한 식으로 나타냄", "points": 4}, {"text": "(1) PA^2 = PB^2을 풀어 P(%d, 0)" % p, "points": 4},
-                        {"text": "(2) PA^2 = %d^2 + %d^2 = %d (좌표평면에 직각삼각형을 그려 구해도 인정)" % (abs(p - A[0]), A[1], d * d), "points": 3}, {"text": "(2) PA = %d" % d, "points": 3}],
-                topic="두 점 사이의 거리", level="최상")
+    """[12/20 교체] 16번(x축 위의 점·좌표 거리 = 고1) → 피타고라스 정리의 설명(유클리드의 방법)"""
+    a_, b_, c_ = r.choice([t for t in TR if t[2] <= 30])
+    if r.random() < 0.5:
+        a_, b_ = b_, a_
+    side = r.choice(["B", "C"])
+    fig, A = euclid_svg(a_, b_, c_, side)
+    BJ, CJ = F(a_ * a_, c_), F(b_ * b_, c_)
+    assert BJ + CJ == c_ and abs(float(BJ) - A[0]) < 1e-9
+    if side == "B":
+        sq, rect, leg, seg, val, segv = "□ADEB", "□BFKJ", a_, "BJ", a_ * a_, BJ
+        chain = "△EBA = △EBC (EB ∥ DC), △EBC ≡ △ABF (SAS 합동: EB = AB, BC = BF, ∠EBC = ∠ABF = 90° + ∠ABC), △ABF = △JBF (BF ∥ AK)"
+        rel = "△EBA = △EBC = △ABF = △JBF"
+        side_len = "BF"
+    else:
+        sq, rect, leg, seg, val, segv = "□ACHI", "□JKGC", b_, "CJ", b_ * b_, CJ
+        chain = "△HCA = △HCB (HC ∥ BI), △HCB ≡ △ACG (SAS 합동: HC = AC, BC = GC, ∠HCB = ∠ACG = 90° + ∠ACB), △ACG = △JCG (CG ∥ AK)"
+        rel = "△HCA = △HCB = △ACG = △JCG"
+        side_len = "CG"
+    prompt = ("오른쪽 그림은 ∠A = 90°인 직각삼각형 ABC의 세 변을 각각 한 변으로 하는 정사각형 ADEB, ACHI, BFGC를 그린 것이다. 점 A에서 BC에 내린 수선의 발을 J, "
+              "AJ의 연장선이 FG와 만나는 점을 K라 하자. AB = %d cm, AC = %d cm일 때, 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n"
+              "(1) 넓이가 같은 삼각형을 이용하여 %s의 넓이를 구하시오.\n(2) %s의 길이를 구하시오.") % (a_, b_, rect, seg)
+    return dict(type="essay", prompt=prompt, figure=fig, answer="(1) %d cm^2 (2) %s cm" % (val, plain(segv)), h=60,
+                model="(1) %s. 따라서 %s = 2 × %s = 2 × %s = %s = %d^2 = %d cm^2. (2) BC^2 = %d^2 + %d^2 = %d이므로 BC = %d. %s = %s × %s = %d × %s = %d이므로 %s = %s cm." % (
+                    chain, rect, rel.split(" = ")[-1], rel.split(" = ")[0], sq, leg, val, a_, b_, c_ * c_, c_, rect, side_len, seg, c_, seg, val, seg, fs(segv)),
+                keyPoints=[rel, "%s = %s = %d cm^2" % (rect, sq, val), "BC = %d" % c_, "%s = %s cm" % (seg, plain(segv))],
+                rubric=[{"text": "(1) 평행선과 합동을 이용해 %s 임을 설명함 (일부만 맞으면 2점)" % rel, "points": 5},
+                        {"text": "(1) %s = %s = %d cm^2" % (rect, sq, val), "points": 3},
+                        {"text": "(2) BC의 길이 %d cm를 구하고 %s = %d × %s 식을 세움" % (c_, rect, c_, seg), "points": 3},
+                        {"text": "(2) %s = %s cm" % (seg, plain(segv)), "points": 3}],
+                topic="피타고라스 정리의 설명", level="최상")
 
 
 # ======================================================================
@@ -555,5 +704,93 @@ def pick_sets(r, key, SETS):
 # ======================================================================
 
 
+# ======================================================================
+# [12/20 현행 맞춤] 바꾸지 않은 문항이 이미 서버에 올라간 21~40회와 똑같이 나오게 하는 장치.
+# 한 회차의 모든 문항이 난수 r 하나를 차례로 쓰므로, 바꾼 문항이 난수를 다르게 쓰면 뒤 문항이 모두 달라진다.
+# 그래서 바꾼 자리에서는 옛 문항(_old_…)을 먼저 만들어 r 을 예전과 똑같이 쓰고(결과는 버림),
+# 새 문항은 그 시점의 r 상태에서 갈라진 별도 난수 r2 로 만든다.
+import random as _keep_rnd
+
+
+def keep(old, new, name=None):
+    def w(r):
+        old(r)
+        saved = list(_CNT) if "_CNT" in globals() else None          # 정답 번호 고르기 카운터도 예전 그대로 되돌린다
+        r2 = _keep_rnd.Random("keep-%s-%r" % (name or new.__name__, r.getstate()[1][:8]))
+        it = new(r2)
+        if saved is not None:
+            _CNT[:] = saved
+        return it
+    w.__name__ = name or getattr(new, "__name__", "new")
+    return w
+
+
+# ---- 옛 문항(난수 소비용, 12/20 이전 코드 그대로) ----
+def _old_q6(r):
+    a, b, c = r.choice([t for t in TR if t[2] <= 20])
+    dx, dy = (a, b) if r.random() < 0.5 else (b, a)
+    x1, y1 = r.randint(-6, 4), r.randint(-6, 4)
+    x2, y2 = x1 + dx * r.choice([1, -1]), y1 + dy * r.choice([1, -1])
+    assert (x2 - x1) ** 2 + (y2 - y1) ** 2 == c * c
+    pt = lambda x, y: "(%d, %d)" % (x, y)
+    ch, an = mc(r, F(c), [F(dx + dy), F(c + 1), F(c - 1), F(abs(x2) + abs(y2)), F(c + 2)], lo=0)
+    return dict(type="mc", prompt="좌표평면 위의 두 점 A%s, B%s 사이의 거리는?" % (pt(x1, y1), pt(x2, y2)), choices=ch, answer=an,
+                why="가로 %d, 세로 %d인 직각삼각형의 빗변: AB^2 = %d^2 + %d^2 = %d, AB = %d." % (dx, dy, dx, dy, c * c, c), topic="두 점 사이의 거리", level="중")
+
+
+def _old_q12(r):
+    while True:
+        d, s, m = r.choice([t for t in TR if t[2] <= 30] + [(t[1], t[0], t[2]) for t in TR if t[2] <= 30])
+        a = r.randint(1, s - 1); b = s - a
+        if a != b:
+            break
+    ans = F(m)
+    A, B = (0, a), (d, b)
+    # P는 B의 대칭점 B'(d, −b)과 A를 이은 선분이 x축과 만나는 점
+    px = d * a / (a + b)
+    tot = math.dist(A, (px, 0)) + math.dist((px, 0), B)
+    assert abs(tot - m) < 1e-9
+    assert all(math.dist(A, (t / 10, 0)) + math.dist((t / 10, 0), B) >= m - 1e-9 for t in range(-50, 10 * d + 50))
+    straight = math.dist(A, B)
+    ch, an = mc(r, ans, [F(round(straight)) if round(straight) != m else F(m - 2), F(d + a + b), F(a + b), ans + 1, ans - 1], lo=0)
+    return dict(type="mc", prompt="좌표평면 위의 두 점 A(0, %d), B(%d, %d)%s x축 위를 움직이는 점 P에 대하여 AP + PB의 최솟값은?" % (a, d, b, "과" if str(b)[-1] in "013678" else "와"),
+                choices=ch, answer=an,
+                why="점 B를 x축에 대하여 대칭이동한 점 B'(%d, −%d)에 대하여 AP + PB = AP + PB' ≥ AB'. AB'^2 = %d^2 + %d^2 = %d, 최솟값 %d." % (d, b, d, a + b, m * m, m),
+                topic="최단 거리", level="상", src="모의 변형")
+
+
+def _old_s16(r):
+    reps = {}
+    for a, b, c in TR:
+        if c <= 30:
+            reps.setdefault(c, set()).update({(a, b), (b, a)})
+    for c in range(1, 31):
+        reps.setdefault(c, set()).add((0, c))
+    while True:
+        d = r.choice([c for c in reps if len(reps[c]) >= 3])
+        (u1, v1), (u2, v2) = r.sample(sorted(reps[d]), 2)
+        p = r.randint(-4, 6)
+        A = (p - u1, v1); B = (p + u2, v2)
+        if v1 > 0 and v2 > 0 and u1 > 0 and u2 > 0 and A[0] != B[0] and (u1, v1) != (u2, v2):
+            break
+    xs = [F(x) for x in range(-60, 61) if (x - A[0]) ** 2 + A[1] ** 2 == (x - B[0]) ** 2 + B[1] ** 2]
+    # 일차방정식의 해 = p (유일)
+    k1 = 2 * (B[0] - A[0]); k0 = A[0] ** 2 + A[1] ** 2 - B[0] ** 2 - B[1] ** 2
+    assert F(-k0, k1) == p and xs == [p]
+    pt = lambda X: "(%d, %d)" % X
+    prompt = ("좌표평면 위의 두 점 A%s, B%s에서 같은 거리에 있는 x축 위의 점 P에 대하여 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n"
+              "(1) 점 P의 좌표를 구하시오.\n(2) 선분 PA의 길이를 구하시오.") % (pt(A), pt(B))
+    pa2 = lambda x: "(%s)^2 + %d^2" % ("x" if A[0] == 0 else ("x − %d" % A[0] if A[0] > 0 else "x + %d" % -A[0]), A[1])
+    pb2 = "(%s)^2 + %d^2" % ("x" if B[0] == 0 else ("x − %d" % B[0] if B[0] > 0 else "x + %d" % -B[0]), B[1])
+    return dict(type="essay", prompt=prompt, answer="(1) P(%d, 0) (2) %d" % (p, d), h=46,
+                model="(1) P(x, 0)이라 하면 PA^2 = %s, PB^2 = %s. PA^2 = PB^2에서 %dx = %d, x = %d. 따라서 P(%d, 0). (2) PA^2 = %d^2 + %d^2 = %d이므로 PA = %d."
+                      % (pa2(0), pb2, k1, -k0, p, p, abs(p - A[0]), A[1], d * d, d),
+                keyPoints=["PA^2 = %s" % pa2(0), "PB^2 = %s" % pb2, "P(%d, 0)" % p, "PA = %d" % d],
+                rubric=[{"text": "(1) PA^2, PB^2을 x에 대한 식으로 나타냄", "points": 4}, {"text": "(1) PA^2 = PB^2을 풀어 P(%d, 0)" % p, "points": 4},
+                        {"text": "(2) PA^2 = %d^2 + %d^2 = %d (좌표평면에 직각삼각형을 그려 구해도 인정)" % (abs(p - A[0]), A[1], d * d), "points": 3}, {"text": "(2) PA = %d" % d, "points": 3}],
+                topic="두 점 사이의 거리", level="최상")
+
+
+
 if __name__ == "__main__":
-    run(META, [q1, q2, q3, q4, q5, q6, q7, q8, q9, q10, q11, q12, s13, s14, s15, s16])
+    run(META, [q1, q2, q3, q4, q5, keep(_old_q6, q6), q7, q8, q9, q10, q11, keep(_old_q12, q12), s13, s14, s15, keep(_old_s16, s16)])

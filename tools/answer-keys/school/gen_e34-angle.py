@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """초4-13 각도(e34-angle) ③ 응용·심화 — 학교 시험형 20회분.
-범위: 각의 크기(도), 예각·둔각, 각도의 합과 차, 삼각형 세 각의 합 180°, 사각형 네 각의 합 360°, 직선이 이루는 각 180°, 시계 바늘이 이루는 각.
+범위: 각의 크기(도), 예각·둔각, 각도의 합과 차, 삼각형 세 각의 합 180°, 사각형 네 각의 합 360°, 직선이 이루는 각 180°, 시계 바늘이 이루는 각(정각·30분), 삼각자로 만든 각.
 그림은 주어진 각도로 실제 좌표를 계산해 그린다(그림의 각과 문제의 수가 맞게)."""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 import math
@@ -467,23 +467,144 @@ def s13(r):
     return dict(type="short", prompt=prompt, answer=str(ans), accept=["%d°" % ans, "%d도" % ans], unit="°", why=why, topic=topic, level="중")
 
 
+SQ_NOTE = "(삼각자의 세 각: 30°, 60°, 90° / 45°, 45°, 90°)"
+
+
+def rt_mark(V, P, Q, d=7):
+    """V에서 P, Q 방향의 직각 표시 (SVG 좌표)"""
+    def u(A):
+        L = math.hypot(A[0] - V[0], A[1] - V[1]); return ((A[0] - V[0]) / L, (A[1] - V[1]) / L)
+    a, b = u(P), u(Q)
+    p1 = (V[0] + d * a[0], V[1] + d * a[1]); p2 = (V[0] + d * (a[0] + b[0]), V[1] + d * (a[1] + b[1])); p3 = (V[0] + d * b[0], V[1] + d * b[1])
+    return '<polyline points="%.1f,%.1f %.1f,%.1f %.1f,%.1f" stroke-width="0.9"/>' % (p1 + p2 + p3)
+
+
+def arc_mark(V, P, Q, rad=12):
+    """V에서 P 쪽과 Q 쪽 사이(180° 미만)의 호 (SVG 좌표)"""
+    t1 = math.atan2(P[1] - V[1], P[0] - V[0]); t2 = math.atan2(Q[1] - V[1], Q[0] - V[0])
+    d = (t2 - t1 + math.pi) % (2 * math.pi) - math.pi
+    pts = [(V[0] + rad * math.cos(t1 + d * k / 16), V[1] + rad * math.sin(t1 + d * k / 16)) for k in range(17)]
+    return '<polyline points="%s" stroke-width="0.9"/>' % " ".join("%.1f,%.1f" % q for q in pts)
+
+
+def ang_deg(V, P, Q):
+    u = (P[0] - V[0], P[1] - V[1]); v = (Q[0] - V[0], Q[1] - V[1])
+    return math.degrees(math.acos(max(-1, min(1, (u[0] * v[0] + u[1] * v[1]) / (math.hypot(*u) * math.hypot(*v))))))
+
+
+def s14_cross(al, be, ask):
+    """한 직선 위에 두 삼각자를 겹쳐 놓음: 왼쪽 ㄱ에 al°, 오른쪽 ㄴ에 be°. 빗변이 ㅁ에서 만남.
+    ㉠ = 각 ㄱㅁㄴ = 180 − al − be,  ㉡ = 각 ㄱㅁㄹ(㉠ 옆, 직선 ㄴㄹ 위) = al + be"""
+    W = 10.0
+    L, R = (0.0, 0.0), (W, 0.0)
+    x = W * math.tan(math.radians(be)) / (math.tan(math.radians(al)) + math.tan(math.radians(be)))
+    a, b = x + 0.18 * W, (W - x) + 0.18 * W          # 빗변이 두 삼각자 안에서 만나도록, 너무 높지 않게
+    P1, T1 = (a, 0.0), (a, a * math.tan(math.radians(al)))
+    P2, T2 = (W - b, 0.0), (W - b, b * math.tan(math.radians(be)))
+    X = (x, x * math.tan(math.radians(al)))
+    assert x < a and W - x < b
+    pts = [L, R, P1, T1, P2, T2, X]
+    T = fit(pts + [(W / 2, -0.13 * max(T1[1], T2[1], W))], 220, 92, 10)       # 아래 꼭짓점 글자 자리
+    S = {k: T(p) for k, p in zip(["L", "R", "P1", "T1", "P2", "T2", "X"], pts)}
+    # 그림의 각이 문제의 수와 맞는지
+    assert abs(ang_deg(S["L"], S["R"], S["T1"]) - al) < 1e-6 and abs(ang_deg(S["R"], S["L"], S["T2"]) - be) < 1e-6
+    assert abs(ang_deg(S["X"], S["L"], S["R"]) - (180 - al - be)) < 1e-6 and abs(ang_deg(S["X"], S["L"], S["T2"]) - (al + be)) < 1e-6
+    body = ln((S["L"][0] - 12, S["L"][1]), (S["R"][0] + 12, S["R"][1]))
+    body += '<polygon points="%.1f,%.1f %.1f,%.1f %.1f,%.1f"/>' % (S["L"] + S["P1"] + S["T1"])
+    body += '<polygon points="%.1f,%.1f %.1f,%.1f %.1f,%.1f"/>' % (S["R"] + S["P2"] + S["T2"])
+    body += rt_mark(S["P1"], S["L"], S["T1"]) + rt_mark(S["P2"], S["R"], S["T2"])
+    body += tx((S["L"][0], S["L"][1] + 10), "ㄱ") + tx((S["R"][0], S["R"][1] + 10), "ㄴ")
+    body += tx((S["T1"][0] + 9, S["T1"][1]), "ㄷ") + tx((S["T2"][0] - 9, S["T2"][1]), "ㄹ") + tx((S["X"][0], S["X"][1] - 12), "ㅁ")
+    if ask == "㉠":
+        body += tx(lab_at(S["X"], S["L"], S["R"], 16), "㉠")
+    else:
+        body += tx(lab_at(S["X"], S["L"], S["T2"], 14), "㉡")
+    return svg(220, 92, body)
+
+
+def s14_join(a, b, ask, a_sq, b_sq):
+    """꼭짓점 ㅇ에 두 삼각자의 각 a°, b°를 이어 붙임. 한 변은 직선 위(오른쪽). ㉠ = a + b, ㉡ = 180 − (a + b) (직선 위 나머지 각)"""
+    O = (0.0, 0.0)
+
+    def tri(phi, th, s, kind):
+        """ㅇ에서 방향 phi, 길이 s인 변 위에 각 th를 둔 삼각자 → (다음 변 끝점, 꼭짓점들, 직각 꼭짓점)"""
+        A = (s * math.cos(math.radians(phi)), s * math.sin(math.radians(phi)))
+        if th == 90:
+            s2 = s if kind == 45 else s * math.sqrt(3)
+            B = (s2 * math.cos(math.radians(phi + 90)), s2 * math.sin(math.radians(phi + 90)))
+            return B, [O, A, B], O, (A, B)
+        s2 = s / math.cos(math.radians(th))
+        B = (s2 * math.cos(math.radians(phi + th)), s2 * math.sin(math.radians(phi + th)))
+        return B, [O, A, B], A, (O, B)
+    B1, t1, r1, rr1 = tri(0, a, 1.0, a_sq)
+    L1 = math.hypot(*B1)
+    B2, t2, r2, rr2 = tri(a, b, L1, b_sq)
+    pts = t1 + t2 + [(-0.6 * max(L1, 1), 0.0)]
+    ext = max(max(abs(q[0]) for q in pts), max(abs(q[1]) for q in pts))
+    top = max(q[1] for q in pts)
+    T = fit(pts + [(0.0, -0.13 * ext), (0.0, top + 0.1 * ext)], 200, 96, 8)       # 위·아래 꼭짓점 글자 자리
+    P = lambda q: T(q)
+    body = ln(P((-0.6 * max(L1, 1), 0.0)), P(t1[1])) if ask == "㉡" else ""
+    for t, rv, (u1, u2) in ((t1, r1, rr1), (t2, r2, rr2)):
+        body += '<polygon points="%s"/>' % " ".join("%.1f,%.1f" % P(q) for q in t)
+        body += rt_mark(P(rv), P(u1), P(u2))
+    Os, A1s, B2s = P(O), P(t1[1]), P(B2)
+    assert abs(ang_deg(Os, A1s, B2s) - (a + b)) < 1e-6
+    body += tx((Os[0], Os[1] + 10), "ㅇ") + tx((A1s[0] + 6, A1s[1] + 10), "ㄱ")
+    Bs = P(B1)
+    body += tx((Bs[0] + 9, Bs[1] - 2), "ㄴ") + tx((B2s[0] - 4, B2s[1] - 9), "ㄷ")
+    if ask == "㉠":
+        body += arc_mark(Os, A1s, B2s, 11) + tx(lab_at(Os, A1s, B2s, 21), "㉠")
+    else:
+        Ls = P((-0.6 * max(L1, 1), 0.0))
+        body += arc_mark(Os, Ls, B2s, 11) + tx(lab_at(Os, Ls, B2s, 21), "㉡")
+    return svg(200, 96, body)
+
+
 def s14(r):
-    while True:
-        h = r.randint(1, 11); m = r.choice([10, 20, 40, 50])
-        ans = clock_angle(h, m)
-        if ans.denominator == 1 and 20 <= ans <= 170:
-            break
-    ans = int(ans)
-    H = 30 * h + m // 2; M = 6 * m
-    prompt = "시계가 %d시 %d분을 가리킬 때, 긴바늘과 짧은바늘이 이루는 작은 쪽의 각의 크기는 몇 도인지 구하시오. (풀이 과정을 쓰시오.)" % (h, m)
-    model = ("긴바늘은 1분에 6°씩 움직이므로 12에서 6 × %d = %d°. 짧은바늘은 1시간에 30°, 1분에 0.5°씩 움직이므로 %d시 %d분에는 12에서 30 × %d + %d = %d°. "
-             "두 바늘 사이의 각은 %d°이고 작은 쪽의 각은 %d°.") % (m, M, h, m, h, m // 2, H, abs(H - M), ans)
-    return dict(type="essay", prompt=prompt, answer="%d°" % ans, h=36, model=model,
-                keyPoints=["긴바늘 %d°" % M, "짧은바늘 %d°" % H, "작은 쪽 각 %d°" % ans],
-                rubric=[{"text": "긴바늘이 12에서 %d° 움직인 것을 구함" % M, "points": 3},
-                        {"text": "짧은바늘이 12에서 %d° 움직인 것을 구함(%d분 동안 %d° 더 감)" % (H, m, m // 2), "points": 3},
-                        {"text": "작은 쪽의 각 %d° (숫자 눈금 한 칸 30°로 칸 수를 세어 구한 풀이도 과정이 맞으면 같은 점수)" % ans, "points": 2}],
-                topic="시계와 각도", level="중상")
+    """(12/20 현행) 시계 짧은바늘 0.5°/분 계산(경시형) → 삼각자 두 장을 겹치거나 이어 붙여 만든 각 (초4 교과서·단원평가 단골)"""
+    if r.random() < 0.5:
+        al, be = r.choice([(30, 45), (60, 45), (45, 30), (45, 60)])
+        ask = "㉠"          # ㉡(각 ㄱㅁㄹ) 자리는 세로 변과 겹쳐 그림이 헷갈려서 쓰지 않는다
+        fig = s14_cross(al, be, ask)
+        left = "30°, 60°, 90°" if al != 45 else "45°, 45°, 90°"
+        ans = 180 - al - be if ask == "㉠" else al + be
+        prompt = ("한 쌍의 삼각자를 그림과 같이 직선 위에 겹쳐 놓았습니다. 두 삼각자의 빗변이 점 ㅁ에서 만날 때, 각 %s의 크기는 몇 도인지 구하시오. %s (풀이 과정을 쓰시오.)"
+                  % (ask, SQ_NOTE))
+        if ask == "㉠":
+            model = ("각 ㅁㄱㄴ은 %d°, 각 ㅁㄴㄱ은 %d°입니다(삼각자의 각). 삼각형 ㄱㄴㅁ의 세 각의 합은 180°이므로 ㉠ = 180° − %d° − %d° = %d°." % (al, be, al, be, ans))
+            rub2 = "삼각형 ㄱㄴㅁ의 세 각의 합 180°를 이용하여 식을 세움(180 − %d − %d)" % (al, be)
+        else:
+            model = ("각 ㅁㄱㄴ은 %d°, 각 ㅁㄴㄱ은 %d°입니다(삼각자의 각). 삼각형 ㄱㄴㅁ에서 각 ㄱㅁㄴ = 180° − %d° − %d° = %d°. 직선이 이루는 각은 180°이므로 ㉡ = 180° − %d° = %d°."
+                     % (al, be, al, be, 180 - al - be, 180 - al - be, ans))
+            rub2 = "삼각형의 세 각의 합 180°로 각 ㄱㅁㄴ = %d°를 구하고, 직선이 이루는 각 180°를 이용함" % (180 - al - be)
+        keyp = ["각 ㅁㄱㄴ = %d°, 각 ㅁㄴㄱ = %d°" % (al, be), "%s = %d°" % (ask, ans)]
+        rub1 = "삼각자의 각을 찾아 각 ㅁㄱㄴ = %d°, 각 ㅁㄴㄱ = %d°라고 씀" % (al, be)
+        topic = "삼각자를 겹쳐 만든 각"
+        assert ans == (180 - al - be if ask == "㉠" else al + be) and 0 < ans < 180
+    else:
+        a, b, a_sq, b_sq = r.choice([(30, 45, 30, 45), (60, 45, 30, 45), (45, 30, 45, 30), (45, 60, 45, 30), (90, 45, 30, 45), (90, 30, 45, 30), (90, 60, 45, 30), (45, 90, 45, 30)])
+        ask = r.choice(["㉠", "㉡"]) if a + b < 180 else "㉠"
+        if a + b == 90 or a + b > 150:
+            ask = "㉠"
+        fig = s14_join(a, b, ask, a_sq, b_sq)
+        ans = a + b if ask == "㉠" else 180 - a - b
+        if ask == "㉠":
+            prompt = "한 쌍의 삼각자를 그림과 같이 꼭짓점 ㅇ에서 변끼리 꼭 맞게 이어 붙였습니다. 각 ㉠(각 ㄱㅇㄷ)의 크기는 몇 도인지 구하시오. %s (풀이 과정을 쓰시오.)" % SQ_NOTE
+            model = "각 ㄱㅇㄴ은 %d°, 각 ㄴㅇㄷ은 %d°입니다(삼각자의 각). ㉠ = %d° + %d° = %d°." % (a, b, a, b, ans)
+            rub2 = "두 각을 더하는 식을 세움(%d + %d)" % (a, b)
+        else:
+            prompt = ("한 쌍의 삼각자를 그림과 같이 꼭짓점 ㅇ에서 변끼리 꼭 맞게 이어 붙이고, 변 ㅇㄱ을 늘여 직선을 그었습니다. 각 ㉡의 크기는 몇 도인지 구하시오. %s (풀이 과정을 쓰시오.)"
+                      % SQ_NOTE)
+            model = "각 ㄱㅇㄴ은 %d°, 각 ㄴㅇㄷ은 %d°이므로 각 ㄱㅇㄷ = %d° + %d° = %d°. 직선이 이루는 각은 180°이므로 ㉡ = 180° − %d° = %d°." % (a, b, a, b, a + b, a + b, ans)
+            rub2 = "각 ㄱㅇㄷ = %d°를 구하고 직선이 이루는 각 180°를 이용함(180 − %d)" % (a + b, a + b)
+        keyp = ["각 ㄱㅇㄴ = %d°, 각 ㄴㅇㄷ = %d°" % (a, b), "%s = %d°" % (ask, ans)]
+        rub1 = "삼각자의 각을 찾아 각 ㄱㅇㄴ = %d°, 각 ㄴㅇㄷ = %d°라고 씀" % (a, b)
+        topic = "삼각자를 이어 붙여 만든 각"
+    prompt = prompt
+    return dict(type="essay", prompt=prompt, figure=fig, answer="%d°" % ans, h=24, model=model, keyPoints=keyp,
+                rubric=[{"text": rub1, "points": 3}, {"text": rub2, "points": 3}, {"text": "%s = %d°" % (ask, ans), "points": 2}],
+                topic=topic, level="중상")
 
 
 def quad_diag_fig(a1, b, c1, a2, c2):

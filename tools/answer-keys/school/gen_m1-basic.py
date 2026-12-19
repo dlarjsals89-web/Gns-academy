@@ -158,7 +158,8 @@ def q1(r):
     pr = "한 직선 위에 있는 %d개의 점 %s 중 두 점을 이어 만들 수 있는 서로 다른 %s의 개수를 각각 %s라 할 때, %s의 값은?" % (
         n, ", ".join(names), ", ".join(combo), ", ".join(let), " + ".join(let))
     return dict(type="mc", prompt=pr, choices=ch, answer=a,
-                why="직선 1개, 반직선 %d개(양 끝 점은 1개씩, 나머지는 2개씩), 선분 %d개. 합 %d." % (rays, segs, ans), topic="직선·반직선·선분", level="하")
+                why="%s. 합 %d." % (", ".join({"직선": "직선 1개(모두 같은 직선)", "반직선": "반직선 %d개(양 끝 점은 1개씩, 나머지는 2개씩)" % rays, "선분": "선분 %d개" % segs}[c] for c in combo), ans),
+                topic="직선·반직선·선분", level="하")
 
 
 def q2(r):

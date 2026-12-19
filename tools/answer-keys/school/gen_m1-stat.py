@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """중1-12 자료의 정리와 해석 (m1-stat) ③ 응용·심화 — 학교 시험형 20회분 생성기 (검수 D팀이 새로 만듦).
-범위: 줄기와 잎 그림, 도수분포표, 히스토그램, 도수분포다각형, 상대도수(두 집단 비교 포함).
+범위: 대푯값(평균·중앙값·최빈값 — 2022 개정에서 중1로 옴), 줄기와 잎 그림, 도수분포표, 히스토그램, 도수분포다각형, 상대도수(두 집단 비교 포함).
 계급값·도수분포표의 평균은 교육과정에서 빠졌으므로 다루지 않는다. 모든 도수·상대도수는 코드로 만들고 다시 세어 assert 한다."""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 from t7lib import *
@@ -238,11 +238,52 @@ TERM_F = ["도수분포표에서는 자료 하나하나의 값을 정확히 알 
 
 
 def q2(r):
-    wf = r.random() < 0.6
-    ch, a = odd_one(r, TERM_T, TERM_F, wf)
-    return dict(type="mc", prompt="자료의 정리에 대한 설명으로 %s 것은?" % ("옳지 않은" if wf else "옳은"), choices=ch, answer=a,
-                why="계급: 변량을 나눈 구간, 도수: 계급에 속하는 자료의 수, 상대도수 = (계급의 도수) ÷ (도수의 총합), 상대도수의 총합은 1. 정답: %s" % ch[int(a) - 1],
-                topic="용어의 뜻", level="하")
+    """[2022 개정] 대푯값이 중1로 옴 — 줄기와 잎 그림에서 중앙값·최빈값 (12/20 교체)"""
+    while True:
+        d = stem_data(r)
+        st3 = d["stems"][r.choice([0, 1])::][:3]               # 1쪽이 넘치지 않게 줄기 3개만 쓴다
+        lv = {t: sorted(r.randint(0, 9) for _ in range(r.randint(4, 6))) for t in st3}
+        data = sorted(10 * t + l for t in st3 for l in lv[t])
+        if data[0] <= 0:
+            continue
+        d["stems"], d["leaves"], d["data"] = st3, lv, data
+        d["table"] = {"head": ["줄기", "잎"], "rows": [[str(t), "  ".join(map(str, lv[t]))] for t in st3]}
+        d["note"] = "(%d | %d : %d%s)" % (st3[1], lv[st3[1]][0], 10 * st3[1] + lv[st3[1]][0], d["un"])
+        n = len(data)
+        cnt = {x: data.count(x) for x in data}
+        top = max(cnt.values())
+        mo = [x for x in cnt if cnt[x] == top]
+        if top >= 2 and len(mo) == 1:
+            break
+    mo = mo[0]
+    md = F(data[n // 2]) if n % 2 else F(data[n // 2 - 1] + data[n // 2], 2)
+    # 다시 세기: 중앙값 이하·이상인 자료가 각각 절반 이상, 최빈값은 하나뿐
+    assert 2 * sum(1 for x in data if x <= md) >= n and 2 * sum(1 for x in data if x >= md) >= n
+    assert sorted(data) == data and sum(1 for x in set(data) if data.count(x) == top) == 1
+    kind = r.choice(["med", "mode", "sum", "diff"])
+    if kind == "diff" and md == mo:
+        kind = "sum"
+    mdtxt = ("가운데 값인 %d번째 값 %d" % (n // 2 + 1, data[n // 2])) if n % 2 else ("가운데 두 값 %d, %d의 평균 %s" % (data[n // 2 - 1], data[n // 2], dec(md)))
+    why = "자료가 %d개이므로 중앙값은 %s. 가장 많이 나타나는 값은 %d(%d번)이므로 최빈값은 %d." % (n, mdtxt, mo, top, mo)
+    head = "다음은 어느 반 학생들의 %s에 대한 줄기와 잎 그림이다. " % d["nm"]
+    near = [data[n // 2 - 1], data[n // 2], data[(n - 1) // 2 + 1] if (n - 1) // 2 + 1 < n else data[-1], data[n // 2 - 2]]
+    if kind == "med":
+        ans = md; q = "이 자료의 중앙값은?"; u = d["un"]
+        wrong = [F(x) for x in near] + [F(mo), F(data[(n + 1) // 2])]
+    elif kind == "mode":
+        ans = F(mo); q = "이 자료의 최빈값은?"; u = d["un"]
+        wrong = [md, F(data[-1]), F(data[0])] + [F(x) for x in set(data) if data.count(x) == top - 1 or data.count(x) == 2]
+    elif kind == "sum":
+        ans = md + mo; q = "중앙값을 a, 최빈값을 b라 할 때, a + b의 값은?"; u = ""
+        wrong = [F(x) + mo for x in near] + [2 * md, F(2 * mo)]
+    else:
+        ans = abs(md - mo); q = "이 자료의 중앙값과 최빈값의 차는?"; u = d["un"]
+        wrong = [abs(F(x) - mo) for x in near] + [md + mo, ans + 10]
+    ch, a = mc(r, ans, [w for w in wrong if w != ans and w >= 0], fmt=dec, lo=-1)
+    # 1쪽 왼쪽 단이 넘치지 않게 표 대신 줄기와 잎 그림을 상자 안에 줄로 적는다 (1번과 같은 그림이 두 번 크게 나오지 않게)
+    box = {"title": "", "lines": ["%s | %s" % (row[0], row[1]) for row in d["table"]["rows"]]}
+    return dict(type="mc", prompt=head + q + " " + d["note"], box=box, choices=[c + u for c in ch], answer=a, why=why,
+                topic="줄기와 잎 그림과 대푯값", level="하")
 
 
 def q3(r):
@@ -462,37 +503,74 @@ def kv(k, v):
 
 
 def q11(r):
-    while True:
-        m, n = r.sample([2, 3, 4, 5], 2)
-        p, q = r.sample([1, 2, 3, 4, 5, 6], 2)
-        if gcd(m, n) == 1 and gcd(p, q) == 1:
-            break
-    kind = r.choice(["상대도수", "도수"])
-    if kind == "상대도수":
-        x, y = p * n, q * m                     # 상대도수의 비 = (p/m) : (q/n)
-        pr = "A, B 두 반의 도수의 총합의 비가 %d : %d이고, 어떤 계급의 도수의 비가 %d : %d일 때, 이 계급의 상대도수의 비는?" % (m, n, p, q)
-        why = "도수의 총합을 %s, %s, 그 계급의 도수를 %s, %s라 하면 상대도수의 비는 [[%s/%s]] : [[%s/%s]] = " % (kv(m, "a"), kv(n, "a"), kv(p, "b"), kv(q, "b"), kv(p, "b"), kv(m, "a"), kv(q, "b"), kv(n, "a"))
-        w = [(p * m, q * n), (p, q), (m, n), (q * m, p * n), (p + m, q + n), (n, m)]
-    else:
-        x, y = p * m, q * n                     # 도수의 비 = (총합 × 상대도수)
-        pr = "A, B 두 반의 도수의 총합의 비가 %d : %d이고, 어떤 계급의 상대도수의 비가 %d : %d일 때, 이 계급의 도수의 비는?" % (m, n, p, q)
-        why = "도수의 총합을 %s, %s, 그 계급의 상대도수를 %s, %s라 하면 도수의 비는 (%s × %s) : (%s × %s) = " % (kv(m, "a"), kv(n, "a"), kv(p, "b"), kv(q, "b"), kv(m, "a"), kv(p, "b"), kv(n, "a"), kv(q, "b"))
-        w = [(p * n, q * m), (p, q), (m, n), (q * n, p * m), (p + m, q + n), (n, m)]
-    g = gcd(x, y); x, y = x // g, y // g
-    # 실제 수로 확인
-    NA, NB = m * 60, n * 60
-    if kind == "상대도수":
-        fa, fb = p * 6, q * 6
-        assert F(fa, NA) / F(fb, NB) == F(x, y)
-    else:
-        ra, rb = F(p, 20), F(q, 20)
-        assert (NA * ra) / (NB * rb) == F(x, y)
-    fmt = lambda t: "%d : %d" % (t[0] // gcd(*t), t[1] // gcd(*t))
-    ans = fmt((x, y))
-    if x == y:
-        return q11(r)
-    ch, a = pick(r, ans, [fmt(t) for t in w if fmt(t) != ans])
-    return dict(type="mc", prompt=pr, choices=ch, answer=a, why=why + ans + ".", topic="상대도수의 비", level="상")
+    """[2022 개정] 평균·중앙값이 주어질 때 미지수 (12/20 교체)"""
+    kind = r.choice(["avg_med", "med_x", "med_avg"])
+    if kind == "avg_med":                         # 평균 → x → 중앙값
+        while True:
+            n = r.choice([5, 6, 7])
+            base = [r.randint(3, 20) for _ in range(n - 1)]
+            m = r.randint(7, 15)
+            x = m * n - sum(base)
+            full = sorted(base + [x])
+            md = F(full[n // 2]) if n % 2 else F(full[n // 2 - 1] + full[n // 2], 2)
+            mdb = sorted(base)
+            if 1 <= x <= 25 and x not in base and md != m and full.index(x) not in (0, n - 1):
+                break
+        sols = [t for t in range(0, 200) if F(sum(base) + t, n) == m]
+        assert sols == [x]
+        show = [str(v) for v in base]; show.insert(r.randrange(n), "x")
+        ans = md
+        wrong = [F(m), F(x), F(mdb[(n - 1) // 2]), md + 1, md - 1, md + F(1, 2), md - F(1, 2)]
+        pr = "다음 자료의 평균이 %d일 때, 이 자료의 중앙값은?" % m
+        box = {"title": "", "lines": [",  ".join(show)]}
+        why = "자료의 합은 %d × %d = %d이므로 x = %d − %d = %d. 크기순으로 나열하면 %s이므로 중앙값은 %s." % (m, n, m * n, m * n, sum(base), x, ", ".join(map(str, full)), dec(md))
+    elif kind == "med_x":                         # 크기순 자료의 중앙값 → x → 평균
+        while True:
+            v = sorted(r.sample(range(2, 30), 5))
+            # 6개: v0 v1 x v2 v3 v4 (크기순) → 중앙값 = (x + v2)/2
+            M2 = r.randint(2 * v[1] + 1, 2 * v[2] - 1) if 2 * v[2] - 2 * v[1] >= 2 else None
+            if M2 is None:
+                continue
+            x2 = 2 * M2 - 2 * v[2]                 # 2x
+            if x2 % 2 == 0 and v[1] <= x2 // 2 <= v[2]:
+                x = x2 // 2
+                M = F(M2, 2)
+                vals = [v[0], v[1], x, v[2], v[3], v[4]]
+                mean_ = F(sum(vals), 6)
+                if (mean_ * 10).denominator == 1 and mean_ != M:
+                    break
+        sols = [t for t in range(v[1], v[2] + 1) if F(t + v[2], 2) == M]
+        assert sols == [x]
+        ask = r.choice(["x", "mean"])
+        ans = F(x) if ask == "x" else mean_
+        pr = "다음은 자료를 작은 값부터 크기순으로 나열한 것이다. 이 자료의 중앙값이 %s일 때, %s" % (dec(M), "x의 값은?" if ask == "x" else "이 자료의 평균은?")
+        box = {"title": "", "lines": [",  ".join(map(str, [v[0], v[1], "x", v[2], v[3], v[4]]))]}
+        wrong = ([F(2 * M - v[1]), M, M + 1, F(x + 1), F(x - 1), F(x + 2)] if ask == "x"
+                 else [M, F(sum(vals) - x + v[2], 6) if (F(sum(vals) - x + v[2], 6) * 10).denominator == 1 else mean_ + 2, mean_ + 1, mean_ - 1, mean_ + F(1, 2), mean_ - F(1, 2)])
+        why = "자료가 6개이므로 중앙값은 3번째와 4번째 값의 평균: [[x + %d/2]] = %s에서 x = %d." % (v[2], dec(M), x)
+        why = why.replace("[[x + %d/2]]" % v[2], "(x + %d) ÷ 2" % v[2])
+        if ask == "mean":
+            why += " 평균은 (%s) ÷ 6 = %s." % (" + ".join(map(str, vals)), dec(mean_))
+    else:                                         # 크기순 자료 a, b 두 미지수: 중앙값·평균 → b − a 등
+        while True:
+            v1, v2, v4 = sorted(r.sample(range(1, 25), 3))
+            a_ = r.randint(v2, v4); b_ = r.randint(v4 + 1, v4 + 15)
+            # 크기순: v1, v2, a, v4, b → 중앙값 = a
+            vals = [v1, v2, a_, v4, b_]
+            m = F(sum(vals), 5)
+            if m.denominator == 1 and a_ != m:
+                m = int(m); break
+        sols = [(s_, t) for s_ in range(v2, v4 + 1) for t in range(v4, 100) if s_ == a_ and F(v1 + v2 + s_ + v4 + t, 5) == m]
+        assert sols == [(a_, b_)]
+        ask = r.choice(["b-a", "a+b"])
+        ans = F(b_ - a_) if ask == "b-a" else F(a_ + b_)
+        pr = "다음은 5개의 자료를 작은 값부터 크기순으로 나열한 것이다. 이 자료의 중앙값이 %d, 평균이 %d일 때, %s의 값은?" % (a_, m, "b − a" if ask == "b-a" else "a + b")
+        box = {"title": "", "lines": [",  ".join(map(str, [v1, v2, "a", v4, "b"]))]}
+        wrong = [F(m), F(b_), F(a_), ans + 1, ans - 1, ans + 2, F(5 * m - v1 - v2 - v4)] if ask == "b-a" else [F(b_), F(5 * m - v1 - v2 - v4 - a_ + m), ans + 1, ans - 1, ans + 2, ans - 2]
+        why = "5개의 자료의 중앙값은 3번째 값이므로 a = %d. 합은 %d × 5 = %d이므로 b = %d − (%d + %d + %d + %d) = %d. 따라서 %s = %d." % (
+            a_, m, 5 * m, 5 * m, v1, v2, a_, v4, b_, "b − a" if ask == "b-a" else "a + b", ans)
+    ch, a = mc(r, ans, [w for w in wrong if w != ans and w > 0], fmt=dec, lo=0)
+    return dict(type="mc", prompt=pr, box=box, choices=ch, answer=a, why=why, topic="평균·중앙값과 미지수", level="상")
 
 
 def q12(r):
@@ -642,5 +720,70 @@ def s16(r):
                 topic="두 집단의 상대도수 비교", level="최상")
 
 
+# ======================================================================
+# [12/20 현행 맞춤] 바꾸지 않은 문항이 이미 서버에 올라간 21~40회와 똑같이 나오게 하는 장치.
+# 한 회차의 모든 문항이 난수 r 하나를 차례로 쓰므로, 바꾼 문항이 난수를 다르게 쓰면 뒤 문항이 모두 달라진다.
+# 그래서 바꾼 자리에서는 옛 문항(_old_…)을 먼저 만들어 r 을 예전과 똑같이 쓰고(결과는 버림),
+# 새 문항은 그 시점의 r 상태에서 갈라진 별도 난수 r2 로 만든다.
+import random as _keep_rnd
+
+
+def keep(old, new, name=None):
+    def w(r):
+        old(r)
+        saved = list(_CNT) if "_CNT" in globals() else None          # 정답 번호 고르기 카운터도 예전 그대로 되돌린다
+        r2 = _keep_rnd.Random("keep-%s-%r" % (name or new.__name__, r.getstate()[1][:8]))
+        it = new(r2)
+        if saved is not None:
+            _CNT[:] = saved
+        return it
+    w.__name__ = name or getattr(new, "__name__", "new")
+    return w
+
+
+# ---- 옛 문항(난수 소비용, 12/20 이전 코드 그대로) ----
+def _old_q2(r):
+    wf = r.random() < 0.6
+    ch, a = odd_one(r, TERM_T, TERM_F, wf)
+    return dict(type="mc", prompt="자료의 정리에 대한 설명으로 %s 것은?" % ("옳지 않은" if wf else "옳은"), choices=ch, answer=a,
+                why="계급: 변량을 나눈 구간, 도수: 계급에 속하는 자료의 수, 상대도수 = (계급의 도수) ÷ (도수의 총합), 상대도수의 총합은 1. 정답: %s" % ch[int(a) - 1],
+                topic="용어의 뜻", level="하")
+
+
+def _old_q11(r):
+    while True:
+        m, n = r.sample([2, 3, 4, 5], 2)
+        p, q = r.sample([1, 2, 3, 4, 5, 6], 2)
+        if gcd(m, n) == 1 and gcd(p, q) == 1:
+            break
+    kind = r.choice(["상대도수", "도수"])
+    if kind == "상대도수":
+        x, y = p * n, q * m                     # 상대도수의 비 = (p/m) : (q/n)
+        pr = "A, B 두 반의 도수의 총합의 비가 %d : %d이고, 어떤 계급의 도수의 비가 %d : %d일 때, 이 계급의 상대도수의 비는?" % (m, n, p, q)
+        why = "도수의 총합을 %s, %s, 그 계급의 도수를 %s, %s라 하면 상대도수의 비는 [[%s/%s]] : [[%s/%s]] = " % (kv(m, "a"), kv(n, "a"), kv(p, "b"), kv(q, "b"), kv(p, "b"), kv(m, "a"), kv(q, "b"), kv(n, "a"))
+        w = [(p * m, q * n), (p, q), (m, n), (q * m, p * n), (p + m, q + n), (n, m)]
+    else:
+        x, y = p * m, q * n                     # 도수의 비 = (총합 × 상대도수)
+        pr = "A, B 두 반의 도수의 총합의 비가 %d : %d이고, 어떤 계급의 상대도수의 비가 %d : %d일 때, 이 계급의 도수의 비는?" % (m, n, p, q)
+        why = "도수의 총합을 %s, %s, 그 계급의 상대도수를 %s, %s라 하면 도수의 비는 (%s × %s) : (%s × %s) = " % (kv(m, "a"), kv(n, "a"), kv(p, "b"), kv(q, "b"), kv(m, "a"), kv(p, "b"), kv(n, "a"), kv(q, "b"))
+        w = [(p * n, q * m), (p, q), (m, n), (q * n, p * m), (p + m, q + n), (n, m)]
+    g = gcd(x, y); x, y = x // g, y // g
+    # 실제 수로 확인
+    NA, NB = m * 60, n * 60
+    if kind == "상대도수":
+        fa, fb = p * 6, q * 6
+        assert F(fa, NA) / F(fb, NB) == F(x, y)
+    else:
+        ra, rb = F(p, 20), F(q, 20)
+        assert (NA * ra) / (NB * rb) == F(x, y)
+    fmt = lambda t: "%d : %d" % (t[0] // gcd(*t), t[1] // gcd(*t))
+    ans = fmt((x, y))
+    if x == y:
+        return q11(r)
+    ch, a = pick(r, ans, [fmt(t) for t in w if fmt(t) != ans])
+    return dict(type="mc", prompt=pr, choices=ch, answer=a, why=why + ans + ".", topic="상대도수의 비", level="상")
+
+
+
 if __name__ == "__main__":
-    run(META, [q1, q2, q3, q4, q5, q6, q7, q8, q9, q10, q11, q12, s13, s14, s15, s16])
+    run(META, [q1, keep(_old_q2, q2), q3, q4, q5, q6, q7, q8, q9, q10, keep(_old_q11, q11), q12, s13, s14, s15, s16])

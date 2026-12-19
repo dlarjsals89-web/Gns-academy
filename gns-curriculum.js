@@ -1,7 +1,8 @@
 /* 자동 생성 — 직접 고치지 마세요. 원본: math-3d.html 의 교육과정 데이터 블록.
    다시 만들기: python3 tools/extract-curriculum.py */
 /* GNS 영어수학 · 2022 개정 수학 교육과정 3D 맵 — curriculum data
-   102 units, 5 domains, 12 tiers (초4 → 확률과 통계 → 수능 밖 심화). No student data anywhere in this file.
+   106 units, 5 domains, 12 tiers (초4 → 확률과 통계 → 수능 밖 심화). No student data anywhere in this file.
+   2026-12-20: 2022 개정 맞춤 — e34-num 큰 수 · e34-graph 막대+꺾은선 · e56-line 여러 가지 그래프 · 초6 원의 넓이(e56-carea) 신설 · 중2 통계(m2-stat) 삭제(중3과 겹침) · 미적분2 도함수의 활용·정적분의 활용 신설.
    2026-12-12: 초5 「다각형」(e56-poly) 삭제 · 확률과 통계 「경우의 수와 이항정리」(p-case) 신설 · 관문(gate) 9개 계산.
    (머리말의 단원 수가 101로 적혀 있던 것을 실제 배열(102)에 맞춰 고침 — 2026-12-12) */
 const GNS = (function () {
@@ -40,7 +41,7 @@ const GNS = (function () {
   /* [id, 이름, 티어, 영역, 설명] — 티어 순서 = 초4 → 수능 범위 끝(확률과 통계) → 수능 밖 심화 */
   const UNITS = [
   /* ── 초4 ───────────────────────────────────── */
-    ['e34-num',      '네 자리 수',                'e4',    'alg',  '자릿값의 원리로 네 자리 수를 읽고 쓰며 큰 수 감각을 만듭니다.'],
+    ['e34-num',      '큰 수',                     'e4',    'alg',  '만·억·조까지 큰 수를 자릿값으로 읽고 쓰며 크기를 비교합니다.'],
     ['e34-mul',      '곱셈과 나눗셈',             'e4',    'alg',  '두 자리 수의 곱셈·나눗셈으로 계산의 폭을 넓힙니다.'],
     ['e34-frac',     '분수와 소수',               'e4',    'alg',  '전체를 나누어 나타내는 분수와 소수의 첫 개념입니다.'],
     ['e34-add',      '분수·소수의 덧셈과 뺄셈',   'e4',    'alg',  '같은 단위끼리 더하고 빼는 원리를 분수·소수로 옮깁니다.'],
@@ -49,7 +50,7 @@ const GNS = (function () {
     ['e34-circle',   '원',                        'e4',    'geo',  '원의 중심·반지름·지름과 컴퍼스 작도를 배웁니다.'],
     ['e34-tri',      '삼각형과 사각형',           'e4',    'geo',  '변과 각에 따라 도형을 분류하는 사고를 시작합니다.'],
     ['e34-meas',     '길이·시간·들이와 무게',     'e4',    'geo',  '단위를 정해 양을 재고 단위 사이를 환산합니다.'],
-    ['e34-graph',    '그림그래프와 막대그래프',   'e4',    'stat', '자료를 그래프로 나타내고 크기를 비교해 읽습니다.'],
+    ['e34-graph',    '막대그래프와 꺾은선그래프', 'e4',    'stat', '막대그래프로 크기를 비교하고 꺾은선그래프로 변화를 읽습니다.'],
     ['e34-rule',     '규칙 찾기',                 'e4',    'fn',   '수와 모양의 변화에서 규칙을 발견해 다음을 예상합니다.'],
     ['e34-polygon',  '다각형',                    'e4',    'geo',  '다각형·정다각형과 대각선의 뜻과 성질을 익힙니다.'],
 
@@ -72,10 +73,11 @@ const GNS = (function () {
     ['e56-decdiv',   '소수의 나눗셈',             'e6',    'alg',  '나누어떨어지지 않는 경우까지 나눗셈을 확장합니다.'],
     ['e56-prism',    '각기둥과 각뿔',             'e6',    'geo',  '밑면과 옆면의 구조로 기둥과 뿔을 구분합니다.'],
     ['e56-round',    '원기둥·원뿔·구',            'e6',    'geo',  '곡면을 가진 입체도형의 요소를 이해합니다.'],
+    ['e56-carea',    '원의 넓이',                 'e6',    'geo',  '원주와 원주율을 알고 원의 넓이를 어림하고 공식으로 구합니다.'],
     ['e56-vol',      '넓이와 부피',               'e6',    'geo',  '부피 단위와 겉넓이·부피 계산으로 공간 양감을 키웁니다.'],
     ['e56-ratio',    '비와 비율',                 'e6',    'fn',   '두 양을 비교하는 비율 개념은 중학 함수의 씨앗입니다.'],
     ['e56-prop',     '비례식과 비례배분',         'e6',    'fn',   '비의 성질로 미지의 값을 구하는 비례 사고를 완성합니다.'],
-    ['e56-line',     '꺾은선그래프',              'e6',    'stat', '시간에 따른 변화를 선으로 읽어냅니다.'],
+    ['e56-line',     '여러 가지 그래프',          'e6',    'stat', '그림그래프·띠그래프·원그래프로 자료의 비율을 나타내고 해석합니다.'],
 
   /* ── 중1 ───────────────────────────────────── */
     ['m1-prime',     '소인수분해',                'm1',    'alg',  '수를 소수의 곱으로 분해해 약수와 최대공약수를 구합니다.'],
@@ -104,7 +106,6 @@ const GNS = (function () {
     ['m2-quad',      '사각형의 성질',             'm2',    'geo',  '평행사변형·마름모·사각형 사이의 포함 관계를 정리합니다.'],
     ['m2-sim',       '도형의 닮음',               'm2',    'geo',  '닮음비로 길이와 넓이의 관계를 설명합니다.'],
     ['m2-pyth',      '피타고라스 정리',           'm2',    'geo',  '직각삼각형의 세 변 사이의 관계를 증명하고 활용합니다.'],
-    ['m2-stat',      '자료의 정리와 해석',        'm2',    'stat', '산포도와 상관관계로 두 변수의 관계를 판단합니다.'],
 
   /* ── 중3 ───────────────────────────────────── */
     ['m3-sqrt',      '제곱근과 실수',             'm3',    'alg',  '무리수를 도입해 수 체계를 실수로 완성합니다.'],
@@ -166,6 +167,8 @@ const GNS = (function () {
     ['c2-seq',       '수열의 극한',               'adv',   'fn',   '무한수열의 수렴과 급수의 합을 다룹니다.'],
     ['c2-diff',      '여러 가지 미분법',          'adv',   'fn',   '삼각·지수·로그·합성함수의 미분을 익힙니다.'],
     ['c2-int',       '여러 가지 적분법',          'adv',   'fn',   '치환·부분적분으로 다양한 함수의 적분을 계산합니다.'],
+    ['c2-diffapp',   '도함수의 활용(미적분2)',    'adv',   'fn',   '지수·로그·삼각함수의 극값·변곡점·그래프 개형과 속도·가속도를 다룹니다.'],
+    ['c2-intapp',    '정적분의 활용(미적분2)',    'adv',   'fn',   '정적분과 급수, 넓이·부피, 움직인 거리를 여러 함수로 구합니다.'],
   ];
 
   /* 선수 → 후수 */
@@ -178,7 +181,7 @@ const GNS = (function () {
     ['e56-mixed','e56-avg'], ['e34-frac','e56-prob'],
 
     ['e56-fracmul','e56-fracdiv'], ['e56-decmul','e56-decdiv'], ['e56-fracdiv','e56-decdiv'], ['e56-cuboid','e56-prism'], ['e56-prism','e56-round'],
-    ['e34-circle','e56-round'], ['e56-area','e56-vol'], ['e56-cuboid','e56-vol'], ['e34-circle','e56-vol'], ['e56-fracop','e56-ratio'],
+    ['e34-circle','e56-carea'], ['e56-area','e56-carea'], ['e56-carea','e56-round'], ['e56-carea','m1-planefig'], ['e34-circle','e56-round'], ['e56-area','e56-vol'], ['e56-cuboid','e56-vol'], ['e34-circle','e56-vol'], ['e56-fracop','e56-ratio'],
     ['e56-pattern','e56-ratio'], ['e56-ratio','e56-prop'], ['e56-fracdiv','e56-prop'], ['e34-graph','e56-line'],
 
     ['e56-div','m1-prime'], ['e56-fracadd','m1-int'], ['e56-decdiv','m1-int'], ['m1-int','m1-expr'], ['e56-pattern','m1-expr'],
@@ -190,12 +193,12 @@ const GNS = (function () {
     ['m1-lineq','m2-ineq'], ['m1-lineq','m2-sys'], ['m1-lineq-app','m2-sys'], ['m1-prop','m2-linfn'], ['m1-lineq','m2-linfn'],
     ['m2-linfn','m2-linfn-eq'], ['m2-sys','m2-linfn-eq'], ['e56-prob','m2-case'], ['m2-case','m2-prob'], ['e56-prob','m2-prob'],
     ['m1-construct','m2-trig'], ['m1-planefig','m2-trig'], ['m2-trig','m2-quad'], ['m2-trig','m2-sim'], ['m2-quad','m2-sim'],
-    ['e56-prop','m2-sim'], ['m2-sim','m2-pyth'], ['e56-area','m2-pyth'], ['m1-stat','m2-stat'],
+    ['e56-prop','m2-sim'], ['m2-sim','m2-pyth'], ['e56-area','m2-pyth'],
 
     ['m2-rat','m3-sqrt'], ['m2-poly','m3-sqrt'], ['m2-pyth','m3-sqrt'], ['m1-prime','m3-sqrt'], ['m2-poly','m3-factor'],
     ['m1-prime','m3-factor'], ['m3-factor','m3-quadeq'], ['m3-sqrt','m3-quadeq'], ['m2-linfn','m3-quadfn'], ['m3-quadeq','m3-quadfn'],
     ['m2-sim','m3-sin'], ['m2-pyth','m3-sin'], ['m3-sqrt','m3-sin'], ['m2-trig','m3-circle'], ['m1-planefig','m3-circle'],
-    ['m2-pyth','m3-circle'], ['m2-stat','m3-stat'], ['m3-sqrt','m3-stat'],
+    ['m2-pyth','m3-circle'], ['m1-stat','m3-stat'], ['m3-sqrt','m3-stat'],
 
     ['m2-poly','h1-poly'], ['m3-factor','h1-poly'], ['h1-poly','h1-rem'], ['h1-rem','h1-factor'], ['m3-factor','h1-factor'],
     ['m3-sqrt','h1-complex'], ['m3-quadeq','h1-complex'], ['h1-poly','h1-complex'], ['h1-complex','h1-quadeq'], ['h1-factor','h1-quadeq'],
@@ -227,6 +230,7 @@ const GNS = (function () {
     ['m2-pyth','g-space'], ['m3-sin','g-space'], ['s-seq','c2-seq'], ['s-seqsum','c2-seq'], ['c1-limit','c2-seq'],
     ['c1-diffapp','c2-diff'], ['s-trig','c2-diff'], ['s-expfn','c2-diff'], ['c2-seq','c2-diff'], ['c2-diff','c2-int'],
     ['c1-int','c2-int'], ['c1-intapp','c2-int'], ['c2-seq','c2-int'],
+    ['c2-diff','c2-diffapp'], ['c1-diffapp','c2-diffapp'], ['c2-int','c2-intapp'], ['c1-intapp','c2-intapp'], ['c2-diffapp','c2-intapp'],
   ];
 
   /* 상담용 발표 코스 (스텝 = 단원 + 설명) */
@@ -374,7 +378,7 @@ const GNS = (function () {
     /* 초5 */ 'e56-cong', 'e56-cuboid', 'e56-avg', 'e56-prob',
     /* 초6 */ 'e56-prism', 'e56-round', 'e56-line',
     /* 중1 */ 'm1-basic', 'm1-construct', 'm1-planefig', 'm1-stat',
-    /* 중2 */ 'm2-trig', 'm2-quad', 'm2-sim', 'm2-pyth', 'm2-case', 'm2-prob', 'm2-stat',
+    /* 중2 */ 'm2-trig', 'm2-quad', 'm2-sim', 'm2-pyth', 'm2-case', 'm2-prob',
     /* 중3 */ 'm3-sin', 'm3-circle', 'm3-stat',
     /* 공통수학1 · 2 */ 'h1-perm', 'h2-set',
     /* 확률과 통계 */ 'p-case', 'p-prob', 'p-cond', 'p-dist', 'p-est',

@@ -289,7 +289,7 @@ def q8(r):
     key = ", ".join("ㄱㄴㄷ"[i] for i, t in enumerate(truth) if t)
     opts, a_ = pick_sets(r, key, SETS3)
     return dict(type="mc", prompt="경우의 수에 대한 설명으로 옳은 것만을 <보기>에서 있는 대로 고른 것은?", box={"title": "보기", "lines": ["%s. %s" % ("ㄱㄴㄷ"[i], l) for i, l in enumerate(lines)]},
-                choices=opts, answer=a_, why="뽑는 순서(자격)가 다르면 n × (n − 1), 순서가 상관없는 대표 2명은 그 절반이다. 옳은 것: %s." % key, topic="대표 뽑기", level="중")
+                choices=opts, answer=a_, why="뽑는 순서(자격)가 다르면 n × (n − 1), 순서가 상관없는 대표 2명은 그 절반이다. 옳은 것: %s." % key, topic="대표 뽑기·한 줄로 세우기 (보기 고르기)", level="중")
 
 
 # ------------------------------------------------------------------ 9~12 (상)
@@ -415,7 +415,7 @@ def q11(r):
         ans = c2 * 2; prompt = "%d개 팀이 다른 모든 팀과 홈 경기 한 번, 원정 경기 한 번씩을 치르는 대회가 있다. 이 대회에서 치러지는 경기의 수는?" % n
         why = "두 팀이 홈·원정을 바꾸어 두 번 경기하므로 %d × %d = %d." % (n, n - 1, ans); wrong = [c2, n * n, n * 2, ans + n, ans - n, c3]
     ch, a_ = nmc(r, ans, wrong)
-    return dict(type="mc", prompt=prompt, choices=ch, answer=a_, why=why, topic="순서를 생각하지 않는 경우의 수", level="상")
+    return dict(type="mc", prompt=prompt, choices=ch, answer=a_, why=why, topic="순서를 생각하는 경우의 수" if kind == "리그" else "순서를 생각하지 않는 경우의 수", level="상")
 
 
 def q12(r):

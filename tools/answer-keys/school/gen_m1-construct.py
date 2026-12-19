@@ -304,7 +304,7 @@ def q8(r):
                 topic="SAS 합동의 활용", level="중")
 
 
-def q9(r):
+def q12_perim(r):
     P = r.randint(9, 24)
     tris = {tuple(sorted(t)) for t in itertools.product(range(1, P), repeat=2) for t in [(t[0], t[1], P - t[0] - t[1])] if t[2] >= 1 and tri_ok(*t)}
     ans = len(tris)
@@ -373,19 +373,73 @@ def q11(r):
                 topic="정삼각형과 합동", level="상")
 
 
-def q12(r):
-    while True:
-        k = r.choice([2, 3])
-        c = r.randint(8, 30)
-        xs = [x for x in range(1, 200) if tri_ok(x, k * x, c)]
-        if 3 <= len(xs) <= 15:
-            break
-    ans = len(xs)
-    lo_wrong = len([x for x in range(1, 200) if x + k * x > c])  # 한 조건만 본 경우(무한이 아니게 c 이하로 자름)
-    wrong = [ans + 1, ans - 1, ans + 2, ans - 2, len([x for x in range(1, c) if x * (k + 1) >= c and (k - 1) * x <= c])]
-    ch, an = mc(r, ans, wrong, lo=0)
-    return dict(type="mc", prompt="세 변의 길이가 x cm, %dx cm, %d cm인 삼각형이 만들어지도록 하는 자연수 x의 개수는?" % (k, c), choices=ch, answer=an,
-                why="x + %dx > %d, x + %d > %dx를 모두 만족해야 한다. x = %d, …, %d의 %d개." % (k, c, c, k, xs[0], xs[-1], ans), topic="삼각형의 세 변의 길이 사이의 관계", level="상")
+# [12/20 교체] 삼각형 세 변 관계가 다섯 문항(2·7·9·12·13)이라 하나를 작도 순서 문항으로 바꾼다.
+# 2쪽 왼쪽 단에 긴 작도 과정이 들어가면 넘쳐서, 작도 문항은 1쪽 9번에 두고 옛 9번(둘레가 일정한 삼각형의 개수)을 12번으로 옮겼다.
+# 옛 12번(x, kx, c — 7번과 같은 유형)은 뺐다.
+# 각 작도: (제목, 단계 목록, 선행 관계 [(먼저, 나중)], 교과서 순서)
+CONSTR = [("∠XOY와 크기가 같은 각을 반직선 PQ를 한 변으로 하여 작도하는 과정",
+           ["점 O를 중심으로 하는 원을 그려 OX, OY와 만나는 점을 각각 A, B라 한다.",
+            "점 P를 중심으로 하고 반지름의 길이가 OA인 원을 그려 PQ와 만나는 점을 C라 한다.",
+            "컴퍼스로 AB의 길이를 잰다.",
+            "점 C를 중심으로 하고 반지름의 길이가 AB인 원을 그려 앞에서 그린 원과 만나는 점을 D라 한다.",
+            "두 점 P, D를 지나는 반직선 PD를 긋는다."],
+           [(0, 1), (0, 2), (1, 3), (2, 3), (3, 4)]),
+          ("세 변의 길이 a, b, c가 주어질 때 △ABC를 작도하는 과정",
+           ["직선 l을 긋고 그 위에 길이가 a인 선분 BC를 잡는다.",
+            "점 B를 중심으로 하고 반지름의 길이가 c인 원을 그린다.",
+            "점 C를 중심으로 하고 반지름의 길이가 b인 원을 그린다.",
+            "두 원의 교점을 A라 하고 AB, AC를 긋는다."],
+           [(0, 1), (0, 2), (1, 3), (2, 3)]),
+          ("두 변의 길이 b, c와 그 끼인각 ∠A의 크기가 주어질 때 △ABC를 작도하는 과정",
+           ["∠A와 크기가 같은 ∠XAY를 작도한다.",
+            "점 A를 중심으로 하고 반지름의 길이가 c인 원을 그려 반직선 AX와 만나는 점을 B라 한다.",
+            "점 A를 중심으로 하고 반지름의 길이가 b인 원을 그려 반직선 AY와 만나는 점을 C라 한다.",
+            "두 점 B, C를 잇는다."],
+           [(0, 1), (0, 2), (1, 3), (2, 3)]),
+          ("한 변의 길이 a와 그 양 끝 각 ∠B, ∠C의 크기가 주어질 때 △ABC를 작도하는 과정",
+           ["길이가 a인 선분 BC를 작도한다.",
+            "∠B와 크기가 같은 ∠PBC를 작도한다.",
+            "∠C와 크기가 같은 ∠QCB를 작도한다.",
+            "반직선 BP와 반직선 CQ의 교점을 A라 한다."],
+           [(0, 1), (0, 2), (1, 3), (2, 3)])]
+SAME_T = ["OA = OB", "OA = PC", "OB = PD", "PC = PD", "AB = CD", "∠AOB = ∠CPD", "OB = PC"]
+SAME_F = ["OA = AB", "OB = CD", "PC = CD", "AB = PD", "OA = PQ"]
+
+
+def q9(r):
+    kind = r.choice(["order", "order", "order", "fact"])
+    if kind == "fact":
+        title, steps, dep = CONSTR[0]
+        wf = r.random() < 0.6
+        ch, an = odd_one(r, SAME_T, SAME_F, wf)
+        return dict(type="mc", prompt="다음은 %s이다. 이 작도에 대한 설명으로 %s 것은?" % (title, "옳지 않은" if wf else "옳은"),
+                    box={"title": "", "lines": ["(%d) %s" % (i + 1, t) for i, t in enumerate(steps)]},
+                    choices=ch, answer=an,
+                    why="두 원의 반지름이 같으므로 OA = OB = PC = PD, 컴퍼스로 AB의 길이를 옮겼으므로 AB = CD. 따라서 △AOB ≡ △CPD (SSS 합동)이고 ∠AOB = ∠CPD. 정답: %s" % ch[int(an) - 1],
+                    topic="크기가 같은 각의 작도", level="상")
+    title, steps, dep = r.choice(CONSTR)
+    n = len(steps)
+    lab = "ㄱㄴㄷㄹㅁ"[:n]
+    perm = list(range(n)); r.shuffle(perm)          # perm[k] = k번째 글자(ㄱ, ㄴ, …)에 적힌 단계 번호
+    valid = lambda o: all(o.index(x) < o.index(y) for x, y in dep)
+    orders = list(itertools.permutations(range(n)))
+    goods = [o for o in orders if valid(o)]
+    key = tuple(range(n))                              # 교과서 순서(첫째가 반드시 앞, 마지막이 반드시 끝)
+    assert key in goods
+    show = lambda o: " → ".join(lab[perm.index(st)] for st in o)
+    bads = [o for o in orders if not valid(o)]
+    r.shuffle(bads)
+    # 오답: 처음 단계는 맞고 중간이 틀린 것 위주 + 처음부터 틀린 것
+    bads.sort(key=lambda o: (o[0] != 0) + (o[-1] != n - 1) * 0.5 + r.random())
+    wrong = [show(o) for o in bads[:4]]
+    assert all(not valid(o) for o in bads[:4]) and len(set(wrong + [show(key)])) == 5
+    ch, an = pick(r, show(key), wrong)
+    others = [show(o) for o in goods if o != key]
+    return dict(type="mc", prompt="다음은 %s을 순서 없이 나열한 것이다. 작도 순서를 바르게 나열한 것은?" % title,
+                box={"title": "", "lines": ["%s. %s" % (lab[k], steps[perm[k]]) for k in range(n)]},
+                choices=ch, answer=an,
+                why="%s 순서로 작도한다.%s" % (show(key), (" (%s 순서도 가능하지만 보기에는 없다.)" % ", ".join(others)) if others else ""),
+                topic="작도 순서", level="상")
 
 
 # ------------------------------------------------------------------ 서답·서술
@@ -487,5 +541,82 @@ def s16(r):
                 topic="정삼각형과 합동", level="최상")
 
 
+# [12/20 교차 검토] 세 변 관계 문항이 2·7·12·13번 넷이라 13번(서답)을 '합동 조건을 만족시키는 나머지 조건 쓰기'로 바꾼다.
+def s13_cong(r):
+    V1, V2 = "ABC", "DEF"
+    side = lambda i, j, V: V[min(i, j)] + V[max(i, j)] if (i, j) != (0, 2) and (i, j) != (2, 0) else V[2] + V[0]
+    ang = lambda i, V: "∠" + V[i]
+    kind = r.choice(["SSS", "SAS", "ASA"])
+    i = r.randrange(3)                      # 기준 꼭짓점
+    j, k = (i + 1) % 3, (i + 2) % 3
+    sd = lambda a, b: (side(a, b, V1), side(a, b, V2))
+    if kind == "SSS":
+        given = [sd(i, j), sd(j, k)]; ask = sd(k, i); ans = "%s = %s" % ask
+        why = "세 쌍의 대응변의 길이가 각각 같아야 하므로 %s = %s." % ask
+    elif kind == "SAS":
+        given = [sd(i, j), (ang(j, V1), ang(j, V2))]; ask = sd(j, k); ans = "%s = %s" % ask
+        why = "∠%s를 끼인각으로 하는 두 변이 같아야 하므로 %s = %s." % (V1[j], ask[0], ask[1])
+    else:
+        given = [sd(i, j), (ang(i, V1), ang(i, V2))]; ask = (ang(j, V1), ang(j, V2)); ans = "%s = %s" % ask
+        why = "변 %s의 양 끝 각이 같아야 하므로 %s = %s." % (given[0][0], ask[0], ask[1])
+    r.shuffle(given)
+    acc = [ans, "%s = %s" % (ask[1], ask[0]), ans.replace(" ", ""), ("%s=%s" % (ask[1], ask[0]))]
+    if not ask[0].startswith("∠"):
+        acc += ["%s = %s" % (ask[0][::-1], ask[1][::-1]), "%s = %s" % (ask[0], ask[1][::-1]), "%s = %s" % (ask[0][::-1], ask[1])]
+    return dict(type="short", prompt="△ABC와 △DEF에서 %s, %s일 때, △ABC ≡ △DEF (%s 합동)이 되기 위해 더 필요한 조건 하나를 쓰시오."
+                % ("%s = %s" % given[0], "%s = %s" % given[1], kind),
+                answer=ans, accept=list(dict.fromkeys(acc)), unit="", why=why, topic="삼각형의 합동 조건", level="중")
+
+
+# ======================================================================
+# [12/20 현행 맞춤] 바꾸지 않은 문항이 이미 서버에 올라간 21~40회와 똑같이 나오게 하는 장치.
+# 한 회차의 모든 문항이 난수 r 하나를 차례로 쓰므로, 바꾼 문항이 난수를 다르게 쓰면 뒤 문항이 모두 달라진다.
+# 그래서 바꾼 자리에서는 옛 문항(_old_…)을 먼저 만들어 r 을 예전과 똑같이 쓰고(결과는 버림),
+# 새 문항은 그 시점의 r 상태에서 갈라진 별도 난수 r2 로 만든다.
+import random as _keep_rnd
+
+
+def keep(old, new, name=None):
+    def w(r):
+        old(r)
+        saved = list(_CNT) if "_CNT" in globals() else None          # 정답 번호 고르기 카운터도 예전 그대로 되돌린다
+        r2 = _keep_rnd.Random("keep-%s-%r" % (name or new.__name__, r.getstate()[1][:8]))
+        it = new(r2)
+        if saved is not None:
+            _CNT[:] = saved
+        return it
+    w.__name__ = name or getattr(new, "__name__", "new")
+    return w
+
+
+# ---- 옛 문항(난수 소비용, 12/20 이전 코드 그대로) ----
+def _old_q9(r):
+    P = r.randint(9, 24)
+    tris = {tuple(sorted(t)) for t in itertools.product(range(1, P), repeat=2) for t in [(t[0], t[1], P - t[0] - t[1])] if t[2] >= 1 and tri_ok(*t)}
+    ans = len(tris)
+    allt = {tuple(sorted((a, b, P - a - b))) for a in range(1, P) for b in range(1, P) if P - a - b >= 1}
+    wrong = [ans + 1, ans - 1 if ans > 1 else ans + 3, ans + 2, len(allt), ans * 2, ans + 4]
+    ch, an = mc(r, ans, wrong, lo=0)
+    ex_ = sorted(tris)[:2]
+    return dict(type="mc", prompt="세 변의 길이가 모두 자연수이고 둘레의 길이가 %d cm인 삼각형의 개수는? (단, 합동인 삼각형은 한 가지로 센다.)" % P, choices=ch, answer=an,
+                why="가장 긴 변이 둘레의 절반 미만이어야 한다. (%s) 등 %d가지." % ("), (".join(", ".join(map(str, t)) for t in ex_), ans), topic="삼각형의 세 변의 길이 사이의 관계", level="상")
+
+
+def _old_q12(r):
+    while True:
+        k = r.choice([2, 3])
+        c = r.randint(8, 30)
+        xs = [x for x in range(1, 200) if tri_ok(x, k * x, c)]
+        if 3 <= len(xs) <= 15:
+            break
+    ans = len(xs)
+    lo_wrong = len([x for x in range(1, 200) if x + k * x > c])  # 한 조건만 본 경우(무한이 아니게 c 이하로 자름)
+    wrong = [ans + 1, ans - 1, ans + 2, ans - 2, len([x for x in range(1, c) if x * (k + 1) >= c and (k - 1) * x <= c])]
+    ch, an = mc(r, ans, wrong, lo=0)
+    return dict(type="mc", prompt="세 변의 길이가 x cm, %dx cm, %d cm인 삼각형이 만들어지도록 하는 자연수 x의 개수는?" % (k, c), choices=ch, answer=an,
+                why="x + %dx > %d, x + %d > %dx를 모두 만족해야 한다. x = %d, …, %d의 %d개." % (k, c, c, k, xs[0], xs[-1], ans), topic="삼각형의 세 변의 길이 사이의 관계", level="상")
+
+
+
 if __name__ == "__main__":
-    run(META, [q1, q2, q3, q4, q5, q6, q7, q8, q9, q10, q11, q12, s13, s14, s15, s16])
+    run(META, [q1, q2, q3, q4, q5, q6, q7, q8, keep(_old_q9, q9), q10, q11, keep(_old_q12, q12_perim), keep(s13, s13_cong), s14, s15, s16])

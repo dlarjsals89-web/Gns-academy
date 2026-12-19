@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
-"""초4-16 그림그래프와 막대그래프(e34-graph) ③ 응용·심화 — 학교 시험형 20회분.
-범위: 그림그래프(큰 그림·작은 그림) 읽기와 나타내기, 막대그래프(눈금 한 칸의 크기) 읽기·비교·다시 그리기, 자료 정리(합계·빠진 값).
-그래프 그림은 자료 값에서 바로 그린다(막대 길이 = 값 ÷ 눈금 한 칸, 그림 수 = 자릿값)."""
+"""초4-16 막대그래프와 꺾은선그래프(e34-graph) ③ 응용·심화 — 학교 시험형 20회분.
+2026-12-20 현행(2022 개정) 맞춤: 그림그래프는 초3 내용이라 빼고, 초4-1 막대그래프 + 초4-2 꺾은선그래프로 다시 짰다.
+막대그래프 문항은 예전 이 단원의 문항을, 꺾은선그래프 문항은 예전 gen_e56-line.py(초6 꺾은선그래프)의 문항을 가져왔다.
+범위: 막대그래프(눈금 한 칸의 크기) 읽기·비교·다시 그리기·빠진 값, 꺾은선그래프 읽기·변화·물결선·두 그래프 비교·지워진 값.
+그래프 그림은 자료 값에서 바로 그린다(막대 길이 = 값 ÷ 눈금 한 칸, 꺾은선 = e_linegraph.graph)."""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
 import re
 import math
+import e_linegraph as LG
+from e56_util import dec, smc, ess, ess2
+from e56_util import jo as ujo
 
 
 # ---- 정답 번호가 ③에 몰리지 않게 (common.mc 는 정답보다 작은/큰 오답 후보가 모자라면 자리를 가운데로 당긴다) ----
@@ -49,7 +54,7 @@ def mc(r, ans, wrong, **kw):
 _POS_TALLY = [0] * 5
 _POS_Q = {}
 
-META = dict(unit="e34-graph", tag="초4-16", title="그림그래프와 막대그래프", grade="초4")
+META = dict(unit="e34-graph", tag="초4-16", title="막대그래프와 꺾은선그래프", grade="초4")
 
 TOPICS = [("반", ["1반", "2반", "3반", "4반", "5반"], "학생 수", "명"),
           ("마을", ["가 마을", "나 마을", "다 마을", "라 마을", "마 마을"], "학생 수", "명"),
@@ -91,44 +96,12 @@ def tx(x, y, s, anchor="middle", size=None):
     return '<text x="%.1f" y="%.1f" text-anchor="%s" fill="#000" stroke="none"%s>%s</text>' % (x, y, anchor, ' font-size="%d"' % size if size else "", s)
 
 
-def icon(x, y, big):
-    rr = 5.0 if big else 3.0
-    return '<circle cx="%.1f" cy="%.1f" r="%.1f" fill="%s" stroke-width="1"/>' % (x, y, rr, "#bbb" if big else "#fff")
-
-
-def pic_svg(names, vals, U, u, unit, hide=()):
-    """그림그래프: 큰 그림 U, 작은 그림 u (U = 10u)"""
-    rh = 15; lw = 52
-    maxw = 0
-    body = ""
-    for i, (nm, v) in enumerate(zip(names, vals)):
-        y = 8 + i * rh
-        body += ln(4, y, 236, y, 0.6) + tx(lw / 2, y + 11.5, nm, size=10)
-        if i in hide:
-            body += tx(lw + 40, y + 11.5, "?")
-            continue
-        big, small = v // U, (v % U) // u
-        assert big * U + small * u == v
-        x = lw + 10
-        for _ in range(big):
-            body += icon(x, y + rh / 2, True); x += 12
-        x += 2
-        for _ in range(small):
-            body += icon(x, y + rh / 2, False); x += 8
-        maxw = max(maxw, x)
-    yb = 8 + len(names) * rh
-    body += ln(4, yb, 236, yb, 0.6) + ln(lw, 8, lw, yb, 0.6)
-    body += icon(128, yb + 10, True) + tx(136, yb + 14, "%d%s" % (U, unit), "start", 10) + icon(190, yb + 10, False) + tx(196, yb + 14, "%d%s" % (u, unit), "start", 10)
-    assert maxw < 236
-    return svg(240, yb + 18, body)
-
-
 def bar_svg(names, vals, k, unit, hide=(), vals2=None):
     """막대그래프: 눈금 한 칸 = k. 0, 5칸, 10칸 … 에 수를 적는다."""
     top = max(vals + (vals2 or []))
     n = 5 * math.ceil((top / k + 1) / 5)
     assert n <= 10, n          # 칸이 너무 잘아지지 않게 값은 9칸 이하로 뽑는다
-    ch = 6.5
+    ch = 5.0
     H0 = 24 + n * ch
     lw = 34; bw = (196 - lw) / len(names)
     body = ""
@@ -179,19 +152,19 @@ def mcn10(r, ans, wrong, unit, step):
     return mc(r, ans, list(wrong) + [ans + step, ans - step, ans + 2 * step, ans - 2 * step, ans + 3 * step], fmt=lambda v: "%d%s" % (v, unit), lo=0)
 
 
+# 꺾은선그래프 문장 보기(예전 e56-line q4·q6)
+LT = ["꺾은선그래프는 시간에 따라 변하는 양을 나타내기에 알맞습니다.", "선분이 많이 기울어질수록 변화가 큽니다.", "물결선을 사용하면 필요 없는 부분을 줄여 나타낼 수 있습니다.",
+      "꺾은선그래프로 조사하지 않은 중간 값을 예상할 수 있습니다.", "선분이 오른쪽 아래로 내려가면 값이 줄어든 것입니다."]
+LF = ["선분이 많이 기울어질수록 변화가 작습니다.", "꺾은선그래프에서는 중간 값을 전혀 예상할 수 없습니다.", "선분이 오른쪽 위로 올라가면 값이 줄어든 것입니다.",
+      "꺾은선그래프는 종류별 수량을 비교하기에 가장 알맞습니다.", "물결선은 그래프의 맨 위쪽에만 넣을 수 있습니다."]
+GOOD = ["하루 동안 운동장의 기온 변화", "월별 내 키의 변화", "연도별 우리 마을 인구의 변화", "일주일 동안 강아지 무게의 변화", "시간에 따른 물의 온도 변화"]
+BAD = ["우리 반 학생들이 좋아하는 과일", "마을별 학생 수", "종류별 책의 수", "반별 안경 쓴 학생 수", "나라별 금메달 수"]
+
+
 # ---------------------------------------------------------------- 선택형
+
+
 def q1(r):
-    kind, names, what, unit = pick(r)
-    vals = distinct_vals(r, 4, 12, 48)
-    i = r.randrange(4)
-    v = vals[i]
-    ch, an = mcn(r, v, [v // 10 + v % 10, (v % 10) * 10 + v // 10 if v % 10 else v + 5, v // 10 * 10, v + 10, v - 1], unit)
-    return dict(type="mc", prompt="%s별 %s를 조사하여 나타낸 그림그래프입니다. %s 몇 %s입니까?" % (kind, what, jo(who(kind, names[i]), "는은"), unit),
-                figure=pic_svg(names, vals, 10, 1, unit), choices=ch, answer=an,
-                why="큰 그림 %d개(%d%s), 작은 그림 %d개(%d%s): %d%s." % (v // 10, v // 10 * 10, unit, v % 10, v % 10, unit, v, unit), topic="그림그래프 읽기", level="하")
-
-
-def q2(r):
     kind, names, what, unit = pick(r)
     k = r.choice([2, 2, 5, 4])
     vals = distinct_vals(r, 4, k * 2, k * 9, k)
@@ -200,6 +173,17 @@ def q2(r):
     return dict(type="mc", prompt="%s별 %s를 조사하여 나타낸 막대그래프입니다. %s 몇 %s입니까?" % (kind, what, jo(who(kind, names[i]), "는은"), unit),
                 figure=bar_svg(names, vals, k, unit), choices=ch, answer=an,
                 why="눈금 5칸이 %d%s이므로 한 칸은 %d%s. %s %d칸: %d%s." % (5 * k, unit, k, unit, jo(names[i], "는은"), v // k, v, unit), topic="막대그래프 읽기", level="하")
+
+
+def q2(r):
+    HOURS, HX, place = LG.hours(r)
+    vals, y0, step, nl, every = LG.temp_graph(r)
+    j = r.randrange(len(vals))
+    ans = vals[j]
+    ch, k = mc(r, ans, [ans + step, ans - step, ans + 2 * step, vals[j - 1] if j else ans + 3 * step, ans - 2 * step], fmt=dec, lo=y0 - step, hi=y0 + step * nl)   # 보기는 그래프 눈금 범위 안의 값만
+    return dict(type="mc", prompt="다음은 어느 날 %s의 기온을 나타낸 꺾은선그래프입니다. %s의 기온은 몇 °C입니까?" % (place, HOURS[j]),
+                figure=LG.graph(HX[:len(vals)], [vals], y0, step, nl, every, "°C", "시"), choices=ch, answer=k,
+                why="세로 눈금 한 칸은 %s °C이므로 %s의 기온은 %s °C" % (dec(step), HOURS[j], dec(ans)), topic="꺾은선그래프 읽기", level="하")
 
 
 def q3(r):
@@ -214,27 +198,26 @@ def q3(r):
 
 
 def q4(r):
-    U = r.choice([10, 100]); u = U // 10
-    unit = r.choice(["명", "개"])
-    while True:
-        a, b = r.randint(2, 9), r.randint(1, 9)
-        if a != b:
-            break
-    v = a * U + b * u
-    ans = a + b
-    ch, an = mc(r, ans, [a + b + 9, v // u, a * b, ans + 1, ans - 1, 10 * a + b if 10 * a + b != v // u else ans + 2], fmt=lambda x: "%d개" % x, lo=0)
-    return dict(type="mc", prompt="큰 그림은 %d%s, 작은 그림은 %s 나타내는 그림그래프로 %s 나타내려고 합니다. 그림을 가장 적게 그리면 그림은 모두 몇 개입니까?" % (U, unit, jo("%d%s" % (u, unit), "를을"), jo("%d%s" % (v, unit), "를을")),
-                choices=ch, answer=an, why="%d = %d × %d + %d × %d: 큰 그림 %d개, 작은 그림 %d개, 모두 %d개." % (v, U, a, u, b, a, b, ans), topic="그림그래프로 나타내기", level="하")
+    step = r.choice([F(1, 2), F(2), F(5), F(10), F(20), F(1, 5)])
+    every = 5
+    nl = 10
+    y0 = step * r.randint(0, 6) * 5 if step >= 1 else F(r.randint(0, 6))
+    n = 5
+    vals = LG.walk(r, n, y0 + step, y0 + step * nl, step, 3)
+    ans = step
+    wrong = [step * 5, step * 2, step / 2, step * 10, F(1) if step != 1 else F(2)]
+    ch, k = mc(r, ans, wrong, fmt=dec, lo=0)
+    unit, what = r.choice([("cm", "식물의 키"), ("kg", "강아지의 무게"), ("mm", "강수량")]) if step < 5 else r.choice([("명", "도서관 방문자 수"), ("개", "빵 판매량")])
+    sp = "" if unit in ("명", "개") else " "
+    return dict(type="mc", prompt="다음은 %s 조사하여 나타낸 꺾은선그래프입니다. 세로 눈금 한 칸은 %s 나타냅니까?" % (ujo(what, "을", "를"), ujo("몇 " + unit, "을", "를")),
+                figure=LG.graph(LG.MONTHS[:n], [vals], y0, step, nl, every, unit, "월"), choices=ch, answer=k,
+                why="수가 적힌 눈금 사이 %s %d칸으로 나누었으므로 한 칸은 %s%s" % (ujo(dec(step * 5) + sp + unit, "을", "를"), every, dec(step) + sp + unit, ""), topic="세로 눈금 읽기", level="하")
 
 
 def q5(r):
-    kind, names, what, unit = pick(r)
-    vals = distinct_vals(r, 4, 11, 46)
-    i = r.randrange(4); T = sum(vals)
-    ch, an = mcn(r, vals[i], [T - sum(vals) + vals[i] + 10, vals[i] + 1, vals[i] - 10, T // 4, vals[i] + 2], unit)
-    return dict(type="mc", prompt="%s별 %s를 나타낸 그림그래프의 일부가 지워졌습니다. %s일 때, %s 몇 %s입니까?" % (kind, what, total_of(kind, "네", T, unit), jo(who(kind, names[i]), "는은"), unit),
-                figure=pic_svg(names, vals, 10, 1, unit, hide={i}), choices=ch, answer=an,
-                why="나머지는 %s: %d − %d = %d%s." % (" + ".join(str(v) for j, v in enumerate(vals) if j != i), T, T - vals[i], vals[i], unit), topic="그림그래프와 합계", level="중")
+    bad = r.choice(LF)
+    ch, k = smc(r, bad, r.sample(LT, 4))
+    return dict(type="mc", prompt="꺾은선그래프에 대한 설명으로 옳지 않은 것은?", choices=ch, answer=k, why="옳지 않은 것: " + bad, topic="꺾은선그래프의 특징", level="하")
 
 
 def q6(r):
@@ -251,14 +234,21 @@ def q6(r):
 
 
 def q7(r):
-    names = r.choice([["가 마을", "나 마을", "다 마을", "라 마을"], ["가 농장", "나 농장", "다 농장", "라 농장"]])
-    vals = distinct_vals(r, 4, 12, 49)
-    vals = [v * 10 for v in vals]
-    T = sum(vals)
-    ch, an = mcn10(r, T, [T // 10, T + 100, T - 10, T + 10, sum(v // 100 for v in vals) * 100], "상자", 10)
-    return dict(type="mc", prompt="%s별 사과 생산량을 나타낸 그림그래프입니다. 네 곳의 사과 생산량은 모두 몇 상자입니까?" % names[0].split()[1],
-                figure=pic_svg(names, vals, 100, 10, "상자"), choices=ch, answer=an,
-                why="%s = %d상자." % (" + ".join(map(str, vals)), T), topic="그림그래프 읽기", level="중")
+    HOURS, HX, place = LG.hours(r)
+    kind = r.choice(["오른", "내린"])
+    while True:
+        vals, y0, step, nl, every = LG.temp_graph(r)
+        d = [vals[i + 1] - vals[i] for i in range(len(vals) - 1)]
+        best = max(d) if kind == "오른" else min(d)
+        if d.count(best) == 1 and (best > 0 if kind == "오른" else best < 0):
+            break
+    j = d.index(best)
+    ans = "%s시~%s시" % (HX[j], HX[j + 1])
+    opts = ["%s시~%s시" % (HX[i], HX[i + 1]) for i in range(len(d))]
+    ch = opts[:]; k = str(opts.index(ans) + 1)
+    return dict(type="mc", prompt="다음은 어느 날 %s의 기온을 나타낸 꺾은선그래프입니다. 기온이 가장 많이 %s 때는 언제입니까?" % (place, kind),
+                figure=LG.graph(HX[:len(vals)], [vals], y0, step, nl, every, "°C", "시"), choices=ch, answer=k,
+                why="선분이 가장 많이 기울어진 곳: %s (%s °C %s)" % (ans, dec(abs(best)), kind.replace("린", "림").replace("른", "름")), topic="변화가 가장 큰 때", level="하")
 
 
 def q8(r):
@@ -279,6 +269,18 @@ def q8(r):
 
 
 def q9(r):
+    kind = r.choice(["알맞은", "알맞지 않은"])
+    if kind == "알맞은":
+        ans = r.choice(GOOD); wrong = r.sample(BAD, 4)
+    else:
+        ans = r.choice(BAD); wrong = r.sample(GOOD, 4)
+    ch, k = smc(r, ans, wrong)
+    pr = "막대그래프보다 꺾은선그래프로 나타내기에 더 알맞은 것은?" if kind == "알맞은" else "꺾은선그래프보다 막대그래프로 나타내기에 더 알맞은 것은?"
+    return dict(type="mc", prompt=pr, choices=ch, answer=k,
+                why="꺾은선그래프는 시간에 따라 변하는 양을, 막대그래프는 항목별 수량의 많고 적음을 비교하기에 알맞다. 답: " + ans, topic="막대그래프와 꺾은선그래프의 쓰임", level="중")
+
+
+def q10(r):
     names = ["1반", "2반", "3반", "4반", "5반"]
     while True:
         boys = distinct_vals(r, 5, 4, 18, 2); girls = distinct_vals(r, 5, 4, 18, 2)
@@ -295,7 +297,25 @@ def q9(r):
                 choices=ch, answer=str(want + 1), why="차: %s." % ", ".join("%s %d명" % (n, d) for n, d in zip(names, diffs)), topic="두 가지를 나타낸 막대그래프", level="상")
 
 
-def q10(r):
+def q11(r):
+    while True:
+        vals = LG.walk(r, 5, F(20), F(46), F(2), 4)
+        j = r.randrange(1, 5)
+        S = sum(vals)
+        if vals[j] not in (vals[j - 1],):
+            break
+    shown = [None if i == j else v for i, v in enumerate(vals)]
+    ans = vals[j]
+    y0 = F((int(min(vals)) // 10) * 10)
+    nl = int((max(vals) - y0) / 2) + 1
+    nl = -(-nl // 5) * 5
+    ch, k = mc(r, ans, [ans + 2, ans - 2, S - ans, ans + 4, vals[j - 1]], fmt=dec, lo=0)
+    return dict(type="mc", prompt="다음은 어느 도서관의 요일별 방문자 수를 나타낸 꺾은선그래프인데 %s요일 부분이 지워졌습니다. 5일 동안 방문자가 모두 %s명일 때, %s요일의 방문자는 몇 명입니까?" % (LG.DAYS[j], dec(S), LG.DAYS[j]),
+                figure=LG.graph(LG.DAYS, [shown], y0, F(2), nl, 5, "명", "요일", plot_h=46), choices=ch, answer=k,
+                why="나머지 요일의 합 %s, %s − %s = %s (명)" % (dec(S - ans), dec(S), dec(S - ans), dec(ans)), topic="지워진 값 구하기", level="상")
+
+
+def q12(r):
     kind, names, what, unit = pick(r)
     while True:
         k = r.choice([2, 5]); t = r.choice([2, 3])
@@ -313,35 +333,9 @@ def q10(r):
                 why="두 막대의 합 %d − %d − %d = %d%s. %s를 □라 하면 □ × %d = %d, □ = %d, %s = %d%s." % (T, others[0], others[1], a + b, unit, names[0], t + 1, a + b, a, names[1], b, unit),
                 topic="막대그래프의 빠진 값", level="상")
 
-
-def q11(r):
-    fruits = r.sample(["사과", "배", "귤", "복숭아", "감"], 4)
-    vals = distinct_vals(r, 4, 12, 45)
-    price = r.choice([300, 400, 500, 600, 800])
-    i = vals.index(max(vals))
-    ans = vals[i] * price
-    ch, an = mc(r, ans, [vals[i] * price // 10, min(vals) * price, (vals[i] + 1) * price, (vals[i] - 1) * price, sum(vals) * price], fmt=lambda v: "%d원" % v, lo=0)
-    return dict(type="mc", prompt="어느 가게에서 하루 동안 팔린 과일의 수를 나타낸 그림그래프입니다. 과일은 종류에 상관없이 한 개에 %d원입니다. 가장 많이 팔린 과일의 판매 금액은 얼마입니까?" % price,
-                figure=pic_svg(fruits, vals, 10, 1, "개"), choices=ch, answer=an,
-                why="가장 많이 팔린 %s %d개: %d × %d = %d원." % (fruits[i], vals[i], vals[i], price, ans), topic="그림그래프 활용", level="상")
-
-
-def q12(r):
-    kind, names, what, unit = pick(r)
-    while True:
-        vals = distinct_vals(r, 4, 11, 58)
-        d = max(vals) - min(vals)
-        if d % 10 and d >= 11:
-            break
-    ans = d // 10 + d % 10
-    ch, an = mc(r, ans, [d, d // 10, d % 10, ans + 1, ans - 1, ans + 2], fmt=lambda v: "%d개" % v, lo=0)
-    tbl = {"head": [kind] + [nm.replace(" 마을", "") for nm in names], "rows": [["%s(%s)" % (what, unit)] + [str(v) for v in vals]]}
-    return dict(type="mc", prompt="%s별 %s를 조사한 표입니다. %s가 가장 많은 %s 가장 적은 %s의 차를 큰 그림 10%s, 작은 그림 1%s으로 나타내는 그림그래프로 그리려고 합니다. 그림을 가장 적게 쓸 때, 그림은 모두 몇 개 필요합니까?" % (
-        kind, what, what, jo(kind, "와과"), kind, unit, unit), table=tbl, choices=ch, answer=an,
-                why="차 %d − %d = %d%s: 큰 그림 %d개 + 작은 그림 %d개 = %d개." % (max(vals), min(vals), d, unit, d // 10, d % 10, ans), topic="그림그래프로 나타내기", level="상")
-
-
 # ---------------------------------------------------------------- 서답·서술
+
+
 def s13(r):
     kind, names, what, unit = pick(r, 5)
     k = r.choice([2, 4, 5])
@@ -355,21 +349,27 @@ def s13(r):
 
 
 def s14(r):
-    kind, names, what, unit = pick(r)
-    vals = distinct_vals(r, 4, 11, 58)
-    bigs = [v // 10 for v in vals]; smalls = [v % 10 for v in vals]
-    B, S = sum(bigs), sum(smalls)
-    tbl = {"head": [kind] + [nm.replace(" 마을", "") for nm in names], "rows": [["%s(%s)" % (what, unit)] + [str(v) for v in vals]]}
-    data = ", ".join("%s %d%s" % (nm, v, unit) for nm, v in zip(names, vals))
-    prompt = ("%s별 %s를 조사하였더니 " + data + "이었습니다. 이것을 큰 그림은 10%s, 작은 그림은 1%s으로 나타내는 그림그래프로 그리려고 합니다. "
-              "그림을 가장 적게 그릴 때, 큰 그림과 작은 그림은 모두 몇 개 필요한지 구하시오. (풀이 과정을 쓰시오.)") % (kind, what, unit, unit if unit == "명" else unit[:-1])
-    model = "큰 그림은 십의 자리 수만큼, 작은 그림은 일의 자리 수만큼: 큰 그림 %s = %d개, 작은 그림 %s = %d개. 모두 %d + %d = %d개." % (
-        " + ".join(map(str, bigs)), B, " + ".join(str(x) for x in smalls if x) or "0", S, B, S, B + S)
-    return dict(type="essay", prompt=prompt, answer="%d개" % (B + S), h=28, model=model,
-                keyPoints=["큰 그림 %d개" % B, "작은 그림 %d개" % S, "모두 %d개" % (B + S)],
-                rubric=[{"text": "큰 그림의 수 %d개를 구함" % B, "points": 3}, {"text": "작은 그림의 수 %d개를 구함" % S, "points": 3},
-                        {"text": "모두 %d개" % (B + S), "points": 2}],
-                topic="그림그래프로 나타내기", level="중상")
+    while True:
+        vals = LG.walk(r, 5, F(100), F(300), F(10), 5)
+        d = [vals[i + 1] - vals[i] for i in range(4)]
+        up = r.choice([True, False])
+        best = max(d) if up else min(d)
+        if d.count(best) == 1 and (best > 0 if up else best < 0):
+            break
+    j = d.index(best)
+    amt = abs(best)
+    w1, w2 = ("위", "늘었") if up else ("아래", "줄었")
+    MM = LG.mm(r)
+    prod = r.choice(["자전거", "냉장고", "선풍기", "운동화"])
+    u = "켤레" if prod == "운동화" else "대"
+    seg = "%s %s 사이" % (ujo(MM[j], "과", "와"), MM[j + 1])
+    data = ", ".join("%s %s%s" % (m_, dec(v_), u) for m_, v_ in zip(MM, vals))
+    prompt = ("어느 공장의 월별 %s 생산량은 %s입니다. 이것을 꺾은선그래프로 나타낼 때 선분이 오른쪽 %s로 가장 많이 기울어진 곳은 몇 월과 몇 월 사이이고, "
+              "그동안 생산량이 몇 %s %s는지 구하시오." % (prod, data, w1, u, w2))
+    model = ("전달보다 늘어난(+)·줄어든(−) 양: " + ", ".join("%s %s%s" % (MM[i + 1], "+" if d[i] > 0 else "−", dec(abs(d[i]))) for i in range(4))
+             + ". 가장 많이 %s 곳이 오른쪽 %s로 가장 많이 기울어지므로 %s이고 %s%s %s다." % ("늘어난" if up else "줄어든", w1, seg, dec(amt), u, w2))
+    it = ess(prompt, "%s, %s%s" % (seg, dec(amt), u), model, [("달마다 전달과의 차(늘어난·줄어든 양)를 구함(표·그래프로 비교해도 인정)", 3), ("답: " + seg, 3), ("%s 양 %s%s" % ("늘어난" if up else "줄어든", dec(amt), u), 2)], h=30, topic="변화량 비교", level="중상")
+    return it
 
 
 def s15(r):
@@ -395,28 +395,30 @@ def s15(r):
 
 
 def s16(r):
-    fruits = r.sample(["사과", "배", "귤", "포도", "감"], 4)
     while True:
-        vals = distinct_vals(r, 4, 12, 48)
-        d = vals[1] - vals[2]
-        if d > 0 and (vals[1] + vals[2] - d) % 2 == 0:
+        a = LG.walk(r, 5, F(30), F(54), F(2), 4); b = LG.walk(r, 5, F(30), F(54), F(2), 4)
+        d = [abs(x - y) for x, y in zip(a, b)]
+        more = sum(1 for x, y in zip(a, b) if y > x)
+        if d.count(max(d)) == 1 and sum(a) != sum(b) and 1 <= more <= 4 and d.count(0) <= 1:
             break
-    prices = r.sample([300, 400, 500, 600, 700, 800], 4)
-    money = [v * p for v, p in zip(vals, prices)]
-    if money.count(max(money)) > 1:
-        return s16(r)
-    S = vals[1] + vals[2]
-    bi = money.index(max(money))
-    tbl = {"head": ["과일"] + fruits, "rows": [["판매량(개)", str(vals[0]), "?", "?", str(vals[3])], ["한 개의 값(원)"] + [str(p) for p in prices]]}
-    prompt = ("어느 가게에서 하루 동안 팔린 과일의 수와 값을 나타낸 표입니다. %s %s 모두 %d개 팔렸고, %s %s보다 %d개 더 많이 팔렸습니다. 다음 물음에 답하시오. (풀이 과정을 쓰시오.)\n"
-              "(1) %s %s 각각 몇 개 팔렸습니까?\n(2) 판매 금액이 가장 많은 과일은 무엇이고, 그 금액은 얼마입니까?") % (jo(fruits[1], "와과"), jo(fruits[2], "는은"), S, jo(fruits[1], "는은"), fruits[2], d, jo(fruits[1], "와과"), jo(fruits[2], "는은"))
-    model = "(1) %s = (%d − %d) ÷ 2 = %d개, %s = %d + %d = %d개. (2) 판매 금액: %s. 가장 많은 것은 %s %d원." % (
-        fruits[2], S, d, vals[2], fruits[1], vals[2], d, vals[1], ", ".join("%s %d × %d = %d원" % (f, v, p, m) for f, v, p, m in zip(fruits, vals, prices, money)), fruits[bi], money[bi])
-    return dict(type="essay", prompt=prompt, table=tbl, answer="(1) %s %d개, %s %d개 (2) %s, %d원" % (fruits[1], vals[1], fruits[2], vals[2], fruits[bi], money[bi]), h=42, model=model,
-                keyPoints=["(1) %s %d개, %s %d개" % (fruits[1], vals[1], fruits[2], vals[2]), "과일별 판매 금액", "(2) %s %d원" % (fruits[bi], money[bi])],
-                rubric=[{"text": "%s의 판매량 %d개를 구함" % (fruits[2], vals[2]), "points": 3}, {"text": "%s의 판매량 %d개를 구함" % (fruits[1], vals[1]), "points": 3},
-                        {"text": "네 과일의 판매 금액을 각각 구함", "points": 4}, {"text": "(2) %s, %d원" % (fruits[bi], money[bi]), "points": 4}],
-                topic="자료를 정리하여 해석하기", level="최상")
+    j = d.index(max(d))
+    MM = LG.mm(r)
+    food = r.choice(["아이스크림", "주스", "핫도그", "붕어빵"])
+    Sa, Sb = sum(a), sum(b)
+    y0 = F((int(min(a + b)) // 10) * 10)
+    nl = int((max(a + b) - y0) / 2) + 1
+    nl = -(-nl // 5) * 5
+    head = "다음은 가 가게와 나 가게의 월별 %s 판매량을 나타낸 꺾은선그래프입니다(세로 눈금 한 칸은 2상자). 다음 물음에 답하시오." % food
+    p1 = "두 가게의 판매량의 차가 가장 큰 달과 그때의 차를 구하시오."
+    p2 = "%s부터 %s까지 두 가게의 전체 판매량은 각각 몇 상자이고, 어느 가게가 몇 상자 더 많이 팔았는지 구하시오." % (MM[0], MM[-1])
+    big = "가" if Sa > Sb else "나"
+    model = ("(1) 두 점 사이가 가장 멀리 떨어진 달은 %s이고, 가 %s상자, 나 %s상자이므로 차는 %s상자. (2) 가: %s = %s (상자), 나: %s = %s (상자). %s 가게가 %s상자 더 많이 팔았다."
+             % (MM[j], dec(a[j]), dec(b[j]), dec(d[j]), " + ".join(map(dec, a)), dec(Sa), " + ".join(map(dec, b)), dec(Sb), big, dec(abs(Sa - Sb))))
+    it = ess2(head, p1, p2, "(1) %s, %s상자 (2) 가 %s상자, 나 %s상자, %s 가게가 %s상자 더 많음" % (MM[j], dec(d[j]), dec(Sa), dec(Sb), big, dec(abs(Sa - Sb))), model,
+              [("(1) %s" % MM[j], 2), ("(1) 차 %s상자" % dec(d[j]), 3), ("(2) 가 가게 %s상자" % dec(Sa), 3), ("(2) 나 가게 %s상자" % dec(Sb), 3),
+               ("(2) %s 가게가 %s상자 더 많음" % (big, dec(abs(Sa - Sb))), 3)], h=50, topic="두 꺾은선그래프 해석", level="최상")
+    it["figure"] = LG.graph(MM, [a, b], y0, F(2), nl, 5, "상자", "월", names=["가 가게", "나 가게"])
+    return it
 
 
 if __name__ == "__main__":
