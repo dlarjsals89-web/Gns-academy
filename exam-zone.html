@@ -8410,6 +8410,29 @@ create policy gns_state_rw on public.gns_state
     const j = JSON.parse(m[0]);
     return Array.isArray(j.items) ? j.items : null;
   }
+  /* 🟢 Gemini가 학생 답만 읽는다 (무료) — Claude 주 채점의 교차 판독용. 실패·가벼운 모델이면 null */
+  async function geminiRead(e) {
+    const imgs = [e.photo, e.photo2].filter(Boolean);
+    if (!imgs.length || !serverReady()) return null;
+    const j = await fnCall({ action: "grade", prompt: buildReadPrompt(e), images: imgs, model: "gemini-3.5-flash", schema: READ3_SCHEMA, dual: false,
+      student_id: currentId || "", student_name: studentName(), unit_label: unitLabel(e.unit) }, 90000);
+    if (!j || !j.primary || !Array.isArray(j.primary.items) || /lite/.test(String(j.model || ""))) return null;
+    return j.primary.items;
+  }
+  /* Claude 주 채점 결과에 Gemini 판독을 붙인다 — Gemini가 막히면 Claude가 한 번 더 읽는다 */
+  async function geminiCross(e, res) {
+    if (!res || !Array.isArray(res.items) || res.src !== "ai" || res.wrongPaper) return false;
+    let items2 = null, by = "gemini-3.5-flash";
+    try { items2 = await geminiRead(e); } catch (err) { items2 = null; }
+    if (!items2 || !items2.length) {
+      try { items2 = await claudeRead(e); by = settings.claudeModel; } catch (err) { items2 = null; }
+    }
+    if (!items2 || !items2.length) { res.gem = { failed: true }; return false; }
+    res.items.forEach(it => { delete it.alt; if (!it.essay && !it.helped) it.review = false; });
+    applySecond(res, items2, by);
+    res.gem = { model: by, diff: (res.dual || {}).diff || 0 };
+    return true;
+  }
   /* Gemini 채점 결과에 Claude 판독을 붙인다 — 엇갈린 문항은 노란색 → 다수결(3번째 판독)로 */
   async function claudeCross(e, res) {
     if (!claudeReady() || !res || !Array.isArray(res.items) || res.src !== "ai" || res.wrongPaper) return false;
@@ -8901,7 +8924,7 @@ create policy gns_state_rw on public.gns_state
     const flagged = (res.items || []).filter(it => it.review && !it.helped && !it.essay && !it.reviewed && !it.adjusted);
     if (!flagged.length) return { decided: 0, left: 0 };
     let third = null;
-    try { third = await thirdRead(e, flagged, !!res.claudeOnly); } catch (err) { third = null; }
+    try { third = await thirdRead(e, flagged, !!(res.claudeOnly || res.claudeFirst)); } catch (err) { third = null; }
     if (!third) return { decided: 0, left: flagged.length, failed: true };
     const pick = it => third.find(b => Number(b.no) === Number(it.no) && (b.page == null || it.page == null || Number(b.page) === Number(it.page)) && String(b.part || "").toUpperCase() === String(it.part || "").toUpperCase())
       || third.find(b => Number(b.no) === Number(it.no) && (b.page == null || it.page == null || Number(b.page) === Number(it.page)));
@@ -8926,7 +8949,7 @@ create policy gns_state_rw on public.gns_state
        ③ 다르면 Gemini가 다시 읽어 Claude 쪽과 같으면 통과 (두 회사 AI가 같은 답)
        ④ 아니면 Claude가 한 번 더 읽어 넷 중 3표가 같으면 자동 반영, 2:2·셋 다 다르면 원장님 확인(확인함) */
     /* Claude 단독 채점(Gemini 과부하)일 때는 세 번 다 Claude가 읽었으니 2:1 다수결로 정한다 */
-    const claudeMode = !res.claudeOnly && !!(res.claude && !res.claude.failed && claudeReady());
+    const claudeMode = !res.claudeOnly && !res.claudeFirst && !!(res.claude && !res.claude.failed && claudeReady());
     const need4 = [];
     flagged.forEach(it => {
       const b = pick(it);
@@ -9803,12 +9826,19 @@ create policy gns_state_rw on public.gns_state
     if (btn) { btn.disabled = true; btn.textContent = "⏳ 채점 중..."; btn.style.opacity = ".75"; btn.setAttribute("aria-busy", "true"); }
     const stop = animateAnalyze(k, aiReady() ? 4200 : 1600);
     let res = null, err = null;
-    delete e._claudeTried;
+    delete e._claudeTried; delete e._claudeFirstFailed;
     gradeLive("grading", { k: k });
     try {
       if (aiReady()) {
         /* 🔁 AI가 붐빌 때(Gemini 503·서버 502·시간 초과) 학생이 다시 찍지 않아도 자동으로 다시 채점한다 — 20초·40초·60초 뒤 최대 3번 */
         for (let tryN = 0; ; tryN++) {
+          /* 🟠 2026-12-19 원장님 결정: Claude가 먼저 채점 → Gemini가 읽어 비교 → 다르면 Claude 3번째 판독으로 2:1
+             Claude 채점이 실패하면 예전처럼 Gemini가 채점한다 */
+          if (tryN === 0 && claudeReady() && serverReady() && !e._claudeFirstFailed) {
+            if (btn) btn.textContent = "⏳ Claude가 채점 중...";
+            try { res = await claudeServerGrade(e); res.claudeFirst = true; res.claudeOnly = false; break; }
+            catch (exCF) { e._claudeFirstFailed = true; toast("Claude 채점 실패 — Gemini로 채점합니다 · " + String(exCF && exCF.message || exCF).slice(0, 60)); }
+          }
           try { res = await geminiGrade(e); break; }
           catch (ex2) {
             const m2 = String(ex2 && ex2.message || ex2);
@@ -9844,7 +9874,10 @@ create policy gns_state_rw on public.gns_state
     if (!err && res && Array.isArray(res.items)) res.items.forEach(it => { if (it.aiOk == null) it.aiOk = !!it.ok; });
     /* 🔎 자동 검토 ① 답·정답·맞음틀림 앞뒤 맞추기 ② 두 AI 판독 비교 — 의심 문항이 있으면 한 번 더 채점해 나은 쪽을 쓴다 */
     /* 🟠 Claude 교차 판독 — 키가 있으면 두 번째 판독을 Claude가 맡는다 (실패해도 채점은 그대로 진행) */
-    if (!err && res && claudeReady() && res.src === "ai" && !res.wrongPaper) {
+    if (!err && res && res.claudeFirst && res.src === "ai" && !res.wrongPaper) {
+      if (btn) btn.textContent = "⏳ Gemini가 교차 판독 중...";
+      try { await geminiCross(e, res); } catch (exC) {}
+    } else if (!err && res && claudeReady() && res.src === "ai" && !res.wrongPaper) {
       if (btn) btn.textContent = "⏳ Claude가 교차 판독 중...";
       try { await claudeCross(e, res); } catch (exC) {}
     }
