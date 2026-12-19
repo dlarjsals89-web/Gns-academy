@@ -91,11 +91,12 @@
       }
       function result() {
         var n = marks.filter(Boolean).length, pass = n >= PASS;
+        if (pass && opts.onPass) try { opts.onPass(n); } catch (e) { }
         if (pass) { var all = load(), prev = all[k(sid, uid)]; all[k(sid, uid)] = { at: Date.now(), best: Math.max(n, prev ? prev.best || 0 : 0), n: N }; save(all); }
         body.innerHTML = bar() + '<div class="res"><div class="big">' + (pass ? '📖✅' : '📖') + '</div><h3>' + N + '문제 중 ' + n + '개 맞힘</h3>' +
-          '<p>' + (pass ? '개념 예습 도장을 받았어요! 이제 학원에서 개념 시험에 도전해 보세요.' : PASS + '개 이상 맞히면 개념 예습 도장을 받아요. 개념 설명을 보고 다시 풀어 볼까요?') + '</p></div>' +
+          '<p>' + (pass ? (opts.passText || '개념 예습 도장을 받았어요! 이제 학원에서 개념 시험에 도전해 보세요.') : PASS + '개 이상 맞히면 개념 예습 도장을 받아요. 개념 설명을 보고 다시 풀어 볼까요?') + '</p></div>' +
           '<button class="nx" type="button">' + (pass ? '닫기' : '🔁 다시 풀기 (문제가 바뀌어요)') + '</button>' +
-          '<div class="note">예습용 도장이에요 — 코인이나 시험 통과와는 별개입니다</div>';
+          (opts.passText ? '' : '<div class="note">예습용 도장이에요 — 코인이나 시험 통과와는 별개입니다</div>');
         body.querySelector('.nx').onclick = pass ? close : function () { open(opts); };
       }
       show();

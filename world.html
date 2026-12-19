@@ -2037,7 +2037,10 @@ body.sheet-open #unitMiniBar{opacity:0!important;pointer-events:none!important}
       document.documentElement.classList.add('gns-guest');
     } catch (e) { }
   }
-  function currentStudent() { return GUEST ? null : findStudent(stuRaw.selected); }
+  /* 체험판 진도는 이 기기에만 (gns-guest-progress-v1) — 개념 퀴즈를 통과하면 그 단원 통과, 다음 단원이 열린다 */
+  var GUEST_KEY = 'gns-guest-progress-v1';
+  var GUEST_ST = GUEST ? { id: 'guest', name: '체험', guest: true, conquest: (readJSON(GUEST_KEY) || {}), log: [] } : null;
+  function currentStudent() { return GUEST ? GUEST_ST : findStudent(stuRaw.selected); }
   function saveStudents() {
     /* 학생 명부(누가 있는지)의 주인은 exam-zone·math-3d 다 — 이 화면의 옛 목록으로 지운 학생을
        되살리거나 새 학생을 지우지 않는다. 목록이 다르면 보관본을 따라가고 이번 저장은 건넌다. */
@@ -2330,7 +2333,10 @@ body.sheet-open #unitMiniBar{opacity:0!important;pointer-events:none!important}
     c.log.push({ id: 'b' + Date.now() + Math.floor(Math.random() * 999), at: Date.now(), kind: kind, txt: txt });
     if (c.log.length > 80) c.log = c.log.slice(-80);
   }
-  function persistStudent() { mirrorCombat(currentStudent()); return saveStudents(); }
+  function persistStudent() {
+    if (GUEST) { try { localStorage.setItem(GUEST_KEY, JSON.stringify(GUEST_ST.conquest || {})); } catch (e) { } return true; }
+    mirrorCombat(currentStudent()); return saveStudents();
+  }
 
   /* ================================================================
      3. 코인 — 단계별 수익 + 기지 배율 (기존 계산식 그대로)
@@ -3593,7 +3599,7 @@ body.sheet-open #unitMiniBar{opacity:0!important;pointer-events:none!important}
     fxSuppress = true;
     paintAll();
     fxSuppress = false;
-    var gain = balanceOf(st) - balBefore;
+    var gain = GUEST ? 0 : balanceOf(st) - balBefore;
     setTimeout(function () { celebrate(uid, before, { gain: gain }); }, 280);
     addLog(st, 'clear', u.n + ' 완공');
     toast('🏁 ' + u.n + ' 완공! 후속 단원이 열렸습니다' + (gain > 0 ? ' · 🪙 +' + fmt(gain) : ''));
@@ -4577,7 +4583,7 @@ body.sheet-open #unitMiniBar{opacity:0!important;pointer-events:none!important}
     } else if (rec) {
       html += '<div class="today-card"><div class="tc-cap">TODAY TARGET · 오늘의 추천 목표</div>' +
         '<div class="tc-name">「' + esc(rec.u.n) + '」</div>' +
-        '<div class="tc-sub">' + esc(GRADE_LABEL[rec.u.t]) + ' · ' + rec.p.pass + '/' + rec.p.total + ' 단계 · 보상 🪙 +' + fmt(coinInfoOf(rec.u).coin) + '</div>' +
+        '<div class="tc-sub">' + esc(GRADE_LABEL[rec.u.t]) + ' · ' + rec.p.pass + '/' + rec.p.total + ' 단계' + (GUEST ? '' : ' · 보상 🪙 +' + fmt(coinInfoOf(rec.u).coin)) + '</div>' +
         '<button type="button" data-act="rec">단원 열기 →</button></div>';
     } else if (STAGE_UNITS[currentStage].filter(function (u) { return progressOf(st, u).full; }).length < STAGE_UNITS[currentStage].length) {
       html += '<div class="today-card"><div class="tc-cap">LOCKED · 선수 단원</div>' +
@@ -4650,7 +4656,7 @@ body.sheet-open #unitMiniBar{opacity:0!important;pointer-events:none!important}
         '<span style="font-family:var(--mono);font-size:9px;color:#FFD88A;border:1px solid rgba(255,200,104,.4);border-radius:5px;padding:2px 6px">🎯 도전 가능</span></div>' +
         '<div class="nt-sub"><span>' + esc(GRADE_LABEL[rec.u.t]) + ' · ' + LINE_NAME[lineKeyOf(rec.u.id)] + '</span>' +
         '<span class="nt-bar"><i style="width:' + Math.round(rec.p.pass / Math.max(1, rec.p.total) * 100) + '%"></i></span>' +
-        '<span>' + rec.p.pass + '/' + rec.p.total + ' 단계</span><span>보상 🪙 +' + fmt(coinInfoOf(rec.u).coin) + '</span></div>' +
+        '<span>' + rec.p.pass + '/' + rec.p.total + ' 단계</span>' + (GUEST ? '' : '<span>보상 🪙 +' + fmt(coinInfoOf(rec.u).coin) + '</span>') + '</div>' +
         (last ? '<div class="nt-last">최근 기록 · ' + esc(last) + '</div>' : '');
     } else if (done < units.length) {
       el.innerHTML = '<div class="nt-main"><span class="hl">' + info.tag + ' 준비 중</span> — 선수 단원을 먼저 통과하면 열립니다</div>' +
@@ -4770,7 +4776,7 @@ body.sheet-open #unitMiniBar{opacity:0!important;pointer-events:none!important}
     var sheet = document.getElementById('unitSheet');
     var head = document.getElementById('uHead'), body = document.getElementById('uBody');
     if (!sheet || !head || !body) return;
-    if (!st && u) {
+    if ((GUEST || !st) && u) {
       /* PIN 없이 보는 화면 — 누구나: 단원·연계 단원·개념 퀴즈 (진도·점수는 PIN으로 들어간 학생만) */
       var gk = lineKeyOf(u.id);
       head.innerHTML = '<div class="u-ic" style="--uc:' + LINE_COLOR[gk] + '">' + (GRADE_ICON[u.t] || '📘') + '</div>' +
@@ -4784,16 +4790,39 @@ body.sheet-open #unitMiniBar{opacity:0!important;pointer-events:none!important}
         return '<button class="preq" type="button" data-jump="' + esc(x.id) + '"><span class="pq-g">' + esc(GRADE_LABEL[x.t] || '') + '</span><span class="pq-n">' + esc(x.n) + '</span><span class="pq-go" aria-hidden="true">→</span></button>';
       }).join('');
       var gq = window.GnsQuiz ? window.GnsQuiz.stamp('guest', u.id) : null;
+      var gDone = GUEST && progressOf(GUEST_ST, u).full;
+      var gMiss = GUEST ? (PREREQ[u.id] || []).filter(function (pid) { return UNIT_BY_ID[pid] && !progressOf(GUEST_ST, UNIT_BY_ID[pid]).full; }) : [];
+      var gTag = gDone ? '✅ 체험 통과!' : (gq ? '✓ 예습 도장 받음' : (GUEST ? '— 5문제 중 4개 맞히면 이 단원 통과' : '— 누구나 풀 수 있어요 · 5문제'));
       body.innerHTML =
-        '<div class="ublk"><h3>📖 개념 퀴즈 <em style="font-style:normal;font-weight:800;font-size:9.5px;color:' + (gq ? '#7AFFCC' : '#7E9AAF') + '">' + (gq ? '✓ 예습 도장 받음' : '— 누구나 풀 수 있어요 · 5문제') + '</em></h3>' +
-          '<button class="btn gold" type="button" id="uQuiz" style="width:100%">' + (gq ? '🔁 개념 퀴즈 다시 풀기' : '📖 개념 퀴즈 풀기 (1~2분)') + '</button></div>' +
+        '<div class="ublk"><h3>📖 개념 퀴즈 <em style="font-style:normal;font-weight:800;font-size:9.5px;color:' + (gDone || gq ? '#7AFFCC' : '#7E9AAF') + '">' + gTag + '</em></h3>' +
+          (GUEST && !gDone && gMiss.length ? '<p class="sh-note" style="margin:0 0 8px">🔒 앞 단원(' + esc(UNIT_BY_ID[gMiss[0]].n) + ')부터 통과하면 더 쉬워요 — 그래도 바로 도전할 수 있어요.</p>' : '') +
+          '<button class="btn gold" type="button" id="uQuiz" style="width:100%">' + (gDone || gq ? '🔁 개념 퀴즈 다시 풀기' : '📖 개념 퀴즈 풀기 (1~2분)') + '</button></div>' +
         '<div class="ublk"><h3>🔗 먼저 알아야 할 단원</h3><div class="preqs">' + (gPre || '<p class="preq-none">첫 단원 — 여기서 시작합니다.</p>') + '</div></div>' +
         '<div class="ublk"><h3>➡️ 이 단원 다음에 배우는 단원</h3><div class="preqs">' + (gNext || '<p class="preq-none">이어지는 단원이 없어요.</p>') + '</div></div>' +
-        '<div class="ublk"><p class="sh-note" style="margin:0;line-height:1.6">🔑 GNS 학생은 <b>이름과 PIN</b>으로 들어가면 내 진도와 시험 점수가 여기에 보여요.</p></div>';
+        '<div class="ublk"><p class="sh-note" style="margin:0;line-height:1.6">' + (GUEST ? '📱 체험판 진도는 <b>이 폰에만</b> 저장돼요. 실제 GNS 학원에서는 단원마다 개념 → 연산 → 응용·심화 시험지 3단계를 통과해요.<br>' : '') +
+          '🔑 GNS 학생은 <b>이름과 PIN</b>으로 들어가면 내 진도와 시험 점수가 여기에 보여요.</p>' +
+          (GUEST ? '<button class="btn ghost" type="button" id="uGuestReset" style="width:100%;margin-top:8px;font-size:12px">🧹 체험 기록 처음부터 다시</button>' : '') + '</div>';
       body.querySelectorAll('[data-jump]').forEach(function (b) { b.addEventListener('click', function () { jumpToUnit(b.dataset.jump); }); });
       var gqb = document.getElementById('uQuiz');
       if (gqb) gqb.addEventListener('click', function () {
-        if (window.GnsQuiz) window.GnsQuiz.open({ unit: u.id, studentId: 'guest', title: u.n, onClose: function () { if (sheet.classList.contains('open')) openUnitSheet(n); } });
+        if (!window.GnsQuiz) return;
+        var passedNow = false;
+        window.GnsQuiz.open({
+          unit: u.id, studentId: 'guest', title: u.n,
+          passText: GUEST && !gDone ? '이 단원을 통과했어요! 진도표에서 다음 단원이 열려요 🎉' : '',
+          onPass: function () { passedNow = true; },
+          onClose: function () {
+            if (GUEST && passedNow && !progressOf(GUEST_ST, u).full) { closeUnitSheet(); completeUnit(u.id, n); return; }
+            if (sheet.classList.contains('open')) openUnitSheet(n);
+          }
+        });
+      });
+      var grb = document.getElementById('uGuestReset');
+      if (grb) grb.addEventListener('click', function () {
+        if (!confirm('이 폰에 저장된 체험 기록(통과한 단원·도장)을 모두 지울까요?')) return;
+        GUEST_ST.conquest = {}; persistStudent();
+        try { localStorage.removeItem('gns-quiz-stamps-v1'); } catch (e) { }
+        closeUnitSheet(); paintAll(); toast('🧹 체험 기록을 지웠어요');
       });
       sheet.classList.add('open');
       document.getElementById('uScrim').classList.add('on');
