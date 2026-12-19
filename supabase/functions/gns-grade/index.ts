@@ -334,6 +334,9 @@ Deno.serve(async (req: Request) => {
       /* 답 칸 위치(사진 기준 0~1000) — 성적표에서 사진 위에 O·✓ 를 그린다 */
       img: Number(a.img) === 2 ? 2 : 1,
       box: Array.isArray(a.box) && a.box.length === 4 && a.box.every((v: unknown) => typeof v === "number" && v >= 0 && v <= 1000) ? (a.box as number[]).map((v) => Math.round(v)) : null,
+      /* 📊 정확도 기록 — AI가 처음 매긴 O/X 와 최종을 정한 쪽(ai·vote·auto·t=원장님) */
+      ai: typeof a.ai === "boolean" ? a.ai : undefined,
+      by: ["ai", "vote", "auto", "t"].includes(String(a.by)) ? String(a.by) : undefined,
     }));
     const r = await db("gns_exam_archive", {
       method: "POST", headers: { Prefer: "return=representation" },
