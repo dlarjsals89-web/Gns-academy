@@ -90,6 +90,8 @@ public class LoginActivity extends AppCompatActivity {
             return false;
         });
         findViewById(R.id.privacyLink).setOnClickListener(v -> openPrivacy());
+        /* 체험판 — 학원생이 아니어도 PIN 없이 진도표를 둘러보고 개념 퀴즈를 풀 수 있다 */
+        findViewById(R.id.guestBtn).setOnClickListener(v -> startActivity(new Intent(this, GuestActivity.class)));
 
         nameInput.requestFocus();
     }
