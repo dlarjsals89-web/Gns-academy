@@ -28,14 +28,20 @@ jobs:
       # 앱에 원래 들어가는 공개(anon) 키 — 비밀 키가 아니다 (Secrets 에 GNS_SB_KEY 가 있으면 그쪽이 우선)
       GNS_SB_KEY: ${{ secrets.GNS_SB_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF3eGVhc3dhZHlkamVsbmhuZnlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyOTU4MjEsImV4cCI6MjExMTg3MTgyMX0.mr70i2dO3GbBOW-A2kH_e93P995K0SxCkATnhQmf2a0' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
-      - uses: android-actions/setup-android@v3
-      - name: SDK 36
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" > /dev/null
+      - name: SDK 36 (러너에 깔린 Android SDK 사용)
+        run: |
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "sdk.dir=$SDK" > local.properties
+          SM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$SM" ] || SM="$(ls -d $SDK/cmdline-tools/*/bin/sdkmanager | head -1)"
+          yes | "$SM" --licenses > /dev/null || true
+          "$SM" "platforms;android-36" "build-tools;36.0.0" > /dev/null
       - name: 서명 키 준비 (있을 때만)
         env:
           KS_B64: ${{ secrets.GNS_KS_BASE64 }}
