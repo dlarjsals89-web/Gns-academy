@@ -1,11 +1,11 @@
 /* GNS 개념 퀴즈 (예습용) — 진도표 단원 카드에서 연다. 학생 앱(진도표 탭)에서도 그대로 동작.
    · 문제: data/quiz/<단원id>.json  { unit, title, concepts:[{id,title,body}], pool:[{q,type:'mc'|'ox',choices?,answer,concept,why}] }
-   · 한 번에 5문제(문제 은행에서 무작위), 4개 이상 맞히면 '📖 개념 예습' 도장 — 코인 없음, 시험 통과와는 별개
+   · 한 번에 5문제(문제 은행에서 무작위), 5개 모두 맞히면 '📖 개념 예습' 도장 — 코인 없음, 시험 통과와는 별개
    · 모르면 문제마다 '📖 개념 설명 보기'를 눌러 그 문제와 이어진 개념 카드를 본다
    · 도장은 이 기기에만 저장 (localStorage gns-quiz-stamps-v1)  */
 (function () {
   'use strict';
-  var KEY = 'gns-quiz-stamps-v1', N = 5, PASS = 4;
+  var KEY = 'gns-quiz-stamps-v1', N = 5, PASS = 5;
   var cache = {};
   function load() { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } }
   function save(o) { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { } }
@@ -105,7 +105,7 @@
         if (pass && opts.onPass) try { opts.onPass(n); } catch (e) { }
         if (pass) { var all = load(), prev = all[k(sid, uid)]; all[k(sid, uid)] = { at: Date.now(), best: Math.max(n, prev ? prev.best || 0 : 0), n: N }; save(all); }
         body.innerHTML = bar() + '<div class="res"><div class="big">' + (pass ? '📖✅' : '📖') + '</div><h3>' + N + '문제 중 ' + n + '개 맞힘</h3>' +
-          '<p>' + (pass ? (opts.passText || '개념 예습 도장을 받았어요! 이제 학원에서 개념 시험에 도전해 보세요.') : PASS + '개 이상 맞히면 개념 예습 도장을 받아요. 개념 설명을 보고 다시 풀어 볼까요?') + '</p></div>' +
+          '<p>' + (pass ? (opts.passText || '개념 예습 도장을 받았어요! 이제 학원에서 개념 시험에 도전해 보세요.') : (PASS >= N ? N + '문제를 모두 맞히면' : PASS + '개 이상 맞히면') + ' 개념 예습 도장을 받아요. 개념 설명을 보고 다시 풀어 볼까요?') + '</p></div>' +
           '<button class="nx" type="button">' + (pass ? '닫기' : '🔁 다시 풀기 (문제가 바뀌어요)') + '</button>' +
           (opts.passText ? '' : '<div class="note">예습용 도장이에요 — 코인이나 시험 통과와는 별개입니다</div>');
         body.querySelector('.nx').onclick = pass ? close : function () { open(opts); };
