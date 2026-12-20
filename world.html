@@ -7,9 +7,20 @@
 <title>GNS 시스템 · 102단원 전략 지도</title>
 <meta name="description" content="GNS 영어수학 2022 개정 수학 102단원을 학년별 3줄 진도표로 확인하고, 통과하며 모은 공부 코인으로 간식·문구·상품권을 바꾸는 GNS 코인 상점까지 한 화면에서 보는 학생용 시스템. 초등 기초 → 중등 도약 → 고등 심화 → FINAL 수능.">
 <meta name="theme-color" content="#060B16">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<!-- 📱 GNS 진도표 웹앱(PWA) — 아이폰 Safari '홈 화면에 추가'로 주소창 없는 전체화면 실행 -->
+<link rel="icon" type="image/png" sizes="192x192" href="icon-student-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest-student.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="GNS 진도표">
+<meta name="application-name" content="GNS 진도표">
 <style>
+/* iOS 홈 화면 웹앱(전체화면) — 홈 인디케이터 자리 확보 (상단 노치 자리는 gns-nav.js가 safe-area로 처리) */
+@media (max-width:759px){ body{padding-bottom:max(8px,env(safe-area-inset-bottom,0px))} }
+#toast{bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+</style>
 html.lite *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 html.lite #be-go{animation:none!important}   /* 그림자 숨쉬기는 매 프레임 다시 칠한다 */
 /* ============================================================
@@ -6015,7 +6026,11 @@ document.addEventListener('click',function(ev){
   check();
 })();
 </script>
-<script src="gns-nav.js?v=5"></script>
+<script src="gns-nav.js?v=6"></script>
 <script src="gns-quiz.js?v=3" defer></script>
+<script>
+/* PWA 셸 서비스워커 — 인터넷이 잠깐 끊겨도 화면 껍데기는 열린다 (exam-zone·print-room 과 같은 sw.js) */
+try { if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(function () { }); } catch (e) { }
+</script>
 </body>
 </html>

@@ -22,6 +22,19 @@
   window.__GNS_NAV = true;
 
   var H = 38;
+  /* iOS 홈 화면 웹앱(전체화면, black-translucent) — 상태표시줄·노치 자리(env(safe-area-inset-top))만큼 내려서 그린다 */
+  function safeTop() {
+    try {
+      if (!document.body) return 0;
+      var p = document.createElement('div');
+      p.style.cssText = 'position:fixed;left:0;top:0;width:0;height:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none';
+      document.body.appendChild(p);
+      var h = p.offsetHeight || 0;
+      if (p.parentNode) p.parentNode.removeChild(p);
+      return h;
+    } catch (e) { return 0; }
+  }
+  var ST = safeTop();
   try { if (here0() === 'exam-zone.html') window.name = 'gns-exam'; else if (!window.name || window.name === 'gns-exam') window.name = 'gns-main'; } catch (e) { }
   function here0() { return (location.pathname.split('/').pop() || 'index.html').toLowerCase(); }
   var PAGES = [
@@ -88,7 +101,7 @@
   var css = document.createElement('style');
   css.id = 'gnsNavCss';
   css.textContent =
-    '#gnsTop{position:fixed;left:0;right:0;top:0;height:' + H + 'px;z-index:59;display:flex;align-items:center;gap:6px;padding:0 8px 0 6px;' +
+    '#gnsTop{position:fixed;left:0;right:0;top:0;height:' + (H + ST) + 'px;padding-top:' + ST + 'px;z-index:59;display:flex;align-items:center;gap:6px;padding:' + ST + 'px 8px 0 6px;' +
     'background:#0A1324;border-bottom:1px solid rgba(120,200,240,.22);font:600 13px/1 "Pretendard","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;color:#DCE8F7;box-sizing:border-box}' +
     '#gnsTop *{box-sizing:border-box}' +
     '#gnsTop .gt-links{flex:1;min-width:0;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}' +
@@ -107,7 +120,7 @@
     '#gnsTop .gt-menu input{width:100%;height:32px;margin:2px 0 4px;padding:0 9px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:#081222;color:#fff;font:inherit}' +
     '@media (max-width:700px){#gnsTop a span{display:none}#gnsTop a{padding:0 8px;font-size:16px}#gnsTop a.on span{display:inline;font-size:12px}}' +
     '@media print{#gnsTop{display:none!important}}' +
-    'html.gns-nav body{padding-top:' + H + 'px!important}' +
+    'html.gns-nav body{padding-top:' + (H + ST) + 'px!important}' +
     '@media print{html.gns-nav body{padding-top:0!important}}';
 
   function build() {
@@ -201,7 +214,7 @@
       /* 화면 전체를 덮는 창(모달·가림막)이 열려 있지 않은 상태에서만 잰다 — 닫힌 모달은 그냥 둬도 위에 뜬다 */
       if (+cs.zIndex >= 59 && cs.position === 'fixed' && el.offsetHeight > window.innerHeight * 0.8 && cs.visibility !== 'hidden' && cs.opacity !== '0') continue;
       el._gnsShift = 1;
-      el.style.top = (t + H) + 'px';
+      el.style.top = (t + H + safeTop()) + 'px';
     }
   }
   function hideOld() {

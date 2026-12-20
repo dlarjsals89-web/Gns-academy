@@ -4,40 +4,80 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GNS 진도표 앱 받기 · 지엔에스영어수학</title>
-<meta name="description" content="초4부터 고3까지 수학 전체 지도와 개념 퀴즈 — GNS 진도표 앱">
+<meta name="description" content="초4부터 고3까지 수학 전체 지도와 개념 퀴즈 — GNS 진도표 앱 (안드로이드 앱 · 아이폰은 Safari 홈 화면에 추가)">
+<meta name="theme-color" content="#0B1230">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-student-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="GNS 진도표">
 <style>
   :root { --teal:#34A6A7; --navy:#0B1230; --card:#13203F; --tx:#EAF4FF; --dim:#9FB3CC; }
   * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
   body { margin:0; min-height:100vh; background:radial-gradient(1200px 600px at 50% -200px,#1C3A6B 0%,var(--navy) 60%); color:var(--tx);
-         font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif; display:flex; justify-content:center; padding:28px 16px 40px; }
+         font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;
+         display:flex; justify-content:center;
+         padding:calc(28px + env(safe-area-inset-top,0px)) 16px calc(40px + env(safe-area-inset-bottom,0px)); }
   main { width:min(460px,100%); }
-  .logo { width:72px; height:72px; border-radius:20px; background:linear-gradient(135deg,#57D3C9,#2A8B8C); display:grid; place-items:center;
-          font-weight:900; font-size:22px; color:#06202A; letter-spacing:1px; margin:0 auto 14px; box-shadow:0 10px 30px rgba(52,166,167,.35); }
+  .logo { width:76px; height:76px; border-radius:20px; overflow:hidden; margin:0 auto 14px; box-shadow:0 10px 30px rgba(52,166,167,.35); }
+  .logo img { display:block; width:100%; height:100%; object-fit:cover; }
   h1 { text-align:center; font-size:24px; margin:0 0 6px; }
   .sub { text-align:center; color:var(--dim); font-size:14px; margin:0 0 22px; line-height:1.6; }
   .card { background:var(--card); border:1px solid rgba(122,200,255,.18); border-radius:18px; padding:18px; margin-bottom:14px; }
   .btn { display:block; width:100%; text-align:center; text-decoration:none; font-weight:800; font-size:17px; padding:16px; border-radius:14px; }
   .main-btn { background:var(--teal); color:#fff; box-shadow:0 8px 24px rgba(52,166,167,.35); }
   .ghost { margin-top:10px; background:transparent; color:#9FD6FF; border:1px solid rgba(122,200,255,.4); font-size:15px; padding:13px; }
+  .ios-btn { background:linear-gradient(180deg,#4FC3F7,#2196D8); color:#04202F; box-shadow:0 8px 24px rgba(60,170,230,.32); }
+  .ios-btn.alt { margin-top:10px; background:transparent; color:#9FD6FF; border:1px solid rgba(122,200,255,.4); font-size:15px; padding:13px; box-shadow:none; }
   .feat { display:grid; gap:10px; margin:0; padding:0; list-style:none; }
   .feat li { display:flex; gap:10px; font-size:14.5px; line-height:1.5; }
   .feat b { color:#fff; }
-  h2 { font-size:15px; margin:0 0 10px; color:#9FD6FF; }
+  h2 { font-size:15px; margin:0 0 10px; color:#9FD6FF; display:flex; align-items:center; gap:6px; }
   ol { margin:0; padding-left:20px; color:var(--dim); font-size:13.5px; line-height:1.75; }
+  ol b { color:#EAF4FF; }
   .note { color:#7E9AAF; font-size:12px; text-align:center; margin-top:18px; line-height:1.6; }
+  .ios-card { background:linear-gradient(180deg,rgba(33,150,216,.16),rgba(19,32,63,1) 60%); border-color:rgba(120,205,255,.35); }
+  .ios-lead { margin:0 0 12px; font-size:13px; line-height:1.6; color:#CBE7FF; }
+  .ios-lead b { color:#fff; }
+  .ios-steps { margin:0 0 14px; padding:0; list-style:none; counter-reset:iosstep; display:grid; gap:8px; }
+  .ios-steps li { position:relative; padding:10px 12px 10px 40px; border-radius:12px; background:rgba(6,16,32,.45); border:1px solid rgba(120,205,255,.18);
+                  font-size:13px; line-height:1.55; color:#C8DCF2; }
+  .ios-steps li b { color:#fff; }
+  .ios-steps li::before { counter-increment:iosstep; content:counter(iosstep); position:absolute; left:11px; top:11px; width:21px; height:21px; border-radius:50%;
+                          background:#4FC3F7; color:#04202F; font-weight:900; font-size:12px; display:grid; place-items:center; }
+  .ios-steps .share { display:inline-block; padding:0 5px; border-radius:6px; border:1px solid rgba(140,215,255,.55); background:rgba(80,180,240,.2); font-size:12.5px; font-weight:800; color:#EAF7FF; white-space:nowrap; }
+  .ios-tip { margin:10px 0 0; font-size:11.5px; line-height:1.6; color:#89A7C2; }
   .ios { display:none; background:rgba(255,200,80,.1); border:1px solid rgba(255,200,80,.35); color:#FFE3A3; font-size:13.5px; border-radius:12px; padding:10px 12px; margin-bottom:12px; line-height:1.6; }
+  .ios a { color:#FFE3A3; font-weight:800; }
 </style>
 </head>
 <body>
 <main>
-  <div class="logo">GNS</div>
+  <div class="logo"><img src="icon-student-192.png" alt="GNS 진도표 앱 아이콘"></div>
   <h1>GNS 진도표 앱</h1>
   <p class="sub">초4부터 고3까지 수학 전체를 한 장의 지도로.<br>단원마다 개념 퀴즈를 풀고 하나씩 통과해 보세요.</p>
 
-  <div class="card">
-    <div class="ios" id="iosNote">아이폰은 앱 대신 <b>바로 체험하기</b>로 같은 화면을 쓸 수 있어요.</div>
+  <div class="card" id="androidCard">
+    <div class="ios" id="iosNote">📱 아이폰이세요? 아래 <a href="#iosCard">‘아이폰에서 쓰는 방법’</a>을 따라 하면 <b>홈 화면에 GNS 진도표 아이콘</b>이 생기고 주소창 없이 앱처럼 열려요.</div>
+    <h2>🤖 안드로이드</h2>
     <a class="btn main-btn" id="dl" href="https://github.com/dlarjsals89-web/Gns-academy/releases/download/app-latest/gns-student.apk">📲 안드로이드 앱 받기 (APK)</a>
+    <a class="btn ghost" href="https://play.google.com/apps/testing/kr.gnsacademy.student">▶ Play 스토어에서 설치 (알파 테스터)</a>
     <a class="btn ghost" href="world.html?guest=1">🎮 설치 없이 바로 체험하기</a>
+    <p class="ios-tip">※ Play 스토어 설치는 <b>GNS 알파 테스터</b>로 등록된 구글 계정만 가능해요. APK를 직접 받으면 비공개 테스트 인원에 들어가지 않아요.</p>
+  </div>
+
+  <div class="card ios-card" id="iosCard">
+    <h2>🍎 아이폰에서 쓰는 방법 (Safari ‘홈 화면에 추가’)</h2>
+    <p class="ios-lead">아이폰은 스토어 앱 대신 <b>Safari에서 홈 화면에 추가</b>만 하면 주소창 없이 앱과 똑같이 전체 화면으로 열려요. (0원, 바로 사용)</p>
+    <ol class="ios-steps">
+      <li><b>Safari에서 학생 로그인 화면 열기</b> — 아래 버튼을 눌러 <b>Safari</b>에서 GNS 진도표 학생 화면을 열어요.</li>
+      <li><b>하단 공유 버튼 <span class="share">□↑</span> 누르기</b> — 화면 맨 아래 가운데의 공유 버튼을 눌러요.</li>
+      <li><b>‘홈 화면에 추가’ 선택</b> — 목록을 조금 내려 <b>홈 화면에 추가</b>를 누르고, 오른쪽 위 <b>추가</b>를 누르면 끝! 바탕화면에 <b>GNS 진도표</b> 아이콘이 생겨요.</li>
+    </ol>
+    <a class="btn ios-btn" id="iosOpen" href="world.html">🧭 Safari에서 학생 로그인 화면 열기</a>
+    <a class="btn ios-btn alt" href="world.html?guest=1">🎮 체험으로 먼저 둘러보기</a>
+    <p class="ios-tip">※ 카카오톡·인스타그램 등 <b>앱 안의 브라우저</b>에서는 ‘홈 화면에 추가’가 없어요. 꼭 <b>Safari</b>에서 열어 주세요.<br>※ 홈 화면에 추가한 뒤에는 바탕화면의 <b>GNS 진도표</b> 아이콘으로 열면 돼요.</p>
   </div>
 
   <div class="card">
