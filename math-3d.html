@@ -9287,7 +9287,7 @@ window.GNS = GNS;
       var ms = Array.isArray(o.material) ? o.material : [o.material];
       ms.forEach(function (mm) { if (mats.indexOf(mm) < 0) { mats.push(mm); mm.clippingPlanes = [plane]; mm.needsUpdate = true; } });
     });
-    var dur = big ? 7.0 : 3.6;
+    var dur = big ? 4.8 : 2.4;
     fly.active = false; controls.enabled = false;
     ERA_ANIMS.push({ kind: 'day', t: 0, dur: dur + 0.6, p0: big ? 0.0 : 0.22, p1: big ? 1.0 : 0.78, base: MOODS[view] || MOODS.all });
     ERA_ANIMS.push({ kind: 'clip', t: 0, dur: dur, plane: plane, ys: ys, y1: y1, mats: mats, isl: isl, lot: rec.lot, puff: 0 });
@@ -9321,14 +9321,23 @@ window.GNS = GNS;
         'padding:12px 16px;border-radius:16px;background:rgba(12,18,40,.82);color:#FFF6DE;font-weight:800;font-size:15px;line-height:1.45;' +
         'box-shadow:0 10px 34px rgba(0,0,0,.35);border:1px solid rgba(255,214,120,.45);display:flex;gap:10px;align-items:center;' +
         'backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:opacity .35s;pointer-events:auto';
-      el.innerHTML = '<span class="cb-t" style="flex:1"></span><button type="button" class="cb-skip" style="font:inherit;font-size:12.5px;font-weight:800;padding:6px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#fff;cursor:pointer;white-space:nowrap">건너뛰기 ⏭</button>';
-      el.querySelector('.cb-skip').addEventListener('click', function () { CELE.skip = true; });
+      el.innerHTML = '<span class="cb-t" style="flex:1"></span>';
       document.body.appendChild(el); CELE.el = el;
+      var sk = document.createElement('button'); sk.type = 'button'; sk.className = 'cb-skip'; sk.textContent = '건너뛰기';
+      sk.style.cssText = 'position:fixed;left:16px;top:calc(80px + env(safe-area-inset-top,0px));z-index:62;font:inherit;font-size:14px;font-weight:800;padding:9px 16px;border-radius:12px;border:1px solid rgba(255,255,255,.4);background:rgba(12,18,40,.78);color:#fff;cursor:pointer;display:none';
+      sk.addEventListener('click', function () { CELE.skip = true; });
+      document.body.appendChild(sk); CELE.sk = sk;
     }
-    if (txt == null) { el.style.opacity = '0'; setTimeout(function () { if (el.style.opacity === '0') el.style.display = 'none'; }, 400); return; }
+    var mc = document.getElementById('moodcard');
+    if (txt == null) {
+      el.style.opacity = '0'; setTimeout(function () { if (el.style.opacity === '0') el.style.display = 'none'; }, 400);
+      if (CELE.sk) CELE.sk.style.display = 'none'; if (mc) mc.style.visibility = '';
+      return;
+    }
     el.style.display = 'flex'; el.style.opacity = '1';
     el.querySelector('.cb-t').textContent = txt;
-    el.querySelector('.cb-skip').style.display = withSkip === false ? 'none' : '';
+    if (CELE.sk) CELE.sk.style.display = withSkip === false ? 'none' : '';
+    if (mc) mc.style.visibility = 'hidden';   /* 왼쪽 위 안내 카드 자리에 건너뛰기만 */
   }
   function celeWait(ms, fn) { var t0 = performance.now(); (function tick() { if (CELE.skip) return fn(); if (performance.now() - t0 >= ms) return fn(); setTimeout(tick, 120); })(); }
   function celeMark(u, stg) {
@@ -9375,7 +9384,7 @@ window.GNS = GNS;
       if (isl && celeIslandFull(isl)) {
         climbRefresh();
         celeBanner('🏆 ' + (THEME[id].era || THEME[id].name) + ' 섬 완공! 모든 건축물이 완성됐어요');
-        setView(id); return celeWait(2800, next);
+        setView(id); return celeWait(1800, next);
       }
       next();
     }
@@ -9388,19 +9397,19 @@ window.GNS = GNS;
         cur = it.isl.id;
         if (CELE.mistHold[cur]) {
           setView('all');
-          celeWait(900, function () {
+          celeWait(600, function () {
             delete CELE.mistHold[cur]; climbApplyVisuals();
             celeBanner('☁️ 구름이 걷히고 새 시대가 열렸어요 — ' + (THEME[cur].era || THEME[cur].name));
-            celeWait(2600, function () { setView(cur); celeWait(2200, step); });
+            celeWait(1700, function () { setView(cur); celeWait(1300, step); });
           });
         } else {
           celeBanner('🏝️ ' + THEME[cur].name + ' · ' + (THEME[cur].era || '') + ' 섬으로 갑니다');
-          setView(cur); celeWait(2200, step);
+          setView(cur); celeWait(1300, step);
         }
         return;
       }
       eraZoomTo(it.u);
-      celeWait(1300, function () {
+      celeWait(800, function () {
         var prevRec = it.isl.buildings[it.u.id], prevTop = prevRec ? prevRec.top : 0;
         delete CELE.hold[it.u.id];
         var rec = setUnitBuilding(it.isl, it.u, it.to);
@@ -9410,13 +9419,13 @@ window.GNS = GNS;
         celeMark(it.u, it.to);
         var nm = (rec && rec.role && rec.role.name) || roleOfUnit(it.u).name;
         celeBanner('🏗️ ' + nm + ' 건설 중… · ' + it.u.name + ' ' + (CELE_STAGE[it.to] || (it.to + '층')) + ' 통과!');
-        celeWait(Math.max(1200, d * 1000), function () {
+        celeWait(Math.max(900, d * 1000), function () {
           if (big) celeBanner('🏛️ ' + nm + ' 완공! — ' + it.u.name);
-          i++; celeWait(big ? 2600 : 1400, step);
+          i++; celeWait(big ? 1500 : 600, step);
         });
       });
     }
-    celeWait(1600, step);
+    celeWait(700, step);
   }
 
   ISLAND_ORDER.forEach(function (id) { createIsland(id); });
@@ -11485,7 +11494,7 @@ window.GNS = GNS;
     skyUniforms.uTime.value = elapsed;
     tickMood(dt);
     if (fly.active) {
-      var k = 1 - Math.exp(-3.4 * dt);
+      var k = 1 - Math.exp(-(CELE.playing ? 5.6 : 3.4) * dt);   /* 합격 장면 중에는 카메라가 더 빠르게 */
       camera.position.lerp(fly.pos, k); controls.target.lerp(fly.target, k);
       if (camera.position.distanceTo(fly.pos) < 0.8 && controls.target.distanceTo(fly.target) < 0.8) {
         camera.position.copy(fly.pos); controls.target.copy(fly.target);
