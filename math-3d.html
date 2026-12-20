@@ -950,6 +950,22 @@
     .ch-all{height:22px; font-size:9px;}
   }
 
+  /* ==================================================================
+     🌐 체험판(?guest=1) — 진도표 개념 퀴즈(gns-guest-progress-v1)만 반영하는 화면
+        · 건물을 임의로 세우는 체험 도구(#buildbar)·학생 선택/등록·수동 통과 버튼·
+          클라우드 동기화를 숨긴다 (임의로 건물을 다 세우지 못하게)
+     ================================================================== */
+  .guest-back{text-decoration:none;}
+  html.gns-guest #buildbar, html.gns-guest #bb-toast,
+  html.gns-guest #student-menu, html.gns-guest #student-modal,
+  html.gns-guest #pad-modal, html.gns-guest #cloud-chip, html.gns-guest #cloud-pop,
+  html.gns-guest #progress-reset, html.gns-guest .status-block,
+  html.gns-guest #cq-pad-btn, html.gns-guest .legend-inline .lg:nth-child(5) { display:none!important; }
+  html.gns-guest .student-pill { pointer-events:none; cursor:default; }
+  html.gns-guest .student-pill:hover { border-color:var(--panel-line); }
+  html.gns-guest .student-pill .sp-sub { display:none!important; }
+  html.gns-guest .guest-back .txt { display:inline!important; }
+
 </style>
 </head>
 <body>
@@ -1008,6 +1024,9 @@
         <button class="sm-add" id="student-menu-add" role="menuitem">＋ 학생 등록 · 진도 저장</button>
       </div>
     </div>
+
+    <!-- 🗺️ 체험판에서만 보이는 진도표(world.html?guest=1)로 돌아가기 -->
+    <a class="pill-btn guest-back" id="guest-back" href="world.html?guest=1" title="진도표로 돌아가기 — 체험판 개념 퀴즈" aria-label="진도표로 돌아가기" hidden>🗺️ <span class="txt">진도표</span></a>
 
     <div class="seg mode-seg" id="mode-seg" role="group" aria-label="그래픽 모드">
       <button type="button" data-mode="hq" class="on" aria-pressed="true" title="고화질 — 그림자 · 반짝임 가득">✨<span class="txt"> 고화질</span></button>
@@ -2864,6 +2883,13 @@ window.GNS = GNS;
 (function () {
   'use strict';
 
+  /* 🌐 체험판(?guest=1) — world.html?guest=1 의 개념 퀴즈 진도(gns-guest-progress-v1)만 읽어
+     통과한 단원만 건물·등산 진도에 반영한다. 학생 기록(gns-students-v1 · gns-exams-v1 · 클라우드)은
+     읽지도 쓰지도 않고, 건물을 임의로 세우는 원장님 도구도 숨긴다. */
+  var GUEST = /(?:^|[?&])guest=1(?:&|$)/.test(location.search || '');
+  var GUEST_KEY = 'gns-guest-progress-v1';
+  if (GUEST) { try { document.documentElement.classList.add('gns-guest'); } catch (e) { } }
+
   /* =====================================================================
      GNS 수학 하늘섬 · 11개 속성 마을 3D 여정 (2022 개정 수학 102단원)
      ─ 기존 math-3d.html 의 진도·학생·비밀번호·채점·클라우드 데이터 규격을 그대로 잇는다.
@@ -3070,6 +3096,7 @@ window.GNS = GNS;
   function chalScore(st, unitId) { var r = chalRec(st, unitId); return (r && r.score != null && isFinite(+r.score)) ? +r.score : -1; }
   /* 최고 기록 학생(공개 여부 무관) — 공개 선택 창은 이 학생에게만 */
   function chalTop(unitId) {
+    if (GUEST) return null;   /* 🌐 체험판에서는 실재 학생의 기록·이름을 보여 주지 않는다 */
     var best = null, bs = -1, bt = Infinity;
     for (var i = 0; i < stuStore.students.length; i++) {
       var st = stuStore.students[i], sc = chalScore(st, unitId);
@@ -3082,6 +3109,7 @@ window.GNS = GNS;
   /* 챔피언 = 최고 기록 학생이 공개를 골랐을 때만 */
   var CHAMP_CACHE = { t: 0, m: {} };
   function championOf(unitId) {
+    if (GUEST) return null;
     var now = Date.now();
     if (now - CHAMP_CACHE.t > 1500) CHAMP_CACHE = { t: now, m: {} };
     if (unitId in CHAMP_CACHE.m) return CHAMP_CACHE.m[unitId];
@@ -3121,6 +3149,7 @@ window.GNS = GNS;
     return out;
   }
   function persistExams() {
+    if (GUEST) return true;   /* 🌐 체험판은 채점 기록 저장소에 쓰지 않는다 */
     try { localStorage.setItem(EXAM_KEY, JSON.stringify({ version: 1, records: examStore.records })); cloudTouch(); return true; }
     catch (e) { toast('채점 기록을 이 브라우저에 저장하지 못했습니다'); return false; }
   }
@@ -3272,6 +3301,7 @@ window.GNS = GNS;
     };
   }
   function persistStudents() {
+    if (GUEST) return true;   /* 🌐 체험판은 학생 저장소에 쓰지 않는다 */
     try { var pl = stuPayload(); pl.selected = stuStore.selected || null; localStorage.setItem(STU_KEY, JSON.stringify(pl)); cloudTouch(); return true; }
     catch (e) { toast('이 브라우저에 저장할 수 없습니다'); return false; }
   }
@@ -3280,7 +3310,51 @@ window.GNS = GNS;
     for (var i = 0; i < stuStore.students.length; i++) if (stuStore.students[i].id === id) return stuStore.students[i];
     return null;
   }
-  function currentStudent() { return findStudent(stuStore.selected); }
+  function currentStudent() { return GUEST ? GUEST_ST : findStudent(stuStore.selected); }
+
+  /* ==================================================================
+     🌐 체험판(?guest=1) — world.html?guest=1 이 개념 퀴즈를 통과한 단원을
+        localStorage 'gns-guest-progress-v1' 에 { 단원id: { concept:true, calc:true, app:true } } 로 남긴다.
+        · 그 기록만 읽어, 통과한 단원만 실재 학생과 같은 규칙으로 건물(3층 완성)·등산 고도계·
+          정복 깃발·최전선 빛기둥·황금 별빛 등산로에 반영한다.
+        · 실재 학생 저장소(gns-students-v1)와 채점 기록(gns-exams-v1)은 읽지도 쓰지도 않는다.
+     ================================================================== */
+  function readGuestConquest() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(GUEST_KEY) || '{}');
+      return (raw && typeof raw === 'object') ? raw : {};
+    } catch (e) { return {}; }
+  }
+  function guestLiveOf(st) {
+    var live = blankStatuses();
+    Object.keys(st.conquest).forEach(function (id) { if (byId[id] && cqFull(st, id)) live[id] = 'done'; });
+    /* 지금 도전할 다음 단원(선수 단원을 모두 통과한 첫 단원) = 최전선 섬의 빛기둥 */
+    for (var i = 0; i < units.length; i++) {
+      var u = units[i];
+      if (live[u.id] === 'done') continue;
+      var ok = true;
+      for (var j = 0; j < u.prereqs.length; j++) { if (live[u.prereqs[j]] !== 'done') { ok = false; break; } }
+      if (ok) { live[u.id] = 'active'; break; }
+    }
+    return live;
+  }
+  var GUEST_ST = null;
+  if (GUEST) {
+    GUEST_ST = makeStudent({ id: 'guest', name: '체험 모드', grade: 'e4', conquest: readGuestConquest() });
+    GUEST_ST.guest = true;
+    GUEST_ST._live = guestLiveOf(GUEST_ST);
+    useStatuses(GUEST_ST._live);
+  }
+  function reloadGuestProgress() {
+    if (!GUEST || !GUEST_ST) return;
+    GUEST_ST.conquest = normConquest(readGuestConquest());
+    GUEST_ST._live = guestLiveOf(GUEST_ST);
+    useStatuses(GUEST_ST._live);
+    refreshVisuals();
+    updateStudentUI();
+    renderTierPanel();
+    if (state.selected && byId[state.selected]) openDetail(byId[state.selected]);
+  }
 
   /* ==================================================================
      학생 비밀번호 — 4자리 · 소금 + SHA-256
@@ -3358,6 +3432,7 @@ window.GNS = GNS;
     return n;
   }
   function persist() {
+    if (GUEST) return;
     if (currentStudent()) { persistStudents(); return; }
     try { localStorage.setItem(STORE_KEY, JSON.stringify(statuses)); } catch (e) { }
   }
@@ -3492,6 +3567,19 @@ window.GNS = GNS;
     var n = u.stageCount, two = u.noCalc;
     var names = u.stageIds.map(function (k) { return STAGE[k].short; }).join(' · ');
     var fl = floorOfUnit(u);
+    if (GUEST) {
+      /* 🌐 체험판 — 단계 통과/도전모드 버튼 없이, 개념 퀴즈 통과 여부만 보여 준다 */
+      var gDone = lv >= n;
+      return '<div class="cq-block' + (two ? ' two' : '') + '">' +
+        '<div class="cq-head"><span class="ci">' + (gDone ? '🎉' : '🎮') + '</span>' +
+        '<span>체험 ' + (gDone ? '통과' : '도전 전') + (two ? ' <em class="cq-tag">계산력 없음</em>' : '') + '</span>' +
+        '<span class="cq-lv"><b>' + lv + '</b> / ' + n + '</span></div>' +
+        cqGaugeHTML(c, u) +
+        '<p class="cq-sub">' + (gDone
+          ? '<b>개념 퀴즈를 통과한 단원이에요 — 하늘섬 건물이 3층으로 완성됐어요!</b>'
+          : '진도표(world.html?guest=1)에서 <b>개념 퀴즈</b>(5문제 모두 맞히기)를 통과하면 이 단원 건물이 올라와요.') +
+        '</p></div>';
+    }
     var html = '<div class="cq-block' + (two ? ' two' : '') + '">' +
       '<div class="cq-head"><span class="ci">' + (fl >= 4 ? '🏆' : (lv >= n ? '👑' : '🗺️')) + '</span>' +
       '<span>단원 ' + n + '단계 정복' + (two ? ' <em class="cq-tag">계산력 없음</em>' : '') + '</span>' +
@@ -3680,6 +3768,7 @@ window.GNS = GNS;
     if (ev.target.closest('#cq-pad-btn')) { openPad({ unit: state.selected }); return; }
     var stBtn = ev.target.closest('.status-btn');
     if (stBtn && state.selected) {
+      if (GUEST) return;
       statuses[state.selected] = stBtn.dataset.st;
       persist();
       refreshVisuals();
@@ -3697,6 +3786,7 @@ window.GNS = GNS;
   });
 
   function appLocked() {
+    if (GUEST) return true;   /* 🌐 체험판은 진도를 직접 바꿀 수 없다 (통과는 진도표 개념 퀴즈로만) */
     var inApp = false;
     try {
       inApp = /GNSStudent\//.test(navigator.userAgent || '') || /(?:^|[?&])app=1(?:&|$)/.test(location.search) ||
@@ -3707,6 +3797,7 @@ window.GNS = GNS;
     return !(st && st.id === 'principal');
   }
   function toggleConquest(unitId, stageId) {
+    if (GUEST) { toast('🎮 체험 모드에서는 진도표의 개념 퀴즈를 통과한 단원만 건물이 올라와요'); return false; }
     var st = currentStudent(), u = byId[unitId];
     if (!st || !u || !STAGE[stageId] || u.stageIds.indexOf(stageId) < 0) {
       if (!st) toast('학생을 먼저 선택해 주세요 — 지금은 체험 모드입니다');
@@ -3731,6 +3822,7 @@ window.GNS = GNS;
     return true;
   }
   function toggleChallenge(unitId) {
+    if (GUEST) { toast('🎮 체험 모드에서는 도전모드를 기록할 수 없어요'); return false; }
     var st = currentStudent(), u = byId[unitId];
     if (!u) return false;
     if (!st) { toast('학생을 선택하면 도전모드 클리어를 기록할 수 있습니다 · 체험은 아래 🏆 4층 도전'); return false; }
@@ -3779,6 +3871,7 @@ window.GNS = GNS;
     renderTierPanel();
   }
   function chalSetPub(unitId, on) {
+    if (GUEST) return;
     var st = currentStudent(), r = chalRec(st, unitId);
     if (!st || !r || r.score == null) return;
     st.challenge[unitId] = Object.assign({}, r, { pub: !!on, pubAt: Date.now() });
@@ -3868,7 +3961,8 @@ window.GNS = GNS;
     });
     tpSub.textContent = isl.sub + ' · 완성 건물 ' + full + '/' + list.length + ' · 진도 완료 ' + done + '/' + list.length;
     tpList.innerHTML = list.map(tlRowHTML).join('');
-    tpFoot.innerHTML = (isDemoMode() ? '🧪 체험 모드 — 아래 <b>🎓 체험 +1층</b> · <b>🏆 4층 도전</b>으로 건물 성장을 눌러 확인하세요.'
+    tpFoot.innerHTML = (GUEST ? '🎮 체험 모드 — 진도표에서 개념 퀴즈를 통과한 단원만 건물이 올라와요.'
+      : isDemoMode() ? '🧪 체험 모드 — 아래 <b>🎓 체험 +1층</b> · <b>🏆 4층 도전</b>으로 건물 성장을 눌러 확인하세요.'
       : '👩‍🎓 ' + esc(currentStudent().name) + ' 학생의 실제 진도가 건물에 반영됩니다.') +
       ' · 단원을 누르면 그 섬으로 가서 단원 카드가 열립니다 · 건물을 누르면 연관 단원이 한 줄로 펼쳐집니다.';
   }
@@ -3986,6 +4080,19 @@ window.GNS = GNS;
   }
   function updateStudentPill() {
     var st = currentStudent();
+    if (GUEST && GUEST_ST) {
+      /* 🌐 체험판 — 상단 학생 배지를 "🎮 체험 모드 · N%" 배지로 (진도표 개념 퀴즈 통과율) */
+      var gp = examPct(GUEST_ST._live);
+      stuPill.classList.remove('has');
+      stuPillIco.textContent = '🎮';
+      stuPillName.textContent = '체험 모드';
+      stuPillPct.textContent = gp + '%';
+      stuPillPct.hidden = false;
+      stuPillLock.hidden = true;
+      stuPill.setAttribute('aria-label', '체험 모드 · ' + gp + '%');
+      stuPill.title = '🎮 체험 모드 · ' + gp + '% — 진도표에서 개념 퀴즈를 통과한 단원만 3D 하늘섬에 올라와요';
+      return;
+    }
     if (st) {
       stuPill.classList.add('has');
       stuPillIco.textContent = '👩‍🎓';
@@ -4007,6 +4114,7 @@ window.GNS = GNS;
   function updateProgressFlag() {
     var t = document.getElementById('progress-flag-txt'), b = document.getElementById('progress-reset');
     if (!t || !b) return;
+    if (GUEST) { t.textContent = '🎮 체험 모드 · 진도표 개념 퀴즈를 통과한 단원만 보여요'; b.hidden = true; return; }
     var st = currentStudent();
     if (st) { t.textContent = st.name + ' · ' + TIER[st.grade].label + ' 진도 표시 중'; b.textContent = '이 학생 진도 초기화'; }
     else { t.textContent = '예시 진도 표시 중 · 2026 겨울방학 기준'; b.textContent = '예시로 초기화'; }
@@ -4014,6 +4122,7 @@ window.GNS = GNS;
   function updateStatusHint() {
     var el = document.getElementById('status-hint');
     if (!el) return;
+    if (GUEST) { el.innerHTML = '🎮 체험 모드에서는 진도표의 <b>개념 퀴즈</b>를 통과한 단원만 건물이 올라와요.'; return; }
     var st = currentStudent();
     if (st) el.innerHTML = '<b>' + esc(st.name) + '</b> 학생의 진도로 저장됩니다 · 이 PC 브라우저에 저장되고, 클라우드 DB를 연결하면 함께 동기화됩니다.';
     else el.innerHTML = '상담 중에 눌러 <b>예시 진도</b>를 바로 표시할 수 있습니다. 학생별 진도는 위쪽 <b>학생 등록</b>에서 학생을 골라 따로 저장하세요.';
@@ -4189,6 +4298,7 @@ window.GNS = GNS;
     if (stuModal.classList.contains('show')) renderStudentList();
   }
   function selectStudent(id, opts) {
+    if (GUEST) return false;   /* 🌐 체험판은 학생을 바꾸지 않는다 */
     opts = opts || {};
     var st = (id && id !== 'all') ? findStudent(id) : null;
     if (id && id !== 'all' && !st) return false;
@@ -4241,6 +4351,7 @@ window.GNS = GNS;
     toast(st.name + ' 학생을 지웠습니다');
   }
   function openStudentModal(st) {
+    if (GUEST) return;
     stuModal.classList.add('show');
     renderStudentList();
     if (st) startEdit(st); else resetForm();
@@ -4280,6 +4391,7 @@ window.GNS = GNS;
 
   stuPill.addEventListener('click', function (e) {
     e.stopPropagation();
+    if (GUEST) return;
     var open = stuBar.classList.toggle('open');
     stuPill.setAttribute('aria-expanded', open ? 'true' : 'false');
     if (open) renderStudentMenu();
@@ -4410,6 +4522,7 @@ window.GNS = GNS;
     return u.stageIds[0];
   }
   function openPad(opts) {
+    if (GUEST) { toast('🎮 체험 모드에서는 패드 채점을 쓸 수 없어요 — 진도표의 개념 퀴즈로 통과해요'); return; }
     opts = opts || {};
     var st = currentStudent();
     pad.studentId = st ? st.id : (stuStore.students[0] ? stuStore.students[0].id : null);
@@ -4471,6 +4584,7 @@ window.GNS = GNS;
   }
   function resetPadSheet() { pad.score = 80; pad.submitted = null; renderPad(); }
   function submitPad() {
+    if (GUEST) return;
     var st = padCurrentStudent(), u = byId[pad.unit];
     if (!stuStore.students.length) { toast('먼저 학생을 등록해 주세요 — 채점 기록은 학생 진도에 저장됩니다'); closePad(); openStudentModal(null); return; }
     if (!st) { toast('응시 학생을 선택해 주세요'); padStudentSel.focus(); return; }
@@ -4538,6 +4652,7 @@ window.GNS = GNS;
     if (n) { n.style.left = Math.round(j.done / j.total * 100) + '%'; n.style.width = Math.max(1.5, Math.round(j.now / j.total * 100)) + '%'; }
   }
   function resetProgress() {
+    if (GUEST) return;
     var cur = currentStudent();
     if (cur) {
       var base = blankStatuses();
@@ -4802,6 +4917,7 @@ window.GNS = GNS;
     });
   }
   function cloudTouch() {
+    if (GUEST) return;
     if (!CLOUD || !CLOUD.on || !cloudConfigured()) return;
     clearTimeout(CLOUD.timer);
     CLOUD.timer = setTimeout(function () {
@@ -7087,6 +7203,7 @@ window.GNS = GNS;
   }
   /* 대표 캐릭터 — 지갑(학생별) → 없으면 gns_shared_v1 거울 */
   function repSpec() {
+    if (GUEST) return null;   /* 🌐 체험판 — 지갑·대표 캐릭터를 읽지 않는다 */
     try {
       var W = window.GNS_WALLET;
       if (W && W.repOf) { var r = W.repOf(); if (r && r.id) return r; }
@@ -8218,7 +8335,8 @@ window.GNS = GNS;
     var hud = document.getElementById('climb-hud');
     if (hud) {
       var st = currentStudent();
-      hud.title = CLIMB.demo ? '체험 모드 등산 진도 — 건물 체험(+1층)으로 오르는 높이' : (st.name + ' 학생의 등산 진도');
+      hud.title = CLIMB.demo ? '체험 모드 등산 진도 — 건물 체험(+1층)으로 오르는 높이'
+        : (GUEST ? '🎮 체험 모드 등산 진도 — 진도표 개념 퀴즈를 통과한 단원만큼 올라요' : (st.name + ' 학생의 등산 진도'));
     }
     var allBtn = document.getElementById('ch-all');
     if (allBtn) {
@@ -8418,6 +8536,8 @@ window.GNS = GNS;
      실측 높이에 맞춘다. 건물이 자라면 라벨도 함께 올라가 섬 본체를 덮지 않는다. */
   function bodyTopOf(isl) {
     var box = new THREE.Box3(), b2 = new THREE.Box3();
+    /* 방금 세운 건물은 월드 행렬이 아직 갱신 전일 수 있어 — 먼저 맞춰야 높이·라벨·확대 카메라가 어긋나지 않는다 */
+    try { isl.group.updateMatrixWorld(true); } catch (e) { }
     isl.group.traverse(function (o) {
       if (o.userData && (o.userData.climb || o.userData.rel)) return;   /* 등산 깃발·비콘·안개·관련단원 발광은 높이에서 제외 */
       if (!o.isMesh || !o.visible || !o.geometry) return;
@@ -9114,6 +9234,7 @@ window.GNS = GNS;
   var HERO_CAP = 4;   /* 섬 하나에 위인 최대 4명 — 드로우콜 아끼기 */
   var heroKeyNow = '';
   function heroList() {
+    if (GUEST) return [];   /* 🌐 체험판 — 실재 학생이 산 위인·대표 캐릭터를 보여 주지 않는다 */
     var st = currentStudent(); if (!st) return [];
     var W = window.GNS_WALLET, rec = null;
     try { rec = W && W.record ? W.record(st.id) : null; } catch (e) { rec = null; }
@@ -9281,6 +9402,7 @@ window.GNS = GNS;
     }
   }
   function pressBuild() {
+    if (GUEST) { bbToast('🎮 체험 모드에서는 진도표의 개념 퀴즈를 통과한 단원만 건물이 올라와요'); return; }
     if (!isDemoMode()) { bbToast('👩‍🎓 학생 실제 진도 표시 중 — 체험은 ‘전체 교육과정’에서'); return; }
     var list = demoUnitsForView(), made = 0;
     list.forEach(function (u) { var cur = demoStage[u.id] || 0; if (cur < 3) { demoStage[u.id] = cur + 1; made++; } });
@@ -9290,6 +9412,7 @@ window.GNS = GNS;
     bbToast('🎓 ' + (view === 'all' ? '전체 섬' : (islById[view] ? islById[view].name : '')) + ' ' + made + '개 건물 증축!');
   }
   function pressChallenge() {
+    if (GUEST) { bbToast('🎮 체험 모드에서는 도전모드를 기록할 수 없어요'); return; }
     if (!isDemoMode()) { bbToast('👩‍🎓 학생 실제 진도 표시 중 — 도전모드는 단원 카드에서 기록합니다'); return; }
     if (view === 'all') { bbToast('🏆 섬을 골라 확대한 뒤 4층 도전을 눌러 주세요 — 그 섬 건물 위에서 학생들이 춤춥니다 🎵'); return; }
     var list = demoUnitsForView(), made = 0;
@@ -9299,6 +9422,7 @@ window.GNS = GNS;
     bbToast('🏆 도전모드 개방! ' + made + '개 건물 옥상에서 학생들이 춤을 춥니다 🎵');
   }
   function resetDemo() {
+    if (GUEST) return;
     Object.keys(demoStage).forEach(function (k) { delete demoStage[k]; });
     saveDemo(); refreshVisuals(); bbToast('↺ 체험용 건물을 모두 빈 터로 되돌렸습니다');
   }
@@ -9745,15 +9869,23 @@ window.GNS = GNS;
     setMood('all', true); applyLive();
     refreshVisuals();
     updateStudentUI();
-    cloudInit();
+    if (!GUEST) cloudInit();   /* 🌐 체험판은 클라우드 동기화를 하지 않는다 */
+    /* 🌐 체험판 — 진도표로 돌아가기 링크 보임 · 다른 탭/뒤로가기로 돌아오면 진도를 다시 읽는다 */
+    if (GUEST) {
+      var gb = document.getElementById('guest-back'); if (gb) gb.hidden = false;
+      window.addEventListener('storage', function (e) { if (!e || e.key === GUEST_KEY) reloadGuestProgress(); });
+      window.addEventListener('pageshow', function (e) { if (e && e.persisted) reloadGuestProgress(); });
+    }
     // URL 파라미터 (?view=fire&student=stu-..&unit=e56-mix)
     var q = new URLSearchParams(location.search);
     var startView = q.get('view');
-    if (q.get('student') && findStudent(q.get('student'))) selectStudent(q.get('student'), { silent: true });
-    else if (stuStore.selected) {
-      var selSt = findStudent(stuStore.selected);
-      if (selSt && !isLocked(selSt)) selectStudent(selSt.id, { silent: true });
-      else { stuStore.selected = null; updateStudentUI(); }
+    if (!GUEST) {
+      if (q.get('student') && findStudent(q.get('student'))) selectStudent(q.get('student'), { silent: true });
+      else if (stuStore.selected) {
+        var selSt = findStudent(stuStore.selected);
+        if (selSt && !isLocked(selSt)) selectStudent(selSt.id, { silent: true });
+        else { stuStore.selected = null; updateStudentUI(); }
+      }
     }
     if (startView && (startView === 'all' || islById[startView])) setView(startView, true);
     else setView('all', true);
@@ -9764,6 +9896,10 @@ window.GNS = GNS;
 
   window.__HSL = {
     ready: function () { return !!window.__ready; },
+    guest: GUEST,
+    guestProgress: function () {
+      return GUEST && GUEST_ST ? { conquest: GUEST_ST.conquest, live: GUEST_ST._live, pct: examPct(GUEST_ST._live) } : null;
+    },
     views: ['all'].concat(ISLAND_ORDER),
     setView: function (n, instant) { setView(n, instant === false ? false : true); },
     view: function () { return view; },
@@ -9826,7 +9962,7 @@ window.GNS = GNS;
         beam: selBeam.visible, ring: selRing.visible };
     },
     controlsInfo: function () { return { enablePan: controls.enablePan, minDistance: controls.minDistance, maxDistance: controls.maxDistance, screenSpacePanning: controls.screenSpacePanning, enabled: controls.enabled, dist: +camera.position.distanceTo(controls.target).toFixed(1) }; },
-    climb: function () { return { pct: CLIMB.pct, left: CLIMB.left, done: CLIMB.done, total: CLIMB.total, frontier: CLIMB.frontier, frontierIx: CLIMB.frontierIx, demo: CLIMB.demo, isl: CLIMB.isl }; },
+    climb: function () { return { pct: CLIMB.pct, left: CLIMB.left, done: CLIMB.done, total: CLIMB.total, frontier: CLIMB.frontier, frontierIx: CLIMB.frontierIx, demo: CLIMB.demo, isl: CLIMB.isl, guest: GUEST }; },
     climbVis: function () {
       return {
         flags: ISLANDS.filter(function (i) { return i._climbFlag && i._climbFlag.group.visible; }).map(function (i) { return i.id; }),
@@ -9834,6 +9970,7 @@ window.GNS = GNS;
         beacon: !!(climbBeacon && climbBeacon.group.visible),
         beaconOn: (climbBeacon && climbBeacon.group.parent) ? ISLANDS.filter(function (i) { return i.group === climbBeacon.group.parent; }).map(function (i) { return i.id; })[0] : null,
         stones: stepMesh ? stepMesh.children.map(function (c) { return c.isPoints ? c.geometry.attributes.position.count : (c.count || 0); }) : null,
+        stoneLit: stepPts.filter(climbStoneLit).length, stoneAll: stepPts.length,
         tones: ISLANDS.map(function (i) { return i.id + ':' + (i._toneMode || '-'); })
       };
     },
