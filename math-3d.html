@@ -9408,8 +9408,9 @@ window.GNS = GNS;
         }
         return;
       }
-      eraZoomTo(it.u);
-      celeWait(800, function () {
+      var sameU = (i > 0 && q[i - 1].u === it.u);   /* 같은 건물의 다음 단계면 카메라를 다시 옮기지 않고 바로 이어서 짓는다 */
+      if (!sameU) eraZoomTo(it.u);
+      celeWait(sameU ? 150 : 800, function () {
         var prevRec = it.isl.buildings[it.u.id], prevTop = prevRec ? prevRec.top : 0;
         delete CELE.hold[it.u.id];
         var rec = setUnitBuilding(it.isl, it.u, it.to);
@@ -9508,6 +9509,12 @@ window.GNS = GNS;
       if (cPend.length) {
         var openWas = cSeen['@open'];
         cPend.forEach(function (it) { if (Array.isArray(openWas) && openWas.indexOf(it.isl.id) < 0) CELE.mistHold[it.isl.id] = true; });
+        /* 🎮 체험판은 퀴즈 하나로 단원 전체가 통과되므로, 실제 학원처럼 1층→2층→3층 단계별 건설을 차례로 보여 준다 */
+        if (cSid === 'guest') {
+          var split = [];
+          cPend.forEach(function (it) { for (var s = it.from; s < Math.min(it.to, 3); s++) split.push({ isl: it.isl, u: it.u, from: s, to: s + 1 }); if (it.to > 3) split.push({ isl: it.isl, u: it.u, from: 3, to: it.to }); });
+          cPend = split;
+        }
         CELE.queue = cPend;
         setTimeout(celePlay, CELE.ready ? 400 : 1800);
       }
