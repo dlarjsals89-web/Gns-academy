@@ -81,21 +81,21 @@
   .biome-label{
     position:absolute; left:0; top:0; will-change:transform,opacity;
     transition:opacity .45s ease;
-    padding:7px 15px 8px; border-radius:999px;
-    background:rgba(10,14,24,.48);
-    border:1px solid rgba(255,255,255,.20);
-    box-shadow:0 8px 26px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.13);
-    backdrop-filter:blur(9px); -webkit-backdrop-filter:blur(9px);
-    font-size:14px; font-weight:700; letter-spacing:-.01em; white-space:nowrap;
-    color:#FBF7EE; opacity:0; pointer-events:none;
+    padding:2px 10px 3px; border-radius:999px;
+    background:rgba(10,16,30,.28);
+    border:1px solid rgba(255,255,255,.26);
+    box-shadow:0 2px 9px rgba(4,10,26,.18), inset 0 1px 0 rgba(255,255,255,.20);
+    backdrop-filter:blur(4px) saturate(1.15); -webkit-backdrop-filter:blur(4px) saturate(1.15);
+    font-size:12px; line-height:1.25; font-weight:700; letter-spacing:-.01em; white-space:nowrap;
+    color:#FFFBF2; text-shadow:0 1px 3px rgba(6,12,28,.55); opacity:0; pointer-events:none;
   }
   .biome-label b{font-weight:800;}
-  .biome-label i{font-style:normal; font-weight:500; font-size:11.5px; color:rgba(255,255,255,.66); margin-left:6px;}
+  .biome-label i{font-style:normal; font-weight:600; font-size:10.5px; color:rgba(255,255,255,.74); margin-left:5px;}
   @media (max-width: 1100px){ .biome-label i{display:none;} }
-  .biome-label em{font-style:normal; font-weight:700; font-size:11.5px; margin-left:8px; color:#FFE3AE;}
-  /* 폰 세로 — 라벨을 살짝 컴팩트하게 (섬·라벨끼리 겹치지 않게 여백 확보) */
+  .biome-label em{font-style:normal; font-weight:700; font-size:10.5px; margin-left:8px; color:#FFE3AE;}
+  /* 폰 세로 — 이름표를 더 얇고 가볍게 (섬이 주인공이 되도록) */
   @media (max-width: 560px){
-    .biome-label{padding:5px 12px 6px; font-size:12.5px; border-radius:999px;}
+    .biome-label{padding:1px 8px 2px; font-size:10.5px; line-height:1.22; border-radius:999px; background:rgba(10,16,30,.25); border-color:rgba(255,255,255,.24); box-shadow:0 2px 7px rgba(4,10,26,.16), inset 0 1px 0 rgba(255,255,255,.18);}
   }
   /* 관련 단원 이름표 (단원 선택 시 건물 위에 뜨는 작은 칩) */
   .rel-tag{
@@ -5006,6 +5006,22 @@ window.GNS = GNS;
       g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.fill();
     }
   });
+  /* 늘게구름(적운) — 위는 봉긋하고 아래는 평평한 뭉게구름 실루엣 */
+  TEX.cumulus = canvasTex(256, function (g, s) {
+    g.clearRect(0, 0, s, s);
+    var rnd = mulberry32(4242), blobs = [], i;
+    for (i = 0; i < 12; i++) blobs.push({ x: s * (0.12 + i * 0.069 + (rnd() - 0.5) * 0.03), y: s * (0.68 - Math.sin(i / 11 * Math.PI) * 0.09), r: s * (0.075 + Math.sin(i / 11 * Math.PI) * 0.045 + rnd() * 0.018) });
+    for (i = 0; i < 8; i++) blobs.push({ x: s * (0.24 + i * 0.072 + (rnd() - 0.5) * 0.04), y: s * (0.55 - Math.sin(i / 7 * Math.PI) * 0.10), r: s * (0.08 + Math.sin(i / 7 * Math.PI) * 0.06 + rnd() * 0.018) });
+    for (i = 0; i < 5; i++) blobs.push({ x: s * (0.38 + i * 0.058), y: s * (0.41 - Math.sin(i / 4 * Math.PI) * 0.06), r: s * (0.07 + Math.sin(i / 4 * Math.PI) * 0.04 + rnd() * 0.015) });
+    blobs.forEach(function (b) {
+      var gr = g.createRadialGradient(b.x, b.y - b.r * 0.22, 0, b.x, b.y, b.r);
+      gr.addColorStop(0, 'rgba(255,255,255,.92)'); gr.addColorStop(0.55, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(b.x, b.y, b.r, 0, TAU); g.fill();
+    });
+    var sg = g.createLinearGradient(0, s * 0.52, 0, s * 0.86);
+    sg.addColorStop(0, 'rgba(150,175,220,0)'); sg.addColorStop(1, 'rgba(126,150,200,.30)');
+    g.globalCompositeOperation = 'source-atop'; g.fillStyle = sg; g.fillRect(0, 0, s, s); g.globalCompositeOperation = 'source-over';
+  });
   TEX.moon = canvasTex(256, function (g, s) {
     var gr = g.createRadialGradient(s * 0.42, s * 0.38, s * 0.05, s * 0.5, s * 0.5, s * 0.55);
     gr.addColorStop(0, '#FFFFFF'); gr.addColorStop(0.55, '#EFF3FF'); gr.addColorStop(1, '#CBD6F2');
@@ -5089,7 +5105,7 @@ window.GNS = GNS;
     uTop: { value: C(0x2E6CB8) }, uMid: { value: C(0x5E96CC) }, uBot: { value: C(0x93B4D0) },
     uGlowC: { value: C(0xFFD49A) }, uGlowDir: { value: new THREE.Vector3(-0.55, 0.10, -0.82).normalize() },
     uGlowPow: { value: 6.0 }, uGlowInt: { value: 0.16 }, uStar: { value: 0.02 }, uTime: { value: 0.0 },
-    uAurora: { value: 0.0 }, uAuroraC: { value: C(0x7CF2C8) }, uRainbow: { value: 0.0 }
+    uAurora: { value: 0.0 }, uAuroraC: { value: C(0x7CF2C8) }, uRainbow: { value: 0.0 }, uSea: { value: 1.0 }
   };
   var skyMat = new THREE.ShaderMaterial({
     uniforms: skyUniforms, side: THREE.BackSide, depthWrite: false, fog: false,
@@ -5097,9 +5113,13 @@ window.GNS = GNS;
     fragmentShader: [
       'uniform vec3 uTop, uMid, uBot, uGlowC, uAuroraC;',
       'uniform vec3 uGlowDir;',
-      'uniform float uGlowPow, uGlowInt, uStar, uTime, uAurora, uRainbow;',
+      'uniform float uGlowPow, uGlowInt, uStar, uTime, uAurora, uRainbow, uSea;',
       'varying vec3 vDir;',
       'float hash(vec3 p){ p = fract(p*0.3183099 + vec3(0.1,0.2,0.3)); p *= 17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }',
+      'float h21(vec2 p){ p = fract(p*vec2(127.1, 311.7)); p += dot(p, p + 34.5); return fract(p.x*p.y); }',
+      'float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);',
+      '  return mix(mix(h21(i), h21(i+vec2(1.0,0.0)), f.x), mix(h21(i+vec2(0.0,1.0)), h21(i+vec2(1.0,1.0)), f.x), f.y); }',
+      'float fbm3(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 3; i++) { s += a * vn(p); p = p * 2.03 + vec2(11.7, 5.3); a *= 0.5; } return s; }',
       'void main(){',
       '  vec3 d = normalize(vDir);',
       '  float h = d.y;',
@@ -5107,6 +5127,31 @@ window.GNS = GNS;
       '  col = mix(col, uTop, smoothstep(-0.06, 0.44, h));',
       '  float g = pow(max(dot(d, normalize(uGlowDir)), 0.0), uGlowPow);',
       '  col += uGlowC * g * uGlowInt;',
+      '  /* ── 구름바다 — 수평선 아래로 끝없이 펼쳐지는 뭉게구름 층 ── */',
+      '  if (h < 0.06 && uSea > 0.001) {',
+      '    float seaMask = smoothstep(0.05, -0.045, h);',
+      '    float below = max(0.035, -h);',
+      '    vec2 sp = d.xz / (below + 0.15);',
+      '    float tt = uTime * 0.011;',
+      '    float n1 = fbm3(sp * 0.95 + vec2(tt, tt * 0.30));',
+      '    float n2 = fbm3(sp * 2.70 + vec2(-tt * 1.5 + 5.2, tt * 0.55 + 1.3));',
+      '    float bil = n1 * 0.70 + n2 * 0.30;',
+      '    float dens = smoothstep(0.38, 0.64, bil + 0.09 * smoothstep(0.34, 0.02, below));',
+      '    float rim = smoothstep(0.52, 0.78, bil);',
+      '    vec3 seaShade = mix(uBot * 0.86, uMid * 0.86, 0.5);',
+      '    vec3 seaLit = mix(uMid, vec3(1.0), 0.60) + uGlowC * (0.10 + 0.50 * g);',
+      '    vec3 seaCol = mix(seaShade, seaLit, clamp(0.20 + rim * 0.85, 0.0, 1.0));',
+      '    col = mix(col, seaCol, dens * seaMask * uSea * 0.92);',
+      '    float hz = smoothstep(0.16, 0.0, abs(h + 0.015));',
+      '    col += uGlowC * hz * 0.12 * (0.35 + 0.65 * g);',
+      '  }',
+      '  /* ── 하늘 높은 곳 옅은 권운 ── */',
+      '  if (h > 0.02 && uSea > 0.001) {',
+      '    vec2 hp = d.xz / (h + 0.24);',
+      '    float c1 = fbm3(hp * vec2(0.85, 2.5) + vec2(uTime * 0.006, 0.0));',
+      '    float cir = smoothstep(0.50, 0.80, c1) * smoothstep(0.02, 0.20, h) * (1.0 - smoothstep(0.40, 0.92, h));',
+      '    col = mix(col, mix(uMid, vec3(1.0), 0.55), cir * 0.30 * uSea);',
+      '  }',
       '  if (uAurora > 0.001) {',
       '    float band = sin(d.x * 6.0 + uTime * 0.25) * 0.5 + 0.5;',
       '    float band2 = sin(d.z * 4.0 - uTime * 0.18 + d.x * 2.0) * 0.5 + 0.5;',
@@ -5123,7 +5168,7 @@ window.GNS = GNS;
       '    if (rnd > 0.9825) {',
       '      vec3 f = fract(sp) - 0.5; float dd = dot(f, f);',
       '      float tw = 0.55 + 0.45 * sin(uTime * 1.7 + rnd * 60.0);',
-      '      float band = smoothstep(-0.28, 0.10, h);',
+      '      float band = smoothstep(0.0, 0.16, h);',
       '      col += vec3(0.86, 0.91, 1.0) * uStar * tw * smoothstep(0.16, 0.0, dd) * band;',
       '    }',
       '  }',
@@ -5159,22 +5204,121 @@ window.GNS = GNS;
   var focusLight = new THREE.PointLight(0xFFE0A0, 0.0, 260, 1.6);
   scene.add(focusLight);
 
-  /* ---------- 구름바다 ---------- */
+  /* ---------- 구름바다 · 늘게구름 · 정상 햇살 ---------- */
   var cloudRoot = new THREE.Group(); scene.add(cloudRoot);
   var cloudSprites = [];
   (function buildClouds() {
     var rnd = mulberry32(77);
-    var n = qualityMode === 'hq' ? 36 : 18;
-    for (var i = 0; i < n; i++) {
-      var a = rnd() * TAU, rad = 120 + rnd() * 900;
-      var s = sprite(TEX.cloud, 0xFFFFFF, 220 + rnd() * 320, 0.07 + rnd() * 0.11, false);
-      s.position.set(Math.cos(a) * rad, -86 - rnd() * 90, Math.sin(a) * rad * 0.85 - 40);
-      s.material.rotation = rnd() * TAU;
-      s.userData.spin = (rnd() - 0.5) * 0.02; s.userData.baseX = s.position.x;
-      s.userData.drift = 0.6 + rnd() * 1.4; s.userData.op = s.material.opacity / 0.18;
+    var hq = qualityMode === 'hq';
+    function addCloud(tex, x, y, z, w, hgt, op, amp, spd, spin) {
+      var s = sprite(tex, 0xFFFFFF, 1, 0.5, false);
+      s.scale.set(w, hgt, 1);
+      s.position.set(x, y, z);
+      s.material.rotation = (rnd() - 0.5) * 0.5;
+      s.userData.baseX = x; s.userData.op = op; s.userData.amp = amp; s.userData.drift = spd;
+      s.userData.spin = spin; s.userData.ph = rnd() * TAU;
       cloudRoot.add(s); cloudSprites.push(s);
+      return s;
+    }
+    var i, n, x, y, z, w, hgt;
+    /* 1) 구름바다 — 섬들 아래(y < -80)에 펼쳐진 완만한 구름 물결. 섬·건물은 절대 가리지 않는다 */
+    n = hq ? 18 : 11;
+    for (i = 0; i < n; i++) {
+      x = -760 + (i + 0.5) / n * 1520 + (rnd() - 0.5) * 130;
+      y = -84 - rnd() * 74;
+      z = -420 + rnd() * 580;
+      w = 300 + rnd() * 280; hgt = w * (0.44 + rnd() * 0.16);
+      addCloud(rnd() < 0.55 ? TEX.cumulus : TEX.cloud, x, y, z, w, hgt, 1.15 + rnd() * 0.75, 34 + rnd() * 46, 0.5 + rnd() * 0.9, (rnd() - 0.5) * 0.008);
+    }
+    /* 2) 먼 하늘 뭉게구름 — 섬 뒤 먼 배경(z < -420)에 떠 있는 산뜻한 적운 */
+    n = hq ? 12 : 7;
+    for (i = 0; i < n; i++) {
+      x = (rnd() - 0.5) * 1340;
+      y = 40 + rnd() * 470;
+      z = -420 - rnd() * 520;
+      w = 200 + rnd() * 240; hgt = w * (0.46 + rnd() * 0.12);
+      addCloud(TEX.cumulus, x, y, z, w, hgt, 0.85 + rnd() * 0.65, 26 + rnd() * 34, 0.35 + rnd() * 0.55, (rnd() - 0.5) * 0.006);
+    }
+    /* 3) 앞 낮은 안개구름 — 화면 아래 가장자리, 섬보다 확실히 아래(h < -120)에서 얇게 감싼다 */
+    n = hq ? 8 : 5;
+    for (i = 0; i < n; i++) {
+      x = (rnd() - 0.5) * 960;
+      y = -126 - rnd() * 56;
+      z = 130 + rnd() * 240;
+      w = 380 + rnd() * 300; hgt = w * 0.42;
+      addCloud(TEX.cloud, x, y, z, w, hgt, 0.5 + rnd() * 0.35, 30 + rnd() * 40, 0.7 + rnd() * 0.8, (rnd() - 0.5) * 0.01);
     }
   })();
+
+  /* ---------- 수능 성채 위쪽에서 내려오는 따스한 햇살 — 후광 + 빛줄기 부챗살 ---------- */
+  var sunRays = new THREE.Group(); scene.add(sunRays);
+  var sunRayMat, sunRayHaloMat, sunRayCoreMat;
+  var rayK = 0, _rayGold = new THREE.Color(0xFFBE6E);
+  (function buildSunRays() {
+    /* 빛줄기 텍스처 — 위는 가늘고 아래로 퍼지며 부드럽게 사라지는 빛살 */
+    var beamTex = canvasTex(128, function (g, s) {
+      g.clearRect(0, 0, s, s);
+      var v = g.createLinearGradient(0, 0, 0, s);
+      v.addColorStop(0.0, 'rgba(255,255,255,0)');
+      v.addColorStop(0.10, 'rgba(255,255,255,.85)');
+      v.addColorStop(0.45, 'rgba(255,255,255,.42)');
+      v.addColorStop(1.0, 'rgba(255,255,255,0)');
+      g.fillStyle = v; g.fillRect(0, 0, s, s);
+      var hgrad = g.createLinearGradient(0, 0, s, 0);
+      hgrad.addColorStop(0, 'rgba(0,0,0,1)'); hgrad.addColorStop(0.32, 'rgba(0,0,0,0)');
+      hgrad.addColorStop(0.68, 'rgba(0,0,0,0)'); hgrad.addColorStop(1, 'rgba(0,0,0,1)');
+      g.globalCompositeOperation = 'destination-out';
+      g.fillStyle = hgrad; g.fillRect(0, 0, s, s);
+      g.globalCompositeOperation = 'source-over';
+      var c = g.createLinearGradient(0, 0, 0, s);
+      c.addColorStop(0.05, 'rgba(255,255,255,0)'); c.addColorStop(0.2, 'rgba(255,255,255,.5)'); c.addColorStop(0.75, 'rgba(255,255,255,0)');
+      g.fillStyle = c; g.fillRect(s * 0.40, 0, s * 0.20, s);
+    });
+    /* 부챗살 7줄기를 하나의 메시로 — 꼭짓점은 정상 위(0,0,0), 아래로 퍼지며 내려온다 */
+    var shafts = [
+      { ang: -30, len: 560, wt: 14, wb: 96, op: 0.75 },
+      { ang: -19, len: 620, wt: 10, wb: 70, op: 0.55 },
+      { ang: -9,  len: 520, wt: 16, wb: 110, op: 1.0 },
+      { ang:  1,  len: 660, wt: 12, wb: 86, op: 0.8 },
+      { ang:  11, len: 540, wt: 15, wb: 104, op: 0.9 },
+      { ang:  21, len: 600, wt: 9,  wb: 64, op: 0.5 },
+      { ang:  32, len: 520, wt: 13, wb: 92, op: 0.7 }
+    ];
+    var pos = [], uv = [], idx = [], vc = [];
+    shafts.forEach(function (sh) {
+      var a = sh.ang * Math.PI / 180;
+      var dx = Math.sin(a), dy = -Math.cos(a);
+      var px = Math.cos(a), py = Math.sin(a);
+      var ox = sh.ang * 2.2, oy = 0;
+      var b = pos.length / 3;
+      pos.push(ox - px * sh.wt / 2, oy - py * sh.wt / 2, 0, ox + px * sh.wt / 2, oy + py * sh.wt / 2, 0,
+        ox + dx * sh.len + px * sh.wb / 2, oy + dy * sh.len + py * sh.wb / 2, 0,
+        ox + dx * sh.len - px * sh.wb / 2, oy + dy * sh.len - py * sh.wb / 2, 0);
+      uv.push(0, 1, 1, 1, 1, 0, 0, 0);
+      vc.push(sh.op, sh.op, sh.op, sh.op);
+      idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    });
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(vc, 1));
+    geo.setIndex(idx);
+    sunRayMat = new THREE.MeshBasicMaterial({ map: beamTex, color: 0xFFE2B0, vertexColors: true, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    var beams = new THREE.Mesh(geo, sunRayMat); beams.frustumCulled = false; beams.renderOrder = 1;
+    sunRays.add(beams);
+    sunRayHaloMat = new THREE.SpriteMaterial({ map: TEX.glow, color: 0xFFE2B0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    var halo = new THREE.Sprite(sunRayHaloMat); halo.scale.set(540, 540, 1); halo.position.set(0, -22, -6); sunRays.add(halo);
+    sunRayCoreMat = new THREE.SpriteMaterial({ map: TEX.glow, color: 0xFFF3D2, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    var core = new THREE.Sprite(sunRayCoreMat); core.scale.set(190, 190, 1); core.position.set(0, -18, -4); sunRays.add(core);
+    sunRays.visible = false;
+  })();
+  /* 성채 위에 햇살 배치 (배치 모드가 바뀔 때마다) */
+  function placeSunRays() {
+    var c = islById.castle && islById.castle.center;
+    if (!c) { sunRays.visible = false; return; }
+    var portLay = (layoutMode === 'port');
+    sunRays.position.set(c.x + (portLay ? 4 : 8), c.y + (portLay ? 215 : 190), c.z - (portLay ? 90 : 70));
+  }
 
   /* ---------- 분위기(mood) 보간 ---------- */
   var live = {
@@ -5184,7 +5328,7 @@ window.GNS = GNS;
     hemiSky: C(0xFFEFD8), hemiGround: C(0x6B7488), hemiInt: 0.55,
     sunColor: C(0xFFE0B0), sunInt: 0.95, sunPos: new THREE.Vector3(-420, 620, 380),
     rimColor: C(0x9FD8FF), rimInt: 0.25, ambInt: 0.06,
-    cloud: C(0xFFF4E6), cloudOp: 0.34, aurora: 0, auroraC: C(0x7CF2C8), rainbow: 0
+    cloud: C(0xFFF4E6), cloudOp: 0.34, aurora: 0, auroraC: C(0x7CF2C8), rainbow: 0, sea: 1
   };
   var moodTarget = null;
   var moodName = 'all';
@@ -5212,6 +5356,7 @@ window.GNS = GNS;
     live.fogNear = m.fogNear; live.fogFar = m.fogFar;
     live.hemiInt = m.hemiInt; live.sunInt = m.sunInt; live.rimInt = m.rimInt; live.ambInt = m.ambInt;
     live.cloudOp = m.cloudOp; live.aurora = m.aurora || 0; live.rainbow = m.rainbow || 0;
+    live.sea = m.sea == null ? 1 : m.sea;
     live.glowDir.set(m.glowDir[0], m.glowDir[1], m.glowDir[2]).normalize();
     live.sunPos.set(m.sunPos[0], m.sunPos[1], m.sunPos[2]);
     writeLive();
@@ -5221,13 +5366,14 @@ window.GNS = GNS;
     skyUniforms.uGlowC.value.copy(live.glowC); skyUniforms.uGlowDir.value.copy(live.glowDir);
     skyUniforms.uGlowPow.value = live.glowPow; skyUniforms.uGlowInt.value = live.glowInt; skyUniforms.uStar.value = live.star;
     skyUniforms.uAurora.value = live.aurora; skyUniforms.uAuroraC.value.copy(live.auroraC); skyUniforms.uRainbow.value = live.rainbow;
+    skyUniforms.uSea.value = live.sea;
     scene.fog.color.copy(live.fog); scene.fog.near = live.fogNear; scene.fog.far = live.fogFar;
     hemi.color.copy(live.hemiSky); hemi.groundColor.copy(live.hemiGround); hemi.intensity = live.hemiInt;
     sun.color.copy(live.sunColor); sun.intensity = live.sunInt; sun.position.copy(live.sunPos);
     rim.color.copy(live.rimColor); rim.intensity = live.rimInt; amb.intensity = live.ambInt;
     for (var i = 0; i < cloudSprites.length; i++) {
       cloudSprites[i].material.color.copy(live.cloud);
-      cloudSprites[i].material.opacity = live.cloudOp * cloudSprites[i].userData.op;
+      cloudSprites[i].material.opacity = Math.min(1, live.cloudOp * cloudSprites[i].userData.op);
     }
   }
   var _moodTmpC = new THREE.Color(), _moodTmpV = new THREE.Vector3();
@@ -5246,6 +5392,7 @@ window.GNS = GNS;
     live.rimInt += (m.rimInt - live.rimInt) * k; live.ambInt += (m.ambInt - live.ambInt) * k;
     live.cloudOp += (m.cloudOp - live.cloudOp) * k;
     live.aurora += ((m.aurora || 0) - live.aurora) * k; live.rainbow += ((m.rainbow || 0) - live.rainbow) * k;
+    live.sea += ((m.sea == null ? 1 : m.sea) - live.sea) * k;
     live.glowDir.lerp(_moodTmpV.set(m.glowDir[0], m.glowDir[1], m.glowDir[2]).normalize(), k).normalize();
     live.sunPos.lerp(_moodTmpV.set(m.sunPos[0], m.sunPos[1], m.sunPos[2]), k);
     writeLive();
@@ -5408,7 +5555,7 @@ window.GNS = GNS;
       hemiSky: 0xFFEFD8, hemiGround: 0x6B7488, hemiInt: 0.62,
       sunColor: 0xFFE0B0, sunInt: 1.0, sunPos: [-520, 700, 420],
       rimColor: 0x9FD8FF, rimInt: 0.25, ambInt: 0.08,
-      cloud: 0xFFF4E6, cloudOp: 0.34, chips: ['#2E4E9A', '#9AA8D4', '#F2E0C6']
+      cloud: 0xFFF4E6, cloudOp: 0.34, sea: 1, chips: ['#2E4E9A', '#9AA8D4', '#F2E0C6']
     },
     basic: {
       title: '🌿 초4', sub: '초등 4학년 · 맑고 포근한 초원 하늘 · 따뜻한 햇살',
@@ -5418,7 +5565,7 @@ window.GNS = GNS;
       hemiSky: 0xDCEEFF, hemiGround: 0x6E5638, hemiInt: 0.42,
       sunColor: 0xFFD08A, sunInt: 0.96, sunPos: [-320, 360, 320],
       rimColor: 0xA8E6FF, rimInt: 0.18, ambInt: 0.05,
-      cloud: 0xFFFFFF, cloudOp: 0.42, chips: ['#3884D6', '#D9ECF8', '#FFC46B']
+      cloud: 0xFFFFFF, cloudOp: 0.42, sea: 0.9, chips: ['#3884D6', '#D9ECF8', '#FFC46B']
     },
     fire: {
       title: '🔥 초5', sub: '초등 5학년 · 짙은 붉은 연기 · 뜨거운 화로 빛',
@@ -5428,7 +5575,7 @@ window.GNS = GNS;
       hemiSky: 0xFF9A60, hemiGround: 0x24100a, hemiInt: 0.62,
       sunColor: 0xFF8A44, sunInt: 1.15, sunPos: [-280, 340, 240],
       rimColor: 0xFF7030, rimInt: 0.6, ambInt: 0.08,
-      cloud: 0x3E2822, cloudOp: 0.3, chips: ['#24080F', '#A03616', '#FF5E18']
+      cloud: 0x3E2822, cloudOp: 0.3, sea: 0.65, chips: ['#24080F', '#A03616', '#FF5E18']
     },
     water: {
       title: '💧 초6', sub: '초등 6학년 · 맑은 청록 바다 하늘 · 반짝이는 물안개',
@@ -5438,7 +5585,7 @@ window.GNS = GNS;
       hemiSky: 0xCFF4FF, hemiGround: 0x2E6C7A, hemiInt: 0.42,
       sunColor: 0xFFF2CC, sunInt: 0.95, sunPos: [300, 380, 320],
       rimColor: 0x7FE6FF, rimInt: 0.22, ambInt: 0.05,
-      cloud: 0xFFFFFF, cloudOp: 0.38, chips: ['#1E7FC4', '#C4F0F4', '#7FE6FF']
+      cloud: 0xFFFFFF, cloudOp: 0.38, sea: 0.9, chips: ['#1E7FC4', '#C4F0F4', '#7FE6FF']
     },
     tree: {
       title: '🌳 중1', sub: '중학 1학년 · 싱그러운 숲 아침 · 나뭇잎 사이 햇살',
@@ -5448,7 +5595,7 @@ window.GNS = GNS;
       hemiSky: 0xE4F8CC, hemiGround: 0x4E5A2E, hemiInt: 0.44,
       sunColor: 0xFFF0B8, sunInt: 0.95, sunPos: [-300, 420, 280],
       rimColor: 0xB8F0A0, rimInt: 0.22, ambInt: 0.05,
-      cloud: 0xFFFFFF, cloudOp: 0.36, chips: ['#3C8A4E', '#DAF0B6', '#FFE9A0']
+      cloud: 0xFFFFFF, cloudOp: 0.36, sea: 0.85, chips: ['#3C8A4E', '#DAF0B6', '#FFE9A0']
     },
     metal: {
       title: '⚙️ 중2', sub: '중학 2학년 · 황동빛 스팀펑크 황혼 · 증기와 금빛 스파크',
@@ -5458,7 +5605,7 @@ window.GNS = GNS;
       hemiSky: 0xFFE0A8, hemiGround: 0x3E3020, hemiInt: 0.44,
       sunColor: 0xFFC670, sunInt: 0.98, sunPos: [-280, 320, 300],
       rimColor: 0xFFD890, rimInt: 0.26, ambInt: 0.05,
-      cloud: 0xE8D2A8, cloudOp: 0.28, chips: ['#3A2E22', '#C89A50', '#FFD070']
+      cloud: 0xE8D2A8, cloudOp: 0.28, sea: 0.7, chips: ['#3A2E22', '#C89A50', '#FFD070']
     },
     earth: {
       title: '🪨 중3', sub: '중학 3학년 · 사암 협곡의 황금 오후 · 모래바람',
@@ -5468,7 +5615,7 @@ window.GNS = GNS;
       hemiSky: 0xFFE9C0, hemiGround: 0x6E4A26, hemiInt: 0.44,
       sunColor: 0xFFD890, sunInt: 1.0, sunPos: [340, 360, 280],
       rimColor: 0xFFC98A, rimInt: 0.22, ambInt: 0.05,
-      cloud: 0xF4DCAE, cloudOp: 0.26, chips: ['#6E4A24', '#F0CC84', '#FFE0A0']
+      cloud: 0xF4DCAE, cloudOp: 0.26, sea: 0.8, chips: ['#6E4A24', '#F0CC84', '#FFE0A0']
     },
     moon: {
       title: '🌙 공통수학1', sub: '고1 · 깊은 미드나잇 · 은빛 월광 · 다항식·방정식·순열과 조합',
@@ -5478,7 +5625,7 @@ window.GNS = GNS;
       hemiSky: 0x8E9EE0, hemiGround: 0x14102A, hemiInt: 0.52,
       sunColor: 0xC8DAFF, sunInt: 0.8, sunPos: [-180, 360, -200],
       rimColor: 0xBCA6FF, rimInt: 0.4, ambInt: 0.08,
-      cloud: 0x2A2C55, cloudOp: 0.22, chips: ['#05071A', '#3A2F68', '#A9C8FF']
+      cloud: 0x2A2C55, cloudOp: 0.22, sea: 0.45, chips: ['#05071A', '#3A2F68', '#A9C8FF']
     },
     sun: {
       title: '☀️ 공통수학2', sub: '고1 · 타오르는 황금 새벽 · 금빛 광휘 · 도형의 방정식·집합과 명제·함수',
@@ -5488,7 +5635,7 @@ window.GNS = GNS;
       hemiSky: 0xFFE9B0, hemiGround: 0x8A5A1E, hemiInt: 0.44,
       sunColor: 0xFFD070, sunInt: 1.0, sunPos: [260, 420, 320],
       rimColor: 0xFFB040, rimInt: 0.26, ambInt: 0.05,
-      cloud: 0xFFE2A8, cloudOp: 0.34, chips: ['#B84E18', '#FFE08A', '#FFD070']
+      cloud: 0xFFE2A8, cloudOp: 0.34, sea: 0.85, chips: ['#B84E18', '#FFE08A', '#FFD070']
     },
     light: {
       title: '✨ 대수', sub: '고2 · 순백의 유리 첨탑 · 무지개 프리즘 성광 · 지수·로그·삼각함수·수열',
@@ -5498,7 +5645,7 @@ window.GNS = GNS;
       hemiSky: 0xD4E8FF, hemiGround: 0x6884AC, hemiInt: 0.34,
       sunColor: 0xFFF2DC, sunInt: 0.86, sunPos: [-300, 420, 320],
       rimColor: 0xE6D8FF, rimInt: 0.26, ambInt: 0.04,
-      cloud: 0xFFFFFF, cloudOp: 0.30, rainbow: 0.55, chips: ['#5FA8E0', '#DAECFC', '#FFE9B0']
+      cloud: 0xFFFFFF, cloudOp: 0.30, rainbow: 0.55, sea: 0.8, chips: ['#5FA8E0', '#DAECFC', '#FFE9B0']
     },
     dark: {
       title: '🌑 미적분Ⅰ', sub: '고2 · 자수정 동굴 · 보라빛 네온 룬 · 극한·미분·적분',
@@ -5508,7 +5655,7 @@ window.GNS = GNS;
       hemiSky: 0x9A7AE0, hemiGround: 0x120C28, hemiInt: 0.52,
       sunColor: 0xB890FF, sunInt: 0.82, sunPos: [-240, 360, -160],
       rimColor: 0xD06CFF, rimInt: 0.5, ambInt: 0.08,
-      cloud: 0x2A2050, cloudOp: 0.22, aurora: 0.55, auroraC: 0x8A5CFF, chips: ['#0A0620', '#4A2A7A', '#B06CFF']
+      cloud: 0x2A2050, cloudOp: 0.22, aurora: 0.55, auroraC: 0x8A5CFF, sea: 0.5, chips: ['#0A0620', '#4A2A7A', '#B06CFF']
     },
     castle: {
       title: '👑 확률과 통계', sub: '고3 수능 · 10개 원소가 어우러진 최종 관문',
@@ -5518,7 +5665,7 @@ window.GNS = GNS;
       hemiSky: 0xF6E8D0, hemiGround: 0x3A3A6A, hemiInt: 0.44,
       sunColor: 0xFFE2A8, sunInt: 0.95, sunPos: [220, 420, 340],
       rimColor: 0xC8B8FF, rimInt: 0.30, ambInt: 0.05,
-      cloud: 0xFFE9D0, cloudOp: 0.3, aurora: 0.35, auroraC: 0xFFD98A, rainbow: 0.25, chips: ['#1E2A6E', '#6A5AC8', '#FFE9A8']
+      cloud: 0xFFE9D0, cloudOp: 0.3, aurora: 0.35, auroraC: 0xFFD98A, rainbow: 0.25, sea: 1, chips: ['#1E2A6E', '#6A5AC8', '#FFE9A8']
     },
     annex: {
       title: '🌌 심화', sub: '수능 밖 심화 · 기하·미적분Ⅱ · 별의 천체의전',
@@ -5528,7 +5675,7 @@ window.GNS = GNS;
       hemiSky: 0x8A9AE0, hemiGround: 0x101428, hemiInt: 0.5,
       sunColor: 0xB8CCFF, sunInt: 0.78, sunPos: [-200, 380, -220],
       rimColor: 0x8AA0FF, rimInt: 0.42, ambInt: 0.08,
-      cloud: 0x20244E, cloudOp: 0.2, aurora: 0.7, auroraC: 0x5A8CFF, chips: ['#05061A', '#2A2A6A', '#9FD0FF']
+      cloud: 0x20244E, cloudOp: 0.2, aurora: 0.7, auroraC: 0x5A8CFF, sea: 0.45, chips: ['#05061A', '#2A2A6A', '#9FD0FF']
     }
   };
 
@@ -7536,22 +7683,22 @@ window.GNS = GNS;
      함께 흔들리며 떠오르고, 심화 별관은 성채 곁가지로 비커 놓았다. */
   var LAYOUT = {
     land: {
-      e4: [-470, 30, 90], e5: [-210, 0, 115], e6: [60, 20, 85], m1: [330, 95, 40],
-      /* 2026-12-17 — 대수·미적분Ⅰ 섬과 이름표가 겹치던 것을 벌림(대수는 왼쪽 아래, 미적분Ⅰ은 위로) */
-      m2: [490, 160, -40], m3: [350, 220, -115], ch1: [70, 250, -150], ch2: [-200, 270, -150],
-      alg: [-470, 265, -100], cal: [-290, 430, 20], prob: [-20, 445, 15], adv: [285, 400, -60]
+      /* 2026-12-20 — 비주얼 업그레이드: 지도 전체를 0.80(x)·0.86(y)로 모아 카메라를 당겨
+         섬·속성 마을이 화면에서 1.25배 더 크고 선명하게 보이게 함(겹침 없음). 우측 고도계 자리(112px)는 비워 둠. */
+      e4: [-376, 26, 90], e5: [-168, 0, 115], e6: [48, 17, 85], m1: [264, 82, 40],
+      m2: [392, 138, -40], m3: [280, 189, -115], ch1: [56, 215, -150], ch2: [-160, 232, -150],
+      alg: [-376, 228, -100], cal: [-186, 370, 20], prob: [-16, 383, 15], adv: [228, 344, -60]
     },
     port: {
       /* 폰 세로 — 좌우 2열을 버리고 한 줄기 S자 등반로.
          초4(기본)가 맨 아래 왼쪽에서 출발해 → 가운데 → 오른쪽 → (오른쪽에서 한 칸 위)
          → 가운데 → 왼쪽 → (왼쪽에서 한 칸 위) → 가운데 → 오른쪽 → (오른쪽에서 한 칸 위)
-         → 가운데 정상(고3 수능 천상 성채) 순으로 x = -160 ~ 0 ~ +160 사이를
+         → 가운데 정상(고3 수능 천상 성채) 순으로 x = -132 ~ 0 ~ +136 사이를
          연속으로 굽이치며 올라간다. 심화 별관은 성채 곁가지로 왼쪽에 비커 놓았다.
-         섬끼리 겹치지 않게, 대각선으로 지나가는 구간은 y 간격을 줄이고
-         같은 쪽에 두 섬이 서는 구간은 y 간격을 크게 두었다(겹침 0 실측). */
-      e4: [-165, 0, 22], e5: [-35, 48, -18], e6: [135, 96, 16], m1: [168, 190, -16],
-      m2: [8, 238, 18], m3: [-150, 286, -22], ch1: [-172, 402, 14], ch2: [-20, 450, -20],
-      alg: [140, 498, 18], cal: [170, 592, -14], prob: [0, 640, 12], adv: [-160, 612, -26]   /* 공통수학1부터 위로 22씩 올림 — 중3 이름표가 공통수학1 섬에 닿던 것 */
+         2026-12-20 — 가로 폭을 0.80으로 모아 섬이 화면에서 1.25배 더 크게 보인다(이름표 얇아진 만큼 여백도 확보). */
+      e4: [-132, 0, 22], e5: [-28, 46, -18], e6: [108, 80, 16], m1: [134, 192, -16],
+      m2: [6, 228, 18], m3: [-120, 275, -22], ch1: [-138, 398, 14], ch2: [-16, 440, -20],
+      alg: [112, 486, 18], cal: [136, 606, -14], prob: [0, 618, 12], adv: [-128, 596, -26]
     }
   };
   var layoutMode = 'land';
@@ -7609,7 +7756,7 @@ window.GNS = GNS;
       }
       /* 폰에서는 라벨이 건물 높이를 따라 올라가므로 실제 라벨 위치로 여유를 잡는다
          (건물을 지어도 라벨이 잘리지 않게). 가로보기에서는 고정 여유. */
-      var labelAllow = (layoutMode === 'port') ? (isl.labelY + 18) : Math.max(44, isl.labelY + 8);
+      var labelAllow = (layoutMode === 'port') ? (isl.labelY + 13) : Math.max(40, isl.labelY + 9);
       pts.push(new THREE.Vector3(c.x, c.y + labelAllow, c.z));
     });
     var minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, minZ = 1e9, maxZ = -1e9;
@@ -7623,7 +7770,7 @@ window.GNS = GNS;
     var el = layoutMode === 'port' ? 0.15 : 0.34, az = 0.0;
     var dir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
     var narrow = (layoutMode === 'port');
-    var fit = fitView(pts, target, dir, narrow ? PORT_TOP : 74, narrow ? PORT_BOT : 100, narrow ? 28 : 24, narrow ? 88 : 24);
+    var fit = fitView(pts, target, dir, narrow ? PORT_TOP : 74, narrow ? PORT_BOT : 100, narrow ? 24 : 24, narrow ? 88 : 112);
     VIEW_ALL_POS.copy(fit.pos); VIEW_ALL_TARGET.copy(fit.target);
   }
 
@@ -7658,7 +7805,7 @@ window.GNS = GNS;
         pts.push(new THREE.Vector3(x, c.y - 34, z));
         pts.push(new THREE.Vector3(x, c.y + 30, z));
       }
-      pts.push(new THREE.Vector3(c.x, c.y + (layoutMode === 'port' ? (isl.labelY + 18) : Math.max(44, isl.labelY + 8)), c.z));
+      pts.push(new THREE.Vector3(c.x, c.y + (layoutMode === 'port' ? (isl.labelY + 13) : Math.max(40, isl.labelY + 9)), c.z));
       minX = Math.min(minX, c.x - R); maxX = Math.max(maxX, c.x + R);
       minY = Math.min(minY, c.y); maxY = Math.max(maxY, c.y);
       minZ = Math.min(minZ, c.z - R); maxZ = Math.max(maxZ, c.z + R);
@@ -7670,7 +7817,7 @@ window.GNS = GNS;
     var dir = new THREE.Vector3(0, Math.sin(el), Math.cos(el));
     var aspect = window.innerWidth / Math.max(1, window.innerHeight);
     var narrow = aspect < 0.9;
-    var fit = fitView(pts, target, dir, narrow ? PORT_TOP + 26 : 84, narrow ? PORT_BOT_SHEET + 14 : 150, narrow ? 28 : 24, narrow ? 88 : 24);
+    var fit = fitView(pts, target, dir, narrow ? PORT_TOP + 26 : 84, narrow ? PORT_BOT_SHEET + 14 : 150, narrow ? 24 : 24, narrow ? 88 : 112);
     return { pos: fit.pos, target: fit.target };
   }
   function refitSheet() {
@@ -7681,15 +7828,28 @@ window.GNS = GNS;
     fly.pos.copy(fc.pos); fly.target.copy(fc.target); fly.active = true; controls.enabled = false;
   }
 
-  /* ---------- 섬 사이 부유 징검돌 — 무거운 다리 대신 여정 순서만 은은하게 ----------
-     🏔️ 등산 진도: 이미 건너온 구간은 환하게 빛나고, 아직 가지 않은 앞길은 어둡고 은은하게 (climbBuildStones) */
-  var stepMesh = null;       /* 징검돌 그룹 — 밝은 돌(건너온 길) + 어두운 돌(앞길) 두 InstancedMesh */
+  /* ---------- 하늘 등산로 — 징검돌 + 연결 궤적 ----------
+     🏔️ 등산 진도: 지나온 구간은 밝은 황금빛 징검돌 + 황금빛 아치 궤적,
+        앞길은 반투명 구름돌 + 옅은 하늘빛 점선 아치 — 초4에서 수능 성채까지 한 줄기로 이어진다 */
+  var stepMesh = null;       /* 등산로 그룹 — 돌 · 후광 · 연결 궤적 */
   var stepPts = [];
-  var climbStepLitMat = new THREE.MeshStandardMaterial({ color: 0xFFE7A8, emissive: 0xFFB838, emissiveIntensity: 0.95, roughness: 0.55, metalness: 0.12, flatShading: true });
-  var climbStepDimMat = new THREE.MeshStandardMaterial({ color: 0x74809A, roughness: 0.95, metalness: 0.0, flatShading: true, emissive: 0x1C2640, emissiveIntensity: 0.4 });
+  var stepArcs = [];         /* 구간별 아치 곡선(2차 베지어) */
+  var stepGlowMat = null;    /* 지나온 돌 위 황금빛 후광(Points) */
+  var climbStepLitMat = new THREE.MeshStandardMaterial({ color: 0xFFDFA0, emissive: 0xFFA62A, emissiveIntensity: 0.9, roughness: 0.46, metalness: 0.18, flatShading: true });
+  var climbStepDimMat = new THREE.MeshStandardMaterial({ color: 0xDCE9FF, emissive: 0xA6C2F2, emissiveIntensity: 0.55, roughness: 0.34, metalness: 0.0, flatShading: true, transparent: true, opacity: 0.78, depthWrite: false });
+  var climbArcLitMat = new THREE.MeshBasicMaterial({ color: 0xFFD27A, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  var climbArcDimMat = new THREE.MeshBasicMaterial({ color: 0xD4E4FF, transparent: true, opacity: 0.72, depthWrite: false, fog: false });
   var climbTmpColor = new THREE.Color();
+  var climbCurveV = new THREE.Vector3();
+  function climbArcPoint(seg, t, out) {
+    var u = 1 - t;
+    out.set(u * u * seg.ax + 2 * u * t * seg.cx + t * t * seg.bx,
+      u * u * seg.ay + 2 * u * t * seg.cy + t * t * seg.by,
+      u * u * seg.az + 2 * u * t * seg.cz + t * t * seg.bz);
+    return out;
+  }
   function buildJourneyStones() {
-    var order = ISLAND_ORDER, pts = [];
+    var order = ISLAND_ORDER, pts = [], arcs = [];
     var stone = new THREE.Color(0xD8CFC0);
     var portLay = (layoutMode === 'port');
     for (var i = 0; i < order.length - 1; i++) {
@@ -7704,22 +7864,27 @@ window.GNS = GNS;
       var ay = A.center.y + 1.5, by = B.center.y + 1.5;
       var span = Math.hypot(bx - ax, bz - az) || 1;
       var nx = -(bz - az) / span, nz = (bx - ax) / span;
-      var cnt = portLay ? 2 : (span > 95 ? 3 : 2);
+      /* 구간을 잇는 포물선 아치 — 돌과 빛 구슬이 모두 이 곡선을 따라간다 */
+      var arch = Math.min(portLay ? 15 : 34, Math.max(portLay ? 5 : 9, span * 0.17));
+      var arc = { seg: i, len: span, ax: ax, ay: ay, az: az, bx: bx, by: by, bz: bz,
+        cx: (ax + bx) / 2, cy: (ay + by) / 2 + arch, cz: (az + bz) / 2 };
+      arcs.push(arc);
+      var cnt = portLay ? (span > 46 ? 3 : 2) : (span > 120 ? 4 : (span > 58 ? 3 : 2));
+      var baseS = portLay ? 6.4 : 8.0, stepS = portLay ? 1.1 : 1.4;
       for (var k = 1; k <= cnt; k++) {
         var t = k / (cnt + 1);
-        var off = ((i + k) % 2 === 0 ? 1 : -1) * (2.2 + (k % 2) * 1.6);
-        var col = new THREE.Color(A.color).lerp(new THREE.Color(B.color), t).lerp(stone, 0.35);
+        var off = ((i + k) % 2 === 0 ? 1 : -1) * (1.4 + (k % 2) * 1.5);
+        var col = new THREE.Color(A.color).lerp(new THREE.Color(B.color), t).lerp(stone, 0.42);
+        climbArcPoint(arc, t, climbCurveV);
         pts.push({
-          x: ax + (bx - ax) * t + nx * off,
-          z: az + (bz - az) * t + nz * off,
-          y: ay + (by - ay) * t + Math.sin(t * Math.PI) * 4.6,
-          s: (portLay ? 1.8 : 2.6) + ((i + k) % 3) * (portLay ? 0.4 : 0.55),
+          x: climbCurveV.x + nx * off, z: climbCurveV.z + nz * off, y: climbCurveV.y - 0.4,
+          s: baseS + ((i + k) % 3) * stepS,
           rot: (i * 1.9 + k * 0.8) % TAU,
           c: col, seg: i
         });
       }
     }
-    stepPts = pts;
+    stepPts = pts; stepArcs = arcs;
     climbBuildStones();
   }
   function climbStoneLit(s) {
@@ -7733,13 +7898,15 @@ window.GNS = GNS;
     if (stepMesh) {
       scene.remove(stepMesh);
       stepMesh.traverse(function (o) { if (o.geometry) o.geometry.dispose(); });
-      stepMesh = null;
+      stepMesh = null; stepGlowMat = null;
     }
     if (!stepPts.length) return;
+    var portLay = (layoutMode === 'port');
     var grp = new THREE.Group();
     var lit = [], dim = [];
     stepPts.forEach(function (s) { (climbStoneLit(s) ? lit : dim).push(s); });
-    var geo = new THREE.CylinderGeometry(1, 0.82, 0.62, 6);
+    /* 1) 징검돌 — 아래가 좁은 육각 판석(입체감). 지나온 길은 황금빛, 앞길은 반투명 구름돌 */
+    var geo = new THREE.CylinderGeometry(1, 0.58, 0.72, 6);
     var m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3();
     function mk(list, mat, isLit) {
       if (!list.length) return;
@@ -7747,12 +7914,12 @@ window.GNS = GNS;
       list.forEach(function (s, k) {
         p.set(s.x, s.y, s.z);
         q.setFromEuler(e.set((k % 3 - 1) * 0.10, s.rot, (k % 2) * 0.08));
-        sc.set(s.s, s.s * 0.85, s.s);
+        sc.set(s.s, s.s * (isLit ? 0.82 : 0.68), s.s);
         m4.compose(p, q, sc); inst.setMatrixAt(k, m4);
         if (inst.setColorAt) {
           climbTmpColor.copy(s.c);
-          if (isLit) climbTmpColor.lerp(new THREE.Color(0xFFE2A8), 0.62);
-          else climbTmpColor.lerp(new THREE.Color(0x505C78), 0.60);
+          if (isLit) climbTmpColor.lerp(new THREE.Color(0xFFD48A), 0.78);
+          else climbTmpColor.lerp(new THREE.Color(0xE4EEFF), 0.86);
           inst.setColorAt(k, climbTmpColor);
         }
       });
@@ -7763,6 +7930,52 @@ window.GNS = GNS;
     }
     mk(lit, climbStepLitMat, true);
     mk(dim, climbStepDimMat, false);
+    /* 2) 지나온 돌의 황금빛 후광 — 항상 카메라를 향하는 점 스프라이트 */
+    if (lit.length) {
+      var gp = new Float32Array(lit.length * 3), gc = new Float32Array(lit.length * 3), tc = new THREE.Color(0xFFD58A);
+      lit.forEach(function (s, k) {
+        gp[k * 3] = s.x; gp[k * 3 + 1] = s.y + s.s * 0.2; gp[k * 3 + 2] = s.z;
+        gc[k * 3] = tc.r; gc[k * 3 + 1] = tc.g; gc[k * 3 + 2] = tc.b;
+      });
+      var pg = new THREE.BufferGeometry();
+      pg.setAttribute('position', new THREE.BufferAttribute(gp, 3));
+      pg.setAttribute('color', new THREE.BufferAttribute(gc, 3));
+      stepGlowMat = new THREE.PointsMaterial({ size: portLay ? 52 : 72, map: TEX.glow, vertexColors: true, transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, fog: false });
+      var glowPts = new THREE.Points(pg, stepGlowMat); glowPts.frustumCulled = false; glowPts.renderOrder = 2;
+      grp.add(glowPts);
+    }
+    /* 3) 연결 궤적 — 아치를 따라 흐르는 빛 구슬 (지나온 길: 황금빛 빛줄기 / 앞길: 옅은 하늘빛 점선) */
+    var beadGeo = new THREE.SphereGeometry(1, 6, 4);
+    var gap = portLay ? 4.4 : 7.6, rBase = portLay ? 1.5 : 2.0;
+    var litB = [], dimB = [];
+    stepArcs.forEach(function (arc) {
+      var isL = climbStoneLit(arc);
+      var n = Math.max(4, Math.round(arc.len / gap));
+      for (var k = 0; k < n; k++) {
+        var t = (k + 0.5) / n;
+        climbArcPoint(arc, t, climbCurveV);
+        var tx = 2 * (1 - t) * (arc.cx - arc.ax) + 2 * t * (arc.bx - arc.cx);
+        var ty = 2 * (1 - t) * (arc.cy - arc.ay) + 2 * t * (arc.by - arc.cy);
+        var tz = 2 * (1 - t) * (arc.cz - arc.az) + 2 * t * (arc.bz - arc.cz);
+        (isL ? litB : dimB).push({ x: climbCurveV.x, y: climbCurveV.y, z: climbCurveV.z, tx: tx, ty: ty, tz: tz, f: Math.sin(Math.PI * t) });
+      }
+    });
+    var axisX = new THREE.Vector3(1, 0, 0), dirV = new THREE.Vector3();
+    function mkBeads(list, mat, rMul) {
+      if (!list.length) return;
+      var inst = new THREE.InstancedMesh(beadGeo, mat, list.length);
+      list.forEach(function (b, k) {
+        dirV.set(b.tx, b.ty, b.tz).normalize();
+        q.setFromUnitVectors(axisX, dirV);
+        var r = rBase * rMul * (0.72 + 0.28 * b.f);
+        p.set(b.x, b.y, b.z); sc.set(r * 2.4, r * 0.9, r * 0.9);
+        m4.compose(p, q, sc); inst.setMatrixAt(k, m4);
+      });
+      inst.instanceMatrix.needsUpdate = true; inst.frustumCulled = false; inst.renderOrder = 1;
+      grp.add(inst);
+    }
+    mkBeads(litB, climbArcLitMat, 1.0);
+    mkBeads(dimB, climbArcDimMat, 0.95);
     grp.visible = (view === 'all');
     scene.add(grp); stepMesh = grp;
   }
@@ -8073,7 +8286,7 @@ window.GNS = GNS;
   function refreshLabelAnchor(isl) {
     var base = (THEME[isl.themeId].focus || {}).labelY || 44;
     var y = base;
-    if (layoutMode === 'port') y = Math.max(base, bodyTopOf(isl) + 38);
+    if (layoutMode === 'port') y = Math.max(base, bodyTopOf(isl) + 30);
     isl.labelY = y;
     isl.labelPos.copy(isl.center).add(new THREE.Vector3(0, y, 0));
   }
@@ -8091,6 +8304,7 @@ window.GNS = GNS;
       isl.env.ticks.forEach(function () { });
     });
     computeViewAll();
+    placeSunRays();
     buildJourneyStones();
   }
   function wantedLayout() { return (window.innerWidth / Math.max(1, window.innerHeight)) < 0.95 ? 'port' : 'land'; }
@@ -9270,12 +9484,30 @@ window.GNS = GNS;
       var cps = 26 + 12 * bp; climbBeacon.cap.scale.set(cps, cps, 1);
       var bgs = 56 + 16 * bp; climbBeacon.baseGlow.scale.set(bgs, bgs, 1);
     }
-    if (stepMesh && stepMesh.visible) climbStepLitMat.emissiveIntensity = 0.75 + 0.35 * Math.sin(elapsed * 2.4);
-    // 구름 살랑
+    if (stepMesh && stepMesh.visible) {
+      climbStepLitMat.emissiveIntensity = 0.85 + 0.32 * Math.sin(elapsed * 2.4);
+      climbArcLitMat.opacity = 0.74 + 0.16 * Math.sin(elapsed * 2.4 + 0.7);
+      climbArcDimMat.opacity = 0.62 + 0.1 * Math.sin(elapsed * 1.5);
+      if (stepGlowMat) stepGlowMat.opacity = 0.62 + 0.2 * Math.sin(elapsed * 2.4 + 0.4);
+    }
+    /* ☀️ 정상(수능 성채) 위에서 내려오는 햇살 — 전체 보기에서만 부드럽게 켜지고 카메라를 향한다 */
+    if (sunRayMat) {
+      if (view === 'all') {
+        sunRays.visible = true;
+        rayK += (1 - rayK) * (1 - Math.exp(-1.7 * dt));
+        var rk = rayK * (0.86 + 0.14 * Math.sin(elapsed * 0.7));
+        sunRayMat.color.copy(live.glowC).lerp(_rayGold, 0.55); sunRayHaloMat.color.copy(live.glowC).lerp(_rayGold, 0.4);
+        sunRayMat.opacity = 0.20 * rk;
+        sunRayHaloMat.opacity = 0.30 * rk;
+        sunRayCoreMat.opacity = 0.34 * rk;
+        sunRays.rotation.y = Math.atan2(camera.position.x - sunRays.position.x, camera.position.z - sunRays.position.z);
+      } else { rayK = 0; sunRays.visible = false; }
+    }
+    // 구름 살랑 — 구름바다·뭉게구름·안개가 천천히 흘러간다
     for (var c = 0; c < cloudSprites.length; c++) {
-      var s = cloudSprites[c];
-      s.position.x = s.userData.baseX + Math.sin(elapsed * 0.05 * s.userData.drift + c) * 16;
-      s.material.rotation += s.userData.spin * dt;
+      var s = cloudSprites[c], ud = s.userData;
+      s.position.x = ud.baseX + Math.sin(elapsed * 0.045 * ud.drift + ud.ph) * ud.amp;
+      s.material.rotation += ud.spin * dt;
     }
     controls.update();
     renderer.render(scene, camera);
@@ -9416,7 +9648,7 @@ window.GNS = GNS;
         mists: ISLANDS.filter(function (i) { return i._climbMist && i._climbMist.group.visible; }).map(function (i) { return i.id; }),
         beacon: !!(climbBeacon && climbBeacon.group.visible),
         beaconOn: (climbBeacon && climbBeacon.group.parent) ? ISLANDS.filter(function (i) { return i.group === climbBeacon.group.parent; }).map(function (i) { return i.id; })[0] : null,
-        stones: stepMesh ? stepMesh.children.map(function (c) { return c.count; }) : null,
+        stones: stepMesh ? stepMesh.children.map(function (c) { return c.isPoints ? c.geometry.attributes.position.count : (c.count || 0); }) : null,
         tones: ISLANDS.map(function (i) { return i.id + ':' + (i._toneMode || '-'); })
       };
     },
