@@ -1,27 +1,35 @@
 /* =====================================================================
-   🧑‍🎓 GNS 학생 3D 꾸미기 · 표정 · 춤 — gns-student3d.js (v7 · 2026-12-20)
+   🧑‍🎓 GNS 학생 3D 꾸미기 · 표정 · 춤 — gns-student3d.js (v8 · 2026-12-20)
    · gns-hero3d.js 의 buildStudent 가 student-boy1·boy2·girl1·girl2.glb 를 불러오면
      이 파일의 GNS_STU3D.dress(rig, avatar) 가 3D 모델에 표정·옷 색·소품·의상을 입힌다.
-   · 모델은 로우폴리(faceted) 학생 4종: StudentBody(정점 색) · StudentFace(표정 그림 텍스처) · StudentExtra(안경 등)
-   · 표정(avatar.face 16종): 512×512 캔버스에 그려 얼굴 판(StudentFace)의 텍스처로 올린다
+   · 모델은 3D 생성 도구(TRELLIS.2-4B · TRELLIS · Stable Fast 3D)로 뽑은 텍스처 스킨 메시 1개(StuBody)
+     — 얼굴·옷·머리카락·안경이 모두 모델 자체의 3D 얼굴과 2048 텍스처에 들어 있다(별도 얼굴 판 없음).
+   · 표정(avatar.face 16종): 기본 'sparkle' 은 모델 원본 얼굴 그대로. 다른 표정이나 춤 표정일 때만
+     512×512 캔버스에 눈·입·볼터치를 그려 얼굴 앞에 얇은 데칼(StuFaceOverlay)로 덧씌운다
    · 옷 색(avatar.color): 겉옷 꼭짓점(TEXCOORD_1.x = 1 표시)만 고른 색으로 물들인다
+     — 셰이더 틴트(명도 유지)로 원본 옷 주름·음영 톤을 살린다
    · 소품(avatar.acc) · 코인 상점 의상(avatar.cos, 6부위): 3D 소품을 뼈에 붙인다
    · GNS_STU3D.dance(rig, 춤id, t): 코인 상점 춤 13종 + 기본 동작을 10관절 3D 로 춘다
    ===================================================================== */
 (function () {
   'use strict';
-  /* 얼굴 판(StudentFace) UV 범위 — 얼굴 판 정점 좌표(모델 단위)와 1:1 */
-  var FUV = { HW: 0.12152, TOP: 0.88792, BOT: 0.71404 };
-  /* 모델별 얼굴·머리·옷 정보 */
+  /* 표정 데칼(StuFaceOverlay) 범위 — 모델 좌표(키 1.0 · 앞 +Z)와 1:1 */
+  var FUV = { HW: 0.105, TOP: 0.852, BOT: 0.715 };
+  /* 모델별 얼굴·머리·옷 정보
+     cov: 원본 얼굴 텍스처의 눈·눈썹·입을 살색으로 덮는 반경 [rx, ry] (모델 단위) */
   var MODELS = {
-    boy1:  { skin: '#F0C6A6', brow: '#4C3325', lash: '#2A1B15', eye: ['#2C160C', '#6E401D', '#C98B45'], rim: '#1C0F09',
-             eyeStyle: 'boy', mouth: 'open', browW: 0.0044, tintMean: '#7FC6B6', glasses: false },
-    boy2:  { skin: '#ECC2A1', brow: '#33333D', lash: '#1E1F2A', eye: ['#12224C', '#2F5FB8', '#8FC0F5'], rim: '#0E1834',
-             eyeStyle: 'boy', mouth: 'smile', browW: 0.0042, tintMean: '#CDB294', glasses: true },
-    girl1: { skin: '#F2C9A9', brow: '#7A4A30', lash: '#2C1A12', eye: ['#3A1D0C', '#8E5521', '#E0AA5C'], rim: '#2A1408',
-             eyeStyle: 'girl', mouth: 'open', browW: 0.0034, tintMean: '#F3E8D3', glasses: false },
-    girl2: { skin: '#EEC0A0', brow: '#30304A', lash: '#1A1B2E', eye: ['#241A56', '#5D4AB4', '#BCA6F5'], rim: '#1A123E',
-             eyeStyle: 'girl', mouth: 'smile', browW: 0.0034, tintMean: '#BBA5CF', glasses: false }
+    boy1:  { skin: '#F3BFA3', brow: '#4C3325', lash: '#2A1B15', eye: ['#2C160C', '#6E401D', '#C98B45'], rim: '#1C0F09',
+             eyeStyle: 'boy', mouth: 'open', browW: 0.0044, tintMean: '#7FC6B6', glasses: false,
+             cov: { eye: [0.0305, 0.0385], brow: [0.030, 0.010], mouth: [0.033, 0.019] } },
+    boy2:  { skin: '#F1CEB3', brow: '#33333D', lash: '#1E1F2A', eye: ['#12224C', '#2F5FB8', '#8FC0F5'], rim: '#0E1834',
+             eyeStyle: 'boy', mouth: 'smile', browW: 0.0042, tintMean: '#CDB294', glasses: true,
+             cov: { eye: [0.0275, 0.0355], brow: [0.028, 0.0095], mouth: [0.019, 0.013] } },
+    girl1: { skin: '#F4C4A2', brow: '#7A4A30', lash: '#2C1A12', eye: ['#3A1D0C', '#8E5521', '#E0AA5C'], rim: '#2A1408',
+             eyeStyle: 'girl', mouth: 'open', browW: 0.0034, tintMean: '#F3E8D3', glasses: false,
+             cov: { eye: [0.031, 0.039], brow: [0.029, 0.0095], mouth: [0.036, 0.020] } },
+    girl2: { skin: '#FBC8AA', brow: '#30304A', lash: '#1A1B2E', eye: ['#241A56', '#5D4AB4', '#BCA6F5'], rim: '#1A123E',
+             eyeStyle: 'girl', mouth: 'smile', browW: 0.0034, tintMean: '#BBA5CF', glasses: false,
+             cov: { eye: [0.029, 0.036], brow: [0.027, 0.0095], mouth: [0.020, 0.013] } }
   };
   var FACE_IDS = ['sparkle', 'wink', 'happy', 'cool', 'cat', 'blush', 'star', 'focus', 'surprise', 'sulk', 'heart', 'sleepy', 'smirk', 'teary', 'wink2', 'grin'];
 
@@ -39,7 +47,7 @@
      😊 표정 16종 — 512×512 캔버스에 그려 얼굴 판 텍스처로 올린다
      · 좌표는 모델 단위(x 오른쪽 · y 위쪽). 눈 한가운데 (EYE_X, EYE_Y)
      ===================================================================== */
-  var EYE_X = 0.0425, EYE_Y = 0.8055, EW = 0.0270, EH = 0.0300, BROW_Y = 0.8505, MOUTH_Y = 0.7445, NOSE_Y = 0.7715;
+  var EYE_X = 0.0435, EYE_Y = 0.8110, EW = 0.0262, EH = 0.0312, BROW_Y = 0.8550, MOUTH_Y = 0.7520, NOSE_Y = 0.7790;
   var FACE_TEX = {};
   function faceCanvas(id, model) {
     var M = MODELS[model] || MODELS.boy1;
@@ -51,21 +59,19 @@
     x.lineCap = 'round'; x.lineJoin = 'round';
     var SKIN = M.skin;
 
-    /* ---------- 피부 바탕 ---------- */
+    /* ---------- 투명 바탕 (얇은 표정 데칼) ----------
+       모델 원본 얼굴의 눈·눈썹·입 자리만 살색으로 부드럽게 덮고 그 위에 새 표정을 그린다 */
     (function () {
-      x.fillStyle = SKIN; x.fillRect(-0.3, 0.6, 0.6, 0.5);
-      /* 옆 가장자리만 아주 살짝 그늘 — 가운데는 고른 피부톤 */
-      var g = x.createLinearGradient(-0.121, 0, 0.121, 0);
-      g.addColorStop(0, 'rgba(150,92,74,.15)'); g.addColorStop(0.14, 'rgba(150,92,74,.03)'); g.addColorStop(0.5, 'rgba(255,235,215,.0)');
-      g.addColorStop(0.86, 'rgba(150,92,74,.03)'); g.addColorStop(1, 'rgba(150,92,74,.15)');
-      x.fillStyle = g; x.fillRect(-0.3, 0.6, 0.6, 0.5);
-      var gb = x.createLinearGradient(0, 0.718, 0, 0.742);
-      gb.addColorStop(0, 'rgba(165,100,80,.12)'); gb.addColorStop(1, 'rgba(165,100,80,0)');
-      x.fillStyle = gb; x.fillRect(-0.3, 0.70, 0.6, 0.045);
-      /* 이마 (머리카락 아래 옅은 그늘) */
-      var gf = x.createLinearGradient(0, 0.890, 0, 0.868);
-      gf.addColorStop(0, 'rgba(140,82,66,.22)'); gf.addColorStop(1, 'rgba(140,82,66,0)');
-      x.fillStyle = gf; x.fillRect(-0.3, 0.868, 0.6, 0.03);
+      var CV = M.cov || { eye: [0.032, 0.042], brow: [0.031, 0.012], mouth: [0.026, 0.017] };
+      function patch(cx, cy, rx, ry) {
+        x.save(); x.translate(cx, cy); x.scale(1, ry / rx);
+        var g = x.createRadialGradient(0, 0, rx * 0.60, 0, 0, rx);
+        g.addColorStop(0, rgba(SKIN, 1)); g.addColorStop(0.82, rgba(SKIN, 0.96)); g.addColorStop(1, rgba(SKIN, 0));
+        x.fillStyle = g; x.beginPath(); x.arc(0, 0, rx, 0, 7); x.fill(); x.restore();
+      }
+      patch(-EYE_X, EYE_Y, CV.eye[0], CV.eye[1]); patch(EYE_X, EYE_Y, CV.eye[0], CV.eye[1]);
+      patch(-(EYE_X + 0.001), BROW_Y + 0.001, CV.brow[0], CV.brow[1]); patch(EYE_X + 0.001, BROW_Y + 0.001, CV.brow[0], CV.brow[1]);
+      patch(0, MOUTH_Y, CV.mouth[0], CV.mouth[1]);
     })();
 
     var INK = M.lash;
@@ -90,11 +96,7 @@
         if (lines) { x.strokeStyle = 'rgba(220,96,104,' + (0.5 * a) + ')'; x.lineWidth = 0.0016; for (var i = -1; i <= 1; i++) { x.beginPath(); x.moveTo(bx + i * 0.0075 + 0.002, by - 0.006); x.lineTo(bx + i * 0.0075 - 0.002, by + 0.006); x.stroke(); } }
       });
     }
-    function nose() {
-      x.strokeStyle = 'rgba(150,88,68,.5)'; x.lineWidth = 0.0016;
-      x.beginPath(); x.moveTo(0.001, NOSE_Y + 0.0035); x.lineTo(0.0042, NOSE_Y); x.lineTo(0.0005, NOSE_Y - 0.0012); x.stroke();
-      x.fillStyle = 'rgba(255,235,220,.35)'; x.beginPath(); x.ellipse(-0.001, NOSE_Y + 0.0045, 0.0035, 0.0022, 0, 0, 7); x.fill();
-    }
+    function nose() { /* 모델 원본 3D 코를 그대로 둔다 (데칼은 눈·입만) */ }
 
     /* ---------- 눈 하나 ---------- */
     /* o: { mode:'open'|'happy'|'down', lid:0..1, iris:'normal'|'star'|'heart', wide:bool, lookX, lookY, tear:bool } */
@@ -278,9 +280,12 @@
     if (FACE_TEX[k]) return FACE_TEX[k];
     var t = new (T().CanvasTexture)(faceCanvas(id, model));
     t.anisotropy = 4; t.minFilter = T().LinearFilter; t.magFilter = T().LinearFilter; t.generateMipmaps = false;
-    t.flipY = false;
+    t.flipY = true;   /* 캔버스 위 = 모델 위 (PlaneGeometry uv 와 그대로 맞춘다) */
     t.userData = { stuShared: 1 };
-    return (FACE_TEX[k] = t);
+    FACE_TEX[k] = t;
+    MODELS[model]._faceTex = MODELS[model]._faceTex || {};
+    MODELS[model]._faceTex[id] = t;
+    return t;
   }
 
   var MC = {};
@@ -556,6 +561,11 @@
   function tint(rig, hex) {
     var s = rig.stu, mesh = s.bodyMesh; if (!mesh) return;
     var g = mesh.geometry, C = g.attributes.color, UV2 = g.attributes.uv2;
+    if (mesh.material && mesh.material.userData && mesh.material.userData.tintU) {
+      var U = mesh.material.userData.tintU;
+      if (hex) { U.uTintCol.value.set(hexNum(hex)); U.uTintAmt.value = 1; } else { U.uTintAmt.value = 0; }
+      return;
+    }
     if (!C) return;
     if (!s.origColor) { s.origColor = C.array.slice(0); s.origIC = C.itemSize || 3; }
     var O = s.origColor, A = C.array, ic = s.origIC, n = C.count || (O.length / ic);
@@ -585,18 +595,110 @@
     (s.parts || []).forEach(function (o) { if (o.parent) o.parent.remove(o); o.traverse(function (q) { if (q.material && !q.material.userData.stuShared) { if (q.material.map && !(q.material.map.userData && q.material.map.userData.stuShared)) q.material.map.dispose(); q.material.dispose(); } }); });
     s.parts = []; s.tick = [];
   }
+  /* =====================================================================
+     🎨 텍스처 모델(v8) 지원 — 메시 찾기 · 겉옷 셰이더 틴트 · 피부색 샘플 · 표정 데칼
+     ===================================================================== */
   function findMeshes(rig) {
-    var s = rig.stu, out = { bodyMesh: null, faceMesh: null, extraMesh: null };
+    var s = rig.stu, out = { bodyMesh: null, faceMesh: null, extraMesh: null, texMesh: null };
     rig.modelObj.traverse(function (o) {
       if (!o.isMesh && !o.isSkinnedMesh) return;
       var g = o.geometry;
-      if (g.attributes.uv && g.attributes.uv2 === undefined && o.material && o.material.name === 'StuFace') { out.faceMesh = o; return; }
+      if (o.name === 'StuFaceOverlay') return;
+      if (o.material && o.material.name === 'StuFace') { out.faceMesh = o; return; }
       if (g.attributes.color && o.name && o.name.indexOf('Extra') >= 0) { out.extraMesh = o; return; }
+      if (g.attributes.uv2) { if (!out.texMesh) { out.texMesh = o; out.bodyMesh = o; } return; }
       if (g.attributes.color) { if (!out.bodyMesh) out.bodyMesh = o; else if (!out.extraMesh) out.extraMesh = o; }
     });
-    if (!out.bodyMesh) rig.modelObj.traverse(function (o) { if ((o.isMesh || o.isSkinnedMesh) && o.geometry && o.geometry.attributes.color && !out.bodyMesh) out.bodyMesh = o; });
-    if (!out.faceMesh) rig.modelObj.traverse(function (o) { if ((o.isMesh || o.isSkinnedMesh) && o.geometry && o.geometry.attributes.uv && o.geometry.attributes.uv2 === undefined && !out.faceMesh) out.faceMesh = o; });
+    if (!out.bodyMesh) rig.modelObj.traverse(function (o) { if ((o.isMesh || o.isSkinnedMesh) && o.name !== 'StuFaceOverlay' && o.geometry && o.material && o.material.map && !out.bodyMesh) out.bodyMesh = o; });
     return out;
+  }
+  /* 겉옷 틴트 — TEXCOORD_1.x(uv2.x) 마스크 자리에만, 명도를 살려 고른 색으로 물들인다 */
+  function ensureTintMat(m) {
+    if (!m || m.userData.tintU) return;
+    var THREE = T();
+    var U = { uTintCol: { value: new THREE.Color(0x34518F) }, uTintAmt: { value: 0 } };
+    m.userData.tintU = U;
+    m.onBeforeCompile = function (sh) {
+      sh.uniforms.uTintCol = U.uTintCol; sh.uniforms.uTintAmt = U.uTintAmt;
+      sh.vertexShader = 'attribute vec2 uv2;\nvarying float vTintMask;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vTintMask = uv2.x;');
+      sh.fragmentShader = 'varying float vTintMask;\nuniform vec3 uTintCol;\nuniform float uTintAmt;\n' + sh.fragmentShader.replace('#include <map_fragment>',
+        '#include <map_fragment>\n  if (uTintAmt > 0.001) { float mk = smoothstep(0.35, 0.65, vTintMask) * uTintAmt; float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)); vec3 tc = uTintCol * (0.34 + 0.96 * lum); diffuseColor.rgb = mix(diffuseColor.rgb, tc, mk); }');
+    };
+    m.customProgramCacheKey = function () { return 'gnsStuTint'; };
+    m.needsUpdate = true;
+  }
+  /* 모델 텍스처에서 얼굴 피부색을 한 번만 샘플 (데칼 가리기 색을 원본과 맞춘다) */
+  function sampleSkin(rig) {
+    var s = rig.stu, M = MODELS[rig.model]; if (!M || M._skinSampled) return;
+    var mesh = s.bodyMesh; if (!mesh || !mesh.material || !mesh.material.map) return;
+    var g = mesh.geometry, P = g.attributes.position, UV = g.attributes.uv;
+    if (!P || !UV) return;
+    try {
+      var img = mesh.material.map.image; if (!img) return;
+      var cv = document.createElement('canvas'); cv.width = cv.height = 256;
+      var cx = cv.getContext('2d'); cx.drawImage(img, 0, 0, 256, 256);
+      var data = cx.getImageData(0, 0, 256, 256).data;
+      var rs = [], gs = [], bs = [];
+      for (var i = 0; i < P.count; i += 2) {
+        var x = P.getX(i), y = P.getY(i), z = P.getZ(i), ax = Math.abs(x);
+        if (ax < 0.05 || ax > 0.09 || y < 0.758 || y > 0.795 || z < 0.02) continue;
+        var u = UV.getX(i) % 1, v = UV.getY(i) % 1; if (u < 0) u += 1; if (v < 0) v += 1;
+        var px = Math.max(1, Math.min(254, Math.round(u * 255))), py = Math.max(1, Math.min(254, Math.round(v * 255)));
+        var k = (py * 256 + px) * 4, r = data[k], gg = data[k + 1], b = data[k + 2];
+        if (!(r > 150 && r > b * 1.15)) continue;   /* 그림자·눈·입·머리카락 제외 */
+        rs.push(r); gs.push(gg); bs.push(b);
+      }
+      if (rs.length < 8) return;
+      rs.sort(function (a, b) { return a - b; }); gs.sort(function (a, b) { return a - b; }); bs.sort(function (a, b) { return a - b; });
+      var mid = rs.length >> 1;
+      var h = function (q) { var t = Math.round(q).toString(16); return t.length < 2 ? '0' + t : t; };
+      M.skin = '#' + (h(rs[mid]) + h(gs[mid]) + h(bs[mid])).toUpperCase();
+    } catch (e) { }
+    M._skinSampled = 1;
+  }
+  /* 얼굴 앞에 붙일 얇은 표정 데칼 지오메트리 — 몸 메시 앞면 표면 z 를 격자로 샘플해 곡면을 따라간다 */
+  var FACE_GEO = {};
+  function faceOverlayGeo(model, bodyGeo) {
+    if (FACE_GEO[model]) return FACE_GEO[model];
+    var THREE = T(), NX = 7, NY = 6;
+    var x0 = -FUV.HW, x1 = FUV.HW, y0 = FUV.BOT, y1 = FUV.TOP;
+    var P = bodyGeo.attributes.position, n = P.count;
+    var pa = P.array, stride = P.itemSize || 3;
+    var g = new THREE.PlaneGeometry(x1 - x0, y1 - y0, NX, NY);
+    var pos = g.attributes.position, uv = g.attributes.uv;
+    var ym = (y0 + y1) / 2, xm = (x0 + x1) / 2;
+    var r2 = 0.012 * 0.012;
+    for (var i = 0; i < pos.count; i++) {
+      var lx = pos.getX(i), ly = pos.getY(i);
+      var wx = xm + lx, wy = ym + ly;
+      var bestZ = -1e9, bestD = 1e9;
+      for (var j = 0; j < n; j++) {
+        var vx = pa[j * stride], vy = pa[j * stride + 1];
+        var dx = vx - wx, dy = vy - wy; var d2 = dx * dx + dy * dy;
+        if (d2 < r2 && pa[j * stride + 2] > bestZ) bestZ = pa[j * stride + 2];
+        if (d2 < bestD) { bestD = d2; }
+      }
+      var z = bestZ > -1e8 ? bestZ : 0.11;
+      pos.setX(i, wx); pos.setY(i, wy); pos.setZ(i, z + 0.0045);
+      uv.setXY(i, (wx - x0) / (x1 - x0), (wy - y0) / (y1 - y0));
+    }
+    pos.needsUpdate = true; uv.needsUpdate = true;
+    g.computeVertexNormals();
+    g.userData = g.userData || {}; g.userData.stuShared = 1;
+    return (FACE_GEO[model] = g);
+  }
+  function buildFaceOverlay(rig, s) {
+    var THREE = T(), model = rig.model, mesh = s.bodyMesh;
+    if (!mesh || !rig.glbRawBones || !rig.glbRawBones.head) return;
+    var geo = faceOverlayGeo(model, mesh.geometry);
+    var mat = new THREE.MeshStandardMaterial({ map: faceTex('sparkle', model), transparent: true, alphaTest: 0.03, roughness: 0.95, metalness: 0.0, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+    mat.userData = { stuShared: 1 };
+    var o = new THREE.Mesh(geo, mat);
+    o.name = 'StuFaceOverlay'; o.renderOrder = 3; o.frustumCulled = false; o.visible = false;
+    var bp = s.a.bone.head;
+    o.position.set(-bp.x, -bp.y, -bp.z);
+    rig.glbRawBones.head.add(o);
+    s.faceOverlay = o; s.faceMat = mat;
   }
   function setFace(rig, id) {
     var s = rig.stu; if (!s || !s.faceMat) return;
@@ -606,6 +708,7 @@
     s.faceMat.map = faceTex(id, rig.model);
     s.faceMat.color.setRGB(1, 1, 1);
     s.faceMat.needsUpdate = true;
+    if (s.faceOverlay) s.faceOverlay.visible = (id !== 'sparkle');
   }
   function fxInit(rig) {
     var THREE = T(), s = rig.stu; if (s.fx) return;
@@ -627,12 +730,19 @@
     if (!s.meshes) {
       s.meshes = findMeshes(rig);
       s.bodyMesh = s.meshes.bodyMesh; s.faceMesh = s.meshes.faceMesh; s.extraMesh = s.meshes.extraMesh;
-      if (s.bodyMesh) { s.bodyMesh.material.roughness = 0.9; s.bodyMesh.material.metalness = 0.0; s.bodyMesh.material.needsUpdate = true; }
+      if (s.bodyMesh) {
+        var bm = s.bodyMesh.material;
+        if (bm) { bm.roughness = 0.92; bm.metalness = 0.02; if (bm.map) bm.map.anisotropy = 4; ensureTintMat(bm); bm.needsUpdate = true; }
+      }
       if (s.faceMesh) { s.faceMat = s.faceMesh.material; s.faceMat.roughness = 0.95; s.faceMat.metalness = 0.0; s.faceMat.side = T().DoubleSide; s.faceMesh.renderOrder = 1; s.faceMesh.frustumCulled = false; }
     }
     undress(rig);
     var a = s.a || (s.a = anchors(rig));
     if (!a) return;
+    if (!s.meshes.faceMesh) {
+      if (!s._skinTried) { s._skinTried = 1; sampleSkin(rig); }
+      if (!s.faceOverlay) buildFaceOverlay(rig, s);
+    }
     var cos = av.cos || [], tk = s.tick, ctx = { hair: '#4A3229' };
     var w = { head: wornOf(cos, 'head'), eye: wornOf(cos, 'eye'), body: wornOf(cos, 'body'), back: wornOf(cos, 'back'), hand: wornOf(cos, 'hand'), aura: wornOf(cos, 'aura') };
     var acc = av.acc || 'none';
@@ -814,14 +924,17 @@
         var om = o.userData.origMat;
         if (om && om.blending === 2) { o.visible = false; return; }          /* 빛 효과(더하기 섞기)는 동상에서 감춘다 */
         if (om && om.map && om.transparent && o.renderOrder === 2) { o.visible = false; return; }
+        if (o.name === 'StuFaceOverlay') { o.visible = false; return; }   /* 표정 데칼은 동상에서 감춘다 */
         o.material = o.isSkinnedMesh ? g.skin : g.mesh;
+      } else if (o.name === 'StuFaceOverlay') {
+        if (s && s.faceOverlay) s.faceOverlay.visible = (s.curFace && s.curFace !== 'sparkle');
       } else if (o.userData.origMat) { o.material = o.userData.origMat; o.visible = true; o.userData.origMat = null; }
     });
     if (s && s.fx) { s.fx.on = false; s.fx.g.visible = false; }
     rig.stuGold = !!on;
   }
   window.GNS_STU3D = {
-    version: 7, setGold: setGold, dress: dress, undress: undress, tick: tick, dance: dance,
+    version: 8, setGold: setGold, dress: dress, undress: undress, tick: tick, dance: dance,
     DANCES: Object.keys(DANCE), FACE: FACE_IDS, faceCanvas: faceCanvas, faceTex: faceTex, MODELS: MODELS, FUV: FUV,
     ITEMS: { head: Object.keys(HEAD), eye: Object.keys(EYE), body: Object.keys(BODYX), back: Object.keys(BACK), hand: Object.keys(HAND), aura: Object.keys(AURA) }
   };
