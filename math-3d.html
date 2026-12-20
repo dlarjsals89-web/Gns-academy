@@ -9428,6 +9428,24 @@ window.GNS = GNS;
     out.star = 0.25 * w;
     return out;
   }
+  /* 💥 구름 걷힘 — 황금 섬광 + 충격파 고리 + 사방으로 튀는 빛가루 */
+  function eraMistBurst(isl) {
+    try {
+      var R = isl.R || 50, y = (isl.terrain ? isl.terrain.heightAt(0, 0) : 0) + 8;
+      var fl = sprite(TEX.glow, 0xFFE7A0, R * 1.2, 0.95); fl.position.set(0, y, 0); isl.group.add(fl);
+      ERA_ANIMS.push({ kind: 'flash', s: fl, g: isl.group, t: 0, dur: 1.2, a: R * 1.2, b: R * 6.0, op: 0.95 });
+      var ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1.0, 48), new THREE.MeshBasicMaterial({ color: 0xFFF2C8, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+      ring.rotation.x = -Math.PI / 2; ring.position.set(0, y - 6, 0); isl.group.add(ring);
+      ERA_ANIMS.push({ kind: 'ring', m: ring, g: isl.group, t: 0, dur: 1.1, a: R * 0.2, b: R * 1.9 });
+      var sp = [];
+      for (var i = 0; i < 26; i++) {
+        var s = sprite(TEX.spark || TEX.glow, i % 3 ? 0xFFE9A8 : 0xFFFFFF, 3.2, 1); s.position.set(0, y, 0); isl.group.add(s);
+        var a = Math.random() * TAU, up = 0.3 + Math.random() * 0.9;
+        sp.push({ s: s, v: new THREE.Vector3(Math.cos(a), up, Math.sin(a)).multiplyScalar(R * (0.9 + Math.random() * 0.9)) });
+      }
+      ERA_ANIMS.push({ kind: 'sparks', list: sp, g: isl.group, t: 0, dur: 1.4, y: y });
+    } catch (e) { }
+  }
   function celeBanner(txt, withSkip) {
     var el = CELE.el;
     if (!el) {
@@ -9512,7 +9530,10 @@ window.GNS = GNS;
         cur = it.isl.id;
         if (CELE.mistHold[cur]) {
           setView('all');
-          celeWait(600, function () {
+          /* 전체 하늘에서 그 섬 가까이로 다가가 구름이 터지는 순간을 크게 보여 준다 */
+          var cIsl = islById[cur];
+          if (cIsl) { var cR = cIsl.R || 50; fly.target.copy(cIsl.center); fly.pos.copy(cIsl.center).add(new THREE.Vector3(cR * 0.6, cR * 1.7, cR * 3.0)); fly.active = true; controls.enabled = false; }
+          celeWait(1100, function () {
             delete CELE.mistHold[cur]; climbApplyVisuals();
             celeBanner('☁️ 구름이 걷히고 새 시대가 열렸어요 — ' + (THEME[cur].era || THEME[cur].name));
             celeWait(1500, function () { setView(cur); celeWait(500, step); });
@@ -10278,15 +10299,22 @@ window.GNS = GNS;
     if (isl._climbMist) return isl._climbMist;
     var g = new THREE.Group(), R = isl.R;
     /* ☁️ 아직 못 간 시대의 섬 — 반투명 구름(섬 모양은 비치고 건물은 흐리게). 그 섬에 들어서면 구름이 걷힌다 */
-    var m1 = sprite(TEX.smoke, 0xEEF3FF, R * 2.9, 0.66, false); m1.position.set(0, 8, 0); g.add(m1);
-    var m2 = sprite(TEX.smoke, 0xDCE6F8, R * 1.7, 0.55, false); m2.position.set(-R * 0.3, 18, R * 0.12); g.add(m2);
-    var m3 = sprite(TEX.smoke, 0xF6F8FF, R * 1.5, 0.5, false); m3.position.set(R * 0.3, 9, -R * 0.1); g.add(m3);
-    var m4 = sprite(TEX.cloud || TEX.smoke, 0xFFFFFF, R * 2.3, 0.5, false); m4.position.set(R * 0.1, 16, R * 0.3); g.add(m4);
-    [m1, m2, m3, m4].forEach(function (s) { s.userData.op0 = s.material.opacity; s.userData.sc0 = s.scale.x; s.userData.x0 = s.position.x; });
+    /* 진하게 덮는 구름 — 가운데 큰 덩어리 + 둘레 7덩어리(섬 옆면까지 감싼다). 걷힐 때는 바깥으로 터져 나간다 */
+    var list = [];
+    var c0 = sprite(TEX.smoke, 0xF4F7FF, R * 3.4, 0.95, false); c0.position.set(0, 9, 0); c0.userData.dir = new THREE.Vector3(0, 1, 0); g.add(c0); list.push(c0);
+    var c1 = sprite(TEX.cloud || TEX.smoke, 0xFFFFFF, R * 2.4, 0.85, false); c1.position.set(0, 18, R * 0.15); c1.userData.dir = new THREE.Vector3(0, 1.2, 0.3); g.add(c1); list.push(c1);
+    for (var ci = 0; ci < 7; ci++) {
+      var a = ci / 7 * TAU, rr = R * 0.62;
+      var s = sprite(ci % 2 ? TEX.smoke : (TEX.cloud || TEX.smoke), ci % 3 ? 0xEAF0FC : 0xFFFFFF, R * 1.9, 0.9, false);
+      s.position.set(Math.cos(a) * rr, 2 + (ci % 3) * 5, Math.sin(a) * rr);
+      s.userData.dir = new THREE.Vector3(Math.cos(a), 0.35, Math.sin(a));
+      g.add(s); list.push(s);
+    }
+    list.forEach(function (s) { s.userData.op0 = s.material.opacity; s.userData.sc0 = s.scale.x; s.userData.x0 = s.position.x; s.userData.p0 = s.position.clone(); });
     g.traverse(function (o) { o.userData.climb = true; });
     g.visible = false;
     isl.group.add(g);
-    isl._climbMist = { group: g, sprites: [m1, m2, m3, m4], dissolve: 0 };
+    isl._climbMist = { group: g, sprites: list, dissolve: 0, R: R };
     return isl._climbMist;
   }
   var climbBeacon = null;
@@ -10403,9 +10431,9 @@ window.GNS = GNS;
       if (mist) {
         if (fut) {
           mist.dissolve = 0; mist.group.visible = true;
-          mist.sprites.forEach(function (s) { s.material.opacity = s.userData.op0; s.scale.set(s.userData.sc0, s.userData.sc0, 1); s.position.x = s.userData.x0; });
+          mist.sprites.forEach(function (s) { s.material.opacity = s.userData.op0; s.scale.set(s.userData.sc0, s.userData.sc0, 1); s.position.copy(s.userData.p0); });
         } else if (mist.group.visible && isl._mistWas && CELE.ready && view === 'all' && !CLIMB.demo) {
-          if (!mist.dissolve) mist.dissolve = 0.0001;      /* 구름이 양옆으로 퍼지며 걷힌다 */
+          if (!mist.dissolve) { mist.dissolve = 0.0001; eraMistBurst(isl); }      /* 💥 구름이 사방으로 터지며 걷힌다 */
         } else if (!mist.dissolve) mist.group.visible = false;
       }
       isl._mistWas = fut;
@@ -11656,6 +11684,19 @@ window.GNS = GNS;
         if (ck >= 1) { an.mats.forEach(function (mm) { mm.clippingPlanes = null; mm.needsUpdate = true; }); try { spawnFlash(an.isl, an.lot, true); } catch (e) { } ERA_ANIMS.splice(ea, 1); }
         continue;
       }
+      if (an.kind === 'flash' || an.kind === 'ring' || an.kind === 'sparks') {
+        var fk = clamp(an.t / an.dur, 0, 1), fe = 1 - Math.pow(1 - fk, 3);
+        if (an.kind === 'flash') { var fs = an.a + (an.b - an.a) * fe; an.s.scale.set(fs, fs, 1); an.s.material.opacity = an.op * (1 - fk) * (1 - fk); }
+        else if (an.kind === 'ring') { var rs = an.a + (an.b - an.a) * fe; an.m.scale.set(rs, rs, 1); an.m.material.opacity = 0.8 * (1 - fk); }
+        else an.list.forEach(function (p) { p.s.position.set(p.v.x * fe, an.y + p.v.y * fe - 18 * fk * fk, p.v.z * fe); p.s.material.opacity = 1 - fk; });
+        if (fk >= 1) {
+          if (an.s) { an.g.remove(an.s); an.s.material.dispose(); }
+          if (an.m) { an.g.remove(an.m); an.m.geometry.dispose(); an.m.material.dispose(); }
+          if (an.list) an.list.forEach(function (p) { an.g.remove(p.s); p.s.material.dispose(); });
+          ERA_ANIMS.splice(ea, 1);
+        }
+        continue;
+      }
       if (an.kind === 'day') {
         /* 🌅 해가 뜨고 지는 하루 — 새벽(분홍·주황) → 한낮(그 섬의 하늘) → 노을(붉은 주황) */
         var dk2 = clamp(an.t / an.dur, 0, 1);
@@ -11681,12 +11722,12 @@ window.GNS = GNS;
     for (var md2 = 0; md2 < ISLANDS.length; md2++) {
       var mst = ISLANDS[md2]._climbMist;
       if (!mst || !mst.dissolve) continue;
-      mst.dissolve += dt / 2.4;
-      var dk = Math.min(1, mst.dissolve);
-      mst.sprites.forEach(function (s, si) {
-        s.material.opacity = s.userData.op0 * (1 - dk) * (1 - dk);
-        var sc = s.userData.sc0 * (1 + dk * 0.9); s.scale.set(sc, sc, 1);
-        s.position.x += (si % 2 ? 1 : -1) * dt * 22 * dk;
+      mst.dissolve += dt / 1.5;
+      var dk = Math.min(1, mst.dissolve), de = 1 - Math.pow(1 - dk, 3);
+      mst.sprites.forEach(function (s) {
+        s.material.opacity = s.userData.op0 * Math.pow(1 - dk, 1.6);
+        var sc = s.userData.sc0 * (1 + de * 1.3); s.scale.set(sc, sc, 1);
+        s.position.copy(s.userData.p0).addScaledVector(s.userData.dir, de * (mst.R || 50) * 1.5);
       });
       if (dk >= 1) { mst.dissolve = 0; mst.group.visible = false; }
     }
