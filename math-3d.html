@@ -9257,6 +9257,45 @@ window.GNS = GNS;
     A.box(3, 6.6, 1.4, 0.12, GD, 0, 0.3, 3.5); for (var g = 0; g < 14; g++) A.box(3, 0.08, 1.8, 0.08, GD, -3.2 + g * 0.5, 0.3, 3.5);
     A.box(3, 1.2, 2.0, 0.2, GD, 0, 0.3, 3.5); A.ball(3, 0.3, GD, 0, 2.6, 3.5);
   });
+  /* 올림피아 제우스 신전 — 오늘날의 모습처럼 무너진 기둥과 떨어진 기둥 마디, 그리고 황금·상아의 거대한 좌상(고대 7대 불가사의) */
+  FB.zeusOlympia = famous(function (A) {
+    A.box(1, 10.0, 0.9, 6.8, 'stone2', 0, 0, 0); A.box(1, 9.4, 0.3, 6.2, 'stone', 0, 0.9, 0);
+    var hs = [4.2, 1.6, 0.9, 3.0, 0.6, 2.2, 4.2, 1.2, 0.8, 2.6, 0.5, 3.4];
+    for (var i = 0; i < 6; i++) {
+      [2.7, -2.7].forEach(function (z, side) {
+        var h = hs[(i + side * 6) % 12], st = h > 2.5 ? 2 : 1;
+        A.cyl(st, 0.36, 0.4, h, 12, 'stone', -3.8 + i * 1.52, 1.2, z);
+        if (h > 3.5) A.box(2, 1.0, 0.3, 1.0, 'stone2', -3.8 + i * 1.52, 1.2 + h, z);
+      });
+    }
+    /* 쓰러진 기둥 마디 */
+    for (var d = 0; d < 5; d++) { var m = A.cyl(1, 0.4, 0.4, 0.8, 12, 'stone', 3.0 + (d % 3) * 0.9, 0.9 + 0.4, -1.0 + d * 0.55); if (m) { m.rotation.z = Math.PI / 2; m.position.y = 1.6; } }
+    /* 황금·상아 제우스 좌상 */
+    A.box(2, 2.6, 1.0, 2.2, 'stone2', -0.6, 1.2, 0);
+    A.box(3, 1.9, 1.6, 1.5, 0xF2E6CC, -0.6, 2.2, -0.1);
+    A.box(3, 1.6, 0.5, 1.8, 0xF2E6CC, -0.6, 3.8, 0.4);
+    A.box(3, 1.2, 2.2, 1.0, 'gold', -0.6, 4.3, -0.3);
+    A.box(3, 1.9, 2.8, 0.3, 'gold', -0.6, 2.2, -0.9);
+    A.ball(3, 0.55, 0xF2E6CC, -0.6, 7.0, -0.3); A.ball(3, 0.58, 'gold', -0.6, 7.25, -0.38, 0.6);
+    A.box(3, 0.3, 2.6, 0.3, 'gold', 0.4, 3.9, 0.2); A.ball(3, 0.3, 'gold', 0.4, 6.7, 0.2);
+    A.box(3, 0.3, 0.3, 1.1, 0xF2E6CC, -1.4, 5.4, 0.3);
+  });
+  /* 에페소스 아르테미스 신전 — 두 겹 기둥 숲(127개)으로 훨씬 넓고 크다 */
+  FB.artemis = famous(function (A) {
+    for (var s = 0; s < 4; s++) A.box(1, 11.0 - s * 0.4, 0.26, 8.2 - s * 0.4, s % 2 ? 'stone' : 'stone2', 0, s * 0.26, 0);
+    var y0 = 1.04;
+    for (var r = 0; r < 2; r++) {
+      var zx = 3.5 - r * 0.85, xx = 4.8 - r * 0.85;
+      for (var i = 0; i < 10; i++) { var x = -4.8 + i * (9.6 / 9); fbColumn(A, i < 5 ? 1 : 2, x * (1 - r * 0.18), zx, y0, 4.4, 0.2, 'wall', 'gold'); fbColumn(A, 2, x * (1 - r * 0.18), -zx, y0, 4.4, 0.2, 'wall', 'gold'); }
+      for (var j = 1; j < 6; j++) { var z = -zx + j * (2 * zx / 6); fbColumn(A, 2, xx, z, y0, 4.4, 0.2, 'wall', 'gold'); fbColumn(A, 2, -xx, z, y0, 4.4, 0.2, 'wall', 'gold'); }
+    }
+    A.box(2, 5.6, 4.0, 3.2, 'wall2', 0, y0, 0);
+    A.box(3, 10.4, 0.55, 7.6, 'wall', 0, y0 + 4.4, 0);
+    for (var f = 0; f < 20; f++) A.box(3, 0.3, 0.3, 0.1, 'gold', -4.75 + f * 0.5, y0 + 4.55, 3.82);
+    A.gable(3, 7.8, 1.3, 10.6, 0x8A5A3A, 0, y0 + 4.95, 0, Math.PI / 2);
+    A.gable(3, 7.0, 1.1, 0.2, 'wall', 0, y0 + 4.95, 3.75);
+    A.ball(3, 0.35, 'gold', 0, y0 + 6.1, 3.8);
+  });
   /* 건축물마다 서 있던 땅과 실제 규모 */
   var FB_SITE = {
     pyramid: { size: 1.4 }, sphinx: { size: 1.1 }, obelisk: { size: 0.9 }, karnak: { size: 1.15, water: 'front' },
@@ -9264,7 +9303,7 @@ window.GNS = GNS;
     ishtar: { size: 1.0 }, hatshepsut: { size: 1.2, cliff: true }, hanging: { size: 1.1, water: 'front', palms: 4 }, knossos: { size: 1.0, hill: 1.2 }, lionGate: { size: 0.9, hill: 1.6, rock: true },
     parthenon: { size: 1.2, hill: 2.2, rock: true }, pharos: { size: 1.25, water: 'around' }, tholos: { size: 0.95, mountain: true },
     theater: { size: 1.1, hill: 0.8 }, colossus: { size: 1.1, water: 'around' }, mausoleum: { size: 1.05 },
-    artemis: { size: 1.15 }, zeusOlympia: { size: 1.1, forest: 7, forestCol: 0x6E8E50 }, erechtheion: { size: 0.95, hill: 2.2, rock: true }, stoa: { size: 1.0 },
+    artemis: { size: 1.2, water: 'front' }, zeusOlympia: { size: 1.1, forest: 7, forestCol: 0x6E8E50 }, erechtheion: { size: 0.95, hill: 2.2, rock: true }, stoa: { size: 1.0 },
     persepolis: { size: 1.2, mountain: true }, sanchi: { size: 1.0, hill: 1.4 },
     colosseum: { size: 1.35 }, pantheon: { size: 1.15 }, arch: { size: 0.95 }, aqueduct: { size: 1.15, water: 'under' }, greatwall: { size: 1.0 },
     petra: { size: 1.1, cliff: true }, maisonCarree: { size: 0.95 }, teotihuacan: { size: 1.3 }, santangelo: { size: 1.05, water: 'front' },
