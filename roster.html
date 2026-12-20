@@ -32,6 +32,7 @@
   .row .tag{font-size:11px;padding:2px 7px;border-radius:999px;background:#F1F2F6;color:var(--sub);white-space:nowrap}
   .row .tag.dup{background:#FFF1E6;color:var(--warn)}
   .row .tag.chk{background:#FFF8D6;color:#7A5B00}
+  .row .tag.hand{background:#EEF4FF;color:#2F4B9A;font-weight:700}
   .empty{color:var(--sub);text-align:center;padding:30px 10px;background:#fff;border:1px dashed var(--line);border-radius:12px}
   /* 편집 시트 */
   .sheet-bg{position:fixed;inset:0;background:rgba(15,20,35,.45);z-index:80;display:none}
@@ -41,7 +42,10 @@
   .sheet h2 .x{margin-left:auto;padding:4px 10px}
   .f{display:block;margin:10px 0}
   .f>span{display:block;font-size:13px;color:var(--sub);margin-bottom:4px}
-  .f input,.f select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:15px;background:#fff;color:var(--ink)}
+  .f input,.f select,.f textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:15px;background:#fff;color:var(--ink)}
+  .f textarea{resize:vertical;min-height:58px;line-height:1.45;font-family:inherit}
+  .hand-presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .hand-presets button{font:inherit;font-size:12.5px;padding:4px 9px;border-radius:999px;border:1px solid #D9DCEA;background:#F4F6FC;color:#33406B;cursor:pointer;-webkit-tap-highlight-color:transparent}
   .two{display:grid;grid-template-columns:1fr 1.6fr;gap:8px}
   .chk{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--sub);margin:4px 0 0}
   .sec{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
@@ -81,6 +85,11 @@
     </div>
     <label class="chk"><input type="checkbox" id="fAuto" checked> 같은 학년에서 이 단원 앞의 단원은 ‘완료’로 표시</label>
     <label class="f"><span>메모 <i>(선택)</i></span><input id="fMemo" maxlength="40" placeholder="예: 화·목 7시 반"></label>
+    <label class="f"><span>✍️ 필체 메모 <i>(선택 · AI 채점에 자동 반영)</i></span>
+      <textarea id="fHand" maxlength="240" rows="2" placeholder="예: 7에 가로획 없음, 4랑 9 비슷함, 분수 막대 기울어짐"></textarea>
+    </label>
+    <div class="hand-presets" id="fHandPresets" aria-label="필체 메모 빠른 문구"></div>
+    <p class="note">이 학생 시험지를 AI가 읽을 때 숫자·수식 판독에 참고해요. 비워 두면 예전과 똑같이 채점해요.</p>
 
     <div class="sec">
       <h3>🔒 학생 비밀번호 <span class="note" id="pinState"></span></h3>
@@ -120,7 +129,24 @@
      · 이 기기 명부(gns-students-v1)에만 있는 학생은 지우지 않고 서버에 합쳐 올린다.
      ===================================================================== */
   var STU = 'gns-students-v1', DEL = 'gns-deleted-ids-v1', CFG = 'gns-cloud-v1', ROW = 'gns-main';
-  var ROSTER = ['name', 'grade', 'memo', 'pin', 'avatar', 'statuses', 'startUnit', 'rAt'];
+  var ROSTER = ['name', 'grade', 'memo', 'handwritingNote', 'pin', 'avatar', 'statuses', 'startUnit', 'rAt'];
+  var HAND_MAX = 240;
+  var HAND_PRESETS = ['7에 가로획 없음', '4랑 9 비슷함', '1과 7 비슷함', '0과 6 비슷함', '분수 막대 기울어짐', '소수점 흐리게 씀', '−와 = 헷갈림'];
+  function appendHandPreset(text, add) {
+    var parts = String(text || '').split(/\s*[,;]\s*/).map(function (x) { return x.trim(); }).filter(Boolean);
+    if (parts.indexOf(add) < 0) parts.push(add);
+    var out = parts.join(', ');
+    while (out.length > HAND_MAX && parts.length > 1) { parts.shift(); out = parts.join(', '); }
+    return out.slice(0, HAND_MAX);
+  }
+  (function () {
+    var host = document.getElementById('fHandPresets'); if (!host) return;
+    HAND_PRESETS.forEach(function (p) {
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = '+ ' + p;
+      b.addEventListener('click', function () { var t = document.getElementById('fHand'); if (t) t.value = appendHandPreset(t.value, p); });
+      host.appendChild(b);
+    });
+  })();
   var $ = function (s) { return document.querySelector(s); };
   var LOCK = window.GNS_LOCK;
 
@@ -320,6 +346,7 @@
         '<span class="meta">' + (u ? esc(u.name) : '단원 미정') + (s.memo ? ' · ' + esc(s.memo) : '') + '</span>' +
         (s.pin && s.pin.hash ? '<span class="tag">🔒</span>' : '') +
         (cnt[s.name] > 1 ? '<span class="tag dup">같은 이름 ' + cnt[s.name] + '명</span>' : '') +
+        (s.handwritingNote ? '<span class="tag hand" title="' + esc(s.handwritingNote) + '">✍️ 필체</span>' : '') +
         (/명부 복구/.test(s.memo || '') ? '<span class="tag chk">확인 필요</span>' : '') +
         '</div>';
       var next = l[l.indexOf(s) + 1];
@@ -354,6 +381,7 @@
     fillUnits(u ? u.id : '');
     $('#fAuto').checked = !s;
     $('#fMemo').value = s ? (s.memo || '') : '';
+    $('#fHand').value = s ? (s.handwritingNote || '') : '';
     $('#fPin').value = '';
     $('#pinState').textContent = s && s.pin && s.pin.hash ? '· 지금 잠겨 있음' : '· 없음';
     $('#pinClear').hidden = !(s && s.pin && s.pin.hash);
@@ -417,6 +445,7 @@
     var pin = String($('#fPin').value || '').replace(/\D/g, '');
     if (pin && pin.length !== 4) { toast('비밀번호는 숫자 4자리예요'); return; }
     var grade = $('#fGrade').value, unit = $('#fUnit').value, auto = $('#fAuto').checked, memo = String($('#fMemo').value || '').trim().slice(0, 40);
+    var hand = String($('#fHand').value || '').replace(/\s+/g, ' ').trim().slice(0, HAND_MAX);
     var id = EDIT, before = id ? find(id) : null;
     var courseChanged = !before || before.grade !== grade || (unit || '') !== ((curUnit(before) || {}).id || '');
     $('#saveBtn').disabled = true;
@@ -430,6 +459,7 @@
           doc.students.push(st); id = st.id;
         }
         st.name = name; st.memo = memo;
+        st.handwritingNote = hand;
         if (courseChanged || !before) setCourse(st, grade, unit, auto);
         if (rec) st.pin = rec; else if (pinClear) st.pin = null;
         if (AV) st.avatar = AV;

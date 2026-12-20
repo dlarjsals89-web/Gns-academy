@@ -3227,6 +3227,7 @@ window.GNS = GNS;
       rAt: +raw.rAt || 0,
       cqOff: (raw.cqOff && typeof raw.cqOff === 'object') ? raw.cqOff : undefined,
       startUnit: (typeof raw.startUnit === 'string') ? raw.startUnit : '',
+      handwritingNote: String(raw.handwritingNote == null ? '' : raw.handwritingNote).replace(/\s+/g, ' ').trim().slice(0, 240),
       avatar: normAvatarOf(raw.avatar)
     };
     if (!st.first) stampFirst(st);
@@ -3264,7 +3265,7 @@ window.GNS = GNS;
           exams: st.exams || [], first: stampFirst(st),
           pin: st.pin ? { salt: st.pin.salt, hash: st.pin.hash, alg: st.pin.alg || 'sha256', at: st.pin.at } : null,
           demo: !!st.demo, rAt: +st.rAt || 0, cqOff: st.cqOff || undefined,
-          startUnit: st.startUnit || undefined, avatar: normAvatarOf(st.avatar)
+          startUnit: st.startUnit || undefined, handwritingNote: st.handwritingNote || undefined, avatar: normAvatarOf(st.avatar)
         };
       }),
       examLog: examStore.records.filter(function (r) { return !r.demo; })
@@ -4654,7 +4655,7 @@ window.GNS = GNS;
     return { students: stu, exams: { version: 1, records: recs } };
   }
   function cloudSig(doc) { var s = JSON.stringify(doc); return s.length + '|' + seedOf(s); }
-  var ROSTER_KEYS = ['name', 'grade', 'memo', 'pin', 'avatar', 'statuses', 'startUnit', 'rAt'];
+  var ROSTER_KEYS = ['name', 'grade', 'memo', 'handwritingNote', 'pin', 'avatar', 'statuses', 'startUnit', 'rAt'];
   function gnsEditMerge(mine, other) {
     var ox = Array.isArray(other.exams) ? other.exams : [];
     if (ox.length && Array.isArray(mine.exams)) {

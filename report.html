@@ -129,6 +129,13 @@ tr.cur td{background:#eef4ff}
 header .rnav{color:#fff;text-decoration:none;font-weight:800;font-size:13px;padding:6px 11px;border-radius:999px;background:rgba(255,255,255,.16);white-space:nowrap}
 header .rnav:hover{background:rgba(255,255,255,.28)}
 html.in-desk header .rnav{display:none}
+/* ===== ✍️ 학생 필체 메모 (AI 채점 반영) ===== */
+.hand-box{border:1px solid #D6DFFB;background:#F7F9FF;border-radius:10px;padding:10px 12px;margin:4px 0 12px;font-size:13px}
+.hand-box b{font-size:13.5px;color:#1d3a8a}
+.hand-box textarea{width:100%;min-height:54px;margin-top:5px;font-size:13.5px;line-height:1.45;resize:vertical}
+.hand-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.hand-chips button.hk{font:inherit;font-size:12px;padding:3px 8px;border-radius:999px;border:1px solid #D9DCEA;background:#fff;color:#33406B;cursor:pointer}
+.hand-sugbtn{font:inherit;font-size:12.5px;font-weight:800;padding:5px 10px;border-radius:8px;border:1px solid #C7D2F5;background:#EEF3FF;color:#2F4B9A;cursor:pointer}
 </style></head><body>
 <div class="rgate on" id="rgate" role="dialog" aria-modal="true" aria-labelledby="rgT"><div class="box">
  <div style="font-size:54px">🔒</div>
@@ -351,7 +358,75 @@ function render(){
    · 원장님 코드(GNS_STAFF_CODE)가 필요하다 — 인쇄실(print.html·print-room.html)에 넣어 둔 코드(gns-print-staff-v1)를 같이 쓴다.
    · 검토 완료 표시는 이 브라우저(gns-report-reviewed-v1)에만 저장한다. */
 const PH_REV_KEY="gns-report-reviewed-v1",PH_CODE_KEY="gns-print-staff-v1";
-const PH={items:[],cache:{},cur:null};
+const PH={items:[],cache:{},cur:null,sug:{}};
+/* ============ ✍️ 학생 필체 메모 — AI 채점 프롬프트에 자동 반영 (2026-12-20) ============
+   · 학생 명부(gns-students-v1 · 서버 gns-main students)의 handwritingNote 에 저장하고 rAt 을 찍는다.
+   · 시험장(exam-zone.html)이 AI로 채점할 때 이 학생에게 handwritingNote 가 있으면
+     "이 학생 필체 특징: … — 이 특징을 감안해 숫자와 수식을 판독하세요" 줄을 지시문에 넣는다. */
+const HAND_PRESETS_R=["7에 가로획 없음","4랑 9 비슷함","1과 7 비슷함","0과 6 비슷함","분수 막대 기울어짐","소수점 흐리게 씀","−와 = 헷갈림"];
+function handNoteOf(sid){sid=String(sid||"");let found="";stuDocs().forEach(d=>(d.students||[]).forEach(s=>{if(s&&String(s.id)===sid&&s.handwritingNote)found=String(s.handwritingNote)}));return found}
+function handAppendR(text,add){const t=String(text||"").replace(/\s+/g," ").trim(),a=String(add||"").replace(/\s+/g," ").trim();if(!a)return t.slice(0,240);if(t.split(/\s*,\s*/).indexOf(a)>=0)return t;let out=t?t.replace(/[\s,;]+$/,"")+", "+a:a;while(out.length>240&&out.indexOf(", ")>=0)out=out.slice(out.indexOf(", ")+2);return out.slice(0,240)}
+async function saveHandNote(sid,note){
+ sid=String(sid||"");const v=String(note==null?"":note).replace(/\s+/g," ").trim().slice(0,240);
+ if(!sid)throw new Error("학생을 찾지 못했어요");
+ let saved=false;const now=Date.now(),c=cloudCfgR();
+ if(c.url&&c.key){
+  const r=await fetch(c.url+"/rest/v1/gns_state?id=eq.gns-main&select=students",{headers:{apikey:c.key,Authorization:"Bearer "+c.key},cache:"no-store"});
+  if(!r.ok)throw new Error("서버 읽기 HTTP "+r.status);
+  const row=(await r.json())[0];
+  if(row&&row.students&&Array.isArray(row.students.students)){
+   const st=row.students.students.find(s=>s&&String(s.id)===sid);
+   if(st){if(v)st.handwritingNote=v;else delete st.handwritingNote;st.rAt=now;
+    const p=await fetch(c.url+"/rest/v1/gns_state?on_conflict=id",{method:"POST",headers:{apikey:c.key,Authorization:"Bearer "+c.key,"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({id:"gns-main",students:row.students,updated_at:new Date().toISOString()})});
+    if(!p.ok)throw new Error("서버 저장 HTTP "+p.status);saved=true}
+  }
+ }
+ try{const sd=readLS(STU_KEY);if(sd&&Array.isArray(sd.students)){const st=sd.students.find(s=>s&&String(s.id)===sid);if(st){if(v)st.handwritingNote=v;else delete st.handwritingNote;st.rAt=now;localStorage.setItem(STU_KEY,JSON.stringify(sd));saved=true}}}catch(e){}
+ try{await pullCloud();reloadLive()}catch(e){}
+ if(!saved)throw new Error("명부에서 학생을 찾지 못했어요");
+ return{cloud:!!(c.url&&c.key)};
+}
+/* 원장님이 AI 오판을 고친 문항에서 필체 메모 초안을 만든다 (AI가 학생 답을 잘못 읽은 경우) */
+function phHandSuggests(it,ed){
+ const out=[];
+ Object.keys(ed||{}).forEach(k=>{
+  const a=(it.answers||[])[+k];if(!a)return;
+  const e=ed[k]||{};const aiOk=a.ai_ok!=null?!!a.ai_ok:!!a.ok,nowOk=!!e.ok;
+  if(nowOk===aiOk)return;
+  const label=String(a.label||a.no||"문항"),ca=String(a.correct_answer||"").trim(),sa=String(a.student_answer||"").trim();
+  if(nowOk&&ca&&sa&&sa!==ca)out.push(label+"번: '"+ca+"' → AI가 '"+sa+"'로 잘못 읽음");
+ });
+ return out;
+}
+function phHandBox(it,aid){
+ const sid=String(it.student_id||"");
+ const box=el("div",null,"hand-box");
+ box.append(el("b","✍️ "+(it.student_name||"학생")+" 필체 메모"));
+ const hint=el("p","AI가 이 학생 시험지를 채점할 때 이 메모를 함께 읽어 숫자·수식 판독에 참고합니다. 비워 두면 예전과 똑같이 채점해요.","mut");hint.style.cssText="margin:2px 0 0;font-size:12px";
+ const ta=el("textarea");ta.maxLength=240;ta.rows=2;ta.placeholder="예: 7에 가로획 없음, 4랑 9 비슷함, 분수 막대 기울어짐";ta.value=handNoteOf(sid);
+ const chips=el("div",null,"hand-chips");
+ HAND_PRESETS_R.forEach(p=>{const b=el("button","+ "+p,"hk");b.type="button";b.onclick=()=>{ta.value=handAppendR(ta.value,p)};chips.append(b)});
+ const row=el("div",null,"row");row.style.cssText="gap:8px;align-items:center;margin-top:6px";
+ const save=el("button","💾 필체 메모 저장","b");save.type="button";
+ const st=el("span","","mut");st.style.cssText="font-size:12px";
+ const doSave=async()=>{
+  setBusy(save,true,"저장 중…");
+  try{const r=await saveHandNote(sid,ta.value);st.textContent="✅ 필체 메모를 저장했어요"+(r.cloud?" (서버 명부 반영)":" (이 기기에만)");st.className="revd"}
+  catch(e){st.textContent="⚠ "+String(e.message||e);st.className="no"}
+  finally{setBusy(save,false)}
+ };
+ save.onclick=doSave;
+ row.append(save,st);box.append(hint,ta,chips,row);
+ const sug=PH.sug[aid];
+ if(sug&&sug.length){
+  const sb=el("button","✍️ 이 정정을 필체 메모로 남기기 ("+sug.length+"문항)","hand-sugbtn");sb.type="button";
+  sb.title=sug.join(", ");
+  sb.onclick=async()=>{ta.value=handAppendR(ta.value,sug.join(", "));delete PH.sug[aid];sb.remove();await doSave()};
+  row.insertBefore(sb,save);
+ }
+ box._ta=ta;box._save=save;
+ return box;
+}
 function phRev(){return readLS(PH_REV_KEY)||{}}
 function phSetRev(id,on){const r=phRev();if(on)r[id]=Date.now();else delete r[id];try{localStorage.setItem(PH_REV_KEY,JSON.stringify(r))}catch(e){}}
 function phCode(){const v=String($("phCode").value||"").trim();if(v)return v;try{return String(localStorage.getItem(PH_CODE_KEY)||"").trim()}catch(e){return ""}}
@@ -471,8 +546,10 @@ function phEditor(side,it,id){
   const c=phCalc(it,ed),edits=Object.keys(ed).map(k=>({i:+k,ok:ed[k].ok,points:ed[k].points}));
   setBusy(save,true,"저장 중…");
   try{
+   const sug=phHandSuggests(it,ed);
    const j=await phCall({action:"archive-edit",id:id,edits:edits,score:c.score});
    it.answers=j.answers||it.answers;it.score=j.score;PH.cache[id]=it;
+   if(sug.length)PH.sug[id]=sug;
    const li=PH.items.find(x=>x.id===id);if(li)li.score=j.score;
    let msg="✅ 보관함 채점을 고쳤어요 · "+j.score+"점";
    try{const r=await phSyncRecord(it,j.score);msg+=r?" · 성적·진도표에도 반영 ("+(r.pass?"통과":"미통과")+")":" · ⚠ 성적 기록을 찾지 못해 보관함 점수만 고쳤어요"}catch(e2){msg+=" · ⚠ 성적 기록 반영 실패: "+String(e2.message||e2).slice(0,60)}
@@ -539,6 +616,7 @@ async function phOpen(id){
   if(!it.photo1&&!it.photo2)im.append(el("p","이 시험지 사진은 원장님 PC 폴더로 옮겨져 서버에는 없습니다.","mut"));
   const side=el("div");side.append(el("h2","학생 답 · 채점 고치기"));
   const ans=Array.isArray(it.answers)?it.answers:[];
+  side.append(phHandBox(it,id));
   if(ans.length){phEditor(side,it,id)}
   else side.append(el("p","저장된 문항별 답이 없습니다.","mut"));
   pv.append(im,side);V.append(pv);

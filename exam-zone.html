@@ -684,6 +684,30 @@ footer .reset{
 }
 #toast.show{opacity:1;transform:translate(-50%,0)}
 
+/* ---------- ✍️ 학생 필체 메모 (AI 채점 프롬프트에 자동 반영) ---------- */
+#handBtn{cursor:pointer;font:inherit}
+#handBtn.hand-on{border-color:#B9C7F2;background:#EEF3FF;color:#2F4B9A}
+.hand-bg{position:fixed;inset:0;z-index:200;background:rgba(15,20,35,.45);display:none}
+.hand-bg.on{display:block}
+.hand-dlg{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:201;width:min(540px,94vw);max-height:90vh;overflow:auto;background:#FFFDF9;border-radius:16px;box-shadow:0 18px 60px rgba(0,0,0,.3);padding:16px 16px 14px;display:none}
+.hand-dlg.on{display:block}
+.hand-dlg h2{margin:0 0 4px;font-size:17px}
+.hand-dlg .hand-how{margin:0 0 8px;font-size:12.5px;color:#7a6a55;line-height:1.5}
+.hand-dlg textarea{width:100%;min-height:84px;padding:10px 12px;border:1px solid #D8D2C6;border-radius:10px;font:inherit;font-size:15px;line-height:1.45;background:#fff;color:var(--ink);resize:vertical}
+.hand-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 10px}
+.hand-chips button{font:inherit;font-size:12.5px;padding:4px 9px;border-radius:999px;border:1px solid #E2D6C0;background:#FBF7EF;color:#6B5432;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.hand-acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px}
+.hand-acts button{font:inherit;font-weight:800;border-radius:10px;padding:9px 14px;border:1px solid var(--line-2);background:#fff;color:var(--ink);cursor:pointer}
+.hand-acts button.pri{background:var(--mint);border-color:var(--mint);color:#fff}
+.hand-acts button:disabled{opacity:.5}
+.hand-msg{min-height:18px;margin:8px 2px 0;font-size:12.5px;font-weight:700;color:#2F6B3A}
+.hand-sug{position:fixed;left:50%;bottom:78px;transform:translateX(-50%);z-index:210;width:min(640px,94vw);background:#1F2A44;color:#FFF9F0;border-radius:14px;padding:10px 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;box-shadow:0 12px 32px rgba(0,0,0,.32);font-size:13px;font-weight:700;line-height:1.45}
+.hand-sug[hidden]{display:none!important}
+.hand-sug .hs-t{font-weight:800}
+.hand-sug #handSugTxt{flex:1 1 220px;min-width:0;padding:5px 9px;border-radius:8px;background:rgba(255,255,255,.12);color:#FFE7A8;font-weight:700;overflow-wrap:anywhere}
+.hand-sug button{font:inherit;font-size:12.5px;font-weight:800;padding:6px 11px;border-radius:9px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.1);color:#fff;cursor:pointer}
+.hand-sug button.pri{background:#FFD36B;border-color:#FFD36B;color:#1F2A44}
+
 /* ---------- 반응형 ---------- */
 @media (max-width:980px){
   .grid-2{grid-template-columns:1fr}
@@ -1269,6 +1293,7 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
         <input type="search" id="studentSearch" class="stu-search" placeholder="🔍 이름 검색" aria-label="학생 이름 검색" autocomplete="off" hidden>
         <select id="studentSelect" aria-label="응시 학생 선택"></select>
       </div>
+      <button type="button" class="key-badge off" id="handBtn" title="이 학생의 필체 습관 메모 — AI 채점 때 숫자·수식 판독에 참고합니다">✍️ 필체 메모</button>
       <button type="button" class="unit-tag unit-btn" id="unitBtn" aria-haspopup="dialog" title="단원을 바꿉니다">
         📘 <span id="unitTag">일차함수와 그래프</span> ▾
       </button>
@@ -1781,6 +1806,29 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
 </footer>
 
 <div id="toast" role="status" aria-live="polite"></div>
+
+<!-- ✍️ 학생 필체 메모 편집 창 -->
+<div class="hand-bg" id="handDlgBg"></div>
+<div class="hand-dlg" id="handDlg" role="dialog" aria-modal="true" aria-labelledby="handTitle">
+  <h2 id="handTitle">✍️ <span id="handWho">학생</span> 필체 메모</h2>
+  <p class="hand-how">AI가 이 학생 시험지를 채점할 때 아래 메모를 함께 읽어 숫자·수식 판독에 참고합니다. 비워 두면 예전과 똑같이 채점해요.</p>
+  <textarea id="handInput" maxlength="240" rows="3" placeholder="예: 7에 가로획 없음, 4랑 9 비슷함, 분수 막대 기울어짐"></textarea>
+  <div class="hand-chips" id="handChips" aria-label="필체 메모 빠른 문구"></div>
+  <div class="hand-acts">
+    <button type="button" id="handClear">지우기</button>
+    <button type="button" id="handClose">닫기</button>
+    <button type="button" class="pri" id="handSave">저장</button>
+  </div>
+  <p class="hand-msg" id="handMsg"></p>
+</div>
+
+<!-- ✍️ AI 오판을 원장님이 정정했을 때 — 필체 메모로 남기기 제안 -->
+<div class="hand-sug" id="handSug" hidden role="status">
+  <span class="hs-t">✍️ 이 정정을 필체 메모로 남길까요?</span>
+  <span id="handSugTxt"></span>
+  <button type="button" class="pri" id="handSugYes">메모에 남기기</button>
+  <button type="button" id="handSugNo">닫기</button>
+</div>
 
 <!-- ⚠️ 오류·보류 고정 알림 — 방금 무엇이 잘못됐는지 놓치지 않게, 닫기(✕) 전까지 화면에 남는다 -->
 <div id="scanAlertBanner" hidden role="alert" aria-live="assertive">
@@ -2491,13 +2539,68 @@ create policy gns_state_rw on public.gns_state
     const list = (mapStore.students || []).filter(s => s && typeof s.name === "string" && s.name.trim());
     return list.map(s => ({
       id: String(s.id), name: s.name, grade: s.grade || "m2", demo: false,
-      conquest: s.conquest || {}, statuses: s.statuses || {}, exVer: s.exVer || {}
+      conquest: s.conquest || {}, statuses: s.statuses || {}, exVer: s.exVer || {},
+      handwritingNote: String(s.handwritingNote == null ? "" : s.handwritingNote).replace(/\s+/g, " ").trim().slice(0, 240)
     }));
   }
   let students = [];
   let currentId = null;
   function currentStudent() { return students.find(s => s.id === currentId) || null; }
   function studentName() { const s = currentStudent(); return s ? s.name : "학생"; }
+
+  /* ✍️ 학생별 필체 습관 메모 — AI 채점 프롬프트에 자동 반영 (2026-12-20)
+     · 학생 명부(gns-students-v1)의 handwritingNote 에 저장한다. 다른 화면과는 rAt 으로 동기화한다.
+     · 채점 요청을 보낼 때 "이 학생 필체 특징: … — 이 특징을 감안해 숫자와 수식을 판독하세요" 줄을 붙인다.
+     · 메모가 없는 학생은 프롬프트가 예전과 100% 같다. */
+  const HAND_MAX = 240;
+  const HAND_PRESETS = ["7에 가로획 없음", "4랑 9 비슷함", "1과 7 비슷함", "0과 6 비슷함", "분수 막대 기울어짐", "소수점 흐리게 씀", "−와 = 헷갈림"];
+  function handClean(v) { return String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, HAND_MAX); }
+  function handNoteOf(id) {
+    const s = (id == null) ? currentStudent() : (students.find(x => String(x.id) === String(id)) || null);
+    return s ? handClean(s.handwritingNote) : "";
+  }
+  function handLineOf(note) {
+    const n = handClean(note);
+    return n ? ("이 학생 필체 특징: " + n + " — 이 특징을 감안해 숫자와 수식을 판독하세요") : "";
+  }
+  function handAppend(text, add) {
+    const parts = String(text || "").split(/\s*[,;]\s*/).map(x => x.trim()).filter(Boolean);
+    const a = handClean(add);
+    if (!a) return handClean(parts.join(", "));
+    if (parts.indexOf(a) < 0) parts.push(a);
+    let out = parts.join(", ");
+    while (out.length > HAND_MAX && parts.length > 1) { parts.shift(); out = parts.join(", "); }
+    return out.slice(0, HAND_MAX);
+  }
+  function handCanSave(id) {
+    const sid = String(id || currentId || "");
+    if (!sid) return false;
+    return !!(readMap().students || []).find(s => s && String(s.id) === sid);
+  }
+  function saveHandwritingNote(id, note) {
+    const sid = String(id || currentId || "");
+    const v = handClean(note);
+    if (!sid) return false;
+    const store = readMap();
+    const st = (store.students || []).find(s => s && String(s.id) === sid);
+    if (!st) return false;
+    if (v) st.handwritingNote = v; else delete st.handwritingNote;
+    st.rAt = Date.now();
+    try { localStorage.setItem(MAP_STU_KEY, JSON.stringify(store)); } catch (e) { return false; }
+    try { loadStudents(); } catch (e) {}
+    try { paintHandBtn(); paintBrand(); } catch (e) {}
+    if (CLOUD.on && cloudConfigured()) { try { cloudPushSoon(900); } catch (e) {} }
+    return true;
+  }
+  function paintHandBtn() {
+    const b = $("#handBtn"); if (!b) return;
+    const s = currentStudent();
+    const note = (s && !s.demo) ? handClean(s.handwritingNote) : "";
+    b.classList.toggle("off", !note);
+    b.classList.toggle("hand-on", !!note);
+    b.textContent = note ? "✍️ 필체 메모 ✓" : "✍️ 필체 메모";
+    b.title = note ? ("이 학생 필체 메모 — " + note) : "이 학생의 필체 습관 메모를 적어 두면 AI 채점이 숫자·수식 판독에 참고합니다";
+  }
 
   /* 🔍 40명 넘는 명부 — 이름으로 바로 찾고, 마지막으로 고른 학생을 기억한다.
      부스(?seat=N)에서는 자리마다 다른 학생을 기억해 둔다. */
@@ -2559,6 +2662,7 @@ create policy gns_state_rw on public.gns_state
       if (currentId) setStu.value = currentId;
     }
     paintLinkState();
+    try { paintHandBtn(); } catch (e) {}
   }
   function cqOf(student, unitId) {
     return (student && student.conquest && student.conquest[unitId]) || {};
@@ -2588,6 +2692,7 @@ create policy gns_state_rw on public.gns_state
     const who = s ? (s.name + (s.demo ? " (시범)" : "")) : "학생 미선택";
     brand.textContent = who + " · " + unitTx;
     try { document.title = "GNS 시험 존 · " + (s ? s.name + " " : "") + (u ? u.name : ""); } catch (e) {}
+    try { paintHandBtn(); } catch (e) {}
   }
   function setUnit(id) {
     if (!UNIT[id] && !UNITS.length) { currentUnitId = id; }
@@ -3112,6 +3217,7 @@ create policy gns_state_rw on public.gns_state
     renderAll();
     const s = currentStudent();
     toast((s ? s.name : "학생") + " 학생으로 바꿨어요 · " + unitShort(currentUnitId));
+    hideHandSug();
     carryInboxPaper(prevStu, prevUnit).catch(() => {});
   }
   function switchUnit(id) {
@@ -3121,6 +3227,77 @@ create policy gns_state_rw on public.gns_state
     toast("단원을 바꿨어요 · " + (u ? u.name : id) + (u && u.noCalc ? " (2단계 단원)" : ""));
     carryInboxPaper(prevStu, prevUnit).catch(() => {});
   }
+
+  /* ---------- ✍️ 필체 메모 편집 창 · 정정 제안 바 ---------- */
+  let HAND_SUG = "";
+  function handFillChips() {
+    const host = $("#handChips"); if (!host || host.dataset.ready) return;
+    host.dataset.ready = "1";
+    HAND_PRESETS.forEach(p => {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = "+ " + p;
+      b.addEventListener("click", () => { const t = $("#handInput"); if (t) t.value = handAppend(t.value, p); });
+      host.appendChild(b);
+    });
+  }
+  function openHandDlg() {
+    const s = currentStudent();
+    if (!s || s.demo) { toast("학생을 먼저 고르세요 (시범 학생은 필체 메모를 저장할 수 없어요)"); return; }
+    const dlg = $("#handDlg"); if (!dlg) return;
+    handFillChips();
+    const w = $("#handWho"); if (w) w.textContent = s.name;
+    const inp = $("#handInput"); if (inp) inp.value = handClean(s.handwritingNote);
+    const msg = $("#handMsg"); if (msg) msg.textContent = "";
+    const bg = $("#handDlgBg"); if (bg) bg.classList.add("on");
+    dlg.classList.add("on");
+    setTimeout(() => { try { inp.focus(); } catch (e) {} }, 30);
+  }
+  function closeHandDlg() {
+    const dlg = $("#handDlg"); if (dlg) dlg.classList.remove("on");
+    const bg = $("#handDlgBg"); if (bg) bg.classList.remove("on");
+  }
+  function saveHandFromDlg() {
+    const sid = currentId;
+    const inp = $("#handInput");
+    const v = handClean(inp ? inp.value : "");
+    if (!handCanSave(sid)) { toast("이 학생은 필체 메모를 저장할 곳이 없어요"); return; }
+    const go = () => {
+      if (saveHandwritingNote(sid, v)) {
+        const msg = $("#handMsg");
+        if (msg) msg.textContent = v ? "✓ 저장됐어요 — 다음 AI 채점부터 이 메모를 함께 읽어요" : "✓ 필체 메모를 비웠어요 — 예전과 똑같이 채점해요";
+        toast(v ? "✍️ " + studentName() + " 학생 필체 메모를 저장했어요" : "✍️ 필체 메모를 비웠어요");
+      } else { const msg = $("#handMsg"); if (msg) msg.textContent = "저장하지 못했어요 — 이 기기 저장 공간을 확인해 주세요"; }
+    };
+    if (isAdmin()) go(); else needAdmin("학생 필체 메모를 저장하려면 원장님 PIN이 필요합니다.", go);
+  }
+  function hideHandSug() { HAND_SUG = ""; const el = $("#handSug"); if (el) el.hidden = true; }
+  function showHandSug(text) {
+    HAND_SUG = handClean(text);
+    const el = $("#handSug"); if (!el || !HAND_SUG) return;
+    const tx = $("#handSugTxt"); if (tx) tx.textContent = HAND_SUG;
+    el.hidden = false;
+  }
+  function keepHandSug() {
+    const sid = currentId;
+    if (!HAND_SUG) { hideHandSug(); return; }
+    if (!handCanSave(sid)) { toast("학생을 먼저 고르세요 — 필체 메모를 저장할 학생이 없어요"); return; }
+    const go = () => {
+      const next = handAppend(handNoteOf(sid), HAND_SUG);
+      if (saveHandwritingNote(sid, next)) toast("✍️ 필체 메모에 남겼어요 · " + HAND_SUG.slice(0, 60));
+      else toast("필체 메모를 저장하지 못했어요");
+      hideHandSug();
+    };
+    if (isAdmin()) go(); else needAdmin("필체 메모에 남기려면 원장님 PIN이 필요합니다.", go);
+  }
+  (function bindHandUI() {
+    const b = $("#handBtn"); if (b) b.addEventListener("click", () => { if (isAdmin()) openHandDlg(); else needAdmin("학생 필체 메모를 열려면 원장님 PIN이 필요합니다.", openHandDlg); });
+    const close = $("#handClose"); if (close) close.addEventListener("click", closeHandDlg);
+    const bg = $("#handDlgBg"); if (bg) bg.addEventListener("click", closeHandDlg);
+    const save = $("#handSave"); if (save) save.addEventListener("click", saveHandFromDlg);
+    const clr = $("#handClear"); if (clr) clr.addEventListener("click", () => { const t = $("#handInput"); if (t) { t.value = ""; t.focus(); } });
+    const yes = $("#handSugYes"); if (yes) yes.addEventListener("click", keepHandSug);
+    const no = $("#handSugNo"); if (no) no.addEventListener("click", hideHandSug);
+  })();
 
   /* =========================================================
      8. 사진 — 파일 · 웹캠 · 샘플
@@ -8284,6 +8461,9 @@ create policy gns_state_rw on public.gns_state
       "· ✓✓✓ 원장님 도움 표시(엄격하게 판단): 인쇄된 문항 번호(예: 3. / B3.) 바로 옆 여백에, 끝이 뾰족한 V자 체크(✓) 세 개가 한 줄로 나란히 또렷하게 그려져 있을 때만 원장님이 풀이를 알려준 문항이다 → helped=true, ok=false, points=0, reason=\"✓✓✓ 알려준 문항\". 아래는 도움 표시가 아니다 → helped=false: 풀이 칸·답 칸·그래프 안의 모든 표시, 학생이 눈금을 세며 그린 둥근 곡선(︶︶︶)·물결·고리, 동그라미·별·밑줄·낙서, 체크가 하나나 둘뿐인 것, 채점 표시. 조금이라도 애매하면 helped=false 로 둔다(잘못 틀림 처리하는 것이 더 나쁘다).",
       "· ✍️ 지운 글씨: 학생이 줄을 그어 지운 글씨(취소선)와 지우개로 흐리게 지운 흔적은 완전히 무시하고, 최종적으로 가장 진하게 남긴 답 1개만 읽어 채점한다. 같은 칸에 두 답이 겹쳐 보이면 더 진하고 나중에 쓴 쪽 하나만 쓰고, 지운 숫자를 student_answer 에 섞지 않는다."
     ];
+    /* ✍️ 이 학생 필체 메모가 있으면 채점 지시문에 함께 넣는다 (없으면 예전과 똑같다) */
+    const hline = handLineOf(handNoteOf(currentId));
+    if (hline) head.push("· " + hline);
     if (e.stage === "calc") head.push("· 걸린 시간: 앞면 맨 위 이름 줄의 '걸린 시간 ( )분 ( )초' 칸에 학생이 적은 숫자를 읽어 time_text 에 'N분 M초' 꼴로 적는다(예: 분 칸 4, 초 칸 32 → '4분 32초', 초 칸이 비면 '4분 0초'). 그 칸이 없는 예전 시험지는 이름 옆·여백에 적은 푼 시간(4분 32초, 4:32, 272초)을 그대로 적는다. 적힌 게 없으면 빈 문자열로 두고 짐작하지 않는다.");
     if (plan) {
       head.push("· 배점: 아래 공식 정답표의 문항 배점을 그대로 쓴다. 100점 환산은 정답표 지시대로 계산한다.");
@@ -8418,7 +8598,7 @@ create policy gns_state_rw on public.gns_state
     const imgs = [e.photo, e.photo2].filter(Boolean);
     if (!imgs.length || !serverReady()) return null;
     const j = await fnCall({ action: "grade", prompt: buildReadPrompt(e), images: imgs, model: "gemini-3.5-flash", schema: READ3_SCHEMA, dual: false,
-      student_id: currentId || "", student_name: studentName(), unit_label: unitLabel(e.unit) }, 90000);
+      student_id: currentId || "", student_name: studentName(), unit_label: unitLabel(e.unit), handwriting_note: handNoteOf(currentId) }, 90000);
     if (!j || !j.primary || !Array.isArray(j.primary.items) || /lite/.test(String(j.model || ""))) return null;
     return j.primary.items;
   }
@@ -8453,6 +8633,7 @@ create policy gns_state_rw on public.gns_state
       action: "claude-grade", claude_key: settings.claudeKey, claude_model: settings.claudeModel || CLAUDE_MODELS[0],
       prompt: buildPrompt(e), images: [e.photo, e.photo2].filter(Boolean), schema: GEMINI_SCHEMA,
       student_id: currentId || "",
+      handwriting_note: handNoteOf(currentId),
       exam_code: verSheet(e) ? examCode(e) : undefined,
       sides: verSheet(e) ? (keyPlan(e) || { pages: [] }).pages.map(x => x.slot) : undefined
     }, 120000);
@@ -8466,7 +8647,7 @@ create policy gns_state_rw on public.gns_state
     const j = await fnCall({
       action: "grade", prompt: buildPrompt(e), images: [e.photo, e.photo2].filter(Boolean), model: model,
       schema: GEMINI_SCHEMA, dual: !!settings.dual && !claudeReady(), second_prompt: (settings.dual && !claudeReady()) ? buildReadPrompt(e) : "",
-      student_id: currentId || "", student_name: studentName(), unit_label: unitLabel(e.unit),
+      student_id: currentId || "", student_name: studentName(), unit_label: unitLabel(e.unit), handwriting_note: handNoteOf(currentId),
       exam_code: verSheet(e) ? examCode(e) : undefined,
       sides: verSheet(e) ? (keyPlan(e) || { pages: [] }).pages.map(x => x.slot) : undefined
     }, 120000);
@@ -8495,6 +8676,9 @@ create policy gns_state_rw on public.gns_state
       "· ✏️ 낙서: 답 칸에 숫자·문자·기호로 읽히는 답 없이 낙서(동그라미 뭉개기, 선 긋기, 그림, 마구 칠한 것)만 있으면 \"낙서\" 라고 적고 confidence 는 높게(0.9 이상) 준다. 낙서 옆에 숫자나 답이 적혀 있으면 그 답을 적는다.",
       "· confidence 는 그 문항 판독을 얼마나 확신하는지 0~1 로 준다."
     ];
+    /* ✍️ 이 학생 필체 메모가 있으면 판독 지시문에도 함께 넣는다 */
+    const rhline = handLineOf(handNoteOf(currentId));
+    if (rhline) lines.push("· " + rhline);
     if (list.length) {
       lines.push("· 받아 적을 문항 (page=쪽, part=구역, no=번호): " + list.map(o => o.page + "쪽 " + (o.part || "") + o.no).join(", "));
     } else {
@@ -8872,15 +9056,18 @@ create policy gns_state_rw on public.gns_state
     required: ["items"]
   };
   function read3Prompt(list) {
-    return [
+    const lines = [
       "너는 시험지 판독 조교다. 문제를 풀거나 채점하지 마라. 정답을 추측하지 마라.",
       "아래 문항만 학생이 답 칸에 손으로 쓴 '최종 답'을 사진에 보이는 그대로, 한 글자씩 천천히 다시 받아 적어 JSON으로 답한다.",
       "· 숫자·부호(−)·분수(3/4)·지수(x^2)·소수점·단위를 그대로 옮긴다. 1과 7, 4와 9, 0과 6, −와 =, 소수점 유무를 특히 조심한다.",
       "· 객관식은 학생이 고른 번호만 적는다. 지우고 다시 쓴 답은 마지막에 남긴 답만 적는다.",
       "· ✍️ 취소선을 그어 지운 글씨나 지우개 자국은 완전히 무시하고, 가장 진하게 남은 답 1개만 적는다.",
-      "· 비어 있으면 빈 문자열, 읽을 수 없으면 \"?\" 로 적는다.",
-      "· 다시 읽을 문항 (page=쪽, part=구역, no=번호): " + list.map(it => (it.page || 1) + "쪽 " + (it.part || "") + it.no).join(", ")
-    ].join("\n");
+      "· 비어 있으면 빈 문자열, 읽을 수 없으면 \"?\" 로 적는다."
+    ];
+    const tline = handLineOf(handNoteOf(currentId));
+    if (tline) lines.push("· " + tline);
+    lines.push("· 다시 읽을 문항 (page=쪽, part=구역, no=번호): " + list.map(it => (it.page || 1) + "쪽 " + (it.part || "") + it.no).join(", "));
+    return lines.join("\n");
   }
   /* Claude가 3번째로 읽는다 — Gemini가 막혀 Claude가 대신 채점한 시험지, 또는 Gemini 재판독이 실패했을 때 */
   async function claudeRead3(imgs, list) {
@@ -8899,7 +9086,7 @@ create policy gns_state_rw on public.gns_state
       let j = null;
       try {
         j = await fnCall({ action: "grade", prompt: prompt, images: imgs, model: "gemini-3.5-flash", schema: READ3_SCHEMA, dual: false,
-          student_id: currentId || "", student_name: studentName(), unit_label: unitLabel(e.unit) }, 90000);
+          student_id: currentId || "", student_name: studentName(), unit_label: unitLabel(e.unit), handwriting_note: handNoteOf(currentId) }, 90000);
       } catch (err) { j = null; }
       if (j && j.primary && Array.isArray(j.primary.items) && !/lite/.test(String(j.model || ""))) return j.primary.items;
       try { return await claudeRead3(imgs, list); } catch (err) { return null; }
@@ -9075,6 +9262,14 @@ create policy gns_state_rw on public.gns_state
     else if (!ok && ca && b === ca && it.student_answer) truth = it.student_answer;
     if (truth && serverReady() && currentId) {
       fnCall({ action: "hw-note", student_id: currentId, notes: [{ a: it.student_answer || "", b: it.alt || "", truth: truth, unit: unitLabel(e.unit) }] }, 15000).catch(() => {});
+    }
+    /* ✍️ 이 정정을 학생 필체 메모로 남길 수 있게 제안한다 — 원장님이 [메모에 남기기]를 누르면 handwritingNote 에 추가된다 */
+    if (truth && currentId) {
+      const tN = normAns(truth);
+      const mis = (a === tN && b && b !== tN) ? String(it.alt || "") : String(it.student_answer || "");
+      if (mis && normAns(mis) !== tN) {
+        showHandSug(String(it.label || it.no || "문항") + "번: '" + String(truth).slice(0, 20) + "' → AI가 '" + String(mis).slice(0, 20) + "'로 잘못 읽음");
+      }
     }
   }
   /* 서술형 부분점수 — 원장님이 0점~만점 중 하나를 눌러 고친다 (PIN) */
@@ -10215,7 +10410,8 @@ create policy gns_state_rw on public.gns_state
     }
     const note = $("#note" + k);
     if (note) {
-      note.innerHTML = res.wrongPaper
+      const hnoteNow = handNoteOf(currentId);
+      note.innerHTML = (res.wrongPaper
         ? "🚨 사진의 시험지가 선택한 단원·단계와 달라 채점을 중단했습니다 · 0점으로 막았으니 단원을 맞추고 다시 찍어 주세요."
         : e.src === "ai"
         ? (res.official
@@ -10224,7 +10420,8 @@ create policy gns_state_rw on public.gns_state
           (res.via === "server" ? " · 서버 채점" + (res.refs ? " · 이 학생 글씨 견본 " + res.refs + "장 참고" : " · 글씨 견본 없음(확정할수록 쌓여요)") : "")
         : (e.src === "sample"
           ? "샘플 채점입니다 · 원장님 설정에서 Gemini API 키를 넣으면 실제 사진을 읽습니다."
-          : "원장님이 직접 넣은 점수입니다.");
+          : "원장님이 직접 넣은 점수입니다.")) +
+        (hnoteNow ? " · ✍️ 필체 메모 적용: " + esc(hnoteNow) : "");
     }
     if (k === 3) renderRank(score);
   }
@@ -11718,7 +11915,7 @@ create policy gns_state_rw on public.gns_state
   }
   /* 📋 명부 칸 — 학생 명부(roster.html)에서 고친 값(rAt 이 더 새것)이면 그대로 따른다.
        force: 이 기기에서 바꾼 것이 없을 때(받아오기) 서버 값을 따른다 */
-  const ROSTER_KEYS = ["name", "grade", "memo", "pin", "avatar", "statuses", "startUnit", "rAt"];
+  const ROSTER_KEYS = ["name", "grade", "memo", "handwritingNote", "pin", "avatar", "statuses", "startUnit", "rAt"];
   /* ✏️ 성적표 시험지 검토에서 고친 점수 — 학생 기록(exams)은 edAt 이 새것을 따르고,
        통과가 취소된 도장은 cqOff {"단원|단계": 시각} 으로 지운다 (다시 통과하면 음수 시각으로 되살림) */
   function gnsEditMerge(mine, other) {
@@ -12411,7 +12608,23 @@ create policy gns_state_rw on public.gns_state
     preset: (k, patch) => { const e = entry(k); Object.assign(e, patch || {}); persistZone(); renderResult(k); renderGauge(); renderKeyBar(k); return true; },
     state: () => JSON.parse(JSON.stringify(zone)),
     settings: () => JSON.parse(JSON.stringify(settings)),
-    students: () => students.map(s => ({ id: s.id, name: s.name, demo: !!s.demo, grade: s.grade })),
+    students: () => students.map(s => ({ id: s.id, name: s.name, demo: !!s.demo, grade: s.grade, handwritingNote: s.handwritingNote || "" })),
+    /* ✍️ 학생 필체 메모 검증용 훅 */
+    hand: {
+      note: id => handNoteOf(id == null ? null : id),
+      line: id => handLineOf(handNoteOf(id == null ? null : id)),
+      prompt: k => buildPrompt(entry(k)),
+      readPrompt: k => buildReadPrompt(entry(k)),
+      read3: k => read3Prompt(((entry(k).result || {}).items) || []),
+      save: (id, note) => saveHandwritingNote(id, note),
+      append: (t, a) => handAppend(t, a),
+      clean: v => handClean(v),
+      open: () => openHandDlg(),
+      close: () => closeHandDlg(),
+      sug: () => ({ open: !!($("#handSug") && $("#handSug").hidden === false), text: HAND_SUG }),
+      keepSug: () => keepHandSug(),
+      hideSug: () => hideHandSug()
+    },
     current: () => currentId,
     unit: () => currentUnitId,
     camState: () => ({ open: !!(camSheet && camSheet.classList.contains("show")), devices: camList.map(d => d.label || d.deviceId), video: !!(camVideo && camVideo.videoWidth) }),

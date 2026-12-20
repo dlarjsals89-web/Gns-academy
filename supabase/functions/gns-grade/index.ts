@@ -579,6 +579,9 @@ Deno.serve(async (req: Request) => {
       if (typeof cprompt === "string") cprompt = cprompt.replace("{{KEY}}", keyBlock(ckeyObj, sides.length ? sides : [1, 2]));
     }
     if (typeof cprompt !== "string" || cprompt.length > 200_000) return out({ error: "prompt 가 필요합니다" }, 400, cors);
+    /* ✍️ 학생 필체 메모 — 클라이언트가 프롬프트에 이미 넣었으면 그대로 두고, 아니면 여기서 붙인다 */
+    const chnote = String(body.handwriting_note ?? "").replace(/\s+/g, " ").trim().slice(0, 240);
+    if (chnote && !cprompt.includes("이 학생 필체 특징:")) cprompt += `\n· 이 학생 필체 특징: ${chnote} — 이 특징을 감안해 숫자와 수식을 판독하세요`;
     const cimgs = Array.isArray(body.images) ? body.images.map((x) => String(x)).slice(0, 2) : [];
     if (!cimgs.length) return out({ error: "사진이 없습니다" }, 400, cors);
     const cmodel = /^claude-[a-z0-9.-]+$/.test(String(body.claude_model ?? "")) ? String(body.claude_model) : "claude-sonnet-5-5";
@@ -626,6 +629,12 @@ Deno.serve(async (req: Request) => {
   }
   if (typeof prompt !== "string" || prompt.length > 200_000) return out({ error: "prompt 가 필요합니다" }, 400, cors);
   if (!Array.isArray(images) || images.length < 1 || images.length > 2) return out({ error: "사진은 1~2장이어야 합니다" }, 400, cors);
+  /* ✍️ 학생 필체 메모(handwritingNote) — 클라이언트 프롬프트에 이미 있으면 중복해 넣지 않는다 */
+  const hnote = String(body.handwriting_note ?? "").replace(/\s+/g, " ").trim().slice(0, 240);
+  const hnoteLine = hnote ? `· 이 학생 필체 특징: ${hnote} — 이 특징을 감안해 숫자와 수식을 판독하세요` : "";
+  if (hnoteLine && !prompt.includes("이 학생 필체 특징:")) prompt += "\n" + hnoteLine;
+  let readPrompt = typeof body.second_prompt === "string" ? body.second_prompt : "";
+  if (hnoteLine && readPrompt && !readPrompt.includes("이 학생 필체 특징:")) readPrompt += "\n" + hnoteLine;
   const imgs = images.map((x) => String(x));
   const model = typeof body.model === "string" && GEMINI_MODELS.includes(body.model) ? body.model : "gemini-3.5-flash";
   const sid = cleanId(body.student_id);
@@ -662,7 +671,6 @@ Deno.serve(async (req: Request) => {
 
   let secondP: Promise<Json | null> = Promise.resolve(null);
   let secondModel = "";
-  const readPrompt = typeof body.second_prompt === "string" ? body.second_prompt : "";
   if (body.dual !== false && readPrompt) {
     const okey = Deno.env.get("OPENAI_API_KEY");
     const omodel = Deno.env.get("OPENAI_MODEL");
