@@ -96,7 +96,7 @@ public class GuestActivity extends AppCompatActivity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         s.setJavaScriptCanOpenWindowsAutomatically(false);
-        s.setUserAgentString(s.getUserAgentString() + " GNSStudent/1.3.0 GNSGuest");
+        s.setUserAgentString(s.getUserAgentString() + " GNSStudent/1.3.1 GNSGuest");
         web.setBackgroundColor(navy);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
 
@@ -108,6 +108,11 @@ public class GuestActivity extends AppCompatActivity {
                 if (url.startsWith(MainActivity.BASE + "world.html")) {
                     /* 체험판 안에서는 항상 guest=1 로 — 다른 주소로 바뀌어도 학생 화면이 열리지 않게 */
                     if (!url.contains("guest=1")) { view.loadUrl(URL_GUEST); return true; }
+                    return false;
+                }
+                if (url.startsWith(MainActivity.BASE + "math-3d.html")) {
+                    /* 🏝️ 체험판 3D 하늘섬 — 퀴즈 통과 단원만 건물이 올라간다 (항상 guest=1 로) */
+                    if (!url.contains("guest=1")) { view.loadUrl(MainActivity.BASE + "math-3d.html?guest=1"); return true; }
                     return false;
                 }
                 if (url.startsWith(MainActivity.BASE)) return true;   /* 다른 사이트 화면(시험장·성적표 등)은 막음 */

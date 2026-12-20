@@ -283,7 +283,7 @@ public class MainActivity extends AppCompatActivity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         s.setJavaScriptCanOpenWindowsAutomatically(false);
-        s.setUserAgentString(s.getUserAgentString() + " GNSStudent/1.3.0");
+        s.setUserAgentString(s.getUserAgentString() + " GNSStudent/1.3.1");
 
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
@@ -430,7 +430,7 @@ public class MainActivity extends AppCompatActivity {
                 o.put("grade", Prefs.studentGrade(MainActivity.this));
                 o.put("notify", Prefs.notifyOn(MainActivity.this));
                 o.put("app", true);
-                o.put("version", "1.3.0");
+                o.put("version", "1.3.1");
             } catch (Exception ignored) {
             }
             return o.toString();
@@ -482,7 +482,7 @@ public class MainActivity extends AppCompatActivity {
         String name = Prefs.studentName(this);
         String grade = UnitNames.grade(Prefs.studentGrade(this));
         who.setText(name + (grade.isEmpty() ? "" : " · " + grade));
-        sub.setText("지엔에스영어수학학원 · GNS 진도표 v1.3.0 · 내 기기에만 로그인 정보가 저장돼요");
+        sub.setText("지엔에스영어수학학원 · GNS 진도표 v1.3.1 · 내 기기에만 로그인 정보가 저장돼요");
 
         notify.setChecked(Prefs.notifyOn(this));
         notify.setOnCheckedChangeListener((b, on) -> {
