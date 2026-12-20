@@ -9262,7 +9262,7 @@ window.GNS = GNS;
   try {
     var _bq = new URLSearchParams(location.search);
     if (_bq.get('build')) CELE.force = String(_bq.get('build'));
-    if (_bq.get('ret') === 'exam') CELE.ret = 'exam';
+    if (_bq.get('build')) CELE.ret = 'map';
   } catch (e) { }
   var ERA_ANIMS = [];
   var CELE_STAGE = { 1: '1층 개념', 2: '2층 계산력', 3: '3층 응용 — 완공', 4: '4층 도전' };
@@ -9357,14 +9357,17 @@ window.GNS = GNS;
       refreshVisuals();
       celeBanner(null);
       setView('all');
-      if (CELE.ret === 'exam') {
-        /* 시험장에서 넘어왔으면 잠시 보여 준 뒤 시험장으로 돌아간다 */
+      if (CELE.ret) {
+        /* 장면이 끝나면 전체 하늘로 물러나 '9년 여정 중 내가 어디까지 왔는지'를 보여 주고 그대로 머문다.
+           진도표로 가고 싶으면 아래 버튼(8초 뒤 사라짐) — 자동 이동은 하지 않는다(원장님 2026-12-21) */
         CELE.ret = null;
         var back = document.createElement('a');
-        back.href = 'exam-zone.html'; back.textContent = '📝 시험장으로 돌아가기 (5초)';
-        back.style.cssText = 'position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:61;padding:13px 20px;border-radius:14px;background:#FFD36B;color:#1F2A44;font-weight:900;font-size:15px;text-decoration:none;box-shadow:0 10px 30px rgba(0,0,0,.35)';
+        var stc = currentStudent();
+        back.href = GUEST ? 'world.html?guest=1' : ('world.html' + (stc && stc.id ? '?student=' + encodeURIComponent(stc.id) : ''));
+        back.textContent = '🗺️ 진도표로 돌아가기';
+        back.style.cssText = 'position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:61;padding:12px 18px;border-radius:14px;background:rgba(12,18,40,.82);color:#FFF6DE;border:1px solid rgba(255,214,120,.5);font-weight:800;font-size:14px;text-decoration:none;box-shadow:0 10px 30px rgba(0,0,0,.3);transition:opacity .5s';
         document.body.appendChild(back);
-        var left = 5, tmr = setInterval(function () { left--; back.textContent = '📝 시험장으로 돌아가기 (' + left + '초)'; if (left <= 0) { clearInterval(tmr); location.href = 'exam-zone.html'; } }, 1000);
+        setTimeout(function () { back.style.opacity = '0'; setTimeout(function () { back.remove(); }, 600); }, 8000);
       }
     }
     function islandEnd(id, next) {
