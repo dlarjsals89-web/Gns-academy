@@ -7697,6 +7697,7 @@ window.GNS = GNS;
     T.build(); g.add(T.group);
 
     var env = { ticks: [], sprites: [], basics: [] };
+    env.lots = lots;
     try { th.landmark(g, T, env); } catch (e) { console.warn('landmark error', id, e); }
     (th.particles || []).forEach(function (pc) { try { addParticles(g, T, env, pc); } catch (e) { } });
     if (th.decor) {
@@ -7753,9 +7754,51 @@ window.GNS = GNS;
   var ERA_SCAFF = 0xA57E50;
   function eraCol(P, c) { return (typeof c === 'string') ? (P[c] != null ? P[c] : 0xCCCCCC) : c; }
   /* 건축물 한 채를 짓는 작은 도구 — st(필요 단계) 이하에서만 붙는다. y는 바닥 기준 */
+  /* 🏞️ 건축물이 선 땅 — 물 위·강가·언덕 위·절벽·산 옆·숲 (원장님 2026-12-21 「지리적 요건에 맞게」) */
+  var ERA_WATER = null;
+  function eraWaterMat() { return ERA_WATER || (ERA_WATER = stdMat(0x4AA6D6, { roughness: 0.12, metalness: 0.35, emissive: 0x1E6EA8, emissiveIntensity: 0.28 })); }
+  function eraSite(base, S, P, seed) {
+    var wm = eraWaterMat(), rnd = mulberry32(seed * 131 + 7);
+    if (S.water === 'around') put(base, new THREE.CylinderGeometry(6.6, 6.8, 0.18, 28), wm, 0, 0.1, 0);
+    if (S.water === 'ring') { put(base, new THREE.CylinderGeometry(6.8, 6.9, 0.16, 32), wm, 0, 0.09, 0); }
+    if (S.water === 'front') put(base, new THREE.BoxGeometry(13, 0.16, 3.0), wm, 0, 0.1, 6.2);
+    if (S.water === 'back') put(base, new THREE.BoxGeometry(13, 0.16, 3.2), wm, 0, 0.1, -6.4);
+    if (S.water === 'under') put(base, new THREE.BoxGeometry(3.6, 0.16, 13), wm, 0, 0.1, 0);
+    if (S.hill) {
+      var hm = M(S.rock ? P.stone2 : 0x7C9A58);
+      put(base, new THREE.CylinderGeometry(5.6, 7.2, S.hill, 10), hm, 0, S.hill / 2, 0);
+      put(base, craggy(new THREE.IcosahedronGeometry(2.2, 0), 0.3, 0.8, seed), M(P.stone), -5.6, S.hill * 0.3, 2.6);
+      put(base, craggy(new THREE.IcosahedronGeometry(1.8, 0), 0.3, 0.8, seed + 2), M(P.stone2), 5.4, S.hill * 0.25, -2.4);
+    }
+    if (S.cliff) {
+      for (var c = 0; c < 4; c++) { var r = put(base, craggy(new THREE.IcosahedronGeometry(3.2 + rnd() * 1.4, 1), 0.35, 0.6, seed + c), M(c % 2 ? P.stone : P.stone2), -4.5 + c * 3.0, 3.2 + rnd() * 1.6, -5.6 - rnd()); r.scale.set(1, 1.6, 0.8); }
+    }
+    if (S.mountain) {
+      var mt = put(base, craggy(new THREE.ConeGeometry(6.0, 12, 7), 0.4, 0.4, seed), M(S.snow ? 0x8A8E96 : P.stone2), -1.0, 6.0, -7.6);
+      if (S.snow) put(base, new THREE.ConeGeometry(2.4, 4.0, 7), M(0xF4F8FF), -1.0, 10.4, -7.6);
+      if (S.green) mt.material = M(0x5E8A48);
+    }
+    if (S.forest) {
+      for (var f = 0; f < S.forest; f++) {
+        var a = f / S.forest * TAU + rnd() * 0.3, rr = 5.8 + rnd() * 1.2, x = Math.cos(a) * rr, z = Math.sin(a) * rr;
+        if (z > 3.5 && Math.abs(x) < 3) continue;
+        put(base, new THREE.CylinderGeometry(0.18, 0.24, 1.2, 5), M(0x5A4030), x, 0.6, z);
+        put(base, new THREE.ConeGeometry(1.0 + rnd() * 0.4, 2.6 + rnd(), 6), M(S.forestCol || 0x3E7A40), x, 2.4, z);
+      }
+    }
+    if (S.palms) {
+      for (var pl = 0; pl < S.palms; pl++) {
+        var pa = pl / S.palms * TAU + 0.4, px = Math.cos(pa) * 6.2, pz = Math.sin(pa) * 6.2;
+        put(base, new THREE.CylinderGeometry(0.16, 0.24, 4.2, 5), M(0x8A6238), px, 2.1, pz, 0, 0, 0.1);
+        for (var lf = 0; lf < 5; lf++) { var la = lf / 5 * TAU; var L = put(base, new THREE.BoxGeometry(2.2, 0.1, 0.6), M(0x6FAE4E), px + Math.cos(la) * 1.0, 4.2, pz + Math.sin(la) * 1.0, 0, -la, -0.35); }
+      }
+    }
+  }
   function famous(spec) {
-    return function (p, dyn, stage, P, seed) {
-      var top = 0.6, ext = 1.5;
+    var fn = function (p, dyn, stage, P, seed) {
+      var top = 0.6, ext = 1.5, S = fn.site || {}, base = p;
+      if (S.water || S.hill || S.cliff || S.mountain || S.forest || S.palms) eraSite(base, S, P, seed || 1);
+      if (S.hill) { var lift = new THREE.Group(); lift.position.y = S.hill; base.add(lift); p = lift; }
       function track(x, z, w, d, yt) { top = Math.max(top, yt); ext = Math.max(ext, Math.abs(x || 0) + w / 2, Math.abs(z || 0) + d / 2); }
       var A = {
         box: function (st, w, h, d, c, x, y, z, ry, glow) {
@@ -7832,10 +7875,11 @@ window.GNS = GNS;
         /* 돌·목재 더미 */
         put(p, new THREE.BoxGeometry(1.3, 0.7, 0.9), M(eraCol(P, 'stone')), ex + 0.9, 0.35, ex - 1.2);
         put(p, new THREE.BoxGeometry(0.9, 0.5, 0.9), M(eraCol(P, 'stone2')), ex + 0.8, 0.95, ex - 1.1);
-        return top + 1.4;
+        return top + 1.4 + (S.hill || 0);
       }
-      return top;
+      return top + (S.hill || 0);
     };
+    return fn;
   }
 
   /* ---------------- 건축물 모형들 ---------------- */
@@ -9213,7 +9257,123 @@ window.GNS = GNS;
     A.box(3, 6.6, 1.4, 0.12, GD, 0, 0.3, 3.5); for (var g = 0; g < 14; g++) A.box(3, 0.08, 1.8, 0.08, GD, -3.2 + g * 0.5, 0.3, 3.5);
     A.box(3, 1.2, 2.0, 0.2, GD, 0, 0.3, 3.5); A.ball(3, 0.3, GD, 0, 2.6, 3.5);
   });
-  Object.keys(FB).forEach(function (k) { BUILDERS['fb_' + k] = FB[k]; ROLE_FOOT['fb_' + k] = 5.4; });
+  /* 건축물마다 서 있던 땅과 실제 규모 */
+  var FB_SITE = {
+    pyramid: { size: 1.4 }, sphinx: { size: 1.1 }, obelisk: { size: 0.9 }, karnak: { size: 1.15, water: 'front' },
+    abusimbel: { size: 1.15, water: 'front', cliff: true }, ziggurat: { size: 1.1, water: 'back' }, stonehenge: { size: 1.0 },
+    ishtar: { size: 1.0 }, hatshepsut: { size: 1.2, cliff: true }, hanging: { size: 1.1, water: 'front', palms: 4 }, knossos: { size: 1.0, hill: 1.2 }, lionGate: { size: 0.9, hill: 1.6, rock: true },
+    parthenon: { size: 1.2, hill: 2.2, rock: true }, pharos: { size: 1.25, water: 'around' }, tholos: { size: 0.95, mountain: true },
+    theater: { size: 1.1, hill: 0.8 }, colossus: { size: 1.1, water: 'around' }, mausoleum: { size: 1.05 },
+    artemis: { size: 1.15 }, zeusOlympia: { size: 1.1, forest: 7, forestCol: 0x6E8E50 }, erechtheion: { size: 0.95, hill: 2.2, rock: true }, stoa: { size: 1.0 },
+    persepolis: { size: 1.2, mountain: true }, sanchi: { size: 1.0, hill: 1.4 },
+    colosseum: { size: 1.35 }, pantheon: { size: 1.15 }, arch: { size: 0.95 }, aqueduct: { size: 1.15, water: 'under' }, greatwall: { size: 1.0 },
+    petra: { size: 1.1, cliff: true }, maisonCarree: { size: 0.95 }, teotihuacan: { size: 1.3 }, santangelo: { size: 1.05, water: 'front' },
+    cheomseong: { size: 1.0 }, seokga: { size: 0.9 }, dabo: { size: 0.9 }, hagia: { size: 1.3 }, borobudur: { size: 1.25, forest: 8, forestCol: 0x3E8A40 },
+    dayan: { size: 1.05 }, hwangnyong: { size: 1.2 }, tikal: { size: 1.15, forest: 9, forestCol: 0x2E7A3A }, janggun: { size: 1.05 },
+    seokguram: { size: 1.0, mountain: true, green: true }, bulguksa: { size: 1.1, forest: 6, forestCol: 0x3E6E3A }, jeongnim: { size: 0.9 },
+    malwiya: { size: 1.15 }, wisdom: { size: 1.05, water: 'front', palms: 3 }, cordoba: { size: 1.15 }, chichen: { size: 1.2, forest: 7, forestCol: 0x3E7A3A },
+    whitetower: { size: 1.05, water: 'front' }, marco: { size: 1.1, water: 'front' }, kailasa: { size: 1.1, cliff: true }, aachen: { size: 1.0 },
+    woljeong: { size: 0.95, forest: 8, forestCol: 0x3A6A3E, mountain: true, green: true }, brihadeeswara: { size: 1.15 }, prambanan: { size: 1.15, forest: 5, forestCol: 0x4E8A44 }, compostela: { size: 1.05 },
+    angkor: { size: 1.35, water: 'ring', forest: 6, forestCol: 0x3A7A3E }, notredame: { size: 1.2, water: 'front' }, pisa: { size: 1.05 }, zimbabwe: { size: 1.1, hill: 1.2, rock: true },
+    buseok: { size: 1.0, mountain: true, green: true }, castleEU: { size: 1.1, hill: 2.0, rock: true }, alhambra: { size: 1.15, hill: 1.8 },
+    duomo: { size: 1.25 }, geunjeong: { size: 1.15, mountain: true, green: true }, taihe: { size: 1.25 }, machu: { size: 1.1, mountain: true, green: true, hill: 1.6 },
+    basil: { size: 1.05 }, peter: { size: 1.25 }, jongmyo: { size: 1.0, forest: 6, forestCol: 0x3E6A3A }, chambord: { size: 1.15, water: 'ring' }, donhwa: { size: 1.0 },
+    taj: { size: 1.3, water: 'back' }, versailles: { size: 1.25 }, potala: { size: 1.3, mountain: true, snow: true }, himeji: { size: 1.1, hill: 1.2 },
+    bluemosque: { size: 1.2 }, stpaul: { size: 1.15 }, invalides: { size: 1.1 },
+    paldal: { size: 1.1 }, gongsim: { size: 1.0 }, geojung: { size: 0.95 }, brandenburg: { size: 1.0 }, greenwich: { size: 0.95, hill: 2.0 },
+    pantheonParis: { size: 1.1 }, sanssouci: { size: 1.05 }, seojang: { size: 0.95, hill: 2.4 },
+    eiffel: { size: 1.45, water: 'back' }, bigben: { size: 1.2, water: 'back' }, towerbridge: { size: 1.15, water: 'under' }, liberty: { size: 1.1, water: 'around' },
+    neuschwanstein: { size: 1.15, hill: 2.4, rock: true, forest: 7, forestCol: 0x2E6A3A, mountain: true, snow: true }
+  };
+  Object.keys(FB).forEach(function (k) {
+    var s = FB_SITE[k] || {};
+    FB[k].site = s; FB[k].size = s.size || 1;
+    BUILDERS['fb_' + k] = FB[k];
+    var extra = (s.water || s.forest || s.palms) ? 1.2 : (s.hill || s.cliff || s.mountain ? 0.6 : 0);
+    ROLE_FOOT['fb_' + k] = 5.2 * (s.size || 1) + extra;
+  });
+
+  /* ---------------- 섬 전체 풍경 — 시대별 땅·물·마을 ---------------- */
+  function eraLandscape(kind, T, tmp, P, lots) {
+    var R = T.R || 50, rnd = mulberry32(kind.length * 977 + 31), wm = eraWaterMat();
+    function free(x, z, pad) { var r = Math.hypot(x, z); return r > 14 && r < R * 0.94 && !nearLot(lots, x, z, pad == null ? 1.5 : pad); }
+    function scatter(n, rmin, rmax, pad, f) {
+      var k = 0, tries = 0;
+      while (k < n && tries < n * 30) {
+        tries++;
+        var a = rnd() * TAU, r = R * (rmin + rnd() * (rmax - rmin)), x = Math.cos(a) * r, z = Math.sin(a) * r;
+        if (!free(x, z, pad)) continue;
+        f(x, T.heightAt(x, z) - 0.05, z, a, k); k++;
+      }
+    }
+    /* 섬 가장자리를 따라 흐르는 물길(바다·강·운하) — a0~a1 각도 구간 */
+    function river(a0, a1, rr, w, bridges) {
+      var n = Math.ceil(Math.abs(a1 - a0) * rr / 2.4);
+      for (var i = 0; i <= n; i++) {
+        var a = a0 + (a1 - a0) * i / n, x = Math.cos(a) * rr, z = Math.sin(a) * rr;
+        if (nearLot(lots, x, z, -2)) continue;
+        put(tmp, new THREE.BoxGeometry(2.9, 0.14, w), wm, x, T.heightAt(x, z) + 0.12, z, 0, -a, 0);
+        if (bridges && i % Math.floor(n / bridges + 1) === Math.floor(n / (2 * bridges + 2))) put(tmp, new THREE.BoxGeometry(1.4, 0.4, w + 1.4), M(P.stone), x, T.heightAt(x, z) + 0.4, z, 0, -a, 0);
+      }
+    }
+    function tree(x, y, z, s, trunk, leaf, shape) {
+      put(tmp, new THREE.CylinderGeometry(0.16 * s, 0.24 * s, (shape === 'pine' ? 3.6 : 1.6) * s, 5), M(trunk), x, y + (shape === 'pine' ? 1.8 : 0.8) * s, z);
+      if (shape === 'pine') { var c = put(tmp, new THREE.CylinderGeometry(1.9 * s, 1.4 * s, 0.9 * s, 8), M(leaf), x, y + 3.9 * s, z); }
+      else if (shape === 'cone') put(tmp, new THREE.ConeGeometry(1.0 * s, 3.0 * s, 6), M(leaf), x, y + 2.6 * s, z);
+      else if (shape === 'cypress') { var cp = put(tmp, new THREE.SphereGeometry(0.7 * s, 6, 5), M(leaf), x, y + 2.6 * s, z); cp.scale.y = 2.6; }
+      else { var b = put(tmp, new THREE.SphereGeometry(1.2 * s, 7, 5), M(leaf), x, y + 2.2 * s, z); b.scale.y = 0.8; }
+    }
+    function house(x, y, z, a, w, d, h, wall, roof, flat) {
+      put(tmp, new THREE.BoxGeometry(w, h, d), M(wall), x, y + h / 2, z, 0, -a, 0);
+      if (flat) put(tmp, new THREE.BoxGeometry(w + 0.2, 0.2, d + 0.2), M(roof), x, y + h + 0.1, z, 0, -a, 0);
+      else { var r = put(tmp, new THREE.ConeGeometry(Math.max(w, d) * 0.75, h * 0.7, 4), M(roof), x, y + h + h * 0.35, z, 0, -a + Math.PI / 4, 0); r.scale.set(w / Math.max(w, d), 1, d / Math.max(w, d)); }
+    }
+    if (kind === 'egypt') {
+      river(0.5, 2.2, R * 0.9, 3.2);                                  /* 나일강 */
+      scatter(10, 0.4, 0.92, 1, function (x, y, z) { var d = put(tmp, new THREE.SphereGeometry(3.0, 8, 5, 0, TAU, 0, Math.PI / 2), M(0xE6C88A), x, y, z); d.scale.set(1.7, 0.45, 1.1); });
+    } else if (kind === 'greece') {
+      river(-2.6, -0.9, R * 0.9, 4.2);                                /* 에게해의 쪽빛 바다 */
+      scatter(14, 0.3, 0.92, 1.2, function (x, y, z, a, k) { house(x, y, z, a, 1.4 + (k % 3) * 0.3, 1.4, 1.3 + (k % 2) * 0.5, 0xF8F8F4, k % 3 ? 0xF0F0EC : 0x2E6EC8, k % 3 !== 0); if (k % 3 === 0) put(tmp, new THREE.SphereGeometry(0.55, 8, 5, 0, TAU, 0, Math.PI / 2), M(0x2E6EC8), x, y + 2.0, z); });
+      scatter(14, 0.3, 0.92, 1, function (x, y, z, a, k) { tree(x, y, z, 0.8 + (k % 3) * 0.15, 0x7A6448, 0x8A9E6E, 'round'); });
+      scatter(6, 0.6, 0.95, 1, function (x, y, z, a, k) { put(tmp, craggy(new THREE.IcosahedronGeometry(1.6 + (k % 2), 0), 0.3, 0.8, k), M(0xE4E0D4), x, y + 0.6, z); });
+    } else if (kind === 'rome') {
+      river(1.6, 3.0, R * 0.9, 3.4, 1);                              /* 테베레강과 다리 */
+      for (var rd = 0; rd < 4; rd++) { var ra = rd * Math.PI / 2 + 0.3; for (var s = 15; s < R * 0.9; s += 2.6) { var x2 = Math.cos(ra) * s, z2 = Math.sin(ra) * s; if (!nearLot(lots, x2, z2, -1)) put(tmp, new THREE.BoxGeometry(2.6, 0.14, 2.2), M(0xA89A84), x2, T.heightAt(x2, z2) + 0.08, z2, 0, -ra, 0); } }   /* 모든 길은 로마로 */
+      scatter(14, 0.3, 0.92, 1.2, function (x, y, z, a, k) { tree(x, y, z, 0.9 + (k % 3) * 0.12, 0x6E5034, 0x3E6A34, 'pine'); });   /* 우산소나무 */
+      scatter(7, 0.4, 0.9, 1.4, function (x, y, z, a, k) { house(x, y, z, a, 2.2, 1.8, 1.4, 0xEAD8B8, 0xB8583A); });
+    } else if (kind === 'silla') {
+      scatter(9, 0.35, 0.9, 1.4, function (x, y, z, a, k) { var tm = put(tmp, new THREE.SphereGeometry(2.0 + (k % 3) * 0.9, 12, 6, 0, TAU, 0, Math.PI / 2), M(0x6E9A50), x, y, z); tm.scale.y = 0.6; });   /* 경주 고분 */
+      scatter(12, 0.3, 0.92, 1, function (x, y, z, a, k) { tree(x, y, z, 0.9, 0x6E4E36, k % 3 ? 0xF2B8CC : 0xF8D8E4, 'round'); });   /* 벚꽃 */
+      scatter(5, 0.5, 0.92, 1.4, function (x, y, z, a) { for (var p = 0; p < 3; p++) put(tmp, new THREE.BoxGeometry(3.4 - p * 0.4, 0.3, 1.4), M(p % 2 ? 0x8ABE5A : 0x6FA6C8), x + Math.cos(a) * p * 1.2, y + 0.15 + p * 0.3, z + Math.sin(a) * p * 1.2, 0, -a, 0); });   /* 계단식 논 */
+    } else if (kind === 'islam') {
+      river(-0.6, 1.0, R * 0.9, 3.4, 1);                              /* 티그리스강 */
+      scatter(12, 0.35, 0.94, 1, function (x, y, z) { var d = put(tmp, new THREE.SphereGeometry(3.2, 8, 5, 0, TAU, 0, Math.PI / 2), M(0xDDBA80), x, y, z); d.scale.set(1.8, 0.5, 1.1); });
+      scatter(6, 0.4, 0.9, 1.2, function (x, y, z, a, k) { put(tmp, new THREE.ConeGeometry(1.3, 1.6, 6), M(k % 2 ? 0xC84A3A : 0xF0E2C0), x, y + 0.8, z); });   /* 대상 천막 */
+    } else if (kind === 'medieval') {
+      river(2.2, 3.8, R * 0.88, 3.0, 1);                              /* 강과 돌다리 */
+      scatter(24, 0.3, 0.94, 1, function (x, y, z, a, k) { tree(x, y, z, 0.9 + (k % 3) * 0.15, 0x4E3A2A, k % 2 ? 0x2E5A34 : 0x3A6A3E, 'cone'); });
+      scatter(8, 0.35, 0.9, 1.6, function (x, y, z, a, k) { put(tmp, new THREE.BoxGeometry(4.0, 0.12, 3.0), M([0xC8B060, 0x8AA858, 0xA88A50][k % 3]), x, y + 0.08, z, 0, -a, 0); });   /* 밭 */
+      scatter(6, 0.4, 0.9, 1.4, function (x, y, z, a) { house(x, y, z, a, 1.8, 1.6, 1.3, 0xD8CCB0, 0x8A6A3A); });   /* 초가 */
+    } else if (kind === 'renaissance') {
+      for (var vr = 0; vr < 7; vr++) scatter(1, 0.45, 0.9, 2.5, function (x, y, z, a) { for (var v = 0; v < 4; v++) put(tmp, new THREE.BoxGeometry(3.6, 0.6, 0.5), M(0x5E8A3E), x + Math.cos(a + 1.57) * v, y + 0.3, z + Math.sin(a + 1.57) * v, 0, -a, 0); });   /* 포도밭 */
+      scatter(18, 0.3, 0.94, 1, function (x, y, z, a, k) { tree(x, y, z, 1.0, 0x5E4430, 0x2E5E3A, 'cypress'); });
+      scatter(9, 0.35, 0.9, 1.3, function (x, y, z, a, k) { house(x, y, z, a, 2.0, 1.8, 1.5 + (k % 2) * 0.6, 0xEADCC0, 0xC0603A); });
+    } else if (kind === 'c17') {
+      for (var cn = 0; cn < 4; cn++) { var ca = cn * Math.PI / 2; for (var s2 = 14; s2 < R * 0.85; s2 += 2.4) { var x3 = Math.cos(ca) * s2, z3 = Math.sin(ca) * s2; if (!nearLot(lots, x3, z3, -1.5)) put(tmp, new THREE.BoxGeometry(2.4, 0.14, 1.6), wm, x3, T.heightAt(x3, z3) + 0.1, z3, 0, -ca, 0); } }   /* 십자 운하 */
+      scatter(10, 0.3, 0.9, 1.6, function (x, y, z, a) { put(tmp, new THREE.BoxGeometry(3.2, 0.6, 3.2), M(0x3E7044), x, y + 0.3, z, 0, -a, 0); put(tmp, new THREE.BoxGeometry(2.2, 0.1, 2.2), M(0xE8C8D0), x, y + 0.62, z, 0, -a, 0); });   /* 정형 정원 */
+      scatter(14, 0.3, 0.92, 1, function (x, y, z) { tree(x, y, z, 0.8, 0x4E3A28, 0x2E6A3A, 'cone'); });
+    } else if (kind === 'joseon') {
+      scatter(16, 0.3, 0.94, 1, function (x, y, z, a, k) { tree(x, y, z, 0.95, 0x5E4030, [0xD86A2A, 0xE8A040, 0xC8402A][k % 3], 'round'); });   /* 단풍 */
+      scatter(7, 0.4, 0.9, 1.4, function (x, y, z, a) { house(x, y, z, a, 2.2, 1.6, 1.2, 0xF0E8D8, 0x4A5460); });   /* 한옥 */
+      for (var w2 = 0; w2 < 22; w2++) { var wa = -0.8 + w2 * 0.09, wx = Math.cos(wa) * R * 0.9, wz = Math.sin(wa) * R * 0.9; if (!nearLot(lots, wx, wz, -1)) { put(tmp, new THREE.BoxGeometry(2.6, 1.6, 1.0), M(0xB4AC9A), wx, T.heightAt(wx, wz) + 0.6, wz, 0, -wa - Math.PI / 2, 0); put(tmp, new THREE.BoxGeometry(2.8, 0.25, 1.2), M(0x4A5460), wx, T.heightAt(wx, wz) + 1.5, wz, 0, -wa - Math.PI / 2, 0); } }   /* 성곽 */
+    } else if (kind === 'modern') {
+      river(-2.4, -0.6, R * 0.88, 3.2, 2);                            /* 강과 철교 */
+      for (var tr = 0; tr < 120; tr++) { var ta = tr / 120 * TAU, tx = Math.cos(ta) * R * 0.95, tz = Math.sin(ta) * R * 0.95; if (nearLot(lots, tx, tz, -1)) continue; put(tmp, new THREE.BoxGeometry(0.3, 0.12, 1.6), M(0x5A4030), tx, T.heightAt(tx, tz) + 0.08, tz, 0, -ta, 0); }   /* 철길 */
+      scatter(12, 0.3, 0.92, 1, function (x, y, z) { put(tmp, new THREE.CylinderGeometry(0.07, 0.1, 3.0, 5), M(0x2A2A2A), x, y + 1.5, z); put(tmp, new THREE.BoxGeometry(0.45, 0.5, 0.45), G(0xFFF0C0), x, y + 3.2, z); });
+      scatter(3, 0.5, 0.9, 1.6, function (x, y, z) { put(tmp, new THREE.BoxGeometry(3.0, 2.2, 2.4), M(0x8A5A44), x, y + 1.1, z); put(tmp, new THREE.CylinderGeometry(0.4, 0.55, 5.0, 8), M(0x6A4A3A), x + 0.9, y + 3.6, z); });   /* 공장 굴뚝 */
+      scatter(10, 0.3, 0.92, 1, function (x, y, z) { tree(x, y, z, 0.9, 0x4E3E30, 0x4E8A44, 'round'); });
+    }
+  }
 
   /* ---------------- 섬 중앙 — 시대 광장(연못·나무·상징물) ---------------- */
   function lmEraPlaza(kind) {
@@ -9238,21 +9398,8 @@ window.GNS = GNS;
       else if (kind === 'joseon') { S(new THREE.BoxGeometry(2.6, 0.3, 2.6), P.wood, 0, 1.6, 0); [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (c) { S(new THREE.CylinderGeometry(0.12, 0.12, 2.0, 6), P.roof, c[0], 1.4, c[1]); }); S(new THREE.ConeGeometry(2.3, 1.2, 4), P.roof2, 0, 3.1, 0, Math.PI / 4); }
       else if (kind === 'modern') { S(new THREE.CylinderGeometry(0.12, 0.16, 4.0, 6), P.dark, 0, 2.4, 0); put(sym, new THREE.SphereGeometry(0.45, 8, 6), G(0xFFF0C0), 0, y0 + 4.6, 0); S(new THREE.CylinderGeometry(1.4, 1.6, 0.8, 12), P.wall, 0, 1.0, 0); }
       tmp.add(sym);
-      /* 🏞️ 섬 가장자리 풍경 — 그 시대의 땅 모습 */
-      var R = T.R || 50, rr = mulberry32(kind.length * 97 + 13);
-      function rim(i, n, f) { var a = i / n * TAU + rr() * 0.3, r = R * (0.84 + rr() * 0.07), x = Math.cos(a) * r, z = Math.sin(a) * r; f(x, T.heightAt(x, z) - 0.1, z, a); }
-      var N = 9, i2;
-      for (i2 = 0; i2 < N; i2++) rim(i2, N, function (x, y, z, a) {
-        if (kind === 'egypt' || kind === 'islam') { var d = put(tmp, new THREE.SphereGeometry(3.2, 8, 5, 0, TAU, 0, Math.PI / 2), M(kind === 'egypt' ? 0xE8C98A : 0xD8BC88), x, y, z); d.scale.set(1.6, 0.5, 1); }
-        else if (kind === 'greece') { put(tmp, new THREE.CylinderGeometry(0.4, 0.45, 1.2 + rr() * 2.4, 8), M(0xEDEAE0), x, y + 1.0, z); put(tmp, new THREE.BoxGeometry(1.4, 0.4, 1.4), M(0xDAD5C8), x, y + 0.2, z); }
-        else if (kind === 'rome') { put(tmp, new THREE.BoxGeometry(3.4, 0.16, 1.4), M(0xA89A84), x, y + 0.08, z, 0, -a, 0); }
-        else if (kind === 'silla') { var tm = put(tmp, new THREE.SphereGeometry(2.6, 10, 6, 0, TAU, 0, Math.PI / 2), M(0x6E9A58), x, y, z); tm.scale.set(1, 0.62, 1); }
-        else if (kind === 'medieval') { put(tmp, new THREE.BoxGeometry(3.0, 0.9, 0.18), M(0x7A5A3A), x, y + 0.45, z, 0, -a, 0); put(tmp, new THREE.BoxGeometry(0.2, 1.2, 0.2), M(0x6A4A30), x, y + 0.6, z); }
-        else if (kind === 'renaissance') { for (var v = 0; v < 3; v++) put(tmp, new THREE.BoxGeometry(2.6, 0.7, 0.5), M(0x5E8A3E), x + Math.cos(a + 1.57) * v * 1.0, y + 0.35, z + Math.sin(a + 1.57) * v * 1.0, 0, -a, 0); }
-        else if (kind === 'c17') { put(tmp, new THREE.BoxGeometry(3.0, 0.9, 0.9), M(0x3E7044), x, y + 0.45, z, 0, -a, 0); put(tmp, new THREE.SphereGeometry(0.5, 8, 6), M(0xF0D0E0), x, y + 1.1, z); }
-        else if (kind === 'joseon') { put(tmp, new THREE.BoxGeometry(3.2, 1.0, 0.9), M(0xB4AC9A), x, y + 0.5, z, 0, -a, 0); put(tmp, new THREE.BoxGeometry(3.4, 0.25, 1.1), M(0x4A5460), x, y + 1.1, z, 0, -a, 0); }
-        else if (kind === 'modern') { put(tmp, new THREE.CylinderGeometry(0.08, 0.12, 3.2, 6), M(0x2A2A2A), x, y + 1.6, z); put(tmp, new THREE.BoxGeometry(0.5, 0.6, 0.5), G(0xFFF0C0), x, y + 3.4, z); }
-      });
+      /* 🏞️ 섬 전체 풍경 — 그 시대·그 땅의 모습으로 빈 땅을 채운다(원장님 2026-12-21 「섬 분위기 다시 점검」) */
+      eraLandscape(kind, T, tmp, P, env.lots || []);
       g.add(bakeGroup(tmp));
       /* 은은한 물안개 반짝임 */
       var gl = sprite(TEX.glow, P.glow, 10, 0.25); gl.position.set(0, y0 + 2.0, 0); g.add(gl); env.sprites.push(gl);
@@ -9271,14 +9418,14 @@ window.GNS = GNS;
       particles: [{ count: 60, tex: TEX.glow, size: 1.6, opacity: 0.6, colors: [0xFFE3A0, 0xF8D080], motion: 'drift', sp: [0.2, 0.6], y0: 1, y1: 14, area: 0.9 }],
       mood: { sub: '나일강의 황금빛 사막 하늘 · 뜨거운 오후 햇살', top: 0x3A78C0, mid: 0xE8C890, bot: 0xF6E2B8, fog: 0xF0D8A8, glowC: 0xFFC060, sunColor: 0xFFD8A0, hemiSky: 0xFFF0D8, cloud: 0xFFF2DC, star: 0, chips: ['#3A78C0', '#E8C890', '#F0C24E'] } },
     fire: { emoji: '🏺', era: '고대 그리스', when: '기원전 800~150년', kind: 'greece', color: '#4D9DE0',
-      terrain: { grass: [0x9CC46E, 0x86B05C, 0xB2D486], accent: 0xEDEBE2, soil: 0xB89A72, rock: [0xD8D4C8, 0xB8B2A2, 0x8E887A] },
+      terrain: { grass: [0xB8B474, 0xA8A462, 0xC8C488], accent: 0xEDEBE2, soil: 0xB89A72, rock: [0xD8D4C8, 0xB8B2A2, 0x8E887A] },
       palette: { wall: 0xF4F1E8, wall2: 0xE6E1D2, trim: 0x6E6A5E, wood: 0x8A6A4A, roof: 0xC0603A, roof2: 0xA44E2E, stone: 0xDAD5C8, stone2: 0xC6C0B0, gold: 0xE8C060, leaf: 0x7E9E58, accent: 0x2E6EB8, glow: 0xFFF2C8, glow2: 0xBFE0FF, dark: 0x3A3830 },
       roles: [role('🏛️', '파르테논 신전', 'parthenon'), role('🗼', '알렉산드리아 등대', 'pharos'), role('⭕', '델포이 원형 신전', 'tholos'), role('🎭', '에피다우로스 극장', 'theater'), role('🗽', '로도스의 거상', 'colossus'), role('🏯', '마우솔레움', 'mausoleum'), role('🏛️', '아르테미스 신전', 'artemis'), role('⚡', '올림피아 제우스 신전', 'zeusOlympia'), role('🏛️', '에레크테이온', 'erechtheion'), role('🏛️', '아탈로스 스토아', 'stoa'), role('🏛️', '페르세폴리스', 'persepolis'), role('☸️', '산치 대탑', 'sanchi')],
       decor: { rocks: 22, rockColor: 0xD0CBBE, trees: 16, treePal: { style: 'mix', trunk: 0x7A6448, leaf: [0x8AA868, 0x9CB878, 0x748E54] }, blooms: 24, bloomColors: [0xFFFFFF, 0xE8D0F0, 0xFFE8A0] },
       particles: [{ count: 50, tex: TEX.spark, size: 1.2, opacity: 0.5, colors: [0xFFFFFF, 0xDDEEFF], motion: 'drift', sp: [0.2, 0.5], y0: 2, y1: 18, area: 0.9 }],
       mood: { sub: '에게해의 쪽빛 하늘 · 하얀 대리석에 부서지는 햇살', top: 0x2668C8, mid: 0x78B8EE, bot: 0xDDEFFA, fog: 0xCFE6F6, glowC: 0xFFF0C0, sunColor: 0xFFF2D8, hemiSky: 0xE8F4FF, cloud: 0xFFFFFF, star: 0, chips: ['#2668C8', '#DDEFFA', '#F4F1E8'] } },
     water: { emoji: '🏟️', era: '로마 제국·한나라', when: '기원전 200~서기 300년', kind: 'rome', color: '#C8823C',
-      terrain: { grass: [0x8DB860, 0x78A450, 0xA4C878], accent: 0xD8C29A, soil: 0x9A7448, rock: [0xC8B48E, 0xA8946E, 0x7E6C4E] },
+      terrain: { grass: [0x9AAE62, 0x88A052, 0xAEC078], accent: 0xD8C29A, soil: 0x9A7448, rock: [0xC8B48E, 0xA8946E, 0x7E6C4E] },
       palette: { wall: 0xE6D2AC, wall2: 0xD4BC92, trim: 0x7A5E3E, wood: 0x7E5A36, roof: 0xB8583A, roof2: 0x9A4A30, stone: 0xC9B48A, stone2: 0xB49E76, gold: 0xE8B84C, leaf: 0x6E9A48, accent: 0x5FB0D0, glow: 0xFFD89A, glow2: 0xFFB870, dark: 0x3E2E1E },
       roles: [role('🏟️', '콜로세움', 'colosseum'), role('🏛️', '판테온', 'pantheon'), role('🚪', '티투스 개선문', 'arch'), role('🌉', '퐁뒤가르 수도교', 'aqueduct'), role('🧱', '만리장성', 'greatwall'), role('🏜️', '페트라 알카즈네', 'petra'), role('🏛️', '메종 카레', 'maisonCarree'), role('🔺', '테오티와칸 태양의 피라미드', 'teotihuacan'), role('🏰', '하드리아누스 영묘', 'santangelo')],
       decor: { rocks: 20, rockColor: 0xB8A47E, trees: 14, treePal: { style: 'mix', trunk: 0x6E5034, leaf: [0x4E7A3A, 0x5E8A44, 0x3E6A30] }, blooms: 16, bloomColors: [0xF0E0B0, 0xE8A0A0] },
@@ -9292,28 +9439,28 @@ window.GNS = GNS;
       particles: [{ count: 70, tex: TEX.spark, size: 1.3, opacity: 0.7, colors: [0xFFC8D8, 0xFFE8F0], motion: 'fall', sp: [0.4, 1.0], y0: 0, y1: 26, area: 0.95 }],
       mood: { sub: '서라벌의 벚꽃 봄 하늘 · 맑고 부드러운 아침빛', top: 0x4A86C8, mid: 0xA8CCEA, bot: 0xF6E4EC, fog: 0xE8E2EE, glowC: 0xFFD8B8, sunColor: 0xFFE8D0, hemiSky: 0xF4EEFF, cloud: 0xFFFFFF, star: 0, chips: ['#4A86C8', '#F6E4EC', '#E8A8C0'] } },
     metal: { emoji: '🕌', era: '이슬람 황금기·중세 초', when: '서기 800~1100년', kind: 'islam', color: '#2EA6A0',
-      terrain: { grass: [0xC9B07A, 0xB89C66, 0xD8C292], accent: 0x6AB86A, soil: 0xA0804E, rock: [0xB8A27A, 0x968058, 0x6E5C40] },
+      terrain: { grass: [0xD8BC82, 0xC8AA6E, 0xE6CC98], accent: 0x6AB86A, soil: 0xA0804E, rock: [0xB8A27A, 0x968058, 0x6E5C40] },
       palette: { wall: 0xEADCC0, wall2: 0xD8C6A2, trim: 0x6A4E30, wood: 0x7A5634, roof: 0x2E9A9A, roof2: 0x247E80, stone: 0xC8B48C, stone2: 0xB29E78, gold: 0xF0C450, leaf: 0x6E9E52, accent: 0x3A6EC0, glow: 0xFFE0A0, glow2: 0x9FF0E8, dark: 0x3A2A1A },
       roles: [role('🌀', '사마라 나선 첨탑', 'malwiya'), role('📚', '바그다드 지혜의 집', 'wisdom'), role('🕌', '코르도바 메스키타', 'cordoba'), role('🔺', '치첸이트사', 'chichen'), role('🏰', '런던탑 화이트 타워', 'whitetower'), role('⛪', '성 마르코 대성당', 'marco'), role('🛕', '엘로라 카일라사 사원', 'kailasa'), role('⛪', '아헨 대성당', 'aachen'), role('🗼', '월정사 8각 9층 석탑', 'woljeong'), role('🛕', '브리하디스바라 사원', 'brihadeeswara'), role('🛕', '프람바난 사원', 'prambanan'), role('⛪', '산티아고 데 콤포스텔라', 'compostela')],
       decor: { rocks: 16, rockColor: 0xB09A72, trees: 12, treePal: { style: 'palm', trunk: 0x7A5634, leaf: [0x5E9E4E, 0x74B05E, 0x4E8A40] }, blooms: 18, bloomColors: [0xFFE0A0, 0xF0A0B0] },
       particles: [{ count: 60, tex: TEX.star4, size: 1.4, opacity: 0.7, colors: [0xFFE8B0, 0xBFF4EE], motion: 'drift', sp: [0.2, 0.6], y0: 2, y1: 22, area: 0.9 }],
       mood: { sub: '바그다드의 노을 · 청록 돔 위로 지는 해', top: 0x2A4E8E, mid: 0xD88E6A, bot: 0xF6C890, fog: 0xE0B08A, glowC: 0xFF9A50, sunColor: 0xFFB880, hemiSky: 0xFFE0C8, cloud: 0xFFD8B8, star: 0.1, chips: ['#2A4E8E', '#D88E6A', '#2EA6A0'] } },
     earth: { emoji: '🏰', era: '중세', when: '서기 1100~1400년', kind: 'medieval', color: '#7E8C9E',
-      terrain: { grass: [0x6EA85A, 0x5A944A, 0x86BC6E], accent: 0xC8C0A8, soil: 0x6E5638, rock: [0x8C8C88, 0x6C6C68, 0x4A4A48] },
+      terrain: { grass: [0x5A8A4A, 0x4A7A3E, 0x6A9A56], accent: 0xC8C0A8, soil: 0x6E5638, rock: [0x8C8C88, 0x6C6C68, 0x4A4A48] },
       palette: { wall: 0xC8C2B2, wall2: 0xB0A896, trim: 0x4A4036, wood: 0x6A4A30, roof: 0x3E5070, roof2: 0x2E3E5A, stone: 0xA8A49A, stone2: 0x908C82, gold: 0xE0B84A, leaf: 0x5A8A46, accent: 0x9A3A3A, glow: 0xFFD890, glow2: 0x9FC8FF, dark: 0x26221E },
       roles: [role('🛕', '앙코르와트', 'angkor'), role('⛪', '노트르담 대성당', 'notredame'), role('🗼', '피사의 사탑', 'pisa'), role('🪨', '그레이트 짐바브웨', 'zimbabwe'), role('🏯', '부석사 무량수전', 'buseok'), role('🏰', '중세 성', 'castleEU'), role('🕌', '알함브라 궁전', 'alhambra')],
       decor: { rocks: 24, rockColor: 0x8A8A84, trees: 20, treePal: { style: 'pine', trunk: 0x5A4030, leaf: [0x4E7E40, 0x5E9050, 0x3E6A34] }, blooms: 16, bloomColors: [0xF0E0A0, 0xC8A0E0] },
       particles: [{ count: 60, tex: TEX.glow, size: 1.8, opacity: 0.4, colors: [0xE8F0FF, 0xFFFFFF], motion: 'drift', sp: [0.1, 0.4], y0: 0, y1: 10, area: 0.95 }],
       mood: { sub: '안개 낀 중세의 아침 · 은빛 하늘과 돌성', top: 0x4A6A96, mid: 0x98B0C8, bot: 0xD8DEE4, fog: 0xC4CED8, glowC: 0xFFE0B0, sunColor: 0xF0E4D0, hemiSky: 0xE4ECF4, cloud: 0xF4F6F8, star: 0, chips: ['#4A6A96', '#D8DEE4', '#7E8C9E'] } },
     moon: { emoji: '🎨', era: '르네상스·조선 초', when: '서기 1400~1600년', kind: 'renaissance', color: '#C8603C',
-      terrain: { grass: [0x8AB45E, 0x76A04E, 0xA2C674], accent: 0xE8D8B0, soil: 0x9A6A42, rock: [0xB89C80, 0x987C62, 0x6E5844] },
+      terrain: { grass: [0x9AAE5E, 0x8AA04E, 0xB0C072], accent: 0xE8D8B0, soil: 0x9A6A42, rock: [0xB89C80, 0x987C62, 0x6E5844] },
       palette: { wall: 0xF0E6D2, wall2: 0xDCCDB0, trim: 0x6E4E36, wood: 0x7E3A2A, roof: 0xC0583A, roof2: 0x5A6070, stone: 0xC8B8A0, stone2: 0xB0A088, gold: 0xF0C050, leaf: 0x4E8A56, accent: 0x2E5E9A, glow: 0xFFE2A8, glow2: 0xFFC890, dark: 0x30241A },
       roles: [role('⛪', '피렌체 두오모', 'duomo'), role('🏯', '경복궁 근정전', 'geunjeong'), role('🏯', '자금성 태화전', 'taihe'), role('⛰️', '마추픽추', 'machu'), role('🧅', '성 바실리 대성당', 'basil'), role('⛪', '성 베드로 대성당', 'peter'), role('🏯', '종묘 정전', 'jongmyo'), role('🏰', '샹보르 성', 'chambord'), role('🏯', '창덕궁 돈화문', 'donhwa')],
       decor: { rocks: 18, rockColor: 0xA89478, trees: 18, treePal: { style: 'mix', trunk: 0x5E4430, leaf: [0x3E7A44, 0x4E8A4E, 0x2E6A3A] }, blooms: 28, bloomColors: [0xF8D888, 0xF0A0A0, 0xFFFFFF] },
       particles: [{ count: 60, tex: TEX.glow, size: 1.5, opacity: 0.55, colors: [0xFFE2A8, 0xFFD0A0], motion: 'drift', sp: [0.2, 0.5], y0: 1, y1: 16, area: 0.9 }],
       mood: { sub: '토스카나의 황금빛 오후 · 붉은 지붕과 맑은 하늘', top: 0x3E78C0, mid: 0xB8D0E4, bot: 0xF8E2C4, fog: 0xEEDCC4, glowC: 0xFFC070, sunColor: 0xFFDCAA, hemiSky: 0xFFF0DE, cloud: 0xFFF4E4, star: 0, chips: ['#3E78C0', '#F8E2C4', '#C8603C'] } },
     sun: { emoji: '🕌', era: '17세기 근세', when: '서기 1600~1700년', kind: 'c17', color: '#E89AB0',
-      terrain: { grass: [0x7EB866, 0x68A456, 0x98CC7E], accent: 0xF0E6D8, soil: 0x9A7A56, rock: [0xC8B8A8, 0xA89888, 0x7E7064] },
+      terrain: { grass: [0x6EAA58, 0x5E9A4A, 0x86BE6E], accent: 0xF0E6D8, soil: 0x9A7A56, rock: [0xC8B8A8, 0xA89888, 0x7E7064] },
       palette: { wall: 0xF8F4EE, wall2: 0xE8E0D4, trim: 0x7A6A58, wood: 0x7A5A3E, roof: 0x4E6E9A, roof2: 0x3E5A82, stone: 0xD4C8B8, stone2: 0xBCAE9E, gold: 0xF0C858, leaf: 0x4E9058, accent: 0x8A3A5A, glow: 0xFFE8C8, glow2: 0xFFC8D8, dark: 0x2E2620 },
       roles: [role('🕌', '타지마할', 'taj'), role('👑', '베르사유 궁전', 'versailles'), role('🏔️', '포탈라 궁', 'potala'), role('🏯', '히메지성', 'himeji'), role('🕌', '블루 모스크', 'bluemosque'), role('⛪', '세인트폴 대성당', 'stpaul'), role('🏛️', '앵발리드 돔', 'invalides')],
       decor: { rocks: 14, rockColor: 0xC0B0A0, trees: 22, treePal: { style: 'cypress', trunk: 0x4E3A28, leaf: [0x2E6A3A, 0x3E7A44, 0x4E8A4E] }, blooms: 36, bloomColors: [0xF8C8D8, 0xFFFFFF, 0xF8E0A0] },
@@ -9327,7 +9474,7 @@ window.GNS = GNS;
       particles: [{ count: 70, tex: TEX.spark, size: 1.4, opacity: 0.7, colors: [0xF0A040, 0xE87040, 0xFFD070], motion: 'fall', sp: [0.4, 1.0], y0: 0, y1: 26, area: 0.95 }],
       mood: { sub: '높고 맑은 가을 하늘 · 단풍 든 성곽', top: 0x2E6CC8, mid: 0x88B8E8, bot: 0xF0E2C8, fog: 0xE4E0D0, glowC: 0xFFC070, sunColor: 0xFFE0B0, hemiSky: 0xF0F4FF, cloud: 0xFFFFFF, star: 0, chips: ['#2E6CC8', '#F0E2C8', '#D88A3A'] } },
     dark: { emoji: '🗼', era: '근대 산업혁명', when: '서기 1850~1900년', kind: 'modern', color: '#8A7A6A',
-      terrain: { grass: [0x78A85E, 0x64944E, 0x90BC74], accent: 0xD8CCB8, soil: 0x6E5A44, rock: [0x989088, 0x787068, 0x54504A] },
+      terrain: { grass: [0x78A85E, 0x689A50, 0x8EBA72], accent: 0xD8CCB8, soil: 0x6E5A44, rock: [0x989088, 0x787068, 0x54504A] },
       palette: { wall: 0x7A6656, wall2: 0x9A8674, trim: 0x3A3028, wood: 0x6A4A34, roof: 0x4A5A6E, roof2: 0x3A4A5C, stone: 0xC0B4A4, stone2: 0xA89C8C, gold: 0xE0B850, leaf: 0x5E9E86, accent: 0x7A9AB8, glow: 0xFFE8B0, glow2: 0xD8E8FF, dark: 0x222020 },
       roles: [role('🗼', '에펠탑', 'eiffel'), role('🕰️', '빅벤', 'bigben'), role('🌉', '타워브리지', 'towerbridge'), role('🗽', '자유의 여신상', 'liberty'), role('🏰', '노이슈반슈타인 성', 'neuschwanstein')],
       decor: { rocks: 14, rockColor: 0x908880, trees: 18, treePal: { trunk: 0x4E3E30, leaf: [0x4E8A44, 0x5E9A50, 0x3E7A3A] }, blooms: 28, bloomColors: [0xF0D0E0, 0xFFFFFF, 0xF8E080] },
@@ -9386,8 +9533,9 @@ window.GNS = GNS;
   function celeSid() { var st = currentStudent(); return st ? String(st.id || 'guest') : null; }
   function eraRise(isl, rec) {
     if (!rec || !rec.group) return;
-    rec.group.scale.y = 0.02 * BLD_SCALE;
-    ERA_ANIMS.push({ g: rec.group, t: 0, dur: 1.7 });
+    var full = rec.group.scale.x;
+    rec.group.scale.y = 0.02 * full;
+    ERA_ANIMS.push({ g: rec.group, t: 0, dur: 1.7, full: full });
     try { spawnFlash(isl, rec.lot, true); } catch (e) { }
   }
   /* 🏛️ 문명 6 불가사의 완성 장면처럼 — 건축물이 땅에서부터 한 단씩 쌓여 올라가고(아래→위로 드러남),
@@ -9588,7 +9736,8 @@ window.GNS = GNS;
     var built = buildUnitBuildingObj(u, stage);
     built.group.position.set(lot.x, lot.gy, lot.z);
     /* 건물 1.4배 (원장님 2026-12-18 — 눈에 확 보이게). 터 사이 간격 13.4 > 옥상 무대 지름 6.6×1.4 = 9.2라 겹치지 않는다 */
-    built.group.scale.setScalar(BLD_SCALE); built.top *= BLD_SCALE;
+    var bsz = (built.role && BUILDERS[built.role.kind] && BUILDERS[built.role.kind].size) || 1;   /* 건축물 실제 규모 차이 */
+    built.group.scale.setScalar(BLD_SCALE * bsz); built.top *= BLD_SCALE * bsz;
     built.group.rotation.y = lot.ry;
     /* 🧱 만리장성 — 이름처럼 섬 가장자리를 빙 두른다(1층 40% → 2층 75% → 3층 한 바퀴) */
     if (built.role && built.role.kind === 'fb_greatwall') { try { var gw = greatWallRing(isl, lot, Math.min(stage, 3)); if (gw) built.group.add(gw); } catch (e) { } }
@@ -11745,8 +11894,8 @@ window.GNS = GNS;
       }
       var ak = clamp(an.t / an.dur, 0, 1), c1 = 1.70158, c3 = c1 + 1;
       var ae = 1 + c3 * Math.pow(ak - 1, 3) + c1 * Math.pow(ak - 1, 2);   /* 살짝 튀어 오르며 멈춤 */
-      an.g.scale.y = Math.max(0.02, ae) * BLD_SCALE;
-      if (ak >= 1) { an.g.scale.y = BLD_SCALE; ERA_ANIMS.splice(ea, 1); }
+      an.g.scale.y = Math.max(0.02, ae) * (an.full || BLD_SCALE);
+      if (ak >= 1) { an.g.scale.y = (an.full || BLD_SCALE); ERA_ANIMS.splice(ea, 1); }
     }
     for (var md2 = 0; md2 < ISLANDS.length; md2++) {
       var mst = ISLANDS[md2]._climbMist;
