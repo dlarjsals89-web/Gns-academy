@@ -7796,8 +7796,16 @@ window.GNS = GNS;
           A.box(st, w + 1.0, 0.28, d + 1.0, c, x, y, z);
           var m = put(p, new THREE.CylinderGeometry(0.4, 1, h, 4), M(eraCol(P, c)), x || 0, y + 0.28 + h / 2, z || 0, 0, Math.PI / 4, 0);
           m.scale.set((w + 0.6) / 1.414, 1, (d + 0.6) / 1.414);
-          A.box(st, w * 0.42, 0.24, 0.3, 'dark', x, y + 0.28 + h, z);
-          track(x, z, w + 1, d + 1, y + 0.28 + h + 0.24); return m;
+          /* 용마루(같은 지붕색을 짙게) + 네 귀퉁이 살짝 들린 처마 끝 */
+          var rc = new THREE.Color(eraCol(P, c)).multiplyScalar(0.62).getHex();
+          var topW = Math.max(0.6, (w + 0.6) * 0.28), topD = Math.max(0.4, (d + 0.6) * 0.28);
+          A.box(st, topW * 1.15, 0.26, 0.34, rc, x, y + 0.28 + h - 0.06, z);
+          A.box(st, 0.3, 0.42, 0.34, rc, x - topW * 0.58, y + 0.28 + h - 0.1, z); A.box(st, 0.3, 0.42, 0.34, rc, x + topW * 0.58, y + 0.28 + h - 0.1, z);
+          [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (s) {
+            var e = put(p, new THREE.BoxGeometry(0.9, 0.16, 0.3), M(rc), x + s[0] * (w / 2 + 0.35), y + 0.36, z + s[1] * (d / 2 + 0.35), 0, Math.atan2(s[1], s[0]) * -1, 0);
+            e.rotation.z = 0.35 * s[0];
+          });
+          track(x, z, w + 1, d + 1, y + 0.28 + h + 0.3); return m;
         },
         /* 양파 돔(이슬람·러시아) */
         onion: function (st, r, c, x, y, z, tip) {
@@ -8238,9 +8246,9 @@ window.GNS = GNS;
     for (var t = 0; t < 3; t++) A.box(1, 10 - t * 0.9, 0.55, 7.6 - t * 0.7, 'wall2', 0, t * 0.55, 0);
     A.colsLine(2, 6, -3.4, 3.4, 2.0, 1.65, 2.6, 0.22, 'roof'); A.colsLine(2, 6, -3.4, 3.4, -2.0, 1.65, 2.6, 0.22, 'roof');
     A.box(2, 7.2, 2.6, 3.4, 'roof', 0, 1.65, 0);
-    A.hanRoof(3, 8.0, 4.6, 0.6, 'gold', 0, 4.25, 0);
+    A.hanRoof(3, 8.0, 4.6, 0.6, 0xD8A63A, 0, 4.25, 0);
     A.box(3, 6.4, 0.8, 3.2, 'roof', 0, 5.1, 0);
-    A.hanRoof(3, 7.2, 4.0, 1.4, 'gold', 0, 5.9, 0);
+    A.hanRoof(3, 7.2, 4.0, 1.4, 0xD8A63A, 0, 5.9, 0);
   });
   FB.machu = famous(function (A) {
     for (var t = 0; t < 4; t++) { var st = t < 2 ? 1 : 2; A.box(st, 10 - t * 1.8, 0.9, 8.4 - t * 1.6, t % 2 ? 'leaf' : 'stone', 0, t * 0.9, -t * 0.2); }
@@ -9155,6 +9163,55 @@ window.GNS = GNS;
     A.box(3, 1.8, 6.2, 1.8, 'wall', 4.2, 0.4, -3.4); A.box(3, 2.0, 0.3, 2.0, 'roof', 4.2, 6.6, -3.4);
     A.box(3, 1.2, 1.4, 1.2, 'wall2', 4.2, 6.9, -3.4); A.dome(3, 0.62, 'gold', 4.2, 8.3, -3.4, 1.2);
     A.box(3, 0.4, 0.9, 0.06, 'dark', 4.2, 4.4, -2.48);
+  });
+  /* ---------- ✨ 6차 — 17세기 섬 다듬기 ---------- */
+  FB.taj = famous(function (A) {
+    var W = 0xF7F3EC, W2 = 0xE6DED2;
+    A.box(1, 11, 0.3, 11, 'leaf', 0, 0, 0);
+    A.box(1, 0.9, 0.12, 5.0, 'accent', 0, 0.3, 4.2, 0, true);
+    A.box(1, 8.8, 0.9, 8.8, W2, 0, 0.3, 0);
+    A.box(2, 5.4, 3.4, 5.4, W, 0, 1.2, 0);
+    [0, 1, 2, 3].forEach(function (k) {
+      var a = k * Math.PI / 2, x = Math.sin(a) * 2.72, z = Math.cos(a) * 2.72;
+      A.box(2, 2.0, 2.6, 0.1, W2, x, 1.4, z, a); A.box(2, 1.4, 2.0, 0.12, 0x3A3428, x * 1.01, 1.4, z * 1.01, a);
+      A.box(2, 0.6, 0.9, 0.1, 0x3A3428, x * 1.01 + Math.cos(a) * 1.7, 1.6, z * 1.01 - Math.sin(a) * 1.7, a); A.box(2, 0.6, 0.9, 0.1, 0x3A3428, x * 1.01 - Math.cos(a) * 1.7, 1.6, z * 1.01 + Math.sin(a) * 1.7, a);
+    });
+    [[-1.9, -1.9], [1.9, -1.9], [1.9, 1.9], [-1.9, 1.9]].forEach(function (c) { A.colsRing(3, 6, 0.5, 4.6, 0.8, 0.07, W); A.cyl(3, 0.62, 0.62, 0.15, 10, W, c[0], 5.4, c[1]); A.onion(3, 0.55, W, c[0], 5.55, c[1]); });
+    A.cyl(3, 1.65, 1.75, 1.2, 16, W, 0, 4.6, 0);
+    A.onion(3, 1.95, W, 0, 5.8, 0);
+    [[-4.0, -4.0], [4.0, -4.0], [4.0, 4.0], [-4.0, 4.0]].forEach(function (c, k) {
+      var st = k < 2 ? 2 : 3;
+      for (var s = 0; s < 3; s++) { A.cyl(st, 0.32 - s * 0.03, 0.36 - s * 0.03, 2.0, 10, W, c[0], 1.2 + s * 2.0, c[1]); A.cyl(st, 0.48, 0.48, 0.12, 10, W2, c[0], 3.2 + s * 2.0, c[1]); }
+      A.dome(st, 0.4, W, c[0], 7.3, c[1], 1.3);
+    });
+  });
+  FB.potala = famous(function (A) {
+    var WH = 0xF4F0E6, RD = 0x9A3428;
+    A.cone(1, 6.0, 2.6, 10, 'stone', 0, 0, 0);
+    A.box(1, 10, 2.2, 4.4, WH, 0, 1.0, 0);
+    for (var i = 0; i < 9; i++) for (var r = 0; r < 2; r++) A.box(1, 0.45, 0.55, 0.08, 0x2A2420, -4.0 + i, 1.4 + r * 0.9, 2.21);
+    A.box(2, 7.6, 2.2, 3.8, WH, 0, 3.2, -0.3);
+    A.box(2, 3.6, 2.6, 3.6, RD, 0, 3.2, -0.4);
+    for (var j = 0; j < 4; j++) A.box(2, 0.4, 0.6, 0.08, 0x2A2420, -1.2 + j * 0.8, 4.2, 1.41);
+    A.box(3, 3.4, 2.0, 3.2, RD, 0, 5.8, -0.5);
+    A.box(3, 3.8, 0.3, 3.6, 0x5A2018, 0, 7.8, -0.5);
+    A.hanRoof(3, 1.6, 1.6, 0.6, 'gold', -0.9, 8.1, -0.5); A.hanRoof(3, 1.6, 1.6, 0.6, 'gold', 0.9, 8.1, -0.5);
+    [-4.2, 4.2].forEach(function (x) { A.box(2, 1.6, 4.0, 3.6, WH, x, 1.2, -0.4); });
+    for (var s = 0; s < 6; s++) A.box(1, 0.9, 0.2, 0.8, WH, -3.0 + s * 0.4, s * 0.35, 2.8 - s * 0.1);
+  });
+  FB.versailles = famous(function (A) {
+    var ST = 0xEADCC0, SL = 0x5A6472, GD = 0xE8C04A;
+    A.box(1, 10.6, 0.3, 7.6, 'stone2', 0, 0, 0);
+    A.box(1, 8.2, 2.6, 2.2, ST, 0, 0.3, -2.4);
+    A.box(2, 2.2, 2.6, 4.8, ST, -4.0, 0.3, 0.4); A.box(2, 2.2, 2.6, 4.8, ST, 4.0, 0.3, 0.4);
+    for (var i = 0; i < 11; i++) A.box(1, 0.4, 1.3, 0.08, 'glow', -3.6 + i * 0.72, 0.9, -1.26, 0, true);
+    for (var j = 0; j < 5; j++) { A.box(2, 0.08, 1.3, 0.4, 'glow', -2.86, 0.9, -1.2 + j * 0.85, 0, true); A.box(2, 0.08, 1.3, 0.4, 'glow', 2.86, 0.9, -1.2 + j * 0.85, 0, true); }
+    A.cyl(3, 1.6, 2.0, 1.0, 4, SL, 0, 2.9, -2.4, Math.PI / 4); A.box(3, 8.4, 0.3, 2.4, SL, 0, 2.9, -2.4);
+    A.gable(3, 2.4, 0.9, 8.2, SL, 0, 3.2, -2.4, Math.PI / 2);
+    A.gable(3, 2.4, 0.9, 4.8, SL, -4.0, 2.9, 0.4); A.gable(3, 2.4, 0.9, 4.8, SL, 4.0, 2.9, 0.4);
+    for (var b = 0; b < 8; b++) A.box(3, 0.1, 0.3, 0.1, GD, -3.5 + b, 4.1, -2.4);
+    A.box(3, 6.6, 1.4, 0.12, GD, 0, 0.3, 3.5); for (var g = 0; g < 14; g++) A.box(3, 0.08, 1.8, 0.08, GD, -3.2 + g * 0.5, 0.3, 3.5);
+    A.box(3, 1.2, 2.0, 0.2, GD, 0, 0.3, 3.5); A.ball(3, 0.3, GD, 0, 2.6, 3.5);
   });
   Object.keys(FB).forEach(function (k) { BUILDERS['fb_' + k] = FB[k]; ROLE_FOOT['fb_' + k] = 5.4; });
 
