@@ -4807,8 +4807,12 @@ body.sheet-open #unitMiniBar{opacity:0!important;pointer-events:none!important}
       var gTag = gDone ? '✅ 체험 통과!' : (gq ? '✓ 예습 도장 받음' : (GUEST ? '— 5문제 모두 맞히면 이 단원 통과' : '— 누구나 풀 수 있어요 · 5문제'));
       body.innerHTML =
         '<div class="ublk"><h3>📖 개념 퀴즈 <em style="font-style:normal;font-weight:800;font-size:9.5px;color:' + (gDone || gq ? '#7AFFCC' : '#7E9AAF') + '">' + gTag + '</em></h3>' +
-          (GUEST && !gDone && gMiss.length ? '<p class="sh-note" style="margin:0 0 8px">🔒 앞 단원(' + esc(UNIT_BY_ID[gMiss[0]].n) + ')부터 통과하면 더 쉬워요 — 그래도 바로 도전할 수 있어요.</p>' : '') +
-          '<button class="btn gold" type="button" id="uQuiz" style="width:100%">' + (gDone || gq ? '🔁 개념 퀴즈 다시 풀기' : '📖 개념 퀴즈 풀기 (1~2분)') + '</button></div>' +
+          /* 🔒 체험판: 앞 단원(자물쇠)을 다 통과해야 이 단원 퀴즈를 풀 수 있다 (12/20 원장님) */
+          (GUEST && !gDone && gMiss.length
+            ? '<p class="sh-note" style="margin:0 0 8px">🔒 잠긴 단원이에요. 아래 앞 단원' + (gMiss.length > 1 ? ' ' + gMiss.length + '개' : '') + '을 먼저 통과하면 열려요.</p>' +
+              '<div class="preqs" style="margin-bottom:8px">' + gMiss.map(function (pid) { var pu = UNIT_BY_ID[pid]; return '<button class="preq" type="button" data-jump="' + esc(pid) + '"><span class="pq-g">' + esc(GRADE_LABEL[pu.t] || '') + '</span><span class="pq-n">🔒 ' + esc(pu.n) + '</span><span class="pq-go" aria-hidden="true">→</span></button>'; }).join('') + '</div>' +
+              '<button class="btn ghost" type="button" disabled style="width:100%;opacity:.55;cursor:not-allowed">🔒 앞 단원을 먼저 통과하세요</button></div>'
+            : '<button class="btn gold" type="button" id="uQuiz" style="width:100%">' + (gDone || gq ? '🔁 개념 퀴즈 다시 풀기' : '📖 개념 퀴즈 풀기 (1~2분)') + '</button></div>') +
         '<div class="ublk"><h3>🔗 먼저 알아야 할 단원</h3><div class="preqs">' + (gPre || '<p class="preq-none">첫 단원 — 여기서 시작합니다.</p>') + '</div></div>' +
         '<div class="ublk"><h3>➡️ 이 단원 다음에 배우는 단원</h3><div class="preqs">' + (gNext || '<p class="preq-none">이어지는 단원이 없어요.</p>') + '</div></div>' +
         '<div class="ublk"><p class="sh-note" style="margin:0;line-height:1.6">' + (GUEST ? '📱 체험판 진도는 <b>이 폰에만</b> 저장돼요. 실제 GNS 학원에서는 단원마다 개념 → 연산 → 응용·심화 시험지 3단계를 통과해요.<br>' : '') +
