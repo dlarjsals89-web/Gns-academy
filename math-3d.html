@@ -7684,34 +7684,39 @@ window.GNS = GNS;
      함께 흔들리며 떠오르고, 심화 별관은 성채 곁가지로 비커 놓았다. */
   var LAYOUT = {
     land: {
-      /* 2026-12-20 — 비주얼 업그레이드: 지도 전체를 0.80(x)·0.86(y)로 모아 카메라를 당겨
-         섬·속성 마을이 화면에서 1.25배 더 크고 선명하게 보이게 함(겹침 없음). 우측 고도계 자리(112px)는 비워 둠. */
-      e4: [-376, 26, 90], e5: [-168, 0, 115], e6: [48, 17, 85], m1: [264, 82, 40],
-      m2: [392, 138, -40], m3: [280, 189, -115], ch1: [56, 215, -150], ch2: [-160, 232, -150],
-      alg: [-376, 228, -100], cal: [-186, 370, 20], prob: [-16, 383, 15], adv: [228, 344, -60]
+      /* 2026-12-20 — 1차 비주얼 업그레이드(지도 0.80x·0.86y 압축, 섬 1.25배)에 이어
+         2차 — 전체 보기에서 섬 이름표를 없애고(우측 등산 고도계가 이름 역할),
+         이름표 여유를 빼고 fitView 최근중앙 보정으로 카메라를 더 당김.
+         좌우 0.86 · 높이 0.80 · 깊이 0.84로 조밀하게 모아 각 섬이 화면에서 한눈에 크게 보인다(겹침 없음).
+         우측 고도계 자리(112px)와 상·하단 바 자리는 비워 둠. e6(초6)은 하단 안내 바를 피해 조금 올림. */
+      e4: [-322, 59, 73], e5: [-143, 38, 94], e6: [42, 82, 69], m1: [228, 104, 31],
+      m2: [338, 149, -36], m3: [242, 190, -99], ch1: [49, 210, -129], ch2: [-136, 224, -129],
+      alg: [-322, 221, -87], cal: [-159, 334, 14], prob: [-13, 345, 10], adv: [197, 314, -53]
     },
     port: {
       /* 폰 세로 — 좌우 2열을 버리고 한 줄기 S자 등반로.
          초4(기본)가 맨 아래 왼쪽에서 출발해 → 가운데 → 오른쪽 → (오른쪽에서 한 칸 위)
          → 가운데 → 왼쪽 → (왼쪽에서 한 칸 위) → 가운데 → 오른쪽 → (오른쪽에서 한 칸 위)
-         → 가운데 정상(고3 수능 천상 성채) 순으로 x = -132 ~ 0 ~ +136 사이를
-         연속으로 굽이치며 올라간다. 심화 별관은 성채 곁가지로 왼쪽에 비커 놓았다.
-         2026-12-20 — 가로 폭을 0.80으로 모아 섬이 화면에서 1.25배 더 크게 보인다(이름표 얇아진 만큼 여백도 확보). */
-      e4: [-132, 0, 22], e5: [-28, 46, -18], e6: [108, 80, 16], m1: [134, 192, -16],
-      m2: [6, 228, 18], m3: [-120, 275, -22], ch1: [-138, 398, 14], ch2: [-16, 440, -20],
-      alg: [112, 486, 18], cal: [136, 606, -14], prob: [0, 618, 12], adv: [-128, 596, -26]
+         → 가운데 정상(고3 수능 천상 성채) 순으로 x = -100 ~ 0 ~ +98 사이를
+         연속으로 구불구불 올라간다. 심화 별관은 성채 곁가지로 왼쪽에 비커 놓았다.
+         2026-12-20 2차 — 이름표 여유를 빼고 S자를 가로 0.72·높이 0.93으로 좁혀
+         세로 여유를 채우며 섬을 한층 더 크게 보인다(폰 390·360에서 겹침 0 실측). */
+      e4: [-95, 22, 20], e5: [-20, 64, -17], e6: [77, 96, 15], m1: [96, 200, -15],
+      m2: [4, 234, 17], m3: [-87, 277, -21], ch1: [-100, 392, 13], ch2: [-12, 431, -19],
+      alg: [80, 474, 17], cal: [98, 585, -13], prob: [0, 596, 11], adv: [-92, 576, -24]
     }
   };
   var layoutMode = 'land';
   var VIEW_ALL_POS = new THREE.Vector3(), VIEW_ALL_TARGET = new THREE.Vector3();
 
-  function fitView(points, target, dir, topPx, botPx, sidePx, sideRightPx) {
+  function fitView(points, target, dir, topPx, botPx, sidePx, sideRightPx, recenter) {
     var W = window.innerWidth, H = window.innerHeight, aspect = W / H;
     var vHalf = camera.fov * Math.PI / 360;
     var leftPx = sidePx || 0, rightPx = (sideRightPx == null) ? leftPx : sideRightPx;
     var limTop = 1 - 2 * topPx / H, limBot = -(1 - 2 * botPx / H);
     var limL = 1 - 2 * leftPx / W, limR = 1 - 2 * rightPx / W;
-    var cy = (limTop + limBot) / 2, cx = (limR - limL) / 2;
+    var rcx0 = (limR - limL) / 2, rcy0 = (limTop + limBot) / 2;
+    var cy = rcy0, cx = rcx0;
     var cam = new THREE.PerspectiveCamera(camera.fov, aspect, 1, 30000);
     var tmpP = new THREE.Vector3();
     var rightV = new THREE.Vector3(0, 1, 0).cross(dir).normalize();
@@ -7734,9 +7739,31 @@ window.GNS = GNS;
       }
       return true;
     }
-    var lo = 40, hi = 14000;
-    for (var it = 0; it < 26; it++) { var mid = (lo + hi) / 2; if (fits(mid)) hi = mid; else lo = mid; }
-    var d = hi;
+    function solve() {
+      var lo = 40, hi = 14000;
+      for (var it = 0; it < 26; it++) { var mid = (lo + hi) / 2; if (fits(mid)) hi = mid; else lo = mid; }
+      return hi;
+    }
+    var d = solve();
+    if (recenter) {
+      /* 원근(가까운 섬은 커지고 먼 섬은 작아짐) 때문에 생기는 화면 내 치우침을 바로잡는다 —
+         투영된 실제 경계 상자의 가운데를 가용 영역 가운데로 모은 뒤 다시 맞춘다. */
+      for (var rd = 0; rd < 4; rd++) {
+        var tg0 = shifted(d);
+        cam.position.copy(tg0).addScaledVector(dir, d);
+        cam.lookAt(tg0); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+        var bx0 = 1e9, bx1 = -1e9, by0 = 1e9, by1 = -1e9;
+        for (var i = 0; i < points.length; i++) {
+          tmpP.copy(points[i]).project(cam);
+          bx0 = Math.min(bx0, tmpP.x); bx1 = Math.max(bx1, tmpP.x);
+          by0 = Math.min(by0, tmpP.y); by1 = Math.max(by1, tmpP.y);
+        }
+        var dcx = (bx0 + bx1) / 2 - rcx0, dcy = (by0 + by1) / 2 - rcy0;
+        if (Math.abs(dcx) < 0.003 && Math.abs(dcy) < 0.003) break;
+        cx -= dcx; cy -= dcy;
+        d = solve();
+      }
+    }
     var tgt = shifted(d);
     return { pos: tgt.clone().addScaledVector(dir, d), target: tgt };
   }
@@ -7748,6 +7775,9 @@ window.GNS = GNS;
 
   function computeViewAll() {
     var pts = [];
+    /* 2026-12-20 — 전체 보기에서 섬 이름표(.biome-label)를 없앤 만큼, 이름표 여유를 빼고
+       섬 실루엣 + 랜드마크 꼭대기만큼만 여유를 잡아 카메라를 더 당긴다(섬이 주인공). */
+    var topAllow = (layoutMode === 'port') ? 32 : 38;
     ISLANDS.forEach(function (isl) {
       var c = isl.center, R = isl.R;
       for (var k = 0; k < 8; k++) {
@@ -7755,10 +7785,7 @@ window.GNS = GNS;
         pts.push(new THREE.Vector3(x, c.y - 34, z));
         pts.push(new THREE.Vector3(x, c.y + 30, z));
       }
-      /* 폰에서는 라벨이 건물 높이를 따라 올라가므로 실제 라벨 위치로 여유를 잡는다
-         (건물을 지어도 라벨이 잘리지 않게). 가로보기에서는 고정 여유. */
-      var labelAllow = (layoutMode === 'port') ? (isl.labelY + 13) : Math.max(40, isl.labelY + 9);
-      pts.push(new THREE.Vector3(c.x, c.y + labelAllow, c.z));
+      pts.push(new THREE.Vector3(c.x, c.y + topAllow, c.z));
     });
     var minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, minZ = 1e9, maxZ = -1e9;
     ISLANDS.forEach(function (isl) {
@@ -7771,7 +7798,7 @@ window.GNS = GNS;
     var el = layoutMode === 'port' ? 0.15 : 0.34, az = 0.0;
     var dir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
     var narrow = (layoutMode === 'port');
-    var fit = fitView(pts, target, dir, narrow ? PORT_TOP : 74, narrow ? PORT_BOT : 100, narrow ? 24 : 24, narrow ? 88 : 112);
+    var fit = fitView(pts, target, dir, narrow ? PORT_TOP : 74, narrow ? PORT_BOT : 100, narrow ? 14 : 24, narrow ? 80 : 112, true);
     VIEW_ALL_POS.copy(fit.pos); VIEW_ALL_TARGET.copy(fit.target);
   }
 
@@ -7829,17 +7856,18 @@ window.GNS = GNS;
     fly.pos.copy(fc.pos); fly.target.copy(fc.target); fly.active = true; controls.enabled = false;
   }
 
-  /* ---------- 하늘 등산로 — 징검돌 + 연결 궤적 ----------
-     🏔️ 등산 진도: 지나온 구간은 밝은 황금빛 징검돌 + 황금빛 아치 궤적,
-        앞길은 반투명 구름돌 + 옅은 하늘빛 점선 아치 — 초4에서 수능 성채까지 한 줄기로 이어진다 */
-  var stepMesh = null;       /* 등산로 그룹 — 돌 · 후광 · 연결 궤적 */
+  /* ---------- 하늘 등산로 — 작은 별빛 점선 (원장님 2026-12-20 피드백) ----------
+     「다리는 좀 작게 별처럼 빛나게 해줘 너무 강조됨」 — 섬이 주인공이고 길은 보조 선율.
+     🏔️ 등산 진도: 지나온 구간은 작고 영롱한 황금 별빛 점선(작은 별가루 + 빛알),
+        앞길은 작고 은은한 연하늘 별 점 — 밤하늘의 작은 별자리가 섬 사이를 잇는 것처럼 */
+  var stepMesh = null;       /* 등산로 그룹 — 별가루 · 후광 · 궤적 */
   var stepPts = [];
   var stepArcs = [];         /* 구간별 아치 곡선(2차 베지어) */
-  var stepGlowMat = null;    /* 지나온 돌 위 황금빛 후광(Points) */
-  var climbStepLitMat = new THREE.MeshStandardMaterial({ color: 0xFFDFA0, emissive: 0xFFA62A, emissiveIntensity: 0.9, roughness: 0.46, metalness: 0.18, flatShading: true });
-  var climbStepDimMat = new THREE.MeshStandardMaterial({ color: 0xDCE9FF, emissive: 0xA6C2F2, emissiveIntensity: 0.55, roughness: 0.34, metalness: 0.0, flatShading: true, transparent: true, opacity: 0.78, depthWrite: false });
-  var climbArcLitMat = new THREE.MeshBasicMaterial({ color: 0xFFD27A, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
-  var climbArcDimMat = new THREE.MeshBasicMaterial({ color: 0xD4E4FF, transparent: true, opacity: 0.72, depthWrite: false, fog: false });
+  var stepGlowMat = null;    /* 지나온 별빛의 은은한 황금 후광(Points) */
+  var climbStepLitMat = new THREE.MeshStandardMaterial({ color: 0xFFF0C8, emissive: 0xFFB63A, emissiveIntensity: 1.0, roughness: 0.3, metalness: 0.1, flatShading: true });
+  var climbStepDimMat = new THREE.MeshStandardMaterial({ color: 0xD5E4FF, emissive: 0xA9C4F2, emissiveIntensity: 0.58, roughness: 0.35, metalness: 0.0, flatShading: true, transparent: true, opacity: 0.66, depthWrite: false });
+  var climbArcLitMat = new THREE.MeshBasicMaterial({ color: 0xFFDD96, transparent: true, opacity: 0.66, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  var climbArcDimMat = new THREE.MeshBasicMaterial({ color: 0xD9E7FF, transparent: true, opacity: 0.48, depthWrite: false, fog: false });
   var climbTmpColor = new THREE.Color();
   var climbCurveV = new THREE.Vector3();
   function climbArcPoint(seg, t, out) {
@@ -7865,20 +7893,21 @@ window.GNS = GNS;
       var ay = A.center.y + 1.5, by = B.center.y + 1.5;
       var span = Math.hypot(bx - ax, bz - az) || 1;
       var nx = -(bz - az) / span, nz = (bx - ax) / span;
-      /* 구간을 잇는 포물선 아치 — 돌과 빛 구슬이 모두 이 곡선을 따라간다 */
-      var arch = Math.min(portLay ? 15 : 34, Math.max(portLay ? 5 : 9, span * 0.17));
+      /* 구간을 잇는 낮고 완만한 포물선 — 별가루와 빛알이 모두 이 곡선을 따라간다 */
+      var arch = Math.min(portLay ? 9 : 22, Math.max(portLay ? 3 : 5, span * 0.11));
       var arc = { seg: i, len: span, ax: ax, ay: ay, az: az, bx: bx, by: by, bz: bz,
         cx: (ax + bx) / 2, cy: (ay + by) / 2 + arch, cz: (az + bz) / 2 };
       arcs.push(arc);
-      var cnt = portLay ? (span > 46 ? 3 : 2) : (span > 120 ? 4 : (span > 58 ? 3 : 2));
-      var baseS = portLay ? 6.4 : 8.0, stepS = portLay ? 1.1 : 1.4;
+      /* 별가루 — 큰 판석 대신 작은 별빛 결정(반지름 1.5~2.4). 촘촘하게 점점이 흩뿌린다 */
+      var cnt = portLay ? (span > 46 ? 4 : 3) : (span > 120 ? 5 : (span > 58 ? 4 : 3));
+      var baseS = portLay ? 1.5 : 1.7, stepS = portLay ? 0.3 : 0.38;
       for (var k = 1; k <= cnt; k++) {
         var t = k / (cnt + 1);
-        var off = ((i + k) % 2 === 0 ? 1 : -1) * (1.4 + (k % 2) * 1.5);
-        var col = new THREE.Color(A.color).lerp(new THREE.Color(B.color), t).lerp(stone, 0.42);
+        var off = ((i + k) % 2 === 0 ? 1 : -1) * (0.9 + (k % 2) * 0.9);
+        var col = new THREE.Color(A.color).lerp(new THREE.Color(B.color), t).lerp(stone, 0.24);
         climbArcPoint(arc, t, climbCurveV);
         pts.push({
-          x: climbCurveV.x + nx * off, z: climbCurveV.z + nz * off, y: climbCurveV.y - 0.4,
+          x: climbCurveV.x + nx * off, z: climbCurveV.z + nz * off, y: climbCurveV.y - 0.4 + (((i + k) % 3) - 1) * 0.55,
           s: baseS + ((i + k) % 3) * stepS,
           rot: (i * 1.9 + k * 0.8) % TAU,
           c: col, seg: i
@@ -7906,21 +7935,22 @@ window.GNS = GNS;
     var grp = new THREE.Group();
     var lit = [], dim = [];
     stepPts.forEach(function (s) { (climbStoneLit(s) ? lit : dim).push(s); });
-    /* 1) 징검돌 — 아래가 좁은 육각 판석(입체감). 지나온 길은 황금빛, 앞길은 반투명 구름돌 */
-    var geo = new THREE.CylinderGeometry(1, 0.58, 0.72, 6);
+    /* 1) 별가루 — 작은 팔면체 별빛 결정(반지름 1.5~2.4). 지나온 길은 영롱한 황금 별빛, 앞길은 연하늘 별 점 */
+    var geo = new THREE.OctahedronGeometry(1, 0);
     var m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3();
     function mk(list, mat, isLit) {
       if (!list.length) return;
       var inst = new THREE.InstancedMesh(geo, mat, list.length);
       list.forEach(function (s, k) {
         p.set(s.x, s.y, s.z);
-        q.setFromEuler(e.set((k % 3 - 1) * 0.10, s.rot, (k % 2) * 0.08));
-        sc.set(s.s, s.s * (isLit ? 0.82 : 0.68), s.s);
+        q.setFromEuler(e.set((k % 3 - 1) * 0.14, s.rot, (k % 2) * 0.12));
+        /* 위아래로 살짝 긴 네 갈래 별빛 모양 */
+        sc.set(s.s * 0.82, s.s * 1.75, s.s * 0.82);
         m4.compose(p, q, sc); inst.setMatrixAt(k, m4);
         if (inst.setColorAt) {
           climbTmpColor.copy(s.c);
-          if (isLit) climbTmpColor.lerp(new THREE.Color(0xFFD48A), 0.78);
-          else climbTmpColor.lerp(new THREE.Color(0xE4EEFF), 0.86);
+          if (isLit) climbTmpColor.lerp(new THREE.Color(0xFFE2A4), 0.86);
+          else climbTmpColor.lerp(new THREE.Color(0xE2EEFF), 0.9);
           inst.setColorAt(k, climbTmpColor);
         }
       });
@@ -7931,23 +7961,23 @@ window.GNS = GNS;
     }
     mk(lit, climbStepLitMat, true);
     mk(dim, climbStepDimMat, false);
-    /* 2) 지나온 돌의 황금빛 후광 — 항상 카메라를 향하는 점 스프라이트 */
+    /* 2) 지나온 별빛의 은은한 황금 후광 — 항상 카메라를 향하는 작은 점 스프라이트 */
     if (lit.length) {
       var gp = new Float32Array(lit.length * 3), gc = new Float32Array(lit.length * 3), tc = new THREE.Color(0xFFD58A);
       lit.forEach(function (s, k) {
-        gp[k * 3] = s.x; gp[k * 3 + 1] = s.y + s.s * 0.2; gp[k * 3 + 2] = s.z;
+        gp[k * 3] = s.x; gp[k * 3 + 1] = s.y; gp[k * 3 + 2] = s.z;
         gc[k * 3] = tc.r; gc[k * 3 + 1] = tc.g; gc[k * 3 + 2] = tc.b;
       });
       var pg = new THREE.BufferGeometry();
       pg.setAttribute('position', new THREE.BufferAttribute(gp, 3));
       pg.setAttribute('color', new THREE.BufferAttribute(gc, 3));
-      stepGlowMat = new THREE.PointsMaterial({ size: portLay ? 52 : 72, map: TEX.glow, vertexColors: true, transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, fog: false });
+      stepGlowMat = new THREE.PointsMaterial({ size: portLay ? 19 : 25, map: TEX.glow, vertexColors: true, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, fog: false });
       var glowPts = new THREE.Points(pg, stepGlowMat); glowPts.frustumCulled = false; glowPts.renderOrder = 2;
       grp.add(glowPts);
     }
-    /* 3) 연결 궤적 — 아치를 따라 흐르는 빛 구슬 (지나온 길: 황금빛 빛줄기 / 앞길: 옅은 하늘빛 점선) */
+    /* 3) 연결 궤적 — 아치를 따라 점점이 떠 있는 작은 빛알 (지나온 길: 황금 별빛 점선 / 앞길: 연하늘 별 점선) */
     var beadGeo = new THREE.SphereGeometry(1, 6, 4);
-    var gap = portLay ? 4.4 : 7.6, rBase = portLay ? 1.5 : 2.0;
+    var gap = portLay ? 5.4 : 9.2, rBase = portLay ? 0.62 : 0.82;
     var litB = [], dimB = [];
     stepArcs.forEach(function (arc) {
       var isL = climbStoneLit(arc);
@@ -7968,8 +7998,8 @@ window.GNS = GNS;
       list.forEach(function (b, k) {
         dirV.set(b.tx, b.ty, b.tz).normalize();
         q.setFromUnitVectors(axisX, dirV);
-        var r = rBase * rMul * (0.72 + 0.28 * b.f);
-        p.set(b.x, b.y, b.z); sc.set(r * 2.4, r * 0.9, r * 0.9);
+        var r = rBase * rMul * (0.62 + 0.38 * b.f);
+        p.set(b.x, b.y, b.z); sc.set(r * 1.7, r, r);
         m4.compose(p, q, sc); inst.setMatrixAt(k, m4);
       });
       inst.instanceMatrix.needsUpdate = true; inst.frustumCulled = false; inst.renderOrder = 1;
@@ -9307,7 +9337,10 @@ window.GNS = GNS;
       tmpV.copy(isl.labelPos).project(camera);
       var x = (tmpV.x * 0.5 + 0.5) * window.innerWidth, y = (-tmpV.y * 0.5 + 0.5) * window.innerHeight;
       var inFront = tmpV.z < 1 && tmpV.z > -1;
-      var show = inFront && (view === 'all' || !!(REL.extraVis && REL.extraVis[isl.id])) && x > -80 && x < window.innerWidth + 80 && y > -40 && y < window.innerHeight + 40;
+      /* 전체 보기에서는 섬 이름표(.biome-label)를 띄우지 않는다 — 우측 등산 고도계(#climb-hud)가
+         초4 → 수능 성채를 이미 차례로 보여 주고, 이름표가 섬을 가리지 않게 한다.
+         섬 안으로 들어갔을 때(관련 섬 이름표)만 기존처럼 표시한다. */
+      var show = inFront && view !== 'all' && !!(REL.extraVis && REL.extraVis[isl.id]) && x > -80 && x < window.innerWidth + 80 && y > -40 && y < window.innerHeight + 40;
       isl.labelEl.style.transform = 'translate(-50%,-50%) translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
       isl.labelEl.style.opacity = show ? '1' : '0';
       /* 관련 단원 이름표가 섬 이름 라벨을 덮지 않도록 화면 좌표를 재 둔다 */
@@ -9486,10 +9519,11 @@ window.GNS = GNS;
       var bgs = 56 + 16 * bp; climbBeacon.baseGlow.scale.set(bgs, bgs, 1);
     }
     if (stepMesh && stepMesh.visible) {
-      climbStepLitMat.emissiveIntensity = 0.85 + 0.32 * Math.sin(elapsed * 2.4);
-      climbArcLitMat.opacity = 0.74 + 0.16 * Math.sin(elapsed * 2.4 + 0.7);
-      climbArcDimMat.opacity = 0.62 + 0.1 * Math.sin(elapsed * 1.5);
-      if (stepGlowMat) stepGlowMat.opacity = 0.62 + 0.2 * Math.sin(elapsed * 2.4 + 0.4);
+      /* 별빛 반짝임 — 작은 별들이 은은하게 명멸한다 */
+      climbStepLitMat.emissiveIntensity = 0.95 + 0.34 * Math.sin(elapsed * 2.4);
+      climbArcLitMat.opacity = 0.56 + 0.16 * Math.sin(elapsed * 2.4 + 0.7);
+      climbArcDimMat.opacity = 0.4 + 0.09 * Math.sin(elapsed * 1.5);
+      if (stepGlowMat) stepGlowMat.opacity = 0.44 + 0.16 * Math.sin(elapsed * 2.4 + 0.4);
     }
     /* ☀️ 정상(수능 성채) 위에서 내려오는 햇살 — 전체 보기에서만 부드럽게 켜지고 카메라를 향한다 */
     if (sunRayMat) {
