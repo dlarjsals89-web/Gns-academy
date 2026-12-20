@@ -3746,6 +3746,8 @@ window.GNS = GNS;
     state.selected = id;
     onUnitSelected(id);
     highlightList(id);
+    /* 🔍 3단계 확대 — 섬 안에서 건물을 고르면 그 건축물 하나로 다가간다 */
+    if (state.view !== 'all' && !opts.noZoom) eraZoomTo(u);
     /* 미니바(상세 보기 띠)는 없앰(원장님 2026-12-18) — 건물을 누르면 연관 단원 한 줄 보기가 뜨고,
        그 가운데 카드(이 단원)를 누르면 단원 카드(상세)가 열린다. 단원 목록에서 고르면 바로 단원 카드. */
     hideMiniBar();
@@ -5880,6 +5882,27 @@ window.GNS = GNS;
       var y = T.heightAt(x, z) - 0.3, sc = rand(rnd, 0.7, 1.3) * (envScale || 1);
       var grp = new THREE.Group(); grp.position.set(x, y, z);
       var trunkH = 3.4 * sc;
+      var style = pal.style === 'mix' ? (rnd() < 0.5 ? 'cypress' : 'round') : (pal.style || 'round');
+      if (style === 'palm') {          /* 🌴 야자 — 이집트·사막 */
+        var ph = 6.2 * sc, tr = stdMat(pal.trunk || 0x8A6238, { flat: true, roughness: 0.9 });
+        for (var pi = 0; pi < 4; pi++) put(grp, new THREE.CylinderGeometry(0.28 * sc, 0.36 * sc, ph / 4, 6), tr, pi * 0.18 * sc, ph / 8 + pi * ph / 4, 0, 0, 0, -0.06);
+        for (var fi = 0; fi < 6; fi++) {
+          var fa = fi / 6 * TAU, leaf = put(grp, new THREE.BoxGeometry(3.2 * sc, 0.12, 0.8 * sc), stdMat(pal.leaf[fi % 3], { flat: true, roughness: 0.88 }), Math.cos(fa) * 1.4 * sc + 0.7 * sc, ph, Math.sin(fa) * 1.4 * sc);
+          leaf.rotation.set(0, -fa, -0.35);
+        }
+        tmp.add(grp); k++; continue;
+      }
+      if (style === 'cypress') {       /* 🌲 사이프러스 — 지중해·토스카나 */
+        put(grp, new THREE.CylinderGeometry(0.22 * sc, 0.3 * sc, 1.4 * sc, 6), stdMat(pal.trunk || 0x6E5034, { flat: true }), 0, 0.7 * sc, 0);
+        var cy = put(grp, craggy(new THREE.IcosahedronGeometry(1.2 * sc, 1), 0.1, 0.6, k), stdMat(pal.leaf[k % 3], { flat: true, roughness: 0.9 }), 0, 4.2 * sc, 0);
+        cy.scale.set(1, 3.0, 1);
+        tmp.add(grp); k++; continue;
+      }
+      if (style === 'pine') {          /* 🌲 침엽수 — 중세의 숲 */
+        put(grp, new THREE.CylinderGeometry(0.26 * sc, 0.36 * sc, 2.0 * sc, 6), stdMat(pal.trunk || 0x5A4030, { flat: true }), 0, 1.0 * sc, 0);
+        for (var ci = 0; ci < 3; ci++) put(grp, new THREE.ConeGeometry((2.4 - ci * 0.6) * sc, 2.6 * sc, 7), stdMat(pal.leaf[ci % 3], { flat: true, roughness: 0.9 }), 0, (2.6 + ci * 1.6) * sc, 0);
+        tmp.add(grp); k++; continue;
+      }
       put(grp, new THREE.CylinderGeometry(0.34 * sc, 0.52 * sc, trunkH, 6), stdMat(pal.trunk || 0x8A5C36, { flat: true, roughness: 0.9 }), 0, trunkH / 2, 0);
       for (var i = 0; i < 3; i++) {
         var r = (2.5 - i * 0.35) * sc * rand(rnd, 0.85, 1.15);
@@ -6735,6 +6758,11 @@ window.GNS = GNS;
     var th = THEME[tierThemeId(tierId)] || THEME.basic;
     var pref = ROLE_PREF[tierThemeId(tierId)] || ROLE_PREF.basic;
     var famCount = {}, list = byTier[tierId] || [];
+    /* 🏛️ 시대 섬 — 단원 순서대로 그 시대의 유명 건축물을 하나씩(겹치지 않게) 배정 */
+    if (th.roles && th.roles[0] && /^fb_/.test(th.roles[0].kind)) {
+      list.forEach(function (u, i) { if (u._roleIdx == null) u._roleIdx = i % th.roles.length; });
+      return;
+    }
     list.forEach(function (u) {
       if (u._roleIdx != null) return;
       var fam = unitFamily(u);
@@ -7460,22 +7488,28 @@ window.GNS = GNS;
     /* 건물 14종 중 10종은 꼭대기 높이를 숫자로 돌려준다 — 예전엔 이걸 못 읽어 높이 8로 두는 바람에
        탑·회관·대장간·첨탑 같은 높은 건물은 4층 옥상 무대가 건물 속에 파묻혔다 (2026-12-18) */
     var top = (typeof res === 'number') ? res : (res.top || 8), tick = (typeof res === 'object' && res.tick) || null, deckY = 0;
+    var deckZ = 0.25;
     if (stage >= 4) {
       var staticC = new THREE.Group();
-      var ctop = addChallengeTop(staticC, top, P, seed);
+      /* 🏛️ 유명 건축물은 꼭대기가 뾰족해서(피라미드·에펠탑…) 도전모드 무대를 건물 앞 황금 단상으로 */
+      var beside = /^fb_/.test(role.kind || '');
+      var ctop = addChallengeTop(staticC, beside ? -0.1 : top, P, seed);
+      if (beside) deckZ = 6.25;
       var bakedC = bakeGroup(staticC);
+      if (beside) bakedC.position.z = 6.0;
       out.add(bakedC);
       deckY = ctop.deckY;
       /* 평소엔 은은하게(원장님 2026-12-18) — 강한 빛이 옥상 캐릭터·동상을 덮지 않도록 */
-      var halo = sprite(TEX.glow, P.glow, 16, 0.2); halo.position.set(0, top + 2.2, 0); dynGrp.add(halo);
-      var halo2 = sprite(TEX.glow, P.glow2, 26, 0.08); halo2.position.set(0, top + 1.2, 0); dynGrp.add(halo2);
+      var hy = beside ? 2.2 : top + 2.2, hz = beside ? 6.0 : 0;
+      var halo = sprite(TEX.glow, P.glow, 16, 0.2); halo.position.set(0, hy, hz); dynGrp.add(halo);
+      var halo2 = sprite(TEX.glow, P.glow2, 26, 0.08); halo2.position.set(0, hy - 1.0, hz); dynGrp.add(halo2);
       (function (h1, h2, base) {
         var prev = tick;
         tick = function (t, dt) { if (prev) prev(t, dt); h1.scale.setScalar(13 * (0.94 + 0.06 * Math.sin(t * 1.6))); h2.scale.setScalar(20 * (0.96 + 0.04 * Math.sin(t * 1.2))); };
       })(halo, halo2, top);
     }
     out.add(dynGrp);
-    return { group: out, top: top, deckY: deckY, tick: tick, role: role, themeId: themeId };
+    return { group: out, top: top, deckY: deckY, deckZ: deckZ, tick: tick, role: role, themeId: themeId };
   }
 
   /* ==================================================================
@@ -7709,6 +7743,998 @@ window.GNS = GNS;
     return isl;
   }
 
+  /* ==================================================================
+     🏛️ 시대별 12섬 (원장님 2026-12-21) — 섬 하나 = 한 시대, 그 섬의 단원 하나 = 같은 시대의 세계 유명 건축물 하나.
+        시험(1층 개념 → 2층 계산력 → 3층 응용)을 통과할 때마다 그 건축물이 비계 속에서 조금씩 지어진다.
+        모든 건축물은 저작권이 끝난 옛 건물을 직접 만든 로우폴리 모형이다(에펠탑은 낮 모습).
+     ================================================================== */
+  var ERA_SCAFF = 0xA57E50;
+  function eraCol(P, c) { return (typeof c === 'string') ? (P[c] != null ? P[c] : 0xCCCCCC) : c; }
+  /* 건축물 한 채를 짓는 작은 도구 — st(필요 단계) 이하에서만 붙는다. y는 바닥 기준 */
+  function famous(spec) {
+    return function (p, dyn, stage, P, seed) {
+      var top = 0.6, ext = 1.5;
+      function track(x, z, w, d, yt) { top = Math.max(top, yt); ext = Math.max(ext, Math.abs(x || 0) + w / 2, Math.abs(z || 0) + d / 2); }
+      var A = {
+        box: function (st, w, h, d, c, x, y, z, ry, glow) {
+          if (st > stage) return null;
+          var m = put(p, new THREE.BoxGeometry(w, h, d), glow ? G(eraCol(P, c)) : M(eraCol(P, c)), x || 0, (y || 0) + h / 2, z || 0, 0, ry || 0, 0);
+          track(x, z, w, d, (y || 0) + h); return m;
+        },
+        cyl: function (st, rt, rb, h, seg, c, x, y, z, ry, glow) {
+          if (st > stage) return null;
+          var m = put(p, new THREE.CylinderGeometry(rt, rb, h, seg || 10), glow ? G(eraCol(P, c)) : M(eraCol(P, c)), x || 0, (y || 0) + h / 2, z || 0, 0, ry || 0, 0);
+          var r = Math.max(rt, rb); track(x, z, r * 2, r * 2, (y || 0) + h); return m;
+        },
+        cone: function (st, r, h, seg, c, x, y, z, ry, glow) { return A.cyl(st, 0.001, r, h, seg, c, x, y, z, ry, glow); },
+        dome: function (st, r, c, x, y, z, sy, glow) {
+          if (st > stage) return null;
+          var m = put(p, new THREE.SphereGeometry(r, 14, 8, 0, TAU, 0, Math.PI / 2), glow ? G(eraCol(P, c)) : M(eraCol(P, c)), x || 0, y || 0, z || 0);
+          m.scale.y = sy || 1; track(x, z, r * 2, r * 2, (y || 0) + r * (sy || 1)); return m;
+        },
+        ball: function (st, r, c, x, y, z, sy, glow) {
+          if (st > stage) return null;
+          var m = put(p, new THREE.SphereGeometry(r, 12, 8), glow ? G(eraCol(P, c)) : M(eraCol(P, c)), x || 0, y || 0, z || 0);
+          m.scale.y = sy || 1; track(x, z, r * 2, r * 2, (y || 0) + r * (sy || 1)); return m;
+        },
+        /* 기둥 줄 — 원형(cx,cz,R,n) 또는 직선(x0..x1 at z) */
+        colsLine: function (st, n, x0, x1, z, y, h, r, c) { for (var i = 0; i < n; i++) A.cyl(st, r, r * 1.12, h, 7, c, x0 + (x1 - x0) * (n === 1 ? 0.5 : i / (n - 1)), y, z); },
+        colsRing: function (st, n, R, y, h, r, c, sx, sz) { for (var i = 0; i < n; i++) { var a = i / n * TAU; A.cyl(st, r, r * 1.12, h, 7, c, Math.cos(a) * R * (sx || 1), y, Math.sin(a) * R * (sz || 1)); } },
+        /* 박공(삼각) 지붕 — 앞뒤로 긴 프리즘 */
+        gable: function (st, w, h, d, c, x, y, z, ry) {
+          if (st > stage) return null;
+          var sh = new THREE.Shape(); sh.moveTo(-w / 2, 0); sh.lineTo(w / 2, 0); sh.lineTo(0, h); sh.closePath();
+          var geo = new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false }); geo.translate(0, 0, -d / 2);
+          var m = put(p, geo, M(eraCol(P, c)), x || 0, y || 0, z || 0, 0, ry || 0, 0);
+          track(x, z, Math.max(w, d), Math.max(w, d), (y || 0) + h); return m;
+        },
+        /* 동아시아 기와 지붕 — 넓고 낮은 사각뿔 + 처마 판 */
+        hanRoof: function (st, w, d, h, c, x, y, z) {
+          if (st > stage) return null;
+          A.box(st, w + 1.0, 0.28, d + 1.0, c, x, y, z);
+          var m = put(p, new THREE.CylinderGeometry(0.4, 1, h, 4), M(eraCol(P, c)), x || 0, y + 0.28 + h / 2, z || 0, 0, Math.PI / 4, 0);
+          m.scale.set((w + 0.6) / 1.414, 1, (d + 0.6) / 1.414);
+          A.box(st, w * 0.42, 0.24, 0.3, 'dark', x, y + 0.28 + h, z);
+          track(x, z, w + 1, d + 1, y + 0.28 + h + 0.24); return m;
+        },
+        /* 양파 돔(이슬람·러시아) */
+        onion: function (st, r, c, x, y, z, tip) {
+          if (st > stage) return null;
+          var pts = [], k;
+          for (k = 0; k <= 10; k++) { var t = k / 10; pts.push(new THREE.Vector2(Math.max(0.001, r * Math.sin(Math.PI * Math.min(1, t * 1.25)) * (1 - t * 0.35)), t * r * 2.1)); }
+          var m = put(p, new THREE.LatheGeometry(pts, 12), M(eraCol(P, c)), x || 0, y || 0, z || 0);
+          if (tip !== false) A.cone(st, r * 0.12, r * 0.9, 6, 'gold', x, y + r * 1.6, z);
+          track(x, z, r * 2, r * 2, y + r * 2.5); return m;
+        },
+        glow: function (st, w, h, d, c, x, y, z, ry) { return A.box(st, w, h, d, c, x, y, z, ry, true); },
+        stage: stage, seed: seed
+      };
+      spec(A, P, seed, stage);
+      /* 공사 중(1·2층) — 나무 비계와 발판이 건물을 감싼다 */
+      if (stage < 3) {
+        var ex = Math.min(5.4, ext + 0.5), hh = top + 1.4, sm = M(ERA_SCAFF);
+        [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (c) { put(p, new THREE.BoxGeometry(0.18, hh, 0.18), sm, c[0] * ex, hh / 2, c[1] * ex); });
+        for (var yy = 2.2; yy < hh; yy += 2.6) {
+          put(p, new THREE.BoxGeometry(ex * 2, 0.14, 0.14), sm, 0, yy, ex); put(p, new THREE.BoxGeometry(ex * 2, 0.14, 0.14), sm, 0, yy, -ex);
+          put(p, new THREE.BoxGeometry(0.14, 0.14, ex * 2), sm, ex, yy, 0); put(p, new THREE.BoxGeometry(0.14, 0.14, ex * 2), sm, -ex, yy, 0);
+        }
+        put(p, new THREE.BoxGeometry(ex * 2, 0.1, 0.9), M(0xC9A46E), 0, Math.min(hh - 0.6, top + 0.3), ex - 0.4);
+        /* 돌·목재 더미 */
+        put(p, new THREE.BoxGeometry(1.3, 0.7, 0.9), M(eraCol(P, 'stone')), ex + 0.9, 0.35, ex - 1.2);
+        put(p, new THREE.BoxGeometry(0.9, 0.5, 0.9), M(eraCol(P, 'stone2')), ex + 0.8, 0.95, ex - 1.1);
+        return top + 1.4;
+      }
+      return top;
+    };
+  }
+
+  /* ---------------- 건축물 모형들 ---------------- */
+  var FB = {};
+  /* ① 고대 이집트·메소포타미아 */
+  FB.pyramid = famous(function (A) {
+    A.box(1, 11, 0.4, 11, 'stone2', 0, 0, 0);
+    A.cyl(1, 4.3, 6.2, 2.9, 4, 'wall', 0, 0.4, 0, Math.PI / 4);
+    A.cyl(2, 2.3, 4.3, 2.9, 4, 'wall2', 0, 3.3, 0, Math.PI / 4);
+    A.cyl(3, 0.55, 2.3, 2.7, 4, 'wall', 0, 6.2, 0, Math.PI / 4);
+    A.cyl(3, 0.001, 0.55, 0.8, 4, 'gold', 0, 8.9, 0, Math.PI / 4);
+  });
+  FB.sphinx = famous(function (A) {
+    A.box(1, 9, 0.6, 5, 'stone2', 0, 0, 0);
+    A.box(1, 6.2, 1.6, 2.6, 'wall', -0.6, 0.6, 0);
+    A.box(2, 6.2, 1.0, 2.4, 'wall2', -0.6, 2.2, 0);
+    A.box(2, 2.4, 0.7, 0.7, 'wall', 3.6, 0.6, 0.75); A.box(2, 2.4, 0.7, 0.7, 'wall', 3.6, 0.6, -0.75);
+    A.box(3, 1.8, 2.2, 1.9, 'wall', 2.4, 2.2, 0);
+    A.cyl(3, 0.9, 1.5, 1.6, 4, 'accent', 2.3, 3.6, 0, Math.PI / 4);
+    A.box(3, 0.5, 0.5, 0.2, 'dark', 3.35, 3.4, 0);
+  });
+  FB.obelisk = famous(function (A) {
+    [-2.2, 2.2].forEach(function (x) {
+      A.box(1, 2.2, 1.0, 2.2, 'stone2', x, 0, 0);
+      A.cyl(1, 0.62, 0.72, 3.4, 4, 'wall', x, 1.0, 0, Math.PI / 4);
+      A.cyl(2, 0.5, 0.62, 3.8, 4, 'wall', x, 4.4, 0, Math.PI / 4);
+      A.cyl(3, 0.001, 0.5, 1.0, 4, 'gold', x, 8.2, 0, Math.PI / 4);
+    });
+    A.box(1, 7.2, 0.25, 3.2, 'stone', 0, 0, 0);
+  });
+  FB.karnak = famous(function (A) {
+    A.box(1, 10, 0.5, 8, 'stone2', 0, 0, 0);
+    for (var r = 0; r < 3; r++) for (var c = 0; c < 4; c++) {
+      var x = -3.3 + c * 2.2, z = -2.6 + r * 2.6;
+      A.cyl(1, 0.62, 0.7, 2.6, 8, 'wall', x, 0.5, z);
+      A.cyl(2, 0.62, 0.62, 2.8, 8, 'wall2', x, 3.1, z);
+      A.cyl(2, 0.95, 0.62, 0.8, 8, 'leaf', x, 5.9, z);
+    }
+    A.box(3, 8.6, 0.6, 7.4, 'stone', 0, 6.7, 0);
+    A.box(3, 3.2, 7.6, 1.4, 'wall', -3.6, 0.5, 3.6); A.box(3, 3.2, 7.6, 1.4, 'wall', 3.6, 0.5, 3.6);
+  });
+  FB.abusimbel = famous(function (A) {
+    A.box(1, 10, 3.2, 3, 'stone2', 0, 0, -1.2);
+    A.box(2, 10, 3.6, 3, 'stone2', 0, 3.2, -1.2);
+    for (var i = 0; i < 4; i++) {
+      var x = -3.6 + i * 2.4 + (i > 1 ? 0.0 : 0);
+      A.box(2, 1.7, 2.2, 1.6, 'wall', x, 0.6, 1.0);
+      A.box(3, 1.2, 2.0, 1.2, 'wall', x, 2.8, 0.9);
+      A.box(3, 0.9, 1.3, 0.9, 'wall2', x, 4.8, 0.9);
+    }
+    A.box(1, 1.2, 2.2, 0.3, 'dark', 0, 0, 0.35);
+    A.ball(3, 0.6, 'gold', 0, 5.5, 0.4, 1, true);
+  });
+  FB.ziggurat = famous(function (A) {
+    A.box(1, 10, 2.0, 8, 'stone2', 0, 0, 0);
+    A.box(2, 7.2, 2.0, 5.6, 'wall2', 0, 2.0, -0.4);
+    A.box(3, 4.4, 1.8, 3.4, 'wall', 0, 4.0, -0.8);
+    A.box(3, 2.4, 1.6, 2.0, 'roof', 0, 5.8, -0.8);
+    A.box(1, 1.4, 2.0, 3.0, 'stone', 0, 0, 4.4);
+    A.box(2, 1.2, 2.0, 2.0, 'stone', 0, 2.0, 3.0);
+  });
+  FB.stonehenge = famous(function (A) {
+    A.cyl(1, 5.2, 5.3, 0.2, 24, 'leaf', 0, 0, 0);
+    for (var i = 0; i < 12; i++) {
+      var a = i / 12 * TAU, x = Math.cos(a) * 4.2, z = Math.sin(a) * 4.2;
+      A.box(i % 2 ? 2 : 1, 0.9, 3.0, 0.6, 'stone', x, 0.2, z, -a + Math.PI / 2);
+      var a2 = (i + 0.5) / 12 * TAU;
+      A.box(3, 2.3, 0.5, 0.6, 'stone2', Math.cos(a2) * 4.2, 3.2, Math.sin(a2) * 4.2, -a2 + Math.PI / 2);
+    }
+    [[-1.2, -1], [1.2, -1], [0, 1.4]].forEach(function (c, k) {
+      A.box(2, 0.8, 3.8, 0.6, 'stone2', c[0] - 0.5, 0.2, c[1]); A.box(2, 0.8, 3.8, 0.6, 'stone2', c[0] + 0.5, 0.2, c[1]);
+      A.box(3, 2.0, 0.5, 0.7, 'stone', c[0], 4.0, c[1]);
+    });
+  });
+
+  /* ② 고대 그리스 */
+  FB.parthenon = famous(function (A) {
+    A.box(1, 10.4, 0.4, 7.2, 'stone2', 0, 0, 0); A.box(1, 9.8, 0.4, 6.6, 'stone', 0, 0.4, 0); A.box(1, 9.2, 0.4, 6.0, 'stone2', 0, 0.8, 0);
+    A.colsLine(1, 8, -4.1, 4.1, 2.6, 1.2, 1.8, 0.3, 'wall'); A.colsLine(1, 8, -4.1, 4.1, -2.6, 1.2, 1.8, 0.3, 'wall');
+    A.colsLine(2, 8, -4.1, 4.1, 2.6, 3.0, 1.8, 0.3, 'wall'); A.colsLine(2, 8, -4.1, 4.1, -2.6, 3.0, 1.8, 0.3, 'wall');
+    A.box(2, 6.6, 3.6, 3.4, 'wall2', 0, 1.2, 0);
+    A.box(3, 9.4, 0.7, 6.0, 'wall', 0, 4.8, 0);
+    A.box(3, 9.4, 0.18, 6.0, 'accent', 0, 5.5, 0);
+    A.gable(3, 6.2, 1.5, 9.6, 'wall2', 0, 5.68, 0, Math.PI / 2);
+  });
+  FB.pharos = famous(function (A) {
+    A.box(1, 6.4, 0.6, 6.4, 'stone2', 0, 0, 0);
+    A.box(1, 4.6, 4.4, 4.6, 'wall', 0, 0.6, 0);
+    A.box(2, 4.6, 0.3, 4.6, 'accent', 0, 5.0, 0);
+    A.cyl(2, 1.7, 2.0, 3.6, 8, 'wall2', 0, 5.3, 0);
+    A.cyl(3, 1.1, 1.3, 2.4, 12, 'wall', 0, 8.9, 0);
+    A.cone(3, 1.3, 1.0, 12, 'gold', 0, 11.3, 0);
+    A.ball(3, 0.7, 'glow', 0, 10.3, 0, 1, true);
+  });
+  FB.tholos = famous(function (A) {
+    A.cyl(1, 4.4, 4.6, 0.4, 24, 'stone2', 0, 0, 0); A.cyl(1, 4.1, 4.3, 0.4, 24, 'stone', 0, 0.4, 0);
+    A.colsRing(2, 12, 3.6, 0.8, 3.2, 0.26, 'wall');
+    A.cyl(2, 2.4, 2.4, 3.2, 16, 'wall2', 0, 0.8, 0);
+    A.cyl(3, 3.95, 3.95, 0.5, 24, 'wall', 0, 4.0, 0);
+    A.cone(3, 4.1, 1.6, 24, 'roof', 0, 4.5, 0);
+  });
+  FB.theater = famous(function (A) {
+    for (var t = 0; t < 5; t++) {
+      var R = 2.2 + t * 0.75, st = t < 2 ? 1 : (t < 4 ? 2 : 3);
+      for (var k = 0; k < 9; k++) {
+        var a = Math.PI * (k + 0.5) / 9 + Math.PI;
+        A.box(st, 1.0, 0.45 + t * 0.42, 0.7, 'stone', Math.cos(a) * R, 0, Math.sin(a) * R + 1.2, -a + Math.PI / 2);
+      }
+    }
+    A.cyl(1, 1.8, 1.8, 0.1, 16, 'stone2', 0, 0, 1.2);
+    A.box(3, 5.6, 2.2, 0.9, 'wall', 0, 0, 3.6); A.colsLine(3, 5, -2.2, 2.2, 3.0, 0, 2.2, 0.16, 'wall2');
+  });
+  FB.colossus = famous(function (A) {
+    A.box(1, 3.6, 1.6, 3.6, 'stone2', 0, 0, 0); A.box(1, 2.8, 1.2, 2.8, 'stone', 0, 1.6, 0);
+    A.box(2, 0.6, 3.0, 0.7, 'gold', -0.5, 2.8, 0); A.box(2, 0.6, 3.0, 0.7, 'gold', 0.5, 2.8, 0);
+    A.box(2, 1.8, 2.6, 1.0, 'gold', 0, 5.8, 0);
+    A.ball(3, 0.62, 'gold', 0, 9.0, 0);
+    for (var i = 0; i < 7; i++) { var a = i / 7 * Math.PI; A.box(3, 0.12, 0.7, 0.12, 'gold', Math.cos(a) * 0.75, 9.3 + Math.sin(a) * 0.5, 0); }
+    A.box(3, 0.4, 2.6, 0.4, 'gold', 1.15, 7.4, 0); A.cyl(3, 0.28, 0.2, 0.6, 6, 'gold', 1.15, 10.0, 0); A.ball(3, 0.4, 'glow', 1.15, 10.9, 0, 1.4, true);
+    A.box(3, 0.4, 2.0, 0.4, 'gold', -1.15, 6.3, 0);
+  });
+  FB.mausoleum = famous(function (A) {
+    A.box(1, 7.6, 3.2, 6.4, 'stone2', 0, 0, 0);
+    A.colsRing(2, 12, 3.1, 3.2, 2.6, 0.24, 'wall', 1.08, 0.9);
+    A.box(2, 4.8, 2.6, 3.8, 'wall2', 0, 3.2, 0);
+    A.box(3, 7.0, 0.4, 5.8, 'wall', 0, 5.8, 0);
+    A.cyl(3, 0.8, 3.6, 2.6, 4, 'stone', 0, 6.2, 0, Math.PI / 4);
+    A.box(3, 1.2, 0.8, 0.8, 'gold', 0, 8.8, 0);
+  });
+
+  /* ③ 로마·한(漢)·나바테아 */
+  FB.colosseum = famous(function (A) {
+    var a0 = 4.6, b0 = 3.7;
+    A.cyl(1, 3.0, 3.0, 0.1, 20, 'accent', 0, 0, 0);
+    for (var tier = 0; tier < 4; tier++) {
+      var st = tier === 0 ? 1 : (tier === 1 ? 2 : 3), y = tier * 1.7, h = tier === 3 ? 1.1 : 1.7, n = 22;
+      for (var i = 0; i < n; i++) {
+        var t = i / n * TAU, x = Math.cos(t) * a0, z = Math.sin(t) * b0;
+        var nx = Math.cos(t) / a0, nz = Math.sin(t) / b0, ang = Math.atan2(nz, nx);
+        A.box(st, 0.55, h, 0.9, 'wall', x, y, z, -ang);
+        if (tier < 3) A.box(st, 0.85, h * 0.62, 0.5, 'dark', Math.cos(t + Math.PI / n) * (a0 - 0.15), y + 0.1, Math.sin(t + Math.PI / n) * (b0 - 0.15), -ang);
+        A.box(st, 1.42, 0.22, 0.95, 'wall2', Math.cos(t + Math.PI / n) * a0, y + h - 0.22, Math.sin(t + Math.PI / n) * b0, -ang);
+      }
+    }
+  });
+  FB.pantheon = famous(function (A) {
+    A.box(1, 8, 0.5, 9, 'stone2', 0, 0, 0);
+    A.cyl(1, 3.4, 3.4, 2.4, 20, 'wall', 0, 0.5, -1.0);
+    A.cyl(2, 3.4, 3.4, 1.4, 20, 'wall2', 0, 2.9, -1.0);
+    A.dome(3, 3.4, 'stone', 0, 4.3, -1.0, 0.85);
+    A.cyl(3, 0.7, 0.7, 0.2, 12, 'dark', 0, 7.2, -1.0);
+    A.colsLine(2, 6, -2.5, 2.5, 3.6, 0.5, 3.2, 0.24, 'wall');
+    A.box(2, 5.8, 3.2, 1.8, 'wall2', 0, 0.5, 2.4);
+    A.box(3, 6.4, 0.5, 2.6, 'wall', 0, 3.7, 3.2);
+    A.gable(3, 6.4, 1.3, 2.6, 'wall2', 0, 4.2, 3.2);
+  });
+  FB.arch = famous(function (A) {
+    A.box(1, 8, 0.4, 3.4, 'stone2', 0, 0, 0);
+    A.box(1, 2.5, 4.2, 3, 'wall', -2.7, 0.4, 0); A.box(1, 2.5, 4.2, 3, 'wall', 2.7, 0.4, 0);
+    A.box(2, 7.9, 1.6, 3, 'wall2', 0, 4.6, 0);
+    A.colsLine(2, 2, -3.7, -1.7, 1.6, 0.4, 5.8, 0.2, 'wall'); A.colsLine(2, 2, 1.7, 3.7, 1.6, 0.4, 5.8, 0.2, 'wall');
+    A.box(3, 7.9, 1.8, 3.1, 'wall', 0, 6.2, 0);
+    A.box(3, 4.6, 0.8, 0.12, 'gold', 0, 6.7, 1.6);
+    A.box(3, 2.2, 1.0, 1.3, 'gold', 0, 8.0, 0);
+  });
+  FB.aqueduct = famous(function (A) {
+    var L = 9.4;
+    for (var i = 0; i < 4; i++) A.box(1, 0.9, 3.4, 1.6, 'wall', -L / 2 + 1.0 + i * 2.45, 0, 0);
+    A.box(1, L, 0.7, 1.7, 'wall2', 0, 3.4, 0);
+    for (var j = 0; j < 6; j++) A.box(2, 0.6, 2.4, 1.2, 'wall', -L / 2 + 0.6 + j * 1.64, 4.1, 0);
+    A.box(2, L, 0.5, 1.3, 'wall2', 0, 6.5, 0);
+    for (var k = 0; k < 10; k++) A.box(3, 0.35, 1.3, 0.9, 'wall', -L / 2 + 0.4 + k * 0.96, 7.0, 0);
+    A.box(3, L, 0.5, 1.0, 'stone', 0, 8.3, 0);
+    A.box(3, L - 0.4, 0.12, 0.5, 'accent', 0, 8.8, 0, 0, true);
+  });
+  FB.greatwall = famous(function (A) {
+    A.box(1, 9.6, 2.4, 1.8, 'stone', 0, 0, 0, 0.35);
+    A.box(2, 9.6, 0.4, 2.0, 'stone2', 0, 2.4, 0, 0.35);
+    for (var i = 0; i < 9; i++) { var x = -4.2 + i * 1.05; A.box(2, 0.5, 0.6, 0.3, 'stone2', x * Math.cos(0.35), 2.8, -x * Math.sin(0.35) + 0.85, 0.35); }
+    A.box(2, 3.0, 4.6, 3.0, 'wall', 0, 0, 0);
+    A.box(3, 3.4, 0.4, 3.4, 'stone2', 0, 4.6, 0);
+    A.box(3, 2.6, 1.6, 2.6, 'wall2', 0, 5.0, 0);
+    A.hanRoof(3, 2.6, 2.6, 1.0, 'roof', 0, 6.6, 0);
+  });
+  FB.petra = famous(function (A) {
+    A.box(1, 10, 4.0, 3.2, 'stone2', 0, 0, -1.6);
+    A.box(2, 10, 6.0, 3.2, 'stone2', 0, 4.0, -1.6);
+    A.colsLine(1, 6, -3.2, 3.2, 0.3, 0, 3.6, 0.26, 'wall');
+    A.box(2, 7.4, 0.5, 0.7, 'wall', 0, 3.6, 0.2); A.gable(2, 7.4, 1.0, 0.6, 'wall', 0, 4.1, 0.2);
+    A.colsLine(3, 2, -3.1, -2.0, 0.2, 5.2, 2.8, 0.2, 'wall'); A.colsLine(3, 2, 2.0, 3.1, 0.2, 5.2, 2.8, 0.2, 'wall');
+    A.cyl(3, 0.9, 0.9, 2.8, 12, 'wall2', 0, 5.2, 0.1); A.cone(3, 1.0, 0.8, 12, 'wall', 0, 8.0, 0.1); A.ball(3, 0.3, 'wall', 0, 9.0, 0.1);
+    A.box(1, 1.0, 1.8, 0.2, 'dark', 0, 0, 0.1);
+  });
+
+  /* ④ 삼국·통일신라와 같은 시대 (500~900) */
+  FB.cheomseong = famous(function (A) {
+    A.box(1, 5.6, 0.4, 5.6, 'stone2', 0, 0, 0); A.box(1, 5.0, 0.4, 5.0, 'stone', 0, 0.4, 0);
+    var prof = [2.2, 2.15, 2.05, 1.95, 1.82, 1.7, 1.58, 1.46, 1.36, 1.28, 1.22, 1.18, 1.15, 1.13];
+    for (var i = 0; i < prof.length - 1; i++) {
+      var st = i < 5 ? 1 : (i < 10 ? 2 : 3);
+      A.cyl(st, prof[i + 1], prof[i], 0.62, 14, i % 2 ? 'stone' : 'stone2', 0, 0.8 + i * 0.62, 0);
+    }
+    A.box(2, 0.9, 0.9, 0.3, 'dark', 0, 4.2, 1.55);
+    A.box(3, 2.6, 0.3, 0.4, 'stone2', 0, 8.9, 0.9); A.box(3, 2.6, 0.3, 0.4, 'stone2', 0, 8.9, -0.9);
+    A.box(3, 0.4, 0.3, 2.6, 'stone2', 0.9, 9.2, 0); A.box(3, 0.4, 0.3, 2.6, 'stone2', -0.9, 9.2, 0);
+  });
+  FB.seokga = famous(function (A) {
+    A.box(1, 5.2, 0.9, 5.2, 'stone2', 0, 0, 0); A.box(1, 4.4, 0.9, 4.4, 'stone', 0, 0.9, 0);
+    var y = 1.8, sizes = [[2.6, 1.6], [2.2, 1.1], [1.9, 1.0]];
+    sizes.forEach(function (s, k) {
+      var st = k === 0 ? 1 : (k === 1 ? 2 : 3);
+      A.box(st, s[0], s[1], s[0], 'stone', 0, y, 0); y += s[1];
+      A.box(st, s[0] + 1.6, 0.35, s[0] + 1.6, 'stone2', 0, y, 0); A.box(st, s[0] + 0.8, 0.25, s[0] + 0.8, 'stone2', 0, y + 0.35, 0); y += 0.6;
+    });
+    A.cyl(3, 0.18, 0.25, 2.2, 8, 'stone2', 0, y, 0); A.ball(3, 0.35, 'stone', 0, y + 1.0, 0); A.ball(3, 0.28, 'stone', 0, y + 1.7, 0);
+  });
+  FB.dabo = famous(function (A) {
+    A.box(1, 5.6, 0.9, 5.6, 'stone2', 0, 0, 0); A.box(1, 1.4, 0.9, 1.0, 'stone', 0, 0, 3.0);
+    [[-1.6, -1.6], [1.6, -1.6], [1.6, 1.6], [-1.6, 1.6]].forEach(function (c) { A.box(1, 0.5, 2.0, 0.5, 'stone', c[0], 0.9, c[1]); });
+    A.cyl(1, 0.8, 0.8, 2.0, 8, 'stone2', 0, 0.9, 0);
+    A.box(2, 4.6, 0.4, 4.6, 'stone2', 0, 2.9, 0);
+    A.cyl(2, 1.8, 1.8, 0.6, 8, 'stone', 0, 3.3, 0); A.colsRing(2, 8, 1.6, 3.9, 0.7, 0.1, 'stone2');
+    A.cyl(3, 1.5, 1.6, 0.4, 8, 'stone2', 0, 4.6, 0); A.colsRing(3, 8, 1.2, 5.0, 1.0, 0.12, 'stone');
+    A.cyl(3, 1.6, 1.0, 0.4, 8, 'stone2', 0, 6.0, 0); A.cyl(3, 0.18, 0.22, 1.6, 6, 'stone', 0, 6.4, 0); A.cone(3, 0.6, 0.6, 8, 'stone2', 0, 8.0, 0);
+  });
+  FB.hagia = famous(function (A) {
+    A.box(1, 8.6, 3.4, 7.6, 'wall', 0, 0, 0);
+    A.box(2, 6.4, 1.2, 6.4, 'wall2', 0, 3.4, 0);
+    A.cyl(2, 2.6, 2.7, 0.8, 20, 'wall', 0, 4.6, 0);
+    A.dome(3, 2.6, 'roof', 0, 5.4, 0, 0.75);
+    A.dome(3, 2.0, 'roof', 0, 3.4, 3.0, 0.7); A.dome(3, 2.0, 'roof', 0, 3.4, -3.0, 0.7);
+    A.cyl(3, 0.1, 0.1, 0.8, 6, 'gold', 0, 7.3, 0);
+  });
+  FB.borobudur = famous(function (A) {
+    var w = 9.6, y = 0;
+    for (var t = 0; t < 4; t++) { A.box(t < 2 ? 1 : 2, w, 0.75, w, t % 2 ? 'stone' : 'stone2', 0, y, 0); y += 0.75; w -= 1.5; }
+    for (var c = 0; c < 2; c++) {
+      var R = 2.4 - c * 0.9; A.cyl(3, R + 0.5, R + 0.6, 0.5, 16, 'stone2', 0, y, 0); y += 0.5;
+      for (var k = 0; k < 8; k++) { var a = k / 8 * TAU + c * 0.3; A.dome(3, 0.35, 'stone', Math.cos(a) * R, y, Math.sin(a) * R, 1.4); }
+    }
+    A.dome(3, 0.9, 'stone2', 0, y, 0, 1.3); A.cyl(3, 0.06, 0.14, 1.1, 6, 'stone', 0, y + 1.1, 0);
+  });
+  FB.dayan = famous(function (A) {
+    A.box(1, 5.4, 0.8, 5.4, 'stone2', 0, 0, 0);
+    var y = 0.8, w = 3.6;
+    for (var f = 0; f < 7; f++) {
+      var st = f < 2 ? 1 : (f < 5 ? 2 : 3), h = f === 0 ? 1.5 : 1.15;
+      A.box(st, w, h, w, 'wall', 0, y, 0); A.box(st, 0.5, 0.6, 0.15, 'dark', 0, y + h * 0.35, w / 2);
+      A.box(st, w + 0.7, 0.2, w + 0.7, 'stone2', 0, y + h, 0); y += h + 0.2; w -= 0.32;
+    }
+    A.cone(3, 0.9, 1.2, 4, 'stone', 0, y, 0, Math.PI / 4);
+  });
+  FB.hwangnyong = famous(function (A) {
+    A.box(1, 5.6, 0.6, 5.6, 'stone2', 0, 0, 0);
+    var y = 0.6, w = 3.4;
+    for (var f = 0; f < 9; f++) {
+      var st = f < 3 ? 1 : (f < 6 ? 2 : 3);
+      A.box(st, w, 0.9, w, 'wall', 0, y, 0); A.box(st, w + 1.2, 0.22, w + 1.2, 'roof', 0, y + 0.9, 0);
+      A.box(st, w - 0.3, 0.25, w - 0.3, 'trim', 0, y + 0.5, 0);
+      y += 1.12; w -= 0.2;
+    }
+    A.cyl(3, 0.12, 0.16, 2.2, 6, 'gold', 0, y, 0);
+    for (var r = 0; r < 4; r++) A.cyl(3, 0.35, 0.35, 0.12, 10, 'gold', 0, y + 0.4 + r * 0.42, 0);
+  });
+  FB.tikal = famous(function (A) {
+    var w = 7.4, y = 0;
+    for (var t = 0; t < 7; t++) { var st = t < 3 ? 1 : (t < 6 ? 2 : 3); A.box(st, w, 1.1, w * 0.9, t % 2 ? 'stone' : 'stone2', 0, y, -0.3 - t * 0.12); y += 1.1; w -= 0.78; }
+    A.box(1, 1.6, 0.2, 4.0, 'stone', 0, 0, 3.2);
+    A.box(2, 1.4, 4.4, 0.6, 'stone', 0, 0.2, 3.3 - 0.0);
+    A.box(3, 2.0, 1.6, 1.8, 'wall', 0, y, -1.2); A.box(3, 1.8, 1.8, 0.4, 'wall2', 0, y + 1.6, -1.6);
+  });
+
+  /* ⑤ 이슬람 황금기·중세 초 (800~1100) */
+  FB.malwiya = famous(function (A) {
+    A.box(1, 6.0, 0.6, 6.0, 'stone2', 0, 0, 0);
+    var y = 0.6, r = 2.8;
+    for (var i = 0; i < 6; i++) { var st = i < 2 ? 1 : (i < 4 ? 2 : 3); A.cyl(st, r - 0.32, r, 1.5, 16, i % 2 ? 'wall' : 'wall2', 0, y, 0); y += 1.5; r -= 0.38; }
+    for (var k = 0; k < 28; k++) { var a = k * 0.85, rr = 2.85 - k * 0.083, st2 = k < 9 ? 1 : (k < 19 ? 2 : 3); A.box(st2, 0.8, 0.18, 0.5, 'stone', Math.cos(a) * rr, 0.6 + k * 0.32, Math.sin(a) * rr, -a); }
+    A.cyl(3, 0.5, 0.55, 1.2, 10, 'wall', 0, y, 0); A.dome(3, 0.55, 'gold', 0, y + 1.2, 0, 1.1);
+  });
+  FB.wisdom = famous(function (A) {
+    A.box(1, 9, 2.6, 7, 'wall', 0, 0, 0);
+    A.box(1, 2.6, 2.4, 0.3, 'dark', 0, 0, 3.55);
+    A.box(2, 3.4, 4.2, 1.2, 'wall2', 0, 0, 3.4); A.box(2, 2.2, 3.0, 0.2, 'accent', 0, 0.4, 4.05);
+    A.cyl(2, 2.0, 2.1, 0.8, 16, 'wall2', 0, 2.6, -0.6);
+    A.onion(3, 2.0, 'roof', 0, 3.4, -0.6);
+    A.dome(3, 1.0, 'roof', -3.4, 2.6, -2.2, 1.0); A.dome(3, 1.0, 'roof', 3.4, 2.6, -2.2, 1.0);
+    A.cyl(3, 0.12, 0.12, 1.6, 6, 'gold', 3.6, 2.6, 2.5); A.ball(3, 0.55, 'gold', 3.6, 4.4, 2.5);
+  });
+  FB.cordoba = famous(function (A) {
+    A.box(1, 9.4, 0.4, 8, 'stone2', 0, 0, 0);
+    for (var r = 0; r < 3; r++) for (var c = 0; c < 5; c++) {
+      var x = -3.6 + c * 1.8, z = -2.6 + r * 2.6;
+      A.cyl(1, 0.22, 0.25, 2.2, 6, 'wall', x, 0.4, z);
+      A.box(2, 1.8, 0.45, 0.35, (c + r) % 2 ? 'roof' : 'wall', x + 0.9, 2.6, z);
+      A.box(2, 1.8, 0.45, 0.35, (c + r) % 2 ? 'wall' : 'roof', x + 0.9, 3.05, z);
+    }
+    A.box(3, 9.2, 0.5, 7.4, 'roof2', 0, 3.5, 0);
+    A.box(3, 1.6, 4.2, 1.6, 'wall', 4.0, 4.0, -3.0); A.box(3, 1.2, 1.0, 1.2, 'wall2', 4.0, 8.2, -3.0); A.dome(3, 0.6, 'gold', 4.0, 9.2, -3.0, 1.2);
+  });
+  FB.chichen = famous(function (A) {
+    var w = 8.6, y = 0;
+    for (var t = 0; t < 7; t++) { var st = t < 3 ? 1 : (t < 6 ? 2 : 3); A.box(st, w, 0.9, w, t % 2 ? 'stone' : 'stone2', 0, y, 0); y += 0.9; w -= 0.9; }
+    [0, 1, 2, 3].forEach(function (k) {
+      var a = k * Math.PI / 2;
+      A.box(2, 1.5, 0.3, 4.2, 'wall2', Math.sin(a) * 3.2, 2.6, Math.cos(a) * 3.2, a);
+    });
+    A.box(3, 2.8, 1.8, 2.8, 'wall', 0, y, 0); A.box(3, 3.2, 0.4, 3.2, 'stone2', 0, y + 1.8, 0); A.box(3, 0.8, 1.2, 0.2, 'dark', 0, y, 1.45);
+  });
+  FB.whitetower = famous(function (A) {
+    A.box(1, 7.4, 3.6, 6.4, 'wall', 0, 0, 0);
+    A.box(2, 7.4, 3.6, 6.4, 'wall2', 0, 3.6, 0);
+    for (var i = 0; i < 3; i++) for (var j = 0; j < 2; j++) A.box(2, 0.6, 1.0, 0.15, 'dark', -2.4 + i * 2.4, 1.6 + j * 3.4, 3.25);
+    [[-3.4, -2.9], [3.4, -2.9], [3.4, 2.9]].forEach(function (c) { A.box(3, 1.4, 1.8, 1.4, 'wall', c[0], 7.2, c[1]); A.cone(3, 1.0, 1.3, 4, 'roof', c[0], 9.0, c[1], Math.PI / 4); });
+    A.cyl(3, 0.9, 0.9, 1.8, 10, 'wall', -3.4, 7.2, 2.9); A.dome(3, 0.9, 'roof', -3.4, 9.0, 2.9, 1.3);
+    for (var k = 0; k < 6; k++) { A.box(3, 0.6, 0.6, 0.4, 'wall2', -2.5 + k, 7.2, 3.0); A.box(3, 0.6, 0.6, 0.4, 'wall2', -2.5 + k, 7.2, -3.0); }
+  });
+  FB.marco = famous(function (A) {
+    A.box(1, 9, 3.2, 7, 'wall', 0, 0, 0);
+    for (var i = 0; i < 5; i++) A.box(1, 1.2, 2.2, 0.3, 'gold', -3.4 + i * 1.7, 0, 3.55);
+    A.box(2, 9, 1.4, 7, 'wall2', 0, 3.2, 0);
+    [[0, 0, 1.8], [0, 2.4, 1.3], [0, -2.4, 1.3], [-3, 0, 1.3], [3, 0, 1.3]].forEach(function (d) {
+      A.cyl(3, d[2] * 0.85, d[2] * 0.9, 0.6, 12, 'wall2', d[0], 4.6, d[1]);
+      A.onion(3, d[2] * 0.8, 'roof', d[0], 5.2, d[1]);
+    });
+  });
+
+  /* ⑥ 중세 (1100~1300) */
+  FB.angkor = famous(function (A) {
+    A.box(1, 10, 0.8, 10, 'stone2', 0, 0, 0); A.box(1, 8, 0.8, 8, 'stone', 0, 0.8, 0);
+    A.box(2, 6, 0.9, 6, 'stone2', 0, 1.6, 0);
+    function lotus(st, x, z, s, y) {
+      A.cyl(st, 0.9 * s, 1.0 * s, 1.0 * s, 8, 'stone', x, y, z);
+      A.cyl(st, 0.5 * s, 0.95 * s, 2.2 * s, 8, 'stone2', x, y + 1.0 * s, z);
+      A.cone(st, 0.5 * s, 1.0 * s, 8, 'stone', x, y + 3.2 * s, z);
+    }
+    lotus(2, -2.4, -2.4, 0.9, 2.5); lotus(2, 2.4, -2.4, 0.9, 2.5); lotus(3, 2.4, 2.4, 0.9, 2.5); lotus(3, -2.4, 2.4, 0.9, 2.5);
+    lotus(3, 0, 0, 1.45, 2.5);
+  });
+  FB.notredame = famous(function (A) {
+    A.box(1, 4.2, 4.2, 8.4, 'wall', 0, 0, -0.6);
+    A.box(1, 6.0, 4.8, 1.6, 'wall2', 0, 0, 3.8);
+    A.box(2, 2.0, 3.6, 1.6, 'wall2', -2.0, 4.8, 3.8); A.box(2, 2.0, 3.6, 1.6, 'wall2', 2.0, 4.8, 3.8);
+    A.cyl(2, 0.9, 0.9, 0.12, 16, 'glow', 0, 3.0, 4.62, 0, true);
+    A.gable(2, 4.6, 2.2, 8.4, 'roof', 0, 4.2, -0.6);
+    for (var i = 0; i < 4; i++) { A.box(3, 0.3, 3.0, 0.4, 'wall', 2.9, 1.2, -3.6 + i * 2.2); A.box(3, 0.3, 3.0, 0.4, 'wall', -2.9, 1.2, -3.6 + i * 2.2); }
+    A.cone(3, 0.4, 3.2, 8, 'roof2', 0, 6.4, -1.0);
+    A.box(3, 2.2, 0.3, 1.8, 'wall', -2.0, 8.4, 3.8); A.box(3, 2.2, 0.3, 1.8, 'wall', 2.0, 8.4, 3.8);
+  });
+  FB.pisa = famous(function (A) {
+    A.box(1, 5.6, 0.3, 5.6, 'leaf', 0, 0, 0);
+    var tilt = 0.075, y = 0.3;
+    for (var f = 0; f < 8; f++) {
+      var st = f < 3 ? 1 : (f < 6 ? 2 : 3), h = f === 0 ? 1.6 : 1.12, r = f === 7 ? 1.25 : 1.55;
+      var off = Math.sin(tilt) * (y + h / 2);
+      A.cyl(st, r, r, h, 16, 'wall', off, y, 0);
+      A.cyl(st, r + 0.25, r + 0.25, 0.14, 16, 'wall2', off, y + h - 0.14, 0);
+      for (var k = 0; k < 8; k++) { var a = k / 8 * TAU; A.box(st, 0.12, h * 0.75, 0.12, 'wall2', off + Math.cos(a) * (r + 0.18), y, Math.sin(a) * (r + 0.18)); }
+      y += h;
+    }
+    A.dome(3, 1.1, 'roof', Math.sin(tilt) * y, y, 0, 0.5);
+  });
+  FB.zimbabwe = famous(function (A) {
+    for (var i = 0; i < 26; i++) {
+      var a = i / 26 * TAU, st = i < 9 ? 1 : (i < 18 ? 2 : 3);
+      A.box(st, 1.3, 2.6 + Math.sin(a * 2) * 0.4, 0.8, 'stone', Math.cos(a) * 4.4, 0, Math.sin(a) * 3.8, -a + Math.PI / 2);
+    }
+    A.cyl(2, 0.9, 1.4, 4.4, 12, 'stone2', 1.2, 0, -0.6);
+    A.box(1, 1.4, 1.2, 0.8, 'stone2', 0, 0, 3.9);
+    A.cyl(3, 1.6, 1.6, 0.2, 12, 'leaf', -1.8, 0, 1.0);
+  });
+  FB.buseok = famous(function (A) {
+    A.box(1, 9.4, 1.2, 6.6, 'stone2', 0, 0, 0);
+    A.box(1, 2.4, 0.6, 1.4, 'stone', 0, 0, 3.8);
+    A.colsLine(2, 5, -3.6, 3.6, 2.2, 1.2, 2.6, 0.24, 'wood'); A.colsLine(2, 5, -3.6, 3.6, -2.2, 1.2, 2.6, 0.24, 'wood');
+    A.box(2, 7.4, 2.4, 4.0, 'wall', 0, 1.2, 0);
+    A.box(3, 8.0, 0.5, 5.0, 'accent', 0, 3.8, 0);
+    A.hanRoof(3, 8.4, 5.4, 1.8, 'roof', 0, 4.2, 0);
+  });
+  FB.castleEU = famous(function (A) {
+    A.box(1, 8.4, 2.6, 0.9, 'stone', 0, 0, 3.6); A.box(1, 8.4, 2.6, 0.9, 'stone', 0, 0, -3.6);
+    A.box(1, 0.9, 2.6, 7.2, 'stone', 3.8, 0, 0); A.box(1, 0.9, 2.6, 7.2, 'stone', -3.8, 0, 0);
+    [[-3.8, -3.6], [3.8, -3.6], [3.8, 3.6], [-3.8, 3.6]].forEach(function (c) { A.cyl(2, 1.0, 1.1, 4.0, 10, 'wall', c[0], 0, c[1]); A.cone(3, 1.25, 2.0, 10, 'roof', c[0], 4.0, c[1]); });
+    A.box(2, 3.4, 5.2, 3.4, 'wall', 0, 0, -0.4); A.box(3, 3.8, 0.6, 3.8, 'stone2', 0, 5.2, -0.4);
+    A.cyl(3, 0.7, 0.8, 2.6, 10, 'wall2', 0, 5.8, -0.4); A.cone(3, 1.0, 2.2, 10, 'roof', 0, 8.4, -0.4);
+    A.box(3, 1.4, 1.8, 0.2, 'dark', 0, 0, 4.06);
+  });
+
+  /* ⑦ 르네상스·조선 초 (1400~1600) */
+  FB.duomo = famous(function (A) {
+    A.box(1, 3.6, 3.2, 8.6, 'wall', -0.4, 0, 0.6);
+    A.box(1, 3.6, 0.4, 8.6, 'leaf', -0.4, 3.2, 0.6);
+    A.cyl(2, 2.6, 2.7, 1.6, 8, 'wall', -0.4, 3.0, -2.6, Math.PI / 8);
+    A.dome(3, 2.5, 'roof', -0.4, 4.6, -2.6, 1.3);
+    for (var i = 0; i < 8; i++) { var a = i / 8 * TAU + Math.PI / 8; A.box(3, 0.16, 2.8, 0.2, 'wall2', -0.4 + Math.cos(a) * 1.5, 4.8, -2.6 + Math.sin(a) * 1.5, -a); }
+    A.cyl(3, 0.45, 0.5, 1.0, 8, 'wall2', -0.4, 7.8, -2.6); A.cone(3, 0.35, 0.8, 8, 'gold', -0.4, 8.8, -2.6);
+    A.box(2, 1.4, 5.6, 1.4, 'wall2', 3.2, 0, 3.0); A.box(3, 1.4, 2.6, 1.4, 'wall2', 3.2, 5.6, 3.0); A.box(3, 1.6, 0.3, 1.6, 'roof2', 3.2, 8.2, 3.0);
+  });
+  FB.geunjeong = famous(function (A) {
+    A.box(1, 10, 0.7, 7.6, 'stone2', 0, 0, 0); A.box(1, 8.6, 0.7, 6.4, 'stone', 0, 0.7, 0);
+    A.colsLine(2, 5, -3.2, 3.2, 2.2, 1.4, 2.4, 0.22, 'roof'); A.colsLine(2, 5, -3.2, 3.2, -2.2, 1.4, 2.4, 0.22, 'roof');
+    A.box(2, 6.6, 2.4, 3.6, 'wall', 0, 1.4, 0);
+    A.hanRoof(3, 7.4, 4.8, 0.7, 'roof2', 0, 3.8, 0);
+    A.box(3, 5.0, 1.2, 3.0, 'wall', 0, 4.8, 0);
+    A.hanRoof(3, 6.0, 4.0, 1.3, 'roof2', 0, 6.0, 0);
+  });
+  FB.taihe = famous(function (A) {
+    for (var t = 0; t < 3; t++) A.box(1, 10 - t * 0.9, 0.55, 7.6 - t * 0.7, 'wall2', 0, t * 0.55, 0);
+    A.colsLine(2, 6, -3.4, 3.4, 2.0, 1.65, 2.6, 0.22, 'roof'); A.colsLine(2, 6, -3.4, 3.4, -2.0, 1.65, 2.6, 0.22, 'roof');
+    A.box(2, 7.2, 2.6, 3.4, 'roof', 0, 1.65, 0);
+    A.hanRoof(3, 8.0, 4.6, 0.6, 'gold', 0, 4.25, 0);
+    A.box(3, 6.4, 0.8, 3.2, 'roof', 0, 5.1, 0);
+    A.hanRoof(3, 7.2, 4.0, 1.4, 'gold', 0, 5.9, 0);
+  });
+  FB.machu = famous(function (A) {
+    for (var t = 0; t < 4; t++) { var st = t < 2 ? 1 : 2; A.box(st, 10 - t * 1.8, 0.9, 8.4 - t * 1.6, t % 2 ? 'leaf' : 'stone', 0, t * 0.9, -t * 0.2); }
+    [[-2.6, -1.8], [-0.6, -2.0], [1.6, -1.6], [-1.6, 0.6], [1.2, 0.8]].forEach(function (c) {
+      A.box(3, 1.4, 1.0, 1.2, 'stone2', c[0], 3.6, c[1]); A.gable(3, 1.6, 0.9, 1.3, 'roof', c[0], 4.6, c[1]);
+    });
+    A.cone(3, 1.4, 3.2, 6, 'leaf', 3.6, 0, -3.4);
+  });
+  FB.basil = famous(function (A) {
+    A.box(1, 8, 2.6, 7, 'wall', 0, 0, 0);
+    A.cyl(2, 1.1, 1.2, 4.6, 8, 'wall2', 0, 2.6, 0);
+    [[-2.6, -2.2], [2.6, -2.2], [2.6, 2.2], [-2.6, 2.2]].forEach(function (c) { A.cyl(2, 0.8, 0.9, 2.4, 8, 'wall2', c[0], 2.6, c[1]); });
+    A.onion(3, 1.1, 'leaf', 0, 7.2, 0);
+    A.onion(3, 0.85, 'roof', -2.6, 5.0, -2.2); A.onion(3, 0.85, 'accent', 2.6, 5.0, -2.2);
+    A.onion(3, 0.85, 'gold', 2.6, 5.0, 2.2); A.onion(3, 0.85, 'roof2', -2.6, 5.0, 2.2);
+  });
+  FB.peter = famous(function (A) {
+    A.box(1, 9.2, 3.2, 3.2, 'wall', 0, 0, 2.6);
+    A.colsLine(1, 6, -3.6, 3.6, 4.3, 0, 3.2, 0.24, 'wall2');
+    A.box(2, 9.2, 0.9, 3.2, 'wall2', 0, 3.2, 2.6);
+    A.box(2, 6.4, 3.6, 5.2, 'wall', 0, 0, -1.6);
+    A.cyl(2, 2.1, 2.2, 1.6, 16, 'wall2', 0, 3.6, -1.6); A.colsRing(2, 12, 2.25, 3.6, 1.6, 0.1, 'wall');
+    A.dome(3, 2.1, 'roof', 0, 5.2, -1.6, 1.15);
+    A.cyl(3, 0.4, 0.45, 0.9, 8, 'wall2', 0, 7.6, -1.6); A.cone(3, 0.25, 0.6, 8, 'gold', 0, 8.5, -1.6);
+  });
+  FB.jongmyo = famous(function (A) {
+    A.box(1, 10.4, 0.8, 5.6, 'stone2', 0, 0, 0);
+    A.colsLine(2, 9, -4.4, 4.4, 1.6, 0.8, 2.2, 0.18, 'roof');
+    A.box(2, 9.4, 2.2, 2.6, 'wall', 0, 0.8, -0.4);
+    A.hanRoof(3, 10.0, 3.8, 1.2, 'roof2', 0, 3.0, -0.2);
+  });
+
+  /* ⑧ 17세기 (1600~1700) */
+  FB.taj = famous(function (A) {
+    A.box(1, 10, 0.8, 10, 'wall2', 0, 0, 0);
+    A.box(2, 5.6, 3.6, 5.6, 'wall', 0, 0.8, 0);
+    A.box(2, 1.8, 2.6, 0.2, 'accent', 0, 1.2, 2.85);
+    [[-2.0, -2.0], [2.0, -2.0], [2.0, 2.0], [-2.0, 2.0]].forEach(function (c) { A.cyl(3, 0.55, 0.55, 0.6, 8, 'wall', c[0], 4.4, c[1]); A.dome(3, 0.55, 'wall', c[0], 5.0, c[1], 1.2); });
+    A.cyl(3, 1.5, 1.6, 0.9, 16, 'wall', 0, 4.4, 0);
+    A.onion(3, 1.9, 'wall', 0, 5.2, 0);
+    [[-4.4, -4.4], [4.4, -4.4], [4.4, 4.4], [-4.4, 4.4]].forEach(function (c, k) {
+      var st = k < 2 ? 2 : 3; A.cyl(st, 0.32, 0.42, 6.2, 8, 'wall', c[0], 0.8, c[1]); A.dome(st, 0.45, 'wall', c[0], 7.0, c[1], 1.2);
+    });
+  });
+  FB.versailles = famous(function (A) {
+    A.box(1, 10.4, 0.4, 7.4, 'stone2', 0, 0, 0);
+    A.box(1, 8.0, 2.8, 2.2, 'wall', 0, 0.4, -2.2);
+    A.box(2, 2.2, 2.8, 4.6, 'wall', -3.9, 0.4, 0.6); A.box(2, 2.2, 2.8, 4.6, 'wall', 3.9, 0.4, 0.6);
+    for (var i = 0; i < 9; i++) A.box(2, 0.4, 1.4, 0.1, 'glow', -3.4 + i * 0.85, 1.0, -1.08, 0, true);
+    A.box(3, 8.2, 0.9, 2.4, 'roof', 0, 3.2, -2.2); A.box(3, 2.4, 0.9, 4.8, 'roof', -3.9, 3.2, 0.6); A.box(3, 2.4, 0.9, 4.8, 'roof', 3.9, 3.2, 0.6);
+    A.box(3, 6.0, 0.9, 0.16, 'gold', 0, 0.4, 3.4); A.box(3, 1.4, 1.6, 0.2, 'gold', 0, 0.4, 3.4);
+  });
+  FB.potala = famous(function (A) {
+    A.box(1, 10, 1.6, 6, 'stone', 0, 0, 0);
+    A.box(1, 9.4, 2.0, 5.0, 'wall', 0, 1.6, -0.2);
+    A.box(2, 7.0, 2.0, 4.2, 'wall', 0, 3.6, -0.4);
+    A.box(3, 3.6, 2.4, 3.6, 'roof', 0, 5.6, -0.6);
+    A.box(3, 3.8, 0.3, 3.8, 'gold', 0, 8.0, -0.6);
+    for (var i = 0; i < 6; i++) A.box(2, 0.5, 0.7, 0.1, 'dark', -3.2 + i * 1.3, 2.4, 2.32);
+  });
+  FB.himeji = famous(function (A) {
+    A.box(1, 7.8, 2.6, 7.2, 'stone', 0, 0, 0);
+    var y = 2.6, w = 5.6;
+    for (var f = 0; f < 4; f++) {
+      var st = f < 2 ? 2 : 3;
+      A.box(st, w, 1.4, w * 0.85, 'wall', 0, y, 0); A.hanRoof(st, w, w * 0.85, 0.5, 'roof', 0, y + 1.4, 0);
+      y += 2.2; w -= 1.0;
+    }
+    A.gable(3, 1.4, 0.8, 0.3, 'roof', 0, 5.0, 2.6);
+  });
+  FB.bluemosque = famous(function (A) {
+    A.box(1, 8.4, 2.8, 8.4, 'wall', 0, 0, 0);
+    [[0, 3.0], [0, -3.0], [3.0, 0], [-3.0, 0]].forEach(function (c) { A.dome(2, 1.4, 'roof', c[0], 2.8, c[1], 0.8); });
+    A.cyl(2, 2.4, 2.5, 1.0, 16, 'wall', 0, 2.8, 0);
+    A.dome(3, 2.5, 'roof', 0, 3.8, 0, 0.75); A.cone(3, 0.15, 0.8, 6, 'gold', 0, 5.6, 0);
+    [[-4.4, -4.4], [4.4, -4.4], [4.4, 4.4], [-4.4, 4.4]].forEach(function (c) { A.cyl(3, 0.28, 0.34, 7.0, 8, 'wall', c[0], 0, c[1]); A.cone(3, 0.38, 1.6, 8, 'roof', c[0], 7.0, c[1]); });
+  });
+  FB.stpaul = famous(function (A) {
+    A.box(1, 6.0, 3.4, 8.8, 'wall', 0, 0, 0);
+    A.box(2, 1.6, 4.0, 1.6, 'wall2', -2.4, 3.4, 3.6); A.box(2, 1.6, 4.0, 1.6, 'wall2', 2.4, 3.4, 3.6);
+    A.cone(3, 0.9, 1.6, 8, 'roof', -2.4, 7.4, 3.6); A.cone(3, 0.9, 1.6, 8, 'roof', 2.4, 7.4, 3.6);
+    A.cyl(2, 2.2, 2.3, 1.6, 16, 'wall2', 0, 3.4, -0.6); A.colsRing(2, 14, 2.4, 3.4, 1.6, 0.1, 'wall');
+    A.dome(3, 2.0, 'roof', 0, 5.0, -0.6, 1.15);
+    A.cyl(3, 0.4, 0.45, 1.0, 8, 'wall2', 0, 7.3, -0.6); A.ball(3, 0.3, 'gold', 0, 8.6, -0.6);
+  });
+
+  /* ⑨ 18세기 — 수원 화성과 같은 시대 */
+  FB.paldal = famous(function (A) {
+    A.cyl(1, 4.6, 4.8, 3.0, 16, 'stone', 0, 0, 1.0);
+    A.cyl(1, 3.6, 3.6, 3.05, 16, 'leaf', 0, 0.02, 1.0);
+    A.box(1, 6.4, 3.4, 3.4, 'stone2', 0, 0, -1.0);
+    A.box(1, 1.6, 2.2, 0.3, 'dark', 0, 0, 0.75);
+    A.colsLine(2, 4, -2.4, 2.4, 0.3, 3.4, 1.8, 0.16, 'roof'); A.colsLine(2, 4, -2.4, 2.4, -2.3, 3.4, 1.8, 0.16, 'roof');
+    A.box(2, 4.8, 1.6, 2.4, 'wall', 0, 3.4, -1.0);
+    A.hanRoof(3, 5.6, 3.4, 0.6, 'roof2', 0, 5.2, -1.0);
+    A.box(3, 4.0, 1.0, 2.2, 'wall', 0, 6.1, -1.0);
+    A.hanRoof(3, 4.8, 3.0, 1.1, 'roof2', 0, 7.1, -1.0);
+  });
+  FB.gongsim = famous(function (A) {
+    A.box(1, 5.6, 0.6, 5.6, 'stone2', 0, 0, 0);
+    A.cyl(1, 2.3, 2.6, 3.2, 12, 'stone', 0, 0.6, 0);
+    A.cyl(2, 2.1, 2.3, 3.0, 12, 'stone', 0, 3.8, 0);
+    for (var i = 0; i < 6; i++) { var a = i / 6 * TAU; A.box(2, 0.4, 0.5, 0.2, 'dark', Math.cos(a) * 2.25, 4.8, Math.sin(a) * 2.25, -a + Math.PI / 2); }
+    A.colsRing(3, 6, 1.6, 6.8, 1.4, 0.12, 'roof');
+    A.hanRoof(3, 3.6, 3.6, 1.2, 'roof2', 0, 8.2, 0);
+  });
+  FB.geojung = famous(function (A) {
+    A.box(1, 9.0, 0.3, 6.0, 'accent', 0, 0, 0);
+    A.box(1, 0.35, 7.0, 0.35, 'wood', -2.6, 0.3, -1.6); A.box(1, 0.35, 7.0, 0.35, 'wood', 2.6, 0.3, -1.6);
+    A.box(2, 0.35, 7.0, 0.35, 'wood', -2.6, 0.3, 1.6); A.box(2, 0.35, 7.0, 0.35, 'wood', 2.6, 0.3, 1.6);
+    A.box(2, 5.6, 0.35, 0.35, 'wood', 0, 7.1, -1.6); A.box(2, 5.6, 0.35, 0.35, 'wood', 0, 7.1, 1.6);
+    A.box(3, 0.35, 0.35, 3.6, 'wood', 0, 7.1, 0);
+    A.cyl(3, 0.5, 0.5, 0.3, 12, 'gold', 0, 6.4, 0);
+    A.box(3, 0.06, 4.0, 0.06, 'dark', 0, 2.6, 0);
+    A.box(3, 1.8, 1.2, 1.4, 'stone', 0, 1.4, 0);
+    A.cyl(2, 0.8, 0.8, 0.5, 12, 'wood', -3.6, 0.3, 0); A.box(1, 1.6, 0.8, 1.2, 'stone2', 3.4, 0.3, 1.8);
+  });
+  FB.brandenburg = famous(function (A) {
+    A.box(1, 9.6, 0.6, 3.4, 'stone2', 0, 0, 0);
+    A.colsLine(1, 6, -4.0, 4.0, 0.9, 0.6, 3.6, 0.3, 'wall'); A.colsLine(2, 6, -4.0, 4.0, -0.9, 0.6, 3.6, 0.3, 'wall');
+    A.box(2, 9.6, 1.0, 3.0, 'wall2', 0, 4.2, 0);
+    A.box(3, 5.0, 1.2, 2.4, 'wall', 0, 5.2, 0);
+    A.box(3, 1.6, 1.0, 0.9, 'gold', 0, 6.4, 0); A.box(3, 0.3, 1.4, 0.3, 'gold', 0, 7.4, 0);
+  });
+  FB.greenwich = famous(function (A) {
+    A.box(1, 7.4, 3.0, 4.6, 'roof', 0, 0, 0);
+    A.box(2, 7.4, 2.0, 4.6, 'roof', 0, 3.0, 0);
+    for (var i = 0; i < 4; i++) A.box(2, 0.6, 1.3, 0.1, 'glow', -2.6 + i * 1.75, 3.4, 2.32, 0, true);
+    A.box(3, 7.8, 0.4, 5.0, 'wall', 0, 5.0, 0);
+    A.cyl(3, 1.3, 1.3, 0.8, 12, 'wall', -2.4, 5.4, 0); A.dome(3, 1.3, 'stone2', -2.4, 6.2, 0, 1.0);
+    A.cyl(3, 0.1, 0.1, 1.8, 6, 'dark', 2.4, 5.4, 0); A.ball(3, 0.45, 'accent', 2.4, 7.4, 0);
+  });
+  FB.pantheonParis = famous(function (A) {
+    A.box(1, 7.6, 3.0, 7.6, 'wall', 0, 0, 0);
+    A.colsLine(1, 6, -2.8, 2.8, 4.4, 0, 3.0, 0.24, 'wall2');
+    A.box(2, 6.4, 0.6, 1.8, 'wall2', 0, 3.0, 4.2); A.gable(2, 6.4, 1.2, 1.8, 'wall', 0, 3.6, 4.2);
+    A.cyl(2, 2.0, 2.1, 1.8, 16, 'wall2', 0, 3.0, -0.4); A.colsRing(2, 14, 2.2, 3.0, 1.8, 0.1, 'wall');
+    A.dome(3, 1.9, 'stone2', 0, 4.8, -0.4, 1.1);
+    A.cyl(3, 0.4, 0.45, 1.0, 8, 'wall2', 0, 6.9, -0.4); A.ball(3, 0.28, 'gold', 0, 8.1, -0.4);
+  });
+  FB.sanssouci = famous(function (A) {
+    for (var t = 0; t < 3; t++) A.box(1, 10 - t * 0.6, 0.7, 8 - t * 1.8, t % 2 ? 'leaf' : 'stone2', 0, t * 0.7, -t * 0.6);
+    A.box(2, 8.6, 2.2, 2.2, 'wall', 0, 2.1, -2.2);
+    for (var i = 0; i < 7; i++) A.box(2, 0.5, 1.4, 0.1, 'glow', -3.6 + i * 1.2, 2.4, -1.08, 0, true);
+    A.box(3, 8.8, 0.5, 2.4, 'roof', 0, 4.3, -2.2);
+    A.cyl(3, 1.1, 1.2, 0.8, 12, 'wall2', 0, 4.3, -2.2); A.dome(3, 1.1, 'roof', 0, 5.1, -2.2, 1.0);
+  });
+  FB.seojang = famous(function (A) {
+    A.cone(1, 5.0, 2.6, 10, 'leaf', 0, 0, 0);
+    A.box(1, 4.6, 0.8, 4.0, 'stone', 0, 2.2, 0);
+    A.colsLine(2, 3, -1.6, 1.6, 1.4, 3.0, 2.0, 0.16, 'roof'); A.colsLine(2, 3, -1.6, 1.6, -1.4, 3.0, 2.0, 0.16, 'roof');
+    A.box(2, 3.6, 0.3, 3.0, 'wood', 0, 4.0, 0);
+    A.hanRoof(3, 4.0, 3.4, 1.2, 'roof2', 0, 5.0, 0);
+    A.box(3, 0.08, 2.4, 0.08, 'dark', 2.4, 3.0, 1.6); A.box(3, 1.0, 0.7, 0.04, 'accent', 2.92, 4.8, 1.6);
+  });
+
+  /* ⑩ 근대 (1850~1900) — 에펠탑은 낮 모습만 */
+  FB.eiffel = famous(function (A) {
+    A.box(1, 9, 0.2, 9, 'leaf', 0, 0, 0);
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (c) {
+      var m = A.box(1, 0.9, 5.2, 0.9, 'wall', c[0] * 2.6, 0.2, c[1] * 2.6);
+      if (m) { m.rotation.z = -c[0] * 0.26; m.rotation.x = c[1] * 0.26; m.position.x = c[0] * 2.0; m.position.z = c[1] * 2.0; }
+    });
+    for (var k = 0; k < 4; k++) { var a = k * Math.PI / 2; A.box(1, 3.4, 0.5, 0.3, 'wall2', Math.sin(a) * 2.0, 1.6, Math.cos(a) * 2.0, a); }
+    A.box(2, 4.6, 0.5, 4.6, 'wall2', 0, 4.9, 0);
+    A.cyl(2, 1.1, 1.9, 4.6, 4, 'wall', 0, 5.4, 0, Math.PI / 4);
+    A.box(2, 2.6, 0.4, 2.6, 'wall2', 0, 10.0, 0);
+    A.cyl(3, 0.42, 1.1, 5.6, 4, 'wall', 0, 10.4, 0, Math.PI / 4);
+    A.box(3, 1.0, 0.6, 1.0, 'wall2', 0, 16.0, 0);
+    A.cyl(3, 0.05, 0.12, 1.6, 5, 'dark', 0, 16.6, 0);
+  });
+  FB.bigben = famous(function (A) {
+    A.box(1, 3.6, 0.6, 3.6, 'stone2', 0, 0, 0);
+    A.box(1, 2.6, 5.0, 2.6, 'wall', 0, 0.6, 0);
+    A.box(2, 2.6, 3.4, 2.6, 'wall', 0, 5.6, 0);
+    A.box(2, 3.0, 2.4, 3.0, 'wall2', 0, 9.0, 0);
+    [0, 1, 2, 3].forEach(function (k) { var a = k * Math.PI / 2, m = A.cyl(2, 0.9, 0.9, 0.08, 16, 'glow', 0, 0, 0, 0, true); if (m) { m.rotation.order = 'YXZ'; m.rotation.set(Math.PI / 2, a, 0); m.position.set(Math.sin(a) * 1.54, 10.2, Math.cos(a) * 1.54); } });
+    A.box(3, 2.4, 1.6, 2.4, 'wall', 0, 11.4, 0);
+    A.cone(3, 1.7, 3.6, 4, 'roof', 0, 13.0, 0, Math.PI / 4);
+    A.cyl(3, 0.06, 0.1, 1.0, 5, 'gold', 0, 16.6, 0);
+  });
+  FB.towerbridge = famous(function (A) {
+    A.box(1, 10, 0.5, 2.4, 'roof2', 0, 0.8, 0);
+    [-2.8, 2.8].forEach(function (x, k) {
+      A.box(1, 1.8, 2.0, 2.0, 'stone', x, 0, 0);
+      A.box(k ? 2 : 1, 1.6, 5.4, 1.6, 'wall', x, 2.0, 0);
+      A.box(2, 1.0, 1.0, 0.1, 'dark', x, 3.4, 0.82);
+      [[-0.7, -0.7], [0.7, -0.7], [0.7, 0.7], [-0.7, 0.7]].forEach(function (c) { A.cyl(3, 0.22, 0.22, 0.6, 6, 'wall', x + c[0], 7.4, c[1]); A.cone(3, 0.3, 0.8, 6, 'roof', x + c[0], 8.0, c[1]); });
+      A.cone(3, 0.9, 1.6, 4, 'roof', x, 7.4, 0, Math.PI / 4);
+    });
+    A.box(2, 4.0, 0.5, 1.2, 'accent', 0, 6.2, 0);
+    A.box(3, 4.0, 0.12, 1.3, 'roof', 0, 6.7, 0);
+  });
+  FB.liberty = famous(function (A) {
+    A.box(1, 4.6, 1.2, 4.6, 'stone2', 0, 0, 0);
+    A.box(1, 3.2, 3.4, 3.2, 'stone', 0, 1.2, 0);
+    A.box(2, 2.6, 0.5, 2.6, 'stone2', 0, 4.6, 0);
+    A.cyl(2, 0.7, 1.3, 4.0, 10, 'leaf', 0, 5.1, 0);
+    A.ball(3, 0.55, 'leaf', 0, 9.6, 0);
+    for (var i = 0; i < 7; i++) { var a = (i - 3) * 0.32; A.box(3, 0.1, 0.7, 0.1, 'leaf', Math.sin(a) * 0.6, 10.2, Math.cos(a) * 0.3); }
+    var arm = A.box(3, 0.35, 2.6, 0.35, 'leaf', 0.8, 8.4, 0); if (arm) arm.rotation.z = -0.18;
+    A.cyl(3, 0.25, 0.18, 0.5, 6, 'gold', 1.05, 11.0, 0); A.ball(3, 0.35, 'glow', 1.05, 11.8, 0, 1.4, true);
+    A.box(3, 0.7, 0.9, 0.2, 'leaf', -0.75, 7.6, 0.3);
+  });
+  FB.neuschwanstein = famous(function (A) {
+    A.cone(1, 5.0, 2.0, 10, 'stone', 0, 0, 0);
+    A.box(1, 6.0, 3.2, 3.2, 'wall', 0, 1.6, -0.6);
+    A.box(2, 4.2, 2.6, 3.0, 'wall', -0.6, 4.8, -0.6);
+    A.gable(2, 3.2, 1.6, 4.2, 'roof', -0.6, 7.4, -0.6, Math.PI / 2);
+    A.cyl(2, 0.9, 0.9, 6.4, 12, 'wall', 2.6, 1.6, 0.8); A.cone(3, 1.1, 2.6, 12, 'roof', 2.6, 8.0, 0.8);
+    A.cyl(3, 0.5, 0.5, 3.0, 10, 'wall', -3.0, 6.0, 0.6); A.cone(3, 0.65, 1.8, 10, 'roof', -3.0, 9.0, 0.6);
+    A.cyl(3, 0.6, 0.6, 4.0, 10, 'wall', 1.0, 6.4, -2.0); A.cone(3, 0.75, 2.0, 10, 'roof', 1.0, 10.4, -2.0);
+  });
+  Object.keys(FB).forEach(function (k) { BUILDERS['fb_' + k] = FB[k]; ROLE_FOOT['fb_' + k] = 5.4; });
+
+  /* ---------------- 섬 중앙 — 시대 광장(연못·나무·상징물) ---------------- */
+  function lmEraPlaza(kind) {
+    return function (g, T, env) {
+      var th = null; Object.keys(THEME).forEach(function (k) { if (THEME[k].landmark && THEME[k].landmark._kind === kind) th = THEME[k]; });
+      var P = (th && th.palette) || THEME.basic.palette, y0 = T.heightAt(0, 0), tmp = new THREE.Group();
+      put(tmp, new THREE.CylinderGeometry(11.6, 12.2, 0.4, 32), M(P.stone2), 0, y0 + 0.1, 0);
+      put(tmp, new THREE.CylinderGeometry(10.6, 10.6, 0.42, 32), M(P.stone), 0, y0 + 0.14, 0);
+      /* 연못 — 시대마다 물빛이 조금씩 다르다 */
+      put(tmp, new THREE.CylinderGeometry(4.6, 4.8, 0.5, 24), M(P.stone2), 0, y0 + 0.35, 0);
+      put(tmp, new THREE.CylinderGeometry(4.1, 4.1, 0.52, 24), stdMat(0x5FB8D6, { roughness: 0.2, metalness: 0.2, emissive: 0x2F7FA8, emissiveIntensity: 0.25 }), 0, y0 + 0.38, 0);
+      var sym = new THREE.Group();
+      function S(geo, col, x, y, z, ry) { return put(sym, geo, M(col), x || 0, y0 + y, z || 0, 0, ry || 0, 0); }
+      if (kind === 'egypt') { S(new THREE.CylinderGeometry(0.3, 0.42, 6.0, 4), P.wall, 0, 3.6, 0, Math.PI / 4); S(new THREE.ConeGeometry(0.42, 0.8, 4), P.gold, 0, 7.0, 0, Math.PI / 4); }
+      else if (kind === 'greece') { S(new THREE.CylinderGeometry(0.9, 1.0, 1.2, 10), P.wall, 0, 1.2, 0); put(sym, new THREE.SphereGeometry(0.7, 8, 6), G(P.glow), 0, y0 + 2.2, 0); }
+      else if (kind === 'rome') { S(new THREE.CylinderGeometry(0.5, 0.6, 6.4, 10), P.wall, 0, 3.8, 0); S(new THREE.BoxGeometry(1.0, 1.0, 1.0), P.gold, 0, 7.4, 0); }
+      else if (kind === 'silla') { S(new THREE.BoxGeometry(1.0, 1.6, 1.0), P.stone, 0, 1.4, 0); S(new THREE.ConeGeometry(1.2, 0.8, 4), P.stone2, 0, 2.6, 0, Math.PI / 4); put(sym, new THREE.BoxGeometry(0.5, 0.4, 0.5), G(P.glow), 0, y0 + 1.5, 0.3); }
+      else if (kind === 'islam') { var ring = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.12, 6, 28), M(P.gold)); ring.position.set(0, y0 + 2.6, 0); sym.add(ring); var r2 = ring.clone(); r2.rotation.y = Math.PI / 2; sym.add(r2); S(new THREE.CylinderGeometry(0.2, 0.3, 1.4, 6), P.gold, 0, 1.2, 0); }
+      else if (kind === 'medieval') { S(new THREE.CylinderGeometry(1.0, 1.0, 1.0, 10), P.stone, 0, 1.0, 0); S(new THREE.BoxGeometry(0.2, 2.4, 0.2), P.wood, -0.7, 2.6, 0); S(new THREE.BoxGeometry(0.2, 2.4, 0.2), P.wood, 0.7, 2.6, 0); S(new THREE.BoxGeometry(1.8, 0.4, 0.4), P.roof, 0, 3.9, 0); }
+      else if (kind === 'renaissance') { S(new THREE.CylinderGeometry(1.4, 1.8, 0.8, 12), P.wall, 0, 1.0, 0); S(new THREE.CylinderGeometry(0.4, 0.5, 1.6, 8), P.wall2, 0, 2.2, 0); S(new THREE.CylinderGeometry(0.9, 0.4, 0.4, 10), P.wall, 0, 3.2, 0); }
+      else if (kind === 'c17') { S(new THREE.CylinderGeometry(0.6, 0.8, 1.6, 8), P.wall, 0, 1.4, 0); put(sym, new THREE.SphereGeometry(0.6, 10, 8), M(P.gold), 0, y0 + 2.8, 0); }
+      else if (kind === 'joseon') { S(new THREE.BoxGeometry(2.6, 0.3, 2.6), P.wood, 0, 1.6, 0); [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (c) { S(new THREE.CylinderGeometry(0.12, 0.12, 2.0, 6), P.roof, c[0], 1.4, c[1]); }); S(new THREE.ConeGeometry(2.3, 1.2, 4), P.roof2, 0, 3.1, 0, Math.PI / 4); }
+      else if (kind === 'modern') { S(new THREE.CylinderGeometry(0.12, 0.16, 4.0, 6), P.dark, 0, 2.4, 0); put(sym, new THREE.SphereGeometry(0.45, 8, 6), G(0xFFF0C0), 0, y0 + 4.6, 0); S(new THREE.CylinderGeometry(1.4, 1.6, 0.8, 12), P.wall, 0, 1.0, 0); }
+      tmp.add(sym);
+      /* 🏞️ 섬 가장자리 풍경 — 그 시대의 땅 모습 */
+      var R = T.R || 50, rr = mulberry32(kind.length * 97 + 13);
+      function rim(i, n, f) { var a = i / n * TAU + rr() * 0.3, r = R * (0.84 + rr() * 0.07), x = Math.cos(a) * r, z = Math.sin(a) * r; f(x, T.heightAt(x, z) - 0.1, z, a); }
+      var N = 9, i2;
+      for (i2 = 0; i2 < N; i2++) rim(i2, N, function (x, y, z, a) {
+        if (kind === 'egypt' || kind === 'islam') { var d = put(tmp, new THREE.SphereGeometry(3.2, 8, 5, 0, TAU, 0, Math.PI / 2), M(kind === 'egypt' ? 0xE8C98A : 0xD8BC88), x, y, z); d.scale.set(1.6, 0.5, 1); }
+        else if (kind === 'greece') { put(tmp, new THREE.CylinderGeometry(0.4, 0.45, 1.2 + rr() * 2.4, 8), M(0xEDEAE0), x, y + 1.0, z); put(tmp, new THREE.BoxGeometry(1.4, 0.4, 1.4), M(0xDAD5C8), x, y + 0.2, z); }
+        else if (kind === 'rome') { put(tmp, new THREE.BoxGeometry(3.4, 0.16, 1.4), M(0xA89A84), x, y + 0.08, z, 0, -a, 0); }
+        else if (kind === 'silla') { var tm = put(tmp, new THREE.SphereGeometry(2.6, 10, 6, 0, TAU, 0, Math.PI / 2), M(0x6E9A58), x, y, z); tm.scale.set(1, 0.62, 1); }
+        else if (kind === 'medieval') { put(tmp, new THREE.BoxGeometry(3.0, 0.9, 0.18), M(0x7A5A3A), x, y + 0.45, z, 0, -a, 0); put(tmp, new THREE.BoxGeometry(0.2, 1.2, 0.2), M(0x6A4A30), x, y + 0.6, z); }
+        else if (kind === 'renaissance') { for (var v = 0; v < 3; v++) put(tmp, new THREE.BoxGeometry(2.6, 0.7, 0.5), M(0x5E8A3E), x + Math.cos(a + 1.57) * v * 1.0, y + 0.35, z + Math.sin(a + 1.57) * v * 1.0, 0, -a, 0); }
+        else if (kind === 'c17') { put(tmp, new THREE.BoxGeometry(3.0, 0.9, 0.9), M(0x3E7044), x, y + 0.45, z, 0, -a, 0); put(tmp, new THREE.SphereGeometry(0.5, 8, 6), M(0xF0D0E0), x, y + 1.1, z); }
+        else if (kind === 'joseon') { put(tmp, new THREE.BoxGeometry(3.2, 1.0, 0.9), M(0xB4AC9A), x, y + 0.5, z, 0, -a, 0); put(tmp, new THREE.BoxGeometry(3.4, 0.25, 1.1), M(0x4A5460), x, y + 1.1, z, 0, -a, 0); }
+        else if (kind === 'modern') { put(tmp, new THREE.CylinderGeometry(0.08, 0.12, 3.2, 6), M(0x2A2A2A), x, y + 1.6, z); put(tmp, new THREE.BoxGeometry(0.5, 0.6, 0.5), G(0xFFF0C0), x, y + 3.4, z); }
+      });
+      g.add(bakeGroup(tmp));
+      /* 은은한 물안개 반짝임 */
+      var gl = sprite(TEX.glow, P.glow, 10, 0.25); gl.position.set(0, y0 + 2.0, 0); g.add(gl); env.sprites.push(gl);
+      env.ticks.push(function (t) { gl.material.opacity = 0.18 + 0.08 * Math.sin(t * 1.3); });
+    };
+  }
+
+  /* ---------------- 시대 정의 ---------------- */
+  function role(icon, name, key) { return { icon: icon, name: name, kind: 'fb_' + key }; }
+  var ERA = {
+    basic: { emoji: '🔺', era: '고대 이집트·메소포타미아', when: '기원전 3000~1200년', kind: 'egypt', color: '#E2B65C',
+      terrain: { grass: [0xD9B97A, 0xC9A866, 0xE6CC92], accent: 0x7CBF6A, soil: 0xB08850, rock: [0xB89A6E, 0x947650, 0x6E5638] },
+      palette: { wall: 0xEAD3A0, wall2: 0xD9BE86, trim: 0x8A6A3E, wood: 0x8A6238, roof: 0xC28A4A, roof2: 0xA87438, stone: 0xC9AE7C, stone2: 0xB39568, gold: 0xF0C24E, leaf: 0x7FB55C, accent: 0x3C78B8, glow: 0xFFD98A, glow2: 0xFFC060, dark: 0x4A3420 },
+      roles: [role('🔺', '기자 대피라미드', 'pyramid'), role('🦁', '스핑크스', 'sphinx'), role('🗿', '오벨리스크', 'obelisk'), role('🏛️', '카르나크 신전', 'karnak'), role('🗿', '아부심벨 신전', 'abusimbel'), role('🪜', '우르 지구라트', 'ziggurat'), role('🪨', '스톤헨지', 'stonehenge')],
+      decor: { rocks: 18, rockColor: 0xB89A6E, trees: 12, treePal: { style: 'palm', trunk: 0x8A6238, leaf: [0x6FAE4E, 0x86C060, 0x5C9A40] }, blooms: 10, bloomColors: [0xF6E39A, 0xFFFFFF] },
+      particles: [{ count: 60, tex: TEX.glow, size: 1.6, opacity: 0.6, colors: [0xFFE3A0, 0xF8D080], motion: 'drift', sp: [0.2, 0.6], y0: 1, y1: 14, area: 0.9 }],
+      mood: { sub: '나일강의 황금빛 사막 하늘 · 뜨거운 오후 햇살', top: 0x3A78C0, mid: 0xE8C890, bot: 0xF6E2B8, fog: 0xF0D8A8, glowC: 0xFFC060, sunColor: 0xFFD8A0, hemiSky: 0xFFF0D8, cloud: 0xFFF2DC, star: 0, chips: ['#3A78C0', '#E8C890', '#F0C24E'] } },
+    fire: { emoji: '🏺', era: '고대 그리스', when: '기원전 800~150년', kind: 'greece', color: '#4D9DE0',
+      terrain: { grass: [0x9CC46E, 0x86B05C, 0xB2D486], accent: 0xEDEBE2, soil: 0xB89A72, rock: [0xD8D4C8, 0xB8B2A2, 0x8E887A] },
+      palette: { wall: 0xF4F1E8, wall2: 0xE6E1D2, trim: 0x6E6A5E, wood: 0x8A6A4A, roof: 0xC0603A, roof2: 0xA44E2E, stone: 0xDAD5C8, stone2: 0xC6C0B0, gold: 0xE8C060, leaf: 0x7E9E58, accent: 0x2E6EB8, glow: 0xFFF2C8, glow2: 0xBFE0FF, dark: 0x3A3830 },
+      roles: [role('🏛️', '파르테논 신전', 'parthenon'), role('🗼', '알렉산드리아 등대', 'pharos'), role('⭕', '델포이 원형 신전', 'tholos'), role('🎭', '에피다우로스 극장', 'theater'), role('🗽', '로도스의 거상', 'colossus'), role('🏯', '마우솔레움', 'mausoleum')],
+      decor: { rocks: 22, rockColor: 0xD0CBBE, trees: 16, treePal: { style: 'mix', trunk: 0x7A6448, leaf: [0x8AA868, 0x9CB878, 0x748E54] }, blooms: 24, bloomColors: [0xFFFFFF, 0xE8D0F0, 0xFFE8A0] },
+      particles: [{ count: 50, tex: TEX.spark, size: 1.2, opacity: 0.5, colors: [0xFFFFFF, 0xDDEEFF], motion: 'drift', sp: [0.2, 0.5], y0: 2, y1: 18, area: 0.9 }],
+      mood: { sub: '에게해의 쪽빛 하늘 · 하얀 대리석에 부서지는 햇살', top: 0x2668C8, mid: 0x78B8EE, bot: 0xDDEFFA, fog: 0xCFE6F6, glowC: 0xFFF0C0, sunColor: 0xFFF2D8, hemiSky: 0xE8F4FF, cloud: 0xFFFFFF, star: 0, chips: ['#2668C8', '#DDEFFA', '#F4F1E8'] } },
+    water: { emoji: '🏟️', era: '로마 제국·한나라', when: '기원전 200~서기 300년', kind: 'rome', color: '#C8823C',
+      terrain: { grass: [0x8DB860, 0x78A450, 0xA4C878], accent: 0xD8C29A, soil: 0x9A7448, rock: [0xC8B48E, 0xA8946E, 0x7E6C4E] },
+      palette: { wall: 0xE6D2AC, wall2: 0xD4BC92, trim: 0x7A5E3E, wood: 0x7E5A36, roof: 0xB8583A, roof2: 0x9A4A30, stone: 0xC9B48A, stone2: 0xB49E76, gold: 0xE8B84C, leaf: 0x6E9A48, accent: 0x5FB0D0, glow: 0xFFD89A, glow2: 0xFFB870, dark: 0x3E2E1E },
+      roles: [role('🏟️', '콜로세움', 'colosseum'), role('🏛️', '판테온', 'pantheon'), role('🚪', '티투스 개선문', 'arch'), role('🌉', '퐁뒤가르 수도교', 'aqueduct'), role('🧱', '만리장성', 'greatwall'), role('🏜️', '페트라 알카즈네', 'petra')],
+      decor: { rocks: 20, rockColor: 0xB8A47E, trees: 14, treePal: { style: 'mix', trunk: 0x6E5034, leaf: [0x4E7A3A, 0x5E8A44, 0x3E6A30] }, blooms: 16, bloomColors: [0xF0E0B0, 0xE8A0A0] },
+      particles: [{ count: 50, tex: TEX.glow, size: 1.4, opacity: 0.5, colors: [0xFFE0A8, 0xFFD088], motion: 'drift', sp: [0.2, 0.5], y0: 1, y1: 14, area: 0.9 }],
+      mood: { sub: '로마의 따스한 늦은 오후 · 붉은 기와에 내리는 햇살', top: 0x3A70B8, mid: 0xA8C4E0, bot: 0xF4DEC0, fog: 0xE8D8C0, glowC: 0xFFB860, sunColor: 0xFFD2A0, hemiSky: 0xFFEEDC, cloud: 0xFFF0E0, star: 0, chips: ['#3A70B8', '#F4DEC0', '#C8823C'] } },
+    tree: { emoji: '🌙', era: '삼국·통일신라와 세계', when: '서기 500~900년', kind: 'silla', color: '#5FA878',
+      terrain: { grass: [0x86C070, 0x6EAC5C, 0xA2D488], accent: 0xF0C8D8, soil: 0x8A6A46, rock: [0xA8A494, 0x888474, 0x605C50] },
+      palette: { wall: 0xE8E0CC, wall2: 0xD4CAB2, trim: 0x5E4A36, wood: 0x8E3A2E, roof: 0x4E5A6A, roof2: 0x3E4858, stone: 0xC4BEAE, stone2: 0xACA696, gold: 0xE8C060, leaf: 0x5E9E5A, accent: 0x3A9A8A, glow: 0xFFE8B0, glow2: 0xFFC8D8, dark: 0x2A2420 },
+      roles: [role('🔭', '첨성대', 'cheomseong'), role('🗼', '석가탑', 'seokga'), role('🏯', '다보탑', 'dabo'), role('⛪', '하기아 소피아', 'hagia'), role('🛕', '보로부두르', 'borobudur'), role('🏯', '대안탑', 'dayan'), role('🏯', '황룡사 9층 목탑', 'hwangnyong'), role('🔺', '티칼 1호 신전', 'tikal')],
+      decor: { rocks: 16, rockColor: 0xA09C8C, trees: 18, treePal: { trunk: 0x6E4E36, leaf: [0xE8A8C0, 0x6EAE5A, 0xF0C0D0] }, blooms: 40, bloomColors: [0xF6C8D8, 0xFFFFFF, 0xF8E0A0] },
+      particles: [{ count: 70, tex: TEX.spark, size: 1.3, opacity: 0.7, colors: [0xFFC8D8, 0xFFE8F0], motion: 'fall', sp: [0.4, 1.0], y0: 0, y1: 26, area: 0.95 }],
+      mood: { sub: '서라벌의 벚꽃 봄 하늘 · 맑고 부드러운 아침빛', top: 0x4A86C8, mid: 0xA8CCEA, bot: 0xF6E4EC, fog: 0xE8E2EE, glowC: 0xFFD8B8, sunColor: 0xFFE8D0, hemiSky: 0xF4EEFF, cloud: 0xFFFFFF, star: 0, chips: ['#4A86C8', '#F6E4EC', '#E8A8C0'] } },
+    metal: { emoji: '🕌', era: '이슬람 황금기·중세 초', when: '서기 800~1100년', kind: 'islam', color: '#2EA6A0',
+      terrain: { grass: [0xC9B07A, 0xB89C66, 0xD8C292], accent: 0x6AB86A, soil: 0xA0804E, rock: [0xB8A27A, 0x968058, 0x6E5C40] },
+      palette: { wall: 0xEADCC0, wall2: 0xD8C6A2, trim: 0x6A4E30, wood: 0x7A5634, roof: 0x2E9A9A, roof2: 0x247E80, stone: 0xC8B48C, stone2: 0xB29E78, gold: 0xF0C450, leaf: 0x6E9E52, accent: 0x3A6EC0, glow: 0xFFE0A0, glow2: 0x9FF0E8, dark: 0x3A2A1A },
+      roles: [role('🌀', '사마라 나선 첨탑', 'malwiya'), role('📚', '바그다드 지혜의 집', 'wisdom'), role('🕌', '코르도바 메스키타', 'cordoba'), role('🔺', '치첸이트사', 'chichen'), role('🏰', '런던탑 화이트 타워', 'whitetower'), role('⛪', '성 마르코 대성당', 'marco')],
+      decor: { rocks: 16, rockColor: 0xB09A72, trees: 12, treePal: { style: 'palm', trunk: 0x7A5634, leaf: [0x5E9E4E, 0x74B05E, 0x4E8A40] }, blooms: 18, bloomColors: [0xFFE0A0, 0xF0A0B0] },
+      particles: [{ count: 60, tex: TEX.star4, size: 1.4, opacity: 0.7, colors: [0xFFE8B0, 0xBFF4EE], motion: 'drift', sp: [0.2, 0.6], y0: 2, y1: 22, area: 0.9 }],
+      mood: { sub: '바그다드의 노을 · 청록 돔 위로 지는 해', top: 0x2A4E8E, mid: 0xD88E6A, bot: 0xF6C890, fog: 0xE0B08A, glowC: 0xFF9A50, sunColor: 0xFFB880, hemiSky: 0xFFE0C8, cloud: 0xFFD8B8, star: 0.1, chips: ['#2A4E8E', '#D88E6A', '#2EA6A0'] } },
+    earth: { emoji: '🏰', era: '중세', when: '서기 1100~1400년', kind: 'medieval', color: '#7E8C9E',
+      terrain: { grass: [0x6EA85A, 0x5A944A, 0x86BC6E], accent: 0xC8C0A8, soil: 0x6E5638, rock: [0x8C8C88, 0x6C6C68, 0x4A4A48] },
+      palette: { wall: 0xC8C2B2, wall2: 0xB0A896, trim: 0x4A4036, wood: 0x6A4A30, roof: 0x3E5070, roof2: 0x2E3E5A, stone: 0xA8A49A, stone2: 0x908C82, gold: 0xE0B84A, leaf: 0x5A8A46, accent: 0x9A3A3A, glow: 0xFFD890, glow2: 0x9FC8FF, dark: 0x26221E },
+      roles: [role('🛕', '앙코르와트', 'angkor'), role('⛪', '노트르담 대성당', 'notredame'), role('🗼', '피사의 사탑', 'pisa'), role('🪨', '그레이트 짐바브웨', 'zimbabwe'), role('🏯', '부석사 무량수전', 'buseok'), role('🏰', '중세 성', 'castleEU')],
+      decor: { rocks: 24, rockColor: 0x8A8A84, trees: 20, treePal: { style: 'pine', trunk: 0x5A4030, leaf: [0x4E7E40, 0x5E9050, 0x3E6A34] }, blooms: 16, bloomColors: [0xF0E0A0, 0xC8A0E0] },
+      particles: [{ count: 60, tex: TEX.glow, size: 1.8, opacity: 0.4, colors: [0xE8F0FF, 0xFFFFFF], motion: 'drift', sp: [0.1, 0.4], y0: 0, y1: 10, area: 0.95 }],
+      mood: { sub: '안개 낀 중세의 아침 · 은빛 하늘과 돌성', top: 0x4A6A96, mid: 0x98B0C8, bot: 0xD8DEE4, fog: 0xC4CED8, glowC: 0xFFE0B0, sunColor: 0xF0E4D0, hemiSky: 0xE4ECF4, cloud: 0xF4F6F8, star: 0, chips: ['#4A6A96', '#D8DEE4', '#7E8C9E'] } },
+    moon: { emoji: '🎨', era: '르네상스·조선 초', when: '서기 1400~1600년', kind: 'renaissance', color: '#C8603C',
+      terrain: { grass: [0x8AB45E, 0x76A04E, 0xA2C674], accent: 0xE8D8B0, soil: 0x9A6A42, rock: [0xB89C80, 0x987C62, 0x6E5844] },
+      palette: { wall: 0xF0E6D2, wall2: 0xDCCDB0, trim: 0x6E4E36, wood: 0x7E3A2A, roof: 0xC0583A, roof2: 0x5A6070, stone: 0xC8B8A0, stone2: 0xB0A088, gold: 0xF0C050, leaf: 0x4E8A56, accent: 0x2E5E9A, glow: 0xFFE2A8, glow2: 0xFFC890, dark: 0x30241A },
+      roles: [role('⛪', '피렌체 두오모', 'duomo'), role('🏯', '경복궁 근정전', 'geunjeong'), role('🏯', '자금성 태화전', 'taihe'), role('⛰️', '마추픽추', 'machu'), role('🧅', '성 바실리 대성당', 'basil'), role('⛪', '성 베드로 대성당', 'peter'), role('🏯', '종묘 정전', 'jongmyo')],
+      decor: { rocks: 18, rockColor: 0xA89478, trees: 18, treePal: { style: 'mix', trunk: 0x5E4430, leaf: [0x3E7A44, 0x4E8A4E, 0x2E6A3A] }, blooms: 28, bloomColors: [0xF8D888, 0xF0A0A0, 0xFFFFFF] },
+      particles: [{ count: 60, tex: TEX.glow, size: 1.5, opacity: 0.55, colors: [0xFFE2A8, 0xFFD0A0], motion: 'drift', sp: [0.2, 0.5], y0: 1, y1: 16, area: 0.9 }],
+      mood: { sub: '토스카나의 황금빛 오후 · 붉은 지붕과 맑은 하늘', top: 0x3E78C0, mid: 0xB8D0E4, bot: 0xF8E2C4, fog: 0xEEDCC4, glowC: 0xFFC070, sunColor: 0xFFDCAA, hemiSky: 0xFFF0DE, cloud: 0xFFF4E4, star: 0, chips: ['#3E78C0', '#F8E2C4', '#C8603C'] } },
+    sun: { emoji: '🕌', era: '17세기 근세', when: '서기 1600~1700년', kind: 'c17', color: '#E89AB0',
+      terrain: { grass: [0x7EB866, 0x68A456, 0x98CC7E], accent: 0xF0E6D8, soil: 0x9A7A56, rock: [0xC8B8A8, 0xA89888, 0x7E7064] },
+      palette: { wall: 0xF8F4EE, wall2: 0xE8E0D4, trim: 0x7A6A58, wood: 0x7A5A3E, roof: 0x4E6E9A, roof2: 0x3E5A82, stone: 0xD4C8B8, stone2: 0xBCAE9E, gold: 0xF0C858, leaf: 0x4E9058, accent: 0x8A3A5A, glow: 0xFFE8C8, glow2: 0xFFC8D8, dark: 0x2E2620 },
+      roles: [role('🕌', '타지마할', 'taj'), role('👑', '베르사유 궁전', 'versailles'), role('🏔️', '포탈라 궁', 'potala'), role('🏯', '히메지성', 'himeji'), role('🕌', '블루 모스크', 'bluemosque'), role('⛪', '세인트폴 대성당', 'stpaul')],
+      decor: { rocks: 14, rockColor: 0xC0B0A0, trees: 22, treePal: { style: 'cypress', trunk: 0x4E3A28, leaf: [0x2E6A3A, 0x3E7A44, 0x4E8A4E] }, blooms: 36, bloomColors: [0xF8C8D8, 0xFFFFFF, 0xF8E0A0] },
+      particles: [{ count: 60, tex: TEX.spark, size: 1.3, opacity: 0.6, colors: [0xFFD8E4, 0xFFF0C8], motion: 'drift', sp: [0.2, 0.5], y0: 1, y1: 18, area: 0.9 }],
+      mood: { sub: '분홍빛 새벽 · 하얀 대리석이 물드는 시간', top: 0x5878C0, mid: 0xE0B0C8, bot: 0xFAE0D8, fog: 0xF0D8DC, glowC: 0xFFB0A0, sunColor: 0xFFD8C8, hemiSky: 0xFFF0F4, cloud: 0xFFEEF2, star: 0.05, chips: ['#5878C0', '#FAE0D8', '#E89AB0'] } },
+    light: { emoji: '🏯', era: '18세기 — 수원 화성의 시대', when: '서기 1700~1800년', kind: 'joseon', color: '#D88A3A',
+      terrain: { grass: [0xA8B060, 0x949C50, 0xC0C478], accent: 0xE8A050, soil: 0x8A6440, rock: [0xA8A090, 0x888072, 0x605A50] },
+      palette: { wall: 0xF0E8D8, wall2: 0xDCD2BE, trim: 0x5A4030, wood: 0x8E4A30, roof: 0x8E3A2E, roof2: 0x4A5460, stone: 0xBCB4A2, stone2: 0xA49C8A, gold: 0xE8BA4C, leaf: 0x7A9A44, accent: 0xD86A3A, glow: 0xFFE0A0, glow2: 0xFFB870, dark: 0x2A221C },
+      roles: [role('🏯', '수원 화성 팔달문', 'paldal'), role('🗼', '화성 공심돈', 'gongsim'), role('🏗️', '정약용의 거중기', 'geojung'), role('🏛️', '브란덴부르크 문', 'brandenburg'), role('🔭', '그리니치 천문대', 'greenwich'), role('🏛️', '파리 팡테옹', 'pantheonParis'), role('🏰', '상수시 궁전', 'sanssouci'), role('🏯', '화성 서장대', 'seojang')],
+      decor: { rocks: 18, rockColor: 0xA09888, trees: 20, treePal: { trunk: 0x5E4030, leaf: [0xD88A3A, 0xE8A848, 0xC8603A] }, blooms: 20, bloomColors: [0xF0B040, 0xE87040, 0xFFE0A0] },
+      particles: [{ count: 70, tex: TEX.spark, size: 1.4, opacity: 0.7, colors: [0xF0A040, 0xE87040, 0xFFD070], motion: 'fall', sp: [0.4, 1.0], y0: 0, y1: 26, area: 0.95 }],
+      mood: { sub: '높고 맑은 가을 하늘 · 단풍 든 성곽', top: 0x2E6CC8, mid: 0x88B8E8, bot: 0xF0E2C8, fog: 0xE4E0D0, glowC: 0xFFC070, sunColor: 0xFFE0B0, hemiSky: 0xF0F4FF, cloud: 0xFFFFFF, star: 0, chips: ['#2E6CC8', '#F0E2C8', '#D88A3A'] } },
+    dark: { emoji: '🗼', era: '근대 산업혁명', when: '서기 1850~1900년', kind: 'modern', color: '#8A7A6A',
+      terrain: { grass: [0x78A85E, 0x64944E, 0x90BC74], accent: 0xD8CCB8, soil: 0x6E5A44, rock: [0x989088, 0x787068, 0x54504A] },
+      palette: { wall: 0x7A6656, wall2: 0x9A8674, trim: 0x3A3028, wood: 0x6A4A34, roof: 0x4A5A6E, roof2: 0x3A4A5C, stone: 0xC0B4A4, stone2: 0xA89C8C, gold: 0xE0B850, leaf: 0x5E9E86, accent: 0x7A9AB8, glow: 0xFFE8B0, glow2: 0xD8E8FF, dark: 0x222020 },
+      roles: [role('🗼', '에펠탑', 'eiffel'), role('🕰️', '빅벤', 'bigben'), role('🌉', '타워브리지', 'towerbridge'), role('🗽', '자유의 여신상', 'liberty'), role('🏰', '노이슈반슈타인 성', 'neuschwanstein')],
+      decor: { rocks: 14, rockColor: 0x908880, trees: 18, treePal: { trunk: 0x4E3E30, leaf: [0x4E8A44, 0x5E9A50, 0x3E7A3A] }, blooms: 28, bloomColors: [0xF0D0E0, 0xFFFFFF, 0xF8E080] },
+      particles: [{ count: 50, tex: TEX.glow, size: 2.0, opacity: 0.35, colors: [0xF0F0F0, 0xE0E4E8], motion: 'rise', sp: [0.4, 1.0], y0: 2, y1: 20, area: 0.9 }],
+      mood: { sub: '박람회의 낮 하늘 · 증기와 철의 시대 (낮 풍경)', top: 0x3E6EAE, mid: 0x9EB8D2, bot: 0xE6E4DE, fog: 0xD6D8D8, glowC: 0xFFE2B0, sunColor: 0xFFEEDA, hemiSky: 0xEEF2F8, cloud: 0xF6F6F6, star: 0, chips: ['#3E6EAE', '#E6E4DE', '#8A7A6A'] } }
+  };
+  ERA.castle = { emoji: '👑', era: '미래의 하늘 성채', when: '수능 — 그 너머', keep: true };
+  ERA.annex = { emoji: '🚀', era: '우주 시대', when: '수능 밖 심화', keep: true };
+
+  (function applyEras() {
+    Object.keys(ERA).forEach(function (id) {
+      var E = ERA[id], th = THEME[id], md = MOODS[id];
+      if (!th) return;
+      var grade = (th.name || '').replace(/^[^\s]+\s/, '');           /* '초4', '공통1' … */
+      th.era = E.era; th.eraWhen = E.when;
+      th.name = E.emoji + ' ' + grade;
+      th.short = E.emoji + ' ' + grade;
+      th.sub = (th.sub || '').split(' · ')[0] + ' · ' + E.era + ' (' + E.when + ')';
+      if (typeof SUB_SHORT !== 'undefined' && SUB_SHORT) SUB_SHORT[id] = E.era;
+      if (md) md.title = E.emoji + ' ' + grade + ' · ' + E.era;
+      if (E.keep) return;
+      th.color = E.color;
+      Object.keys(E.terrain).forEach(function (k) { th.terrain[k] = E.terrain[k]; });
+      /* 형광빛 초록이 되지 않게 풀빛을 살짝 차분하게(채도↓·밝기↓) */
+      th.terrain.grass = th.terrain.grass.map(function (hx) { var c = new THREE.Color(hx), hsl = {}; c.getHSL(hsl); c.setHSL(hsl.h, hsl.s * 0.72, hsl.l * 0.9); return c.getHex(); });
+      th.palette = E.palette; th.roles = E.roles; th.decor = E.decor; th.particles = E.particles;
+      th.landmark = lmEraPlaza(E.kind); th.landmark._kind = E.kind;
+      LANDMARK_R[id] = 12;
+      if (md && E.mood) Object.keys(E.mood).forEach(function (k) { md[k] = E.mood[k]; });
+      if (md) {
+        md.aurora = 0; md.rainbow = 0; md.hemiGround = 0x6E6458; md.rimColor = 0xCFE6FF; md.rimInt = 0.2;
+        md.glowPow = 9.0; md.glowInt = 0.22; md.fogNear = 300; md.fogFar = 1500; md.sunInt = 1.0; md.hemiInt = 0.5;
+        md.ambInt = 0.06; md.cloudOp = 0.42; md.sea = 0.9;
+      }
+      (byTier[th.tier] || []).forEach(function (u) { u._roleIdx = null; });
+    });
+  })();
+
+
+  /* ==================================================================
+     🎉 합격 연출 (원장님 2026-12-21) — 시험을 통과한 단원의 건축물이 섬 확대 → 건물 확대 순서로 지어지는 장면.
+        학원 시험장에서 통과해 그 자리에서 못 본 학생도, 나중에 진도표를 열면 못 본 장면을 차례로 보여 준다.
+        본 단계는 이 기기(gns-seen-floors-v1)에 학생별로 적어 두고 다시 틀지 않는다.
+     ================================================================== */
+  var CELE = { key: 'gns-seen-floors-v1', queue: [], playing: false, ready: false, hold: {}, mistHold: {}, skip: false, el: null, sid: null };
+  var ERA_ANIMS = [];
+  var CELE_STAGE = { 1: '1층 개념', 2: '2층 계산력', 3: '3층 응용 — 완공', 4: '4층 도전' };
+  function celeAll() { try { return JSON.parse(localStorage.getItem(CELE.key) || '{}') || {}; } catch (e) { return {}; } }
+  function celeSaveAll(all) { try { localStorage.setItem(CELE.key, JSON.stringify(all)); } catch (e) { } }
+  function celeSid() { var st = currentStudent(); return st ? String(st.id || 'guest') : null; }
+  function eraRise(isl, rec) {
+    if (!rec || !rec.group) return;
+    rec.group.scale.y = 0.02 * BLD_SCALE;
+    ERA_ANIMS.push({ g: rec.group, t: 0, dur: 1.7 });
+    try { spawnFlash(isl, rec.lot, true); } catch (e) { }
+  }
+  /* 🏛️ 문명 6 불가사의 완성 장면처럼 — 건축물이 땅에서부터 한 단씩 쌓여 올라가고(아래→위로 드러남),
+     그동안 카메라가 천천히 건물 둘레를 돌며, 완공(3층)이면 더 길고 크게 보여 준다. */
+  function eraBuildReveal(isl, rec, fromTop, big) {
+    if (!rec || !rec.group) return 0;
+    try { renderer.localClippingEnabled = true; } catch (e) { }
+    var y0 = isl.center.y + rec.lot.gy, y1 = y0 + Math.max(2, rec.top) + 0.6, ys = y0 + Math.max(0, fromTop || 0) * 0.9;
+    var plane = new THREE.Plane(new THREE.Vector3(0, -1, 0), ys), mats = [];
+    rec.group.traverse(function (o) {
+      if (!o.isMesh || !o.material) return;
+      var ms = Array.isArray(o.material) ? o.material : [o.material];
+      ms.forEach(function (mm) { if (mats.indexOf(mm) < 0) { mats.push(mm); mm.clippingPlanes = [plane]; mm.needsUpdate = true; } });
+    });
+    var dur = big ? 5.2 : 3.0;
+    fly.active = false; controls.enabled = false;
+    ERA_ANIMS.push({ kind: 'clip', t: 0, dur: dur, plane: plane, ys: ys, y1: y1, mats: mats, isl: isl, lot: rec.lot, puff: 0 });
+    ERA_ANIMS.push({ kind: 'orbit', t: 0, dur: dur + 1.0, speed: big ? 0.32 : 0.22 });
+    return dur;
+  }
+  function celeBanner(txt, withSkip) {
+    var el = CELE.el;
+    if (!el) {
+      el = document.createElement('div'); el.id = 'cele-banner';
+      el.style.cssText = 'position:fixed;left:50%;top:76px;transform:translateX(-50%);z-index:60;max-width:min(92vw,560px);' +
+        'padding:12px 16px;border-radius:16px;background:rgba(12,18,40,.82);color:#FFF6DE;font-weight:800;font-size:15px;line-height:1.45;' +
+        'box-shadow:0 10px 34px rgba(0,0,0,.35);border:1px solid rgba(255,214,120,.45);display:flex;gap:10px;align-items:center;' +
+        'backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:opacity .35s;pointer-events:auto';
+      el.innerHTML = '<span class="cb-t" style="flex:1"></span><button type="button" class="cb-skip" style="font:inherit;font-size:12.5px;font-weight:800;padding:6px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#fff;cursor:pointer;white-space:nowrap">건너뛰기 ⏭</button>';
+      el.querySelector('.cb-skip').addEventListener('click', function () { CELE.skip = true; });
+      document.body.appendChild(el); CELE.el = el;
+    }
+    if (txt == null) { el.style.opacity = '0'; setTimeout(function () { if (el.style.opacity === '0') el.style.display = 'none'; }, 400); return; }
+    el.style.display = 'flex'; el.style.opacity = '1';
+    el.querySelector('.cb-t').textContent = txt;
+    el.querySelector('.cb-skip').style.display = withSkip === false ? 'none' : '';
+  }
+  function celeWait(ms, fn) { var t0 = performance.now(); (function tick() { if (CELE.skip) return fn(); if (performance.now() - t0 >= ms) return fn(); setTimeout(tick, 120); })(); }
+  function celeMark(u, stg) {
+    var sid = CELE.sid; if (!sid) return;
+    var all = celeAll(), s = all[sid] || {}; s[u.id] = stg; all[sid] = s; celeSaveAll(all);
+  }
+  function celeIslandFull(isl) { var list = byTier[isl.tier] || []; return list.length > 0 && list.every(function (u) { return Math.min(3, floorOfUnit(u)) >= 3 && CELE.hold[u.id] == null; }); }
+  function celePlay() {
+    if (CELE.playing || !CELE.queue.length) return;
+    CELE.playing = true; CELE.skip = false;
+    var q = CELE.queue.slice(); CELE.queue = [];
+    q.sort(function (a, b) {
+      var ia = ISLAND_ORDER.indexOf(a.isl.id), ib = ISLAND_ORDER.indexOf(b.isl.id);
+      if (ia !== ib) return ia - ib;
+      var la = byTier[a.isl.tier] || []; return la.indexOf(a.u) - la.indexOf(b.u);
+    });
+    var i = 0, cur = null;
+    celeBanner(q.length > 1 ? '🎉 그동안 시험 ' + q.length + '단계를 통과했어요! 건설 현장으로 가 볼게요' : '🎉 시험 통과! 건설 현장으로 가 볼게요');
+    function finish() {
+      q.forEach(function (it) {
+        if (CELE.hold[it.u.id] == null) return;
+        delete CELE.hold[it.u.id]; setUnitBuilding(it.isl, it.u, it.to); celeMark(it.u, it.to);
+      });
+      CELE.hold = {}; CELE.mistHold = {};
+      CELE.playing = false;
+      refreshVisuals();
+      celeBanner(null);
+      setView('all');
+    }
+    function islandEnd(id, next) {
+      var isl = islById[id];
+      if (isl && celeIslandFull(isl)) {
+        climbRefresh();
+        celeBanner('🏆 ' + (THEME[id].era || THEME[id].name) + ' 섬 완공! 모든 건축물이 완성됐어요');
+        setView(id); return celeWait(2800, next);
+      }
+      next();
+    }
+    function step() {
+      if (CELE.skip) return finish();
+      if (i >= q.length) return cur ? islandEnd(cur, function () { cur = null; finish(); }) : finish();
+      var it = q[i];
+      if (cur !== it.isl.id) {
+        if (cur) return islandEnd(cur, function () { cur = null; step(); });
+        cur = it.isl.id;
+        if (CELE.mistHold[cur]) {
+          setView('all');
+          celeWait(900, function () {
+            delete CELE.mistHold[cur]; climbApplyVisuals();
+            celeBanner('☁️ 구름이 걷히고 새 시대가 열렸어요 — ' + (THEME[cur].era || THEME[cur].name));
+            celeWait(2600, function () { setView(cur); celeWait(2200, step); });
+          });
+        } else {
+          celeBanner('🏝️ ' + THEME[cur].name + ' · ' + (THEME[cur].era || '') + ' 섬으로 갑니다');
+          setView(cur); celeWait(2200, step);
+        }
+        return;
+      }
+      eraZoomTo(it.u);
+      celeWait(1300, function () {
+        var prevRec = it.isl.buildings[it.u.id], prevTop = prevRec ? prevRec.top : 0;
+        delete CELE.hold[it.u.id];
+        var rec = setUnitBuilding(it.isl, it.u, it.to);
+        var big = it.to >= 3 && it.from < 3;
+        controls.enabled = false;
+        var d = rec ? eraBuildReveal(it.isl, rec, it.to >= 4 ? prevTop : (prevTop > 0 && !big ? prevTop * 0.7 : 0), big) : 0;
+        celeMark(it.u, it.to);
+        var nm = (rec && rec.role && rec.role.name) || roleOfUnit(it.u).name;
+        celeBanner('🏗️ ' + nm + ' 건설 중… · ' + it.u.name + ' ' + (CELE_STAGE[it.to] || (it.to + '층')) + ' 통과!');
+        celeWait(Math.max(1200, d * 1000), function () {
+          if (big) celeBanner('🏛️ ' + nm + ' 완공! — ' + it.u.name);
+          i++; celeWait(big ? 2600 : 1400, step);
+        });
+      });
+    }
+    celeWait(1600, step);
+  }
+
   ISLAND_ORDER.forEach(function (id) { createIsland(id); });
 
   /* ---------- 단원 건물 갱신 ---------- */
@@ -7743,12 +8769,13 @@ window.GNS = GNS;
       if (st && st.avatar && /^#[0-9a-f]{6}$/i.test(st.avatar.color || '')) pal.shirt = new THREE.Color(st.avatar.color).getHex();
       /* 🕺 옥상 무대 — 학생 캐릭터(팔다리가 움직이는 그림)가 코인 상점에서 고른 춤을 춘다 */
       var dv = stuDancer(u.id);
-      dv.baseY = built.deckY; dv.group.position.set(0, built.deckY, 0.25); dv.group.scale.setScalar(0.001);
+      dv.baseY = built.deckY; dv.group.position.set(0, built.deckY, built.deckZ == null ? 0.25 : built.deckZ); dv.group.scale.setScalar(0.001);
       dv.pop = 0;
       built.group.add(dv.group); nr.dancer = dv;
     }
     isl.buildings[u.id] = nr;
     if (rec) { /* grew: flash */ spawnFlash(isl, lot, stage >= 4); }
+    if (CELE.ready && !CELE.playing && rec && stage > rec.stage && stage <= 3) eraRise(isl, nr);
     return nr;
   }
   function spawnFlash(isl, lot, big) {
@@ -7761,6 +8788,10 @@ window.GNS = GNS;
   /* ---------- 진행 데이터 → 건물 동기화 ---------- */
   function refreshVisuals() {
     var counts = {};
+    /* 🎉 못 본 합격 장면 찾기 — 이 기기에서 이 학생이 마지막으로 본 단계보다 올라간 단원 */
+    var cSid = celeSid(), cAll = null, cSeen = null, cFirst = false, cPend = [], cDirty = false;
+    if (cSid !== CELE.sid) { CELE.sid = cSid; CELE.hold = {}; CELE.mistHold = {}; CELE.queue = []; }
+    if (cSid && !CELE.playing) { cAll = celeAll(); cSeen = cAll[cSid]; if (!cSeen) { cSeen = {}; cFirst = true; } }
     for (var i = 0; i < ISLANDS.length; i++) {
       var isl = ISLANDS[i], list = byTier[isl.tier], c = { n: list.length, f: [0, 0, 0, 0, 0] };
       for (var j = 0; j < list.length; j++) {
@@ -7768,15 +8799,37 @@ window.GNS = GNS;
         if (stg > 4) stg = 4;
         c.f[stg]++;
         if (stg < 4 && stg > 0) c['grow' + stg] = (c['grow' + stg] || 0) + 1;
-        setUnitBuilding(isl, u, stg);
+        var showStg = stg;
+        if (cSeen) {
+          var sv = +cSeen[u.id] || 0;
+          if (cFirst || stg < sv) { if (sv !== stg) { cSeen[u.id] = stg; cDirty = true; } }
+          else if (stg > sv) { cPend.push({ isl: isl, u: u, from: sv, to: stg }); CELE.hold[u.id] = sv; }
+        }
+        if (CELE.hold[u.id] != null) showStg = Math.min(stg, CELE.hold[u.id]);
+        setUnitBuilding(isl, u, showStg);
       }
       counts[isl.id] = c;
+    }
+    if (cSeen) {
+      if (cPend.length) {
+        var openWas = cSeen['@open'];
+        cPend.forEach(function (it) { if (Array.isArray(openWas) && openWas.indexOf(it.isl.id) < 0) CELE.mistHold[it.isl.id] = true; });
+        CELE.queue = cPend;
+        setTimeout(celePlay, CELE.ready ? 400 : 1800);
+      }
+      if (cDirty || cFirst) { cAll[cSid] = cSeen; celeSaveAll(cAll); }
     }
     worldCounts = counts;
     refreshResidents();   // 진행 중·1~3층 단원 앞 거주 학생 아바타 다시 배치
     updateJourney();
     updateBuildbar();
     climbRefresh();       // 🏔️ 등산 진도 — 깃발·비콘·톤·징검돌·고도계 HUD
+    if (CELE.sid && !CELE.playing && !CELE.queue.length) {
+      var oAll = celeAll(), oS = oAll[CELE.sid] || {}, open = [];
+      Object.keys(CLIMB.isl || {}).forEach(function (k) { if (CLIMB.isl[k].state !== 'future') open.push(k); });
+      if (JSON.stringify(oS['@open'] || null) !== JSON.stringify(open)) { oS['@open'] = open; oAll[CELE.sid] = oS; celeSaveAll(oAll); }
+    }
+    if (!CELE.ready) setTimeout(function () { CELE.ready = true; }, 0);
     if (layoutMode === 'port') {
       /* 건물 높이가 바뀌면 라벨 앵커·전체 보기 카메라를 다시 맞춘다 */
       ISLANDS.forEach(refreshLabelAnchor);
@@ -8078,6 +9131,26 @@ window.GNS = GNS;
     var fit = fitView(pts, target, dir, narrow ? PORT_TOP + 26 : 84, narrow ? PORT_BOT_SHEET + 14 : 150, narrow ? 24 : 24, narrow ? 88 : 112);
     return { pos: fit.pos, target: fit.target };
   }
+  /* 🔍 3단계 확대: ① 전체 하늘 → ② 섬 하나 → ③ 건축물 하나 */
+  var ERA_ZOOM = { id: null };
+  function eraZoomTo(u) {
+    var isl = islById[tierThemeId(u.tier)]; if (!isl || view !== isl.id) return;
+    var lot = isl.lotOf[u.id]; if (!lot) return;
+    var rec = isl.buildings[u.id], top = rec ? Math.max(4, rec.top) : 4;
+    var tgt = new THREE.Vector3(isl.center.x + lot.x, isl.center.y + lot.gy + top * 0.45, isl.center.z + lot.z);
+    var dir = camera.position.clone().sub(controls.target); dir.y = 0;
+    if (dir.lengthSq() < 1) dir.set(0, 0, 1);
+    dir.normalize();
+    var el = 0.42, dist = Math.max(50, top * 4.2 + 28) * (layoutMode === 'port' ? 1.4 : 1);
+    var pos = tgt.clone().addScaledVector(dir, Math.cos(el) * dist); pos.y += Math.sin(el) * dist;
+    fly.pos.copy(pos); fly.target.copy(tgt); fly.active = true; controls.enabled = false;
+    ERA_ZOOM.id = u.id;
+  }
+  function eraUnzoom() {
+    var isl = islById[view]; ERA_ZOOM.id = null;
+    if (!isl) return;
+    fly.pos.copy(isl.focusPos); fly.target.copy(isl.focusTarget); fly.active = true; controls.enabled = false;
+  }
   function refitSheet() {
     if (layoutMode !== 'port' || view === 'all') return;
     setMood(view);
@@ -8253,6 +9326,7 @@ window.GNS = GNS;
     basic: ['🌿', '초4'], fire: ['🔥', '초5'], water: ['💧', '초6'], tree: ['🌳', '중1'], metal: ['⚙️', '중2'], earth: ['🪨', '중3'],
     moon: ['🌙', '공통1'], sun: ['☀️', '공통2'], light: ['✨', '대수'], dark: ['🌑', '미적1'], castle: ['👑', '수능성채']
   };
+  Object.keys(CLIMB_LABEL).forEach(function (k) { if (ERA[k]) CLIMB_LABEL[k][0] = ERA[k].emoji; });   /* 🏛️ 시대 이모지 */
   var CLIMB = { isl: {}, frontier: null, frontierIx: -1, pct: 0, left: 0, done: 0, total: 0, demo: true };
 
   function climbCompute() {
@@ -8359,15 +9433,12 @@ window.GNS = GNS;
     g.fillStyle = 'rgba(255,255,255,.34)'; g.fillRect(0, 0, w, 14);
     g.fillStyle = 'rgba(120,60,0,.18)'; g.fillRect(0, h - 16, w, 16);
     g.strokeStyle = '#7A4A10'; g.lineWidth = 9; g.strokeRect(4.5, 4.5, w - 9, h - 9);
-    g.fillStyle = '#5A3208';
-    var cx = w * 0.5, cy = h * 0.5, R1 = 40, R2 = 17;
-    g.beginPath();
-    for (var i = 0; i < 10; i++) {
-      var a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? R2 : R1;
-      var x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
-      if (i) g.lineTo(x, y); else g.moveTo(x, y);
-    }
-    g.closePath(); g.fill();
+    /* 🏳️ 정복 깃발 — 특정 나라 느낌이 없도록 GNS 학원 로고(원장님 2026-12-21) */
+    var cx = w * 0.5, cy = h * 0.5;
+    g.fillStyle = '#132050'; g.beginPath(); g.arc(cx, cy, 40, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#FFF2C4'; g.lineWidth = 4; g.beginPath(); g.arc(cx, cy, 36, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = '#FFD86A'; g.font = '900 30px "Pretendard","Noto Sans KR","Apple SD Gothic Neo",sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('GNS', cx, cy + 1);
     climbFlagTex = new THREE.CanvasTexture(c); climbFlagTex.needsUpdate = true;
     return climbFlagTex;
   }
@@ -8390,13 +9461,16 @@ window.GNS = GNS;
   function climbMakeMist(isl) {
     if (isl._climbMist) return isl._climbMist;
     var g = new THREE.Group(), R = isl.R;
-    var m1 = sprite(TEX.smoke, 0xA9BEE0, R * 2.2, 0.30, false); m1.position.set(0, 15, 0); g.add(m1);
-    var m2 = sprite(TEX.smoke, 0x8EA4CC, R * 1.5, 0.26, false); m2.position.set(-R * 0.22, 20, R * 0.10); g.add(m2);
-    var m3 = sprite(TEX.smoke, 0xB9CCEA, R * 1.2, 0.22, false); m3.position.set(R * 0.24, 11, -R * 0.08); g.add(m3);
+    /* ☁️ 아직 못 간 시대의 섬 — 반투명 구름(섬 모양은 비치고 건물은 흐리게). 그 섬에 들어서면 구름이 걷힌다 */
+    var m1 = sprite(TEX.smoke, 0xEEF3FF, R * 2.9, 0.66, false); m1.position.set(0, 8, 0); g.add(m1);
+    var m2 = sprite(TEX.smoke, 0xDCE6F8, R * 1.7, 0.55, false); m2.position.set(-R * 0.3, 18, R * 0.12); g.add(m2);
+    var m3 = sprite(TEX.smoke, 0xF6F8FF, R * 1.5, 0.5, false); m3.position.set(R * 0.3, 9, -R * 0.1); g.add(m3);
+    var m4 = sprite(TEX.cloud || TEX.smoke, 0xFFFFFF, R * 2.3, 0.5, false); m4.position.set(R * 0.1, 16, R * 0.3); g.add(m4);
+    [m1, m2, m3, m4].forEach(function (s) { s.userData.op0 = s.material.opacity; s.userData.sc0 = s.scale.x; s.userData.x0 = s.position.x; });
     g.traverse(function (o) { o.userData.climb = true; });
     g.visible = false;
     isl.group.add(g);
-    isl._climbMist = { group: g, sprites: [m1, m2, m3] };
+    isl._climbMist = { group: g, sprites: [m1, m2, m3, m4], dissolve: 0 };
     return isl._climbMist;
   }
   var climbBeacon = null;
@@ -8421,7 +9495,7 @@ window.GNS = GNS;
 
   /* 섬 톤 — 완료·최전선은 밝고 선명하게, 미진입 미래 섬은 가라앉은 안개 톤 */
   var CLIMB_TONE_K = {
-    done: [1.16, 1.12, 1.0],
+    done: [1.06, 1.05, 1.0],
     frontier: [1.0, 1.0, 1.0],
     current: [1.0, 1.0, 1.0],
     future: [0.50, 0.56, 0.72],
@@ -8496,7 +9570,7 @@ window.GNS = GNS;
     ISLANDS.forEach(function (isl) {
       var it = CLIMB.isl[isl.id];
       var done = !!it && it.state === 'done';
-      var fut = !!it && it.state === 'future' && view === 'all';
+      var fut = !!it && view === 'all' && !CLIMB.demo && !state.selected && (it.state === 'future' || !!CELE.mistHold[isl.id]);
       var flag = (done || isl._climbFlag) ? climbMakeFlag(isl) : null;
       if (flag) {
         flag.group.visible = done;
@@ -8510,7 +9584,15 @@ window.GNS = GNS;
         }
       }
       var mist = (fut || isl._climbMist) ? climbMakeMist(isl) : null;
-      if (mist) mist.group.visible = fut;
+      if (mist) {
+        if (fut) {
+          mist.dissolve = 0; mist.group.visible = true;
+          mist.sprites.forEach(function (s) { s.material.opacity = s.userData.op0; s.scale.set(s.userData.sc0, s.userData.sc0, 1); s.position.x = s.userData.x0; });
+        } else if (mist.group.visible && isl._mistWas && CELE.ready && view === 'all' && !CLIMB.demo) {
+          if (!mist.dissolve) mist.dissolve = 0.0001;      /* 구름이 양옆으로 퍼지며 걷힌다 */
+        } else if (!mist.dissolve) mist.group.visible = false;
+      }
+      isl._mistWas = fut;
     });
     /* 3) 황금 비콘(최전선 섬) — 전체 보기에서만 */
     var bc = climbBuildBeacon();
@@ -8581,6 +9663,7 @@ window.GNS = GNS;
   var fly = { active: false, pos: new THREE.Vector3(), target: new THREE.Vector3() };
   function setView(name, instant, opts) {
     opts = opts || {};
+    ERA_ZOOM.id = null;
     if (name !== 'all' && !islById[name]) name = 'all';
     view = name;
     state.view = name;
@@ -9538,6 +10621,7 @@ window.GNS = GNS;
     var hit = pickAt(e.clientX, e.clientY);
     showTip(null);
     if (!hit) {
+      if (ERA_ZOOM.id) eraUnzoom();
       if (state.selected) { closeCard(); }
       return;
     }
@@ -9696,7 +10780,7 @@ window.GNS = GNS;
     }, { passive: true, capture: true });
   });
   function frameGap(now) {
-    if (fly.active || WORLD_FX.length) return 0;
+    if (fly.active || WORLD_FX.length || ERA_ANIMS.length || CELE.playing) return 0;
     var idle = now - lastInputAt;
     if (idle < 1800) return 0;
     if (idle > 20000) return 50;
@@ -9745,6 +10829,43 @@ window.GNS = GNS;
           if (near) resTick(rsd, dt, elapsed);
         }
       }
+    }
+    for (var ea = ERA_ANIMS.length - 1; ea >= 0; ea--) {
+      var an = ERA_ANIMS[ea]; an.t += dt;
+      if (an.kind === 'clip') {
+        var ck = clamp(an.t / an.dur, 0, 1), ce = ck < 0.5 ? 2 * ck * ck : 1 - Math.pow(-2 * ck + 2, 2) / 2;
+        an.plane.constant = an.ys + (an.y1 - an.ys) * ce;
+        an.puff += dt;
+        if (an.puff > 0.45 && ck < 0.95) { an.puff = 0; try { spawnFlash(an.isl, an.lot, false); } catch (e) { } }
+        if (ck >= 1) { an.mats.forEach(function (mm) { mm.clippingPlanes = null; mm.needsUpdate = true; }); try { spawnFlash(an.isl, an.lot, true); } catch (e) { } ERA_ANIMS.splice(ea, 1); }
+        continue;
+      }
+      if (an.kind === 'orbit') {
+        if (!controls.enabled) {
+          var off = camera.position.clone().sub(controls.target), ang = an.speed * dt;
+          var ca = Math.cos(ang), sa = Math.sin(ang), ox = off.x * ca - off.z * sa, oz = off.x * sa + off.z * ca;
+          camera.position.set(controls.target.x + ox, camera.position.y, controls.target.z + oz);
+          camera.lookAt(controls.target);
+        }
+        if (an.t >= an.dur) { controls.enabled = true; ERA_ANIMS.splice(ea, 1); }
+        continue;
+      }
+      var ak = clamp(an.t / an.dur, 0, 1), c1 = 1.70158, c3 = c1 + 1;
+      var ae = 1 + c3 * Math.pow(ak - 1, 3) + c1 * Math.pow(ak - 1, 2);   /* 살짝 튀어 오르며 멈춤 */
+      an.g.scale.y = Math.max(0.02, ae) * BLD_SCALE;
+      if (ak >= 1) { an.g.scale.y = BLD_SCALE; ERA_ANIMS.splice(ea, 1); }
+    }
+    for (var md2 = 0; md2 < ISLANDS.length; md2++) {
+      var mst = ISLANDS[md2]._climbMist;
+      if (!mst || !mst.dissolve) continue;
+      mst.dissolve += dt / 2.4;
+      var dk = Math.min(1, mst.dissolve);
+      mst.sprites.forEach(function (s, si) {
+        s.material.opacity = s.userData.op0 * (1 - dk) * (1 - dk);
+        var sc = s.userData.sc0 * (1 + dk * 0.9); s.scale.set(sc, sc, 1);
+        s.position.x += (si % 2 ? 1 : -1) * dt * 22 * dk;
+      });
+      if (dk >= 1) { mst.dissolve = 0; mst.group.visible = false; }
     }
     for (var f = WORLD_FX.length - 1; f >= 0; f--) {
       var fx = WORLD_FX[f]; fx.t += dt;
