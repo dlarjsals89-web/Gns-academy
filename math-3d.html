@@ -9590,6 +9590,8 @@ window.GNS = GNS;
     /* 건물 1.4배 (원장님 2026-12-18 — 눈에 확 보이게). 터 사이 간격 13.4 > 옥상 무대 지름 6.6×1.4 = 9.2라 겹치지 않는다 */
     built.group.scale.setScalar(BLD_SCALE); built.top *= BLD_SCALE;
     built.group.rotation.y = lot.ry;
+    /* 🧱 만리장성 — 이름처럼 섬 가장자리를 빙 두른다(1층 40% → 2층 75% → 3층 한 바퀴) */
+    if (built.role && built.role.kind === 'fb_greatwall') { try { var gw = greatWallRing(isl, lot, Math.min(stage, 3)); if (gw) built.group.add(gw); } catch (e) { } }
     isl.group.add(built.group);
     var nr = { group: built.group, stage: stage, top: built.top, tick: built.tick, role: built.role, dancer: null, deckY: built.deckY, u: u, lot: lot };
     if (stage >= 4) {
@@ -9609,6 +9611,33 @@ window.GNS = GNS;
     if (rec) { /* grew: flash */ spawnFlash(isl, lot, stage >= 4); }
     if (CELE.ready && !CELE.playing && rec && stage > rec.stage && stage <= 3) eraRise(isl, nr);
     return nr;
+  }
+  function greatWallRing(isl, lot, stage) {
+    var T = isl.terrain, P = THEME[isl.themeId].palette, R = isl.R * 0.87, N = 64;
+    var frac = stage >= 3 ? 1 : (stage === 2 ? 0.75 : 0.4);
+    var a0 = Math.atan2(lot.z, lot.x), tmp = new THREE.Group();
+    var cr = Math.cos(lot.ry), sr = Math.sin(lot.ry);
+    function local(x, y, z) { var dx = x - lot.x, dz = z - lot.z; return [dx * cr - dz * sr, y - lot.gy, dx * sr + dz * cr]; }
+    var stoneM = M(P.stone), topM = M(P.stone2), towerM = M(P.wall), roofM = M(P.roof2 || P.roof);
+    var nSeg = Math.round(N * frac);
+    for (var i = 0; i < nSeg; i++) {
+      var a = a0 + (i / N) * TAU, a2 = a0 + ((i + 1) / N) * TAU, am = (a + a2) / 2;
+      var x = Math.cos(am) * R, z = Math.sin(am) * R, h = T.heightAt(x, z);
+      var len = 2 * R * Math.sin(Math.PI / N) + 0.35, yaw = -(am + Math.PI / 2) - lot.ry;
+      var p = local(x, h - 0.4, z);
+      put(tmp, new THREE.BoxGeometry(len, 2.6, 1.5), stoneM, p[0], p[1] + 1.3, p[2], 0, yaw, 0);
+      put(tmp, new THREE.BoxGeometry(len + 0.1, 0.22, 1.7), topM, p[0], p[1] + 2.7, p[2], 0, yaw, 0);
+      var ox = Math.cos(am) * 0.72, oz = Math.sin(am) * 0.72;
+      var q1 = local(x + ox, h - 0.4, z + oz);
+      put(tmp, new THREE.BoxGeometry(len * 0.4, 0.55, 0.28), topM, q1[0], q1[1] + 3.1, q1[2], 0, yaw, 0);
+      if (i % 8 === 4) {
+        var tp = local(x, h - 0.4, z);
+        put(tmp, new THREE.BoxGeometry(2.6, 4.2, 2.6), towerM, tp[0], tp[1] + 2.1, tp[2], 0, yaw, 0);
+        put(tmp, new THREE.BoxGeometry(3.0, 0.3, 3.0), topM, tp[0], tp[1] + 4.3, tp[2], 0, yaw, 0);
+        var rf = put(tmp, new THREE.ConeGeometry(2.1, 1.3, 4), roofM, tp[0], tp[1] + 5.1, tp[2], 0, yaw + Math.PI / 4, 0);
+      }
+    }
+    return bakeGroup(tmp);
   }
   function spawnFlash(isl, lot, big) {
     var th = THEME[isl.themeId];
