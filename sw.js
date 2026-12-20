@@ -7,11 +7,12 @@
        - Gemini·Supabase 등 다른 출처 요청은 절대 건드리지 않는다
    · 새로 배포하면 VER 을 올린다 (activate 에서 옛 캐시를 지운다)
    ===================================================================== */
-var VER = 'gns-shell-2026-12-20-04';
+var VER = 'gns-shell-2026-12-20-05';
 var SHELL = [
   'index.html',
   'exam-zone.html',
   'world.html',
+  'student-login.html',
   'my-report.html',
   'math-3d.html',
   'math-mountain.html',
@@ -24,7 +25,9 @@ var SHELL = [
   'gns-curriculum.js?v=1',
   'gns-wallet.js',
   'gns-wallet.js?v=18',
-  'gns-nav.js?v=6',
+  'gns-nav.js?v=7',
+  'gns-web-session.js',
+  'gns-web-session.js?v=1',
   'manifest-student.webmanifest',
   'apple-touch-icon.png',
   'icon-student-192.png',

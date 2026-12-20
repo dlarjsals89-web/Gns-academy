@@ -1,0 +1,280 @@
+/* =====================================================================
+   GNS 웹/PWA 학생 로그인 세션 도우미  (student-login.html · gns-nav.js 공용)
+   ---------------------------------------------------------------------
+   · 안드로이드 학생 앱(Prefs + CloudClient + inject.js)과 같은 서버 함수만 쓴다:
+       gns_student_login(p_name, p_pin, p_grade) → 세션 토큰
+       gns_student_pull(p_token)                 → 내 학생 1명 + 내 시험 기록만
+       gns_student_logout(p_token)               → 세션 삭제
+   · 서버 주소와 키는 앱이 쓰는 것과 같은 **공개(publishable/anon) 키**뿐이다.
+     (service_role 등 민감한 키는 절대 넣지 않는다.)
+   · 로그인에 성공하면 안드로이드 앱의 inject.js 와 똑같이
+     localStorage(gns-students-v1 · gns-exams-v1 · gns-active-student-v1)를
+     '내 학생 1명 + 내 기록'으로 맞춰, world.html · my-report.html · math-3d.html ·
+     coin-shop.html 이 그대로 내 데이터를 읽게 한다.
+   · 세션 토큰은 gns-web-session-v1 에만 보관한다. (4자리 PIN 은 저장하지 않는다)
+   ===================================================================== */
+(function () {
+  'use strict';
+  if (window.GNS_WEB_SESSION) return;
+
+  var SB_URL = 'https://qwxeaswadydjelnhnfyp.supabase.co';
+  var SB_KEY = 'sb_publishable_NwbrndVteMGBKVSBEWslUA_nvbDl0sX';
+
+  var SESSION_KEY = 'gns-web-session-v1';
+  var STU_KEY = 'gns-students-v1';
+  var EXAM_KEY = 'gns-exams-v1';
+  var ACTIVE_KEY = 'gns-active-student-v1';
+  var EXAM_LAST_KEY = 'gns-exam-last-student-v1';
+  var WKEY = 'gns_shared_by_student_v1';
+  var WMIRROR = 'gns_shared_v1';
+  var COIN_KEY = 'gns-coins-v1';
+
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  function lsDel(k) { try { localStorage.removeItem(k); } catch (e) { } }
+  function readJSON(k) { try { return JSON.parse(lsGet(k) || 'null'); } catch (e) { return null; } }
+
+  /* ------------------------------------------------------------ 세션 */
+
+  function getSession() {
+    var s = readJSON(SESSION_KEY);
+    if (!s || !s.token || !s.sid) return null;
+    if (s.expiresAt && +s.expiresAt <= Date.now()) return null;
+    return s;
+  }
+
+  function expiryMs(res) {
+    var now = Date.now();
+    var sec = (res && res.expiresIn != null) ? Number(res.expiresIn) : NaN;
+    if (isFinite(sec) && sec > 0) return now + Math.max(60, sec) * 1000;
+    if (res && res.expiresAt) {
+      var t = Date.parse(res.expiresAt);
+      if (isFinite(t) && t > now) return t;
+    }
+    return now + 30 * 24 * 3600 * 1000;
+  }
+
+  function saveSession(sess) {
+    return lsSet(SESSION_KEY, JSON.stringify(sess));
+  }
+
+  /* ------------------------------------------------------------ Supabase RPC */
+
+  function rpc(fn, args) {
+    if (typeof fetch !== 'function') {
+      return Promise.reject(new Error('이 브라우저에서는 로그인을 할 수 없어요. 브라우저를 새로 열어 주세요.'));
+    }
+    var ctrl = null, timer = null;
+    try {
+      ctrl = new AbortController();
+      timer = setTimeout(function () { try { ctrl.abort(); } catch (e) { } }, 16000);
+    } catch (e) { ctrl = null; }
+
+    var opt = {
+      method: 'POST',
+      headers: {
+        'apikey': SB_KEY,
+        'Authorization': 'Bearer ' + SB_KEY,
+        'Content-Type': 'application/json; charset=utf-8',
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify(args || {}),
+      cache: 'no-store'
+    };
+    if (ctrl) opt.signal = ctrl.signal;
+
+    return fetch(SB_URL + '/rest/v1/rpc/' + encodeURIComponent(fn), opt).then(function (r) {
+      if (r.status === 404) throw new Error('서버 로그인 기능이 아직 준비되지 않았어요. 학원에 문의해 주세요. (HTTP 404)');
+      if (r.status === 401 || r.status === 403) throw new Error('서버 연결 키가 맞지 않아요. (HTTP ' + r.status + ')');
+      return r.text().then(function (t) {
+        var text = (t || '').trim();
+        var data = null;
+        if (text) { try { data = JSON.parse(text); } catch (e) { data = null; } }
+        if (r.status >= 400) {
+          var m = (data && data.message) ? String(data.message) : text;
+          if (m && m.length > 120) m = m.slice(0, 120) + '…';
+          throw new Error('서버 오류 (HTTP ' + r.status + ')' + (m ? ' · ' + m : ''));
+        }
+        if (!data) throw new Error('서버 응답을 읽지 못했어요.');
+        if (Object.prototype.toString.call(data) === '[object Array]') data = data[0] || {};
+        return data;
+      });
+    }).then(function (v) {
+      if (timer) clearTimeout(timer);
+      return v;
+    }, function (e) {
+      if (timer) clearTimeout(timer);
+      if (e && e.name === 'AbortError') throw new Error('서버 응답이 늦어요. 잠시 후 다시 해 주세요.');
+      if (e && e.message) throw e;
+      throw new Error('인터넷 연결을 확인해 주세요.');
+    });
+  }
+
+  /* ------------------------------------------------------------ 내 데이터만 로컬에 맞추기 (inject.js 와 같은 규칙) */
+
+  function applyStudentData(pull, sess) {
+    if (!pull || !pull.ok || !pull.student || !pull.student.id) {
+      throw new Error((pull && pull.message) || '내 데이터를 받아오지 못했어요.');
+    }
+    var myId = String(sess.sid || '').trim();
+    var mine = pull.student;
+    if (String(mine.id) !== myId) {
+      throw new Error('학생 정보가 로그인 정보와 맞지 않아요. 다시 로그인해 주세요.');
+    }
+    var myName = String(mine.name || sess.name || '');
+
+    /* 1) 학생 저장소 — 내 학생 1명만 남긴다 (다른 학생 기록이 이 기기에 남지 않게) */
+    var store = readJSON(STU_KEY);
+    var stuList = (store && Object.prototype.toString.call(store.students) === '[object Array]') ? store.students : [];
+    var curMine = null;
+    for (var i = 0; i < stuList.length; i++) {
+      var s = stuList[i];
+      if (s && s.id && String(s.id) === myId) { curMine = s; break; }
+    }
+    var target = curMine || {};
+    for (var k in mine) {
+      if (!Object.prototype.hasOwnProperty.call(mine, k)) continue;
+      if (k === 'conquest' || k === 'avatar') continue;
+      target[k] = mine[k];
+    }
+    /* 진도 깃발 — 이 기기에 있던 것 + 서버 것 (켜기만 하고 끄지 않는다) */
+    var cqFrom = (mine.conquest && typeof mine.conquest === 'object') ? mine.conquest : {};
+    var cqTo = (target.conquest && typeof target.conquest === 'object') ? target.conquest : (target.conquest = {});
+    for (var u in cqFrom) {
+      if (!Object.prototype.hasOwnProperty.call(cqFrom, u)) continue;
+      var dst = cqTo[u] || (cqTo[u] = {});
+      var src = cqFrom[u] || {};
+      for (var stg in src) {
+        if (!Object.prototype.hasOwnProperty.call(src, stg)) continue;
+        if (src[stg] && !dst[stg]) dst[stg] = true;
+      }
+    }
+    /* 내 캐릭터 — 이 기기에서 꾸민 옷장(cos 포함)을 지우지 않는다. 없을 때만 서버 값 */
+    if (mine.avatar && typeof mine.avatar === 'object') {
+      if (!target.avatar || typeof target.avatar !== 'object') target.avatar = mine.avatar;
+    }
+
+    var ok1 = lsSet(STU_KEY, JSON.stringify({
+      app: 'GNS 수학 교육과정 3D 보드게임 여정 맵 · 학생 진도 백업',
+      version: 4,
+      students: [target],
+      selected: myId
+    }));
+    var ok2 = lsSet(ACTIVE_KEY, myId);
+    lsSet(EXAM_LAST_KEY, myId);
+    if (!ok1 || !ok2) throw new Error('이 브라우저에 저장할 수 없어요. 시크릿 모드를 끄거나 저장 공간을 비워 주세요.');
+
+    /* 2) 시험 기록 — 내 것만 */
+    var recs = [];
+    var cr = (pull.records && Object.prototype.toString.call(pull.records) === '[object Array]') ? pull.records : [];
+    for (var r = 0; r < cr.length; r++) {
+      var rec = cr[r];
+      if (!rec || rec.demo) continue;
+      var rid = rec.studentId != null ? String(rec.studentId) : '';
+      if (rid && rid !== myId) continue;
+      if (!rid && rec.name && myName && String(rec.name) !== myName) continue;
+      recs.push(rec);
+    }
+    lsSet(EXAM_KEY, JSON.stringify({ version: 1, records: recs }));
+
+    /* 3) 원장(체험) 로그인 — 안드로이드 앱처럼 체험용 코인 지갑(10만)을 이 기기에만 채운다 */
+    if (myId === 'principal') {
+      try {
+        var box = readJSON(WKEY);
+        var wDirty = false;
+        if (!box || typeof box !== 'object' || Object.prototype.toString.call(box) === '[object Array]') { box = { v: 1, byStudent: {} }; wDirty = true; }
+        if (!box.byStudent || typeof box.byStudent !== 'object' || Object.prototype.toString.call(box.byStudent) === '[object Array]') { box.byStudent = {}; wDirty = true; }
+        if (!box.byStudent.principal) {
+          box.byStudent.principal = {
+            v: 2, coins: 100000, xp: 0,
+            pet: { species: 'dragon', lv: 1, name: '청룡', icon: '🐉' },
+            wins: 0, pvpWins: 0, battleClears: 0, defenseWave: 0, coopClears: 0,
+            owned: {}, def: { cleared: {}, chapter: 1, diff: 'normal' },
+            cosmetics: { owned: {} }, updated: Date.now()
+          };
+          wDirty = true;
+        }
+        if (wDirty) {
+          lsSet(WKEY, JSON.stringify(box));
+          var mir = box.byStudent.principal;
+          lsSet(WMIRROR, JSON.stringify(Object.assign({}, mir, {
+            v: 1, at: new Date().toISOString(), updated: Date.now(),
+            source: 'gns-wallet · 학생별 지갑', mirrorOf: 'principal',
+            student: { id: 'principal', name: myName, grade: String(mine.grade || '전체') }
+          })));
+        }
+      } catch (e) { }
+    }
+    return true;
+  }
+
+  /* ------------------------------------------------------------ 로그인 · 로그아웃 */
+
+  function login(name, pin, grade) {
+    return rpc('gns_student_login', {
+      p_name: name == null ? '' : String(name).trim(),
+      p_pin: pin == null ? '' : String(pin).trim(),
+      p_grade: (grade == null || String(grade).trim() === '') ? null : String(grade).trim()
+    }).then(function (res) {
+      if (!res || !res.ok) return res || { ok: false, error: 'UNKNOWN', message: '로그인하지 못했어요. 잠시 후 다시 해 주세요.' };
+      var sess = {
+        v: 1,
+        token: String(res.token || ''),
+        sid: String(res.sid || ''),
+        name: String(res.name || ''),
+        grade: String(res.grade || ''),
+        principal: !!(res.principal || res.sid === 'principal'),
+        expiresAt: expiryMs(res),
+        savedAt: Date.now()
+      };
+      if (!sess.token || !sess.sid) throw new Error('로그인 응답이 올바르지 않아요. 다시 시도해 주세요.');
+      /* 다른 학생이 로그인하는 경우에만 이전 학생의 지갑을 치운다. 같은 학생이면 이 기기의 진도·코인을 남겨 둔 채 합친다. */
+      var prev = getSession();
+      if (prev && prev.sid && String(prev.sid) !== sess.sid) { lsDel(WKEY); lsDel(WMIRROR); lsDel(COIN_KEY); }
+      if (!saveSession(sess)) throw new Error('이 브라우저에 로그인 정보를 저장할 수 없어요. 시크릿 모드를 끄고 다시 열어 주세요.');
+      return rpc('gns_student_pull', { p_token: sess.token }).then(function (pull) {
+        if (!pull || !pull.ok) {
+          lsDel(SESSION_KEY);
+          throw new Error((pull && pull.message) || '내 데이터를 받아오지 못했어요.');
+        }
+        try {
+          applyStudentData(pull, sess);
+        } catch (e) {
+          lsDel(SESSION_KEY);
+          throw e;
+        }
+        return { ok: true, session: sess, pull: pull };
+      }, function (err) {
+        lsDel(SESSION_KEY);
+        throw err;
+      });
+    });
+  }
+
+  function clearLocalData() {
+    [SESSION_KEY, STU_KEY, EXAM_KEY, ACTIVE_KEY, EXAM_LAST_KEY, WKEY, WMIRROR, COIN_KEY].forEach(lsDel);
+  }
+
+  function logout() {
+    var s = getSession();
+    var token = s && s.token;
+    clearLocalData();   /* 이 기기의 내 데이터는 먼저 바로 지운다 */
+    if (!token) return Promise.resolve(true);
+    var sent = rpc('gns_student_logout', { p_token: token }).then(function () { return true; }, function () { return true; });
+    /* 서버 응답이 늦어도 화면이 멈추지 않게 1.5초만 기다린다 (요청은 이미 나감) */
+    return Promise.race([sent, new Promise(function (res) { setTimeout(function () { res(true); }, 1500); })]);
+  }
+
+  window.GNS_WEB_SESSION = {
+    SB_URL: SB_URL,
+    SB_KEY: SB_KEY,
+    SESSION_KEY: SESSION_KEY,
+    getSession: getSession,
+    saveSession: saveSession,
+    clearLocalData: clearLocalData,
+    applyStudentData: applyStudentData,
+    rpc: rpc,
+    login: login,
+    logout: logout
+  };
+})();

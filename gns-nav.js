@@ -19,6 +19,18 @@
     if (/(?:^|[?&])app=1(?:&|$)/.test(location.search || '')) return;
     if (/(?:^|[?&])guest=1(?:&|$)/.test(location.search || "")) return;   /* 공개 둘러보기 */
   } catch (e) { }
+  /* 🎓 웹/PWA 학생 로그인 세션 — 있으면 관리자 메뉴 대신 학생용 4탭(진도표·성적표·3D·상점)+로그아웃 막대를 그린다.
+     math-3d · my-report 처럼 data-student-only="1" 로 부른 화면에서는 세션이 있을 때만 막대를 띄운다(없으면 원래 화면 그대로). */
+  var STUDENT_ONLY = false;
+  try { var _cs = document.currentScript; STUDENT_ONLY = !!(_cs && _cs.getAttribute && _cs.getAttribute('data-student-only') === '1'); } catch (e) { }
+  var WEB_SESS = null;
+  try {
+    var _ws = JSON.parse(localStorage.getItem('gns-web-session-v1') || 'null');
+    if (_ws && _ws.token && _ws.sid && (!_ws.expiresAt || +_ws.expiresAt > Date.now())) WEB_SESS = _ws;
+  } catch (e) { }
+  if (STUDENT_ONLY && !WEB_SESS) return;
+  if (WEB_SESS) { window.__GNS_NAV = true; buildStudentWebNav(WEB_SESS); return; }
+
   window.__GNS_NAV = true;
 
   var H = 38;
@@ -252,6 +264,123 @@
   window.addEventListener('storage', function (e) { if (e.key === 'gns-students-v1' || e.key === 'gns-active-student-v1') paintChip(); });
   document.addEventListener('gns:student-change', paintChip);
   window.GNS_NAV = { activeId: activeId, choose: choose, shift: shift, height: H };
+
+  /* ------------------------------------------------------------------
+     🎓 웹/PWA 학생 로그인 모드 — 상단 4탭(진도표 · 성적표 · 3D · 상점) + 로그아웃
+     안드로이드 앱(GNSStudent UA)에서는 위에서 일찍 return 되므로 절대 뜨지 않는다.
+     ------------------------------------------------------------------ */
+  function buildStudentWebNav(sess) {
+    var here = (location.pathname.split('/').pop() || '').toLowerCase();
+    if (here === '' || here.indexOf('.html') < 0) here = 'world.html';
+    var activeHere = (here === 'shop-proto.html') ? 'coin-shop.html' : here;
+    var TABS = [
+      ['world.html', '🗺️', '진도표', '진도표'],
+      ['my-report.html', '📊', '성적표', '성적표'],
+      ['math-3d.html', '🏙️', '3D', '3D 진도표'],
+      ['coin-shop.html', '🎁', '상점', '상점']
+    ];
+    var H2 = 42;
+    function safeTop() {
+      try {
+        if (!document.body) return 0;
+        var p = document.createElement('div');
+        p.style.cssText = 'position:fixed;left:0;top:0;width:0;height:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none';
+        document.body.appendChild(p);
+        var h = p.offsetHeight || 0;
+        if (p.parentNode) p.parentNode.removeChild(p);
+        return h;
+      } catch (e) { return 0; }
+    }
+    function build() {
+      if (document.getElementById('gnsTop')) return;
+      var ST = safeTop();
+      var css = document.createElement('style');
+      css.id = 'gnsNavCss';
+      css.textContent =
+        '#gnsTop.gw-top{position:fixed;left:0;right:0;top:0;height:' + (H2 + ST) + 'px;padding:' + ST + 'px 6px 0 6px;z-index:59;' +
+        'display:flex;align-items:center;gap:4px;background:#0A1324;border-bottom:1px solid rgba(120,200,240,.22);' +
+        'font:700 12px/1 "Pretendard","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;color:#DCE8F7;box-sizing:border-box}' +
+        '#gnsTop.gw-top *{box-sizing:border-box}' +
+        '#gnsTop .gw-tabs{flex:1;min-width:0;display:flex;gap:3px}' +
+        '#gnsTop .gw-tab{flex:1 1 0;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:3px;height:30px;padding:0 3px;' +
+        'border-radius:9px;color:#BFD3EA;text-decoration:none;white-space:nowrap;overflow:hidden}' +
+        '#gnsTop .gw-tab .gw-ico{font-size:13px;line-height:1;flex:none}' +
+        '#gnsTop .gw-tab .gw-lbl{overflow:hidden;text-overflow:ellipsis}' +
+        '#gnsTop .gw-tab.on{background:#1C3A5C;color:#fff;box-shadow:inset 0 -2px 0 #4FD1E8}' +
+        '#gnsTop .gw-out{flex:none;height:30px;padding:0 8px;border-radius:9px;border:1px solid rgba(255,214,120,.42);' +
+        'background:rgba(255,200,90,.08);color:#FFE6A8;font:inherit;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap}' +
+        '#gnsTop .gw-out:hover{background:rgba(255,200,90,.16)}' +
+        '@media (max-width:350px){#gnsTop .gw-tab{font-size:11px;gap:2px}#gnsTop .gw-tab .gw-ico{font-size:12px}#gnsTop .gw-out{padding:0 6px;font-size:10.5px}}' +
+        'html.gns-nav body{padding-top:' + (H2 + ST) + 'px!important}' +
+        '@media print{#gnsTop{display:none!important}html.gns-nav body{padding-top:0!important}}';
+      document.head.appendChild(css);
+      /* 학생 화면에서는 관리자 메뉴·다른 화면 중복 바로가기를 감춘다 (앱 inject.js 와 같은 규칙) */
+      var HIDE2 = {
+        'world.html': '.stu-switch,.pill.exam,.pill.map3d,#gnsTabs,a.gc.l-exam,a.gc.l-shop,a.gc.pet,a.gc.shop,#unlockBtn,#cloudBtn,#dirPill{display:none!important}',
+        'math-3d.html': '#buildbar,#bb-reset,#progress-flag,#progress-reset,#cloud-chip,#cloud-pop,.status-block,#student-menu,#student-menu-add,#stu-export,#stu-import{display:none!important}',
+        'coin-shop.html': '#adminBtn,#adminPanel,nav.nav{display:none!important}',
+        'shop-proto.html': ':root{--gnsnav:0px!important}'
+      };
+      var hideCss = document.createElement('style');
+      hideCss.id = 'gnsStudentWebCss';
+      hideCss.textContent = HIDE2[here] || '';
+      document.head.appendChild(hideCss);
+
+      var bar = document.createElement('nav');
+      bar.id = 'gnsTop';
+      bar.className = 'gw-top';
+      bar.setAttribute('aria-label', '학생 화면 이동');
+      bar.innerHTML = '<div class="gw-tabs">' + TABS.map(function (t) {
+        var on = (t[0] === activeHere);
+        return '<a class="gw-tab' + (on ? ' on' : '') + '" href="' + t[0] + '" data-page="' + t[0] + '"' +
+          (on ? ' aria-current="page"' : '') + ' title="' + t[3] + '"><span class="gw-ico" aria-hidden="true">' + t[1] +
+          '</span><span class="gw-lbl">' + t[2] + '</span></a>';
+      }).join('') + '</div><button type="button" class="gw-out" id="gwLogout" title="' +
+        String(sess.name || '').replace(/"/g, '&quot;') + ' 님 · 로그아웃">로그아웃</button>';
+      document.body.insertBefore(bar, document.body.firstChild);
+      document.documentElement.classList.add('gns-nav', 'gns-student-web');
+
+      var out = bar.querySelector('#gwLogout');
+      if (out) out.addEventListener('click', function () {
+        if (!window.confirm('로그아웃할까요?\n이 기기에 저장된 내 진도·성적·코인 정보가 지워집니다.')) return;
+        out.disabled = true; out.textContent = '…';
+        var go = function () { location.replace('student-login.html?logout=1'); };
+        try {
+          if (window.GNS_WEB_SESSION && window.GNS_WEB_SESSION.logout) {
+            window.GNS_WEB_SESSION.logout().then(go, go);
+            return;
+          }
+        } catch (e) { }
+        /* 세션 도우미 스크립트가 없는 화면용 대비책 */
+        try {
+          if (sess.token) fetch('https://qwxeaswadydjelnhnfyp.supabase.co/rest/v1/rpc/gns_student_logout', {
+            method: 'POST', headers: { 'apikey': 'sb_publishable_NwbrndVteMGBKVSBEWslUA_nvbDl0sX', 'Authorization': 'Bearer sb_publishable_NwbrndVteMGBKVSBEWslUA_nvbDl0sX', 'Content-Type': 'application/json' },
+            body: JSON.stringify({ p_token: sess.token }), cache: 'no-store'
+          }).catch(function () { });
+        } catch (e) { }
+        try {
+          ['gns-web-session-v1', 'gns-students-v1', 'gns-exams-v1', 'gns-active-student-v1', 'gns-exam-last-student-v1', 'gns_shared_by_student_v1', 'gns_shared_v1', 'gns-coins-v1'].forEach(function (k) { try { localStorage.removeItem(k); } catch (e) { } });
+        } catch (e) { }
+        setTimeout(go, 150);
+      });
+
+      /* math-3d 처럼 화면 맨 위에 고정된 머리줄은 이 막대 높이만큼 아래로 내린다 */
+      try {
+        [].forEach.call(document.body.getElementsByTagName('*'), function (el) {
+          if (el.id === 'gnsTop' || el.closest('#gnsTop')) return;
+          var cs = getComputedStyle(el);
+          if (cs.position !== 'fixed' && cs.position !== 'sticky') return;
+          if (cs.display === 'none') return;
+          var t = parseFloat(cs.top);
+          if (isNaN(t) || t > 4 || t < -1) return;
+          if (+cs.zIndex >= 59 && cs.position === 'fixed' && el.offsetHeight > window.innerHeight * 0.8) return;
+          el.style.top = (t + H2 + ST) + 'px';
+        });
+      } catch (e) { }
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
+    else build();
+  }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
   else build();
