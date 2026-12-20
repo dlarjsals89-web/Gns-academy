@@ -7492,20 +7492,21 @@ window.GNS = GNS;
     if (stage >= 4) {
       var staticC = new THREE.Group();
       /* 🏛️ 유명 건축물은 꼭대기가 뾰족해서(피라미드·에펠탑…) 도전모드 무대를 건물 앞 황금 단상으로 */
+      /* 원장님 2026-12-21: 황금 단상 없이 건축물 옆 땅에서 그냥 춤춘다 */
       var beside = /^fb_/.test(role.kind || '');
-      var ctop = addChallengeTop(staticC, beside ? -0.1 : top, P, seed);
-      if (beside) deckZ = 6.25;
-      var bakedC = bakeGroup(staticC);
-      if (beside) bakedC.position.z = 6.0;
-      out.add(bakedC);
-      deckY = ctop.deckY;
+      if (beside) { deckY = 0.05; deckZ = 6.0; }
+      else {
+        var ctop = addChallengeTop(staticC, top, P, seed);
+        out.add(bakeGroup(staticC));
+        deckY = ctop.deckY;
+      }
       /* 평소엔 은은하게(원장님 2026-12-18) — 강한 빛이 옥상 캐릭터·동상을 덮지 않도록 */
-      var hy = beside ? 2.2 : top + 2.2, hz = beside ? 6.0 : 0;
-      var halo = sprite(TEX.glow, P.glow, 16, 0.2); halo.position.set(0, hy, hz); dynGrp.add(halo);
-      var halo2 = sprite(TEX.glow, P.glow2, 26, 0.08); halo2.position.set(0, hy - 1.0, hz); dynGrp.add(halo2);
+      var hy = beside ? 1.2 : top + 2.2, hz = beside ? 6.0 : 0;
+      var halo = sprite(TEX.glow, P.glow, beside ? 8 : 16, beside ? 0.12 : 0.2); halo.position.set(0, hy, hz); dynGrp.add(halo);
+      var halo2 = sprite(TEX.glow, P.glow2, beside ? 12 : 26, beside ? 0.05 : 0.08); halo2.position.set(0, hy - 1.0, hz); dynGrp.add(halo2);
       (function (h1, h2, base) {
         var prev = tick;
-        tick = function (t, dt) { if (prev) prev(t, dt); h1.scale.setScalar(13 * (0.94 + 0.06 * Math.sin(t * 1.6))); h2.scale.setScalar(20 * (0.96 + 0.04 * Math.sin(t * 1.2))); };
+        var s1 = h1.scale.x * 0.82, s2 = h2.scale.x * 0.77; tick = function (t, dt) { if (prev) prev(t, dt); h1.scale.setScalar(s1 * (0.94 + 0.06 * Math.sin(t * 1.6))); h2.scale.setScalar(s2 * (0.96 + 0.04 * Math.sin(t * 1.2))); };
       })(halo, halo2, top);
     }
     out.add(dynGrp);
@@ -8452,6 +8453,212 @@ window.GNS = GNS;
     A.cyl(3, 0.5, 0.5, 3.0, 10, 'wall', -3.0, 6.0, 0.6); A.cone(3, 0.65, 1.8, 10, 'roof', -3.0, 9.0, 0.6);
     A.cyl(3, 0.6, 0.6, 4.0, 10, 'wall', 1.0, 6.4, -2.0); A.cone(3, 0.75, 2.0, 10, 'roof', 1.0, 10.4, -2.0);
   });
+  /* ---------- ✨ 2차 정밀 모형 (원장님 2026-12-21 「콜로세움 정도는 돼야지」) — 이집트·그리스 ---------- */
+  function fbColumn(A, st, x, z, y, h, r, c, cap) {
+    A.box(st, r * 2.6, h * 0.06, r * 2.6, cap || c, x, y, z);
+    A.cyl(st, r * 0.92, r, h * 0.86, 12, c, x, y + h * 0.06, z);
+    A.cyl(st, r * 1.35, r * 0.95, h * 0.04, 12, cap || c, x, y + h * 0.92, z);
+    A.box(st, r * 2.8, h * 0.05, r * 2.8, cap || c, x, y + h * 0.96, z);
+  }
+  FB.pyramid = famous(function (A) {
+    A.box(1, 12.4, 0.3, 12.4, 'stone2', 0, 0, 0);
+    var n = 14, base = 10.2, h = 0.62;
+    for (var i = 0; i < n; i++) {
+      var w = base * (1 - i / n), st = i < 5 ? 1 : (i < 10 ? 2 : 3);
+      A.box(st, w, h, w, i % 2 ? 'wall' : 'wall2', 0, 0.3 + i * h, 0);
+    }
+    A.cyl(3, 0.001, 0.75, 0.9, 4, 'gold', 0, 0.3 + n * h, 0, Math.PI / 4);
+    A.box(1, 1.0, 1.1, 0.4, 'dark', 0, 2.2, base * 0.36);
+    A.box(1, 1.6, 0.25, 4.6, 'stone', 0, 0.3, 6.6);
+    [[-4.4, 4.6], [4.4, 4.6]].forEach(function (c, k) {
+      for (var j = 0; j < 5; j++) { var w2 = 2.2 * (1 - j / 5); A.box(k ? 3 : 2, w2, 0.42, w2, j % 2 ? 'wall2' : 'wall', c[0], 0.3 + j * 0.42, c[1]); }
+    });
+    for (var s = 0; s < 4; s++) A.box(2, 0.5, 0.5, 0.9, 'wall', s % 2 ? 1.1 : -1.1, 0.3, 7.6 + Math.floor(s / 2) * 1.6);
+  });
+  FB.sphinx = famous(function (A) {
+    A.box(1, 10.6, 0.4, 6.4, 'stone2', 0, 0, 0);
+    [[-5.1, 0], [5.1, 0]].forEach(function (c) { A.box(1, 0.4, 1.4, 6.4, 'stone', c[0], 0.4, c[1]); });
+    A.box(1, 10.6, 1.4, 0.4, 'stone', 0, 0.4, -3.0);
+    A.box(1, 5.2, 1.5, 2.6, 'wall', -1.4, 0.4, 0);
+    A.box(1, 2.0, 1.9, 2.8, 'wall2', -3.6, 0.4, 0);
+    A.box(2, 4.4, 1.1, 2.3, 'wall', -1.0, 1.9, 0);
+    A.box(2, 1.5, 1.6, 2.2, 'wall2', 1.8, 1.4, 0);
+    [0.7, -0.7].forEach(function (z) { A.box(2, 3.2, 0.6, 0.62, 'wall', 3.6, 0.4, z); A.box(2, 0.5, 0.35, 0.66, 'wall2', 5.0, 0.4, z); });
+    A.box(2, 0.5, 0.5, 2.0, 'wall2', -4.3, 0.9, 1.3);
+    A.box(3, 1.7, 2.0, 1.8, 'wall', 2.4, 2.8, 0);
+    for (var i = 0; i < 5; i++) A.box(3, 1.9, 0.26, 2.06, i % 2 ? 'accent' : 'gold', 2.3, 3.0 + i * 0.36, 0);
+    A.box(3, 1.2, 1.9, 0.5, 'gold', 2.2, 2.2, 1.15); A.box(3, 1.2, 1.9, 0.5, 'gold', 2.2, 2.2, -1.15);
+    A.box(3, 0.3, 0.3, 0.3, 'dark', 3.3, 3.8, 0.42); A.box(3, 0.3, 0.3, 0.3, 'dark', 3.3, 3.8, -0.42);
+    A.box(3, 0.4, 0.9, 0.36, 'wall2', 3.3, 2.1, 0);
+    A.cyl(3, 0.14, 0.22, 0.5, 6, 'gold', 2.5, 4.8, 0);
+  });
+  FB.obelisk = famous(function (A) {
+    A.box(1, 8.4, 0.3, 4.0, 'stone', 0, 0, 0);
+    [-2.4, 2.4].forEach(function (x) {
+      A.box(1, 2.4, 0.5, 2.4, 'stone2', x, 0.3, 0); A.box(1, 1.9, 0.6, 1.9, 'stone', x, 0.8, 0);
+      for (var s = 0; s < 6; s++) {
+        var y = 1.4 + s * 1.25, w = 1.16 - s * 0.07, st = s < 2 ? 1 : (s < 4 ? 2 : 3);
+        A.box(st, w, 1.25, w, 'wall', x, y, 0);
+        A.box(st, 0.22, 0.9, 0.04, 'dark', x, y + 0.15, w / 2 + 0.01); A.box(st, 0.18, 0.5, 0.04, 'accent', x + 0.3, y + 0.3, w / 2 + 0.01);
+      }
+      A.cyl(3, 0.001, 0.58, 0.9, 4, 'gold', x, 8.9, 0, Math.PI / 4);
+    });
+    A.ball(3, 0.7, 'gold', 0, 2.4, 0, 1, true);
+    A.box(2, 0.25, 1.6, 0.25, 'gold', 0, 0.3, 0);
+  });
+  FB.karnak = famous(function (A) {
+    A.box(1, 10.4, 0.5, 9.4, 'stone2', 0, 0, 0);
+    [-1, 1].forEach(function (s) {
+      A.cyl(2, 1.4, 2.1, 6.6, 4, 'wall', s * 2.7, 0.5, 3.8, Math.PI / 4);
+      A.box(3, 3.4, 0.5, 3.0, 'wall2', s * 2.7, 7.1, 3.8);
+      A.box(2, 0.5, 4.2, 0.08, 'accent', s * 2.7, 1.4, 5.32);
+    });
+    A.box(2, 1.6, 4.6, 1.2, 'dark', 0, 0.5, 4.0); A.box(3, 2.4, 0.8, 1.6, 'wall2', 0, 5.1, 4.0);
+    for (var r = 0; r < 3; r++) for (var c = 0; c < 4; c++) {
+      var x = -3.3 + c * 2.2, z = -3.0 + r * 2.0;
+      A.cyl(1, 0.55, 0.62, 2.5, 10, 'wall', x, 0.5, z);
+      A.cyl(2, 0.55, 0.55, 2.4, 10, 'wall2', x, 3.0, z);
+      A.box(2, 1.0, 0.25, 0.25, 'accent', x, 2.2, z + 0.5);
+      A.cyl(3, 0.95, 0.55, 0.9, 10, 'leaf', x, 5.4, z);
+      A.box(3, 1.4, 0.3, 1.4, 'wall2', x, 6.3, z);
+    }
+    A.box(3, 8.8, 0.35, 6.6, 'stone', 0, 6.6, -1.0);
+    for (var k = 0; k < 4; k++) { A.box(2, 0.9, 0.6, 1.4, 'stone', -1.5, 0.5, 6.2 + k * 0.0 - k * 0.0); }
+  });
+  FB.abusimbel = famous(function (A) {
+    A.box(1, 10.6, 3.4, 3.4, 'stone2', 0, 0, -1.4);
+    A.box(2, 10.6, 3.2, 3.4, 'stone2', 0, 3.4, -1.4);
+    A.box(3, 10.8, 0.5, 3.6, 'wall', 0, 6.6, -1.4);
+    for (var b = 0; b < 12; b++) A.box(3, 0.45, 0.6, 0.4, 'wall2', -4.6 + b * 0.84, 7.1, 0.2);
+    for (var i = 0; i < 4; i++) {
+      var x = [-3.9, -1.5, 1.5, 3.9][i];
+      A.box(1, 1.9, 0.7, 2.2, 'stone', x, 0, 0.9);
+      A.box(1, 0.5, 1.6, 0.6, 'wall', x - 0.45, 0.7, 1.6); A.box(1, 0.5, 1.6, 0.6, 'wall', x + 0.45, 0.7, 1.6);
+      A.box(2, 1.7, 1.2, 1.4, 'wall', x, 2.3, 0.9);
+      A.box(2, 1.5, 1.5, 1.0, 'wall', x, 3.5, 0.7);
+      A.box(3, 1.0, 1.0, 1.0, 'wall2', x, 5.0, 0.6);
+      A.box(3, 1.3, 1.3, 0.3, 'gold', x, 4.8, 0.05);
+      A.cyl(3, 0.3, 0.45, 0.8, 8, 'wall', x, 6.0, 0.6);
+    }
+    A.box(1, 1.3, 2.4, 0.3, 'dark', 0, 0, 0.35);
+    A.box(2, 0.9, 1.4, 0.6, 'wall2', 0, 2.6, 0.4);
+    A.ball(3, 0.5, 'gold', 0, 4.4, 0.5, 1, true);
+  });
+  FB.ziggurat = famous(function (A) {
+    A.box(1, 10.4, 2.2, 8.4, 'stone2', 0, 0, -0.6);
+    for (var i = 0; i < 9; i++) A.box(1, 0.4, 2.2, 0.2, 'stone', -4.6 + i * 1.15, 0, 3.7);
+    A.box(2, 7.4, 1.8, 5.8, 'wall2', 0, 2.2, -1.0);
+    for (var j = 0; j < 6; j++) A.box(2, 0.35, 1.8, 0.2, 'wall', -3.0 + j * 1.2, 2.2, 1.95);
+    A.box(3, 4.6, 1.6, 3.6, 'wall', 0, 4.0, -1.4);
+    A.box(3, 2.8, 1.5, 2.2, 'roof', 0, 5.6, -1.4); A.box(3, 3.2, 0.25, 2.6, 'gold', 0, 7.1, -1.4);
+    A.box(1, 1.4, 0.3, 4.4, 'stone', 0, 0, 5.4);
+    for (var s = 0; s < 6; s++) A.box(1, 1.4, 0.38 * (s + 1), 0.7, 'stone', 0, 0, 5.4 - s * 0.7);
+    [-1, 1].forEach(function (sg) { for (var s2 = 0; s2 < 4; s2++) A.box(2, 0.9, 0.5 * (s2 + 1), 0.6, 'stone', sg * 3.2, 0, 4.1 - s2 * 0.5); });
+  });
+  FB.stonehenge = famous(function (A) {
+    A.cyl(1, 5.6, 5.8, 0.15, 28, 'leaf', 0, 0, 0);
+    for (var b = 0; b < 30; b++) { var ab = b / 30 * TAU; A.box(1, 1.3, 0.35, 0.6, 'leaf', Math.cos(ab) * 5.6, 0.15, Math.sin(ab) * 5.6, -ab); }
+    for (var i = 0; i < 14; i++) {
+      var a = i / 14 * TAU, x = Math.cos(a) * 4.2, z = Math.sin(a) * 4.2, tilt = (i * 37 % 7 - 3) * 0.02;
+      var m = A.box(i % 3 === 2 ? 2 : 1, 0.95, 2.9 + (i % 4) * 0.08, 0.6, 'stone', x, 0.15, z, -a + Math.PI / 2);
+      if (m) m.rotation.z = tilt;
+      if (i % 5 !== 3) { var a2 = (i + 0.5) / 14 * TAU; A.box(3, 2.1, 0.45, 0.62, 'stone2', Math.cos(a2) * 4.2, 3.1, Math.sin(a2) * 4.2, -a2 + Math.PI / 2); }
+    }
+    [[-1.4, -1.2, 0.3], [1.4, -1.2, -0.3], [0, 1.6, 0], [-2.0, 0.6, 0.9], [2.0, 0.6, -0.9]].forEach(function (c, k) {
+      A.box(2, 0.8, 3.6 + k * 0.2, 0.62, 'stone2', c[0] - 0.5 * Math.cos(c[2]), 0.15, c[1] + 0.5 * Math.sin(c[2]), c[2]);
+      A.box(2, 0.8, 3.6 + k * 0.2, 0.62, 'stone2', c[0] + 0.5 * Math.cos(c[2]), 0.15, c[1] - 0.5 * Math.sin(c[2]), c[2]);
+      A.box(3, 2.1, 0.5, 0.7, 'stone', c[0], 3.75 + k * 0.2, c[1], c[2]);
+    });
+    A.box(2, 1.0, 2.2, 0.8, 'stone', 0, 0.15, 6.4);
+  });
+
+  FB.parthenon = famous(function (A) {
+    A.box(1, 10.6, 0.36, 7.4, 'stone2', 0, 0, 0); A.box(1, 10.0, 0.36, 6.8, 'stone', 0, 0.36, 0); A.box(1, 9.4, 0.36, 6.2, 'stone2', 0, 0.72, 0);
+    var y0 = 1.08, h = 3.6, r = 0.27;
+    for (var i = 0; i < 8; i++) { var x = -4.1 + i * (8.2 / 7); fbColumn(A, i < 4 ? 1 : 2, x, 2.75, y0, h, r, 'wall', 'wall2'); fbColumn(A, 2, x, -2.75, y0, h, r, 'wall', 'wall2'); }
+    for (var j = 1; j < 5; j++) { var z = -2.75 + j * 1.1; fbColumn(A, 2, -4.1, z, y0, h, r, 'wall', 'wall2'); fbColumn(A, 2, 4.1, z, y0, h, r, 'wall', 'wall2'); }
+    A.box(2, 6.4, 3.4, 3.4, 'wall2', 0, y0, 0);
+    A.box(2, 1.2, 2.2, 0.1, 'dark', 0, y0, 1.71);
+    var ye = y0 + h;
+    A.box(3, 9.4, 0.42, 6.2, 'wall', 0, ye, 0);
+    for (var k = 0; k < 16; k++) { var xx = -4.4 + k * 0.586; A.box(3, 0.22, 0.5, 0.12, 'accent', xx, ye + 0.42, 3.1); A.box(3, 0.22, 0.5, 0.12, 'accent', xx, ye + 0.42, -3.1); A.box(3, 0.32, 0.5, 0.1, 'wall2', xx + 0.29, ye + 0.42, 3.08); }
+    A.box(3, 9.6, 0.25, 6.4, 'wall', 0, ye + 0.92, 0);
+    A.gable(3, 6.6, 1.5, 9.8, 'roof', 0, ye + 1.17, 0, Math.PI / 2);
+    A.gable(3, 5.8, 1.2, 0.2, 'wall', 0, ye + 1.17, 3.0); A.gable(3, 5.8, 1.2, 0.2, 'wall', 0, ye + 1.17, -3.0);
+    for (var f = 0; f < 5; f++) A.box(3, 0.28, 0.5 + (f === 2 ? 0.4 : 0), 0.2, 'wall2', -1.4 + f * 0.7, ye + 1.17, 3.12);
+    A.cyl(3, 0.1, 0.12, 0.5, 6, 'gold', 0, ye + 2.67, 3.0);
+  });
+  FB.pharos = famous(function (A) {
+    A.box(1, 8.4, 0.5, 8.4, 'stone2', 0, 0, 0);
+    [[-3.6, -3.6], [3.6, -3.6], [3.6, 3.6], [-3.6, 3.6]].forEach(function (c) { A.cyl(1, 0.7, 0.8, 1.6, 8, 'wall2', c[0], 0.5, c[1]); A.cone(1, 0.85, 0.6, 8, 'roof', c[0], 2.1, c[1]); });
+    A.box(1, 7.4, 1.0, 0.4, 'wall2', 0, 0.5, 3.6); A.box(1, 7.4, 1.0, 0.4, 'wall2', 0, 0.5, -3.6);
+    A.box(1, 4.6, 4.4, 4.6, 'wall', 0, 0.5, 0);
+    for (var r = 0; r < 3; r++) for (var c2 = 0; c2 < 3; c2++) A.box(1, 0.4, 0.6, 0.06, 'dark', -1.4 + c2 * 1.4, 1.4 + r * 1.2, 2.31);
+    A.box(2, 5.0, 0.35, 5.0, 'accent', 0, 4.9, 0);
+    A.cyl(2, 1.75, 2.05, 3.6, 8, 'wall2', 0, 5.25, 0, Math.PI / 8);
+    for (var w = 0; w < 8; w++) { var a = w / 8 * TAU + Math.PI / 8; A.box(2, 0.3, 0.6, 0.06, 'dark', Math.cos(a) * 1.92, 6.6, Math.sin(a) * 1.92, -a + Math.PI / 2); }
+    A.cyl(3, 2.1, 2.1, 0.25, 8, 'accent', 0, 8.85, 0, Math.PI / 8);
+    A.cyl(3, 1.05, 1.25, 2.0, 12, 'wall', 0, 9.1, 0);
+    A.colsRing(3, 8, 1.1, 11.1, 1.0, 0.1, 'wall');
+    A.ball(3, 0.75, 'glow', 0, 11.6, 0, 1, true);
+    A.cone(3, 1.3, 0.8, 12, 'gold', 0, 12.1, 0);
+    A.box(3, 0.4, 1.2, 0.4, 'gold', 0, 12.9, 0); A.ball(3, 0.28, 'gold', 0, 14.3, 0);
+  });
+  FB.tholos = famous(function (A) {
+    A.cyl(1, 4.6, 4.8, 0.35, 28, 'stone2', 0, 0, 0); A.cyl(1, 4.3, 4.5, 0.35, 28, 'stone', 0, 0.35, 0); A.cyl(1, 4.0, 4.2, 0.35, 28, 'stone2', 0, 0.7, 0);
+    for (var i = 0; i < 16; i++) { var a = i / 16 * TAU; fbColumn(A, i < 8 ? 1 : 2, Math.cos(a) * 3.6, Math.sin(a) * 3.6, 1.05, 3.2, 0.22, 'wall', 'wall2'); }
+    A.cyl(2, 2.4, 2.4, 3.2, 20, 'wall2', 0, 1.05, 0);
+    A.box(2, 1.0, 2.0, 0.1, 'dark', 0, 1.05, 2.4);
+    A.cyl(3, 3.95, 3.95, 0.35, 28, 'wall', 0, 4.25, 0);
+    for (var m = 0; m < 24; m++) { var b = m / 24 * TAU; A.box(3, 0.5, 0.4, 0.1, m % 2 ? 'accent' : 'wall2', Math.cos(b) * 3.98, 4.6, Math.sin(b) * 3.98, -b + Math.PI / 2); }
+    A.cyl(3, 4.0, 4.0, 0.2, 28, 'wall', 0, 5.0, 0);
+    A.cone(3, 4.2, 1.5, 28, 'roof', 0, 5.2, 0);
+    A.cyl(3, 0.3, 0.4, 0.5, 8, 'gold', 0, 6.7, 0);
+  });
+  FB.theater = famous(function (A) {
+    for (var t = 0; t < 9; t++) {
+      var R = 1.9 + t * 0.42, st = t < 3 ? 1 : (t < 6 ? 2 : 3), hh = 0.22 + t * 0.24;
+      for (var k = 0; k < 14; k++) {
+        if (k === 4 || k === 9) continue;
+        var a = Math.PI + Math.PI * (k + 0.5) / 14;
+        A.box(st, 0.62, hh, 0.42, t % 2 ? 'stone' : 'stone2', Math.cos(a) * R, 0, Math.sin(a) * R + 1.4, -a + Math.PI / 2);
+      }
+    }
+    A.cyl(1, 1.8, 1.8, 0.08, 20, 'wall2', 0, 0, 1.4);
+    A.cyl(1, 0.4, 0.45, 0.4, 8, 'wall', 0, 0.08, 1.4);
+    A.box(3, 6.4, 2.6, 1.0, 'wall', 0, 0, 3.9);
+    for (var d = 0; d < 3; d++) A.box(3, 0.7, 1.4, 0.1, 'dark', -1.8 + d * 1.8, 0, 3.39);
+    for (var c = 0; c < 6; c++) fbColumn(A, 3, -2.7 + c * 1.08, 3.2, 0, 2.6, 0.13, 'wall2');
+    A.box(3, 6.6, 0.3, 1.6, 'wall', 0, 2.6, 3.7);
+  });
+  FB.colossus = famous(function (A) {
+    A.box(1, 4.4, 0.6, 4.4, 'stone2', 0, 0, 0); A.cyl(1, 1.6, 1.9, 2.0, 8, 'wall', 0, 0.6, 0); A.cyl(1, 1.9, 1.6, 0.3, 8, 'wall2', 0, 2.6, 0);
+    var Y = 2.9;
+    A.box(2, 0.55, 2.6, 0.62, 'gold', -0.45, Y, 0); A.box(2, 0.55, 2.6, 0.62, 'gold', 0.45, Y, 0);
+    A.box(2, 1.6, 0.6, 0.9, 'gold', 0, Y + 2.5, 0);
+    A.box(2, 1.7, 2.1, 0.95, 'gold', 0, Y + 3.0, 0);
+    A.box(2, 1.9, 0.5, 1.0, 'gold', 0, Y + 4.9, 0);
+    A.cyl(3, 0.28, 0.32, 0.5, 8, 'gold', 0, Y + 5.4, 0);
+    A.ball(3, 0.55, 'gold', 0, Y + 6.3, 0, 1.1);
+    for (var i = 0; i < 7; i++) { var a = i / 6 * Math.PI; A.box(3, 0.1, 0.7, 0.1, 'gold', Math.cos(a) * 0.72, Y + 6.5 + Math.sin(a) * 0.55, 0); }
+    var arm = A.box(3, 0.38, 2.4, 0.38, 'gold', 1.2, Y + 4.6, 0); if (arm) arm.rotation.z = -0.15;
+    A.cyl(3, 0.26, 0.18, 0.6, 6, 'gold', 1.45, Y + 7.0, 0); A.ball(3, 0.4, 'glow', 1.45, Y + 7.9, 0, 1.5, true);
+    var arm2 = A.box(3, 0.36, 1.9, 0.36, 'gold', -1.15, Y + 3.3, 0.1); if (arm2) arm2.rotation.z = 0.12;
+    A.box(3, 0.25, 2.2, 1.1, 'gold', -1.0, Y + 1.2, 0.5);
+  });
+  FB.mausoleum = famous(function (A) {
+    A.box(1, 8.6, 0.4, 7.2, 'stone2', 0, 0, 0);
+    A.box(1, 7.8, 3.0, 6.4, 'wall2', 0, 0.4, 0);
+    for (var i = 0; i < 9; i++) { A.box(1, 0.4, 0.8, 0.1, 'accent', -3.2 + i * 0.8, 1.6, 3.21); }
+    for (var x = 0; x < 9; x++) { fbColumn(A, 2, -3.4 + x * 0.85, 2.7, 3.4, 2.6, 0.18, 'wall'); fbColumn(A, 2, -3.4 + x * 0.85, -2.7, 3.4, 2.6, 0.18, 'wall'); }
+    for (var z = 1; z < 6; z++) { fbColumn(A, 2, -3.4, -2.7 + z * 0.9, 3.4, 2.6, 0.18, 'wall'); fbColumn(A, 2, 3.4, -2.7 + z * 0.9, 3.4, 2.6, 0.18, 'wall'); }
+    A.box(2, 5.6, 2.6, 4.2, 'wall2', 0, 3.4, 0);
+    A.box(3, 7.6, 0.4, 6.2, 'wall', 0, 6.0, 0);
+    for (var s = 0; s < 10; s++) A.box(3, 7.0 - s * 0.62, 0.26, 5.6 - s * 0.5, s % 2 ? 'stone' : 'stone2', 0, 6.4 + s * 0.26, 0);
+    A.box(3, 1.4, 0.3, 0.9, 'gold', 0, 9.0, 0);
+    [-0.45, -0.15, 0.15, 0.45].forEach(function (zz) { A.box(3, 0.9, 0.55, 0.16, 'gold', 0.1, 9.3, zz); });
+    A.box(3, 0.4, 0.9, 0.3, 'gold', -0.4, 9.3, 0);
+  });
   Object.keys(FB).forEach(function (k) { BUILDERS['fb_' + k] = FB[k]; ROLE_FOOT['fb_' + k] = 5.4; });
 
   /* ---------------- 섬 중앙 — 시대 광장(연못·나무·상징물) ---------------- */
@@ -8635,11 +8842,31 @@ window.GNS = GNS;
       var ms = Array.isArray(o.material) ? o.material : [o.material];
       ms.forEach(function (mm) { if (mats.indexOf(mm) < 0) { mats.push(mm); mm.clippingPlanes = [plane]; mm.needsUpdate = true; } });
     });
-    var dur = big ? 5.2 : 3.0;
+    var dur = big ? 7.0 : 3.6;
     fly.active = false; controls.enabled = false;
+    ERA_ANIMS.push({ kind: 'day', t: 0, dur: dur + 0.6, p0: big ? 0.0 : 0.22, p1: big ? 1.0 : 0.78, base: MOODS[view] || MOODS.all });
     ERA_ANIMS.push({ kind: 'clip', t: 0, dur: dur, plane: plane, ys: ys, y1: y1, mats: mats, isl: isl, lot: rec.lot, puff: 0 });
     ERA_ANIMS.push({ kind: 'orbit', t: 0, dur: dur + 1.0, speed: big ? 0.32 : 0.22 });
     return dur;
+  }
+  var _dayA = new THREE.Color(), _dayB = new THREE.Color();
+  var DAY_DAWN = { top: 0x34306E, mid: 0xD88AA0, bot: 0xFFC890, glowC: 0xFF9A6A, sunColor: 0xFFB088, hemiSky: 0xFFD8D0, fog: 0xE8B8B0, cloud: 0xFFD0C8 };
+  var DAY_DUSK = { top: 0x2A2450, mid: 0xE07A4E, bot: 0xFFB060, glowC: 0xFF7A3A, sunColor: 0xFF9A50, hemiSky: 0xFFC8A0, fog: 0xD89878, cloud: 0xFFB890 };
+  function eraDayMood(base, p) {
+    var out = {}, k;
+    for (k in base) out[k] = base[k];
+    var edge = p < 0.5 ? DAY_DAWN : DAY_DUSK, w = Math.pow(Math.abs(p - 0.5) * 2, 1.6);   /* 한낮 0 → 새벽·노을 1 */
+    ['top', 'mid', 'bot', 'glowC', 'sunColor', 'hemiSky', 'fog', 'cloud'].forEach(function (key) {
+      out[key] = new THREE.Color(base[key] != null ? base[key] : 0xffffff).lerp(_dayB.set(edge[key]), w).getHex();
+    });
+    var th = Math.PI * (0.06 + 0.88 * p);
+    out.sunPos = [Math.cos(th) * -620, 90 + Math.sin(th) * 640, 320];
+    var gd = new THREE.Vector3(out.sunPos[0], out.sunPos[1] * 0.25, out.sunPos[2]).normalize();
+    out.glowDir = [gd.x, Math.max(0.02, gd.y), gd.z];
+    out.sunInt = (base.sunInt || 1) * (0.62 + 0.38 * (1 - w));
+    out.glowInt = (base.glowInt || 0.2) + 0.3 * w; out.glowPow = 6 + 4 * (1 - w);
+    out.star = 0.25 * w;
+    return out;
   }
   function celeBanner(txt, withSkip) {
     var el = CELE.el;
@@ -10838,6 +11065,13 @@ window.GNS = GNS;
         an.puff += dt;
         if (an.puff > 0.45 && ck < 0.95) { an.puff = 0; try { spawnFlash(an.isl, an.lot, false); } catch (e) { } }
         if (ck >= 1) { an.mats.forEach(function (mm) { mm.clippingPlanes = null; mm.needsUpdate = true; }); try { spawnFlash(an.isl, an.lot, true); } catch (e) { } ERA_ANIMS.splice(ea, 1); }
+        continue;
+      }
+      if (an.kind === 'day') {
+        /* 🌅 해가 뜨고 지는 하루 — 새벽(분홍·주황) → 한낮(그 섬의 하늘) → 노을(붉은 주황) */
+        var dk2 = clamp(an.t / an.dur, 0, 1);
+        moodTarget = eraDayMood(an.base, an.p0 + (an.p1 - an.p0) * dk2);
+        if (dk2 >= 1) { ERA_ANIMS.splice(ea, 1); setMood(view); }
         continue;
       }
       if (an.kind === 'orbit') {
