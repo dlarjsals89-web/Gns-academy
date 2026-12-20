@@ -514,10 +514,10 @@
      · 불러오지 못하면 rig.failed = true → 부르는 쪽이 기존 2D 그림으로 폴백
      ===================================================================== */
   var GLB_STUDENT = {
-    boy1: { file: 'student-boy1.glb', v: 3, h: 2.5 },
-    boy2: { file: 'student-boy2.glb', v: 3, h: 2.5 },
-    girl1: { file: 'student-girl1.glb', v: 3, h: 2.5 },
-    girl2: { file: 'student-girl2.glb', v: 3, h: 2.5 }
+    boy1: { file: 'student-boy1.glb', v: 4, h: 2.5 },
+    boy2: { file: 'student-boy2.glb', v: 4, h: 2.5 },
+    girl1: { file: 'student-girl1.glb', v: 4, h: 2.5 },
+    girl2: { file: 'student-girl2.glb', v: 4, h: 2.5 }
   };
   var STUDENT_FAILED = {};
   /* 머리 모양 → 여학생 3D 모델. 나머지 머리(짧은·삐죽·투블럭·울프컷 등)는 남학생 3D 모델 */
@@ -592,7 +592,7 @@
     if (STU3D_Q) { STU3D_Q.push(cb); return; }
     STU3D_Q = [cb];
     var sc = document.createElement('script');
-    sc.src = ASSET_BASE + 'gns-student3d.js?v=6';
+    sc.src = ASSET_BASE + 'gns-student3d.js?v=7';
     sc.onload = function () { var q = STU3D_Q || []; STU3D_Q = null; q.forEach(function (fn) { try { fn(); } catch (e) { } }); };
     sc.onerror = function () { STU3D_Q = null; };
     document.head.appendChild(sc);
@@ -1071,8 +1071,9 @@
     try { R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); } catch (e) { return null; }
     R.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     var scene = new THREE.Scene();
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x4a5468, 1.0));
-    var dl = new THREE.DirectionalLight(0xffffff, 0.75); dl.position.set(2, 4, 3); scene.add(dl);
+    scene.add(new THREE.HemisphereLight(0xfffaf2, 0x6a7488, 0.80));
+    var dl = new THREE.DirectionalLight(0xffffff, 0.58); dl.position.set(-1.6, 3.8, 3.0); scene.add(dl);
+    var df = new THREE.DirectionalLight(0xfff4e6, 0.16); df.position.set(2.6, 1.6, 2.2); scene.add(df);
     var floor = new THREE.Mesh(new THREE.CircleGeometry(1.25, 40), new THREE.MeshBasicMaterial({ color: 0x8FD3FF, transparent: true, opacity: 0.14 }));
     floor.rotation.x = -Math.PI / 2; floor.position.y = 0.005; scene.add(floor);
     var cam = new THREE.PerspectiveCamera(30, 1, 0.05, 60);
@@ -1129,8 +1130,9 @@
       if (!SNAP.R) { SNAP.cv = document.createElement('canvas'); SNAP.R = new THREE.WebGLRenderer({ canvas: SNAP.cv, antialias: true, alpha: true, preserveDrawingBuffer: true }); }
     } catch (e) { return cb(null); }
     var scene = new THREE.Scene();
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x4a5468, 1.0));
-    var dl = new THREE.DirectionalLight(0xffffff, 0.75); dl.position.set(2, 4, 3); scene.add(dl);
+    scene.add(new THREE.HemisphereLight(0xfffaf2, 0x6a7488, 0.80));
+    var dl = new THREE.DirectionalLight(0xffffff, 0.58); dl.position.set(-1.6, 3.8, 3.0); scene.add(dl);
+    var df = new THREE.DirectionalLight(0xfff4e6, 0.16); df.position.set(2.6, 1.6, 2.2); scene.add(df);
     var done = false;
     var rig = buildStudent(av, sid, { onFail: function () { if (!done) { done = true; cb(null); } } });
     if (!rig || rig.failed) return cb(null);
@@ -1152,5 +1154,5 @@
       }, 120);
     })();
   }
-  window.GNS_HERO3D = { build: build, heroById: heroById, Show: Show, fxTick: fxTick, dispose: dispose, version: 17, studentViewer: studentViewer, studentSnapshot: studentSnapshot, buildStudent: buildStudent, studentModelKey: studentModelKey, GLB_STUDENT: GLB_STUDENT };
+  window.GNS_HERO3D = { build: build, heroById: heroById, Show: Show, fxTick: fxTick, dispose: dispose, version: 18, studentViewer: studentViewer, studentSnapshot: studentSnapshot, buildStudent: buildStudent, studentModelKey: studentModelKey, GLB_STUDENT: GLB_STUDENT };
 })();
