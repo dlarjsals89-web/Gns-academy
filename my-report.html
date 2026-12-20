@@ -68,6 +68,10 @@
   footer{color:var(--faint);font-size:11px;text-align:center;padding:14px 4px 4px;line-height:1.8}
   @media (max-width:360px){.cards{grid-template-columns:repeat(3,1fr)}.card .v{font-size:18px}.pill{font-size:9px;padding:3px 4px;min-width:28px}}
   @media print{body{background:#fff;color:#111}section.box,.card{border-color:#ccc;background:#fff}.pill.on{background:#e6f6f4;color:#12706f}}
+.unit[data-u]{cursor:pointer}.unit[data-u]:active{opacity:.85}.unit.opened{border-color:rgba(52,166,167,.6)}
+.uhist{margin:-4px 0 10px 10px;padding:8px 10px;border-left:2px solid rgba(52,166,167,.5);background:rgba(52,166,167,.06);border-radius:0 10px 10px 0}
+.uhist .uh-best{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:#9FB3CC;margin-bottom:6px}.uhist .uh-best b{color:#EAF1FB}
+.uhist .uh-empty{font-size:12.5px;color:#7488AC;padding:4px 0}
 </style>
 </head>
 <body>
@@ -251,7 +255,7 @@
         '<span class="cnt">'+done+'/'+us.length+'단원 완공'+(started?' · 진행 '+started:'')+'</span></summary>';
       us.forEach(function(u){
         var cls=u.full?' done':(u.active?' active':'');
-        html+='<div class="unit'+cls+'"><div class="nm">'+esc(u.n)+'<em>'+(u.full?'🏁 완공':(u.active?'📚 진행 중 ('+u.pass+'/'+u.need.length+')':'시작 전'))+'</em></div><div class="pills">';
+        html+='<div class="unit'+cls+'" data-u="'+esc(u.id)+'" role="button" tabindex="0"><div class="nm">'+esc(u.n)+'<em>'+(u.full?'🏁 완공':(u.active?'📚 진행 중 ('+u.pass+'/'+u.need.length+')':'시작 전'))+'</em></div><div class="pills">';
         STAGES.forEach(function(st){
           var k=st[0], on=!!(cq[u.id]&&cq[u.id][k]);
           if(u.need.indexOf(k)<0){html+='<span class="pill na" title="이 단원은 계산력 시험이 없어요">'+st[1]+'</span>';return;}
@@ -262,6 +266,24 @@
       html+='</details>';
     });
     box.innerHTML=html;
+    /* 📋 단원을 누르면 그 단원의 시험 점수를 모두 펼쳐 보여 준다 (12/20) */
+    function openUnit(el){
+      var nx=el.nextElementSibling;
+      if(nx&&nx.classList.contains('uhist')){nx.remove();el.classList.remove('opened');return;}
+      var id=el.getAttribute('data-u');
+      var rs=uniq.filter(function(r){return String(r.unit)===id;}).sort(function(a,b){return (+b.at||0)-(+a.at||0);});
+      var d=document.createElement('div');d.className='uhist';
+      if(!rs.length){d.innerHTML='<div class="uh-empty">아직 이 단원 시험 기록이 없어요.</div>';}
+      else{
+        var best={};rs.forEach(function(r){var k=r.stage||'';best[k]=Math.max(best[k]||0,Math.round(+r.score||0));});
+        d.innerHTML='<div class="uh-best">'+STAGES.filter(function(st){return best[st[0]]!=null;}).map(function(st){return '<span>'+st[1]+' 최고 <b>'+best[st[0]]+'점</b></span>';}).join('')+'</div>'+
+          rs.map(function(r){var sc=Math.round(+r.score||0),pass=!!r.pass;
+            return '<div class="rec"><span class="date">'+esc(dateLabel(r.at))+'</span><span class="nm">'+esc(STAGE_LONG[r.stage]||r.stage||'')+(r.partial?'<em>부분 채점</em>':'')+'</span><span class="sc">'+sc+'점</span><span class="bg '+(pass?'p':'f')+'">'+(pass?'합격':'다시')+'</span></div>';}).join('');
+      }
+      el.after(d);el.classList.add('opened');
+    }
+    box.addEventListener('click',function(e){var el=e.target.closest('.unit[data-u]');if(el)openUnit(el);});
+    box.addEventListener('keydown',function(e){if(e.key!=='Enter'&&e.key!==' ')return;var el=e.target.closest('.unit[data-u]');if(el){e.preventDefault();openUnit(el);}});
   })();
 
   /* 최근 시험 기록 — 최신순 */
