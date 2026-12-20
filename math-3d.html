@@ -9518,7 +9518,8 @@ window.GNS = GNS;
         Tor(0.9, 0.08, IRON, 3.3, 2.8, 0, 0, Math.PI / 2); rod(3.3, 2.8, 0, 3.3, 3.7, 0.9, 0.06, IRON);
       }
       sym.scale.setScalar(1.5); sym.position.y = Y * (1 - 1.5);   /* 멀리서도 보이게 1.5배(받침 높이 기준) */
-      tmp.add(sym);
+      /* 건물 하나로 확대할 때 카메라 앞을 가리지 않게 따로 구워 두고 그때만 숨긴다 */
+      var symW = new THREE.Group(); symW.add(sym); env.centerTool = bakeGroup(symW); g.add(env.centerTool);
       /* 🏞️ 섬 전체 풍경 — 그 시대·그 땅의 모습으로 빈 땅을 채운다(원장님 2026-12-21 「섬 분위기 다시 점검」) */
       eraLandscape(kind, T, tmp, P, env.lots || []);
       g.add(bakeGroup(tmp));
@@ -10277,12 +10278,16 @@ window.GNS = GNS;
     dir.normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.38);
     var el = 0.36, dist = Math.max(30, top * 3.1 + 18) * (layoutMode === 'port' ? 1.35 : 1);
     if (isl._climbFlag) isl._climbFlag.group.visible = false;
+    eraCenterTools(false);
     var pos = tgt.clone().addScaledVector(dir, Math.cos(el) * dist); pos.y += Math.sin(el) * dist;
     fly.pos.copy(pos); fly.target.copy(tgt); fly.active = true; controls.enabled = false;
     ERA_ZOOM.id = u.id;
   }
+  function eraCenterTools(on) {
+    ISLANDS.forEach(function (i) { if (i.env && i.env.centerTool) i.env.centerTool.visible = on; });
+  }
   function eraUnzoom() {
-    var isl = islById[view]; ERA_ZOOM.id = null;
+    var isl = islById[view]; ERA_ZOOM.id = null; eraCenterTools(true);
     if (!isl) return;
     try { climbApplyVisuals(); } catch (e) { }
     fly.pos.copy(isl.focusPos); fly.target.copy(isl.focusTarget); fly.active = true; controls.enabled = false;
@@ -10806,7 +10811,7 @@ window.GNS = GNS;
   var fly = { active: false, pos: new THREE.Vector3(), target: new THREE.Vector3() };
   function setView(name, instant, opts) {
     opts = opts || {};
-    ERA_ZOOM.id = null;
+    ERA_ZOOM.id = null; eraCenterTools(true);
     if (name !== 'all' && !islById[name]) name = 'all';
     view = name;
     state.view = name;
