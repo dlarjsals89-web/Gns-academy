@@ -9382,21 +9382,103 @@ window.GNS = GNS;
       var P = (th && th.palette) || THEME.basic.palette, y0 = T.heightAt(0, 0), tmp = new THREE.Group();
       put(tmp, new THREE.CylinderGeometry(11.6, 12.2, 0.4, 32), M(P.stone2), 0, y0 + 0.1, 0);
       put(tmp, new THREE.CylinderGeometry(10.6, 10.6, 0.42, 32), M(P.stone), 0, y0 + 0.14, 0);
-      /* 연못 — 시대마다 물빛이 조금씩 다르다 */
-      put(tmp, new THREE.CylinderGeometry(4.6, 4.8, 0.5, 24), M(P.stone2), 0, y0 + 0.35, 0);
-      put(tmp, new THREE.CylinderGeometry(4.1, 4.1, 0.52, 24), stdMat(0x5FB8D6, { roughness: 0.2, metalness: 0.2, emissive: 0x2F7FA8, emissiveIntensity: 0.25 }), 0, y0 + 0.38, 0);
-      var sym = new THREE.Group();
-      function S(geo, col, x, y, z, ry) { return put(sym, geo, M(col), x || 0, y0 + y, z || 0, 0, ry || 0, 0); }
-      if (kind === 'egypt') { S(new THREE.CylinderGeometry(0.3, 0.42, 6.0, 4), P.wall, 0, 3.6, 0, Math.PI / 4); S(new THREE.ConeGeometry(0.42, 0.8, 4), P.gold, 0, 7.0, 0, Math.PI / 4); }
-      else if (kind === 'greece') { S(new THREE.CylinderGeometry(0.9, 1.0, 1.2, 10), P.wall, 0, 1.2, 0); put(sym, new THREE.SphereGeometry(0.7, 8, 6), G(P.glow), 0, y0 + 2.2, 0); }
-      else if (kind === 'rome') { S(new THREE.CylinderGeometry(0.5, 0.6, 6.4, 10), P.wall, 0, 3.8, 0); S(new THREE.BoxGeometry(1.0, 1.0, 1.0), P.gold, 0, 7.4, 0); }
-      else if (kind === 'silla') { S(new THREE.BoxGeometry(1.0, 1.6, 1.0), P.stone, 0, 1.4, 0); S(new THREE.ConeGeometry(1.2, 0.8, 4), P.stone2, 0, 2.6, 0, Math.PI / 4); put(sym, new THREE.BoxGeometry(0.5, 0.4, 0.5), G(P.glow), 0, y0 + 1.5, 0.3); }
-      else if (kind === 'islam') { var ring = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.12, 6, 28), M(P.gold)); ring.position.set(0, y0 + 2.6, 0); sym.add(ring); var r2 = ring.clone(); r2.rotation.y = Math.PI / 2; sym.add(r2); S(new THREE.CylinderGeometry(0.2, 0.3, 1.4, 6), P.gold, 0, 1.2, 0); }
-      else if (kind === 'medieval') { S(new THREE.CylinderGeometry(1.0, 1.0, 1.0, 10), P.stone, 0, 1.0, 0); S(new THREE.BoxGeometry(0.2, 2.4, 0.2), P.wood, -0.7, 2.6, 0); S(new THREE.BoxGeometry(0.2, 2.4, 0.2), P.wood, 0.7, 2.6, 0); S(new THREE.BoxGeometry(1.8, 0.4, 0.4), P.roof, 0, 3.9, 0); }
-      else if (kind === 'renaissance') { S(new THREE.CylinderGeometry(1.4, 1.8, 0.8, 12), P.wall, 0, 1.0, 0); S(new THREE.CylinderGeometry(0.4, 0.5, 1.6, 8), P.wall2, 0, 2.2, 0); S(new THREE.CylinderGeometry(0.9, 0.4, 0.4, 10), P.wall, 0, 3.2, 0); }
-      else if (kind === 'c17') { S(new THREE.CylinderGeometry(0.6, 0.8, 1.6, 8), P.wall, 0, 1.4, 0); put(sym, new THREE.SphereGeometry(0.6, 10, 8), M(P.gold), 0, y0 + 2.8, 0); }
-      else if (kind === 'joseon') { S(new THREE.BoxGeometry(2.6, 0.3, 2.6), P.wood, 0, 1.6, 0); [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (c) { S(new THREE.CylinderGeometry(0.12, 0.12, 2.0, 6), P.roof, c[0], 1.4, c[1]); }); S(new THREE.ConeGeometry(2.3, 1.2, 4), P.roof2, 0, 3.1, 0, Math.PI / 4); }
-      else if (kind === 'modern') { S(new THREE.CylinderGeometry(0.12, 0.16, 4.0, 6), P.dark, 0, 2.4, 0); put(sym, new THREE.SphereGeometry(0.45, 8, 6), G(0xFFF0C0), 0, y0 + 4.6, 0); S(new THREE.CylinderGeometry(1.4, 1.6, 0.8, 12), P.wall, 0, 1.0, 0); }
+      /* 📐 섬 가운데 — 그 시대의 수학 도구(원장님 2026-12-21 「수학도구!!」) */
+      put(tmp, new THREE.CylinderGeometry(6.4, 6.9, 0.5, 28), M(P.stone2), 0, y0 + 0.35, 0);
+      put(tmp, new THREE.CylinderGeometry(5.8, 5.8, 0.54, 28), M(P.stone), 0, y0 + 0.37, 0);
+      var sym = new THREE.Group(), Y = y0 + 0.64;
+      function B(w, h, d, col, x, y, z, rx, ry, rz) { return put(sym, new THREE.BoxGeometry(w, h, d), M(col), x || 0, Y + y, z || 0, rx || 0, ry || 0, rz || 0); }
+      function Cy(rt, rb, h, seg, col, x, y, z, rx, ry, rz) { return put(sym, new THREE.CylinderGeometry(rt, rb, h, seg || 10), M(col), x || 0, Y + y, z || 0, rx || 0, ry || 0, rz || 0); }
+      function Tor(r, tube, col, x, y, z, rx, ry, rz) { return put(sym, new THREE.TorusGeometry(r, tube, 6, 36), M(col), x || 0, Y + y, z || 0, rx || 0, ry || 0, rz || 0); }
+      function Ba(r, col, x, y, z) { return put(sym, new THREE.SphereGeometry(r, 8, 6), M(col), x || 0, Y + y, z || 0); }
+      function rod(x0, y0r, z0, x1, y1, z1, r, col) {
+        var dx = x1 - x0, dy = y1 - y0r, dz = z1 - z0, L = Math.hypot(dx, dy, dz);
+        var m = put(sym, new THREE.CylinderGeometry(r, r, L, 6), M(col), (x0 + x1) / 2, Y + (y0r + y1) / 2, (z0 + z1) / 2);
+        m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dx, dy, dz).normalize()); return m;
+      }
+      var WOOD = 0x8A5E36, ROPE = 0xD8B878, GOLD = 0xE8C050, BRASS = 0xC8963A, IRON = 0x4A4A50;
+      if (kind === 'egypt') {
+        /* 3·4·5 매듭 밧줄 직각삼각형 + 메르케트(다림추 측량대) */
+        var a = [-2.4, 0.2, -1.6], b = [2.4, 0.2, -1.6], c = [-2.4, 0.2, 2.0];
+        rod(a[0], a[1], a[2], b[0], b[1], b[2], 0.07, ROPE); rod(a[0], a[1], a[2], c[0], c[1], c[2], 0.07, ROPE); rod(b[0], b[1], b[2], c[0], c[1], c[2], 0.07, ROPE);
+        for (var k = 0; k <= 4; k++) Ba(0.14, 0x6A4A2A, -2.4 + k * 1.2, 0.2, -1.6);
+        for (var k2 = 0; k2 <= 3; k2++) Ba(0.14, 0x6A4A2A, -2.4, 0.2, -1.6 + k2 * 1.2);
+        [a, b, c].forEach(function (q) { Cy(0.08, 0.1, 0.8, 5, WOOD, q[0], 0.4, q[2]); });
+        rod(1.6, 0, 2.2, 2.6, 6.4, 1.6, 0.14, WOOD); rod(3.6, 0, 2.2, 2.6, 6.4, 1.6, 0.14, WOOD); rod(2.6, 0, 0.6, 2.6, 6.4, 1.6, 0.14, WOOD);
+        rod(2.6, 6.4, 1.6, 2.6, 2.2, 1.6, 0.03, ROPE); Cy(0.001, 0.32, 0.6, 8, GOLD, 2.6, 1.6, 1.6, Math.PI);
+      } else if (kind === 'greece') {
+        /* 유클리드의 거대한 컴퍼스와 자 — 바닥에 그려진 원 */
+        Tor(3.4, 0.06, 0x4A5A8A, 0, 0.05, 0, Math.PI / 2);
+        B(7.4, 0.18, 0.5, 0xE8E2D2, 0, 0.1, 3.8, 0, 0.0, 0);
+        rod(-1.6, 0.1, 0, 0, 8.2, 0, 0.16, GOLD); rod(1.8, 0.1, 0.4, 0, 8.2, 0, 0.16, GOLD);
+        Ba(0.42, GOLD, 0, 8.3, 0); Cy(0.1, 0.1, 1.0, 6, GOLD, 0, 9.0, 0);
+        Cy(0.001, 0.12, 0.6, 6, IRON, -1.6, 0.3, 0, Math.PI); Cy(0.08, 0.08, 0.4, 6, 0x2A2A3A, 1.8, 0.3, 0.4);
+        rod(-0.8, 4.2, 0, 0.9, 4.3, 0.2, 0.08, GOLD);
+      } else if (kind === 'rome') {
+        /* 로마 주판 + 한나라 산가지 묶음 */
+        B(6.2, 0.4, 1.0, WOOD, 0, 0.2, 0); B(6.2, 0.4, 1.0, WOOD, 0, 4.6, 0); B(0.4, 4.8, 1.0, WOOD, -2.9, 0.2, 0); B(0.4, 4.8, 1.0, WOOD, 2.9, 0.2, 0);
+        B(5.6, 0.18, 0.9, WOOD, 0, 3.4, 0);
+        for (var r = 0; r < 8; r++) {
+          var x = -2.4 + r * 0.69; Cy(0.04, 0.04, 4.2, 5, IRON, x, 2.5, 0);
+          for (var bd = 0; bd < 4; bd++) Ba(0.24, (r + bd) % 3 ? 0xC8463A : 0xF0E2C0, x, 0.9 + bd * 0.5 + (r % 3) * 0.3, 0);
+          Ba(0.24, 0xF0E2C0, x, 3.9 + (r % 2) * 0.3, 0);
+        }
+        for (var s = 0; s < 9; s++) { var m3 = Cy(0.05, 0.05, 2.4, 5, 0xE8D8A8, 2.4 + (s % 3) * 0.14, 0.2, 2.4 + Math.floor(s / 3) * 0.14, Math.PI / 2, 0, 0); }
+      } else if (kind === 'silla') {
+        /* 해시계 — 원반 눈금과 비스듬한 그림자 막대 */
+        Cy(3.2, 3.4, 0.5, 32, 0xC8C0AC, 0, 0.25, 0);
+        for (var h = 0; h < 12; h++) { var ha = h / 12 * Math.PI - Math.PI; B(2.2, 0.06, 0.08, 0x3A3A3A, Math.cos(ha) * 1.8, 0.52, Math.sin(ha) * 1.8, 0, -ha, 0); }
+        var gn = new THREE.Shape(); gn.moveTo(0, 0); gn.lineTo(2.8, 0); gn.lineTo(0, 4.2); gn.closePath();
+        var gg = new THREE.ExtrudeGeometry(gn, { depth: 0.2, bevelEnabled: false }); gg.translate(-0.6, 0, -0.1);
+        put(sym, gg, M(BRASS), 0, Y + 0.5, 0, 0, Math.PI / 2, 0);
+        Ba(0.28, GOLD, 0, 4.9, 0.6);
+      } else if (kind === 'islam') {
+        /* 아스트롤라베 — 세워진 황동 원반과 레테(별 그물) */
+        B(1.6, 0.8, 1.2, 0x6A4A2A, 0, 0.0, 0); rod(-0.5, 0.8, 0, 0, 2.0, 0, 0.12, BRASS); rod(0.5, 0.8, 0, 0, 2.0, 0, 0.12, BRASS);
+        Tor(2.6, 0.22, BRASS, 0, 4.8, 0); Cy(2.5, 2.5, 0.08, 36, 0xB8863A, 0, 4.8, -0.06, Math.PI / 2);
+        Tor(1.8, 0.07, GOLD, 0, 4.8, 0.08); Tor(1.0, 0.07, GOLD, 0, 4.8, 0.08);
+        for (var sp = 0; sp < 8; sp++) { var sa = sp / 8 * TAU; rod(0, 4.8, 0.1, Math.cos(sa) * 2.4, 4.8 + Math.sin(sa) * 2.4, 0.1, 0.05, GOLD); }
+        rod(-2.6, 4.8, 0.2, 2.6, 4.8, 0.2, 0.1, IRON); Tor(0.35, 0.1, BRASS, 0, 7.6, 0); Ba(0.18, GOLD, 0, 4.8, 0.25);
+      } else if (kind === 'medieval') {
+        /* 커다란 모래시계 */
+        Cy(1.9, 1.9, 0.4, 12, WOOD, 0, 0, 0); Cy(1.9, 1.9, 0.4, 12, WOOD, 0, 7.6, 0);
+        for (var pi = 0; pi < 4; pi++) { var pa = pi / 4 * TAU + Math.PI / 4; Cy(0.14, 0.14, 7.2, 6, WOOD, Math.cos(pa) * 1.6, 0.4, Math.sin(pa) * 1.6); }
+        put(sym, new THREE.CylinderGeometry(0.12, 1.3, 3.4, 16), stdMat(0xDDEEFF, { roughness: 0.1, metalness: 0.1, opacity: 0.45 }), 0, Y + 2.1, 0);
+        put(sym, new THREE.CylinderGeometry(1.3, 0.12, 3.4, 16), stdMat(0xDDEEFF, { roughness: 0.1, metalness: 0.1, opacity: 0.45 }), 0, Y + 5.5, 0);
+        Cy(1.0, 1.25, 1.0, 16, 0xE8C878, 0, 0.6, 0); Cy(0.1, 0.8, 1.0, 16, 0xE8C878, 0, 4.4, 0);
+        Cy(0.03, 0.03, 2.6, 4, 0xE8C878, 0, 1.4, 0);
+      } else if (kind === 'renaissance') {
+        /* 원근법 — 이젤의 격자 틀과 소실점으로 모이는 바닥 */
+        rod(-1.4, 0, 0.8, -0.6, 6.4, 0, 0.12, WOOD); rod(1.4, 0, 0.8, 0.6, 6.4, 0, 0.12, WOOD); rod(0, 0, -1.4, 0, 6.0, 0.1, 0.12, WOOD);
+        B(3.6, 2.8, 0.12, 0xF4EEDF, 0, 2.6, 0.5);
+        for (var gx = 0; gx <= 4; gx++) B(0.05, 2.8, 0.16, 0x3A2A1A, -1.8 + gx * 0.9, 2.6, 0.5);
+        for (var gy = 0; gy <= 3; gy++) B(3.6, 0.05, 0.16, 0x3A2A1A, 0, 2.6 + gy * 0.93, 0.5);
+        for (var ln = 0; ln < 7; ln++) rod(-3.0 + ln, 0.05, 4.2, 0, 0.05, -3.4, 0.05, 0x4A3A2A);
+        for (var tl = 0; tl < 5; tl++) B(6.0 - tl * 1.0, 0.04, 0.05, 0x4A3A2A, 0, 0.06, 4.0 - tl * 1.4);
+      } else if (kind === 'c17') {
+        /* 갈릴레오의 망원경(삼각대) + 계산자 */
+        rod(-1.4, 0, 1.0, 0, 3.6, 0, 0.1, WOOD); rod(1.4, 0, 1.0, 0, 3.6, 0, 0.1, WOOD); rod(0, 0, -1.6, 0, 3.6, 0, 0.1, WOOD);
+        var tube = rod(-2.6, 2.4, 1.4, 2.8, 6.6, -1.8, 0.32, 0x8A3A2A); rod(2.4, 6.3, -1.5, 3.4, 7.1, -2.2, 0.42, BRASS); rod(-2.6, 2.4, 1.4, -3.0, 2.1, 1.7, 0.2, BRASS);
+        B(5.4, 0.22, 0.7, 0xF0E6C8, 0.4, 0.1, 3.4); B(4.2, 0.24, 0.35, 0xE0D0A8, 0.8, 0.32, 3.4);
+        for (var tk = 0; tk < 12; tk++) B(0.04, 0.05, 0.3, 0x2A2A2A, -2.0 + tk * 0.42, 0.24, 3.2);
+      } else if (kind === 'joseon') {
+        /* 혼천의(겹고리 천문 기구) + 측우기 */
+        B(2.6, 0.5, 2.6, 0x5A4A3A, 0, 0, 0);
+        rod(-1.0, 0.5, 0, -0.4, 2.6, 0, 0.12, 0x2A2A2A); rod(1.0, 0.5, 0, 0.4, 2.6, 0, 0.12, 0x2A2A2A);
+        Tor(2.4, 0.12, BRASS, 0, 4.8, 0); Tor(2.4, 0.12, BRASS, 0, 4.8, 0, Math.PI / 2); Tor(2.4, 0.1, GOLD, 0, 4.8, 0, Math.PI / 2, 0, 0.4);
+        Tor(1.6, 0.1, GOLD, 0, 4.8, 0, 0.6, 0.6, 0); Tor(2.4, 0.08, BRASS, 0, 4.8, 0, Math.PI / 2, Math.PI / 2, 0);
+        rod(0, 2.0, 0, 0, 7.6, 0, 0.06, IRON); Ba(0.5, 0x3A6EA8, 0, 4.8, 0);
+        B(1.4, 0.8, 1.4, 0xB8B0A0, 3.2, 0, 2.4); Cy(0.4, 0.4, 1.6, 12, 0x6A6A70, 3.2, 0.8, 2.4);
+      } else if (kind === 'modern') {
+        /* 배비지의 계산 기계 — 톱니바퀴 기둥 */
+        B(5.4, 0.5, 2.6, IRON, 0, 0, 0); B(5.4, 0.4, 2.6, IRON, 0, 5.6, 0);
+        for (var col = 0; col < 5; col++) {
+          var cx = -2.0 + col * 1.0; Cy(0.08, 0.08, 5.2, 6, 0xB8B8C0, cx, 0.5, 0);
+          for (var gr = 0; gr < 6; gr++) { Cy(0.42, 0.42, 0.24, 12, gr % 2 ? BRASS : GOLD, cx, 0.9 + gr * 0.8, 0); }
+        }
+        for (var pc = 0; pc < 4; pc++) { var pa2 = [[-2.5, -1.1], [2.5, -1.1], [2.5, 1.1], [-2.5, 1.1]][pc]; Cy(0.12, 0.12, 5.2, 6, IRON, pa2[0], 0.5, pa2[1]); }
+        Tor(0.9, 0.08, IRON, 3.3, 2.8, 0, 0, Math.PI / 2); rod(3.3, 2.8, 0, 3.3, 3.7, 0.9, 0.06, IRON);
+      }
+      sym.scale.setScalar(1.5); sym.position.y = Y * (1 - 1.5);   /* 멀리서도 보이게 1.5배(받침 높이 기준) */
       tmp.add(sym);
       /* 🏞️ 섬 전체 풍경 — 그 시대·그 땅의 모습으로 빈 땅을 채운다(원장님 2026-12-21 「섬 분위기 다시 점검」) */
       eraLandscape(kind, T, tmp, P, env.lots || []);
