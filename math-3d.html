@@ -7773,6 +7773,37 @@ window.GNS = GNS;
   var PORT_TOP = 108, PORT_BOT = 104;
   var PORT_BOT_SHEET = 136;   /* 섬 안에서 단원 미니바가 떠도 가리지 않게 */
 
+  /* 2026-12-20 — 실제 폰 브라우저(주소창·내비바)와 진도표 앱 WebView 는 세로가 600~700px 뿐이다.
+     예전 여백(위 108·아래 104)과 S자 등반로의 세로 간격(574)을 그대로 두면 세로 맞춤 때문에
+     카메라가 멀리 물러나 섬이 작아졌다. 상·하 여백을 실제 UI(상단 바 44·하단 바 50)에 맞춰
+     줄이고, 화면이 낮으면 S자 세로 간격을 접어(portYS) 가로 맞춤 거리만큼 가까이 당긴다.
+     → 390×700·360×680·360×600 어디서나 390×844 만큼 섬이 큼직하게 화면을 채운다. */
+  var PORT_ALL_TOP = 54, PORT_ALL_BOT = 66, PORT_ALL_LEFT = 4, PORT_ALL_RIGHT = 76;
+  var PORT_Y_MID = 309;                       /* LAYOUT.port 세로(22~596)의 가운데 */
+  var portYS = 1;                             /* 폰 세로 현재 세로 압축률(1 = 원래 간격) */
+  function portAllScaleY() {
+    if (layoutMode !== 'port') return 1;
+    var W = window.innerWidth, H = Math.max(1, window.innerHeight);
+    var K = 2 * Math.tan(camera.fov * Math.PI / 360);
+    var cEl = Math.cos(0.15);
+    var xMin = 1e9, xMax = -1e9, yMin = 1e9, yMax = -1e9, maxR = 0;
+    Object.keys(THEME).forEach(function (id) {
+      var th = THEME[id], p = th && LAYOUT.port[th.tier];
+      if (!p) return;
+      xMin = Math.min(xMin, p[0]); xMax = Math.max(xMax, p[0]);
+      yMin = Math.min(yMin, p[1]); yMax = Math.max(yMax, p[1]);
+      if (th.R) maxR = Math.max(maxR, th.R);
+    });
+    var AW = (xMax - xMin) + 2 * maxR;              /* 전체 보기의 가로 실루엣 폭 */
+    var availW = Math.max(0.3, (W - PORT_ALL_LEFT - PORT_ALL_RIGHT) / W);
+    var availH = Math.max(0.3, (H - PORT_ALL_TOP - PORT_ALL_BOT) / H);
+    var dW = AW / (K * (W / H) * availW);           /* 가로에 꽉 차는 가장 가까운 거리 */
+    var hWorld = K * dW * availH;                   /* 그 거리에서 세로로 들어가는 높이(월드) */
+    var over = 86;                                  /* 꼭대기(32) + 바위 꼬리(54) 여유 */
+    var ys = (hWorld / cEl - over) / (yMax - yMin);
+    return Math.max(0.74, Math.min(1.14, ys));
+  }
+
   function computeViewAll() {
     var pts = [];
     /* 2026-12-20 — 전체 보기에서 섬 이름표(.biome-label)를 없앤 만큼, 이름표 여유를 빼고
@@ -7786,6 +7817,7 @@ window.GNS = GNS;
         pts.push(new THREE.Vector3(x, c.y + 30, z));
       }
       pts.push(new THREE.Vector3(c.x, c.y + topAllow, c.z));
+      if (layoutMode === 'port') pts.push(new THREE.Vector3(c.x, c.y - 54, c.z));   /* 바위 밑동 꼬리까지 실루엣에 포함 */
     });
     var minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, minZ = 1e9, maxZ = -1e9;
     ISLANDS.forEach(function (isl) {
@@ -7798,7 +7830,7 @@ window.GNS = GNS;
     var el = layoutMode === 'port' ? 0.15 : 0.34, az = 0.0;
     var dir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
     var narrow = (layoutMode === 'port');
-    var fit = fitView(pts, target, dir, narrow ? PORT_TOP : 74, narrow ? PORT_BOT : 100, narrow ? 14 : 24, narrow ? 80 : 112, true);
+    var fit = fitView(pts, target, dir, narrow ? PORT_ALL_TOP : 74, narrow ? PORT_ALL_BOT : 100, narrow ? PORT_ALL_LEFT : 24, narrow ? PORT_ALL_RIGHT : 112, true);
     VIEW_ALL_POS.copy(fit.pos); VIEW_ALL_TARGET.copy(fit.target);
   }
 
@@ -7808,16 +7840,26 @@ window.GNS = GNS;
     var c = isl.center;
     var target = new THREE.Vector3(c.x, c.y + f.ty, c.z);
     var dir = new THREE.Vector3(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az));
-    var pts = [], R = isl.R * 1.0;
+    var narrow = (layoutMode === 'port');
+    /* 2026-12-20 — 폰에서는 단원 터·건물이 모여 있는 안쪽(0.78R)을 안전 영역에 꽉 채워 크게 당긴다.
+       (예전엔 섬 전체 테두리까지 담느라 작았다 — 원장님 "확대했을때 이정도 보이게") */
+    var pts = [], R = isl.R * (narrow ? 0.78 : 1.0);
     for (var k = 0; k < 12; k++) {
       var a = k / 12 * TAU, x = c.x + Math.cos(a) * R, z = c.z + Math.sin(a) * R;
       pts.push(new THREE.Vector3(x, c.y - 14, z));
       pts.push(new THREE.Vector3(x, c.y + 12, z));
     }
     pts.push(new THREE.Vector3(c.x, c.y + Math.max(40, isl.labelY + 8), c.z));
-    var aspect = window.innerWidth / Math.max(1, window.innerHeight);
-    var narrow = (layoutMode === 'port');
-    var fit = fitView(pts, target, dir, narrow ? 96 : 84, narrow ? PORT_BOT_SHEET : 136, narrow ? 28 : 20, narrow ? 88 : 20);
+    var fit;
+    if (narrow) {
+      /* 바위 밑동 꼬리(-52)까지 세로 안전 영역에. 좌우는 왼쪽 4px, 오른쪽은 등산 고도계
+         (오른쪽 6 + 폭 64 + 여백 4 = 74)를 피한 자리까지 — 섬 테두리 바위는 화면 끝·고도계 뒤로
+         살짝 걸치고, 단원 이름표는 placeLotTags 가 이 안전 영역 안으로 붙잡아 잘림이 없다. */
+      pts.push(new THREE.Vector3(c.x, c.y - 52, c.z));
+      fit = fitView(pts, target, dir, 66, 100, 4, 74);
+    } else {
+      fit = fitView(pts, target, dir, 84, 136, 20, 20);
+    }
     return { pos: fit.pos, target: fit.target };
   }
 
@@ -8324,10 +8366,13 @@ window.GNS = GNS;
 
   function applyLayout(mode) {
     layoutMode = mode;
+    portYS = (mode === 'port') ? portAllScaleY() : 1;
     var L = LAYOUT[mode];
     ISLANDS.forEach(function (isl) {
       var p = L[THEME[isl.id].tier] || [0, 0, 0];
-      isl.center.set(p[0], p[1], p[2]);
+      /* 폰 세로가 낮으면 S자 등반로의 세로 간격만 가운데 기준으로 접는다(가로는 그대로) */
+      var py = (mode === 'port') ? PORT_Y_MID + (p[1] - PORT_Y_MID) * portYS : p[1];
+      isl.center.set(p[0], py, p[2]);
       isl.group.position.copy(isl.center);
       refreshLabelAnchor(isl);
       var fc = islandFocusCamera(isl);
@@ -8774,12 +8819,15 @@ window.GNS = GNS;
       var tg = REL.tags[j];
       var top = tg.rec ? tg.rec.top : 6;
       relV.set(tg.isl.center.x + tg.lot.x, tg.isl.center.y + tg.lot.gy + top, tg.isl.center.z + tg.lot.z).project(camera);
+      var rw0 = tg.w || 96, sf0 = safeAreaRect();
+      var rx0 = (relV.x * 0.5 + 0.5) * window.innerWidth, ry0 = (-relV.y * 0.5 + 0.5) * window.innerHeight - 16;
+      /* 이름표가 화면 끝·등산 고도계 뒤로 잘리지 않게 안전 영역 안으로 붙잡아 둔다 */
       pos.push({
         tg: tg,
-        x: (relV.x * 0.5 + 0.5) * window.innerWidth,
-        y: (-relV.y * 0.5 + 0.5) * window.innerHeight - 16,
+        x: Math.max(sf0.l + rw0 / 2, Math.min(sf0.r - rw0 / 2, rx0)),
+        y: Math.max(sf0.t + 12, Math.min(sf0.b - 12, ry0)),
         vis: relV.z > -1 && relV.z < 1 && tg.isl.group.visible,
-        w: tg.w || 96
+        w: rw0
       });
     }
     /* 이름표끼리 겹치면 한 칸씩 위로 쌓는다 */
@@ -9373,8 +9421,30 @@ window.GNS = GNS;
     });
     LOT_TAGS.islId = isl.id;
   }
+  /* 단원 이름표가 화면 밖·등산 고도계 뒤로 잘리지 않게 붙잡을 안전 영역(px).
+     실제 UI 박스를 읽어서 계산하고, 화면 크기·보기가 바뀔 때만 다시 읽는다(매 프레임 DOM 읽기 X). */
+  var SAFE_CACHE = { key: '', r: null };
+  function safeAreaRect() {
+    var W = window.innerWidth, H = window.innerHeight;
+    var key = W + 'x' + H + '|' + view;
+    if (SAFE_CACHE.key === key && SAFE_CACHE.r) return SAFE_CACHE.r;
+    var r = { l: 3, t: 48, r: W - 3, b: H - 4 };
+    var hud = document.getElementById('climb-hud');
+    if (hud) { var hb = hud.getBoundingClientRect(); if (hb.width > 0 && hb.height > 0 && hb.left > W * 0.5) r.r = Math.min(r.r, hb.left - 3); }
+    var tb = document.getElementById('topbar');
+    if (tb) { var tbb = tb.getBoundingClientRect(); if (tbb.height > 0) r.t = Math.max(r.t, tbb.bottom + 2); }
+    var tp = document.getElementById('tp-toggle');
+    if (tp) { var tr = tp.getBoundingClientRect(); if (tr.width > 0 && tr.height > 0 && tr.top > H * 0.5) r.b = Math.min(r.b, tr.top - 3); }
+    var bb = document.getElementById('buildbar');
+    if (bb) { var bbr = bb.getBoundingClientRect(); if (bbr.height > 0) r.b = Math.min(r.b, bbr.top - 3); }
+    r.l = Math.max(2, r.l); r.r = Math.min(W - 2, r.r); r.t = Math.max(2, r.t); r.b = Math.min(H - 2, r.b);
+    if (r.r - r.l < 40) r.r = W - 2;
+    SAFE_CACHE.key = key; SAFE_CACHE.r = r;
+    return r;
+  }
   function placeLotTags(isl) {
     var W = window.innerWidth, H = window.innerHeight;
+    var safe = safeAreaRect();
     var relIds = {};
     for (var r = 0; r < REL.tags.length; r++) { var rt = REL.tags[r]; if (rt.lot && rt.lot.u) relIds[rt.lot.u.id] = 1; }
     var items = [];
@@ -9388,9 +9458,15 @@ window.GNS = GNS;
       var dist = lotV.distanceTo(camera.position);
       lotV.project(camera);
       var x = (lotV.x * 0.5 + 0.5) * W, y = (-lotV.y * 0.5 + 0.5) * H - 12;
-      var ok = !fly.active && lotV.z > -1 && lotV.z < 1 && x > 0 && x < W && y > 70 && y < H - 140 &&
+      var ok = !fly.active && lotV.z > -1 && lotV.z < 1 && x > 0 && x < W && y > 40 && y < H - 60 &&
         state.selected !== u.id && !relIds[u.id];
-      items.push({ t: t, x: x, y: y, d: dist, ok: ok });
+      /* 안전 영역(고도계 왼쪽·상단 바 아래·하단 버튼 위) 안으로 이름표를 붙잡아 둔다 —
+         섬을 크게 확대해 바깥 터의 이름표가 화면 끝·고도계에 잘리는 일이 없다. */
+      var hw = t.w * 0.5, hh = t.h * 0.5;
+      var cx = Math.max(safe.l + hw, Math.min(safe.r - hw, x));
+      var cy = Math.max(safe.t + hh, Math.min(safe.b - hh, y));
+      if (t.w > safe.r - safe.l || t.h > safe.b - safe.t) ok = false;
+      items.push({ t: t, x: cx, y: cy, d: dist, ok: ok });
     }
     items.sort(function (a, b) { return a.d - b.d; });
     var placed = [], dim = !!state.selected;
@@ -9578,6 +9654,9 @@ window.GNS = GNS;
       renderer.setSize(window.innerWidth, window.innerHeight);
       var want = wantedLayout();
       if (want !== layoutMode) applyLayout(want);
+      /* 폰 세로는 주소창이 접히고 펴질 때마다 높이가 바뀐다 — 높이에 맞춰 S자 세로 간격을
+         다시 접고(portYS) 전체 보기 카메라를 다시 잡는다. */
+      else if (layoutMode === 'port') applyLayout('port');
       else { ISLANDS.forEach(function (isl) { var fc = islandFocusCamera(isl); isl.focusPos.copy(fc.pos); isl.focusTarget.copy(fc.target); }); computeViewAll(); }
       setView(view, true);
     }, 160);
