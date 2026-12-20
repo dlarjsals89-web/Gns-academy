@@ -1,5 +1,5 @@
 -- =====================================================================
--- GNS 진도표 학생 앱 · 로그인(RPC) SQL  (v1.2.1 — 원장 이름 로그인 추가)
+-- GNS 진도표 학생 앱 · 로그인(RPC) SQL  (v1.3 — 원장 로그인 보안 강화)
 --   실행 방법: Supabase → SQL Editor → 아래 전체를 붙여넣고 Run (한 번만 · 다시 실행해도 안전)
 --   · v1.2.1 앱의 '원장 이름 로그인'을 쓰려면 이 파일을 SQL Editor 에서 한 번 다시 실행해야 합니다.
 --   · 여러 번 실행해도 안전합니다 (idempotent).
@@ -18,11 +18,14 @@
 --        · 원장 이름 로그인 (v1.2.1)
 --          입력한 이름이 '임건민' · '원장' · '원장님' · 'principal' 이고(일반 학생 명부에서 못 찾았을 때),
 --          PIN 이 원장 PIN 이면 sid='principal', name='임건민 (원장)', grade='전체' 세션을 발급합니다.
---          원장 PIN 우선순위: gns_state(students 문서)의 adminPin → settings.adminPin →
---                             코드/roster 기본값 '9393'
+--          원장 PIN 우선순위: gns_state(students 문서)의 adminPin → settings.adminPin
+--          (v1.3: 기본값 9393 은 더 이상 받지 않음 · 원장 PIN 4~8자리 · 원장은 3회 실패 → 1시간 잠금)
+--          원장 PIN 설정(SQL Editor 에서 원장님이 직접, 숫자 부분만 바꿔 실행):
+--            update public.gns_state set students = jsonb_set(students, '{adminPin}',
+--              to_jsonb(encode(extensions.digest('여기에새PIN', 'sha256'), 'hex'))) where id = 'gns-main';
 --          (adminPin 은 4자리 평문 · SHA-256 hex 64자리 · gns-wallet 원장 잠금 해시(FNV-1a 8자리) ·
 --           {pin:'9393'} 또는 {salt,hash,alg:'sha256'} 객체를 모두 받습니다.)
---          실패 5회 → 10분 잠금은 학생과 같게 적용합니다(원장 이름들은 한 잠금 칸 '@principal' 을 함께 씀).
+--          원장 이름들은 한 잠금 칸 '@principal' 을 함께 씀 (v1.3: 3회 실패 → 1시간 잠금).
 --     4) gns_student_pull(token)
 --          → { ok:true, student(pin·memo 제외), records(본인 것만), updated_at }
 --          · sid='principal' 세션이면 개인정보 없는 원장 체험용 학생 객체
@@ -139,13 +142,13 @@ begin
     return jsonb_build_object('ok', false, 'error', 'BAD_INPUT',
       'message', '이름과 4자리 비밀번호를 넣어 주세요.');
   end if;
-  if v_pin !~ '^[0-9]{4}$' then
+  -- 원장 호칭/성함인가 · 시도 횟수 칸(원장 이름들은 한 칸을 함께 쓴다)
+  v_is_principal := v_key in ('임건민', '원장', '원장님', 'principal');
+  -- v1.3 — 학생은 숫자 4자리, 원장은 4~8자리(더 긴 원장 PIN 허용)
+  if v_pin !~ (case when v_is_principal then '^[0-9]{4,8}$' else '^[0-9]{4}$' end) then
     return jsonb_build_object('ok', false, 'error', 'BAD_INPUT',
       'message', '비밀번호는 숫자 4자리예요.');
   end if;
-
-  -- 원장 호칭/성함인가 · 시도 횟수 칸(원장 이름들은 한 칸을 함께 쓴다)
-  v_is_principal := v_key in ('임건민', '원장', '원장님', 'principal');
   v_att_key := case when v_is_principal then '@principal' else v_key end;
 
   -- 잠금 확인 (5회 실패 → 10분)
@@ -154,7 +157,7 @@ begin
    where k = v_att_key;
   if v_locked is not null and v_locked > v_now then
     return jsonb_build_object('ok', false, 'error', 'LOCKED',
-      'message', '비밀번호를 5번 틀려서 잠시 잠겼어요. 잠시 후 다시 해 주세요.',
+      'message', '비밀번호를 여러 번 틀려서 잠시 잠겼어요. 잠시 후 다시 해 주세요.',
       'retryAfter', ceil(extract(epoch from (v_locked - v_now)))::int);
   end if;
 
@@ -192,8 +195,10 @@ begin
     end if;
 
     if v_adm_j is null then
-      -- 저장된 원장 PIN 이 없으면 기본값 9393 (roster.html · exam-zone 기본 PIN)
-      v_ok := (v_pin = '9393');
+      -- v1.3 — 기본값 9393 은 공개 저장소에 적혀 있어 누구나 알 수 있으므로 더는 받지 않는다.
+      --        원장 PIN(adminPin)을 서버에 저장해야 원장 이름 로그인이 열린다.
+      return jsonb_build_object('ok', false, 'error', 'PIN_NOT_SET',
+        'message', '원장 비밀번호가 아직 서버에 설정되지 않았어요.');
     elsif jsonb_typeof(v_adm_j) in ('string', 'number') then
       v_adm := btrim(coalesce(v_adm_j #>> '{}', ''));
       if v_adm ~ '^[0-9]{4}$' then
@@ -224,7 +229,7 @@ begin
     end if;
 
     if not v_ok then
-      -- 학생과 같은 실패 횟수 규칙 (5회 → 10분 잠금)
+      -- v1.3 — 원장은 더 엄격하게: 3회 틀리면 1시간 잠금 (무작위 대입 방지)
       insert into public.gns_login_attempts as a (k, fails, locked_until, updated_at)
       values (v_att_key, 1, null, v_now)
       on conflict (k) do update
@@ -236,18 +241,18 @@ begin
             updated_at = v_now
       returning fails into v_fails;
 
-      if coalesce(v_fails, 1) >= 5 then
+      if coalesce(v_fails, 1) >= 3 then
         update public.gns_login_attempts
-           set fails = 0, locked_until = v_now + interval '10 minutes', updated_at = v_now
+           set fails = 0, locked_until = v_now + interval '1 hour', updated_at = v_now
          where k = v_att_key;
         return jsonb_build_object('ok', false, 'error', 'LOCKED',
-          'message', '비밀번호를 5번 틀렸어요. 10분 뒤에 다시 해 주세요.',
-          'retryAfter', 600);
+          'message', '비밀번호를 3번 틀렸어요. 1시간 뒤에 다시 해 주세요.',
+          'retryAfter', 3600);
       end if;
 
       return jsonb_build_object('ok', false, 'error', 'WRONG_PIN',
         'message', '원장 비밀번호가 맞지 않아요.',
-        'remaining', 5 - coalesce(v_fails, 1));
+        'remaining', 3 - coalesce(v_fails, 1));
     end if;
 
     -- 성공 — 시도 횟수 지우고, 오래된 세션 정리하고, 새 토큰 발급
