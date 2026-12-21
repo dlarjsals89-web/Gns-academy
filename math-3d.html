@@ -6015,7 +6015,7 @@ window.GNS = GNS;
       crown.scale.set(1, 0.9, 1);
       for (var i = 0; i < 3; i++) {
         var ba = rnd() * TAU, br = r0 * rand(rnd, 0.5, 0.62);
-        put(grp, new THREE.SphereGeometry(br, 8, 6), stdMat(pal.leaf[(k + i + 1) % 3], { flat: true, roughness: 0.88 }),
+        put(grp, new THREE.SphereGeometry(br, 8, 6), stdMat(new THREE.Color(lc).offsetHSL(0, 0, i === 1 ? -0.06 : 0.05).getHex(), { flat: true, roughness: 0.88 }),
           Math.cos(ba) * r0 * 0.62, trunkH + r0 * rand(rnd, 0.35, 0.95), Math.sin(ba) * r0 * 0.62);
       }
       if (rnd() < 0.35) for (var fr = 0; fr < 4; fr++) {   /* 열매 몇 알 */
@@ -6030,8 +6030,7 @@ window.GNS = GNS;
   function scatterBlooms(g, T, n, colors, lots) {
     var rnd = T.rnd, R = T.R;
     colors.forEach(function (cc) {
-      var inst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.28, 5, 4),
-        new THREE.MeshStandardMaterial({ color: cc, roughness: 0.7, emissive: cc, emissiveIntensity: 0.12 }), Math.ceil(n / colors.length));
+      var inst = new THREE.InstancedMesh(FLOWER_GEO, flowerMat(cc), Math.ceil(n / colors.length));
       var m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3();
       var k = 0, tries = 0, cap = Math.ceil(n / colors.length);
       while (k < cap && tries < cap * 14) {
@@ -6039,11 +6038,76 @@ window.GNS = GNS;
         var a = rnd() * TAU, rr = rand(rnd, R * 0.28, R * 0.90);
         var x = Math.cos(a) * rr, z = Math.sin(a) * rr;
         if (nearLot(lots, x, z, 4)) continue;
-        p.set(x, T.heightAt(x, z) + rand(rnd, 0.35, 0.7), z); q.identity(); sc.setScalar(rand(rnd, 0.7, 1.3));
+        p.set(x, T.heightAt(x, z) + 0.05, z); q.setFromAxisAngle(_FL_UP, rnd() * TAU); sc.setScalar(rand(rnd, 1.7, 2.5));
         m4.compose(p, q, sc); inst.setMatrixAt(k, m4); k++;
+        if (k % 9 === 1 && g.userData.bflyAt) g.userData.bflyAt.push([x, T.heightAt(x, z), z]);
       }
-      inst.count = k; g.add(inst);
+      inst.count = k; inst.receiveShadow = true; g.add(inst);
     });
+  }
+  /* 🌼 동숲풍 꽃 — 꽃잎 5장 + 노란 꽃술 + 잎 2장, 줄기째 바람에 살랑 */
+  var _FL_UP = new THREE.Vector3(0, 1, 0);
+  var FLOWER_GEO = (function () {
+    var P = [], N = [], C = [];
+    function add(geo, col) {
+      var gq = geo.toNonIndexed(), pa = gq.attributes.position.array, na = gq.attributes.normal.array;
+      for (var i = 0; i < pa.length; i += 3) { P.push(pa[i], pa[i + 1], pa[i + 2]); N.push(na[i], na[i + 1], na[i + 2]); C.push(col[0], col[1], col[2]); }
+    }
+    var st = new THREE.CylinderGeometry(0.04, 0.05, 0.7, 4, 1, true); st.translate(0, 0.35, 0); add(st, [0.32, 0.62, 0.3]);
+    for (var l = 0; l < 2; l++) { var lf = new THREE.SphereGeometry(0.16, 5, 3); lf.scale(1.6, 0.25, 0.7); lf.translate(l ? 0.2 : -0.2, 0.22 + l * 0.1, 0); add(lf, [0.36, 0.68, 0.32]); }
+    for (var k = 0; k < 5; k++) {
+      var a = k / 5 * Math.PI * 2, pe = new THREE.SphereGeometry(0.17, 6, 3);
+      pe.scale(1.25, 0.35, 0.85); pe.rotateY(-a); pe.translate(Math.cos(a) * 0.18, 0.74, Math.sin(a) * 0.18); add(pe, [1, 1, 1]);
+    }
+    var ce = new THREE.SphereGeometry(0.11, 6, 3); ce.scale(1, 0.6, 1); ce.translate(0, 0.78, 0); add(ce, [1.0, 0.82, 0.25]);
+    var gg = new THREE.BufferGeometry();
+    gg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); gg.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+    gg.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+    return gg;
+  })();
+  var _flowerMats = {};
+  function flowerMat(cc) {
+    var key = String(cc); if (_flowerMats[key]) return _flowerMats[key];
+    var m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.75 });
+    var petal = new THREE.Color(cc);
+    m.onBeforeCompile = function (sh) {
+      sh.uniforms.uWind = GRASS_WIND; sh.uniforms.uPetal = { value: petal };
+      sh.vertexShader = 'uniform float uWind; uniform vec3 uPetal;\n' + sh.vertexShader
+        .replace('#include <color_vertex>', '#include <color_vertex>\n  if (color.r > 0.99 && color.g > 0.99) vColor = uPetal; ')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vec4 fw = instanceMatrix * vec4(0.0,0.0,0.0,1.0);\n  float fs = sin(uWind * 1.5 + fw.x * 0.23 + fw.z * 0.19) * 0.16;\n  transformed.x += fs * position.y * position.y; transformed.z += fs * 0.6 * position.y * position.y;');
+    };
+    _flowerMats[key] = m; return m;
+  }
+  /* 🦋 나비 — 꽃밭 위를 팔랑팔랑. 보이는 섬만 움직인다 */
+  var BUTTERFLIES = [];
+  var BFLY_WING = (function () { var gq = new THREE.CircleGeometry(0.42, 7); gq.scale(1, 1.25, 1); gq.translate(0.36, 0.06, 0); return gq; })();
+  var BFLY_COLS = [0xFFFFFF, 0xFFE066, 0xFF9EC4, 0x8FD3FF, 0xFFB570];
+  function addButterflies(isl) {
+    var spots = isl.group.userData.bflyAt || [];
+    if (!spots.length) return;
+    var n = Math.min(6, spots.length), rnd = isl.terrain.rnd;
+    for (var i = 0; i < n; i++) {
+      var s = spots[(i * 3) % spots.length], col = BFLY_COLS[i % BFLY_COLS.length];
+      var mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.6, side: THREE.DoubleSide, emissive: col, emissiveIntensity: 0.15 });
+      var b = new THREE.Group(), wl = new THREE.Mesh(BFLY_WING, mat), wr = new THREE.Mesh(BFLY_WING, mat);
+      wr.scale.x = -1; b.add(wl); b.add(wr);
+      var body = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.5, 4), new THREE.MeshStandardMaterial({ color: 0x3A2A1E }));
+      body.rotation.x = Math.PI / 2; b.add(body);
+      b.scale.setScalar(1.7);
+      isl.group.add(b);
+      BUTTERFLIES.push({ isl: isl, g: b, wl: wl, wr: wr, cx: s[0], cy: s[1], cz: s[2], ph: rnd() * 6.28, sp: 0.35 + rnd() * 0.3, rad: 2.5 + rnd() * 3 });
+    }
+  }
+  function tickButterflies(t) {
+    for (var i = 0; i < BUTTERFLIES.length; i++) {
+      var b = BUTTERFLIES[i]; if (!b.isl.group.visible || view !== b.isl.id) continue;
+      var a = t * b.sp + b.ph, x = b.cx + Math.cos(a) * b.rad + Math.sin(a * 2.3) * 0.8, z = b.cz + Math.sin(a * 1.3) * b.rad;
+      var y = b.cy + 2.2 + Math.sin(a * 3.1) * 0.7 + Math.sin(t * 9 + b.ph) * 0.12;
+      b.g.rotation.y = Math.atan2(-Math.sin(a) * b.rad, Math.cos(a * 1.3) * b.rad * 1.3) + Math.PI / 2;
+      b.g.position.set(x, y, z);
+      var f = Math.sin(t * 16 + b.ph) * 1.0;
+      b.wl.rotation.y = f; b.wr.rotation.y = -f;
+    }
   }
   /* 🌱 동숲풍 풀숲 — 바람에 살랑이는 풀 포기(한 번에 그리는 인스턴스) */
   var GRASS_WIND = { value: 0 };
@@ -7859,6 +7923,7 @@ window.GNS = GNS;
       var d = th.decor;
       if (d.rocks) scatterRocks(g, T, d.rocks, d.rockColor, lots, 1);
       if (d.trees) scatterTrees(g, T, d.trees, d.treePal, lots, 1);
+      g.userData.bflyAt = [];
       if (d.blooms) scatterBlooms(g, T, d.blooms, d.bloomColors, lots);
     }
     try { scatterGrass(g, T, lots, cfg); } catch (e) { }
@@ -7899,6 +7964,7 @@ window.GNS = GNS;
     labelHost.appendChild(el); isl.labelEl = el;
 
     ISLANDS.push(isl); islById[id] = isl;
+    try { addButterflies(isl); } catch (e) { }
     return isl;
   }
 
@@ -9520,9 +9586,14 @@ window.GNS = GNS;
     function tree(x, y, z, s, trunk, leaf, shape) {
       put(tmp, new THREE.CylinderGeometry(0.16 * s, 0.24 * s, (shape === 'pine' ? 3.6 : 1.6) * s, 5), M(trunk), x, y + (shape === 'pine' ? 1.8 : 0.8) * s, z);
       if (shape === 'pine') { var c = put(tmp, new THREE.CylinderGeometry(1.9 * s, 1.4 * s, 0.9 * s, 8), M(leaf), x, y + 3.9 * s, z); }
-      else if (shape === 'cone') put(tmp, new THREE.ConeGeometry(1.0 * s, 3.0 * s, 6), M(leaf), x, y + 2.6 * s, z);
-      else if (shape === 'cypress') { var cp = put(tmp, new THREE.SphereGeometry(0.7 * s, 6, 5), M(leaf), x, y + 2.6 * s, z); cp.scale.y = 2.6; }
-      else { var b = put(tmp, new THREE.SphereGeometry(1.2 * s, 7, 5), M(leaf), x, y + 2.2 * s, z); b.scale.y = 0.8; }
+      else if (shape === 'cone') put(tmp, new THREE.ConeGeometry(1.0 * s, 3.0 * s, 10), M(leaf), x, y + 2.6 * s, z);
+      else if (shape === 'cypress') { var cp = put(tmp, new THREE.SphereGeometry(0.7 * s, 9, 7), M(leaf), x, y + 2.6 * s, z); cp.scale.y = 2.6; }
+      else {   /* 🌳 동숲풍 뭉게 나무 — 큰 덩어리 + 옆 작은 덩어리 둘 */
+        var b = put(tmp, new THREE.SphereGeometry(1.25 * s, 10, 8), M(leaf), x, y + 2.25 * s, z); b.scale.y = 0.86;
+        var ba0 = (x * 7.1 + z * 3.7) % TAU;
+        put(tmp, new THREE.SphereGeometry(0.72 * s, 8, 6), M(leaf), x + Math.cos(ba0) * 0.95 * s, y + 1.95 * s, z + Math.sin(ba0) * 0.95 * s);
+        put(tmp, new THREE.SphereGeometry(0.62 * s, 8, 6), M(leaf), x - Math.cos(ba0 + 0.7) * 0.9 * s, y + 2.55 * s, z - Math.sin(ba0 + 0.7) * 0.9 * s);
+      }
     }
     function house(x, y, z, a, w, d, h, wall, roof, flat) {
       put(tmp, new THREE.BoxGeometry(w, h, d), M(wall), x, y + h / 2, z, 0, -a, 0);
@@ -11644,29 +11715,31 @@ window.GNS = GNS;
      (owned[id].floor = 산 때 학년 · 시작 위인 6명은 제외 · 대표 캐릭터는 늘 포함) */
   var HERO_CAP = 4;   /* 섬 하나에 위인 최대 4명 — 드로우콜 아끼기 */
   var heroKeyNow = '';
+  /* 🚶 섬을 걷는 위인(원장님 2026-12-21) — 기본 위인은 가우스 하나: 누구에게나(체험판 포함) 첫 섬(초4)을 걷는다.
+       나머지 위인은 상점에서 '산' 위인만 걷는다(게임용으로 처음부터 주는 시작 위인은 걷지 않는다).
+       산 위인은 산 순간의 학년 섬(또는 옮긴 섬)에서 걷는다 */
+  var FREE_WALKER = 'gauss', FREE_WALKER_ISLAND = 'basic';
   function heroList() {
-    if (GUEST) return [];   /* 🌐 체험판 — 실재 학생이 산 위인·대표 캐릭터를 보여 주지 않는다 */
-    var st = currentStudent(); if (!st) return [];
+    var out = [{ id: FREE_WALKER, island: FREE_WALKER_ISLAND, rep: false, lv: 0, star: 0 }];
+    if (GUEST) return out;   /* 🌐 체험판 — 실재 학생이 산 위인은 보여 주지 않는다 */
+    var st = currentStudent(); if (!st) return out;
     var W = window.GNS_WALLET, rec = null;
     try { rec = W && W.record ? W.record(st.id) : null; } catch (e) { rec = null; }
     var owned = (rec && rec.owned) || {}, starter = (W && W.STARTER) || [];
-    var rp = repSpec(), out = [];
     Object.keys(owned).forEach(function (id) {
+      if (id === FREE_WALKER) return;
       var o = owned[id] || {};
-      /* 시작 위인은 강화(레벨·별)했거나 대표일 때만 — 손대지 않은 기본 6명까지 섬에 다 나오지 않게 */
-      if (starter.indexOf(id) >= 0 && !(rp && rp.id === id) && (o.lv | 0) <= 1 && (o.star | 0) <= 1 && !o.home) return;
-      out.push({ id: id, floor: o.home || o.floor || st.grade || '', rep: !!(rp && rp.id === id), lv: o.lv | 0, star: o.star | 0 });
+      if (starter.indexOf(id) >= 0) return;          /* 시작 위인 = 산 게 아님 */
+      out.push({ id: id, floor: o.home || o.floor || st.grade || '', rep: false, lv: o.lv | 0, star: o.star | 0 });
     });
-    if (rp && rp.id && !owned[rp.id]) out.push({ id: rp.id, floor: st.grade || '', rep: true });
-    out.sort(function (a, b) { return (b.rep - a.rep) || (a.id < b.id ? -1 : 1); });
     return out;
   }
   /* 레벨·별(=각성 단계)이 바뀌어도 다시 그린다 */
-  function heroKey() { return heroList().map(function (h) { return h.id + '@' + h.floor + ':' + h.lv + '/' + h.star; }).join(','); }
+  function heroKey() { return heroList().map(function (h) { return h.id + '@' + (h.island || h.floor) + ':' + h.lv + '/' + h.star; }).join(','); }
   /* 상점(다른 탭)에서 사거나 장착하면 하늘섬에도 바로 나타난다 */
   setInterval(function () { var k = heroKey(); if (k !== heroKeyNow) { try { refreshResidents(); } catch (e) { } } }, 2500);
   function addHeroResidents(isl) {
-    var list = heroList().filter(function (h) { return islById[tierThemeId(h.floor)] === isl; }).slice(0, HERO_CAP);
+    var list = heroList().filter(function (h) { return (h.island ? islById[h.island] : islById[tierThemeId(h.floor)]) === isl; }).slice(0, HERO_CAP);
     if (!list.length || !heroLibsReady()) return;
     var lots = isl.lots;
     list.forEach(function (h, k) {
@@ -11675,7 +11748,7 @@ window.GNS = GNS;
       if (!rig) return;
       var lot = lots[(k * 5 + 2) % lots.length];
       var grp = rig.group;
-      grp.scale.setScalar(4.8);   /* 상점 그림 그대로 움직이는 위인 — 학생 아바타보다 조금 크게, 머리 위 이름표 */
+      grp.scale.setScalar(6.2);   /* 상점 그림 그대로 움직이는 위인 — 학생 아바타보다 조금 크게, 머리 위 이름표 */
       var path = residentPath(isl, lot), start = path[(k + 1) % path.length];
       var rng = mulberry32((seedOf(h.id) + k * 131 + 7) | 0);
       var r = {
@@ -12122,7 +12195,7 @@ window.GNS = GNS;
     var dt = Math.min(0.1, clock.getDelta());
     elapsed += dt; frameCount++;
     if (dt > 0) fpsAvg += ((1 / dt) - fpsAvg) * 0.05;
-    skyUniforms.uTime.value = elapsed; GRASS_WIND.value = elapsed;
+    skyUniforms.uTime.value = elapsed; GRASS_WIND.value = elapsed; tickButterflies(elapsed);
     tickMood(dt);
     if (fly.active) {
       var k = 1 - Math.exp(-(CELE.playing ? 8.5 : 3.4) * dt);   /* 합격 장면 중에는 카메라가 더 빠르게 */
