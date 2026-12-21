@@ -341,6 +341,15 @@ with sync_playwright() as p:
     pB.wait_for_timeout(6000)
     f3 = pB.evaluate("() => window.__GNS_EXAM__.scan.irFix()")
     ok('⑧-R 이 창에서 다시 채점 → 확인함으로 돌아와 창이 다시 열림', f3.get('open') and f3.get('score') is not None and '다시 채점' in (f3.get('why') or '') and scan_state(pB)['inbox'] == n0 and (not stg2 or f3.get('stage') == stg2), {'f3': f3, 'inbox': scan_state(pB)['inbox'], 'n0': n0})
+    # ── ⑧-S 검토 창 ‘이대로 최종 확정’ — 시험장 자리에 다시 보이지 않고 바로 확정·저장, 확인함에서 빠짐
+    pB.evaluate("() => window.__GNS_EXAM__.scan.inboxReview(0)"); pB.wait_for_timeout(800)
+    n1 = scan_state(pB)['inbox']
+    f3b = pB.evaluate("() => window.__GNS_EXAM__.scan.irFix()")
+    pB.evaluate("() => window.__GNS_EXAM__.scan.irConfirm()")
+    pB.wait_for_timeout(5000)
+    f4 = pB.evaluate("() => window.__GNS_EXAM__.scan.irFix()")
+    slots = pB.evaluate("() => [1,2,3].map(k => { const e = window.__GNS_EXAM__.entry(k); return [e.confirmed, !!e.photo, !!e.result]; })")
+    ok('⑧-S 이대로 확정 → 창 닫힘 · 확인함 1장 줄어듦', (not f4.get('open')) and scan_state(pB)['inbox'] == n1 - 1, {'before': f3b, 'f4': f4, 'inbox': scan_state(pB)['inbox'], 'n1': n1, 'slots': slots})
     ok('⑧-B 콘솔 에러 0', not eB, eB[:3])
     cB.close()
 
