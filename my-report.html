@@ -71,6 +71,21 @@
 .unit[data-u]{cursor:pointer}.unit[data-u]:active{opacity:.85}.unit.opened{border-color:rgba(52,166,167,.6)}
 .uhist{margin:-4px 0 10px 10px;padding:8px 10px;border-left:2px solid rgba(52,166,167,.5);background:rgba(52,166,167,.06);border-radius:0 10px 10px 0}
 .uhist .uh-best{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:#9FB3CC;margin-bottom:6px}.uhist .uh-best b{color:#EAF1FB}
+.uh-ph{margin-top:8px}.uh-ph-h{font-size:12.5px;color:#9FB3CC;margin-bottom:6px}
+.uh-ph-list{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.uh-ph-b{flex:none;width:92px;border:1px solid rgba(255,255,255,.15);background:rgba(0,0,0,.2);border-radius:10px;padding:4px;color:#EAF1FB;font-size:11px;cursor:pointer;text-align:center}
+.uh-ph-b img{display:block;width:82px;height:110px;object-fit:cover;border-radius:6px;background:#223}
+#phView{position:fixed;inset:0;z-index:9999;background:#0a1220;display:none;flex-direction:column}
+#phView .pv-top{display:flex;gap:6px;align-items:center;padding:10px 12px;color:#EAF1FB;font-size:14px;flex-wrap:wrap}
+#phView .pv-top b{flex:1;min-width:120px}#phView button{min-height:38px;padding:4px 12px;border-radius:9px;border:0;background:#34506B;color:#fff;font-weight:800;font-size:14px}
+#phView button.on{background:#F6B93B;color:#3d2600}
+#phView .pv-sc{flex:1;overflow:auto;-webkit-overflow-scrolling:touch}
+#phView .pv-wrap{position:relative;margin:0 auto;width:100%;max-width:900px}#phView .pv-wrap.z{width:220%;max-width:none}
+#phView .pv-wrap img{display:block;width:100%}
+#phView .pv-mk{position:absolute;border:3px solid;border-radius:8px;box-sizing:border-box;pointer-events:none}
+#phView .pv-mk.o{border-color:rgba(47,158,107,.9)}#phView .pv-mk.x{border-color:rgba(216,87,63,.95)}
+#phView .pv-mk b{position:absolute;left:-3px;bottom:100%;font:900 13px/1.2 system-ui;color:#fff;padding:1px 5px;border-radius:6px 6px 6px 0;white-space:nowrap}
+#phView .pv-mk.o b{background:#2f9e6b}#phView .pv-mk.x b{background:#d8573f}
 .uhist .uh-empty{font-size:12.5px;color:#7488AC;padding:4px 0}
 </style>
 </head>
@@ -119,7 +134,7 @@
   'use strict';
   var STU_KEY='gns-students-v1', EXAM_KEY='gns-exams-v1', ACTIVE_KEY='gns-active-student-v1';
   var STAGES=[['concept','개념'],['calc','계산력'],['app','응용']];
-  var STAGE_LONG={concept:'개념·서술형',calc:'계산력',app:'응용·심화'};
+  var STAGE_LONG={concept:'개념·서술형',calc:'계산력',app:'응용·심화',chal:'도전·킬러'};
   var GRADE_FALLBACK={e4:'초4',e5:'초5',e6:'초6',m1:'중1',m2:'중2',m3:'중3',ch1:'공통수학1',ch2:'공통수학2',alg:'대수',cal:'미적분1',prob:'확률과통계',adv:'기하·미적분2'};
   var G = (typeof window.GNS!=='undefined' && window.GNS) ? window.GNS : null;
 
@@ -281,7 +296,62 @@
             return '<div class="rec"><span class="date">'+esc(dateLabel(r.at))+'</span><span class="nm">'+esc(STAGE_LONG[r.stage]||r.stage||'')+(r.partial?'<em>부분 채점</em>':'')+'</span><span class="sc">'+sc+'점</span><span class="bg '+(pass?'p':'f')+'">'+(pass?'합격':'다시')+'</span></div>';}).join('');
       }
       el.after(d);el.classList.add('opened');
+      loadPhotos(id,d);
     }
+    /* 📷 내 시험지 사진 (2026-12-21) — 로그인한 학생 본인 사진만 서버가 15분짜리 주소로 준다 (정답은 오지 않는다) */
+    var FN='https://qwxeaswadydjelnhnfyp.supabase.co/functions/v1/gns-grade';
+    function photoToken(){
+      try{if(window.GnsNative&&GnsNative.getToken){var t=String(GnsNative.getToken()||'');if(t)return t;}}catch(e){}
+      try{var s=window.GNS_WEB_SESSION&&GNS_WEB_SESSION.getSession();if(s&&s.token)return String(s.token);}catch(e){}
+      return '';
+    }
+    function loadPhotos(unit,d){
+      var tok=photoToken();
+      var ph=document.createElement('div');ph.className='uh-ph';d.appendChild(ph);
+      if(!tok){ph.innerHTML='<div class="uh-ph-h">📷 시험지 사진은 로그인하면 볼 수 있어요'+(window.GnsNative?' (앱을 최신 버전으로 업데이트해 주세요)':'')+'</div>';return;}
+      ph.innerHTML='<div class="uh-ph-h">📷 내 시험지 사진 불러오는 중…</div>';
+      fetch(FN,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'student-photos',token:tok,unit:unit})})
+        .then(function(r){return r.json();}).then(function(j){
+          var it=(j&&j.items)||[];
+          if(j&&j.error==='INVALID_TOKEN'){ph.innerHTML='<div class="uh-ph-h">📷 로그인이 끝났어요 — 다시 로그인하면 사진을 볼 수 있어요</div>';return;}
+          if(!it.length){ph.innerHTML='<div class="uh-ph-h">📷 서버에 남아 있는 이 단원 시험지 사진이 없어요</div>';return;}
+          ph._items=it;
+          ph.innerHTML='<div class="uh-ph-h">📷 내 시험지 사진 — 눌러서 크게 보기</div><div class="uh-ph-list">'+it.map(function(x,i){
+            return '<button type="button" class="uh-ph-b" data-pi="'+i+'"><img src="'+esc(x.urls[0])+'" loading="lazy" alt=""><span>'+esc(dateLabel(Date.parse(x.at)))+' · '+esc(STAGE_LONG[x.stage]||x.stage||'')+'<br><b>'+Math.round(+x.score||0)+'점</b></span></button>';
+          }).join('')+'</div>';
+        }).catch(function(){ph.innerHTML='<div class="uh-ph-h">📷 사진을 불러오지 못했어요 — 인터넷을 확인해 주세요</div>';});
+    }
+    var PV={it:null,pg:0,z:false};
+    function pvEl(){
+      var v=document.getElementById('phView');if(v)return v;
+      v=document.createElement('div');v.id='phView';
+      v.innerHTML='<div class="pv-top"><b id="pvT"></b><span id="pvPg"></span><button type="button" data-pv="z">🔍 확대</button><button type="button" data-pv="x">닫기</button></div><div class="pv-sc"><div class="pv-wrap" id="pvW"><img id="pvI" alt=""><div id="pvM"></div></div></div>';
+      document.body.appendChild(v);
+      v.addEventListener('click',function(e){
+        var b=e.target.closest('[data-pv]');if(!b)return;var a=b.getAttribute('data-pv');
+        if(a==='x'){v.style.display='none';return;}
+        if(a==='z'){PV.z=!PV.z;pvPaint();return;}
+        if(/^p\d$/.test(a)){PV.pg=+a.slice(1);pvPaint();}
+      });
+      return v;
+    }
+    function pvPaint(){
+      var x=PV.it;if(!x)return;
+      document.getElementById('pvT').textContent=dateLabel(Date.parse(x.at))+' · '+(STAGE_LONG[x.stage]||x.stage||'')+' · '+Math.round(+x.score||0)+'점';
+      document.getElementById('pvPg').innerHTML=x.urls.length>1?x.urls.map(function(u,i){return '<button type="button" data-pv="p'+i+'"'+(i===PV.pg?' class="on"':'')+'>'+(i+1)+'쪽</button>';}).join(' '):'';
+      var z=document.querySelector('#phView [data-pv="z"]');if(z){z.classList.toggle('on',PV.z);z.textContent=PV.z?'🔍 원래 크기':'🔍 확대';}
+      document.getElementById('pvW').classList.toggle('z',PV.z);
+      document.getElementById('pvI').src=x.urls[PV.pg]||x.urls[0];
+      var two=x.urls.length>1;
+      document.getElementById('pvM').innerHTML=(x.marks||[]).filter(function(m){return Array.isArray(m.box)&&m.box.length===4&&((two?(+m.img===2?1:0):0)===PV.pg);}).map(function(m){
+        var t=m.box[0]/10,l=m.box[1]/10,h=(m.box[2]-m.box[0])/10,w=(m.box[3]-m.box[1])/10;
+        var ess=m.max!=null&&m.points!=null, full=ess?(+m.points>=+m.max):m.ok;
+        var lab=ess?(Math.round(+m.points*10)/10+'/'+Math.round(+m.max*10)/10+'점'):(m.ok?'⭕':'❌');
+        return '<div class="pv-mk '+(full?'o':'x')+'" style="top:'+t+'%;left:'+l+'%;width:'+Math.max(w,2)+'%;height:'+Math.max(h,1)+'%"><b>'+esc(lab)+'</b></div>';
+      }).join('');
+    }
+    function pvOpen(x){PV.it=x;PV.pg=0;PV.z=false;var v=pvEl();v.style.display='flex';pvPaint();var sc=v.querySelector('.pv-sc');if(sc)sc.scrollTop=0;}
+    box.addEventListener('click',function(e){var b=e.target.closest('.uh-ph-b');if(!b)return;e.stopPropagation();var ph=b.closest('.uh-ph');var x=ph&&ph._items&&ph._items[+b.getAttribute('data-pi')];if(x)pvOpen(x);},true);
     box.addEventListener('click',function(e){var el=e.target.closest('.unit[data-u]');if(el)openUnit(el);});
     box.addEventListener('keydown',function(e){if(e.key!=='Enter'&&e.key!==' ')return;var el=e.target.closest('.unit[data-u]');if(el){e.preventDefault();openUnit(el);}});
   })();

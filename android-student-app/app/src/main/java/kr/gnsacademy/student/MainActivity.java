@@ -430,10 +430,16 @@ public class MainActivity extends AppCompatActivity {
                 o.put("grade", Prefs.studentGrade(MainActivity.this));
                 o.put("notify", Prefs.notifyOn(MainActivity.this));
                 o.put("app", true);
-                o.put("version", "1.3.1");
+                o.put("version", "1.3.2");
             } catch (Exception ignored) {
             }
             return o.toString();
+        }
+
+        /** 📷 성적표 '내 시험지 사진' — 서버가 이 토큰으로 본인 확인 후 본인 사진만 내준다 (우리 사이트 화면에서만 부른다) */
+        @JavascriptInterface
+        public String getToken() {
+            return Prefs.token(MainActivity.this);
         }
 
         /** gns_student_pull 응답 그대로 — 내 학생 1명 + 내 시험 기록만 */

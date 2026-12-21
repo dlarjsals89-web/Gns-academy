@@ -14,8 +14,87 @@ const GEMINI_MODELS = ["gemini-3.5-flash", "gemini-3.5-flash-lite"];
 const SB_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SB_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 
+function decodeBase64(b: string): Uint8Array<ArrayBuffer> { const t = atob(b); const u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return u; }
+function encodeBase64(u: Uint8Array): string { let t = ""; for (let i = 0; i < u.length; i += 0x8000) t += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(t); }
+
 type Json = Record<string, unknown>;
 const KEEP_REF = 3;
+/* 📷 시험지 사진 창고 (2026-12-21) — 사진은 DB가 아니라 Supabase Storage(exam-photos, 비공개)에 둔다.
+   · DB 칸(photo1·photo2)에는 "sb:<경로>" 만 적는다. 예전 data URL 은 조금씩 창고로 옮긴다.
+   · 학생 앱은 student-photos 로 '내 시험지'만 15분짜리 서명 주소로 본다.
+   · 보관 기간(RETAIN_DAYS)이 지나고 원장님 PC로 내려받은(exported_at) 사진만 창고에서 지운다 — 원본은 PC(·네이버 웍스)에 영구 보관. */
+const BUCKET = "exam-photos";
+const RETAIN_DAYS = 180;
+function stHead(extra: Record<string, string> = {}) { return { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, ...extra }; }
+async function stPut(path: string, dataUrl: string): Promise<boolean> {
+  const m = /^data:(image\/[a-z]+);base64,([\s\S]*)$/.exec(dataUrl);
+  if (!m) return false;
+  const r = await fetch(`${SB_URL}/storage/v1/object/${BUCKET}/${path}`, { method: "POST", headers: stHead({ "content-type": m[1], "x-upsert": "true" }), body: decodeBase64(m[2]) });
+  if (!r.ok) console.log("stPut", r.status, await r.text().catch(() => ""));
+  return r.ok;
+}
+async function stData(path: string): Promise<string> {
+  const r = await fetch(`${SB_URL}/storage/v1/object/${BUCKET}/${path}`, { headers: stHead() });
+  if (!r.ok) return "";
+  const ct = r.headers.get("content-type") || "image/jpeg";
+  return `data:${ct.split(";")[0]};base64,${encodeBase64(new Uint8Array(await r.arrayBuffer()))}`;
+}
+async function stSign(paths: string[], sec = 900): Promise<Record<string, string>> {
+  const outMap: Record<string, string> = {};
+  if (!paths.length) return outMap;
+  const r = await fetch(`${SB_URL}/storage/v1/object/sign/${BUCKET}`, { method: "POST", headers: stHead({ "content-type": "application/json" }), body: JSON.stringify({ expiresIn: sec, paths }) });
+  if (!r.ok) return outMap;
+  for (const x of (await r.json().catch(() => [])) as Json[]) if (x && x.signedURL) outMap[String(x.path)] = `${SB_URL}/storage/v1${String(x.signedURL)}`;
+  return outMap;
+}
+async function stDel(paths: string[]) {
+  if (!paths.length) return;
+  await fetch(`${SB_URL}/storage/v1/object/${BUCKET}`, { method: "DELETE", headers: stHead({ "content-type": "application/json" }), body: JSON.stringify({ prefixes: paths }) }).catch(() => {});
+}
+/** DB 칸 값 → data URL (창고에 있으면 내려받아서) */
+async function photoData(v: unknown): Promise<string> {
+  const s = String(v ?? "");
+  if (s.startsWith("sb:")) return await stData(s.slice(3));
+  return s;
+}
+/** 한 줄의 data URL 사진을 창고로 옮기고 칸을 "sb:경로" 로 바꾼다 */
+async function toStore(row: Json): Promise<Json> {
+  const id = Number(row.id), sid = cleanId(row.student_id).replace(/[^\w.-]/g, "_") || "x";
+  const patch: Json = {};
+  for (const n of [1, 2]) {
+    const v = String(row["photo" + n] ?? "");
+    if (!v.startsWith("data:")) continue;
+    const ext = /^data:image\/png/.test(v) ? "png" : /^data:image\/webp/.test(v) ? "webp" : "jpg";
+    const path = `${sid}/${id}-${n}.${ext}`;
+    if (await stPut(path, v)) patch["photo" + n] = "sb:" + path;
+  }
+  if (Object.keys(patch).length) {
+    const r = await db(`gns_exam_archive?id=eq.${id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify(patch) });
+    if (r.ok) return { ...row, ...patch };
+  }
+  return row;
+}
+let photoChoreAt = 0;
+/** 가끔(10분에 한 번) — 예전 data URL 사진 몇 장을 창고로 옮기고, 보관 기간이 지난 '내려받은' 사진을 지운다 */
+async function photoChores(force = false): Promise<Json> {
+  if (!force && Date.now() - photoChoreAt < 600_000) return {};
+  photoChoreAt = Date.now();
+  let moved = 0, pruned = 0;
+  try {
+    const r = await db(`gns_exam_archive?or=(photo1.like.data:*,photo2.like.data:*)&select=id,student_id,photo1,photo2&order=id.asc&limit=${force ? 20 : 6}`);
+    for (const row of (r.ok ? await r.json() : []) as Json[]) { const n = await toStore(row); if (n.photo1 !== row.photo1 || n.photo2 !== row.photo2) moved++; }
+    const cut = new Date(Date.now() - RETAIN_DAYS * 86_400_000).toISOString();
+    const q = await db(`gns_exam_archive?confirmed_at=lt.${cut}&exported_at=not.is.null&photo1=not.is.null&select=id,photo1,photo2&limit=200`);
+    const old = (q.ok ? await q.json() : []) as Json[];
+    if (old.length) {
+      const paths = old.flatMap((x) => [x.photo1, x.photo2]).map((v) => String(v ?? "")).filter((v) => v.startsWith("sb:")).map((v) => v.slice(3));
+      await stDel(paths);
+      const d = await db(`gns_exam_archive?id=in.(${old.map((x) => Number(x.id)).join(",")})`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ photo1: null, photo2: null }) });
+      if (d.ok) pruned = old.length;
+    }
+  } catch (e) { console.log("photoChores", String(e)); }
+  return { moved, pruned };
+}
 type Ref = { photo: string; answers: Json[]; unit: string; at: string };
 
 function out(obj: unknown, status: number, cors: Record<string, string>) {
@@ -52,6 +131,7 @@ async function loadRefs(studentId: string, unit: string): Promise<Ref[]> {
   const r = await db(`gns_exam_archive?student_id=eq.${encodeURIComponent(studentId)}&photo1=not.is.null&select=photo1,answers,unit_label,confirmed_at&order=confirmed_at.desc&limit=2`);
   if (!r.ok) return [];
   const rows = await r.json();
+  for (const x of (Array.isArray(rows) ? rows : []) as Json[]) x.photo1 = await photoData(x.photo1);
   return (Array.isArray(rows) ? rows : []).map((x: Json) => ({
     photo: String(x.photo1 ?? ""), answers: Array.isArray(x.answers) ? x.answers as Json[] : [],
     unit: String(x.unit_label ?? unit ?? ""), at: String(x.confirmed_at ?? ""),
@@ -319,6 +399,30 @@ Deno.serve(async (req: Request) => {
   }
 
   /* ---------- 확정된 시험지 보관 (시험장에서 확정할 때 자동 호출) ---------- */
+  /* ---------- 📷 학생 앱 성적표: 내 시험지 사진 (로그인 토큰으로 본인 확인 · 정답은 보내지 않는다) ---------- */
+  if (action === "student-photos" || action === "photo-chores") {
+    if (action === "photo-chores") return out({ ok: true, ...(await photoChores(true)) }, 200, cors);
+    const tok = String(body.token ?? "").trim().slice(0, 200);
+    if (!tok) return out({ error: "INVALID_TOKEN" }, 401, cors);
+    const sr = await db("rpc/gns_session_sid", { method: "POST", body: JSON.stringify({ p_token: tok }) });
+    const sid = cleanId(sr.ok ? await sr.json() : "");
+    if (!sid) return out({ error: "INVALID_TOKEN" }, 401, cors);
+    if (!sid || sid === "principal") return out({ ok: true, items: [] }, 200, cors);
+    const unit = cleanId(body.unit);
+    const r = await db(`gns_exam_archive?student_id=eq.${encodeURIComponent(sid)}&photo1=not.is.null${unit ? "&unit=eq." + encodeURIComponent(unit) : ""}&select=id,student_id,unit,unit_label,stage,score,confirmed_at,photo1,photo2,answers&order=confirmed_at.desc&limit=30`);
+    let rows = (r.ok ? await r.json() : []) as Json[];
+    rows = await Promise.all(rows.map((x) => String(x.photo1 ?? "").startsWith("data:") || String(x.photo2 ?? "").startsWith("data:") ? toStore(x) : Promise.resolve(x)));
+    const paths = rows.flatMap((x) => [x.photo1, x.photo2]).map((v) => String(v ?? "")).filter((v) => v.startsWith("sb:")).map((v) => v.slice(3));
+    const signed = await stSign(paths, 900);
+    const items = rows.map((x) => ({
+      id: x.id, unit: x.unit, unit_label: x.unit_label, stage: x.stage, score: x.score, at: x.confirmed_at,
+      urls: [x.photo1, x.photo2].map((v) => String(v ?? "")).filter((v) => v.startsWith("sb:")).map((v) => signed[v.slice(3)] || "").filter(Boolean),
+      /* 사진 위에 ⭕·❌ 를 그리는 데 필요한 것만 — 학생 답·정답은 보내지 않는다 */
+      marks: (Array.isArray(x.answers) ? x.answers as Json[] : []).map((a) => ({ label: a.label, img: a.img, box: a.box, ok: !!a.ok, points: a.points ?? null, max: a.max ?? null })),
+    })).filter((x) => x.urls.length);
+    return out({ ok: true, items }, 200, cors);
+  }
+
   if (action === "archive-add") {
     const sid = cleanId(body.student_id);
     const p1 = String(body.photo1 ?? ""), p2 = String(body.photo2 ?? "");
@@ -349,7 +453,10 @@ Deno.serve(async (req: Request) => {
     });
     if (!r.ok) return out({ error: "보관 실패 " + r.status }, 500, cors);
     const rows = await r.json().catch(() => []);
-    return out({ ok: true, id: Array.isArray(rows) && rows[0] ? rows[0].id : null }, 200, cors);
+    const row0 = Array.isArray(rows) && rows[0] ? rows[0] as Json : null;
+    if (row0) { try { await toStore(row0); } catch (e) { console.log("toStore", String(e)); } }   /* 사진은 창고로 — 실패하면 DB에 그대로 남는다 */
+    photoChores().catch(() => {});
+    return out({ ok: true, id: row0 ? row0.id : null }, 200, cors);
   }
 
   /* ---------- 회차 정답표: 문항 구성(정답 없음) ---------- */
@@ -440,6 +547,8 @@ Deno.serve(async (req: Request) => {
       const r = await db(`gns_exam_archive?id=eq.${id}&select=*`);
       const rows = r.ok ? await r.json() : [];
       if (!Array.isArray(rows) || !rows.length) return out({ error: "없는 시험지" }, 404, cors);
+      rows[0].photo1 = (await photoData(rows[0].photo1)) || null;
+      rows[0].photo2 = (await photoData(rows[0].photo2)) || null;
       return out({ item: rows[0] }, 200, cors);
     }
     /* ✏️ archive-edit: 성적표 시험지 검토에서 원장님이 문항 채점(맞음·부분점수·틀림)과 점수를 고친다 */
@@ -472,7 +581,8 @@ Deno.serve(async (req: Request) => {
     const r = await db(`gns_exam_archive?id=in.(${ids.join(",")})`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ exported_at: now }) });
     if (!r.ok) return out({ error: "표시 실패 " + r.status }, 500, cors);
     const marked = await r.json();
-    const sids = [...new Set((marked as Json[]).map((x) => String(x.student_id)))];
+    /* 📷 2026-12-21: 사진은 창고(Storage)에 보관 기간 동안 남겨 학생 앱에서 본다 — 내려받았다고 바로 지우지 않는다 (지우기는 photoChores) */
+    const sids: string[] = [];
     let pruned = 0;
     for (const s of sids) {
       const k = await db(`gns_exam_archive?student_id=eq.${encodeURIComponent(s)}&photo1=not.is.null&select=id&order=confirmed_at.desc&offset=${KEEP_REF}&limit=1000`);
