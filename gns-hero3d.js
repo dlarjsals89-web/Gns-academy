@@ -732,8 +732,10 @@
     var breath = r.body.scale.y || 1;
     /* 몸: 숨쉬기(세로) · 걸음 흔들림 · 인사할 때 좌우로 들썩 · 뛸 때 늘어남 */
     var sy = breath * (jumping ? 1.05 : 1), sx = 1 / Math.sqrt(sy);
+    if (r.rigid) { sy = 1; sx = 1; }   /* 하늘섬: 머리·몸이 한 장처럼 — 따로 움직여 목이 잘려 보이지 않게(2026-12-21) */
     p.body.scale.set(p.bw * sx, p.bh * sy, 1);
     var sway = walk * 0.16 + (waving ? Math.sin(t * 9) * 0.07 : 0) + r.body.rotation.z * 0.8;
+    if (r.rigid) sway = 0;
     p.body.material.rotation = sway;
     /* 머리: 목을 축으로 갸웃(z)·두리번(y는 살짝 기울기로)·끄덕(x는 내려앉기) — 몸 흔들림을 조금 따라감 */
     /* 머리는 몸과 한 덩어리로 — 따로 까딱이지 않게(2026-12-18 원장님: 무섭다) */

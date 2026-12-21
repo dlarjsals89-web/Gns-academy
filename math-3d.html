@@ -5723,11 +5723,33 @@ window.GNS = GNS;
   /* ==================================================================
      🧱 bake — 수많은 조각 메시를 1~2개의 정점색 메시로 병합 (드로우콜 절약)
      ================================================================== */
+  /* ✨ 테두리 빛(림 라이트) — 물체 가장자리에 하늘빛이 살짝 맺혀 장난감처럼 말랑해 보인다(프로그램은 모두 같이 쓴다) */
+  function softRim(mat) {
+    mat.onBeforeCompile = function (sh) {
+      sh.vertexShader = 'varying vec3 vWPos;\n' + sh.vertexShader.replace('#include <worldpos_vertex>',
+        '#include <worldpos_vertex>\n  vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = 'varying vec3 vWPos;\n' +
+        'float gnsH(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }\n' +
+        'float gnsN(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);\n' +
+        '  return mix(mix(mix(gnsH(i), gnsH(i + vec3(1,0,0)), f.x), mix(gnsH(i + vec3(0,1,0)), gnsH(i + vec3(1,1,0)), f.x), f.y),\n' +
+        '             mix(mix(gnsH(i + vec3(0,0,1)), gnsH(i + vec3(1,0,1)), f.x), mix(gnsH(i + vec3(0,1,1)), gnsH(i + vec3(1,1,1)), f.x), f.y), f.z); }\n' +
+        sh.fragmentShader
+        .replace('#include <color_fragment>',
+          '#include <color_fragment>\n  float gGrain = gnsN(vWPos * 2.6) * 0.65 + gnsN(vWPos * 7.0) * 0.35;\n  float gBlot = gnsN(vWPos * 0.32);\n  diffuseColor.rgb *= 0.93 + gGrain * 0.1 + (gBlot - 0.5) * 0.08;')
+        .replace('#include <dithering_fragment>',
+          '#include <dithering_fragment>\n  float rimF = pow(1.0 - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0), 2.6);\n  gl_FragColor.rgb += rimF * 0.18 * vec3(1.0, 0.96, 0.88);');
+    };
+    mat.customProgramCacheKey = function () { return 'gns-soft-rim2'; };
+    return mat;
+  }
   function bakeGroup(root) {
     root.updateMatrixWorld(true);
     var inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
     var buckets = { std: { p: [], n: [], c: [] }, glow: { p: [], n: [], c: [] }, flat: { p: [], n: [], c: [] } };
     var m4 = new THREE.Matrix4();
+    /* 🏛 바닥 그늘(AO) — 땅에 닿는 아래쪽은 살짝 어둡게, 위로 갈수록 밝게. 건물이 땅에 '앉아' 보인다 */
+    var aoBox = SOFT_SHADE ? new THREE.Box3().setFromObject(root) : null, aoMin = 0, aoH = 1;
+    if (aoBox && isFinite(aoBox.min.y)) { aoMin = aoBox.min.y - root.position.y; aoH = Math.max(1, aoBox.max.y - aoBox.min.y); }
     root.traverse(function (o) {
       if (!o.isMesh || !o.geometry || !o.material) return;
       var src = o.geometry;
@@ -5741,10 +5763,15 @@ window.GNS = GNS;
       var isFlat = !!(o.userData && o.userData.noShadow) || mat.transparent;
       var bucket = mat.isMeshBasicMaterial ? buckets.glow : (isFlat ? buckets.flat : buckets.std);
       var cnt = g.attributes.position.count;
+      var glowB = bucket === buckets.glow;
       for (var i = 0; i < cnt; i++) {
-        bucket.p.push(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]);
+        var py = p[i * 3 + 1];
+        bucket.p.push(p[i * 3], py, p[i * 3 + 2]);
         if (n) bucket.n.push(n[i * 3], n[i * 3 + 1], n[i * 3 + 2]); else bucket.n.push(0, 1, 0);
-        bucket.c.push(r, gg, b);
+        if (aoBox && !glowB) {
+          var dy = py - aoMin, ao = dy < 2.0 ? 0.62 + 0.38 * Math.max(0, dy) / 2.0 : 1, hg = 0.97 + 0.06 * Math.min(1, dy / aoH);
+          var f = ao * hg; bucket.c.push(r * f, gg * f, b * f);
+        } else bucket.c.push(r, gg, b);
       }
     });
     var out = new THREE.Group();
@@ -5759,6 +5786,7 @@ window.GNS = GNS;
       out.add(m); return m;
     }
     var stdMatShared = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.88, metalness: 0.04, flatShading: !SOFT_SHADE });
+    if (SOFT_SHADE) softRim(stdMatShared);
     var glowMatShared = new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true });
     makeMesh(buckets.std, stdMatShared, true);
     makeMesh(buckets.flat, stdMatShared, false);
@@ -7556,7 +7584,7 @@ window.GNS = GNS;
     if (window.GNS_HERO3D && window.GNS_HERO3D.buildStudent) return true;
     if (!STU3D_LOAD) {
       STU3D_LOAD = 1;
-      var sc = document.createElement('script'); sc.src = 'gns-hero3d.js?v=19';
+      var sc = document.createElement('script'); sc.src = 'gns-hero3d.js?v=20';
       sc.onload = function () { STU3D_LOAD = 2; };
       sc.onerror = function () { STU3D_LOAD = 0; };
       document.head.appendChild(sc);
@@ -11694,7 +11722,12 @@ window.GNS = GNS;
       yOff = Math.sin(t * 1.8 + ph) * 0.02;
       if (r.t >= r.dur) resNext(r);
     }
-    if (r.hero) { r.head.rotation.set(0, 0, 0); }   /* 위인은 머리를 돌리거나 까딱이지 않는다 — 그림 위인이라 목이 잘려 보임 */
+    if (r.hero) {   /* 위인(그림 인형)은 머리·몸을 한 장처럼 — 대신 걸을 때 통통 튀며 걷는다 */
+      r.head.rotation.set(0, 0, 0);
+      if (r.rig) r.rig.rigid = true;
+      if (r.state === 'walk') yOff = Math.abs(Math.sin(r.walkPh || 0)) * 0.16;
+      else if (r.state !== 'jump') yOff = 0;
+    }
     r.grp.rotation.y = r.face;
     if (r.rig) { if (r.rig.cape) r.rig.cape.rotation.x = 0.06 + Math.sin(t * 2.2 + ph) * 0.05 + (r.state === 'walk' ? 0.14 : 0); window.GNS_HERO3D.fxTick(r.rig, t); }
     /* 지형 높이를 따라 걷게 — 터와 터 사이 경사에서도 발이 뜨지 않게 */
@@ -11708,7 +11741,7 @@ window.GNS = GNS;
     if (heroLibs) return false;
     heroLibs = 1;
     function ld(src, cb) { var sc = document.createElement('script'); sc.src = src; sc.onload = cb; sc.onerror = function () { heroLibs = 0; }; document.head.appendChild(sc); }
-    function step2() { if (window.GNS_HERO3D) { heroLibs = 2; try { refreshResidents(); } catch (e) { } return; } ld('gns-hero3d.js?v=19', function () { heroLibs = 2; try { refreshResidents(); } catch (e) { } }); }
+    function step2() { if (window.GNS_HERO3D) { heroLibs = 2; try { refreshResidents(); } catch (e) { } return; } ld('gns-hero3d.js?v=20', function () { heroLibs = 2; try { refreshResidents(); } catch (e) { } }); }
     if (window.GNS_HEROES_108) step2(); else ld('heroes-108.js?v=10', step2);
     return false;
   }
