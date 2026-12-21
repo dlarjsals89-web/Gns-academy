@@ -5849,7 +5849,7 @@ window.GNS = GNS;
       /* 6차(원장님 사진) — 노을빛 황금 시간: 위는 맑은 하늘색, 아래로 복숭아·크림빛, 발밑은 구름 바다 */
       top: 0x6A93D6, mid: 0xF7D3AE, bot: 0xBFCBEA,
       glowC: 0xFFC983, glowDir: [-0.75, 0.22, -0.62], glowPow: 2.6, glowInt: 0.5, star: 0.0,
-      fog: 0xE9D9D6, fogNear: 2200, fogFar: 7200,
+      fog: 0xEBDCD6, fogNear: 900, fogFar: 6000,   /* 8차: 멀리 있는 섬일수록 노을 안개에 흐려진다 */
       hemiSky: 0xFFF1DE, hemiGround: 0x8C8298, hemiInt: 0.7,
       sunColor: 0xFFD6A6, sunInt: 1.05, sunPos: [-620, 520, 380],
       rimColor: 0xFFD9A8, rimInt: 0.32, ambInt: 0.1,
@@ -10557,8 +10557,8 @@ window.GNS = GNS;
     /* 2026-12-22 5차(원장님 사진 그대로) — 왼쪽 아래 초4(START)에서 오른쪽 위 수능 성채(FINISH)까지
        섬들이 한 줄 대각선으로 오르고 황금 다리로 이어진다. 위로 갈수록 뒤로 물러나 작아지고,
        맨 끝 성채만 앞으로 당겨 크게. 심화 별관은 성채 뒤 먼 하늘에 작게 떠 있다. 카메라는 낮게(정면에 가깝게). */
-    land: { e4: [-600, -60, 60], e5: [-480, -46, 48], e6: [-360, -32, 36], m1: [-240, -18, 24], m2: [-120, -4, 12], m3: [0, 10, 0], ch1: [120, 24, -12], ch2: [240, 38, -24], alg: [360, 52, -36], cal: [480, 66, -48], prob: [615, 90, -50], adv: [640, 150, -260] },
-    port: { e4: [-600, -60, 60], e5: [-480, -46, 48], e6: [-360, -32, 36], m1: [-240, -18, 24], m2: [-120, -4, 12], m3: [0, 10, 0], ch1: [120, 24, -12], ch2: [240, 38, -24], alg: [360, 52, -36], cal: [480, 66, -48], prob: [615, 90, -50], adv: [640, 150, -260] }
+    land: { e4: [0, 0, 0], e5: [32, 7, -200], e6: [64, 14, -400], m1: [96, 21, -600], m2: [128, 28, -800], m3: [160, 35, -1000], ch1: [192, 42, -1200], ch2: [224, 49, -1400], alg: [256, 56, -1600], cal: [288, 63, -1800], prob: [330, 90, -2200], adv: [590, 130, -2280] },
+    port: { e4: [0, 0, 0], e5: [32, 7, -200], e6: [64, 14, -400], m1: [96, 21, -600], m2: [128, 28, -800], m3: [160, 35, -1000], ch1: [192, 42, -1200], ch2: [224, 49, -1400], alg: [256, 56, -1600], cal: [288, 63, -1800], prob: [330, 90, -2200], adv: [590, 130, -2280] }
   };
   var layoutMode = 'land';
   var VIEW_ALL_POS = new THREE.Vector3(), VIEW_ALL_TARGET = new THREE.Vector3();
@@ -10649,7 +10649,7 @@ window.GNS = GNS;
   /* 2026-12-20 3차 — 전체 보기 부감(내려다보는) 각도. rad(호도)
      · 0.60 ≈ 34.4° — 섬 윗면(마을 집·화산·용암·숲·신전·성채)이 넓고 입체적으로 펼쳐 보이는 각도
      · 0.55 ≈ 31.5° — 데스크톱 가로 화면(5-4-3 피라미드 구도)용 */
-  var ALL_EL_PORT = 0.44, ALL_EL_LAND = 0.40;   /* 7차: 사진처럼 섬 위 도시가 보이게 조금 내려다본다 */   /* 5차: 사진처럼 낮은 정면 시점 — 섬 밑 바위까지 보인다 */   /* 4차: 섬 밑동 바위가 보여 '떠 있는' 느낌이 살도록 조금 낮춤 */
+  var ALL_EL_PORT = 0.25, ALL_EL_LAND = 0.22;   /* 8차: 지평선이 화면 위쪽에 들어와 멀리 이어지는 길과 성이 보이게 */   /* 7차: 사진처럼 섬 위 도시가 보이게 조금 내려다본다 */   /* 5차: 사진처럼 낮은 정면 시점 — 섬 밑 바위까지 보인다 */   /* 4차: 섬 밑동 바위가 보여 '떠 있는' 느낌이 살도록 조금 낮춤 */
 
   /* 섬 하나의 실루엣 꼭짓점(3D) — 그 부감 각도(el)에서 화면 실루엣을 만드는 실제 메시 정점만 남긴다.
      실제 메시 정점을 한 번만 훑어 카메라 시선 방향으로 평면 투영 → 볼록 껍질 → 그 꼭짓점의 3D 좌표.
@@ -10803,13 +10803,14 @@ window.GNS = GNS;
     var botPx = (app ? 70 : 150) + (narrow ? 40 : 30), topPx = narrow ? 64 : 76;
     var usableH = Math.max(0.4, (H - botPx - topPx) / H);
     var tanV = Math.tan(camera.fov * Math.PI / 360);
-    var spanX = narrow ? (Math.abs(b.center.x - a.center.x) * 0.3 + R * 1.85) : (Math.abs(b.center.x - a.center.x) + R * 2.3);   /* 폰 세로: 가운데 섬 크게 + 양옆 섬은 살짝 보이게 */
-    var spanY = Math.abs(b.center.y - a.center.y) + R * 1.9;
+    /* 8차(원장님) — 지금 보는 섬 하나만 앞에 크게, 다음 섬들은 뒤로 멀어지며 작아진다(원근법) */
+    var spanX = narrow ? R * 2.45 : R * 4.2;
+    var spanY = R * 3.2;
     var D = Math.max(spanX / (2 * tanV * aspect), spanY / (2 * tanV * usableH)) * 1.04;
     SCROLL.offP.copy(dir).normalize().multiplyScalar(D);
     /* 아래 막대·위 제목만큼 화면 가운데를 살짝 올린다 + 섬 바위가 보이게 조금 아래를 본다 */
     var shiftPx = (botPx - topPx) / 2, worldPerPx = (2 * tanV * D) / H;
-    SCROLL.offT.set(0, -shiftPx * worldPerPx - R * 0.15, 0);
+    SCROLL.offT.set(0, -shiftPx * worldPerPx + H * 0.16 * worldPerPx, 0);   /* 지금 섬은 화면 아래쪽, 위쪽에 멀어지는 길 */
     SCROLL.offP.add(SCROLL.offT);
     SCROLL.ready = true;
     if (!SCROLL.init) { SCROLL.init = true; SCROLL.s = scrollHomeIx(); }
@@ -10832,6 +10833,12 @@ window.GNS = GNS;
     }
     scrollApply();
     camera.position.copy(VIEW_ALL_POS); controls.target.copy(VIEW_ALL_TARGET);
+    /* 지나온 섬(카메라 뒤·아래)은 가려서 화면을 깔끔하게 */
+    for (var hi = 0; hi < CLIMB_ISLES.length; hi++) { var hIsl = islById[CLIMB_ISLES[hi]]; if (hIsl) hIsl.group.visible = hi > SCROLL.s - 0.65; }
+    var ax = islById.annex; if (ax) ax.group.visible = false;   /* 별관은 감춰 화면을 단순하게 */
+    /* 🏰 마지막 목적지 — 저 멀리 높이 떠 있는 거대한 수능 성채(가까이 오면 원래 크기로) */
+    var cs = islById.castle;
+    if (cs) { var far = Math.max(0, Math.min(1, (CLIMB_ISLES.length - 1 - SCROLL.s) / 3)); cs.group.scale.setScalar(1 + far * 1.7); }
   }
 
   function islandFocusCamera(isl) {
@@ -11240,8 +11247,14 @@ window.GNS = GNS;
     var W = window.innerWidth, H = window.innerHeight;
     Object.keys(GB.chips).forEach(function (id) {
       var isl = islById[id], c = GB.chips[id]; if (!isl) return;
+      var ixc = CLIMB_ISLES.indexOf(id);
+      if (!isl.group.visible || (id !== 'castle' && ixc > SCROLL.s + 2.5)) { c.style.display = 'none'; return; }   /* 먼 섬 이름표는 숨기고 성만 */
+      var dcam = camera.position.distanceTo(isl.center), sc = Math.max(0.55, Math.min(1, (SCROLL.offP.length() * 1.05) / Math.max(1, dcam)));
       _gbV.set(isl.center.x, isl.center.y - isl.R * 0.5, isl.center.z + isl.R * 0.35).project(camera);
-      c.style.transform = 'translate(' + ((_gbV.x * 0.5 + 0.5) * W).toFixed(1) + 'px,' + ((-_gbV.y * 0.5 + 0.5) * H).toFixed(1) + 'px) translate(-50%,0)';
+      if (_gbV.z > 1) { c.style.display = 'none'; return; }
+      c.style.display = '';
+      c.style.transform = 'translate(' + ((_gbV.x * 0.5 + 0.5) * W).toFixed(1) + 'px,' + ((-_gbV.y * 0.5 + 0.5) * H).toFixed(1) + 'px) translate(-50%,0) scale(' + sc.toFixed(2) + ')';
+      c.style.zIndex = String(100 - Math.round(dcam / 50));
     });
   }
   function climbUpdateHUD() {
@@ -11555,6 +11568,7 @@ window.GNS = GNS;
     var sel = document.querySelector('.in-pill.on'); if (sel && sel.scrollIntoView) { try { sel.scrollIntoView({ inline: 'center', block: 'nearest' }); } catch (e) { } }
     setMood(name, instant); sunFrame();
     ISLANDS.forEach(function (isl) { isl.group.visible = (name === 'all' || isl.id === name); });
+    if (name !== 'all' && islById.castle) islById.castle.group.scale.setScalar(1);
     if (stepMesh) stepMesh.visible = (name === 'all');
     try { buildFarSky(); FAR_SKY.visible = (name === 'all'); } catch (e) { }
     // 포커스 라이트 — 보고 있는 섬 위로 1개
