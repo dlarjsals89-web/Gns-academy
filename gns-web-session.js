@@ -239,6 +239,7 @@
         }
         try {
           applyStudentData(pull, sess);
+          try { lsSet('gns-web-session-hash-v1', pullHash(pull)); } catch (e2) { }
         } catch (e) {
           lsDel(SESSION_KEY);
           throw e;
@@ -252,7 +253,7 @@
   }
 
   function clearLocalData() {
-    [SESSION_KEY, STU_KEY, EXAM_KEY, ACTIVE_KEY, EXAM_LAST_KEY, WKEY, WMIRROR, COIN_KEY].forEach(lsDel);
+    [SESSION_KEY, STU_KEY, EXAM_KEY, ACTIVE_KEY, EXAM_LAST_KEY, WKEY, WMIRROR, COIN_KEY, 'gns-web-session-hash-v1', 'gns-web-session-pulled-v1'].forEach(lsDel);
   }
 
   function logout() {
@@ -265,7 +266,57 @@
     return Promise.race([sent, new Promise(function (res) { setTimeout(function () { res(true); }, 1500); })]);
   }
 
+  /* ------------------------------------------------------------ 자동 새로고침 (2026-12-21)
+     예전엔 로그인할 때 한 번만 내 데이터를 받아서, 아이폰(웹·홈 화면 앱)에서는 그 뒤 학원에서
+     통과한 결과가 다시 로그인할 때까지 안 보였다. 이제 화면을 열 때·다시 볼 때·보는 동안 2분마다
+     서버에서 다시 받아, 바뀐 것이 있으면 화면을 새로 그린다(페이지 새로고침). */
+  var REFRESH_KEY = 'gns-web-session-pulled-v1';
+  var refreshing = false;
+  var HASH_KEY = 'gns-web-session-hash-v1';
+  /* 서버가 준 내용만 비교한다 (화면이 로컬에 쓰는 값 때문에 계속 새로고침되지 않게) */
+  function pullHash(pull) {
+    var t = JSON.stringify({ s: pull.student || null, r: pull.records || null });
+    var h = 0; for (var i = 0; i < t.length; i++) { h = (h * 31 + t.charCodeAt(i)) | 0; }
+    return t.length + ':' + h;
+  }
+  function refresh(force) {
+    var sess = getSession();
+    if (!sess || refreshing) return Promise.resolve(false);
+    if (/(?:^|[?&])guest=1(?:&|$)/.test(location.search || '')) return Promise.resolve(false);
+    var last = +(lsGet(REFRESH_KEY) || 0);
+    if (!force && Date.now() - last < 30000) return Promise.resolve(false);
+    refreshing = true;
+    lsSet(REFRESH_KEY, String(Date.now()));
+    return rpc('gns_student_pull', { p_token: sess.token }).then(function (pull) {
+      refreshing = false;
+      if (!pull || !pull.ok) {
+        /* 세션이 끝났으면(다른 기기 로그인·만료) 로그인 화면으로 */
+        if (pull && /세션|token|로그인/i.test(String(pull.message || ''))) { lsDel(SESSION_KEY); }
+        return false;
+      }
+      var hash = pullHash(pull), prevHash = lsGet(HASH_KEY);
+      var changed = hash !== prevHash;   /* 처음(예전 로그인 기기)도 한 번은 새로 받아 다시 그린다 */
+      lsSet(HASH_KEY, hash);
+      if (changed) applyStudentData(pull, sess);
+      if (changed) {
+        try { window.dispatchEvent(new CustomEvent('gns-student-data-updated')); } catch (e) { }
+        /* 화면들이 처음 열 때 한 번 읽으니, 바뀌었으면 다시 연다 — 입력 중이면 건너뛴다 */
+        var ae = document.activeElement;
+        var typing = ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
+        if (!typing && !window.GNS_NO_AUTO_RELOAD) setTimeout(function () { location.reload(); }, 150);
+      }
+      return changed;
+    }, function () { refreshing = false; return false; });
+  }
+  if (typeof document !== 'undefined' && !/student-login/.test(location.pathname || '')) {
+    setTimeout(function () { refresh(false); }, 600);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') refresh(false); });
+    window.addEventListener('pageshow', function (ev) { if (ev.persisted) refresh(true); });
+    setInterval(function () { if (document.visibilityState === 'visible') refresh(false); }, 120000);
+  }
+
   window.GNS_WEB_SESSION = {
+    refresh: refresh,
     SB_URL: SB_URL,
     SB_KEY: SB_KEY,
     SESSION_KEY: SESSION_KEY,
