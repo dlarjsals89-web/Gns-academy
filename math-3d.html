@@ -5656,15 +5656,17 @@ window.GNS = GNS;
   function createTerrain(cfg) {
     var R = cfg.R, seed = cfg.seed || 3.7, hills = cfg.hills || [], pads = [];
     var rnd = mulberry32(Math.floor(seed * 1000));
+    /* 🟫 7차(원장님 사진) — 둥근 섬 대신 모서리가 둥근 네모 도시 블록(마름모로 놓여 모서리가 앞을 향한다) */
     function edgeR(a) {
-      var j = cfg.jag == null ? 0.06 : cfg.jag;
-      return R * (1 + j * Math.sin(3 * a + seed) + j * 0.55 * Math.sin(7 * a + 2.1) + j * 0.35 * Math.sin(13 * a + 4.3));
+      var j = (cfg.jag == null ? 0.06 : cfg.jag) * 0.35, q = a - Math.PI / 4, n = 4.2;
+      var sq = Math.pow(Math.pow(Math.abs(Math.cos(q)), n) + Math.pow(Math.abs(Math.sin(q)), n), -1 / n);
+      return R * 0.95 * sq * (1 + j * Math.sin(3 * a + seed) + j * 0.55 * Math.sin(7 * a + 2.1));
     }
     function baseH(x, z) {
       var h = 0, i;
       for (i = 0; i < hills.length; i++) { var m = hills[i], d = Math.hypot(x - m.x, z - m.z); h += m.h * Math.exp(-(d * d) / (2 * m.r * m.r)); }
       h += (cfg.noiseAmp == null ? 1.6 : cfg.noiseAmp) * (fbm(x * 0.035 + seed, z * 0.035 - seed, 4) - 0.5) * 2;
-      h -= (cfg.rimDip == null ? 2.2 : cfg.rimDip) * smoothstep(R * 0.80, R * 1.03, Math.hypot(x, z));
+      h -= (cfg.rimDip == null ? 2.2 : cfg.rimDip) * 0.5 * smoothstep(0.86, 1.02, Math.hypot(x, z) / (edgeR(Math.atan2(z, x)) || R));
       return h;
     }
     function heightAt(x, z) {
@@ -5709,7 +5711,7 @@ window.GNS = GNS;
       var GREY = C(0x8E9097), soilC = C(cfg.soil || 0x8A5F3C), rockA = C(cfg.rock[0]).lerp(GREY, 0.45), rockB = C(cfg.rock[1]).lerp(C(0x7D7F86), 0.6), rockC = C(cfg.rock[2]).lerp(C(0x6C6E75), 0.65);
       var upos = [], ucol = [], uidx = [], ringStart = [];
       for (i = 0; i <= uRings; i++) {
-        var tt = i / uRings, shrink = Math.pow(1 - tt, 0.62), yy = -Math.pow(tt, 1.0) * depth;
+        var tt = i / uRings, shrink = tt < 0.22 ? 1 - tt * 0.15 : 0.967 * Math.pow(1 - (tt - 0.22) / 0.78, 0.72), yy = -Math.pow(tt, 1.0) * depth;   /* 위쪽은 곧은 절벽, 아래는 뾰족하게 */
         ringStart.push(upos.length / 3);
         for (s = 0; s <= segs; s++) {
           a = (s / segs) * TAU;
@@ -7876,7 +7878,7 @@ window.GNS = GNS;
       var tries = isView ? 7 : 1;
       for (var k = 0; k < tries; k++) {
         var ang = baseAng + (k - 3) * 0.15;
-        var rad = R * (isView ? (0.66 + (k % 3) * 0.025) : (0.53 + (d % 2) * 0.06 + (d >= 3 ? 0.035 : 0)));
+        var rad = R * (isView ? (0.5 + (k % 3) * 0.02) : (0.4 + (d % 2) * 0.05 + (d >= 3 ? 0.03 : 0)));   /* 7차: 건물을 가운데로 모아 꽉 찬 도시처럼 */
         var px = Math.cos(ang) * rad, pz = Math.sin(ang) * rad;
         var hs = T.heightAt(px, pz);
         if (!best || hs > best.h) best = { ang: ang, rad: rad, x: px, z: pz, h: hs };
@@ -7899,7 +7901,7 @@ window.GNS = GNS;
         var lot = {
           u: u, x: G.x + ox * cs - oz * sn, z: G.z + ox * sn + oz * cs,
           r: foot + 2.0, foot: foot, gx: G.x, gz: G.z, a: 0, ry: 0, gi: d,
-          minR: Math.max((LANDMARK_R[themeId] || 14) + foot + 1.5, R * 0.40)
+          minR: Math.max((LANDMARK_R[themeId] || 14) + foot + 0.8, R * 0.26)
         };
         G.items.push(lot);
         lots.push(lot);
@@ -7913,7 +7915,7 @@ window.GNS = GNS;
         for (var m = i + 1; m < lots.length; m++) {
           var A = lots[i], B = lots[m];
           var ddx = B.x - A.x, ddz = B.z - A.z, dist = Math.hypot(ddx, ddz) || 0.01;
-          var need = A.foot + B.foot + 3.4;
+          var need = A.foot + B.foot + 2.2;
           if (dist < need) {
             var push = (need - dist) * 0.5 / dist;
             A.x -= ddx * push; A.z -= ddz * push;
