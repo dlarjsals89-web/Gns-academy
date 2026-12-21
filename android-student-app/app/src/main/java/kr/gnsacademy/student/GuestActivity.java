@@ -96,7 +96,7 @@ public class GuestActivity extends AppCompatActivity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         s.setJavaScriptCanOpenWindowsAutomatically(false);
-        s.setUserAgentString(s.getUserAgentString() + " GNSStudent/1.3.1 GNSGuest");
+        s.setUserAgentString(s.getUserAgentString() + " GNSStudent/1.4.0 GNSGuest");
         web.setBackgroundColor(navy);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
 

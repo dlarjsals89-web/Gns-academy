@@ -78,7 +78,7 @@ public class MainActivity extends AppCompatActivity {
 
     private boolean pageReady = false;
     private String currentUrl = "";
-    private int currentTab = TAB_PROGRESS;
+    private int currentTab = TAB_REPORT;   // v1.4.0 — 앱은 '내 진도'·'하늘섬' 두 탭만(원장님 2026-12-22)
     private boolean privacyOpen = false;
     private String prelude = "";
 
@@ -143,8 +143,8 @@ public class MainActivity extends AppCompatActivity {
                     web.goBack();
                     return;
                 }
-                if (currentTab != TAB_PROGRESS) {
-                    selectTab(TAB_PROGRESS);
+                if (currentTab != TAB_REPORT) {
+                    selectTab(TAB_REPORT);
                     return;
                 }
                 finish();
@@ -153,7 +153,7 @@ public class MainActivity extends AppCompatActivity {
 
         Notifier.ensureChannel(this);
         askNotificationPermission();
-        selectTab(TAB_PROGRESS);
+        selectTab(TAB_REPORT);
     }
 
     /* ---------------------------------------------------------------- 시스템 바 인셋 */
@@ -204,8 +204,7 @@ public class MainActivity extends AppCompatActivity {
         switch (tab) {
             case TAB_REPORT: return URL_REPORT;
             case TAB_3D: return URL_3D;
-            case TAB_SHOP: return URL_SHOP;
-            default: return URL_PROGRESS;
+            default: return URL_REPORT;
         }
     }
 
@@ -239,10 +238,8 @@ public class MainActivity extends AppCompatActivity {
     void selectTabByName(String name) {
         String n = name == null ? "" : name.trim().toLowerCase(java.util.Locale.US);
         switch (n) {
-            case "progress": case "world": selectTab(TAB_PROGRESS); break;
-            case "report": selectTab(TAB_REPORT); break;
             case "3d": case "math-3d": selectTab(TAB_3D); break;
-            case "shop": case "coin-shop": selectTab(TAB_SHOP); break;
+            default: selectTab(TAB_REPORT); break;   /* 진도표·상점은 없어졌다 → 성적표 */
             default: break;
         }
     }
@@ -259,9 +256,7 @@ public class MainActivity extends AppCompatActivity {
         tabReportLabel.setTextColor(currentTab == TAB_REPORT ? on : off);
         tab3dLabel.setTextColor(currentTab == TAB_3D ? on : off);
         tabShopLabel.setTextColor(currentTab == TAB_SHOP ? on : off);
-        titleText.setText(currentTab == TAB_REPORT ? "내 성적표"
-                : currentTab == TAB_3D ? "3D 진도표"
-                : currentTab == TAB_SHOP ? "코인 상점" : "GNS 진도표");
+        titleText.setText(currentTab == TAB_3D ? "하늘섬" : "성적표");
     }
 
     /* ---------------------------------------------------------------- WebView 준비 */
@@ -283,7 +278,7 @@ public class MainActivity extends AppCompatActivity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         s.setJavaScriptCanOpenWindowsAutomatically(false);
-        s.setUserAgentString(s.getUserAgentString() + " GNSStudent/1.3.1");
+        s.setUserAgentString(s.getUserAgentString() + " GNSStudent/1.4.0");
 
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
@@ -373,8 +368,6 @@ public class MainActivity extends AppCompatActivity {
         return p.equals(PATH_PREFIX + "world.html")
                 || p.equals(PATH_PREFIX + "my-report.html")
                 || p.equals(PATH_PREFIX + "math-3d.html")
-                || p.equals(PATH_PREFIX + "coin-shop.html")
-                || p.equals(PATH_PREFIX + "shop-proto.html")
                 || p.equals(PATH_PREFIX + "privacy.html");
     }
 
@@ -488,7 +481,7 @@ public class MainActivity extends AppCompatActivity {
         String name = Prefs.studentName(this);
         String grade = UnitNames.grade(Prefs.studentGrade(this));
         who.setText(name + (grade.isEmpty() ? "" : " · " + grade));
-        sub.setText("지엔에스영어수학학원 · GNS 진도표 v1.3.1 · 내 기기에만 로그인 정보가 저장돼요");
+        sub.setText("지엔에스영어수학학원 · GNS 진도표 v1.4.0 · 내 기기에만 로그인 정보가 저장돼요");
 
         notify.setChecked(Prefs.notifyOn(this));
         notify.setOnCheckedChangeListener((b, on) -> {

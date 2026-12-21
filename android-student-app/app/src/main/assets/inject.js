@@ -28,10 +28,10 @@
 
     /* 앱 탭 이름 — 이 화면들은 앱 탭으로 넘긴다 */
     var TABS = {
-      'world.html': 'progress',
+      'world.html': 'report',      /* v1.4.0 — 진도표·상점 탭은 없어졌다 → 내 진도 */
       'my-report.html': 'report',
       'math-3d.html': '3d',
-      'coin-shop.html': 'shop'
+      'coin-shop.html': 'report'
     };
 
     if (!window.GnsApp) {
@@ -69,7 +69,7 @@
         '#unlockBtn,#cloudBtn,#dirPill{display:none!important}',
       /* 3D — 원장용 도구(체험 층 쌓기·초기화·예시 진도·진도 상태 바꾸기·서버 설정·학생 관리·내보내기)는 감춘다 */
       'math-3d.html':
-        '#buildbar,#bb-reset,#progress-flag,#progress-reset,#cloud-chip,#cloud-pop,' +
+        '#buildbar,#bb-reset,#progress-flag,#progress-reset,#cloud-chip,#cloud-pop,#mode-seg,#menu-open,#hint,#tp-toggle,#tip,#rel-chips,#mood-chips,' +
         '.status-block,#student-menu,#student-menu-add,#stu-export,#stu-import{display:none!important}',
       /* 코인 상점 — 원장님 상점 관리와 화면 이동 줄(앱 탭이 대신한다)은 감춘다. 교환·옷장·캐릭터 상점은 그대로 */
       'coin-shop.html':
@@ -98,7 +98,7 @@
       return n;
     }
     function routeTo(file) {
-      if (file === 'shop-proto.html') { location.href = 'shop-proto.html'; return; }
+      if (file === 'shop-proto.html') { try { window.GnsNative.openTab('report'); } catch (e) { } return; }
       if (file === 'privacy.html') { location.href = 'privacy.html'; return; }
       var tab = TABS[file];
       if (tab) {
