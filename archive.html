@@ -195,23 +195,13 @@ $("autoDl").onchange=async e=>{clearInterval(AUTO_T);if(!e.target.checked)return
  const run=async()=>{try{await $("list").onclick();if(LIST.length)await saveAll(h)}catch(err){log("자동 저장 실패 · "+(err.message||err))}};
  log("🔁 자동 저장 켜짐 · "+h.name+" · 5분마다");run();AUTO_T=setInterval(run,5*60e3)};
 async function saveAll(root){const code=$("code").value.trim();
- $("save").disabled=true;const done=[];let i=0;
- for(const x of LIST){i++;
-  try{const j=await fn({action:"archive-get",staff_code:code,id:x.id},60000);const it=j.item;
-   const base=stamp(it.confirmed_at)+"_"+(it.score!=null?it.score+"점":"점수없음");
-   const ans="학생: "+(it.student_name||"")+"\n단원: "+(it.unit_label||it.unit||"")+"\n단계: "+(STAGE[it.stage]||it.stage||"")+"\n점수: "+(it.score!=null?it.score:"")+"\n확정: "+new Date(it.confirmed_at).toLocaleString("ko-KR")+"\n\n문항 | 학생 답 | 정답 | 결과\n"+
-    (it.answers||[]).map(a=>[a.label||a.no,a.student_answer||"",a.correct_answer||"",(a.ok?"O":(Number(a.points)>0?"△":"X"))+(a.points!=null&&a.max!=null?" "+a.points+"/"+a.max:""),noteOf(a)].filter((v,ix)=>ix<4||v).join(" | ")).join("\n");
-   const am=(it.answers||[]).filter(a=>Array.isArray(a.box));
-   const m1=await markedBlob(it.photo1,am.filter(a=>(Number(a.img)||1)===1)),m2=await markedBlob(it.photo2,am.filter(a=>Number(a.img)===2));
-   const files=[[base+"_채점_1쪽.jpg",m1],[base+"_채점_2쪽.jpg",m2],[base+"_원본_1쪽.jpg",dataToBlob(it.photo1)],[base+"_원본_2쪽.jpg",dataToBlob(it.photo2)],[base+"_답.txt",new Blob(["﻿"+ans],{type:"text/plain"})]].filter(f=>f[1]);
-   if(root){const d1=await sub(root,"GNS 시험지");const d2=await sub(d1,safe(it.student_name||it.student_id));const d3=await sub(d2,safe((it.unit_label||it.unit||"단원")+" "+(STAGE[it.stage]||"")));for(const f of files)await put(d3,f[0],f[1])}
-   else for(const f of files)dlFile(safe(it.student_name)+"_"+safe(it.unit_label)+"_"+f[0],f[1]);
-   done.push(x.id);log("저장 "+(it.student_name||"")+" · "+(it.unit_label||"")+" · "+base)}
-  catch(e){log("실패 #"+x.id+" · "+(e.message||e))}
-  $("prog").style.width=(i/LIST.length*100).toFixed(0)+"%"}
- if(done.length){try{const m=await fn({action:"archive-mark",staff_code:code,ids:done},60000);log("완료 · "+done.length+"장을 컴퓨터로 옮김 · 클라우드 사진은 학생 앱에서 볼 수 있게 6개월 뒤 자동 정리")}
-  catch(e){log("내려받기는 끝났지만 클라우드 표시에 실패했어요 · "+(e.message||e)+" · 다음에 다시 받으면 같은 시험지가 또 받아질 수 있어요")}}
- LIST=LIST.filter(x=>!done.includes(x.id));$("cnt").textContent="("+LIST.length+"장 남음)";$("save").disabled=!LIST.length}
+ /* 📁 2026-12-21: 시험장 자동 저장과 같은 방식(gns-archive-sync.js) — 같은 학생·단원·단계는 마지막 시험지로 덮어쓴다 */
+ if(!root){alert("폴더 저장은 PC 크롬·엣지에서 돼요.");return}
+ if(code)GnsArchiveSync.setCode(code);
+ $("save").disabled=true;
+ try{const r=await GnsArchiveSync.run({root:root,code:code,log:log,progress:p=>{$("prog").style.width=(p*100).toFixed(0)+"%"}});if(r&&!r.busy)GnsArchiveSync.markDay();}
+ catch(e){log("실패 · "+(e.message||e))}
+ LIST=[];$("cnt").textContent="(저장 끝)";$("save").disabled=true}
 
 /* ---------- 글씨 등록지 ---------- */
 $("print").onclick=()=>window.print();
