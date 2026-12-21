@@ -5103,7 +5103,7 @@ window.GNS = GNS;
   function pfxRender(dt) {
     if (!PFX.on || qualityMode === 'lite') { renderer.render(scene, camera); return; }
     /* 섬·건물을 볼 때만 미니어처 흐림 — 전체 하늘은 또렷하게 */
-    PFX.tiltGoal = (view === 'all') ? 0 : (ERA_ZOOM.id ? 0.75 : 1);
+    PFX.tiltGoal = 0;   /* 위아래 흐림 끔(원장님 2026-12-21) — 건물이 또렷하게 */
     PFX.tilt += (PFX.tiltGoal - PFX.tilt) * Math.min(1, dt * 3);
     PFX.bloom.strength = view === 'all' ? 0.08 : 0.2;
     var u = PFX.grade.uniforms; u.uTilt.value = PFX.tilt; u.uBand.value = ERA_ZOOM.id ? 0.26 : 0.18;
@@ -5748,7 +5748,7 @@ window.GNS = GNS;
     var buckets = { std: { p: [], n: [], c: [] }, glow: { p: [], n: [], c: [] }, flat: { p: [], n: [], c: [] } };
     var m4 = new THREE.Matrix4();
     /* 🏛 바닥 그늘(AO) — 땅에 닿는 아래쪽은 살짝 어둡게, 위로 갈수록 밝게. 건물이 땅에 '앉아' 보인다 */
-    var aoBox = SOFT_SHADE ? new THREE.Box3().setFromObject(root) : null, aoMin = 0, aoH = 1;
+    var aoBox = null, aoMin = 0, aoH = 1;   /* 바닥 그늘 끔(원장님 2026-12-21: 음영보다 건물 디테일) */
     if (aoBox && isFinite(aoBox.min.y)) { aoMin = aoBox.min.y - root.position.y; aoH = Math.max(1, aoBox.max.y - aoBox.min.y); }
     root.traverse(function (o) {
       if (!o.isMesh || !o.geometry || !o.material) return;
@@ -5786,7 +5786,6 @@ window.GNS = GNS;
       out.add(m); return m;
     }
     var stdMatShared = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.88, metalness: 0.04, flatShading: !SOFT_SHADE });
-    if (SOFT_SHADE) softRim(stdMatShared);
     var glowMatShared = new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true });
     makeMesh(buckets.std, stdMatShared, true);
     makeMesh(buckets.flat, stdMatShared, false);
@@ -8060,6 +8059,15 @@ window.GNS = GNS;
         box: function (st, w, h, d, c, x, y, z, ry, glow) {
           if (st > stage) return null;
           var m = put(p, softBox(w, h, d), glow ? G(eraCol(P, c)) : M(eraCol(P, c)), x || 0, (y || 0) + h / 2, z || 0, 0, ry || 0, 0);
+          /* 🧱 벽 디테일 — 키 큰 벽에는 위 처마돌림띠(코니스)와 아래 받침띠가 자동으로 붙는다 */
+          if (!glow && !A._noTrim && h >= 1.4 && Math.min(w, d) >= 1.2) {
+            var tc = new THREE.Color(eraCol(P, c)).multiplyScalar(0.86).getHex(), tb = Math.min(0.22, h * 0.07), ov = Math.min(0.14, Math.min(w, d) * 0.05);
+            A._noTrim = true;
+            put(p, new THREE.BoxGeometry(w + ov * 2, tb, d + ov * 2), M(tc), x || 0, (y || 0) + h - tb / 2, z || 0, 0, ry || 0, 0);
+            put(p, new THREE.BoxGeometry(w + ov * 1.4, tb * 0.7, d + ov * 1.4), M(tc), x || 0, (y || 0) + h - tb * 1.6, z || 0, 0, ry || 0, 0);
+            put(p, new THREE.BoxGeometry(w + ov * 1.6, tb * 1.1, d + ov * 1.6), M(tc), x || 0, (y || 0) + tb * 0.55, z || 0, 0, ry || 0, 0);
+            A._noTrim = false;
+          }
           track(x, z, w, d, (y || 0) + h); return m;
         },
         cyl: function (st, rt, rb, h, seg, c, x, y, z, ry, glow) {
@@ -8070,8 +8078,14 @@ window.GNS = GNS;
         cone: function (st, r, h, seg, c, x, y, z, ry, glow) { return A.cyl(st, 0.001, r, h, seg, c, x, y, z, ry, glow); },
         dome: function (st, r, c, x, y, z, sy, glow) {
           if (st > stage) return null;
-          var m = put(p, new THREE.SphereGeometry(r, 14, 8, 0, TAU, 0, Math.PI / 2), glow ? G(eraCol(P, c)) : M(eraCol(P, c)), x || 0, y || 0, z || 0);
-          m.scale.y = sy || 1; track(x, z, r * 2, r * 2, (y || 0) + r * (sy || 1)); return m;
+          var m = put(p, new THREE.SphereGeometry(r, 20, 10, 0, TAU, 0, Math.PI / 2), glow ? G(eraCol(P, c)) : M(eraCol(P, c)), x || 0, y || 0, z || 0);
+          m.scale.y = sy || 1;
+          if (!glow && r >= 0.8) {   /* 돔 아래 둘레띠 + 꼭대기 작은 등(랜턴) */
+            var dc = new THREE.Color(eraCol(P, c)).multiplyScalar(0.84).getHex();
+            put(p, new THREE.TorusGeometry(r * 1.01, Math.min(0.14, r * 0.06), 6, 24), M(dc), x || 0, (y || 0) + 0.04, z || 0, Math.PI / 2, 0, 0);
+            if ((sy || 1) > 0.6) { put(p, new THREE.CylinderGeometry(r * 0.12, r * 0.14, r * 0.2, 8), M(dc), x || 0, (y || 0) + r * (sy || 1) + r * 0.08, z || 0); }
+          }
+          track(x, z, r * 2, r * 2, (y || 0) + r * (sy || 1)); return m;
         },
         ball: function (st, r, c, x, y, z, sy, glow) {
           if (st > stage) return null;
@@ -8079,14 +8093,35 @@ window.GNS = GNS;
           m.scale.y = sy || 1; track(x, z, r * 2, r * 2, (y || 0) + r * (sy || 1)); return m;
         },
         /* 기둥 줄 — 원형(cx,cz,R,n) 또는 직선(x0..x1 at z) */
-        colsLine: function (st, n, x0, x1, z, y, h, r, c) { for (var i = 0; i < n; i++) A.cyl(st, r, r * 1.12, h, 7, c, x0 + (x1 - x0) * (n === 1 ? 0.5 : i / (n - 1)), y, z); },
-        colsRing: function (st, n, R, y, h, r, c, sx, sz) { for (var i = 0; i < n; i++) { var a = i / n * TAU; A.cyl(st, r, r * 1.12, h, 7, c, Math.cos(a) * R * (sx || 1), y, Math.sin(a) * R * (sz || 1)); } },
+        /* 🏛 기둥 하나 — 받침돌 + 살짝 가늘어지는 기둥몸 + 기둥머리(주두) + 머리판. 기둥줄 모두 이걸로 */
+        col1: function (st, x, z, y, h, r, c) {
+          if (st > stage) return;
+          var rb = r * 1.12, cc = new THREE.Color(eraCol(P, c)).multiplyScalar(0.92).getHex();
+          if (h < 1.2 || r < 0.12) { A.cyl(st, r, rb, h, 8, c, x, y, z); return; }
+          A.box(st, rb * 2.5, h * 0.05, rb * 2.5, cc, x, y, z);
+          A.cyl(st, rb * 1.12, rb * 1.18, h * 0.04, 10, c, x, y + h * 0.05, z);
+          A.cyl(st, r * 0.9, rb, h * 0.8, 10, c, x, y + h * 0.09, z);
+          A.cyl(st, r * 1.3, r * 0.92, h * 0.06, 10, c, x, y + h * 0.89, z);
+          A.box(st, r * 2.7, h * 0.05, r * 2.7, cc, x, y + h * 0.95, z);
+        },
+        colsLine: function (st, n, x0, x1, z, y, h, r, c) { for (var i = 0; i < n; i++) A.col1(st, x0 + (x1 - x0) * (n === 1 ? 0.5 : i / (n - 1)), z, y, h, r, c); },
+        colsRing: function (st, n, R, y, h, r, c, sx, sz) { for (var i = 0; i < n; i++) { var a = i / n * TAU; A.col1(st, Math.cos(a) * R * (sx || 1), Math.sin(a) * R * (sz || 1), y, h, r, c); } },
         /* 박공(삼각) 지붕 — 앞뒤로 긴 프리즘 */
         gable: function (st, w, h, d, c, x, y, z, ry) {
           if (st > stage) return null;
           var sh = new THREE.Shape(); sh.moveTo(-w / 2, 0); sh.lineTo(w / 2, 0); sh.lineTo(0, h); sh.closePath();
           var geo = new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false }); geo.translate(0, 0, -d / 2);
           var m = put(p, geo, M(eraCol(P, c)), x || 0, y || 0, z || 0, 0, ry || 0, 0);
+          /* 지붕판 두 장이 박공 위로 살짝 튀어나와 처마를 만든다 + 꼭대기 용마루 */
+          if (w >= 1.5 && d >= 1.0) {
+            var rcol = new THREE.Color(eraCol(P, c)).multiplyScalar(0.8).getHex(), sl = Math.hypot(w / 2, h), ang = Math.atan2(h, w / 2);
+            var rg = new THREE.Group(); rg.position.set(x || 0, y || 0, z || 0); rg.rotation.y = ry || 0; p.add(rg);
+            [-1, 1].forEach(function (s) {
+              var slab = put(rg, new THREE.BoxGeometry(sl + 0.35, 0.16, d + 0.4), M(rcol), s * (w / 4 + 0.06), h / 2 + 0.1, 0);
+              slab.rotation.z = -s * ang;
+            });
+            put(rg, new THREE.CylinderGeometry(0.11, 0.11, d + 0.45, 6), M(rcol), 0, h + 0.13, 0, Math.PI / 2, 0, 0);
+          }
           track(x, z, Math.max(w, d), Math.max(w, d), (y || 0) + h); return m;
         },
         /* 동아시아 기와 지붕 — 넓고 낮은 사각뿔 + 처마 판 */
@@ -8116,6 +8151,17 @@ window.GNS = GNS;
           track(x, z, r * 2, r * 2, y + r * 2.5); return m;
         },
         glow: function (st, w, h, d, c, x, y, z, ry) { return A.box(st, w, h, d, c, x, y, z, ry, true); },
+        /* 조각용 매끈한 타원체 — 동물·사람 조각(스핑크스·석상)을 덩어리로 빚는다 */
+        ell: function (st, rx, ry, rz, c, x, y, z, rotY, rotZ, seg) {
+          if (st > stage) return null;
+          var m = put(p, new THREE.SphereGeometry(1, seg || 16, Math.round((seg || 16) * 0.7)), M(eraCol(P, c)), x || 0, y || 0, z || 0, 0, rotY || 0, rotZ || 0);
+          m.scale.set(rx, ry, rz); track(x, z, rx * 2, rz * 2, (y || 0) + ry); return m;
+        },
+        /* 자유 도형 — 이미 만든 geometry 를 그대로 놓는다 */
+        geo: function (st, geo, c, x, y, z, rx, ry, rz) {
+          if (st > stage) return null;
+          var m = put(p, geo, M(eraCol(P, c)), x || 0, y || 0, z || 0, rx || 0, ry || 0, rz || 0); track(x, z, 2, 2, (y || 0) + 1); return m;
+        },
         stage: stage, seed: seed
       };
       spec(A, P, seed, stage);
@@ -8784,22 +8830,62 @@ window.GNS = GNS;
     });
     for (var s = 0; s < 4; s++) A.box(2, 0.5, 0.5, 0.9, 'wall', s % 2 ? 1.1 : -1.1, 0.3, 7.6 + Math.floor(s / 2) * 1.6);
   });
+  /* 🦁 기자의 대스핑크스 — 엎드린 사자 몸(가슴·허리·엉덩이·접은 뒷다리·앞으로 뻗은 앞다리·발),
+       네메스 두건(줄무늬 덮개·양옆으로 퍼진 날개·가슴으로 내려온 두 자락), 얼굴(눈·코·코브라 장식),
+       앞발 사이 '꿈의 비석', 바위를 파낸 둘레 웅덩이와 앞쪽 스핑크스 신전 */
   FB.sphinx = famous(function (A) {
-    A.box(1, 10.6, 0.4, 6.4, 'stone2', 0, 0, 0);
-    [[-5.1, 0], [5.1, 0]].forEach(function (c) { A.box(1, 0.4, 1.4, 6.4, 'stone', c[0], 0.4, c[1]); });
-    A.box(1, 10.6, 1.4, 0.4, 'stone', 0, 0.4, -3.0);
-    A.box(1, 5.2, 1.5, 2.6, 'wall', -1.4, 0.4, 0);
-    A.box(1, 2.0, 1.9, 2.8, 'wall2', -3.6, 0.4, 0);
-    A.box(2, 4.4, 1.1, 2.3, 'wall', -1.0, 1.9, 0);
-    A.box(2, 1.5, 1.6, 2.2, 'wall2', 1.8, 1.4, 0);
-    [0.7, -0.7].forEach(function (z) { A.box(2, 3.2, 0.6, 0.62, 'wall', 3.6, 0.4, z); A.box(2, 0.5, 0.35, 0.66, 'wall2', 5.0, 0.4, z); });
-    A.box(2, 0.5, 0.5, 2.0, 'wall2', -4.3, 0.9, 1.3);
-    A.box(3, 1.7, 2.0, 1.8, 'wall', 2.4, 2.8, 0);
-    for (var i = 0; i < 5; i++) A.box(3, 1.9, 0.26, 2.06, i % 2 ? 'accent' : 'gold', 2.3, 3.0 + i * 0.36, 0);
-    A.box(3, 1.2, 1.9, 0.5, 'gold', 2.2, 2.2, 1.15); A.box(3, 1.2, 1.9, 0.5, 'gold', 2.2, 2.2, -1.15);
-    A.box(3, 0.3, 0.3, 0.3, 'dark', 3.3, 3.8, 0.42); A.box(3, 0.3, 0.3, 0.3, 'dark', 3.3, 3.8, -0.42);
-    A.box(3, 0.4, 0.9, 0.36, 'wall2', 3.3, 2.1, 0);
-    A.cyl(3, 0.14, 0.22, 0.5, 6, 'gold', 2.5, 4.8, 0);
+    /* 둘레 — 바위를 파낸 웅덩이 바닥과 낮은 암벽 */
+    A.box(1, 12.4, 0.35, 7.6, 'stone2', 0, 0, 0);
+    A.box(1, 12.4, 1.5, 0.6, 'stone', 0, 0.35, -3.5); A.box(1, 0.6, 1.2, 7.6, 'stone', -5.9, 0.35, 0);
+    A.box(1, 0.6, 0.9, 2.6, 'stone', -5.9, 1.55, -2.2);
+    [-4.6, -2.2, 0.4, 3.0].forEach(function (x, k) { A.box(1, 1.6, 0.4 + (k % 2) * 0.3, 0.7, 'stone2', x, 1.85, -3.5); });
+    /* 앞쪽 스핑크스 신전(낮은 돌 기단과 기둥 몇 개) */
+    A.box(1, 2.2, 0.6, 5.0, 'stone', 5.9, 0.35, 0);
+    [-1.8, -0.6, 0.6, 1.8].forEach(function (z) { A.box(2, 0.42, 1.1, 0.42, 'wall2', 5.6, 0.95, z); });
+    /* 몸을 받치는 바위 기단 */
+    A.box(1, 8.8, 0.45, 3.3, 'wall2', -0.4, 0.35, 0);
+    var Y = 0.8;
+    /* 몸통 — 허리·가슴·엉덩이 */
+    A.ell(1, 3.2, 0.95, 1.2, 'wall', -1.0, Y + 0.95, 0);
+    A.ell(1, 1.35, 1.05, 1.32, 'wall', -3.55, Y + 0.85, 0);
+    A.ell(2, 1.15, 1.35, 1.22, 'wall', 1.65, Y + 1.25, 0);
+    /* 접은 뒷다리 + 꼬리(오른쪽 옆구리를 따라 감긴다) */
+    [1, -1].forEach(function (s) {
+      A.ell(1, 1.35, 0.5, 0.42, 'wall', -3.2, Y + 0.45, s * 1.2);
+      A.ell(1, 0.55, 0.28, 0.42, 'wall2', -2.1, Y + 0.25, s * 1.32);
+    });
+    for (var ti = 0; ti < 6; ti++) A.ell(2, 0.32, 0.16, 0.16, 'wall2', -4.4 + ti * 0.55, Y + 0.3 + Math.sin(ti * 0.6) * 0.12, 1.45, 0.25 - ti * 0.05);
+    /* 앞다리 — 가슴에서 앞으로 길게 뻗고 끝에 큰 발 */
+    [0.78, -0.78].forEach(function (z) {
+      A.ell(2, 0.62, 0.95, 0.5, 'wall', 2.35, Y + 0.65, z * 1.05);
+      A.ell(2, 1.75, 0.42, 0.44, 'wall', 3.7, Y + 0.38, z);
+      A.ell(2, 0.55, 0.36, 0.5, 'wall2', 5.2, Y + 0.34, z);
+      for (var tt = -1; tt <= 1; tt++) A.ell(3, 0.14, 0.12, 0.12, 'wall2', 5.72, Y + 0.24, z + tt * 0.25);
+    });
+    /* 앞발 사이 꿈의 비석 */
+    A.box(2, 0.25, 1.5, 1.0, 'stone', 4.6, Y, 0);
+    A.box(3, 0.06, 0.55, 0.7, 'accent', 4.74, Y + 0.75, 0);
+    /* 목 + 머리 */
+    A.cyl(3, 0.62, 0.78, 1.25, 14, 'wall', 2.05, Y + 2.2, 0);
+    A.ell(3, 0.62, 0.78, 0.6, 'wall', 2.35, Y + 3.95, 0, 0, 0, 18);
+    /* 네메스 두건 — 머리 위 덮개(줄무늬), 양옆 날개, 가슴 자락 */
+    A.ell(3, 0.72, 0.62, 0.8, 'wall2', 2.15, Y + 4.25, 0, 0, 0, 18);
+    for (var si = 0; si < 5; si++) A.geo(3, new THREE.TorusGeometry(0.66 - si * 0.03, 0.035, 4, 16, Math.PI), si % 2 ? 'accent' : 'wall', 2.15 - 0.3 + si * 0.15, Y + 4.25, 0, 0, Math.PI / 2, 0);
+    [1, -1].forEach(function (s) {
+      var wing = A.box(3, 0.7, 1.35, 0.22, 'wall2', 2.05, Y + 3.15, s * 0.82); if (wing) wing.rotation.x = s * 0.22;
+      for (var k = 0; k < 4; k++) { var ln = A.box(3, 0.72, 0.06, 0.24, 'accent', 2.05, Y + 3.35 + k * 0.32, s * 0.84); if (ln) ln.rotation.x = s * 0.22; }
+      A.box(3, 0.3, 1.45, 0.42, 'wall2', 2.7, Y + 2.75, s * 0.52);
+      for (var k2 = 0; k2 < 4; k2++) A.box(3, 0.32, 0.05, 0.44, 'accent', 2.7, Y + 2.95 + k2 * 0.32, s * 0.52);
+    });
+    /* 얼굴 — 눈썹·눈·코·입, 이마의 코브라(우라에우스), 턱 아래 수염 받침 */
+    [0.22, -0.22].forEach(function (z) {
+      A.box(3, 0.08, 0.06, 0.24, 'dark', 2.93, Y + 4.12, z);
+      A.ell(3, 0.05, 0.07, 0.1, 'dark', 2.95, Y + 3.98, z);
+    });
+    A.box(3, 0.16, 0.3, 0.14, 'wall2', 2.98, Y + 3.72, 0);
+    A.box(3, 0.06, 0.05, 0.26, 'dark', 2.96, Y + 3.5, 0);
+    A.cyl(3, 0.05, 0.08, 0.28, 6, 'gold', 2.88, Y + 4.42, 0);
+    A.box(3, 0.22, 0.42, 0.2, 'wall2', 2.82, Y + 3.02, 0);
   });
   FB.obelisk = famous(function (A) {
     A.box(1, 8.4, 0.3, 4.0, 'stone', 0, 0, 0);
@@ -8940,20 +9026,49 @@ window.GNS = GNS;
     for (var c = 0; c < 6; c++) fbColumn(A, 3, -2.7 + c * 1.08, 3.2, 0, 2.6, 0.13, 'wall2');
     A.box(3, 6.6, 0.3, 1.6, 'wall', 0, 2.6, 3.7);
   });
+  /* 🗿 로도스의 거상 — 태양신 헬리오스 청동상: 하얀 대리석 받침 위에 한쪽 다리에 무게를 싣고 서서(콘트라포스토)
+       오른손은 횃불을 높이 들고, 왼팔에는 망토 자락, 머리에는 햇살 왕관 */
   FB.colossus = famous(function (A) {
-    A.box(1, 4.4, 0.6, 4.4, 'stone2', 0, 0, 0); A.cyl(1, 1.6, 1.9, 2.0, 8, 'wall', 0, 0.6, 0); A.cyl(1, 1.9, 1.6, 0.3, 8, 'wall2', 0, 2.6, 0);
-    var Y = 2.9;
-    A.box(2, 0.55, 2.6, 0.62, 'gold', -0.45, Y, 0); A.box(2, 0.55, 2.6, 0.62, 'gold', 0.45, Y, 0);
-    A.box(2, 1.6, 0.6, 0.9, 'gold', 0, Y + 2.5, 0);
-    A.box(2, 1.7, 2.1, 0.95, 'gold', 0, Y + 3.0, 0);
-    A.box(2, 1.9, 0.5, 1.0, 'gold', 0, Y + 4.9, 0);
-    A.cyl(3, 0.28, 0.32, 0.5, 8, 'gold', 0, Y + 5.4, 0);
-    A.ball(3, 0.55, 'gold', 0, Y + 6.3, 0, 1.1);
-    for (var i = 0; i < 7; i++) { var a = i / 6 * Math.PI; A.box(3, 0.1, 0.7, 0.1, 'gold', Math.cos(a) * 0.72, Y + 6.5 + Math.sin(a) * 0.55, 0); }
-    var arm = A.box(3, 0.38, 2.4, 0.38, 'gold', 1.2, Y + 4.6, 0); if (arm) arm.rotation.z = -0.15;
-    A.cyl(3, 0.26, 0.18, 0.6, 6, 'gold', 1.45, Y + 7.0, 0); A.ball(3, 0.4, 'glow', 1.45, Y + 7.9, 0, 1.5, true);
-    var arm2 = A.box(3, 0.36, 1.9, 0.36, 'gold', -1.15, Y + 3.3, 0.1); if (arm2) arm2.rotation.z = 0.12;
-    A.box(3, 0.25, 2.2, 1.1, 'gold', -1.0, Y + 1.2, 0.5);
+    function limb(st, x0, y0, z0, x1, y1, z1, r, c) {
+      var dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, L = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      var m = A.ell(st, r, L / 2 + r * 0.4, r, c, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, 0, 0, 12);
+      if (m) { var q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dx, dy, dz).normalize()); m.quaternion.copy(q); }
+      return m;
+    }
+    /* 받침 — 계단 + 대리석 원통 받침 + 위아래 테 */
+    A.box(1, 5.6, 0.35, 5.6, 'stone2', 0, 0, 0); A.box(1, 4.8, 0.35, 4.8, 'stone', 0, 0.35, 0);
+    A.cyl(1, 1.85, 2.05, 0.35, 20, 'wall2', 0, 0.7, 0);
+    A.cyl(1, 1.6, 1.75, 2.2, 20, 'wall', 0, 1.05, 0);
+    A.cyl(1, 1.95, 1.7, 0.35, 20, 'wall2', 0, 3.25, 0);
+    var Y = 3.6, G = 'gold';
+    /* 다리 — 왼다리에 무게, 오른다리는 살짝 앞으로 굽힘 */
+    limb(2, -0.38, Y + 0.25, 0, -0.36, Y + 1.85, 0, 0.32, G); limb(2, -0.36, Y + 1.85, 0, -0.34, Y + 3.45, 0, 0.4, G);
+    limb(2, 0.4, Y + 0.25, 0.42, 0.36, Y + 1.85, 0.25, 0.3, G); limb(2, 0.36, Y + 1.85, 0.25, 0.34, Y + 3.45, 0, 0.39, G);
+    A.ell(2, 0.26, 0.16, 0.5, G, -0.38, Y + 0.16, 0.18); A.ell(2, 0.25, 0.16, 0.48, G, 0.4, Y + 0.16, 0.6);
+    /* 몸 — 엉덩이·허리·가슴(근육 덩어리)·어깨 */
+    A.ell(2, 0.8, 0.58, 0.6, G, 0, Y + 3.55, 0);
+    A.ell(3, 0.72, 0.9, 0.58, G, 0, Y + 4.4, 0.02);
+    [0.36, -0.36].forEach(function (x) { A.ell(3, 0.42, 0.36, 0.3, G, x, Y + 5.15, 0.2); });
+    A.ell(3, 1.02, 0.42, 0.6, G, 0, Y + 5.55, 0);
+    A.cyl(3, 0.24, 0.3, 0.55, 10, G, 0, Y + 5.75, 0);
+    /* 머리 — 얼굴·곱슬머리·햇살 왕관 */
+    A.ell(3, 0.38, 0.48, 0.42, G, 0, Y + 6.62, 0.03, 0, 0, 16);
+    A.ell(3, 0.42, 0.34, 0.46, G, 0, Y + 6.9, -0.05);
+    for (var i = 0; i < 9; i++) {
+      var a = Math.PI * (0.08 + i * 0.105), sp = A.cone(3, 0.09, 0.75, 5, G, Math.cos(a) * 0.42, Y + 6.7 + Math.sin(a) * 0.42, -0.08);
+      if (sp) { sp.rotation.z = a - Math.PI / 2; sp.position.y -= 0.3; }
+    }
+    /* 오른팔 — 횃불을 높이 */
+    limb(3, 0.95, Y + 5.55, 0, 1.25, Y + 6.75, 0.05, 0.27, G); limb(3, 1.25, Y + 6.75, 0.05, 1.35, Y + 7.95, 0.08, 0.23, G);
+    A.ell(3, 0.22, 0.24, 0.22, G, 1.37, Y + 8.1, 0.08);
+    A.cyl(3, 0.12, 0.08, 0.9, 8, G, 1.38, Y + 8.05, 0.08);
+    A.cyl(3, 0.26, 0.12, 0.25, 10, G, 1.38, Y + 8.9, 0.08);
+    A.ball(3, 0.34, 'glow', 1.38, Y + 9.35, 0.08, 1.5, true);
+    /* 왼팔 — 아래로 내려 망토 자락을 걸친다 */
+    limb(3, -0.95, Y + 5.55, 0, -1.2, Y + 4.4, 0.1, 0.26, G); limb(3, -1.2, Y + 4.4, 0.1, -1.05, Y + 3.3, 0.35, 0.22, G);
+    var cape = A.ell(3, 0.55, 1.2, 0.16, G, -0.75, Y + 4.7, -0.42, 0, 0.15); 
+    var drape = A.box(3, 0.32, 1.9, 0.7, G, -1.15, Y + 2.0, 0.3); if (drape) drape.rotation.z = 0.06;
+    for (var f = 0; f < 3; f++) A.box(3, 0.08, 1.7, 0.08, 'accent', -1.32, Y + 2.1, 0.05 + f * 0.24);
   });
   FB.mausoleum = famous(function (A) {
     A.box(1, 8.6, 0.4, 7.2, 'stone2', 0, 0, 0);
