@@ -28,7 +28,7 @@
 
     /* 앱 탭 이름 — 이 화면들은 앱 탭으로 넘긴다 */
     var TABS = {
-      'world.html': 'report',      /* v1.4.0 — 진도표·상점 탭은 없어졌다 → 내 진도 */
+      'world.html': 'progress',    /* v1.4.0 — 상점 탭은 없어졌다 → 성적표 */
       'my-report.html': 'report',
       'math-3d.html': '3d',
       'coin-shop.html': 'report'

@@ -78,7 +78,7 @@ public class MainActivity extends AppCompatActivity {
 
     private boolean pageReady = false;
     private String currentUrl = "";
-    private int currentTab = TAB_REPORT;   // v1.4.0 — 앱은 '내 진도'·'하늘섬' 두 탭만(원장님 2026-12-22)
+    private int currentTab = TAB_PROGRESS;   // v1.4.0 — 진도표·성적표·하늘섬 세 탭(상점 없음, 원장님 2026-12-22)
     private boolean privacyOpen = false;
     private String prelude = "";
 
@@ -143,8 +143,8 @@ public class MainActivity extends AppCompatActivity {
                     web.goBack();
                     return;
                 }
-                if (currentTab != TAB_REPORT) {
-                    selectTab(TAB_REPORT);
+                if (currentTab != TAB_PROGRESS) {
+                    selectTab(TAB_PROGRESS);
                     return;
                 }
                 finish();
@@ -153,7 +153,7 @@ public class MainActivity extends AppCompatActivity {
 
         Notifier.ensureChannel(this);
         askNotificationPermission();
-        selectTab(TAB_REPORT);
+        selectTab(TAB_PROGRESS);
     }
 
     /* ---------------------------------------------------------------- 시스템 바 인셋 */
@@ -204,6 +204,7 @@ public class MainActivity extends AppCompatActivity {
         switch (tab) {
             case TAB_REPORT: return URL_REPORT;
             case TAB_3D: return URL_3D;
+            case TAB_PROGRESS: return URL_PROGRESS;
             default: return URL_REPORT;
         }
     }
@@ -239,6 +240,7 @@ public class MainActivity extends AppCompatActivity {
         String n = name == null ? "" : name.trim().toLowerCase(java.util.Locale.US);
         switch (n) {
             case "3d": case "math-3d": selectTab(TAB_3D); break;
+            case "progress": case "world": selectTab(TAB_PROGRESS); break;
             default: selectTab(TAB_REPORT); break;   /* 진도표·상점은 없어졌다 → 성적표 */
             default: break;
         }
@@ -256,7 +258,7 @@ public class MainActivity extends AppCompatActivity {
         tabReportLabel.setTextColor(currentTab == TAB_REPORT ? on : off);
         tab3dLabel.setTextColor(currentTab == TAB_3D ? on : off);
         tabShopLabel.setTextColor(currentTab == TAB_SHOP ? on : off);
-        titleText.setText(currentTab == TAB_3D ? "하늘섬" : "성적표");
+        titleText.setText(currentTab == TAB_3D ? "하늘섬" : currentTab == TAB_PROGRESS ? "진도표" : "성적표");
     }
 
     /* ---------------------------------------------------------------- WebView 준비 */
