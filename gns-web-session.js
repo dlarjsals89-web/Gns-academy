@@ -240,6 +240,7 @@
         try {
           applyStudentData(pull, sess);
           try { lsSet('gns-web-session-hash-v1', pullHash(pull)); } catch (e2) { }
+          try { lsSet('gns-web-pass-seen-v1', JSON.stringify((pull.records || []).map(function (r) { return String(r.id || [r.unit, r.stage, r.at].join('|')); }).slice(-500))); } catch (e3) { }
         } catch (e) {
           lsDel(SESSION_KEY);
           throw e;
@@ -253,7 +254,7 @@
   }
 
   function clearLocalData() {
-    [SESSION_KEY, STU_KEY, EXAM_KEY, ACTIVE_KEY, EXAM_LAST_KEY, WKEY, WMIRROR, COIN_KEY, 'gns-web-session-hash-v1', 'gns-web-session-pulled-v1'].forEach(lsDel);
+    [SESSION_KEY, STU_KEY, EXAM_KEY, ACTIVE_KEY, EXAM_LAST_KEY, WKEY, WMIRROR, COIN_KEY, 'gns-web-session-hash-v1', 'gns-web-session-pulled-v1', 'gns-web-pass-seen-v1', 'gns-web-pass-new-v1'].forEach(lsDel);
   }
 
   function logout() {
@@ -297,7 +298,22 @@
       var hash = pullHash(pull), prevHash = lsGet(HASH_KEY);
       var changed = hash !== prevHash;   /* 처음(예전 로그인 기기)도 한 번은 새로 받아 다시 그린다 */
       lsSet(HASH_KEY, hash);
-      if (changed) applyStudentData(pull, sess);
+      if (changed) {
+        /* 🎉 새로 통과한 시험 찾기 — 처음 받는 기기(prevHash 없음)는 지난 기록까지 축하하지 않는다 */
+        try {
+          var seen = readJSON('gns-web-pass-seen-v1') || null;
+          var recs = Object.prototype.toString.call(pull.records) === '[object Array]' ? pull.records : [];
+          var ids = recs.map(function (r) { return String(r.id || [r.unit, r.stage, r.at].join('|')); });
+          var today = new Date(); today.setHours(0, 0, 0, 0);
+          var fresh = seen ? recs.filter(function (r, i) { return seen.indexOf(ids[i]) < 0 && r.pass; })
+                           : recs.filter(function (r) { return r.pass && +r.at >= today.getTime(); });   /* 처음이면 오늘 통과한 것만 */
+          {
+            if (fresh.length) lsSet('gns-web-pass-new-v1', JSON.stringify(fresh.slice(-5).map(function (r) { return { unit: r.unit, stage: r.stage, score: r.score }; })));
+          }
+          lsSet('gns-web-pass-seen-v1', JSON.stringify(ids.slice(-500)));
+        } catch (e) { }
+        applyStudentData(pull, sess);
+      }
       if (changed) {
         try { window.dispatchEvent(new CustomEvent('gns-student-data-updated')); } catch (e) { }
         /* 화면들이 처음 열 때 한 번 읽으니, 바뀌었으면 다시 연다 — 입력 중이면 건너뛴다 */
@@ -313,6 +329,34 @@
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') refresh(false); });
     window.addEventListener('pageshow', function (ev) { if (ev.persisted) refresh(true); });
     setInterval(function () { if (document.visibilityState === 'visible') refresh(false); }, 120000);
+  }
+
+  /* 🎉 통과 축하 메시지 — 자동 새로고침으로 새 통과가 들어오면 화면 위에 띄운다 (안드로이드 앱의 통과 알림 대신) */
+  var STAGE_KO = { concept: '① 개념', calc: '② 연산', app: '③ 응용·심화', chal: '④ 도전' };
+  function unitNameOf(id) {
+    try { var G = window.GNS; if (G && G.UNITS) { for (var i = 0; i < G.UNITS.length; i++) if (G.UNITS[i][0] === id) return G.UNITS[i][1]; } } catch (e) { }
+    try { var U = window.__GNS_UNITS__; if (U) for (var j = 0; j < U.length; j++) if (U[j].id === id) return U[j].name; } catch (e) { }
+    return id;
+  }
+  function showPassNews() {
+    var list = readJSON('gns-web-pass-new-v1');
+    if (!list || !list.length) return;
+    lsDel('gns-web-pass-new-v1');
+    var box = document.createElement('div');
+    box.setAttribute('role', 'status');
+    box.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 14px);transform:translateX(-50%);z-index:99999;width:min(420px,92vw);' +
+      'background:linear-gradient(135deg,#1F7A5C,#34A6A7);color:#fff;border-radius:16px;padding:14px 16px;box-shadow:0 12px 34px rgba(0,0,0,.4);' +
+      'font:700 15px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo",sans-serif;text-align:center;cursor:pointer';
+    box.innerHTML = '<div style="font-size:30px;margin-bottom:4px">🎉</div>' + list.map(function (r) {
+      return '<div><b>' + String(unitNameOf(r.unit)).replace(/[<>&]/g, '') + '</b> ' + (STAGE_KO[r.stage] || '') + ' 통과!' + (r.score != null ? ' <span style="opacity:.85">(' + Math.round(+r.score) + '점)</span>' : '') + '</div>';
+    }).join('') + '<div style="font-size:11.5px;opacity:.8;margin-top:6px">눌러서 닫기</div>';
+    box.onclick = function () { box.remove(); };
+    (document.body || document.documentElement).appendChild(box);
+    setTimeout(function () { if (box.parentNode) box.remove(); }, 9000);
+  }
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(showPassNews, 400); });
+    else setTimeout(showPassNews, 400);
   }
 
   window.GNS_WEB_SESSION = {
