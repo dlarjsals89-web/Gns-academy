@@ -299,6 +299,7 @@
       var changed = hash !== prevHash;   /* 처음(예전 로그인 기기)도 한 번은 새로 받아 다시 그린다 */
       lsSet(HASH_KEY, hash);
       if (changed) {
+        var buildUnit = '';
         /* 🎉 새로 통과한 시험 찾기 — 처음 받는 기기(prevHash 없음)는 지난 기록까지 축하하지 않는다 */
         try {
           var seen = readJSON('gns-web-pass-seen-v1') || null;
@@ -309,6 +310,7 @@
                            : recs.filter(function (r) { return r.pass && +r.at >= today.getTime(); });   /* 처음이면 오늘 통과한 것만 */
           {
             if (fresh.length) lsSet('gns-web-pass-new-v1', JSON.stringify(fresh.slice(-5).map(function (r) { return { unit: r.unit, stage: r.stage, score: r.score }; })));
+            if (fresh.length) buildUnit = String(fresh[fresh.length - 1].unit || '');
           }
           lsSet('gns-web-pass-seen-v1', JSON.stringify(ids.slice(-500)));
         } catch (e) { }
@@ -319,7 +321,11 @@
         /* 화면들이 처음 열 때 한 번 읽으니, 바뀌었으면 다시 연다 — 입력 중이면 건너뛴다 */
         var ae = document.activeElement;
         var typing = ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
-        if (!typing && !window.GNS_NO_AUTO_RELOAD) setTimeout(function () { location.reload(); }, 150);
+        if (!typing && !window.GNS_NO_AUTO_RELOAD) setTimeout(function () {
+          /* 🏛️ 새로 통과했으면 어제 만든 3D 건설 연출(math-3d.html?build=)로 — 3D 화면이면 다시 열기만 해도 못 본 장면을 틀어 준다 */
+          if (buildUnit && !/math-3d/.test(location.pathname || '')) location.href = 'math-3d.html?build=' + encodeURIComponent(buildUnit);
+          else location.reload();
+        }, 150);
       }
       return changed;
     }, function () { refreshing = false; return false; });
