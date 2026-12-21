@@ -5071,7 +5071,14 @@ create policy gns_state_rw on public.gns_state
     box.innerHTML = '<div class="ir-box"><div class="ir-top"><b class="t" id="irTitle"></b><span class="ir-sc" id="irScore"></span><span id="irWhy" style="font-size:12.5px;color:#8a5a00;flex:1;min-width:160px"></span>' +
       '<button type="button" class="btn btn-mint" id="irConfirm" style="min-height:40px">✅ 이대로 최종 확정</button>' +
       '<button type="button" class="btn btn-wood" id="irSend" style="min-height:40px" title="예전처럼 1·2·3번 자리로 보내 다시 채점하거나 학생·단원을 바꿉니다">↩ 자리로 보내기</button>' +
-      '<button type="button" class="btn btn-ghost" id="irClose" style="min-height:40px">닫기</button></div>' +
+      '<button type="button" class="btn btn-ghost" id="irClose" style="min-height:40px">닫기</button>' +
+      /* 🔁 새 창에서 바로 고쳐 다시 채점 (2026-12-21 원장님) — 자리로 보내지 않고 학생·단원·단계를 바꿔 이 창 안에서 다시 채점 */
+      '<div id="irFix" style="flex-basis:100%;display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px;color:#555;background:#F4F8F8;border-radius:10px;padding:6px 8px">' +
+      '<b style="color:#15595a">고치기</b> 학생 <select id="irStuSel" style="min-height:36px;max-width:150px"></select>' +
+      ' 단원 <select id="irUnitSel" style="min-height:36px;max-width:260px"></select>' +
+      ' 단계 <select id="irStgSel" style="min-height:36px"></select>' +
+      ' <button type="button" class="btn btn-wood" id="irRegrade" style="min-height:36px;padding:2px 14px">🔁 이 창에서 다시 채점</button>' +
+      ' <span id="irFixNote" style="color:#8a5a00"></span></div></div>' +
       '<div class="ir-main"><div class="ir-pic"><div class="ir-tools"><button type="button" data-irp="1">1쪽</button><button type="button" data-irp="2">2쪽</button>' +
       '<button type="button" data-irz="-1">－</button><button type="button" data-irz="0">폭 맞춤</button><button type="button" data-irz="9">전체 보기</button><button type="button" data-irz="1">＋</button>' +
       '<span style="color:#cfd8dc;font-size:12px;align-self:center">답 칸을 누르면 ⭕↔❌ · 휠 = 위아래 · Ctrl+휠 = 확대 · 끌어서 이동</span><span id="irNoBox" style="color:#FFD27A;font-size:12px;align-self:center"></span></div><div class="ir-view" id="irView"><div id="irStage" style="position:absolute;left:0;top:0;transform-origin:0 0"><img id="irImg" alt="시험지 사진" style="display:block"><div id="irMarks" style="position:absolute;inset:0"></div></div></div><div class="ir-list" id="irList"></div></div>' +
@@ -5082,11 +5089,23 @@ create policy gns_state_rw on public.gns_state
       if (t === box || t.id === "irClose") { irClose(); return; }
       if (t.id === "irSend") { const id = IR.id; irClose(); inboxOpen(id); return; }
       if (t.id === "irConfirm") { irConfirm(); return; }
+      if (t.id === "irRegrade") { irRegrade(); return; }
       const pg = t.closest("[data-irp]"); if (pg) { irPage(+pg.dataset.irp); return; }
       const zb = t.closest("[data-irz]"); if (zb) { const d = +zb.dataset.irz; if (!d) irFit(); else if (d === 9) irWhole(); else irZoomAt(d > 0 ? 1.25 : 0.8); return; }
       const ox = t.closest("[data-irox]"); if (ox) { const a = ox.dataset.irox.split("|"); irSet(+a[0], a[1] === "o"); return; }
       const pt = t.closest("[data-irpt]"); if (pt) { const a = pt.dataset.irpt.split("|"); irPts(+a[0], +a[1]); return; }
       const row = t.closest("[data-iri]"); if (row) { irFocus(+row.dataset.iri, true); return; }
+    });
+    box.addEventListener("change", ev => {
+      const t = ev.target, c = zone[IR.id];
+      if (!c || IR.busy) return;
+      if (t.id === "irStuSel") {            /* 학생만 바꾸면 채점 결과는 그대로 — 이름만 붙인다 */
+        const st = students.find(x => x.id === t.value);
+        if (st) { c._inStu = st.id; c._inName = st.name; persistZone(); inboxPaint(); toast("👤 " + st.name + " 학생 시험지로 바꿨어요 — 채점 결과는 그대로예요"); }
+        irPaint(); return;
+      }
+      if (t.id === "irUnitSel") { IR.pend = IR.pend || {}; IR.pend.unit = t.value; irFixPaint(); irStageOpts(); return; }
+      if (t.id === "irStgSel") { IR.pend = IR.pend || {}; IR.pend.stage = t.value; irFixPaint(); return; }
     });
     const view = $("#irView"), img = $("#irImg");
     let drag = null, moved = false;
@@ -5452,10 +5471,11 @@ create policy gns_state_rw on public.gns_state
       sc.className = "ir-sc" + (pass ? "" : " fail");
     } else { sc.textContent = "채점 전"; sc.className = "ir-sc"; }
     const cb = $("#irConfirm");
-    if (cb) cb.disabled = !res || !!res.wrongPaper || res.src === "sample";
+    if (cb) cb.disabled = !res || !!res.wrongPaper || res.src === "sample" || !students.some(x => x.id === c._inStu);
+    if (!IR.busy) { const ss = $("#irStuSel"); if (ss && (ss.dataset.for !== IR.id || !ss.options.length)) { irFixFill(); ss.dataset.for = IR.id; } else irFixPaint(); }
     const items = (res && res.items) || [];
     const noBoxRows = items.map((it, i) => ({ it: it, i: i })).filter(o => IR.allRows || (!boxOf(o.it.box) && irItemsOnPage(c, IR.page).some(q => q.i === o.i)));
-    $("#irList").innerHTML = !items.length ? '<p style="color:#888;padding:14px 4px">채점 결과가 없어요 — ‘자리로 보내기’를 눌러 다시 채점해 주세요.</p>'
+    $("#irList").innerHTML = !items.length ? '<p style="color:#888;padding:14px 4px">채점 결과가 없어요 — 위 ‘🔁 이 창에서 다시 채점’을 눌러 주세요.</p>'
       : !noBoxRows.length ? "" : (IR.allRows ? '<h5>📍 사진이 없어 문항 목록으로 보여요</h5>' : '<h5>📍 사진에서 답 칸 위치를 못 찾은 문항 — 여기서 고쳐 주세요</h5>') + noBoxRows.map(o => { const it = o.it, i = o.i; {
       const cls = it.review ? "rv" : it.ok ? "o" : "x";
       const sa = String(it.student_answer == null ? "" : it.student_answer).trim();
@@ -5476,10 +5496,103 @@ create policy gns_state_rw on public.gns_state
     } }).join("");
     irMarks();
   }
+  /* ---- 🔁 고치기 줄: 학생·단원·단계 고르기 + 이 창에서 다시 채점 ---- */
+  function irPendUnit(c) { return (IR.pend && IR.pend.unit) || c.unit; }
+  function irPendStage(c) { return (IR.pend && IR.pend.stage) || c.stage; }
+  function irChanged(c) { return !!c && (irPendUnit(c) !== c.unit || irPendStage(c) !== c.stage); }
+  function irStageOpts() {
+    const c = zone[IR.id], sel = $("#irStgSel");
+    if (!c || !sel) return;
+    const ids = unitStageIds(UNIT[irPendUnit(c)]) || [];
+    let cur = irPendStage(c);
+    if (ids.indexOf(cur) < 0 && ids.length) { cur = ids[0]; IR.pend = IR.pend || {}; IR.pend.stage = cur; }
+    sel.innerHTML = ids.map(x => '<option value="' + x + '"' + (x === cur ? " selected" : "") + ">" + esc((STAGE_DEF[x] || {}).short || x) + "</option>").join("");
+    irFixPaint();
+  }
+  function irFixFill() {
+    const c = zone[IR.id];
+    if (!c) return;
+    const ss = $("#irStuSel"), us = $("#irUnitSel");
+    const known = students.some(x => x.id === c._inStu);
+    if (ss) ss.innerHTML = (known ? "" : '<option value="" selected>— 학생 고르기 —</option>') +
+      students.filter(x => !x.demo).slice().sort((a, b) => String(a.name).localeCompare(String(b.name), "ko"))
+        .map(x => '<option value="' + esc(x.id) + '"' + (x.id === c._inStu ? " selected" : "") + ">" + esc(x.name) + "</option>").join("");
+    if (us) {
+      let html = "", tier = null;
+      UNITS.forEach(u => {
+        if (u.tier !== tier) { if (tier !== null) html += "</optgroup>"; tier = u.tier; html += '<optgroup label="' + esc(u.tierLabel || u.tier) + '">'; }
+        html += '<option value="' + esc(u.id) + '"' + (u.id === irPendUnit(c) ? " selected" : "") + ">" + esc(u.name) + "</option>";
+      });
+      us.innerHTML = html + (tier !== null ? "</optgroup>" : "");
+    }
+    irStageOpts();
+  }
+  function irFixPaint() {
+    const c = zone[IR.id], n = $("#irFixNote"), b = $("#irRegrade"), cb = $("#irConfirm");
+    if (!c) return;
+    const ch = irChanged(c);
+    if (b) { b.textContent = ch ? "🔁 바꾼 단원·단계로 다시 채점" : "🔁 이 창에서 다시 채점"; b.style.background = ch ? "#F6B93B" : ""; b.style.color = ch ? "#3d2600" : ""; b.disabled = !!IR.busy; }
+    if (cb && ch) cb.disabled = true;
+    if (n && !IR.busy) n.textContent = !students.some(x => x.id === c._inStu) ? "⚠ 이름을 못 읽었어요 — 학생을 골라 주세요" : ch ? "단원·단계를 바꿨어요 — 다시 채점해야 확정할 수 있어요" : "";
+  }
+  function irBusy(on, msg) {
+    ["irConfirm", "irSend", "irRegrade", "irStuSel", "irUnitSel", "irStgSel"].forEach(x => { const el = $("#" + x); if (el) el.disabled = !!on; });
+    const n = $("#irFixNote"); if (n) n.textContent = msg || "";
+    const l = $("#irList"); if (on && l) l.innerHTML = '<p style="padding:18px 6px;font-weight:800;color:#15595a">⏳ ' + esc(msg || "다시 채점 중...") + "</p>";
+    const mk = $("#irMarks"); if (on && mk) mk.innerHTML = "";
+  }
+  async function irRegrade() {
+    const id = IR.id, c = zone[id];
+    if (!c || IR.busy) return;
+    if (!students.some(x => x.id === c._inStu)) { toast("먼저 ‘학생’에서 이 시험지 주인을 골라 주세요"); return; }
+    if (!(c.photo || c.hasPhoto)) { toast("사진이 없어 다시 채점할 수 없어요"); return; }
+    if (grading || SCAN.busy) { toast("⏳ 지금 다른 시험지를 채점 중이에요 — 끝나면 다시 눌러 주세요"); return; }
+    const unit = irPendUnit(c), stage = irPendStage(c);
+    if (!UNIT[unit]) { toast("단원을 골라 주세요"); return; }
+    IR.busy = true; SCAN.busy = true;
+    const name = c._inName || "";
+    irBusy(true, name + " · " + unitLabel(unit) + " · " + ((STAGE_DEF[stage] || {}).short || "") + " — 다시 채점 중이에요 (30초~1분)");
+    let newId = null, k = 0;
+    try {
+      /* 사진이 기기 저장소(IndexedDB)에만 있으면 먼저 꺼내 둔다 — 자리로 옮길 때 사진이 빠지지 않게 */
+      if (!c.photo && c.hasPhoto) { try { const r = await photoLoad(id, 1); if (r && r.data) c.photo = r.data; } catch (err) { } }
+      if (!c.photo2 && c.hasPhoto2) { try { const r = await photoLoad(id, 2); if (r && r.data) c.photo2 = r.data; } catch (err) { } }
+      if (!c.photo) throw new Error("사진을 불러오지 못했어요");
+      const manual = unit !== c.unit || stage !== c.stage;
+      c.unit = unit; c.stage = stage;
+      c.result = null; c.confirmed = false; c.lastError = null; c.score = null;
+      delete c._autoHold; delete c._wrongRetried;
+      if (manual) {           /* 원장님이 직접 고른 단원·단계 — 자동 인식·‘다른 시험지’ 전환이 다시 되돌리지 않게 */
+        c._paperPick = { unit: unit, stage: stage, shotAt: c.shotAt || 0, manual: true };
+        c._wrongRetried = true;
+      } else delete c._paperPick;
+      k = ({ concept: 1, calc: 2, app: 3, chal: 3 })[stage] || c._inK || 1;
+      c._inK = k;
+      persistZone();
+      await inboxOpen(id);                 /* 잠깐 자리로 올려 평소 채점기로 채점 → 끝나면 확인함으로 되돌아온다 */
+      const before = new Set(inboxKeys());
+      await scanGradeAndMaybeSave(k, false);
+      newId = inboxKeys().filter(x => !before.has(x)).pop() || null;
+      if (newId && zone[newId]) { zone[newId]._inWhy = "🔁 새 창에서 다시 채점함 — 확인하고 ‘최종 확정’을 눌러 주세요"; persistZone(); inboxPaint(); }
+    } catch (err) {
+      toast("다시 채점하지 못했어요 · " + String(err && err.message || err).slice(0, 80));
+    } finally {
+      SCAN.busy = false; IR.busy = false; IR.pend = null;
+    }
+    const open = $("#inboxReview") && $("#inboxReview").style.display === "block";
+    if (newId) {
+      if (open) inboxReview(newId); else toast("🔁 다시 채점 끝 — 확인함에서 열어 확인해 주세요");
+    } else if (zone[id]) {
+      if (open) inboxReview(id);
+    } else {
+      if (open) irClose();
+      toast("시험지가 " + (k || "") + "번 자리에 있어요 — 거기서 확인해 주세요");
+    }
+  }
   function inboxReview(id) {
     if (!zone[id]) return;
     const box = irEl();
-    IR.id = id; IR.urls = {}; IR.hl = -1; IR.pendFocus = null; IR.allRows = false; IR.boxNote = "";
+    IR.id = id; IR.urls = {}; IR.hl = -1; IR.pendFocus = null; IR.allRows = false; IR.boxNote = ""; IR.pend = null;
     inboxPanel(false);
     box.style.display = "block";
     irPaint();
@@ -5488,7 +5601,7 @@ create policy gns_state_rw on public.gns_state
   function irClose() {
     const box = $("#inboxReview");
     if (box) box.style.display = "none";
-    IR.id = ""; IR.urls = {};
+    IR.id = ""; IR.urls = {}; IR.pend = null;
     inboxPaint();
   }
   async function irConfirm() {
@@ -12493,6 +12606,8 @@ create policy gns_state_rw on public.gns_state
       irSet: (idx, ok) => irSet(idx, ok),
       irState: () => { const c = zone[IR.id]; const img = $("#irImg"); return c ? { score: c.result && c.result.score, items: (c.result && c.result.items || []).length, ok0: c.result && c.result.items && c.result.items[0] && c.result.items[0].ok, rows: document.querySelectorAll("#irList .ir-it").length + ((c.result && c.result.items) || []).filter(x => boxOf(x.box)).length, img: !!(img && img.naturalWidth), open: $("#inboxReview").style.display === "block" } : null; },
       irConfirm: () => irConfirm(),
+      irRegrade: () => irRegrade(),
+      irFix: () => { const c = zone[IR.id]; return c ? { id: IR.id, stu: c._inStu, name: c._inName, unit: c.unit, stage: c.stage, why: c._inWhy, score: c.result && c.result.score, stuOpts: ($("#irStuSel") || {}).options ? $("#irStuSel").options.length : 0, unitOpts: ($("#irUnitSel") || {}).options ? $("#irUnitSel").options.length : 0, confirmDis: !!($("#irConfirm") || {}).disabled, open: $("#inboxReview").style.display === "block" } : { open: $("#inboxReview").style.display === "block", id: IR.id }; },
       irFind: n => irFindBoxes(IR.urls[n] || "").then(b => b.length),
       irFindSrc: src => irFindBoxes(src),
       nameMatch: (n, u) => { const m = matchStudentByName(n, u); return { state: m.state, fuzzy: !!m.fuzzy, names: m.list.map(x => x.name) }; },

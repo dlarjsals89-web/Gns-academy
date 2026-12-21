@@ -323,6 +323,24 @@ with sync_playwright() as p:
     pB.click('#irMarks [data-irmk="0"]'); pB.wait_for_timeout(300)
     r4 = pB.evaluate("() => window.__GNS_EXAM__.scan.irState()")
     ok('⑧-N 사진 위 답 칸을 누르면 맞음↔틀림이 바뀜', nmk > 0 and r3['ok0'] is False and r4['ok0'] is True and r3['score'] < r4['score'], {'marks': nmk, 'x': r3['score'], 'o': r4['score']})
+    # ── ⑧-R 검토 창 ‘고치기’ — 학생 바꾸기는 결과 그대로, 단원·단계 바꾸면 확정 막고 이 창에서 다시 채점 → 확인함으로 돌아와 창이 다시 열림
+    f0 = pB.evaluate("() => window.__GNS_EXAM__.scan.irFix()")
+    ok('⑧-R 고치기 줄(학생·단원 목록)이 보임', f0['open'] and f0['stuOpts'] > 0 and f0['unitOpts'] > 50, f0)
+    other = pB.evaluate("(cur) => { const o = [...document.querySelectorAll('#irStuSel option')].map(x => x.value).filter(v => v && v !== cur); return o[0] || ''; }", f0['stu'])
+    if other:
+        pB.select_option('#irStuSel', other); pB.wait_for_timeout(300)
+        f1 = pB.evaluate("() => window.__GNS_EXAM__.scan.irFix()")
+        ok('⑧-R 학생만 바꾸면 이름만 바뀌고 점수 그대로', f1['stu'] == other and f1['score'] == f0['score'], f1)
+    stg2 = pB.evaluate("(cur) => { const o = [...document.querySelectorAll('#irStgSel option')].map(x => x.value).filter(v => v !== cur); return o[0] || ''; }", f0['stage'])
+    if stg2:
+        pB.select_option('#irStgSel', stg2); pB.wait_for_timeout(200)
+        f2 = pB.evaluate("() => window.__GNS_EXAM__.scan.irFix()")
+        ok('⑧-R 단계를 바꾸면 다시 채점 전까지 확정 막힘', f2['confirmDis'], f2)
+    n0 = scan_state(pB)['inbox']
+    pB.evaluate("() => window.__GNS_EXAM__.scan.irRegrade()")
+    pB.wait_for_timeout(6000)
+    f3 = pB.evaluate("() => window.__GNS_EXAM__.scan.irFix()")
+    ok('⑧-R 이 창에서 다시 채점 → 확인함으로 돌아와 창이 다시 열림', f3.get('open') and f3.get('score') is not None and '다시 채점' in (f3.get('why') or '') and scan_state(pB)['inbox'] == n0 and (not stg2 or f3.get('stage') == stg2), {'f3': f3, 'inbox': scan_state(pB)['inbox'], 'n0': n0})
     ok('⑧-B 콘솔 에러 0', not eB, eB[:3])
     cB.close()
 
