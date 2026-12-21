@@ -5705,16 +5705,16 @@ window.GNS = GNS;
       var topMesh = new THREE.Mesh(topGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.93, metalness: 0.0, flatShading: !SOFT_SHADE }));
       topMesh.castShadow = true; topMesh.receiveShadow = true; group.add(topMesh);
 
-      var uRings = qualityMode === 'hq' ? 10 : 6, depth = cfg.depth || 36;
-      var soilC = C(cfg.soil || 0x8A5F3C), rockA = C(cfg.rock[0]), rockB = C(cfg.rock[1]), rockC = C(cfg.rock[2]);
+      var uRings = qualityMode === 'hq' ? 12 : 7, depth = Math.max(cfg.depth || 36, R * 1.15);   /* 6차: 거꾸로 선 산처럼 깊게 */
+      var GREY = C(0x8E9097), soilC = C(cfg.soil || 0x8A5F3C), rockA = C(cfg.rock[0]).lerp(GREY, 0.45), rockB = C(cfg.rock[1]).lerp(C(0x7D7F86), 0.6), rockC = C(cfg.rock[2]).lerp(C(0x6C6E75), 0.65);
       var upos = [], ucol = [], uidx = [], ringStart = [];
       for (i = 0; i <= uRings; i++) {
-        var tt = i / uRings, shrink = Math.pow(1 - tt, 0.46), yy = -Math.pow(tt, 1.15) * depth;
+        var tt = i / uRings, shrink = Math.pow(1 - tt, 0.62), yy = -Math.pow(tt, 1.0) * depth;
         ringStart.push(upos.length / 3);
         for (s = 0; s <= segs; s++) {
           a = (s / segs) * TAU;
           var eb = edgeR(a);
-          var wob = 1 + (fbm(Math.cos(a) * 2.6 + seed, Math.sin(a) * 2.6 + tt * 2.2, 3) - 0.5) * (0.16 + tt * 0.24);
+          var wob = 1 + (fbm(Math.cos(a) * 2.6 + seed, Math.sin(a) * 2.6 + tt * 2.2, 3) - 0.5) * (0.16 + tt * 0.24) + Math.pow(Math.max(0, Math.sin(a * 7 + seed * 3)), 6) * 0.22 * tt;
           var rr = eb * shrink * wob, px = Math.cos(a) * rr, pz = Math.sin(a) * rr;
           var py = (tt === 0 ? heightAt(px, pz) : yy + (fbm(px * 0.08, pz * 0.08, 2) - 0.5) * 2.6 * (0.4 + tt));
           upos.push(px, py, pz);
@@ -5736,6 +5736,23 @@ window.GNS = GNS;
       underGeo.setIndex(uidx); underGeo.computeVertexNormals();
       var underMesh = new THREE.Mesh(underGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0.0, flatShading: !SOFT_SHADE }));
       underMesh.castShadow = true; underMesh.receiveShadow = true; group.add(underMesh);
+      /* 바위 고드름 — 밑동에서 아래로 뾰족하게 늘어진 회색 바위 몇 개 */
+      for (var sk = 0; sk < 6; sk++) {
+        var sa = rnd() * TAU, sr = R * (0.18 + rnd() * 0.38), sh = depth * (0.35 + rnd() * 0.45), sw = R * (0.07 + rnd() * 0.07);
+        var stal = new THREE.Mesh(new THREE.ConeGeometry(sw, sh, 7), stdMat(sk % 2 ? 0x8A8C93 : 0x76787F, { roughness: 0.95 }));
+        stal.rotation.x = Math.PI; stal.position.set(Math.cos(sa) * sr, -depth * (0.25 + (1 - sr / R) * 0.5) - sh * 0.45, Math.sin(sa) * sr);
+        group.add(stal);
+      }
+      /* 섬 가장자리에서 떨어지는 폭포 한두 줄기 */
+      var wfN = 1 + (seed % 2 ? 1 : 0);
+      for (var wf = 0; wf < wfN; wf++) {
+        var wa = Math.PI * 0.5 + (wf ? 0.9 : -0.5) + (seed % 0.3), we = edgeR(wa) * 0.985;
+        var wx = Math.cos(wa) * we, wz = Math.sin(wa) * we, wh = depth * 0.55;
+        var wmat = new THREE.MeshBasicMaterial({ map: waterfallTex(), color: 0xE8F6FF, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide });
+        var fall = new THREE.Mesh(new THREE.PlaneGeometry(R * 0.13, wh), wmat);
+        fall.position.set(wx, heightAt(wx, wz) - wh / 2 + 0.4, wz); fall.rotation.y = -wa + Math.PI / 2;
+        group.add(fall);
+      }
 
       var chunkN = cfg.chunks == null ? 5 : cfg.chunks;
       for (i = 0; i < chunkN; i++) {
@@ -5828,13 +5845,14 @@ window.GNS = GNS;
   var MOODS = {
     all: {
       title: '🗺️ 전체 보기', sub: '12개 섬이 떠 있는 하늘 · 초4부터 고3 수능까지',
-      top: 0x2E4E9A, mid: 0x4E7AC4, bot: 0x9AA8D4,
-      glowC: 0xFFD49A, glowDir: [-0.55, 0.10, -0.82], glowPow: 6.0, glowInt: 0.16, star: 0.35,
-      fog: 0x8EA4D0, fogNear: 1300, fogFar: 5200,
-      hemiSky: 0xFFEFD8, hemiGround: 0x6B7488, hemiInt: 0.62,
-      sunColor: 0xFFE0B0, sunInt: 1.0, sunPos: [-520, 700, 420],
-      rimColor: 0x9FD8FF, rimInt: 0.25, ambInt: 0.08,
-      cloud: 0xFFF4E6, cloudOp: 0.34, sea: 1, chips: ['#2E4E9A', '#9AA8D4', '#F2E0C6']
+      /* 6차(원장님 사진) — 노을빛 황금 시간: 위는 맑은 하늘색, 아래로 복숭아·크림빛, 발밑은 구름 바다 */
+      top: 0x6A93D6, mid: 0xF7D3AE, bot: 0xBFCBEA,
+      glowC: 0xFFC983, glowDir: [-0.75, 0.22, -0.62], glowPow: 2.6, glowInt: 0.5, star: 0.0,
+      fog: 0xE9D9D6, fogNear: 2200, fogFar: 7200,
+      hemiSky: 0xFFF1DE, hemiGround: 0x8C8298, hemiInt: 0.7,
+      sunColor: 0xFFD6A6, sunInt: 1.05, sunPos: [-620, 520, 380],
+      rimColor: 0xFFD9A8, rimInt: 0.32, ambInt: 0.1,
+      cloud: 0xFFF1E2, cloudOp: 0.55, sea: 1, chips: ['#5F86C8', '#B9C6E2', '#FFDDB4']
     },
     basic: {
       title: '🌿 초4', sub: '초등 4학년 · 맑고 포근한 초원 하늘 · 따뜻한 햇살',
@@ -6186,6 +6204,19 @@ window.GNS = GNS;
     };
     return m;
   })();
+  var _wfTex = null;
+  function waterfallTex() {   /* 위는 진하고 아래로 갈수록 물안개처럼 사라지는 폭포 줄무늬 */
+    if (_wfTex) return _wfTex;
+    var c = document.createElement('canvas'); c.width = 64; c.height = 256; var x = c.getContext('2d');
+    var g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(0.6, 'rgba(235,248,255,0.6)'); g.addColorStop(1, 'rgba(235,248,255,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 64, 256);
+    x.globalCompositeOperation = 'destination-out';
+    for (var i = 0; i < 9; i++) { x.fillStyle = 'rgba(0,0,0,' + (0.25 + (i % 3) * 0.15) + ')'; x.fillRect(i * 7 + 2, 0, 2, 256); }
+    x.globalCompositeOperation = 'destination-in';
+    var e = x.createLinearGradient(0, 0, 64, 0); e.addColorStop(0, 'rgba(0,0,0,0)'); e.addColorStop(0.25, 'rgba(0,0,0,1)'); e.addColorStop(0.75, 'rgba(0,0,0,1)'); e.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = e; x.fillRect(0, 0, 64, 256);
+    _wfTex = new THREE.CanvasTexture(c); return _wfTex;
+  }
   function scatterGrass(g, T, lots, cfg) {
     var rnd = T.rnd, R = T.R, n = Math.round(R * 4.2);
     var inst = new THREE.InstancedMesh(GRASS_GEO, GRASS_MAT, n);
@@ -10913,15 +10944,15 @@ window.GNS = GNS;
       stoneD: new THREE.MeshStandardMaterial({ color: 0xC9C0B0, roughness: 0.85 })
     };
     var BRIDGE_GOLD = BRIDGE_M.gold, BRIDGE_GOLD_D = BRIDGE_M.goldD, BRIDGE_STONE = BRIDGE_M.stone, BRIDGE_STONE_D = BRIDGE_M.stoneD;
-    var bw = portLay ? 3.6 : 5.2;
+    var bw = portLay ? 7.5 : 9.5;   /* 6차: 사진처럼 두툼한 황금 다리 */
     stepArcs.forEach(function (arc) {
       var isL = climbStoneLit(arc), mat = isL ? BRIDGE_GOLD : BRIDGE_STONE, rail = isL ? BRIDGE_GOLD_D : BRIDGE_STONE_D;
       var a = new THREE.Vector3(arc.ax, arc.ay - 0.6, arc.az), b = new THREE.Vector3(arc.bx, arc.by - 0.6, arc.bz);
       var d = b.clone().sub(a), L = d.length(), mid = a.clone().add(b).multiplyScalar(0.5);
       var br = new THREE.Group(); br.position.copy(mid);
       br.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), d.clone().normalize());
-      var deck = new THREE.Mesh(new THREE.BoxGeometry(L, 0.7, bw), mat); br.add(deck);
-      var under = new THREE.Mesh(new THREE.BoxGeometry(L, 0.5, bw * 0.6), rail); under.position.y = -0.55; br.add(under);
+      var deck = new THREE.Mesh(new THREE.BoxGeometry(L, 1.3, bw), mat); br.add(deck);
+      var under = new THREE.Mesh(new THREE.BoxGeometry(L, 1.1, bw * 0.7), rail); under.position.y = -1.1; br.add(under);
       [-1, 1].forEach(function (s) {
         var r = new THREE.Mesh(new THREE.BoxGeometry(L, 0.28, 0.3), rail); r.position.set(0, 1.25, s * (bw / 2 - 0.15)); br.add(r);
         var np = Math.max(2, Math.round(L / (portLay ? 6 : 8)));
@@ -11133,11 +11164,29 @@ window.GNS = GNS;
     /* ☁️ 아직 못 간 시대의 섬 — 반투명 구름(섬 모양은 비치고 건물은 흐리게). 그 섬에 들어서면 구름이 걷힌다 */
     /* 진하게 덮는 구름 — 가운데 큰 덩어리 + 둘레 7덩어리(섬 옆면까지 감싼다). 걷힐 때는 바깥으로 터져 나간다 */
     var list = [];
-    var c0 = sprite(TEX.smoke, 0xF4F7FF, R * 3.4, 0.95, false); c0.position.set(0, 9, 0); c0.userData.dir = new THREE.Vector3(0, 1, 0); g.add(c0); list.push(c0);
-    var c1 = sprite(TEX.cloud || TEX.smoke, 0xFFFFFF, R * 2.4, 0.85, false); c1.position.set(0, 18, R * 0.15); c1.userData.dir = new THREE.Vector3(0, 1.2, 0.3); g.add(c1); list.push(c1);
+    /* 📐 6차(원장님 사진) — 아직 안 간 섬은 하늘색 설계도(홀로그램 격자판)로 보인다. 구름은 옅게 */
+    var holo = new THREE.Group();
+    var hc = document.createElement('canvas'); hc.width = hc.height = 256; var hx = hc.getContext('2d');
+    hx.strokeStyle = 'rgba(150,235,255,0.95)'; hx.lineWidth = 3; hx.strokeRect(6, 6, 244, 244);
+    hx.lineWidth = 1.2; hx.strokeStyle = 'rgba(150,235,255,0.55)';
+    for (var gi = 1; gi < 8; gi++) { hx.beginPath(); hx.moveTo(gi * 32, 6); hx.lineTo(gi * 32, 250); hx.stroke(); hx.beginPath(); hx.moveTo(6, gi * 32); hx.lineTo(250, gi * 32); hx.stroke(); }
+    hx.strokeStyle = 'rgba(200,250,255,0.9)'; hx.lineWidth = 2; hx.beginPath(); hx.moveTo(6, 6); hx.lineTo(250, 250); hx.moveTo(250, 6); hx.lineTo(6, 250); hx.stroke();
+    var htex = new THREE.CanvasTexture(hc);
+    var hmat = new THREE.MeshBasicMaterial({ map: htex, color: 0x5FD8FF, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false });
+    var hs = R * 1.25, hy = (isl.terrain && isl.terrain.heightAt ? isl.terrain.heightAt(0, 0) : 2) + 3.5;
+    var plate = new THREE.Mesh(new THREE.PlaneGeometry(hs, hs), hmat); plate.rotation.x = -Math.PI / 2; plate.position.y = hy; holo.add(plate);
+    var fmat = new THREE.MeshBasicMaterial({ map: htex, color: 0x6FDFFF, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false });
+    var frame = new THREE.Mesh(new THREE.BoxGeometry(hs, R * 0.22, hs), fmat); frame.position.y = hy + R * 0.11; holo.add(frame);
+    [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(function (q) {
+      var post = new THREE.Mesh(new THREE.BoxGeometry(0.8, R * 0.5, 0.8), hmat); post.position.set(q[0] * hs / 2, hy + R * 0.25, q[1] * hs / 2); holo.add(post);
+    });
+    holo.userData.mats = [hmat, fmat];
+    g.add(holo);
+    var c0 = sprite(TEX.smoke, 0xF4F7FF, R * 3.4, 0.38, false); c0.position.set(0, 9, 0); c0.userData.dir = new THREE.Vector3(0, 1, 0); g.add(c0); list.push(c0);
+    var c1 = sprite(TEX.cloud || TEX.smoke, 0xFFFFFF, R * 2.4, 0.3, false); c1.position.set(0, 18, R * 0.15); c1.userData.dir = new THREE.Vector3(0, 1.2, 0.3); g.add(c1); list.push(c1);
     for (var ci = 0; ci < 7; ci++) {
       var a = ci / 7 * TAU, rr = R * 0.62;
-      var s = sprite(ci % 2 ? TEX.smoke : (TEX.cloud || TEX.smoke), ci % 3 ? 0xEAF0FC : 0xFFFFFF, R * 1.9, 0.9, false);
+      var s = sprite(ci % 2 ? TEX.smoke : (TEX.cloud || TEX.smoke), ci % 3 ? 0xEAF0FC : 0xFFFFFF, R * 1.9, 0.42, false);
       s.position.set(Math.cos(a) * rr, 2 + (ci % 3) * 5, Math.sin(a) * rr);
       s.userData.dir = new THREE.Vector3(Math.cos(a), 0.35, Math.sin(a));
       g.add(s); list.push(s);
@@ -11146,7 +11195,7 @@ window.GNS = GNS;
     g.traverse(function (o) { o.userData.climb = true; });
     g.visible = false;
     isl.group.add(g);
-    isl._climbMist = { group: g, sprites: list, dissolve: 0, R: R };
+    isl._climbMist = { group: g, sprites: list, dissolve: 0, R: R, holo: holo };
     return isl._climbMist;
   }
   var climbBeacon = null;
@@ -12600,7 +12649,8 @@ window.GNS = GNS;
         var sc = s.userData.sc0 * (1 + de * 1.3); s.scale.set(sc, sc, 1);
         s.position.copy(s.userData.p0).addScaledVector(s.userData.dir, de * (mst.R || 50) * 1.5);
       });
-      if (dk >= 1) { mst.dissolve = 0; mst.group.visible = false; }
+      if (mst.holo) mst.holo.userData.mats.forEach(function (hm, hi) { hm.opacity = (hi ? 0.45 : 0.85) * Math.pow(1 - dk, 2); });
+      if (dk >= 1) { mst.dissolve = 0; mst.group.visible = false; if (mst.holo) mst.holo.userData.mats.forEach(function (hm, hi) { hm.opacity = hi ? 0.45 : 0.85; }); }
     }
     for (var f = WORLD_FX.length - 1; f >= 0; f--) {
       var fx = WORLD_FX[f]; fx.t += dt;
