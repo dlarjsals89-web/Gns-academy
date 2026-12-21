@@ -5658,7 +5658,7 @@ window.GNS = GNS;
     var rnd = mulberry32(Math.floor(seed * 1000));
     /* 🟫 7차(원장님 사진) — 둥근 섬 대신 모서리가 둥근 네모 도시 블록(마름모로 놓여 모서리가 앞을 향한다) */
     function edgeR(a) {
-      var j = (cfg.jag == null ? 0.06 : cfg.jag) * 0.35, q = a - Math.PI / 4, n = 4.2;
+      var j = (cfg.jag == null ? 0.06 : cfg.jag) * 0.35, q = a, n = 4.2;   /* 모서리 하나가 카메라 쪽(+z) */
       var sq = Math.pow(Math.pow(Math.abs(Math.cos(q)), n) + Math.pow(Math.abs(Math.sin(q)), n), -1 / n);
       return R * 0.95 * sq * (1 + j * Math.sin(3 * a + seed) + j * 0.55 * Math.sin(7 * a + 2.1));
     }
@@ -5708,7 +5708,7 @@ window.GNS = GNS;
       topMesh.castShadow = true; topMesh.receiveShadow = true; group.add(topMesh);
 
       var uRings = qualityMode === 'hq' ? 12 : 7, depth = Math.max(cfg.depth || 36, R * 1.15);   /* 6차: 거꾸로 선 산처럼 깊게 */
-      var GREY = C(0x8E9097), soilC = C(cfg.soil || 0x8A5F3C), rockA = C(cfg.rock[0]).lerp(GREY, 0.45), rockB = C(cfg.rock[1]).lerp(C(0x7D7F86), 0.6), rockC = C(cfg.rock[2]).lerp(C(0x6C6E75), 0.65);
+      var GREY = C(0x9A9CA3), soilC = C(cfg.soil || 0x8A5F3C).lerp(C(0x6E8A4A), 0.35), rockA = C(cfg.rock[0]).lerp(GREY, 0.8), rockB = C(cfg.rock[1]).lerp(C(0x86888F), 0.85), rockC = C(cfg.rock[2]).lerp(C(0x72747B), 0.88);
       var upos = [], ucol = [], uidx = [], ringStart = [];
       for (i = 0; i <= uRings; i++) {
         var tt = i / uRings, shrink = tt < 0.22 ? 1 - tt * 0.15 : 0.967 * Math.pow(1 - (tt - 0.22) / 0.78, 0.72), yy = -Math.pow(tt, 1.0) * depth;   /* 위쪽은 곧은 절벽, 아래는 뾰족하게 */
@@ -5746,9 +5746,8 @@ window.GNS = GNS;
         group.add(stal);
       }
       /* 섬 가장자리에서 떨어지는 폭포 한두 줄기 */
-      var wfN = 1 + (seed % 2 ? 1 : 0);
-      for (var wf = 0; wf < wfN; wf++) {
-        var wa = Math.PI * 0.5 + (wf ? 0.9 : -0.5) + (seed % 0.3), we = edgeR(wa) * 0.985;
+      for (var wf = 0; wf < 2; wf++) {   /* 앞쪽 두 면에서 하나씩 */
+        var wa = Math.PI * 0.5 + (wf ? 0.62 : -0.62), we = edgeR(wa) * 0.985;
         var wx = Math.cos(wa) * we, wz = Math.sin(wa) * we, wh = depth * 0.55;
         var wmat = new THREE.MeshBasicMaterial({ map: waterfallTex(), color: 0xE8F6FF, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide });
         var fall = new THREE.Mesh(new THREE.PlaneGeometry(R * 0.13, wh), wmat);
@@ -10558,8 +10557,8 @@ window.GNS = GNS;
     /* 2026-12-22 5차(원장님 사진 그대로) — 왼쪽 아래 초4(START)에서 오른쪽 위 수능 성채(FINISH)까지
        섬들이 한 줄 대각선으로 오르고 황금 다리로 이어진다. 위로 갈수록 뒤로 물러나 작아지고,
        맨 끝 성채만 앞으로 당겨 크게. 심화 별관은 성채 뒤 먼 하늘에 작게 떠 있다. 카메라는 낮게(정면에 가깝게). */
-    land: { e4: [-600, -200, 200], e5: [-480, -160, 160], e6: [-360, -120, 120], m1: [-240, -80, 80], m2: [-120, -40, 40], m3: [0, 0, 0], ch1: [120, 40, -40], ch2: [240, 80, -80], alg: [360, 120, -120], cal: [480, 160, -160], prob: [610, 230, -160], adv: [560, 330, -320] },
-    port: { e4: [-320, -410, 200], e5: [-256, -328, 160], e6: [-192, -246, 120], m1: [-128, -164, 80], m2: [-64, -82, 40], m3: [0, 0, 0], ch1: [64, 82, -40], ch2: [128, 164, -80], alg: [192, 246, -120], cal: [256, 328, -160], prob: [320, 440, -160], adv: [200, 500, -320] }
+    land: { e4: [-600, -60, 60], e5: [-480, -46, 48], e6: [-360, -32, 36], m1: [-240, -18, 24], m2: [-120, -4, 12], m3: [0, 10, 0], ch1: [120, 24, -12], ch2: [240, 38, -24], alg: [360, 52, -36], cal: [480, 66, -48], prob: [615, 90, -50], adv: [640, 150, -260] },
+    port: { e4: [-600, -60, 60], e5: [-480, -46, 48], e6: [-360, -32, 36], m1: [-240, -18, 24], m2: [-120, -4, 12], m3: [0, 10, 0], ch1: [120, 24, -12], ch2: [240, 38, -24], alg: [360, 52, -36], cal: [480, 66, -48], prob: [615, 90, -50], adv: [640, 150, -260] }
   };
   var layoutMode = 'land';
   var VIEW_ALL_POS = new THREE.Vector3(), VIEW_ALL_TARGET = new THREE.Vector3();
@@ -10650,7 +10649,7 @@ window.GNS = GNS;
   /* 2026-12-20 3차 — 전체 보기 부감(내려다보는) 각도. rad(호도)
      · 0.60 ≈ 34.4° — 섬 윗면(마을 집·화산·용암·숲·신전·성채)이 넓고 입체적으로 펼쳐 보이는 각도
      · 0.55 ≈ 31.5° — 데스크톱 가로 화면(5-4-3 피라미드 구도)용 */
-  var ALL_EL_PORT = 0.30, ALL_EL_LAND = 0.26;   /* 5차: 사진처럼 낮은 정면 시점 — 섬 밑 바위까지 보인다 */   /* 4차: 섬 밑동 바위가 보여 '떠 있는' 느낌이 살도록 조금 낮춤 */
+  var ALL_EL_PORT = 0.44, ALL_EL_LAND = 0.40;   /* 7차: 사진처럼 섬 위 도시가 보이게 조금 내려다본다 */   /* 5차: 사진처럼 낮은 정면 시점 — 섬 밑 바위까지 보인다 */   /* 4차: 섬 밑동 바위가 보여 '떠 있는' 느낌이 살도록 조금 낮춤 */
 
   /* 섬 하나의 실루엣 꼭짓점(3D) — 그 부감 각도(el)에서 화면 실루엣을 만드는 실제 메시 정점만 남긴다.
      실제 메시 정점을 한 번만 훑어 카메라 시선 방향으로 평면 투영 → 볼록 껍질 → 그 꼭짓점의 3D 좌표.
@@ -10761,6 +10760,31 @@ window.GNS = GNS;
      ↔️ 6차(원장님 2026-12-22) — 한 화면에 섬 세 개만 크게, 옆으로 밀어 다음 섬으로
         SCROLL.s = 지금 화면 가운데 섬 번호(0 = 초4 … 10 = 수능 성채, 소수 = 사이)
      ================================================================== */
+  /* 🏰 먼 하늘 — 아득히 떠 있는 다른 섬·첨탑 실루엣과 아래쪽 뭉게구름(전체 보기에서만) */
+  var FAR_SKY = null;
+  function buildFarSky() {
+    if (FAR_SKY) { FAR_SKY.visible = (view === 'all'); return; }
+    var g = new THREE.Group(), rnd = mulberry32(4242);
+    var mat = new THREE.MeshStandardMaterial({ color: 0xB4AFCB, roughness: 1, transparent: true, opacity: 0.8, depthWrite: false, fog: false });
+    for (var i = 0; i < 0; i++) {   /* 먼 섬 실루엣은 빼고 깔끔하게 구름만 */
+      var x = -1300 + i * 330 + (rnd() - 0.5) * 160, y = -300 + rnd() * 420, z = -800 - rnd() * 400, s = 0.6 + rnd() * 0.7;
+      var isl = new THREE.Group(); isl.position.set(x, y, z); isl.scale.setScalar(s);
+      var top = new THREE.Mesh(new THREE.CylinderGeometry(42, 40, 10, 4), mat); top.rotation.y = Math.PI / 4; isl.add(top);
+      var root = new THREE.Mesh(new THREE.ConeGeometry(40, 80, 4), mat); root.rotation.set(Math.PI, Math.PI / 4, 0); root.position.y = -45; isl.add(root);
+      var nsp = 2 + Math.floor(rnd() * 4);
+      for (var k = 0; k < nsp; k++) {
+        var h = 30 + rnd() * 70, tw = new THREE.Mesh(new THREE.CylinderGeometry(4, 6, h, 6), mat); tw.position.set((rnd() - 0.5) * 40, 5 + h / 2, (rnd() - 0.5) * 30); isl.add(tw);
+        var cn = new THREE.Mesh(new THREE.ConeGeometry(6.5, 22, 6), mat); cn.position.set(tw.position.x, 5 + h + 11, tw.position.z); isl.add(cn);
+      }
+      g.add(isl);
+    }
+    for (var c = 0; c < 10; c++) {
+      var cl = sprite(TEX.cloud || TEX.smoke, c % 2 ? 0xFFF4EA : 0xFFE9DC, 420 + rnd() * 380, 0.85, false);
+      cl.position.set(-1200 + c * 270 + (rnd() - 0.5) * 120, -360 - rnd() * 100, -100 - rnd() * 400); cl.material.fog = false; g.add(cl);
+    }
+    g.traverse(function (o) { o.userData.climb = true; });
+    scene.add(g); FAR_SKY = g; g.visible = (view === 'all');
+  }
   var SCROLL = { s: 0, goal: null, drag: null, offP: new THREE.Vector3(), offT: new THREE.Vector3(), ready: false, init: false, last: 0, vel: 0 };
   var _scC = new THREE.Vector3();
   function scrollPath(s, out) {
@@ -10779,7 +10803,7 @@ window.GNS = GNS;
     var botPx = (app ? 70 : 150) + (narrow ? 40 : 30), topPx = narrow ? 64 : 76;
     var usableH = Math.max(0.4, (H - botPx - topPx) / H);
     var tanV = Math.tan(camera.fov * Math.PI / 360);
-    var spanX = Math.abs(b.center.x - a.center.x) + R * 2.3;
+    var spanX = narrow ? (Math.abs(b.center.x - a.center.x) * 0.3 + R * 1.85) : (Math.abs(b.center.x - a.center.x) + R * 2.3);   /* 폰 세로: 가운데 섬 크게 + 양옆 섬은 살짝 보이게 */
     var spanY = Math.abs(b.center.y - a.center.y) + R * 1.9;
     var D = Math.max(spanX / (2 * tanV * aspect), spanY / (2 * tanV * usableH)) * 1.04;
     SCROLL.offP.copy(dir).normalize().multiplyScalar(D);
@@ -11356,7 +11380,7 @@ window.GNS = GNS;
     done: [1.06, 1.05, 1.0],
     frontier: [1.0, 1.0, 1.0],
     current: [1.0, 1.0, 1.0],
-    future: [0.50, 0.56, 0.72],
+    future: [0.88, 0.92, 1.0],   /* 7차: 어둡게 가라앉히지 않고 설계도(홀로그램)로 구분 */
     view: [1.0, 1.0, 1.0]
   };
   var climbSharedSet = null;
@@ -11532,6 +11556,7 @@ window.GNS = GNS;
     setMood(name, instant); sunFrame();
     ISLANDS.forEach(function (isl) { isl.group.visible = (name === 'all' || isl.id === name); });
     if (stepMesh) stepMesh.visible = (name === 'all');
+    try { buildFarSky(); FAR_SKY.visible = (name === 'all'); } catch (e) { }
     // 포커스 라이트 — 보고 있는 섬 위로 1개
     var fl = islById[name];
     if (!fl && SCROLL.ready) {
@@ -13036,6 +13061,6 @@ window.GNS = GNS;
 
 </script>
 <script src="gns-web-session.js?v=4"></script>
-<script src="gns-nav.js?v=7" data-student-only="1"></script>
+<script src="gns-nav.js?v=8" data-student-only="1"></script>
 </body>
 </html>

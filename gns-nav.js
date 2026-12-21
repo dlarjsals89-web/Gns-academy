@@ -1,3 +1,11 @@
+(function () {
+  /* 🚫 상점 메뉴는 모든 화면에서 없앤다(원장님 2026-12-22 「상점 메뉴 아예 없애」) — 상점 화면 자체는 주소로만 남는다 */
+  try {
+    var noShop = document.createElement('style'); noShop.id = 'gnsNoShop';
+    noShop.textContent = 'a[href$="coin-shop.html"],a[href$="shop-proto.html"],a[href*="coin-shop.html?"],a[href*="shop-proto.html?"]{display:none!important}';
+    (document.head || document.documentElement).appendChild(noShop);
+  } catch (e) { }
+})();
 /* =====================================================================
    🧭 GNS 공통 이동 메뉴 — 모든 화면 맨 위 한 줄 (2026-12-12)
    ---------------------------------------------------------------------
@@ -56,8 +64,6 @@
     ['math-3d.html', '🏙️', '3D'],
     ['print-room.html', '🖨️', '인쇄실'],
     ['roster.html', '📋', '학생 명부'],
-    ['coin-shop.html', '🎁', '코인 상점'],
-    ['shop-proto.html', '🛒', '108 상점'],
     ['pet-proto.html', '🐾', '펫'],
     ['report.html', '📊', '성적표'],
     ['grade-live.html', '📡', '채점 현황'],
@@ -276,8 +282,7 @@
     var TABS = [
       ['world.html', '🗺️', '진도표', '진도표'],
       ['my-report.html', '📊', '성적표', '성적표'],
-      ['math-3d.html', '🏙️', '3D', '3D 진도표'],
-      ['coin-shop.html', '🎁', '상점', '상점']
+      ['math-3d.html', '🏝️', '하늘섬', '하늘섬']
     ];
     var H2 = 42;
     function safeTop() {
