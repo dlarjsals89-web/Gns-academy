@@ -415,14 +415,57 @@
     for (var j = 0; j < b.length; j++) s += ('0' + b[j].toString(16)).slice(-2);
     return s;
   }
+  /* 브라우저 암호화(crypto.subtle)가 없는 화면(앱 안 웹뷰·http 주소)에서도 같은 SHA-256 결과를 내는 예비 계산 */
+  function sha256Hex(str) {
+    var bytes = unescape(encodeURIComponent(str)), K = [], H = [], i, j;
+    function rr(x, n) { return (x >>> n) | (x << (32 - n)); }
+    var primes = [], n = 2;
+    while (primes.length < 64) { var ok = true; for (j = 2; j * j <= n; j++) if (n % j === 0) { ok = false; break; } if (ok) primes.push(n); n++; }
+    for (i = 0; i < 64; i++) K[i] = (Math.pow(primes[i], 1 / 3) * 4294967296) | 0;
+    for (i = 0; i < 8; i++) H[i] = (Math.pow(primes[i], 1 / 2) * 4294967296) | 0;
+    var l = bytes.length, words = [];
+    for (i = 0; i < l; i++) words[i >> 2] |= bytes.charCodeAt(i) << (24 - (i % 4) * 8);
+    words[l >> 2] |= 0x80 << (24 - (l % 4) * 8);
+    words[(((l + 8) >> 6) << 4) + 15] = l * 8;
+    for (i = 0; i < words.length; i += 16) {
+      var w = [], a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+      for (j = 0; j < 64; j++) {
+        if (j < 16) w[j] = words[i + j] | 0;
+        else { var s0 = rr(w[j - 15], 7) ^ rr(w[j - 15], 18) ^ (w[j - 15] >>> 3), s1 = rr(w[j - 2], 17) ^ rr(w[j - 2], 19) ^ (w[j - 2] >>> 10); w[j] = (w[j - 16] + s0 + w[j - 7] + s1) | 0; }
+        var t1 = (h + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25)) + ((e & f) ^ (~e & g)) + K[j] + w[j]) | 0;
+        var t2 = ((rr(a, 2) ^ rr(a, 13) ^ rr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+        h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+      }
+      H[0] = (H[0] + a) | 0; H[1] = (H[1] + b) | 0; H[2] = (H[2] + c) | 0; H[3] = (H[3] + d) | 0;
+      H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;
+    }
+    var out = ''; for (i = 0; i < 8; i++) out += ('00000000' + (H[i] >>> 0).toString(16)).slice(-8);
+    return out;
+  }
   function pinRecord(pin) {
     var salt = randSalt(), text = 'gns-pin:' + salt + ':' + pin;
-    if (!(window.crypto && crypto.subtle && window.TextEncoder)) return Promise.reject(new Error('이 브라우저는 비밀번호 암호화를 못 해요'));
+    function rec(hex) { return { salt: salt, hash: hex, alg: 'sha256', at: Date.now() }; }
+    if (!(window.crypto && crypto.subtle && window.TextEncoder)) return Promise.resolve(rec(sha256Hex(text)));
     return crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)).then(function (buf) {
       var b = new Uint8Array(buf), out = '';
       for (var i = 0; i < b.length; i++) out += ('0' + b[i].toString(16)).slice(-2);
-      return { salt: salt, hash: out, alg: 'sha256', at: Date.now() };
-    });
+      return rec(out);
+    }, function () { return rec(sha256Hex(text)); });
+  }
+  /* 저장 직후 다른 기기(시험장·3D)가 옛 명부로 덮어써 비밀번호가 사라지지 않았는지 확인하고, 사라졌으면 다시 올린다 */
+  function verifyPin(id, rec, tries) {
+    if (!online() || !rec) return;
+    setTimeout(function () {
+      pull().then(function (row) {
+        var list = (row && isObj(row.students) && Array.isArray(row.students.students)) ? row.students.students : [];
+        var st = null; list.forEach(function (s) { if (s && String(s.id) === String(id)) st = s; });
+        if (!st || (st.pin && st.pin.hash === rec.hash)) return;
+        if (tries <= 0) { toast('⚠️ 다른 기기가 비밀번호를 덮어썼어요 · 한 번 더 저장해 주세요'); return; }
+        return mutate(function (doc) {
+          doc.students.forEach(function (s) { if (String(s.id) === String(id)) { s.pin = rec; s.rAt = Date.now(); } });
+        }).then(function () { verifyPin(id, rec, tries - 1); });
+      }).catch(function () { });
+    }, 6000);
   }
   /* 지금 하는 단원 → statuses (다른 ‘진행중’은 내리고, 원하면 같은 학년 앞 단원은 완료) */
   function setCourse(st, grade, unitId, auto) {
@@ -443,13 +486,15 @@
     var name = String($('#fName').value || '').trim().slice(0, 20);
     if (!name) { toast('이름을 넣어 주세요'); return; }
     var pin = String($('#fPin').value || '').replace(/\D/g, '');
-    if (pin && pin.length !== 4) { toast('비밀번호는 숫자 4자리예요'); return; }
+    if (String($('#fPin').value || '') && pin.length !== 4) { toast('비밀번호는 숫자 4자리로 넣어 주세요'); return; }
     var grade = $('#fGrade').value, unit = $('#fUnit').value, auto = $('#fAuto').checked, memo = String($('#fMemo').value || '').trim().slice(0, 40);
     var hand = String($('#fHand').value || '').replace(/\s+/g, ' ').trim().slice(0, HAND_MAX);
     var id = EDIT, before = id ? find(id) : null;
     var courseChanged = !before || before.grade !== grade || (unit || '') !== ((curUnit(before) || {}).id || '');
     $('#saveBtn').disabled = true;
+    var savedRec = null;
     (pin ? pinRecord(pin) : Promise.resolve(null)).then(function (rec) {
+      savedRec = rec;
       return mutate(function (doc) {
         var st = null;
         if (id) doc.students.forEach(function (s) { if (String(s.id) === String(id)) st = s; });
@@ -466,7 +511,8 @@
         st.rAt = Date.now();
       });
     }).then(function () {
-      toast(name + ' 저장했어요');
+      toast(name + (savedRec ? ' 저장했어요 · 🔒 비밀번호도 저장됨' : (pinClear ? ' 저장했어요 · 잠금 풀림' : ' 저장했어요')));
+      if (savedRec) verifyPin(id, savedRec, 2);
       closeSheet();
     }).catch(function (err) { toast('저장 못 했어요 · ' + String(err.message || err).slice(0, 60)); })
       .then(function () { $('#saveBtn').disabled = false; });
