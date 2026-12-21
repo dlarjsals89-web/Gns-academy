@@ -41,7 +41,7 @@ table{width:100%;border-collapse:collapse}th,td{padding:7px 8px;border-bottom:1p
 <section id="pc" class="tab no-print">
  <div class="card">
   <h2>확정한 시험지를 원장님 컴퓨터 폴더로</h2>
-  <p class="mut" style="margin-top:0">시험장에서 원장님이 확정한 시험지는 사진과 확인된 답이 클라우드 보관함에 자동으로 쌓여요. 이 화면에서 컴퓨터의 폴더를 한 번 고르면, 아직 내려받지 않은 시험지가 <b>학생 이름 / 단원 / 날짜</b> 순서로 저장됩니다. 내려받은 시험지는 클라우드에서 정리되고, 학생마다 최근 3장만 AI 글씨 견본으로 남아요.</p>
+  <p class="mut" style="margin-top:0">시험장에서 원장님이 확정한 시험지는 사진과 확인된 답이 클라우드 보관함에 자동으로 쌓여요. 이 화면에서 컴퓨터의 폴더를 한 번 고르면, 아직 내려받지 않은 시험지가 <b>학생 이름 / 단원 / 날짜</b> 순서로 저장됩니다. 원본은 이 폴더에 영구 보관돼요. 클라우드 창고의 사진은 학생 앱 성적표에서 볼 수 있게 <b>6개월</b> 남았다가, <b>여기서 내려받은 것만</b> 자동으로 정리돼요 (안 내려받은 사진은 지우지 않아요).<br>💡 <b>네이버 웍스 드라이브</b> PC 앱의 동기화 폴더 안에 새 폴더를 만들어 고르면, 내려받는 즉시 웍스에도 자동으로 백업됩니다.</p>
   <div class="row">
    <label>원장님 코드 (Supabase 비밀값 GNS_STAFF_CODE)<input type="password" id="code" autocomplete="off" style="min-width:220px"></label>
    <button class="b" id="list">보관함 확인</button>
@@ -209,7 +209,7 @@ async function saveAll(root){const code=$("code").value.trim();
    done.push(x.id);log("저장 "+(it.student_name||"")+" · "+(it.unit_label||"")+" · "+base)}
   catch(e){log("실패 #"+x.id+" · "+(e.message||e))}
   $("prog").style.width=(i/LIST.length*100).toFixed(0)+"%"}
- if(done.length){try{const m=await fn({action:"archive-mark",staff_code:code,ids:done},60000);log("완료 · "+done.length+"장을 컴퓨터로 옮김 · 클라우드 정리 "+(m.pruned||0)+"장 (학생마다 최근 3장은 글씨 견본으로 남김)")}
+ if(done.length){try{const m=await fn({action:"archive-mark",staff_code:code,ids:done},60000);log("완료 · "+done.length+"장을 컴퓨터로 옮김 · 클라우드 사진은 학생 앱에서 볼 수 있게 6개월 뒤 자동 정리")}
   catch(e){log("내려받기는 끝났지만 클라우드 표시에 실패했어요 · "+(e.message||e)+" · 다음에 다시 받으면 같은 시험지가 또 받아질 수 있어요")}}
  LIST=LIST.filter(x=>!done.includes(x.id));$("cnt").textContent="("+LIST.length+"장 남음)";$("save").disabled=!LIST.length}
 
