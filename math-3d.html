@@ -7968,6 +7968,14 @@ window.GNS = GNS;
       var jr = villageRng(seedOf(lot.u.id) + 1.1);
       lot.ry = Math.atan2(fx, fz) + (jr() - 0.5) * 0.5;
     });
+    /* 🧱 만리장성 단원 — 섬을 두른 성벽 위로 옮겨 성벽의 망루가 되게(원장님 2026-12-22) */
+    lots.forEach(function (lot) {
+      if (roleOfUnit(lot.u).kind !== 'fb_greatwall') return;
+      var ga = Math.atan2(lot.z, lot.x) || -Math.PI / 4;
+      var gr = R * 0.84 * 0.97 / Math.pow(Math.pow(Math.abs(Math.cos(ga)), 4.2) + Math.pow(Math.abs(Math.sin(ga)), 4.2), 1 / 4.2);
+      lot.x = Math.cos(ga) * gr; lot.z = Math.sin(ga) * gr; lot.a = ga;
+      lot.ry = -(ga + Math.PI / 2);
+    });
     lots.forEach(function (lot) { T.addPad(lot.x, lot.z, lot.r + 0.5); });
     lots.forEach(function (lot) { lot.gy = T.heightAt(lot.x, lot.z); });
     return { groups: groups, lots: lots };
@@ -8142,6 +8150,7 @@ window.GNS = GNS;
     if (!SOFT_SHADE || !THREE.RoundedBoxGeometry || mn < 0.55) return new THREE.BoxGeometry(w, h, d);
     return new THREE.RoundedBoxGeometry(w, h, d, 1, Math.min(0.16, mn * 0.12));
   }
+  var ELL_FACET = null;
   function famous(spec) {
     var fn = function (p, dyn, stage, P, seed) {
       var top = 0.6, ext = 1.5, S = fn.site || {}, base = p;
@@ -8247,8 +8256,9 @@ window.GNS = GNS;
         /* 조각용 매끈한 타원체 — 동물·사람 조각(스핑크스·석상)을 덩어리로 빚는다 */
         ell: function (st, rx, ry, rz, c, x, y, z, rotY, rotZ, seg) {
           if (st > stage) return null;
-          var sg = Math.min(seg || 7, 8);   /* 동상은 각진 로우폴리가 낫다(원장님 2026-12-22) — 둥근 건 탑만 */
-          var m = put(p, new THREE.SphereGeometry(1, sg, Math.max(4, Math.round(sg * 0.7))), M(eraCol(P, c)), x || 0, y || 0, z || 0, 0, rotY || 0, rotZ || 0);
+          /* 동상은 깎아 낸 듯 각지게(원장님 2026-12-22) — 얼굴(seg 14 이상으로 부른 머리)만 매끈하게 */
+          var eg = (seg && seg >= 14) ? new THREE.SphereGeometry(1, 20, 14) : new THREE.IcosahedronGeometry(1, 1);
+          var m = put(p, eg, M(eraCol(P, c)), x || 0, y || 0, z || 0, 0, rotY || 0, rotZ || 0);
           m.scale.set(rx, ry, rz); track(x, z, rx * 2, rz * 2, (y || 0) + ry); return m;
         },
         /* 자유 도형 — 이미 만든 geometry 를 그대로 놓는다 */
