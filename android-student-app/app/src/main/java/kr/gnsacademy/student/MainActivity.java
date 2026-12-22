@@ -241,8 +241,8 @@ public class MainActivity extends AppCompatActivity {
         switch (n) {
             case "3d": case "math-3d": selectTab(TAB_3D); break;
             case "progress": case "world": selectTab(TAB_PROGRESS); break;
-            default: selectTab(TAB_REPORT); break;   /* 진도표·상점은 없어졌다 → 성적표 */
-            default: break;
+            case "report": case "my-report": selectTab(TAB_REPORT); break;
+            default: selectTab(TAB_REPORT); break;   /* 상점·모르는 이름 → 성적표 */
         }
     }
 
@@ -280,7 +280,7 @@ public class MainActivity extends AppCompatActivity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         s.setJavaScriptCanOpenWindowsAutomatically(false);
-        s.setUserAgentString(s.getUserAgentString() + " GNSStudent/1.4.0");
+        s.setUserAgentString(s.getUserAgentString() + " GNSStudent/1.4.1");
 
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
@@ -425,7 +425,7 @@ public class MainActivity extends AppCompatActivity {
                 o.put("grade", Prefs.studentGrade(MainActivity.this));
                 o.put("notify", Prefs.notifyOn(MainActivity.this));
                 o.put("app", true);
-                o.put("version", "1.3.2");
+                o.put("version", "1.4.1");
             } catch (Exception ignored) {
             }
             return o.toString();
@@ -483,7 +483,7 @@ public class MainActivity extends AppCompatActivity {
         String name = Prefs.studentName(this);
         String grade = UnitNames.grade(Prefs.studentGrade(this));
         who.setText(name + (grade.isEmpty() ? "" : " · " + grade));
-        sub.setText("지엔에스영어수학학원 · GNS 진도표 v1.4.0 · 내 기기에만 로그인 정보가 저장돼요");
+        sub.setText("지엔에스영어수학학원 · GNS 진도표 v1.4.1 · 내 기기에만 로그인 정보가 저장돼요");
 
         notify.setChecked(Prefs.notifyOn(this));
         notify.setOnCheckedChangeListener((b, on) -> {
