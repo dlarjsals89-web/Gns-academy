@@ -23,10 +23,20 @@ th{background:#f3f5fa;font-weight:600}.ok{color:var(--ok);font-weight:700}.no{co
 .scroll{overflow-x:auto}small,.mut{color:var(--mut)}
 .sheet{background:#fff;width:210mm;max-width:100%;margin:0 auto;padding:16mm;border:1px solid var(--bd);color:#111}
 /* 📈 단원별 통과 기록 카드 */
-.dt-h{font-size:12.5px;font-weight:800;color:#8E1B14;margin:4px 0 6px}
+.dt-h{font-size:12.5px;font-weight:800;color:#9A5B00;margin:4px 0 6px}
+.dt-h.ok{color:#2e7d32}
+.dt-again tr td{background:#f6fbf6}
+.dt-again td:last-child{color:#2e7d32!important}
+.now-box{border:1.5px solid #c9d4ea;border-left:5px solid var(--navy);background:#f6f8fc;border-radius:6px;padding:9px 12px;margin:0 0 12px;font-size:13px;line-height:1.75}
+.now-box b{color:var(--navy)}
+.now-box .nx{font-size:14px;font-weight:800;color:#14284b}
+.now-box .pg{display:flex;align-items:center;gap:8px;margin-top:2px}
+.now-box .pg i{flex:1;height:7px;border-radius:9px;background:#e1e6f0;overflow:hidden;display:block;max-width:220px}
+.now-box .pg i u{display:block;height:100%;background:#1b8a5a}
+.now-box small{color:#666}
 .dt-fail td{font-size:12px;vertical-align:top}
 .dt-fail td:nth-child(1),.dt-fail td:nth-child(3),.dt-fail th{white-space:nowrap}
-.dt-fail td:last-child{color:#8E1B14;font-weight:600;word-break:keep-all}
+.dt-fail td:last-child{color:#9A5B00;font-weight:600;word-break:keep-all}
 .dt-pass{font-size:11px;line-height:1.7;color:#555;margin:8px 0 4px;padding:6px 9px;border:1px solid #dfe8df;border-radius:8px;background:#f6fbf6}
 .dt-pass b{color:#2e7d32;margin-right:4px}
 .dt-pass span{display:inline-block;margin-right:9px;white-space:nowrap}
@@ -38,18 +48,21 @@ th{background:#f3f5fa;font-weight:600}.ok{color:var(--ok);font-weight:700}.no{co
 .pace .ar{color:#999}
 .pace em{font-style:normal;font-weight:800;margin-left:auto}
 .pace em.up{color:#1E7D45}
-.pace em.down{color:#B3261E}
+.pace em.down{color:#B26A00}
+.pace em.same{color:#555}
 .ub-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .ub{border:1px solid #ddd;border-radius:8px;padding:7px 9px;break-inside:avoid;page-break-inside:avoid}
 .ub-h{display:flex;align-items:baseline;gap:6px;font-size:12.5px;font-weight:800;margin-bottom:2px}
 .ub-h .ub-st{margin-left:auto;font-size:11px;font-weight:800;padding:1px 7px;border-radius:99px}
-.ub-h .ub-st.ok{background:#e3f5e9;color:#1f7a45}.ub-h .ub-st.no{background:#fdeceb;color:#b03a2e}.ub-h .ub-st.mid{background:#fff4dc;color:#8a5a00}
+.ub-h .ub-st.ok{background:#e3f5e9;color:#1f7a45}.ub-h .ub-st.no{background:#FFF4E5;color:#9A5B00}.ub-h .ub-st.mid{background:#fff4dc;color:#8a5a00}
 .ub-row{display:flex;align-items:center;gap:3px;font-size:10px;margin-top:2px;flex-wrap:wrap}
 .ub-gap{font-size:9.5px;color:#999;white-space:nowrap}
 .ub-row .ub-k{width:34px;font-weight:800;color:#555;flex:none}
 .ub-chip{border-radius:5px;padding:0 4px;border:1px solid #ccc;white-space:nowrap}
-.ub-chip.p{background:#e8f6ee;border-color:#9fd1b2;color:#1f6b3d}.ub-chip.f{background:#fdf0ef;border-color:#eab2ab;color:#a33}
-.ub-res{font-weight:800;margin-left:2px}.ub-res.p{color:#1f7a45}.ub-res.f{color:#b03a2e}
+.ub-chip.p{background:#e8f6ee;border-color:#9fd1b2;color:#1f6b3d}.ub-chip.f{background:#FFF4E5;border-color:#F0C98A;color:#9A5B00}
+.ub-res{font-weight:800;margin-left:2px}.ub-res.p{color:#1f7a45}.ub-res.f{color:#B26A00}
+.ub-chal{font-size:10px;font-weight:800;color:#8a5a00;margin-left:3px;white-space:nowrap}
+.sheet .down{color:#B26A00}
 .sheet h1{margin:0;font-size:26px;color:var(--navy);letter-spacing:.02em}
 .sheet .top{display:flex;justify-content:space-between;align-items:end;border-bottom:3px solid var(--navy);padding-bottom:8px;margin-bottom:12px}
 .sheet .info{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
@@ -110,7 +123,14 @@ button.b[disabled]{opacity:.62;cursor:progress}
  body.print-hw #hwSheet.has{display:block!important;min-height:0;border:0;box-shadow:none}}
 /* 휴대폰: 숙제지는 표 없이 글로만 되어 있어 종이 너비를 풀고 한 줄로 읽히게 (인쇄는 그대로 A4) */
 @media screen and (max-width:760px){.sheet.hw{width:auto;max-width:100%;padding:16px}.hwmeta{grid-template-columns:1fr 1fr}
- .hwhead{flex-wrap:wrap;align-items:flex-start}.hwhead .t{flex:1 1 100%;order:3;margin-top:2px}.hwhead .d{order:2;margin-left:auto;text-align:right}}
+ .hwhead{flex-wrap:wrap;align-items:flex-start}.hwhead .t{flex:1 1 100%;order:3;margin-top:2px}.hwhead .d{order:2;margin-left:auto;text-align:right}
+ /* 성적표 A4를 폰 화면에서 볼 때만 — 16mm 여백을 풀어 이름이 한 글자씩 끊기지 않게 (인쇄·PDF는 그대로) */
+ #sheet.sheet{width:auto;padding:16px 12px;word-break:keep-all}
+ #sheet .top{flex-wrap:wrap;gap:4px}#sheet h1{font-size:22px}
+ #sheet .info{grid-template-columns:1fr 1fr}
+ #sheet .ub-grid{grid-template-columns:1fr}
+ #sheet table{display:block;overflow-x:auto}
+ #sheet .dt-fail td:nth-child(1){white-space:normal;min-width:7em}}
 
 /* ===== 📷 시험지 검토 ===== */
 .pv{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px;align-items:start}
@@ -161,7 +181,7 @@ html.in-desk header .rnav{display:none}
 <section id="stu" class="tab no-print" hidden>
  <div class="card"><h2>학생 등록</h2><p class="mut" style="margin:0 0 8px;font-size:13px">학생 등록·과정 변경·삭제는 <b>학생 명부</b> 한 곳에서만 해요. 학부모 연락처는 아래 목록에서 적을 수 있어요.</p><a class="b" href="roster.html" style="display:inline-block;text-decoration:none">📋 학생 명부 열기</a>
  <div hidden><input id="sN"><input id="sG"><input id="sH"><button id="sAdd"></button></div></div>
- <div class="card"><h2>학생 목록</h2><p class="mut" style="margin-top:0;font-size:13px">학부모 연락처는 성적 문자를 보낼 때 쓰며, 이 브라우저에만 저장됩니다.</p><div class="scroll"><table><thead><tr><th>이름<th>학년<th>코인<th>학부모 연락처<th>시험 수<th>마지막 시험<th></tr></thead><tbody id="sT"></tbody></table></div></div>
+ <div class="card"><h2>학생 목록</h2><p class="mut" style="margin-top:0;font-size:13px">학부모 연락처는 성적 문자를 보낼 때 쓰며, 이 브라우저에만 저장됩니다.</p><div class="scroll"><table><thead><tr><th>이름<th>학년<th>학부모 연락처<th>시험 수<th>마지막 시험<th></tr></thead><tbody id="sT"></tbody></table></div></div>
 </section>
 <section id="rep" class="tab" hidden>
  <div class="card no-print"><h2>성적표 만들기</h2><div class="row">
@@ -207,7 +227,7 @@ html.in-desk header .rnav{display:none}
  <div class="card"><h2>시험 결과 붙여넣기</h2><p class="mut">엑셀·구글시트에서 복사하거나 CSV로 붙여넣으세요. 첫 줄은 <b>이름,날짜,단원,점수,통과</b> 순서입니다. 통과는 O/X 또는 통과/미통과로 적어요. 없는 학생은 자동 등록돼요.</p>
  <textarea id="iT" rows="6" style="width:100%" placeholder="이름,날짜,단원,점수,통과&#10;김하늘,2026-12-01,정수의 덧셈,92,O"></textarea>
  <div class="row" style="margin-top:8px"><button class="b" id="iGo">가져오기</button><span id="iMsg" class="mut"></span></div></div>
- <div class="card"><h2>시험장·진도 데이터 연동</h2><p class="mut">이 화면은 <b>같은 브라우저</b>의 시험장(exam-zone.html)이 저장한 <b>실제 채점 기록·학생 명부·코인</b>을 그대로 읽어 성적표를 만듭니다. <span id="liveInfo" class="mut">불러오는 중…</span></p>
+ <div class="card"><h2>시험장·진도 데이터 연동</h2><p class="mut">이 화면은 <b>같은 브라우저</b>의 시험장(exam-zone.html)이 저장한 <b>실제 채점 기록·학생 명부</b>을 그대로 읽어 성적표를 만듭니다. <span id="liveInfo" class="mut">불러오는 중…</span></p>
  <div class="row"><button class="b" id="xGo">🔄 실제 데이터 다시 읽기</button><button class="b g" id="xCp">복사</button></div>
  <textarea id="xOut" rows="8" style="width:100%;margin-top:8px" readonly placeholder="여기에 결과가 나와요"></textarea></div>
  <div class="card"><h2>백업</h2><div class="row"><button class="b g" id="eCsv">성적 CSV 내려받기</button><button class="b g" id="eJs">전체 백업(JSON)</button>
@@ -217,6 +237,7 @@ html.in-desk header .rnav{display:none}
 </main>
 <script>try{if(window.self!==window.top)document.documentElement.classList.add('in-desk')}catch(e){document.documentElement.classList.add('in-desk')}</script>
 <script src="gns-wallet.js?v=19"></script>
+<script src="gns-curriculum.js?v=5"></script>
 <script>
 (function(){
   const L=window.GNS_LOCK||null, g=document.getElementById('rgate');
@@ -233,7 +254,7 @@ const KEY="gns-report-v1";
 const STU_KEY="gns-students-v1", EXAM_KEY="gns-exams-v1", WAL_KEY="gns_shared_by_student_v1";
 const PASS=80;
 const UNIT_NAME={"e34-num":{"n":"큰 수","g":"초4"},"e34-mul":{"n":"곱셈과 나눗셈","g":"초4"},"e34-frac":{"n":"분수와 소수","g":"초4"},"e34-add":{"n":"분수·소수의 덧셈과 뺄셈","g":"초4"},"e34-plane":{"n":"평면도형","g":"초4"},"e34-angle":{"n":"각도","g":"초4"},"e34-circle":{"n":"원","g":"초4"},"e34-tri":{"n":"삼각형과 사각형","g":"초4"},"e34-meas":{"n":"길이·시간·들이와 무게","g":"초4"},"e34-graph":{"n":"막대그래프와 꺾은선그래프","g":"초4"},"e34-rule":{"n":"규칙 찾기","g":"초4"},"e34-polygon":{"n":"다각형","g":"초4"},"e56-mixed":{"n":"자연수의 혼합 계산","g":"초5"},"e56-div":{"n":"약수와 배수","g":"초5"},"e56-fracop":{"n":"약분과 통분","g":"초5"},"e56-fracadd":{"n":"분수의 덧셈과 뺄셈","g":"초5"},"e56-fracmul":{"n":"분수의 곱셈","g":"초5"},"e56-decmul":{"n":"소수의 곱셈","g":"초5"},"e56-cong":{"n":"합동과 대칭","g":"초5"},"e56-cuboid":{"n":"직육면체","g":"초5"},"e56-poly":{"n":"다각형","g":"초5"},"e56-area":{"n":"다각형의 둘레와 넓이","g":"초5"},"e56-pattern":{"n":"규칙과 대응","g":"초5"},"e56-avg":{"n":"평균","g":"초5"},"e56-prob":{"n":"가능성","g":"초5"},"e56-fracdiv":{"n":"분수의 나눗셈","g":"초6"},"e56-decdiv":{"n":"소수의 나눗셈","g":"초6"},"e56-prism":{"n":"각기둥과 각뿔","g":"초6"},"e56-round":{"n":"원기둥·원뿔·구","g":"초6"},"e56-vol":{"n":"넓이와 부피","g":"초6"},"e56-ratio":{"n":"비와 비율","g":"초6"},"e56-prop":{"n":"비례식과 비례배분","g":"초6"},"e56-line":{"n":"여러 가지 그래프","g":"초6"},"m1-prime":{"n":"소인수분해","g":"중1"},"m1-int":{"n":"정수와 유리수","g":"중1"},"m1-expr":{"n":"문자의 사용과 식의 계산","g":"중1"},"m1-lineq":{"n":"일차방정식","g":"중1"},"m1-lineq-app":{"n":"일차방정식의 활용","g":"중1"},"m1-coord":{"n":"좌표평면과 그래프","g":"중1"},"m1-prop":{"n":"정비례와 반비례","g":"중1"},"m1-basic":{"n":"기본도형","g":"중1"},"m1-construct":{"n":"작도와 합동","g":"중1"},"m1-planefig":{"n":"평면도형의 성질","g":"중1"},"m1-solid":{"n":"입체도형의 성질","g":"중1"},"m1-stat":{"n":"자료의 정리와 해석","g":"중1"},"m2-rat":{"n":"유리수와 순환소수","g":"중2"},"m2-poly":{"n":"식의 계산","g":"중2"},"m2-ineq":{"n":"일차부등식","g":"중2"},"m2-sys":{"n":"연립일차방정식","g":"중2"},"m2-linfn":{"n":"일차함수와 그래프","g":"중2"},"m2-linfn-eq":{"n":"일차함수와 일차방정식","g":"중2"},"m2-case":{"n":"경우의 수","g":"중2"},"m2-prob":{"n":"확률","g":"중2"},"m2-trig":{"n":"삼각형의 성질","g":"중2"},"m2-quad":{"n":"사각형의 성질","g":"중2"},"m2-sim":{"n":"도형의 닮음","g":"중2"},"m2-pyth":{"n":"피타고라스 정리","g":"중2"},"m2-stat":{"n":"자료의 정리와 해석","g":"중2"},"m3-sqrt":{"n":"제곱근과 실수","g":"중3"},"m3-factor":{"n":"인수분해","g":"중3"},"m3-quadeq":{"n":"이차방정식","g":"중3"},"m3-quadfn":{"n":"이차함수","g":"중3"},"m3-sin":{"n":"삼각비","g":"중3"},"m3-circle":{"n":"원의 성질","g":"중3"},"m3-stat":{"n":"통계적 문제해결","g":"중3"},"h1-poly":{"n":"다항식의 연산","g":"공통수학1(상)"},"h1-rem":{"n":"항등식과 나머지정리","g":"공통수학1(상)"},"h1-factor":{"n":"인수분해(고등)","g":"공통수학1(상)"},"h1-complex":{"n":"복소수","g":"공통수학1(상)"},"h1-quadeq":{"n":"이차방정식(고등)","g":"공통수학1(상)"},"h1-quadfn":{"n":"이차방정식과 이차함수","g":"공통수학1(상)"},"h1-eqineq":{"n":"여러 가지 방정식과 부등식","g":"공통수학1(상)"},"h1-perm":{"n":"경우의 수(순열과 조합)","g":"공통수학1(상)"},"h1-matrix":{"n":"행렬","g":"공통수학1(상)"},"h2-plane":{"n":"좌표평면","g":"공통수학2(하)"},"h2-line":{"n":"직선의 방정식","g":"공통수학2(하)"},"h2-circle":{"n":"원의 방정식","g":"공통수학2(하)"},"h2-move":{"n":"도형의 이동","g":"공통수학2(하)"},"h2-set":{"n":"집합과 명제","g":"공통수학2(하)"},"h2-func":{"n":"함수","g":"공통수학2(하)"},"h2-ratfn":{"n":"유리함수와 무리함수","g":"공통수학2(하)"},"s-exp":{"n":"지수와 로그","g":"대수"},"s-expfn":{"n":"지수함수와 로그함수","g":"대수"},"s-trig":{"n":"삼각함수","g":"대수"},"s-trigfn":{"n":"삼각함수의 그래프","g":"대수"},"s-trigapp":{"n":"삼각함수의 활용","g":"대수"},"s-seq":{"n":"등차수열과 등비수열","g":"대수"},"s-seqsum":{"n":"여러 가지 수열","g":"대수"},"s-induct":{"n":"수학적 귀납법","g":"대수"},"c1-limit":{"n":"함수의 극한","g":"미적분1"},"c1-diff":{"n":"미분계수와 도함수","g":"미적분1"},"c1-diffapp":{"n":"도함수의 활용","g":"미적분1"},"c1-int":{"n":"정적분","g":"미적분1"},"c1-intapp":{"n":"정적분의 활용","g":"미적분1"},"p-prob":{"n":"확률의 뜻과 활용","g":"확률과 통계"},"p-cond":{"n":"조건부확률","g":"확률과 통계"},"p-dist":{"n":"이산확률분포와 이항분포","g":"확률과 통계"},"p-est":{"n":"통계적 추정","g":"확률과 통계"},"g-conic":{"n":"이차곡선과 직선","g":"기하·미적분2"},"g-vector":{"n":"벡터의 연산","g":"기하·미적분2"},"g-space":{"n":"직선과 평면의 위치 관계","g":"기하·미적분2"},"c2-seq":{"n":"수열의 극한","g":"기하·미적분2"},"c2-diff":{"n":"여러 가지 미분법","g":"기하·미적분2"},"c2-int":{"n":"치환적분과 부분적분","g":"기하·미적분2"},"e56-carea":{"n":"원의 넓이","g":"초6"},"p-case":{"n":"경우의 수와 이항정리","g":"확률과 통계"},"c2-diffapp":{"n":"도함수의 활용(미적분2)","g":"기하·미적분2"},"c2-intapp":{"n":"정적분의 활용(미적분2)","g":"기하·미적분2"},"e34-move":{"n":"평면도형의 이동","g":"초4"},"e56-est":{"n":"수의 범위와 어림하기","g":"초5"},"e56-cube":{"n":"공간과 입체","g":"초6"},"c1-cont":{"n":"함수의 연속","g":"미적분1"},"c1-tan":{"n":"접선의 방정식과 평균값 정리","g":"미적분1"},"c1-incdec":{"n":"함수의 증가·감소와 극대·극소","g":"미적분1"},"c1-indef":{"n":"부정적분","g":"미적분1"},"p-perm":{"n":"여러 가지 순열","g":"확률과 통계"},"p-comb":{"n":"중복조합","g":"확률과 통계"},"p-binom":{"n":"이항정리","g":"확률과 통계"},"p-indep":{"n":"사건의 독립과 독립시행","g":"확률과 통계"},"p-normal":{"n":"연속확률분포와 정규분포","g":"확률과 통계"},"c2-series":{"n":"급수","g":"기하·미적분2"},"c2-expdiff":{"n":"지수함수와 로그함수의 미분","g":"기하·미적분2"},"c2-trigdiff":{"n":"삼각함수의 미분","g":"기하·미적분2"},"c2-intfn":{"n":"여러 가지 함수의 적분","g":"기하·미적분2"},"g-parab":{"n":"포물선","g":"기하·미적분2"},"g-ellipse":{"n":"타원","g":"기하·미적분2"},"g-hyper":{"n":"쌍곡선","g":"기하·미적분2"},"g-coord":{"n":"공간좌표","g":"기하·미적분2"},"g-dot":{"n":"벡터의 성분과 내적","g":"기하·미적분2"},"g-veceq":{"n":"벡터와 도형의 방정식","g":"기하·미적분2"}};
-const STAGE_NAME={concept:"1단계 개념·서술형",calc:"2단계 계산력",app:"3단계 응용·심화",chal:"4단계 도전·킬러"};
+const STAGE_NAME={concept:"1단계 개념·서술형",calc:"2단계 계산력",app:"3단계 응용·심화",chal:"보너스 도전"};
 const GRADE_LABEL={e4:"초4",e5:"초5",e6:"초6",m1:"중1",m2:"중2",m3:"중3",ch1:"공통수학1",ch2:"공통수학2",alg:"대수",cal:"미적분1",prob:"확률과통계",adv:"기하·미적분2"};
 let DB={students:[],records:[]};
 try{DB=JSON.parse(localStorage.getItem(KEY))||DB}catch(e){}
@@ -344,12 +365,11 @@ function render(){
    const b=el("button","삭제","x");
    b.onclick=()=>{if(s.live){alert("시험장 명부의 학생입니다 — 시험장·3D 맵의 학생 관리에서 지울 수 있어요.");return}
      if(confirm(s.name+" 학생과 모든 성적을 삭제할까요?")){DB.students=DB.students.filter(x=>x.id!==s.id);DB.records=DB.records.filter(x=>x.sid!==s.id);save();render()}};
-   const coin=s.live?("🪙 "+coinsOf(s.id)):"";
    const ph=el("input");ph.value=phoneOf(s.id);ph.placeholder="010-0000-0000";ph.style.width="150px";ph.inputMode="tel";
    ph.onchange=()=>{setPhone(s.id,ph.value)};
    const last=lastExam(s.id);
    const lastTxt=last?last.date+(daysSince(last)>=IDLE_DAYS?" ⚠":""):"없음";
-   st.append(tr([s.name+(s.live?" 🔗":""),s.grade||"",coin,ph,recs.length,lastTxt,b]))
+   st.append(tr([s.name+(s.live?" 🔗":""),s.grade||"",ph,recs.length,lastTxt,b]))
  });
  if(!allStudents().length)st.append(tr(["시험장에 등록된 학생이 없습니다 — 시험장(3D 맵·시험장)에서 학생을 등록해 주세요."]));
 }
@@ -649,9 +669,9 @@ $("xGo").onclick=()=>{const stu=readLS(STU_KEY),ex=readLS(EXAM_KEY),wal=readLS(W
    지갑:(wal&&wal.byStudent?Object.keys(wal.byStudent).length:0)+"명"};
  $("xOut").value=JSON.stringify(out,null,1);reloadLive()};
 $("xCp").onclick=()=>{$("xOut").select();try{document.execCommand("copy")}catch(e){}};
-/* 📈 단원별 통과 기록 — 단원마다 ①개념 ②연산 ③응용 점수 그래프 + "몇 회차 · 몇 번째에 통과" */
+/* 📈 단원별 통과 기록 — 단원마다 ①개념 ②계산력 ③응용 점수 그래프 + "몇 회차 · 몇 번째에 통과" */
 const esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","\'":"&#39;"}[c]));
-const STG_ORDER=["concept","calc","app","chal"],STG_COL={concept:"#1d4ed8",calc:"#ea580c",app:"#9333ea",chal:"#dc2626"},STG_SHORT={concept:"개념",calc:"연산",app:"응용",chal:"도전"};
+const STG_ORDER=["concept","calc","app","chal"],STG_COL={concept:"#1d4ed8",calc:"#ea580c",app:"#9333ea",chal:"#dc2626"},STG_SHORT={concept:"개념",calc:"계산력",app:"응용",chal:"도전"};
 function verOf(r){const m=/-v(\d+)$/.exec(String(r.pk||r.code||""));return m?Number(m[1]):null}
 function chartMode(){try{return localStorage.getItem("gns-report-chart")==="bar"?"bar":"line"}catch(e){return "line"}}
 function unitBars(list){
@@ -660,13 +680,13 @@ function unitBars(list){
  [0,50,100].forEach(v=>{g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="#eee"/><text x="'+(L-3)+'" y="'+(y(v)+3)+'" font-size="7" text-anchor="end" fill="#999">'+v+'</text>'});
  list.forEach((r,i)=>{const c=STG_COL[r.stage]||"#888",yy=y(r.score);
   g+='<rect x="'+(x(i)-bw/2)+'" y="'+yy+'" width="'+bw+'" height="'+(y(0)-yy)+'" rx="1.5" fill="'+(r.pass?c:"#fff")+'" stroke="'+c+'" stroke-width="1.1"'+(r.pass?'':' stroke-dasharray="2 1.2"')+'/>';
-  g+='<text x="'+x(i)+'" y="'+(yy-2.5)+'" font-size="'+(n>10?5:6.5)+'" text-anchor="middle" fill="'+(r.pass?"#222":"#c0392b")+'" font-weight="'+(r.pass?700:400)+'">'+r.score+'</text>';
+  g+='<text x="'+x(i)+'" y="'+(yy-2.5)+'" font-size="'+(n>10?5:6.5)+'" text-anchor="middle" fill="'+(r.pass?"#222":"#B26A00")+'" font-weight="'+(r.pass?700:400)+'">'+r.score+'</text>';
   if(!(i%Math.max(1,Math.ceil(n/7)))||i===n-1)g+='<text x="'+x(i)+'" y="'+(H-3)+'" font-size="6" text-anchor="middle" fill="#888">'+String(r.date||"").slice(5).replace("-","/")+'</text>'});
  const pm=80;g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(pm)+'" y2="'+y(pm)+'" stroke="#d33" stroke-dasharray="3 2" stroke-width=".8"/><text x="'+(L-3)+'" y="'+(y(pm)+2.5)+'" font-size="7" text-anchor="end" fill="#d33" font-weight="700">'+pm+'</text>';
  return g+'</svg>'}
 function unitChart(list){
  if(chartMode()==="bar")return unitBars(list);
- /* 꺾은선: 가로축 = 응시 순서(1번째, 2번째…), 개념·연산·응용 세 줄을 겹쳐 그린다 — 날짜는 넣지 않는다 */
+ /* 꺾은선: 가로축 = 응시 순서(1번째, 2번째…), 개념·계산력·응용 세 줄을 겹쳐 그린다 — 날짜는 넣지 않는다 */
  const by={};STG_ORDER.forEach(st=>{by[st]=list.filter(r=>r.stage===st)});
  const n=Math.max(2,...STG_ORDER.map(st=>by[st].length));
  const lo=Math.max(0,Math.min(50,Math.floor((Math.min(...list.map(r=>r.score))-5)/10)*10));
@@ -677,7 +697,7 @@ function unitChart(list){
  const step=Math.max(1,Math.ceil(n/8));
  for(let i=0;i<n;i++)if(!(i%step)||i===n-1)g+='<text x="'+x(i)+'" y="'+(H-3)+'" font-size="6.2" text-anchor="middle" fill="#999">'+(i+1)+'</text>';
  /* 범례 */
- let lx=L+2;STG_ORDER.forEach(st=>{if(!by[st].length)return;g+='<circle cx="'+(lx+2)+'" cy="6" r="2.4" fill="'+STG_COL[st]+'"/><text x="'+(lx+6)+'" y="8.3" font-size="6.6" font-weight="700" fill="'+STG_COL[st]+'">'+STG_SHORT[st]+'</text>';lx+=30});g+='<text x="'+(W-R)+'" y="8.3" font-size="6" text-anchor="end" fill="#aaa">가로: 몇 번째 응시</text>';
+ let lx=L+2;STG_ORDER.forEach(st=>{if(!by[st].length)return;g+='<circle cx="'+(lx+2)+'" cy="6" r="2.4" fill="'+STG_COL[st]+'"/><text x="'+(lx+6)+'" y="8.3" font-size="6.6" font-weight="700" fill="'+STG_COL[st]+'">'+STG_SHORT[st]+'</text>';lx+=(st==="calc"?34:28)});g+='<text x="'+(W-R)+'" y="8.3" font-size="6" text-anchor="end" fill="#aaa">가로: 몇 번째 응시</text>';
  const labs=[];
  STG_ORDER.forEach(st=>{const a=by[st];if(!a.length)return;const c=STG_COL[st];
   if(a.length>1)g+='<polyline fill="none" stroke="'+c+'" stroke-width="1.6" stroke-linejoin="round" points="'+a.map((r,i)=>x(i)+","+y(r.score)).join(" ")+'"/>';
@@ -686,21 +706,41 @@ function unitChart(list){
   let lxp=x(li),lyp=y(lr.score)-4.5;while(labs.some(q=>Math.abs(q[0]-lxp)<11&&Math.abs(q[1]-lyp)<7))lyp-=7;labs.push([lxp,lyp]);
   g+='<text x="'+lxp+'" y="'+Math.max(6,lyp)+'" font-size="6.6" font-weight="800" text-anchor="middle" fill="'+c+'" stroke="#fff" stroke-width="2" paint-order="stroke">'+lr.score+'</text>'});
  return g+'</svg>'}
+/* 단원마다 꼭 통과해야 하는 단계 — 계산력 없는 단원(NO_CALC)과 옛 단원은 개념·응용 둘 */
+function unitNeed(u){const G=window.GNS;
+ if(G&&G.UNIT_NO_CALC){const legacy=(G.LEGACY_UNITS||[]).some(x=>x[0]===u);return (G.UNIT_NO_CALC[u]||legacy)?["concept","app"]:["concept","calc","app"]}
+ return ["concept","calc","app"]}
+/* 학생 한 명이 단원·단계별로 통과한 것 — 전체 기록 + 진도표(conquest) 합친 것 */
+let SID_PASS={};
+function passMapOf(sid){const m={};
+ allRecords().forEach(r=>{if(r.sid===sid&&r.pass&&r.unit&&r.stage)(m[r.unit]=m[r.unit]||{})[r.stage]=true});
+ const s=findStudent(sid),cq=s&&s.raw&&s.raw.conquest;
+ if(cq&&typeof cq==="object")Object.keys(cq).forEach(u=>{const c=cq[u]||{};Object.keys(c).forEach(st=>{if(c[st])(m[u]=m[u]||{})[st]=true})});
+ return m}
+/* 진도 — 전체 단원(gns-curriculum.js 의 GNS.UNITS) 중 완공한 단원 수. 다른 화면과 같은 기준: 필요한 단계를 모두 통과 */
+function progressOf(sid,pm){const G=window.GNS;if(!G||!G.UNITS||!G.UNIT_BY_ID)return null;
+ const s=findStudent(sid),stat=(s&&s.raw&&s.raw.statuses&&typeof s.raw.statuses==="object")?s.raw.statuses:{};
+ let done=0;const full={};
+ G.UNITS.forEach(u=>{const id=u[0],ps=pm[id]||{};if(unitNeed(id).every(st=>ps[st])||stat[id]==="done"){done++;full[id]=1}});
+ const total=G.UNITS.length;return{done,total,pct:total?Math.round(done/total*100):0,full}}
+function josa(w,a,b){const c=String(w).replace(/[^가-힣]+$/,"").slice(-1).charCodeAt(0)-0xAC00;return (c>=0&&c<=11171&&c%28)?a:b}
 function unitBlocks(rs){
  const byU={},order=[];rs.forEach(r=>{if(!r.unit)return;if(!byU[r.unit]){byU[r.unit]=[];order.push(r.unit)}byU[r.unit].push(r)});
  if(!order.length)return "";
  return '<div class="ub-grid">'+order.map(u=>{
   const list=byU[u].slice().sort((a,b)=>(a.at||0)-(b.at||0)||String(a.date).localeCompare(String(b.date)));
-  const stagesDone=STG_ORDER.filter(st=>list.some(r=>r.stage===st&&r.pass)).length,stagesSeen=STG_ORDER.filter(st=>list.some(r=>r.stage===st)).length;
-  const badge=stagesDone>=3||(stagesSeen&&stagesDone===stagesSeen&&stagesDone>=2&&!list.some(r=>r.stage==="calc"))?'<span class="ub-st ok">단원 정복</span>':(stagesDone?'<span class="ub-st mid">'+stagesDone+'/3 통과</span>':'<span class="ub-st no">통과 전</span>');
+  /* 단원 판정 — gns-curriculum.js 의 단계 수(계산력 없는 단원은 개념·응용 둘)만으로. 도전은 판정에서 빼고 옆에 따로 표시.
+     판정은 이 기간 기록이 아니라 학생의 전체 기록(+진도표 conquest)으로 한다 */
+  const need=unitNeed(u),ps=SID_PASS[u]||{},nDone=need.filter(st=>ps[st]).length;
+  const badge=(nDone===need.length?'<span class="ub-st ok">완공</span>':(nDone?'<span class="ub-st mid">'+nDone+'/'+need.length+' 통과</span>':'<span class="ub-st no">도전 중</span>'))+(ps.chal?'<span class="ub-chal">+도전 🏆</span>':'');
   const rows=STG_ORDER.map(st=>{const a=list.filter(r=>r.stage===st);if(!a.length)return "";
    const firstPass=a.findIndex(r=>r.pass);
    const chip=r=>{const v=verOf(r);return '<span class="ub-chip '+(r.pass?"p":"f")+'" title="'+esc(r.date||"")+'">'+(v?v+"회 ":"")+r.score+'</span>'};
    const chips=a.length<=5?a.map(chip).join(""):chip(a[0])+'<span class="ub-gap">⋯'+(a.length-3)+'번⋯</span>'+a.slice(-2).map(chip).join("");
-   const res=firstPass>=0?'<span class="ub-res p">✅ '+(firstPass+1)+'번째'+(verOf(a[firstPass])&&verOf(a[firstPass])!==firstPass+1?' ('+verOf(a[firstPass])+'회차)':'')+' 통과</span>':'<span class="ub-res f">⏳ '+a.length+'번 응시 · 통과 전</span>';
+   const res=firstPass>=0?'<span class="ub-res p">✅ '+(firstPass+1)+'번째'+(verOf(a[firstPass])&&verOf(a[firstPass])!==firstPass+1?' ('+verOf(a[firstPass])+'회차)':'')+' 통과</span>':'<span class="ub-res f">⏳ '+a.length+'번 응시 · 다시 도전</span>';
    return '<div class="ub-row"><span class="ub-k" style="color:'+STG_COL[st]+'">'+STG_SHORT[st]+'</span>'+chips+' '+res+'</div>'}).join("");
   return '<div class="ub"><div class="ub-h">'+esc(unitName(u))+badge+'</div>'+unitChart(list)+rows+'</div>'}).join("")+'</div>'+
-  '<div class="mut" style="font-size:10.5px;margin-top:4px">● 색이 찬 점 = 통과 · ○ 빈 점 = 미통과 · <span style="color:'+STG_COL.concept+'">개념</span> · <span style="color:'+STG_COL.calc+'">연산</span> · <span style="color:'+STG_COL.app+'">응용</span> · 칩의 "2회 85" = 2회차 시험지 85점</div>'}
+  '<div class="mut" style="font-size:10.5px;margin-top:4px">● 색이 찬 점 = 통과 · ○ 빈 점 = 다시 도전 · 점선 = 통과 기준 80점 · <span style="color:'+STG_COL.concept+'">개념</span> · <span style="color:'+STG_COL.calc+'">계산력</span> · <span style="color:'+STG_COL.app+'">응용</span> · 칩의 "2회 85" = 2회차 시험지 85점</div>'}
 function bars(rs){const w=620,h=150,n=rs.length,bw=Math.min(46,(w-40)/n-8);let s='<svg viewBox="0 0 '+w+' '+(h+34)+'" width="100%" role="img" aria-label="시험별 점수 막대 그래프"><line x1="30" y1="'+h+'" x2="'+w+'" y2="'+h+'" stroke="#999"/>';
  [0,50,100].forEach(v=>{const y=h-v*1.3;s+='<text x="0" y="'+(y+4)+'" font-size="10" fill="#666">'+v+'</text><line x1="30" y1="'+y+'" x2="'+w+'" y2="'+y+'" stroke="#e3e3e3"/>'});
  rs.forEach((r,i)=>{const x=40+i*((w-50)/n),bh=Math.max(1,r.score*1.3);s+='<rect x="'+x+'" y="'+(h-bh)+'" width="'+bw+'" height="'+bh+'" fill="'+(r.pass?"#14284b":"#c4453a")+'"/><text x="'+(x+bw/2)+'" y="'+(h-bh-4)+'" font-size="11" text-anchor="middle">'+(+r.score)+'</text><text x="'+(x+bw/2)+'" y="'+(h+14)+'" font-size="9" text-anchor="middle" fill="#555">'+(r.date||"").slice(5)+'</text>'});return s+"</svg>"}
@@ -720,7 +760,8 @@ function passPace(sid,B){
  let h='<b>🎯 통과까지 걸린 횟수</b>';
  h+='<span>'+mn(pm)+' 평균 <i>'+(prev==null?"—":prev+"번")+'</i>'+(prev!=null?' <small>('+bucket[pm].length+'개 통과)</small>':'')+'</span><span class="ar">→</span>';
  h+='<span>'+mn(ym)+' 평균 <i>'+(now==null?"—":now+"번")+'</i>'+(now!=null?' <small>('+bucket[ym].length+'개 통과)</small>':'')+'</span>';
- if(now!=null&&prev!=null){const df=Math.round((prev-now)*10)/10;h+=df>0?'<em class="up">'+df+'번 더 빨리 통과 👍</em>':df<0?'<em class="down">'+(-df)+'번 더 걸렸어요</em>':'<em>지난달과 같아요</em>'}
+ /* 비교는 두 달 모두 통과가 3개 이상일 때만 (적은 표본으로 "더 걸렸어요"라고 하지 않게). 0.5번 미만 차이는 '비슷' */
+ if(now!=null&&prev!=null&&bucket[ym].length>=3&&bucket[pm].length>=3){const df=Math.round((prev-now)*10)/10;h+=df>=0.5?'<em class="up">'+df+'번 더 빨리 통과 👍</em>':df<=-0.5?'<em class="down">'+(-df)+'번 더 걸렸어요</em>':'<em class="same">지난달과 비슷해요</em>'}
  box.innerHTML=h;return box}
 function report(){
  const sid=$("pS").value,s=findStudent(sid),A=$("pA").value||"0000-00-00",B=$("pB").value||"9999-99-99",sh=$("sheet");sh.replaceChildren();
@@ -730,44 +771,51 @@ function report(){
  const totalMs=rs.reduce((a,r)=>a+(+r.timeMs||0),0);
  const top=el("div",null,"top"),h=el("div");h.append(el("h1","학습 성적표"),el("div",$("pAc").value,"mut"));top.append(h,el("div",new Date().toLocaleDateString("ko-KR")+" 발행","mut"));sh.append(top);
  const inf=el("div",null,"info");[["학생",s.name+(s.grade?" ("+s.grade+")":"")],["평가 기간",(A[0]==="0"?"처음":A)+" ~ "+(B[0]==="9"?"현재":B)],["응시",rs.length+"회 / 통과 "+pc+"회"],["평균 · 최고",avg+"점 · "+max+"점"]].forEach(([k,v])=>{const d=el("div");d.append(el("span",k),el("b",v));inf.append(d)});sh.append(inf);
+ SID_PASS=passMapOf(sid);
+ const an=analyze(rs);
+ sh.append(nowBox(s,sid,rs,an));
  if(!rs.length){sh.append(el("p","선택한 기간에 시험 기록이 없어요.","mut"));return}
  /* 단계별 점수 — 1·2·3단계를 한눈에 */
  const byStage={};
  rs.forEach(r=>{const k=r.stage||"etc";(byStage[k]=byStage[k]||[]).push(r)});
  const stT=el("table"),stH=el("thead");stH.innerHTML="<tr><th>단계<th>응시<th>평균<th>최고<th>최근 점수<th>총 소요시간</tr>";stT.append(stH);
  const stB=el("tbody");
- Object.keys(byStage).forEach(k=>{const list=byStage[k];const a=Math.round(list.reduce((x,r)=>x+r.score,0)/list.length*10)/10;const mx=Math.max(...list.map(r=>r.score));
+ Object.keys(byStage).sort((x,y)=>(STG_ORDER.indexOf(x)+99*(STG_ORDER.indexOf(x)<0))-(STG_ORDER.indexOf(y)+99*(STG_ORDER.indexOf(y)<0))).forEach(k=>{const list=byStage[k];const a=Math.round(list.reduce((x,r)=>x+r.score,0)/list.length*10)/10;const mx=Math.max(...list.map(r=>r.score));
   const last=list[list.length-1];const tt=list.reduce((x,r)=>x+(+r.timeMs||0),0);
   stB.append(tr([stageName(k),list.length+"회",a+"점",mx+"점",last.score+"점",fmtDur(tt)]))});
  stT.append(stB);
  sh.append(el("h3","단계별 성적"),stT);
  /* 📈 단원별 그래프 · 몇 회차 몇 번째에 통과 */
  const ubh=unitBlocks(rs);if(ubh){const ub=el("div");ub.innerHTML=ubh;sh.append(el("h3","단원별 통과 기록"));const pc2=passPace(sid,B);if(pc2)sh.append(pc2);sh.append(ub)}
- const an=analyze(rs);
  const ab=el("div",null,"an");
- [["통과율",an.rate+"% ("+an.pc+"/"+an.n+")"],["점수 흐름",an.trend?(an.trend.d>0?"▲ ":an.trend.d<0?"▼ ":"")+an.trend.a+" → "+an.trend.b:"기록 부족"],["새로 통과한 단원",an.units+"개"],["연속 통과",an.streak+"회"]].forEach(([k,v])=>{const d=el("div");d.append(el("span",k));const b=el("b",v);if(k==="점수 흐름"&&an.trend)b.className=an.trend.d>=5?"up":an.trend.d<=-5?"down":"";d.append(b);ab.append(d)});
- sh.append(el("h3","자동 분석"),ab,el("div",trendText(an.trend)+"."+(an.retest.length?" 다시 볼 시험: "+an.retest.slice(0,4).join(", ")+".":" 미통과로 남은 시험이 없습니다."),"cm"));
- /* 상세 기록 — 통과한 시험은 한 줄로 줄이고, 미통과 시험만 약점과 함께 자세히 */
+ [["통과율",an.rate+"% ("+an.pc+"/"+an.n+")"],["점수 흐름",trendShort(an.trend)],["통과 기록이 생긴 단원",an.units+"개"],["연속 통과",an.streak+"회"]].forEach(([k,v])=>{const d=el("div");d.append(el("span",k));const b=el("b",v);if(k==="점수 흐름"&&an.trend)b.className=an.trend.d>=5?"up":an.trend.d<=-5?"down":"";d.append(b);ab.append(d)});
+ sh.append(el("h3","자동 분석"),ab,el("div",trendText(an.trend)+"."+(an.retest.length?" 다시 볼 시험: "+an.retest.slice(0,4).join(", ")+".":" 다시 볼 시험이 없습니다."),"cm"));
+ /* 상세 기록 — 좋은 소식 먼저: 다시 도전해서 통과한 시험(초록) → 아직 다시 볼 시험(주황). 틀린 문항·약점 자료는 상담·숙제용으로 그대로 둔다 */
  sh.append(el("h3","상세 기록"));
  const vtx=r=>{const v=verOf(r);return v?" "+v+"회차":""};
  const failed=rs.filter(r=>!r.pass),passed=rs.filter(r=>r.pass);
  if(failed.length){
-  /* 같은 단원·단계의 미통과는 한 줄로 묶는다 — 몇 번 떨어졌는지, 자주 틀린 문항, 반복된 약점 */
+  /* 같은 단원·단계는 한 줄로 묶는다 — 몇 번 봤는지, 자주 틀린 문항, 반복된 약점 */
   const grp={},go=[];failed.forEach(r=>{const k=r.unit+"|"+r.stage;if(!grp[k]){grp[k]=[];go.push(k)}grp[k].push(r)});
-  const t=el("table",null,"dt-fail"),hd=el("thead");hd.innerHTML="<tr><th>단원·시험<th>미통과<th>점수 변화<th>자주 틀린 문항<th>반복된 약점 · 보완할 점</tr>";t.append(hd);
-  const tb=el("tbody");
+  const mk=()=>{const t=el("table",null,"dt-fail"),hd=el("thead");hd.innerHTML="<tr><th>단원·시험<th>도전 횟수<th>점수 변화<th>자주 틀린 문항<th>약점 메모 · 결과</tr>";t.append(hd);const tb=el("tbody");t.append(tb);return [t,tb]};
+  const [tA,bA]=mk(),[tR,bR]=mk();tA.classList.add("dt-again");let nA=0,nR=0,multi=0;
   go.forEach(k=>{const a=grp[k],r0=a[0],last=a[a.length-1];
    const later=rs.find(x=>x.pass&&x.unit===r0.unit&&x.stage===r0.stage&&(x.at||0)>(last.at||0));
    const wc={},kc={};a.forEach(r=>{(r.wrong||[]).forEach(w=>{wc[w]=(wc[w]||0)+1});(r.weak||[]).forEach(w=>{kc[w]=(kc[w]||0)+1})});
    const hs=HIST[r0.sid+"|"+r0.unit+"|"+r0.stage];if(hs){Object.keys(hs.w||{}).forEach(w=>{kc[w]=Math.max(kc[w]||0,hs.w[w])});Object.keys(hs.x||{}).forEach(w=>{wc[w]=Math.max(wc[w]||0,hs.x[w])})}
    const top=(o,m)=>Object.keys(o).sort((p,q)=>o[q]-o[p]).slice(0,m);
    const wtop=top(wc,4).map(w=>w+(wc[w]>1?"("+wc[w]+")":"")).join(", ")||"—";
-   const ktop=top(kc,3).map(w=>w+(kc[w]>1?" ×"+kc[w]:"")).join(" · ")||"기록된 약점 없음";
-   const sc=a.length>1?a[0].score+" → "+last.score+"점":a[0].score+"점";
-   const row=tr([unitName(r0.unit)+" "+(STG_SHORT[r0.stage]||stageName(r0.stage)),a.length+"번",sc,wtop,ktop+(later?"  → "+(a.length+1)+"번째에 통과 ✅":"  (아직 통과 전)")]);
-   row.className="fail-row";tb.append(row)});
-  t.append(tb);sh.append(el("div","❌ 미통과 "+failed.length+"번 ("+go.length+"개 시험) — 반복된 약점을 확인해 주세요","dt-h"),t);
- }else sh.append(el("div","미통과 시험이 없습니다 👏","dt-h"));
+   const ktop=top(kc,3).map(w=>w+(kc[w]>1?" ×"+kc[w]:"")).join(" · ");
+   const nm2=unitName(r0.unit)+" "+(STG_SHORT[r0.stage]||stageName(r0.stage));
+   if(later){nA++;
+    bA.append(tr([nm2,(a.length+1)+"번",a.map(r=>r.score).concat(later.score).join(" → ")+"점",wtop,(ktop?ktop+"  → ":"")+(a.length+1)+"번째에 통과 ✅"]));
+   }else{nR++;if(a.length>=2)multi++;
+    bR.append(tr([nm2,a.length+"번",a.length>1?a[0].score+" → "+last.score+"점":a[0].score+"점",wtop,(ktop?ktop+"  → ":"")+"다음 수업에서 다시 봅니다"]));
+   }});
+  if(nA)sh.append(el("div","✅ 다시 도전해서 통과 "+nA+"개 — 포기하지 않고 해냈어요","dt-h ok"),tA);
+  if(nR)sh.append(el("div","🔁 다시 볼 시험 "+nR+"개 — 다음 수업에서 다시 봅니다"+(multi?" (여러 번 본 시험은 선생님이 따로 챙깁니다)":""),"dt-h"),tR);
+  else sh.append(el("div","지금 다시 볼 시험은 없습니다 👏","dt-h ok"));
+ }else sh.append(el("div","다시 볼 시험이 없습니다 👏","dt-h ok"));
  if(passed.length){
   const pl=el("div",null,"dt-pass");
   pl.innerHTML=passed.length>8?"<b>✅ 통과 "+passed.length+"개</b> 통과 회차는 위 <b style=\"color:#555\">단원별 통과 기록</b>에 정리되어 있습니다.":"<b>✅ 통과 "+passed.length+"개</b> "+passed.map(r=>'<span>'+esc(unitName(r.unit)+" "+(r.stage?STG_SHORT[r.stage]||stageName(r.stage):"")+vtx(r))+" <i>"+r.score+"</i></span>").join("");
@@ -776,8 +824,8 @@ function report(){
  /* 보완할 점 — 실제 채점의 약점을 모아 준다 */
  const weak={};(rs.forEach(r=>(r.weak||[]).forEach(w=>{weak[w]=(weak[w]||0)+1})));
  const wl=Object.keys(weak).sort((a,b)=>weak[b]-weak[a]).slice(0,6);
- sh.append(el("h3","보완할 개념"),el("div",wl.length?wl.map(w=>w+" ("+weak[w]+"회)").join(" · "):"기록된 약점이 없습니다.","cm"));
- sh.append(el("h3","총 소요시간"),el("div","시험 "+rs.length+"회 · 합계 "+fmtDur(totalMs)+" · 1회 평균 "+fmtDur(rs.length?totalMs/rs.length:0),"cm"));
+ if(wl.length)sh.append(el("h3","보완할 개념"),el("div",wl.map(w=>w+" ("+weak[w]+"회)").join(" · "),"cm"));
+ if(totalMs>0)sh.append(el("h3","총 소요시간"),el("div","시험 "+rs.length+"회 · 합계 "+fmtDur(totalMs)+" · 1회 평균 "+fmtDur(rs.length?totalMs/rs.length:0),"cm"));
  sh.append(el("h3","선생님 코멘트"),el("div",$("pC").value||" ","cm"));
  const sg=el("div",null,"sign");sg.append(el("span","담당: "+($("pT").value||"__________")),el("span","학부모 확인: __________ (서명)"));sh.append(sg)}
 /* ============ 연락처 · 장기 미응시 ============ */
@@ -814,13 +862,38 @@ function analyze(rs){
  const weakTop=Object.keys(weak).sort((a,b)=>weak[b]-weak[a]).slice(0,3);
  const units=[...new Set(rs.filter(r=>r.pass).map(r=>r.unit))].length;
  return{n,avg,pc,rate:n?Math.round(pc/n*100):0,trend,stages,retest,streak,weakTop,units,max:n?Math.max(...rs.map(r=>r.score)):0}}
-function trendText(t){if(!t)return "시험 횟수가 적어 흐름은 다음 기간에 판단합니다";if(t.d>=5)return "평균이 "+t.a+"점 → "+t.b+"점으로 "+t.d+"점 올랐습니다";if(t.d<=-5)return "평균이 "+t.a+"점 → "+t.b+"점으로 "+Math.abs(t.d)+"점 내려갔습니다";return "평균 "+t.b+"점 안팎으로 꾸준히 유지하고 있습니다"}
+/* 점수 흐름 — 기간 앞쪽 절반과 뒤쪽 절반 비교. 평균 숫자는 위 '평균'(전체 평균) 하나만 보여 주고, 여기서는 오르내림만 말한다. 5점 미만 차이는 '비슷' */
+function trendText(t){if(!t)return "시험 횟수가 적어 흐름은 다음 기간에 판단합니다";if(t.d>=5)return "앞쪽 시험보다 최근 시험 점수가 "+t.d+"점 올랐습니다";if(t.d<=-5)return "앞쪽 시험보다 최근 시험 점수가 "+Math.abs(t.d)+"점 내려갔습니다";return "점수가 비슷하게 꾸준히 유지되고 있습니다"}
+function trendShort(t){if(!t)return "기록 부족";if(t.d>=5)return "▲ "+t.d+"점 오름";if(t.d<=-5)return "▼ "+Math.abs(t.d)+"점 내림";return "비슷 (꾸준함)"}
+/* 📍 맨 위 상자 — 지금 위치 · 다음 할 일 · 통과 기준 · 전체 진도(완공 단원 수 ÷ 전체 단원 수) */
+function nowBox(s,sid,rs,an){
+ const G=window.GNS,pm=SID_PASS,pg=progressOf(sid,pm);
+ const box=el("div",null,"now-box");
+ const tierOf=id=>G&&G.UNIT_BY_ID&&G.UNIT_BY_ID[id]?G.UNIT_BY_ID[id].tier:"";
+ const nmU=id=>{const b=G&&G.UNIT_BY_ID&&G.UNIT_BY_ID[id];return b?(GRADE_LABEL[b.tier]||"")+" "+b.n:unitName(id)};
+ /* 지금 위치: 가장 최근에 본 시험 단원이 아직 완공 전이면 그 단원, 아니면 학생 학년(없으면 처음부터)에서 아직 완공 안 한 첫 단원 */
+ let cur="";const all=allRecords().filter(r=>r.sid===sid&&r.unit).sort((a,b)=>(b.at||0)-(a.at||0)||String(b.date).localeCompare(String(a.date)));
+ const isFull=id=>pg?!!pg.full[id]:unitNeed(id).every(st=>(pm[id]||{})[st]);
+ if(all.length&&!isFull(all[0].unit)&&(!G||G.UNIT_BY_ID[all[0].unit]))cur=all[0].unit;
+ if(!cur&&G&&G.UNIT_ORDER){const gk=s.raw&&s.raw.grade?String(s.raw.grade):(Object.keys(GRADE_LABEL).find(k=>GRADE_LABEL[k]===s.grade)||"");
+  cur=G.UNIT_ORDER.find(id=>tierOf(id)===gk&&!isFull(id))||G.UNIT_ORDER.find(id=>tierOf(id)!=="adv"&&!isFull(id))||""}
+ let html="";
+ if(cur){const need=unitNeed(cur),ps=pm[cur]||{},nd=need.filter(st=>ps[st]).length;
+  html+='<div>📍 <b>지금 위치</b> · '+esc(nmU(cur))+' <small>('+(nd?need.length+'단계 중 '+nd+'단계 통과':'시작 전')+')</small></div>'}
+ /* 다음 할 일: 다시 볼 시험이 있으면 그것, 없으면 지금 단원의 다음 단계 */
+ let nx="";
+ if(an&&an.retest&&an.retest.length)nx=an.retest[0]+" 다시 보기";
+ else if(cur){const st=unitNeed(cur).find(k=>!(pm[cur]||{})[k]);if(st)nx=nmU(cur)+" "+stageName(st)+" 시험"}
+ if(nx)html+='<div class="nx">🎯 다음 할 일: '+esc(nx)+'</div>';
+ if(pg)html+='<div class="pg">🗺️ <span>전체 <b>'+pg.total+'</b>단원 중 <b>'+pg.done+'</b>단원 완공 ('+pg.pct+'%)</span><i><u style="width:'+pg.pct+'%"></u></i></div>';
+ html+='<small>각 단계 시험은 '+PASS+'점 이상이면 통과입니다. 단원은 필요한 단계(개념·계산력·응용, 계산력이 없는 단원은 개념·응용)를 모두 통과하면 완공입니다.</small>';
+ box.innerHTML=html;return box}
 function autoComment(s,an){
  if(!an.n)return s.name+" 학생은 이 기간에 시험 기록이 없습니다. 다음 시험 일정을 함께 잡아 보겠습니다.";
  const L=[];
  L.push("이번 기간 "+an.n+"회 시험을 보아 "+an.pc+"회 통과했고(통과율 "+an.rate+"%), 평균 "+an.avg+"점입니다. "+trendText(an.trend)+".");
- if(an.units)L.push("새로 통과한 단원은 "+an.units+"개입니다.");
- if(an.stages.length>1){const best=an.stages[0],worst=an.stages[an.stages.length-1];if(best.avg-worst.avg>=8)L.push(stageName(best.k)+"("+best.avg+"점)이 가장 강하고, "+stageName(worst.k)+"("+worst.avg+"점)를 더 다지면 좋겠습니다.");}
+ if(an.units)L.push("이번 기간에 통과 기록이 생긴 단원은 "+an.units+"개입니다.");
+ if(an.stages.length>1){const best=an.stages[0],worst=an.stages[an.stages.length-1];if(best.avg-worst.avg>=8)L.push(stageName(best.k)+"("+best.avg+"점)"+josa(stageName(best.k),"이","가")+" 가장 강하고, "+stageName(worst.k)+"("+worst.avg+"점)"+josa(stageName(worst.k),"을","를")+" 더 다지면 좋겠습니다.");}
  if(an.streak>=3)L.push("최근 "+an.streak+"회 연속 통과로 흐름이 좋습니다.");
  if(an.weakTop.length)L.push("자주 보인 약점은 "+an.weakTop.join(", ")+"입니다.");
  if(an.retest.length)L.push("다시 볼 시험: "+an.retest.slice(0,3).join(", ")+(an.retest.length>3?" 외 "+(an.retest.length-3)+"개":"")+".");
