@@ -985,7 +985,7 @@ html.gns-app-simple #grade-bar,body.guest-mode #grade-bar{bottom:calc(env(safe-a
 .gb-seg.is-future{background:rgba(236,240,248,.88);color:#4A5670}
 .gb-seg.is-now{background:linear-gradient(#F8D271,#E3A93A);color:#3A2A08}
 .gb-seg.is-view{outline:2px solid #fff;outline-offset:-2px}
-@media (max-width:600px){.gb-seg{padding:9px 4px;font-size:11px}}
+@media (max-width:600px){#grade-bar{display:grid;grid-template-columns:repeat(7,1fr);width:calc(100vw - 16px)}.gb-seg{padding:10px 2px;font-size:13px;border-bottom:1px solid rgba(255,255,255,.16)}}
 #isle-chips{position:fixed;inset:0;pointer-events:none;z-index:12}
 .isle-chip{position:absolute;left:0;top:0;pointer-events:auto;cursor:pointer;text-align:center;padding:5px 12px 6px;border-radius:8px;
   background:rgba(36,48,76,.9);color:#fff;border:1px solid rgba(255,255,255,.22);box-shadow:0 4px 12px rgba(10,20,40,.3);white-space:nowrap}
@@ -1095,7 +1095,7 @@ create policy gns_state_rw on public.gns_state
 
 <div class="moodcard" id="moodcard">
   <div class="mood-title" id="mood-title">🗺️ 전체 보기</div>
-  <div class="mood-sub" id="mood-sub">12개 섬이 떠 있는 하늘 · 초4부터 고3 수능까지</div>
+  <div class="mood-sub" id="mood-sub">14개 섬이 떠 있는 하늘 · 초4부터 고3 수능까지</div>
   <div class="mood-row" id="mood-chips"></div>
   <div class="rel-row" id="rel-chips"></div>
 </div>
@@ -2436,7 +2436,9 @@ const GNS = (function () {
     { id: 'alg',   label: '대수',            short: '대수',          stage: 'high', exam: true  },
     { id: 'cal',   label: '미적분1',         short: '미적분1',       stage: 'high', exam: true  },
     { id: 'prob',  label: '확률과 통계',     short: '확률과통계',    stage: 'high', exam: true  },
-    { id: 'adv',   label: '기하·미적분2',    short: '기하·미적2',    stage: 'high', exam: false },
+    { id: 'cal2',  label: '미적분2',         short: '미적분2',       stage: 'high', exam: false },
+    { id: 'geom',  label: '기하',            short: '기하',          stage: 'high', exam: false },
+    { id: 'goal',  label: '수능',            short: '수능',          stage: 'high', exam: false },
   ];
 
   /* 수능 수학 완주 지점 — 2022 개정 수능 수학 범위는 공통수학1·2 + 선택(대수·미적분Ⅰ·확률과 통계)까지 */
@@ -2570,14 +2572,14 @@ const GNS = (function () {
     ['p-est',        '통계적 추정',               'prob',  'stat', '표본으로 모평균·모비율을 추정하는 원리를 배웁니다.'],
 
   /* ── 기하·미적분2 ──────────────────────────── */
-    ['g-conic',      '이차곡선',                  'adv',   'geo',  '포물선·타원·쌍곡선을 방정식과 성질로 분석합니다.'],
-    ['g-vector',     '평면벡터',                  'adv',   'geo',  '벡터의 연산과 내적으로 도형을 새롭게 봅니다.'],
-    ['g-space',      '공간도형과 공간좌표',       'adv',   'geo',  '3차원 위치와 도형을 좌표로 계산합니다.'],
-    ['c2-seq',       '수열의 극한',               'adv',   'fn',   '무한수열의 수렴과 급수의 합을 다룹니다.'],
-    ['c2-diff',      '여러 가지 미분법',          'adv',   'fn',   '삼각·지수·로그·합성함수의 미분을 익힙니다.'],
-    ['c2-int',       '여러 가지 적분법',          'adv',   'fn',   '치환·부분적분으로 다양한 함수의 적분을 계산합니다.'],
-    ['c2-diffapp',   '도함수의 활용(미적분2)',    'adv',   'fn',   '지수·로그·삼각함수의 극값·변곡점·그래프 개형과 속도·가속도를 다룹니다.'],
-    ['c2-intapp',    '정적분의 활용(미적분2)',    'adv',   'fn',   '정적분과 급수, 넓이·부피, 움직인 거리를 여러 함수로 구합니다.'],
+    ['g-conic',      '이차곡선',                  'geom',   'geo',  '포물선·타원·쌍곡선을 방정식과 성질로 분석합니다.'],
+    ['g-vector',     '평면벡터',                  'geom',   'geo',  '벡터의 연산과 내적으로 도형을 새롭게 봅니다.'],
+    ['g-space',      '공간도형과 공간좌표',       'geom',   'geo',  '3차원 위치와 도형을 좌표로 계산합니다.'],
+    ['c2-seq',       '수열의 극한',               'cal2',   'fn',   '무한수열의 수렴과 급수의 합을 다룹니다.'],
+    ['c2-diff',      '여러 가지 미분법',          'cal2',   'fn',   '삼각·지수·로그·합성함수의 미분을 익힙니다.'],
+    ['c2-int',       '여러 가지 적분법',          'cal2',   'fn',   '치환·부분적분으로 다양한 함수의 적분을 계산합니다.'],
+    ['c2-diffapp',   '도함수의 활용(미적분2)',    'cal2',   'fn',   '지수·로그·삼각함수의 극값·변곡점·그래프 개형과 속도·가속도를 다룹니다.'],
+    ['c2-intapp',    '정적분의 활용(미적분2)',    'cal2',   'fn',   '정적분과 급수, 넓이·부피, 움직인 거리를 여러 함수로 구합니다.'],
   ];
 
   /* 선수 → 후수 */
@@ -2810,6 +2812,7 @@ const GNS = (function () {
      · 옆길(side) = 그 층의 나머지 단원. 미뤄도 다음 관문이 열린다.
      · 곁가지(adv 6단원)는 정상이 아니라 별도 봉우리.
      같은 규칙의 원본 계산: work/experts/tools/gates.py */
+  var ADV_T = { cal2: 1, geom: 1, adv: 1 };   /* 수능 밖 심화(미적분2·기하) */
   const GATE_TIERS = ['e4', 'e5', 'e6', 'm1', 'm2', 'm3', 'ch1', 'ch2', 'alg', 'cal', 'prob'];
   const GATE_NO = { e4: 1, e5: 2, e6: 3, m1: 4, m2: 5, m3: 6, ch1: 7, ch2: 8, alg: 9, cal: 9, prob: 9 };
   const GATE_NAME = {
@@ -2850,7 +2853,7 @@ const GNS = (function () {
     if (tier === 'alg' || tier === 'cal' || tier === 'prob') need = us.slice();
     else {
       var seed = us.filter(function (id) {
-        return (SUC[id] || []).some(function (b) { return UNIT_BY_ID[b] && UNIT_BY_ID[b].tier !== tier && UNIT_BY_ID[b].tier !== 'adv'; });
+        return (SUC[id] || []).some(function (b) { return UNIT_BY_ID[b] && UNIT_BY_ID[b].tier !== tier && !ADV_T[UNIT_BY_ID[b].tier]; });
       });
       need = tierClosure(seed, tier);
     }
@@ -2874,7 +2877,7 @@ const GNS = (function () {
     g.need.forEach(function (id) { GATE_OF[id] = g.no; GATE_BY_NO[g.no].need.push(id); });
     g.side.forEach(function (id) { GATE_OF[id] = g.no; SIDE_OF[id] = true; GATE_BY_NO[g.no].side.push(id); });
   });
-  UNIT_ORDER.forEach(function (id) { if (UNIT_BY_ID[id].tier === 'adv') GATE_OF[id] = 0; });
+  UNIT_ORDER.forEach(function (id) { if (ADV_T[UNIT_BY_ID[id].tier]) GATE_OF[id] = 0; });
 
   const TOTAL = {
     units: UNIT_ORDER.length,
@@ -2886,7 +2889,7 @@ const GNS = (function () {
     needWindows: GATES.reduce(function (a, g) { return a + g.needWindows; }, 0),
     sideUnits: GATES.reduce(function (a, g) { return a + g.side.length; }, 0),
     sideWindows: GATES.reduce(function (a, g) { return a + g.sideWindows; }, 0),
-    advUnits: UNIT_ORDER.filter(function (id) { return UNIT_BY_ID[id].tier === 'adv'; }).length
+    advUnits: UNIT_ORDER.filter(function (id) { return ADV_T[UNIT_BY_ID[id].tier]; }).length
   };
 
   /* 단원 순서(코스) — 관문 → 단원 → 단계. trail 이 '내 앞 5칸'을 이 순서로 그린다 */
@@ -4539,6 +4542,7 @@ window.GNS = GNS;
   function padUnitOptions() {
     var html = '';
     TIERS.forEach(function (t) {
+      if (!byTier[t.id].length) return;
       html += '<optgroup label="' + t.label + '">';
       byTier[t.id].forEach(function (u) { html += '<option value="' + u.id + '"' + (pad.unit === u.id ? ' selected' : '') + '>' + esc(u.name) + '</option>'; });
       html += '</optgroup>';
@@ -5845,7 +5849,7 @@ window.GNS = GNS;
      ================================================================== */
   var MOODS = {
     all: {
-      title: '🗺️ 전체 보기', sub: '12개 섬이 떠 있는 하늘 · 초4부터 고3 수능까지',
+      title: '🗺️ 전체 보기', sub: '14개 섬이 떠 있는 하늘 · 초4부터 고3 수능까지',
       /* 6차(원장님 사진) — 노을빛 황금 시간: 위는 맑은 하늘색, 아래로 복숭아·크림빛, 발밑은 구름 바다 */
       top: 0x6A93D6, mid: 0xF7D3AE, bot: 0xBFCBEA,
       glowC: 0xFFC983, glowDir: [-0.75, 0.22, -0.62], glowPow: 2.6, glowInt: 0.5, star: 0.0,
@@ -5956,7 +5960,7 @@ window.GNS = GNS;
       cloud: 0x2A2050, cloudOp: 0.22, aurora: 0.55, auroraC: 0x8A5CFF, sea: 0.5, chips: ['#0A0620', '#4A2A7A', '#B06CFF']
     },
     castle: {
-      title: '👑 확률과 통계', sub: '고3 수능 · 10개 원소가 어우러진 최종 관문',
+      title: '👑 수능', sub: '마지막 목적지 · 하늘 성채',
       top: 0x1E2A6E, mid: 0x6A5AC8, bot: 0xF6C98A,
       glowC: 0xFFE9A8, glowDir: [0.0, 0.32, 0.9], glowPow: 5.0, glowInt: 0.26, star: 0.75,
       fog: 0x4A4A9A, fogNear: 280, fogFar: 1400,
@@ -6983,7 +6987,7 @@ window.GNS = GNS;
       ava: { hair: 0x2A1E4A, shirt: 0x8A5AD8, pants: 0x241C44, trim: 0xE0B8FF }
     },
     castle: {
-      tier: 'prob', name: '👑 확률과 통계', sub: '고3 수능 · 확률, 통계', short: '👑 확률과 통계', color: '#FFD86A',
+      tier: 'goal', name: '👑 수능', sub: '수능 — 마지막 목적지', short: '👑 수능', color: '#FFD86A',
       R: 45, seed: 101.7,
       terrain: { seed: 101.7, jag: 0.05, depth: 42, chunks: 5, noiseAmp: 1.2, rimDip: 2.2,
         hills: [{ x: -30, z: -22, r: 10, h: 4.0 }, { x: 30, z: -22, r: 10, h: 4.4 }, { x: 30, z: 24, r: 10, h: 3.8 }, { x: -30, z: 24, r: 10, h: 4.0 }],
@@ -7004,7 +7008,7 @@ window.GNS = GNS;
       ava: { hair: 0x5A4420, shirt: 0xFFD86A, pants: 0x6A5AC8, trim: 0xBFF0FF }
     },
     annex: {
-      tier: 'adv', name: '🌌 심화', sub: '수능 밖 심화 · 기하, 미적분Ⅱ', short: '🌌 심화', color: '#9FB4FF',
+      tier: 'geom', name: '📐 기하', sub: '고3 · 이차곡선, 벡터, 공간도형', short: '📐 기하', color: '#9FB4FF',
       R: 46, seed: 113.5,
       terrain: { seed: 113.5, jag: 0.07, depth: 40, chunks: 4, noiseAmp: 1.4, rimDip: 2.4,
         hills: [{ x: -30, z: -22, r: 10, h: 4.4 }, { x: 30, z: -22, r: 10, h: 4.8 }, { x: 30, z: 24, r: 10, h: 4.0 }, { x: -30, z: 24, r: 10, h: 4.2 }],
@@ -7023,7 +7027,30 @@ window.GNS = GNS;
       ava: { hair: 0x2A3260, shirt: 0x9FB4FF, pants: 0x2A3260, trim: 0xFFE9A8 }
     }
   };
-  var ISLAND_ORDER = ['basic', 'fire', 'water', 'tree', 'metal', 'earth', 'moon', 'sun', 'light', 'dark', 'castle', 'annex'];
+  /* 확률과 통계 · 미적분2 섬 (원장님 2026-12-22) — 기존 원소 섬 모양을 빌려 새 섬으로 */
+  function cloneTheme(src, o) {
+    var s = THEME[src], c = {};
+    Object.keys(s).forEach(function (k) { c[k] = s[k]; });
+    c.terrain = {}; Object.keys(s.terrain).forEach(function (k) { c.terrain[k] = s.terrain[k]; });
+    Object.keys(o).forEach(function (k) { if (k !== 'terrain') c[k] = o[k]; });
+    if (o.terrain) Object.keys(o.terrain).forEach(function (k) { c.terrain[k] = o.terrain[k]; });
+    return c;
+  }
+  THEME.stat = cloneTheme('sun', { tier: 'prob', name: '🎲 확통', sub: '고2 · 경우의 수, 확률, 통계', short: '🎲 확통', color: '#FFC24A', seed: 121.3,
+    terrain: { seed: 121.3 },
+    roles: [
+      { icon: '🎲', name: '주사위 탑', kind: 'tower' }, { icon: '🏛️', name: '확률의 전당', kind: 'hall' },
+      { icon: '📊', name: '통계 관측소', kind: 'dome' }, { icon: '🃏', name: '경우의 수 성문', kind: 'arch' },
+      { icon: '🔔', name: '행운의 종루', kind: 'bell' }, { icon: '⚜️', name: '분포 첨탑', kind: 'spire' }
+    ] });
+  THEME.calc2 = cloneTheme('dark', { tier: 'cal2', name: '∫ 미적2', sub: '고3 · 수열의 극한, 여러 가지 미분·적분', short: '∫ 미적2', color: '#C890FF', seed: 131.9,
+    terrain: { seed: 131.9 } });
+  var ISLAND_ORDER = ['basic', 'fire', 'water', 'tree', 'metal', 'earth', 'moon', 'sun', 'light', 'dark', 'stat', 'calc2', 'annex', 'castle'];
+  if (typeof MOODS !== 'undefined') {
+    MOODS.stat = Object.assign({}, MOODS.sun, { title: '🎲 확통', sub: '고2 · 황금 확률 도시 · 경우의 수·확률·통계' });
+    MOODS.calc2 = Object.assign({}, MOODS.dark, { title: '∫ 미적2', sub: '고3 · 자수정 성운 · 수열의 극한·미분법·적분법' });
+    if (MOODS.annex) { MOODS.annex.title = '📐 기하'; MOODS.annex.sub = '고3 · 별빛 천체의전 · 이차곡선·벡터·공간도형'; }
+  }
 
   /* ==================================================================
      🏷️ 단원 성격 → 마을 건물 역할
@@ -7045,6 +7072,8 @@ window.GNS = GNS;
     light: { geo: [0, 4, 2], num: [5, 1, 4], fn: [0, 3, 2], stat: [1, 2], close: [1, 2] },
     dark:  { geo: [2, 3, 0], num: [4, 5, 3], fn: [0, 2, 3], stat: [1, 3], close: [1, 0] },
     castle:{ geo: [5, 2, 1], num: [0, 1, 2], fn: [3, 4, 0], stat: [4, 0], close: [0, 4] },
+    stat:  { geo: [3, 4, 5], num: [0, 1, 5], fn: [2, 0, 1], stat: [0, 2, 1], close: [1, 4] },
+    calc2: { geo: [2, 3, 0], num: [4, 5, 3], fn: [0, 2, 3], stat: [1, 3], close: [1, 0] },
     annex: { geo: [3, 4, 1], num: [2, 5, 4], fn: [0, 1, 3], stat: [2, 0], close: [2, 0] }
   };
   var FAM_RULES = [
@@ -7598,7 +7627,8 @@ window.GNS = GNS;
      · 그 건물을 고르면 동상이 원래 색으로 살아나 내가 고른 춤을 춘다.
      · 그 단원 최고 기록 학생이 '공개'를 골랐으면, 모든 학생 화면에서 그 옥상엔 챔피언 캐릭터가 춤춘다.
      그림은 3D 학생 모델(student-*.glb). 동상은 같은 모델을 금빛 재질로 바꿔 한 번만 자세를 잡는다. */
-  var BLD_SCALE = 1.0;  /* 1.4·1.15를 비교해 보니 섬 땅이 안 보이고 답답 → 원래 비율이 가장 보기 좋음(2026-12-18) */
+  var BLD_SCALE = 1.3;   /* 넓어진 화면에 맞춰 크게(원장님 2026-12-22) */
+  var BLD_SCALE_OLD = 1.0;  /* 1.4·1.15를 비교해 보니 섬 땅이 안 보이고 답답 → 원래 비율이 가장 보기 좋음(2026-12-18) */
   var STATUE_POSES = [['victory', 3.6], ['cheer', 0.5], ['heart', 1.0], ['catdance', 0.3], ['parapara', 0.2], ['armwave', 0.4],
     ['robot', 1.4], ['floss', 0.2], ['shuffle', 0.2], ['gise', 0.3], ['victory', 1.5], ['cheer', 1.5]];
   function avOfStu(st) { var A = window.GNS_AVATAR; try { return (st && A.of) ? A.of(st.id) : A.DEF; } catch (e) { return A.DEF; } }
@@ -7824,10 +7854,10 @@ window.GNS = GNS;
      🏝️ 하늘섬 11 + 심화 별관 — 조립 · 배치 · 카메라 · 선택 · 루프
      ================================================================== */
   function tierThemeId(tid) {
-    return ({ e4: 'basic', e5: 'fire', e6: 'water', m1: 'tree', m2: 'metal', m3: 'earth', ch1: 'moon', ch2: 'sun', alg: 'light', cal: 'dark', prob: 'castle', adv: 'annex' })[tid] || 'basic';
+    return ({ e4: 'basic', e5: 'fire', e6: 'water', m1: 'tree', m2: 'metal', m3: 'earth', ch1: 'moon', ch2: 'sun', alg: 'light', cal: 'dark', prob: 'stat', cal2: 'calc2', geom: 'annex', adv: 'annex', goal: 'castle' })[tid] || 'basic';
   }
 
-  var SUB_SHORT = { basic: '수와 연산 · 도형', fire: '약수·배수 · 분수', water: '입체도형 · 비율', tree: '정수 · 일차방정식', metal: '일차함수 · 닮음', earth: '이차방정식 · 이차함수', moon: '다항식 · 방정식 · 순열', sun: '도형의 방정식 · 함수', light: '지수·로그 · 삼각함수', dark: '극한 · 미분 · 적분', castle: '고3 수능', annex: '수능 밖 심화' };
+  var SUB_SHORT = { basic: '수와 연산 · 도형', fire: '약수·배수 · 분수', water: '입체도형 · 비율', tree: '정수 · 일차방정식', metal: '일차함수 · 닮음', earth: '이차방정식 · 이차함수', moon: '다항식 · 방정식 · 순열', sun: '도형의 방정식 · 함수', light: '지수·로그 · 삼각함수', dark: '극한 · 미분 · 적분', stat: '경우의 수 · 확률 · 통계', calc2: '수열의 극한 · 미분법 · 적분법', castle: '수능', annex: '이차곡선 · 벡터 · 공간도형' };
   var ISLANDS = [], islById = {};
   function islandById(id) { return islById[id] || null; }
 
@@ -7850,7 +7880,7 @@ window.GNS = GNS;
     treehouse: 5.4, house: 5.1, bell: 5.1, tower: 5.0, spire: 5.0, lighthouse: 5.0, clock: 5.0 };
   // 마을 중앙 랜드마크가 차지하는 반경 — 건물이 부딪치지 않게 이 바깥에 앉힌다
   var LANDMARK_R = { basic: 13, fire: 16, water: 13, tree: 11, metal: 12, earth: 21, moon: 13, sun: 12,
-    light: 12, dark: 13, castle: 14, annex: 13 };
+    light: 12, dark: 13, castle: 14, annex: 13, stat: 12, calc2: 13 };
   var CLUSTER_SPOTS = {
     1: [[0, 0]],
     2: [[-7.6, -2.2], [7.4, 2.6]],
@@ -7896,7 +7926,7 @@ window.GNS = GNS;
         var sp = spots[j % spots.length];
         var ox = sp[0] + (rnd() - 0.5) * 1.8, oz = sp[1] + (rnd() - 0.5) * 1.8;
         var role = roleOfUnit(u);
-        var foot = ROLE_FOOT[role.kind] || 5.2;
+        var foot = (ROLE_FOOT[role.kind] || 5.2) * BLD_SCALE;
         var lot = {
           u: u, x: G.x + ox * cs - oz * sn, z: G.z + ox * sn + oz * cs,
           r: foot + 2.0, foot: foot, gx: G.x, gz: G.z, a: 0, ry: 0, gi: d,
@@ -10171,7 +10201,9 @@ window.GNS = GNS;
       mood: { sub: '박람회의 낮 하늘 · 증기와 철의 시대 (낮 풍경)', top: 0x3E6EAE, mid: 0x9EB8D2, bot: 0xE6E4DE, fog: 0xD6D8D8, glowC: 0xFFE2B0, sunColor: 0xFFEEDA, hemiSky: 0xEEF2F8, cloud: 0xF6F6F6, star: 0, chips: ['#3E6EAE', '#E6E4DE', '#8A7A6A'] } }
   };
   ERA.castle = { emoji: '👑', era: '미래의 하늘 성채', when: '수능 — 그 너머', keep: true };
-  ERA.annex = { emoji: '🚀', era: '우주 시대', when: '수능 밖 심화', keep: true };
+  ERA.annex = { emoji: '📐', era: '우주 시대', when: '수능 밖 심화', keep: true };
+  ERA.stat = { emoji: '🎲', era: '황금 확률 도시', when: '수능 선택', keep: true };
+  ERA.calc2 = { emoji: '∫', era: '자수정 성운', when: '수능 밖 심화', keep: true };
 
   (function applyEras() {
     Object.keys(ERA).forEach(function (id) {
@@ -10557,8 +10589,8 @@ window.GNS = GNS;
     /* 2026-12-22 5차(원장님 사진 그대로) — 왼쪽 아래 초4(START)에서 오른쪽 위 수능 성채(FINISH)까지
        섬들이 한 줄 대각선으로 오르고 황금 다리로 이어진다. 위로 갈수록 뒤로 물러나 작아지고,
        맨 끝 성채만 앞으로 당겨 크게. 심화 별관은 성채 뒤 먼 하늘에 작게 떠 있다. 카메라는 낮게(정면에 가깝게). */
-    land: { e4: [0, 0, 0], e5: [32, 7, -200], e6: [64, 14, -400], m1: [96, 21, -600], m2: [128, 28, -800], m3: [160, 35, -1000], ch1: [192, 42, -1200], ch2: [224, 49, -1400], alg: [256, 56, -1600], cal: [288, 63, -1800], prob: [330, 90, -2200], adv: [590, 130, -2280] },
-    port: { e4: [0, 0, 0], e5: [32, 7, -200], e6: [64, 14, -400], m1: [96, 21, -600], m2: [128, 28, -800], m3: [160, 35, -1000], ch1: [192, 42, -1200], ch2: [224, 49, -1400], alg: [256, 56, -1600], cal: [288, 63, -1800], prob: [330, 90, -2200], adv: [590, 130, -2280] }
+    land: { e4: [0, 0, 0], e5: [32, 16, -200], e6: [64, 32, -400], m1: [96, 48, -600], m2: [128, 64, -800], m3: [160, 80, -1000], ch1: [192, 96, -1200], ch2: [224, 112, -1400], alg: [256, 128, -1600], cal: [288, 144, -1800], prob: [320, 160, -2000], cal2: [352, 176, -2200], geom: [384, 192, -2400], goal: [426, 278, -2800], adv: [384, 192, -2400] },
+    port: { e4: [0, 0, 0], e5: [32, 16, -200], e6: [64, 32, -400], m1: [96, 48, -600], m2: [128, 64, -800], m3: [160, 80, -1000], ch1: [192, 96, -1200], ch2: [224, 112, -1400], alg: [256, 128, -1600], cal: [288, 144, -1800], prob: [320, 160, -2000], cal2: [352, 176, -2200], geom: [384, 192, -2400], goal: [426, 278, -2800], adv: [384, 192, -2400] }
   };
   var layoutMode = 'land';
   var VIEW_ALL_POS = new THREE.Vector3(), VIEW_ALL_TARGET = new THREE.Vector3();
@@ -10835,10 +10867,9 @@ window.GNS = GNS;
     camera.position.copy(VIEW_ALL_POS); controls.target.copy(VIEW_ALL_TARGET);
     /* 지나온 섬(카메라 뒤·아래)은 가려서 화면을 깔끔하게 */
     for (var hi = 0; hi < CLIMB_ISLES.length; hi++) { var hIsl = islById[CLIMB_ISLES[hi]]; if (hIsl) hIsl.group.visible = hi > SCROLL.s - 0.65; }
-    var ax = islById.annex; if (ax) ax.group.visible = false;   /* 별관은 감춰 화면을 단순하게 */
     /* 🏰 마지막 목적지 — 저 멀리 높이 떠 있는 거대한 수능 성채(가까이 오면 원래 크기로) */
     var cs = islById.castle;
-    if (cs) { var far = Math.max(0, Math.min(1, (CLIMB_ISLES.length - 1 - SCROLL.s) / 3)); cs.group.scale.setScalar(1 + far * 1.7); }
+    if (cs) { var far = Math.max(0, Math.min(1, (CLIMB_ISLES.length - 1 - SCROLL.s) / 3)); cs.group.scale.setScalar(1 + far * 1.3); }
   }
 
   function islandFocusCamera(isl) {
@@ -10979,7 +11010,7 @@ window.GNS = GNS;
       var A = islById[order[i]], B = islById[order[i + 1]];
       if (!A || !B) continue;
       /* 심화 별관은 성채 곁가지 — 폰에서는 사이 징검돌을 두지 않는다 */
-      if (order[i] === 'castle' || order[i + 1] === 'annex') continue;   /* 심화 별관은 먼 하늘에 따로 */
+      if (order[i] === 'castle') continue;
       var dx = B.center.x - A.center.x, dz = B.center.z - A.center.z;
       var len = Math.hypot(dx, dz) || 1;
       var ax = A.center.x + dx / len * A.R * 0.88, az = A.center.z + dz / len * A.R * 0.88;
@@ -11014,7 +11045,6 @@ window.GNS = GNS;
   function climbStoneLit(s) {
     var a = ISLAND_ORDER[s.seg], b = ISLAND_ORDER[s.seg + 1];
     var it = CLIMB.isl[a];
-    if (b === 'annex') return !!(it && it.state === 'done');
     if (it && it.state === 'done') return true;
     return CLIMB.frontierIx >= 0 && CLIMB.frontierIx > s.seg;
   }
@@ -11138,10 +11168,10 @@ window.GNS = GNS;
         · 최전선(오르는 중): 황금 빛기둥 + 맥동
         · 미진입(앞으로 오를 산): 가라앉은 안개 톤
      ================================================================== */
-  var CLIMB_ISLES = ISLAND_ORDER.filter(function (id) { return THEME[id] && THEME[id].tier !== 'adv'; });
+  var CLIMB_ISLES = ISLAND_ORDER.filter(function (id) { return !!THEME[id]; });
   var CLIMB_LABEL = {
     basic: ['🌿', '초4'], fire: ['🔥', '초5'], water: ['💧', '초6'], tree: ['🌳', '중1'], metal: ['⚙️', '중2'], earth: ['🪨', '중3'],
-    moon: ['🌙', '공통1'], sun: ['☀️', '공통2'], light: ['✨', '대수'], dark: ['🌑', '미적1'], castle: ['👑', '수능성채']
+    moon: ['🌙', '공통1'], sun: ['☀️', '공통2'], light: ['✨', '대수'], dark: ['🌑', '미적1'], stat: ['🎲', '확통'], calc2: ['∫', '미적2'], annex: ['📐', '기하'], castle: ['👑', '수능성채']
   };
   Object.keys(CLIMB_LABEL).forEach(function (k) { if (ERA[k]) CLIMB_LABEL[k][0] = ERA[k].emoji; });   /* 🏛️ 시대 이모지 */
   var CLIMB = { isl: {}, frontier: null, frontierIx: -1, pct: 0, left: 0, done: 0, total: 0, demo: true };
@@ -11162,12 +11192,13 @@ window.GNS = GNS;
       });
       var full = n > 0 && d >= n;
       info[id] = { id: id, ix: ix, n: n, done: d, started: started, act: act, full: full, state: full ? 'done' : 'future' };
-      total += n; done += d;
+      if (TIER[isl.tier] && TIER[isl.tier].exam) { total += n; done += d; }   /* 완공률은 수능 범위만 */
       if (!full && started > 0) {
         topStarted = Math.max(topStarted, ix);
         if (act > 0) { actIx = Math.max(actIx, ix); actFrontier = (actIx === ix) ? id : actFrontier; }
       }
     });
+    if (info.castle) { info.castle.full = total > 0 && done >= total; info.castle.state = info.castle.full ? 'done' : 'future'; }
     var frontier = null, frontierIx = -1;
     if (actFrontier) { frontier = actFrontier; frontierIx = actIx; }
     else if (topStarted >= 0) { frontier = CLIMB_ISLES[topStarted]; frontierIx = topStarted; }
@@ -12356,7 +12387,7 @@ window.GNS = GNS;
     clearTimeout(bbTimer); bbTimer = setTimeout(function () { bbToastEl.classList.remove('show'); }, 3000);
   }
   function demoUnitsForView() {
-    if (view === 'all') return units.filter(function (u) { return u.tier !== 'adv'; });
+    if (view === 'all') return units.filter(function (u) { return u.tier !== 'cal2' && u.tier !== 'geom'; });
     var isl = islById[view];
     return isl ? byTier[isl.tier] : [];
   }
