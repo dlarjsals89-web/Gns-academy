@@ -8244,7 +8244,8 @@ window.GNS = GNS;
         /* 조각용 매끈한 타원체 — 동물·사람 조각(스핑크스·석상)을 덩어리로 빚는다 */
         ell: function (st, rx, ry, rz, c, x, y, z, rotY, rotZ, seg) {
           if (st > stage) return null;
-          var m = put(p, new THREE.SphereGeometry(1, seg || 16, Math.round((seg || 16) * 0.7)), M(eraCol(P, c)), x || 0, y || 0, z || 0, 0, rotY || 0, rotZ || 0);
+          var sg = Math.min(seg || 7, 8);   /* 동상은 각진 로우폴리가 낫다(원장님 2026-12-22) — 둥근 건 탑만 */
+          var m = put(p, new THREE.SphereGeometry(1, sg, Math.max(4, Math.round(sg * 0.7))), M(eraCol(P, c)), x || 0, y || 0, z || 0, 0, rotY || 0, rotZ || 0);
           m.scale.set(rx, ry, rz); track(x, z, rx * 2, rz * 2, (y || 0) + ry); return m;
         },
         /* 자유 도형 — 이미 만든 geometry 를 그대로 놓는다 */
@@ -10225,9 +10226,13 @@ window.GNS = GNS;
     sydney: { size: 1.25, water: 'around' }, atomium: { size: 1.1 }, cntower: { size: 1.2, water: 'front' }, petronas: { size: 1.25 }, louvre: { size: 1.1 }, namsan: { size: 1.1, mountain: true, green: true, hill: 1.6 },
     burj: { size: 1.35 }, lotte: { size: 1.3, water: 'front' }, marina: { size: 1.25, water: 'front' }, shard: { size: 1.15, water: 'front' }, gherkin: { size: 1.05 }, birdsnest: { size: 1.2 }
   };
+  /* 🗼 원래 높은 건물 — 하늘로 쑥 솟게(원장님 2026-12-22). 바닥 자리(간격)는 그대로 두고 크기만 */
+  var FB_TALL = { pharos: 1.35, colossus: 1.3, obelisk: 1.35, pisa: 1.3, bigben: 1.35, eiffel: 1.4, liberty: 1.3, notredame: 1.2, duomo: 1.15,
+    malwiya: 1.25, dayan: 1.3, hwangnyong: 1.3, seokga: 1.2, peter: 1.15, stpaul: 1.15, neuschwanstein: 1.2, basil: 1.2, chichen: 1.1, tikal: 1.25,
+    empire: 1.4, chrysler: 1.4, sagrada: 1.3, cntower: 1.4, petronas: 1.35, namsan: 1.35, burj: 1.45, lotte: 1.4, shard: 1.35, gherkin: 1.25 };
   Object.keys(FB).forEach(function (k) {
     var s = FB_SITE[k] || {};
-    FB[k].site = s; FB[k].size = s.size || 1;
+    FB[k].site = s; FB[k].size = (s.size || 1) * (FB_TALL[k] || 1);   /* 원래 높은 건물만 비율 그대로 더 크게 */
     BUILDERS['fb_' + k] = FB[k];
     var extra = (s.water || s.forest || s.palms) ? 1.2 : (s.hill || s.cliff || s.mountain ? 0.6 : 0);
     ROLE_FOOT['fb_' + k] = 5.2 * (s.size || 1) + extra;
