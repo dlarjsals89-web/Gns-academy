@@ -1973,6 +1973,8 @@ html.gns-app-simple .panel.launcher,html.gns-app-simple #backExam,html.gns-app-s
   }
   var toastTimer = null;
   function toast(msg) {
+    msg = String(msg == null ? '' : msg); if (/^\s*🪙/.test(msg) && /코인/.test(msg)) return;   /* 코인은 일단 뺀다(원장님 2026-12-22) */
+    msg = msg.replace(/\s*·?\s*🪙\s*\+?[\d,]+\s*코인[^·]*/g, '');
     var el = document.getElementById('toast');
     if (!el) return;
     el.textContent = msg;
@@ -3002,7 +3004,7 @@ html.gns-app-simple .panel.launcher,html.gns-app-simple #backExam,html.gns-app-s
       MAP.laneR = R4;
       core = { x: 0, y: (MAP.portrait ? -260 : -10) * k4, kind: 'core4' };
       var rankPos = (MAP.portrait
-        ? [[0, -120], [0, -20], [0, 90], [0, 200]]
+        ? [[0, 200], [0, 90], [0, -20], [0, -120]]   /* 아래(수습)에서 위(명예)로 올라가 신전에 닿는다 */
         : [[-228, 96], [-84, 168], [84, 168], [228, 96]]).map(function (q) { return [q[0] * k4, q[1] * k4]; });
       RANKS.forEach(function (rk, i) {
         nodes.push({ kind: 'rank', rank: i, x: rankPos[i][0], y: rankPos[i][1], state: tt.rank >= i ? 'done' : (tt.rank + 1 === i ? 'target' : 'open'), label: rk.n, sub: rk.min + '% 이상' });
@@ -3014,7 +3016,7 @@ html.gns-app-simple .panel.launcher,html.gns-app-simple #backExam,html.gns-app-s
       ];
       var elPos = (MAP.portrait ? [[-70, 300], [0, 300], [70, 300]] : [[-190, -150], [0, -190], [190, -150]])
         .map(function (q) { return [q[0] * k4, q[1] * k4]; });
-      elDefs.forEach(function (e, i) {
+      if (false) elDefs.forEach(function (e, i) {   /* 영토·자원(3요소) 노드는 뺐다(원장님 2026-12-22) */
         nodes.push({ kind: 'element', el: e, x: elPos[i][0], y: elPos[i][1], state: e.pct >= 1 ? 'done' : 'open', label: e.k, sub: Math.round(e.pct * 100) + '%' });
       });
       nodes.forEach(function (n) { n.links = ['core']; fitNodeLabel(n, R4); });
@@ -4624,7 +4626,7 @@ html.gns-app-simple .panel.launcher,html.gns-app-simple #backExam,html.gns-app-s
     if (currentStage === 4) {
       html += '<div class="today-card"><div class="tc-cap">FINAL SANCTUM · 신전</div>' +
         '<div class="tc-name">' + RANKS[t.rank].n + ' · ' + t.overall + '%</div>' +
-        '<div class="tc-sub">국가 3요소 · 4단상 · 명예의 전당</div>' +
+        '<div class="tc-sub">수학자 계급 · 명예의 전당</div>' +
         '<button type="button" data-act="temple">신전 열기 →</button></div>';
     } else if (rec) {
       html += '<div class="today-card"><div class="tc-cap">TODAY TARGET · 오늘의 추천 목표</div>' +
@@ -5031,17 +5033,13 @@ html.gns-app-simple .panel.launcher,html.gns-app-simple #backExam,html.gns-app-s
     var isRank = n.kind === 'rank';
     var rk = isRank ? RANKS[n.rank] : RANKS[t.rank];
     head.innerHTML = '<div class="u-ic" style="--uc:#F4C861">' + (isRank ? rk.ico : '🏛️') + '</div>' +
-      '<div><h2 id="uTitle">' + (isRank ? rk.n + ' 단상' : '만물의 신전') + '</h2><div class="u-sub"><span class="tag">FINAL</span><span>' + (isRank ? rk.desc : TOTAL_UNITS + '단원의 정점 · 국가 3요소') + '</span></div></div>' +
+      '<div><h2 id="uTitle">' + (isRank ? rk.n + ' 단상' : '만물의 신전') + '</h2><div class="u-sub"><span class="tag">FINAL</span><span>' + (isRank ? rk.desc : TOTAL_UNITS + '단원의 정점') + '</span></div></div>' +
       U_DOWN_BTN + '<button class="u-x" type="button" data-closeU aria-label="닫기">✕</button>';
     function bar(name, a, b, pct) {
       return '<div style="margin-bottom:9px"><div style="display:flex;justify-content:space-between;font-size:11px;font-weight:800;color:#A9C6D6"><span>' + name + '</span><span>' + a + ' / ' + b + '</span></div>' +
         '<div class="prog" style="margin-top:4px"><i style="width:' + Math.round(pct * 100) + '%"></i></div></div>';
     }
-    body.innerHTML = '<div class="ublk"><h3>국가 3요소</h3>' +
-      bar('🗺️ 영토 — 개념 정복', t.concept, t.tot, t.landPct) +
-      bar('⚙️ 자원 — 계산 정복', t.calc, t.calcTot, t.resPct) +
-      bar('⚔️ 군사 — 응용 정복', t.app, t.tot, t.milPct) + '</div>' +
-      '<div class="ublk"><h3>4단상</h3><div class="pedgrid">' + RANKS.map(function (r, i) {
+    body.innerHTML = '<div class="ublk"><h3>수학자 계급</h3><div class="pedgrid">' + RANKS.map(function (r, i) {
         return '<div class="ped' + (t.rank >= i ? ' on' : '') + '"><div class="pd-i">' + r.ico + '</div><div class="pd-n">' + r.n + '</div><div class="pd-d">' + r.min + '% 이상</div></div>';
       }).join('') + '</div>' +
       '<p class="sh-note" style="margin:9px 0 0">현재 종합 <b>' + t.overall + '%</b> · 완공 ' + t.full + '/' + TOTAL_UNITS + ' · 평균 ' + t.avg + '점</p></div>' +
