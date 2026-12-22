@@ -13,7 +13,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="GNS 프린트실">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<!-- 글꼴은 화면을 막지 않고 뒤에서 받는다(받으면 적용). 인쇄 직전에는 fontsForPrint() 가 다 올 때까지 기다린다 -->
+<link id="gFont" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all';this.setAttribute('data-ok','1')" onerror="this.setAttribute('data-err','1')">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet"></noscript>
 <style>
 /* GNS 프린트실 — 학생이 프린트실 태블릿에서 출결을 체크하고 본인 시험지를 직접 인쇄하는 화면
    · 학생·진도: gns-students-v1 (시험장·진도표와 같은 저장소, Supabase gns_state 의 gns-main)
@@ -505,7 +507,7 @@ th{color:var(--t2);font-size:14px}
   const STU_KEY = "gns-students-v1";
   const ATT_KEY = "gns-attend-v1";
   const ATT_ROW = "gns-attend";
-  const STAGE = { concept: "① 개념", calc: "② 연산", app: "③ 학교·모의고사", chal: "④ 도전·킬러" };
+  const STAGE = { concept: "① 개념", calc: "② 계산력", app: "③ 응용·심화", chal: "④ 도전" };
   const STAGE_NO = { concept: "01", calc: "02", app: "03", chal: "04" };
   const STAGES = ["concept", "calc", "app"];
   const TIER_ORDER = ["e4", "e5", "e6", "m1", "m2", "m3", "ch1", "ch2", "alg", "cal", "prob", "adv"];
@@ -676,7 +678,7 @@ th{color:var(--t2);font-size:14px}
   }
   function passed(st, u, s) { return !!(st.conquest && st.conquest[u.id] && st.conquest[u.id][s]); }
   function nextStage(st, u) { return u.order.find(s => !passed(st, u, s)) || ""; }
-  /* 같은 단원의 ①개념 ②연산 ③학교·모의고사는 순서 없이 아무거나 골라 칠 수 있다 (원장님 요청 · 2026-12-11) */
+  /* 같은 단원의 ①개념 ②계산력 ③응용·심화는 순서 없이 아무거나 골라 칠 수 있다 (원장님 요청 · 2026-12-11) */
   function locked(st, u, s) { return false; }
   /* 🧩 2026-12-22 소단원 분리 — 새 소단원 전용 시험지가 올라오기 전까지는 그 소단원을 함께 다루던 옛 단원 시험지를 쓴다 */
   let SHEET_ALIAS = {};
@@ -865,7 +867,7 @@ th{color:var(--t2);font-size:14px}
     }
     $("pTitle").textContent = (u.tierLab || TIER_LABEL[cur.grade] || "") + " · " + u.name + (u.from !== "own" ? " (" + FROM_LABEL[u.from] + ")" : "");
     $("pStages").innerHTML = STAGES.concat(u.stages.chal ? ["chal"] : []).map(s => {   /* ④ 도전은 있는 단원만 · 단원 완성(정복)에는 들어가지 않는다 */
-      if (!u.stages[s]) return s === "calc" ? '<button type="button" class="lock" disabled><b>' + STAGE[s] + "</b><span>이 단원은 연산 시험이 없어요</span></button>" : "";
+      if (!u.stages[s]) return s === "calc" ? '<button type="button" class="lock" disabled><b>' + STAGE[s] + "</b><span>이 단원은 계산력 시험이 없어요</span></button>" : "";
       const ok = passed(cur, u, s), lk = locked(cur, u, s), on = s === sel.stage;
       const t = on ? "오늘 칠 차례 · " + verName(sel.ver) : ok ? "통과했어요" : lk ? "앞 단계 통과 후 열려요" : "눌러서 고르기";
       return '<button type="button" data-s="' + s + '" class="' + (on ? "on" : lk ? "lock" : "") + '"' + (lk ? " disabled" : "") + (on ? ' aria-pressed="true"' : "") + "><b>" + STAGE[s] + "</b><span>" + t + "</span></button>";
@@ -899,12 +901,31 @@ th{color:var(--t2);font-size:14px}
     const c = codeOf(unit, stage, ver);
     return CACHE[c] || (CACHE[c] = (!Number(ver) && baseSheet(unit, stage)) || (await fn({ action: "sheet-get", code: c }, 30000)).sheet);
   }
+  /* 🖨 인쇄 직전 — 뒤에서 받던 글꼴이 다 올 때까지 기다린다 (시험지가 기본 글꼴로 찍히지 않게).
+     글꼴 서버에 연결이 안 되면(오프라인) 예전처럼 기다리지 않고 넘어간다. 가장 길게 8초. */
+  async function fontsForPrint() {
+    const wait = (pr, ms) => Promise.race([pr, new Promise(r => setTimeout(r, ms))]);
+    try {
+      const l = $("gFont");
+      if (l && !l.getAttribute("data-ok") && !l.getAttribute("data-err")) {
+        await wait(new Promise(r => { l.addEventListener("load", r, { once: true }); l.addEventListener("error", r, { once: true }); }), 4000);
+      }
+      if (l && l.media !== "all" && !l.getAttribute("data-err")) l.media = "all";
+      if (l && l.getAttribute("data-err")) return;   /* 글꼴 서버에 못 닿음 — 기기 글꼴로 인쇄(예전과 같음) */
+      /* 시험지는 화면에서는 숨겨져 있어 글꼴 받기가 저절로 시작되지 않는다 → 시험지 글자에 필요한 글꼴을 직접 받아 둔다 */
+      if (document.fonts && document.fonts.load) {
+        const tx = ($("sheet").textContent || "").slice(0, 6000) || "가";
+        await wait(Promise.all(["400", "500", "700", "900"].map(w => document.fonts.load(w + ' 12px "Noto Sans KR"', tx).catch(() => null))), 8000);
+      }
+      if (document.fonts && document.fonts.ready) await wait(document.fonts.ready, 4000);
+    } catch (er) { }
+  }
   /* 시험지를 #sheet 에 그린다 — 이름 칸에 학생 이름을 미리 찍어 둔다 (시험장이 누구 시험지인지 바로 알아보게) */
   async function paintSheet(sh, name) {
     $("sheet").innerHTML = renderExam(Object.assign({}, sh, { _name: name || "" }));
     $("sheet").querySelectorAll("canvas[data-qr]").forEach(cv => { cv.width = 200; cv.height = 200; try { window.GNS_QR.draw(cv, cv.dataset.qr, { quiet: 2 }); } catch (er) { } });
     await Promise.all([...$("sheet").querySelectorAll("img")].map(im => im.complete ? Promise.resolve() : new Promise(r => { im.onload = im.onerror = r; })));
-    try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (er) { }
+    await fontsForPrint();
     try { fitV2($("sheet")); } catch (er) { }
   }
   function doneScreen(title) {
@@ -1146,7 +1167,7 @@ th{color:var(--t2);font-size:14px}
   const WAVE = '<svg class="wave" viewBox="0 0 210 297" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H64C42 10 22 26 0 52Z" fill="#e3f4f4"/><path d="M0 0H34C22 8 10 18 0 30Z" fill="#cfeded"/><path d="M210 297H140C166 284 190 266 210 240Z" fill="#e3f4f4"/><path d="M210 297H178C192 288 202 278 210 264Z" fill="#cfeded"/><circle cx="200" cy="18" r="1.4" fill="#bfe6e6"/><circle cx="194" cy="26" r=".9" fill="#bfe6e6"/></svg>';
   const RULE = {
     concept: "답은 <b>번호가 적힌 칸 안에만</b>, 숫자와 기호를 <b>또박또박 크게</b> 쓰세요. 칸 밖에 쓴 답은 채점하지 않아요.",
-    calc: "연산은 <b>시간 안에 정확하게</b>. 답은 오른쪽 칸 안에만 쓰고, 분수는 기약분수로, 음수는 부호를 크게 쓰세요.",
+    calc: "계산력 시험은 <b>시간 안에 정확하게</b>. 답은 오른쪽 칸 안에만 쓰고, 분수는 기약분수로, 음수는 부호를 크게 쓰세요.",
     app: "객관식은 고른 번호(1~5)를 <b>답 칸에 숫자로</b> 쓰세요. 서답형은 답 칸에 답만, 풀이는 왼쪽 빈 곳에 쓰세요.",
     app2: "선택형은 고른 번호를 <b>답 칸에 숫자로</b> 쓰세요. 서술형은 <b>풀이 과정</b>을 쓰지 않으면 점수가 없습니다. 계산은 빈 곳에 하세요.",
     chal: "④ 도전 — 1~4번은 고른 번호를, 5~10번은 답(자연수)을 <b>답 칸에 크게</b> 쓰세요. 풀이는 빈 곳이나 연습장에 하세요. 문항마다 10점."
@@ -1221,7 +1242,7 @@ th{color:var(--t2);font-size:14px}
       let cells = "";
       for (let r = 0; r < half; r++) cols.forEach(c => { const it = c[r]; cells += it ? '<div class="ar"><span class="n">' + it.no + '.</span><span class="e">' + rich(it.label) + '</span><span class="box" data-n="' + it.no + '"></span></div>' : "<div></div>"; });
       const rg = its[0].no + "–" + its[its.length - 1].no + "번";
-      return page(ex, side, "연산 " + rg, '<div class="sec">연산 ' + rg + "<span>" + perLabel(its) + '</span></div><div class="ag">' + cells + "</div>", side === 1 ? RULE.calc : null);
+      return page(ex, side, "계산력 " + rg, '<div class="sec">계산력 ' + rg + "<span>" + perLabel(its) + '</span></div><div class="ag">' + cells + "</div>", side === 1 ? RULE.calc : null);
     }).join("");
   }
   function renderApp(ex) {
