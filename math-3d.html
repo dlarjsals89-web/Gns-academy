@@ -976,6 +976,8 @@ html.gns-app-simple #mood-chips,html.gns-app-simple .status-block{display:none!i
 </style>
 <style>/* 5차 — 하단 학년 막대 · 섬 아래 학년 표(원장님 사진) */
 #climb-hud{display:none!important}
+#back-all{position:fixed;right:10px;top:calc(env(safe-area-inset-top) + 60px);z-index:31;display:none;padding:11px 20px;border:0;border-radius:999px;background:linear-gradient(#F8D271,#E3A93A);color:#3A2A08;font:800 16px/1 system-ui,-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;box-shadow:0 4px 14px rgba(60,40,0,.28);cursor:pointer}
+#back-all.on{display:block}
 #grade-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 92px);z-index:30;display:flex;
   border-radius:12px;overflow:hidden;box-shadow:0 6px 18px rgba(20,30,60,.28);max-width:calc(100vw - 16px)}
 html.gns-app-simple #grade-bar,body.guest-mode #grade-bar{bottom:calc(env(safe-area-inset-bottom) + 14px)}
@@ -11577,6 +11579,12 @@ window.GNS = GNS;
   var GB = { built: false, chips: {} };
   function gbBuild() {
     if (GB.built) return; GB.built = true;
+    /* ⬅ 전체 섬으로 나가기 — 큰 버튼 + 휴대폰 뒤로가기(원장님 2026-12-22) */
+    if (!document.getElementById('back-all')) {
+      var ba = document.createElement('button'); ba.id = 'back-all'; ba.type = 'button'; ba.textContent = '🏝️ 전체 섬 보기';
+      ba.addEventListener('click', function () { setView('all'); });
+      document.body.appendChild(ba);
+    }
     var bar = document.createElement('div'); bar.id = 'grade-bar'; bar.setAttribute('role', 'tablist');
     var layer = document.createElement('div'); layer.id = 'isle-chips';
     CLIMB_ISLES.forEach(function (id, i) {
@@ -11924,12 +11932,19 @@ window.GNS = GNS;
   /* ---------- 보기 전환 ---------- */
   var view = 'all';
   var fly = { active: false, pos: new THREE.Vector3(), target: new THREE.Vector3() };
+  window.addEventListener('popstate', function () { if (view !== 'all') setView('all', false, { fromPop: true }); });
   function setView(name, instant, opts) {
     opts = opts || {};
     ERA_ZOOM.id = null; eraCenterTools(true);
     if (name !== 'all' && !islById[name]) name = 'all';
     view = name;
     state.view = name;
+    var baEl = document.getElementById('back-all'); if (baEl) baEl.classList.toggle('on', name !== 'all');
+    try {   /* 섬에 들어가면 기록 한 칸 → 휴대폰 뒤로가기로 전체 섬에 돌아온다 */
+      var hs = history.state || {};
+      if (name !== 'all') { if (hs.gnsIsl) history.replaceState({ gnsIsl: name }, ''); else history.pushState({ gnsIsl: name }, ''); }
+      else if (hs.gnsIsl && !opts.fromPop) history.back();
+    } catch (e) { }
     if (!opts.keepSelection) { state.selected = null; closeDetail(); hideMiniBar(); }
     var btnEls = document.querySelectorAll('.in-pill');
     Array.prototype.forEach.call(btnEls, function (b) { b.classList.toggle('on', b.dataset.id === name); });
