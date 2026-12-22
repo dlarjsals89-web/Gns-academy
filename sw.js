@@ -7,34 +7,30 @@
        - Gemini·Supabase 등 다른 출처 요청은 절대 건드리지 않는다
    · 새로 배포하면 VER 을 올린다 (activate 에서 옛 캐시를 지운다)
    ===================================================================== */
-var VER = 'gns-shell-2026-12-23-sky11';
+var VER = 'gns-shell-2026-12-23-safe1';
+/* 2026-12-23 — 학생 폰이 정답표·관리자 화면(시험장·성적 관리·명부·인쇄실)을 미리 받지 않게 목록에서 뺐다.
+   선생님 기기는 그 화면을 열 때 저절로 저장된다(아래 fetch 처리). */
 var SHELL = [
   'index.html',
-  'exam-zone.html',
   'world.html',
   'student-login.html',
   'my-report.html',
   'math-3d.html',
   'math-mountain.html',
   'math-train.html',
-  'coin-shop.html',
-  'report.html',
-  'print-room.html',
-  'roster.html',
   'gns-curriculum.js',
   'gns-curriculum.js?v=6',
   'gns-wallet.js',
   'gns-wallet.js?v=19',
-  'gns-nav.js?v=7',
+  'gns-nav.js?v=9',
   'gns-web-session.js',
-  'gns-web-session.js?v=1',
+  'gns-web-session.js?v=4',
   'gns-hero3d.js?v=19',
   'gns-student3d.js?v=8',
   'manifest-student.webmanifest',
   'apple-touch-icon.png',
   'icon-student-192.png',
   'icon-print-192.png',
-  'data/answer-keys.json',
   'icon-192.png'
 ];
 
