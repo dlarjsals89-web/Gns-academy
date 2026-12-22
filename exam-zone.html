@@ -8114,7 +8114,8 @@ create policy gns_state_rw on public.gns_state
   function oldAvail(e) { return e.stage === "app" || (/^s-(trig|seqsum)$/.test(e.unit) && (e.stage === "concept" || e.stage === "calc")); }
   /* 🧩 2026-12-22 소단원 분리 — 새 소단원 전용 회차 시험지가 서버에 올라가기 전까지는
      그 소단원을 함께 다루던 옛 단원 시험지(회차)로 친다. 올라간 단원은 NEW_SUB_SHEETS 에 적는다. */
-  const NEW_SUB_SHEETS = {};
+  /* 2026-12-23 — 37개 단원(새 소단원 + 범위가 좁아진 단원) 전용 시험지 서버 업로드 완료 → 모두 자기 시험지로 채점, 옛 통합 시험지 통과 전파 끝 */
+  const NEW_SUB_SHEETS = (function () { const o = {}, S = (window.GNS && GNS.SPLIT) || {}; Object.keys(S).forEach(k => { if (k !== 'p-case') o[k] = 1; S[k].forEach(u => { o[u] = 1; }); }); return o; })();
   function sheetUnit(u) { if (NEW_SUB_SHEETS[u]) return u; const L = (window.GNS && GNS.LEGACY_SHEET) || {}; return L[u] || u; }
   function splitFamily(e) {
     if (!e || !e.ver) return [];
