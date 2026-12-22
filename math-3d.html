@@ -976,8 +976,16 @@ html.gns-app-simple #mood-chips,html.gns-app-simple .status-block{display:none!i
 </style>
 <style>/* 5차 — 하단 학년 막대 · 섬 아래 학년 표(원장님 사진) */
 #climb-hud{display:none!important}
-#back-all{position:fixed;right:10px;top:calc(env(safe-area-inset-top) + 60px);z-index:31;display:none;padding:11px 20px;border:0;border-radius:999px;background:linear-gradient(#F8D271,#E3A93A);color:#3A2A08;font:800 16px/1 system-ui,-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;box-shadow:0 4px 14px rgba(60,40,0,.28);cursor:pointer}
+#back-all{position:fixed;right:10px;top:calc(env(safe-area-inset-top) + 60px);z-index:31;display:none;min-height:46px;padding:11px 20px;border:0;border-radius:999px;background:linear-gradient(#F8D271,#E3A93A);color:#3A2A08;font:800 16px/1 system-ui,-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;box-shadow:0 4px 14px rgba(60,40,0,.28);cursor:pointer}
 #back-all.on{display:block}
+/* 회의 5차 — 섬 안 '처음 위치'·'내 건물로' 작은 알약(전체 섬 보기 단추 바로 아래, 같은 모양) */
+#isl-tools{position:fixed;right:10px;top:calc(env(safe-area-inset-top) + 114px);z-index:31;display:none;flex-direction:column;align-items:flex-end;gap:6px}
+#isl-tools.on{display:flex}
+#isl-tools button{min-height:44px;padding:0 14px;border:0;border-radius:999px;background:linear-gradient(#F8D271,#E3A93A);color:#3A2A08;font:800 13px/1 system-ui,-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;box-shadow:0 3px 10px rgba(60,40,0,.25);cursor:pointer;white-space:nowrap}
+#isl-tools button:active,#back-all:active{transform:scale(.96)}
+html:not(.gns-app-simple) body:not(.guest-mode) #isl-tools{top:calc(env(safe-area-inset-top) + 194px)}
+#touch-guide{position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);z-index:40;padding:14px 20px;border-radius:16px;background:rgba(12,18,40,.84);color:#FFF6DE;font:800 16px/1.5 system-ui,-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;text-align:center;pointer-events:none;opacity:0;transition:opacity .4s;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+#touch-guide.on{opacity:1}
 #to-world{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + 60px);z-index:31;display:flex;align-items:center;gap:6px;padding:10px 16px;border-radius:999px;background:rgba(14,22,44,.78);color:#FFF6DE;border:1px solid rgba(255,214,120,.55);font:800 15px/1 system-ui,-apple-system,'Apple SD Gothic Neo',sans-serif;text-decoration:none;box-shadow:0 8px 22px rgba(0,0,0,.25);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 #to-world:active{transform:scale(.96)}
 html:not(.gns-app-simple) body:not(.guest-mode) #to-world{top:calc(env(safe-area-inset-top) + 74px)}
@@ -5186,7 +5194,7 @@ window.GNS = GNS;
   var controls = new THREE.OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
-  controls.rotateSpeed = 0.52;
+  controls.rotateSpeed = 0.45;   /* 회의 5차 UX 실측 0.52→0.45 */
   controls.zoomSpeed = 0.95;
   /* 전체 보기에서도 자유롭게 확대·축소·이동(패닝) — 휴대폰 두 손가락 / 마우스 오른쪽 드래그 */
   controls.enablePan = true;
@@ -5791,7 +5799,10 @@ window.GNS = GNS;
     {
       _sunDir.copy(live.sunPos).normalize();
       sun.target.position.copy(isl.center); sun.position.copy(isl.center).addScaledVector(_sunDir, 700);
-      half = (isl.R || 60) * 1.3 + 12; sc.near = 300; sc.far = 1150;
+      /* 회의 4차 — 건물이 층마다 높아져 그림자가 길어진다: 가장 높은 건물에 맞춰 범위를 넓혀 그림자가 잘리지 않게 */
+      var mTop = 0, bl = isl.buildings || {};
+      for (var bk in bl) { var br = bl[bk], bt = br ? br.top * (br.hb || 1) : 0; if (bt > mTop) mTop = bt; }
+      half = Math.max((isl.R || 60) * 1.3 + 12, (isl.R || 60) + mTop * 0.8); sc.near = 300; sc.far = 1150;
     }
     sc.left = -half; sc.right = half; sc.top = half; sc.bottom = -half;
     sun.shadow.bias = isl ? -0.0004 : -0.0006; sun.shadow.normalBias = isl ? 0.35 : 1.4;
@@ -8072,7 +8083,7 @@ window.GNS = GNS;
     /* 건물 14종 중 10종은 꼭대기 높이를 숫자로 돌려준다 — 예전엔 이걸 못 읽어 높이 8로 두는 바람에
        탑·회관·대장간·첨탑 같은 높은 건물은 4층 옥상 무대가 건물 속에 파묻혔다 (2026-12-18) */
     var top = (typeof res === 'number') ? res : (res.top || 8), tick = (typeof res === 'object' && res.tick) || null, deckY = 0;
-    var deckZ = 0.25;
+    var deckZ = 0.25, ctopObj = null;
     if (stage >= 4) {
       var staticC = new THREE.Group();
       /* 🏛️ 유명 건축물은 꼭대기가 뾰족해서(피라미드·에펠탑…) 도전모드 무대를 건물 앞 황금 단상으로 */
@@ -8081,7 +8092,7 @@ window.GNS = GNS;
       if (beside) { deckY = 0.05; deckZ = 6.0; }
       else {
         var ctop = addChallengeTop(staticC, top, P, seed);
-        out.add(bakeGroup(staticC));
+        ctopObj = bakeGroup(staticC); out.add(ctopObj);
         deckY = ctop.deckY;
       }
       /* 평소엔 은은하게(원장님 2026-12-18) — 강한 빛이 옥상 캐릭터·동상을 덮지 않도록 */
@@ -8094,7 +8105,7 @@ window.GNS = GNS;
       })(halo, halo2, top);
     }
     out.add(dynGrp);
-    return { group: out, top: top, deckY: deckY, deckZ: deckZ, tick: tick, role: role, themeId: themeId };
+    return { group: out, top: top, deckY: deckY, deckZ: deckZ, tick: tick, role: role, themeId: themeId, dyn: dynGrp, ctop: ctopObj, beside: !!(stage >= 4 && /^fb_/.test(role.kind || '')) };
   }
 
   /* ==================================================================
@@ -8239,7 +8250,10 @@ window.GNS = GNS;
       var ga = Math.atan2(lot.z, lot.x) || -Math.PI / 4;
       var gr = R * 0.84 * 0.97 / Math.pow(Math.pow(Math.abs(Math.cos(ga)), 4.2) + Math.pow(Math.abs(Math.sin(ga)), 4.2), 1 / 4.2);
       lot.x = Math.cos(ga) * gr; lot.z = Math.sin(ga) * gr; lot.a = ga;
-      lot.ry = -(ga + Math.PI / 2);
+      /* 관문 방향 = 그 자리 성벽(초타원) 접선 방향 — 원의 접선(-(ga+π/2))은 네모난 모서리 근처에서 어긋났다 */
+      var gse = function (aa) { var rr = R * 0.84 * 0.97 / Math.pow(Math.pow(Math.abs(Math.cos(aa)), 4.2) + Math.pow(Math.abs(Math.sin(aa)), 4.2), 1 / 4.2); return [Math.cos(aa) * rr, Math.sin(aa) * rr]; };
+      var gp = gse(ga + 0.003), gm = gse(ga - 0.003);
+      lot.ry = Math.atan2(-(gp[1] - gm[1]), gp[0] - gm[0]);
     });
     lots.forEach(function (lot) {
       if (lot.inSea) lot.ry = Math.atan2(lot.x, lot.z);   /* 동상은 바다 쪽(바깥)을 바라본다 */
@@ -9703,8 +9717,10 @@ window.GNS = GNS;
         if (i % 2) A.box(st, 0.4, 0.4, 0.25, 'stone2', px - nx * 0.8, y + 2.65, pz - nz * 0.8, -ang);
       }
     }
-    seg(1, -5.0, 2.6, -1.2, 0.2, 0); seg(1, 1.4, -0.2, 5.0, -2.8, 0.6);
-    A.box(1, 4.6, 0.6, 4.6, 'stone2', 0, 0, 0);
+    /* 원장님 2026-12-23 「입구 성벽하고 맞춰야지」 — 관문 양옆 비스듬한 성벽 조각은 빼고, 섬을 두른 성벽 고리가
+       관문 양옆 벽(로컬 x = ±1.6)에 바로 붙는다. 받침도 관문 폭(3.2)에 맞춰 성벽이 받침을 뚫지 않게 */
+    void seg;
+    A.box(1, 3.2, 0.6, 4.6, 'stone2', 0, 0, 0);
     A.box(2, 3.2, 4.0, 3.2, 'stone', 0, 0.6, 0);
     for (var k = 0; k < 4; k++) { var a = k * Math.PI / 2; A.box(2, 0.6, 0.9, 0.08, 'dark', Math.sin(a) * 1.62, 2.4, Math.cos(a) * 1.62, a); }
     A.box(3, 3.6, 0.3, 3.6, 'stone2', 0, 4.6, 0);
@@ -11287,7 +11303,7 @@ window.GNS = GNS;
   function celeSid() { var st = currentStudent(); return st ? String(st.id || 'guest') : null; }
   function eraRise(isl, rec) {
     if (!rec || !rec.group) return;
-    var full = rec.group.scale.x;
+    var full = rec.group.scale.y;
     rec.group.scale.y = 0.02 * full;
     ERA_ANIMS.push({ g: rec.group, t: 0, dur: 1.7, full: full });
     try { spawnFlash(isl, rec.lot, true); } catch (e) { }
@@ -11478,6 +11494,16 @@ window.GNS = GNS;
       if (c.isSprite && c.material) c.material.dispose();
     });
   }
+  /* 층별 높이 배율: 1층 1.0 → 2층 1.15 → 3층(완공) 1.3 → 4층(도전) 1.45.
+     계산력 없는 단원은 개념·응용 통과 = 3(완공)이라 그대로 1.3에 닿는다.
+     원래 키 큰 랜드마크(FB_TALL)는 FB_TALL×층 배율이 1.6을 넘지 않게 자라는 폭을 줄인다(순서는 그대로) */
+  var BLD_STAGE_Y = [1, 1, 1.15, 1.3, 1.45];
+  function bldStageY(role, stage) {
+    var m = BLD_STAGE_Y[Math.max(0, Math.min(4, stage | 0))];
+    var k = role && role.kind && /^fb_/.test(role.kind) ? ((typeof FB_TALL !== 'undefined' && FB_TALL && FB_TALL[role.kind.slice(3)]) || 1) : 1;
+    if (k > 1) { var room = Math.max(0, (1.6 / k - 1) / 0.45); m = 1 + (m - 1) * Math.min(1, room); }
+    return m;
+  }
   function setUnitBuilding(isl, u, stage) {
     var rec = isl.buildings[u.id];
     if (rec && rec.stage === stage) return rec;
@@ -11492,11 +11518,26 @@ window.GNS = GNS;
     /* 건물 1.4배 (원장님 2026-12-18 — 눈에 확 보이게). 터 사이 간격 13.4 > 옥상 무대 지름 6.6×1.4 = 9.2라 겹치지 않는다 */
     var bsz = (built.role && BUILDERS[built.role.kind] && BUILDERS[built.role.kind].size) || 1;   /* 건축물 실제 규모 차이 */
     built.group.scale.setScalar(BLD_SCALE * bsz); built.top *= BLD_SCALE * bsz;
+    /* 🏗️ 회의 4차(원장님 '총괄 의견대로' 2026-12-23) — 통과한 단계만큼 건물이 위로 자란다(너비 그대로, 높이만).
+       건물 몸체만 y로 늘리고, 돌아가는 부품(풍차 날개·시계바늘·종)은 높이만 옮겨 찌그러지지 않게,
+       도전 옥상 무대는 늘리지 않고 늘어난 꼭대기 위로 올린다 */
+    /* 만리장성 관문은 성벽 고리와 높이가 맞물려야 해서 층 배율에서 뺀다(층마다 모양이 자라는 건 그대로) */
+    var ym = (built.role && built.role.kind === 'fb_greatwall') ? 1 : bldStageY(built.role, stage);
+    if (ym !== 1) {
+      var rawTop = built.top / (BLD_SCALE * bsz);
+      built.group.children.forEach(function (ch) {
+        if (ch === built.dyn) ch.children.forEach(function (d) { d.position.y *= ym; });
+        else if (ch === built.ctop) ch.position.y += rawTop * (ym - 1);
+        else ch.scale.y *= ym;
+      });
+      if (built.ctop) built.deckY += rawTop * (ym - 1);
+      built.top *= ym;
+    }
     built.group.rotation.y = lot.ry;
     /* 🧱 만리장성 — 이름처럼 섬 가장자리를 빙 두른다(1층 40% → 2층 75% → 3층 한 바퀴) */
-    if (built.role && built.role.kind === 'fb_greatwall') { try { var gw = greatWallRing(isl, lot, Math.min(stage, 3)); if (gw) { gw.scale.setScalar(1 / (BLD_SCALE * bsz)); built.group.add(gw); } }   /* 건물 키운 배율이 성벽까지 키워 섬 밖으로 나가지 않게 */ catch (e) { } }
+    if (built.role && built.role.kind === 'fb_greatwall') { try { var gw = greatWallRing(isl, lot, Math.min(stage, 3), 1.6 * BLD_SCALE * bsz); if (gw) { gw.scale.setScalar(1 / (BLD_SCALE * bsz)); built.group.add(gw); } }   /* 건물 키운 배율이 성벽까지 키워 섬 밖으로 나가지 않게 */ catch (e) { } }
     isl.group.add(built.group);
-    var nr = { group: built.group, stage: stage, top: built.top, tick: built.tick, role: built.role, dancer: null, deckY: built.deckY, u: u, lot: lot };
+    var nr = { group: built.group, stage: stage, top: built.top, tick: built.tick, role: built.role, dancer: null, deckY: built.deckY, u: u, lot: lot, baseSY: built.group.scale.y, hb: 1 };
     if (stage >= 4) {
       var pal;
       if (rec && rec.dancer) { /* rebuilt below */ }
@@ -11515,36 +11556,60 @@ window.GNS = GNS;
     if (CELE.ready && !CELE.playing && rec && stage > rec.stage && stage <= 3) eraRise(isl, nr);
     return nr;
   }
-  function greatWallRing(isl, lot, stage) {
+  function greatWallRing(isl, lot, stage, gateHalf) {
+    /* 🧱 원장님 2026-12-23 「입구 성벽하고 맞춰야지」 — 성벽 고리가 관문(이 건물) 양옆 벽에서 시작해 섬 가장자리(초타원)를 돈다.
+       관문 자리만큼은 성벽을 빼고, 관문에 닿는 첫 조각은 관문 옆면 점에서 정확히 시작(틈·겹침 없이),
+       관문 쪽 끝은 관문 바닥 높이(lot.gy)에 맞춘다. 1층 40% → 2층 75% → 3층 한 바퀴(관문 양쪽으로 반씩) */
     var T = isl.terrain, P = THEME[isl.themeId].palette, R = isl.R * 0.84, N = 72;
     var frac = stage >= 3 ? 1 : (stage === 2 ? 0.75 : 0.4);
     var a0 = Math.atan2(lot.z, lot.x), tmp = new THREE.Group();
     var cr = Math.cos(lot.ry), sr = Math.sin(lot.ry);
     function local(x, y, z) { var dx = x - lot.x, dz = z - lot.z; return [dx * cr - dz * sr, y - lot.gy, dx * sr + dz * cr]; }
+    function sq(aa) { return R * 0.97 / Math.pow(Math.pow(Math.abs(Math.cos(aa)), 4.2) + Math.pow(Math.abs(Math.sin(aa)), 4.2), 1 / 4.2); }
+    function pt(aa) { var r = sq(aa); return [Math.cos(aa) * r, Math.sin(aa) * r]; }
     var stoneM = M(P.stone), topM = M(P.stone2), towerM = M(P.wall), roofM = M(P.roof2 || P.roof);
-    var nSeg = Math.round(N * frac);
-    for (var i = 0; i < nSeg; i++) {
-      var a = a0 + (i / N) * TAU, a2 = a0 + ((i + 1) / N) * TAU, am = (a + a2) / 2;
-      /* 네모난 섬 가장자리를 따라(초타원) */
-      var sq = function (aa) { return R * 0.97 / Math.pow(Math.pow(Math.abs(Math.cos(aa)), 4.2) + Math.pow(Math.abs(Math.sin(aa)), 4.2), 1 / 4.2); };
-      var r1 = sq(a), r2 = sq(a2), rm = sq(am);
-      var x1 = Math.cos(a) * r1, z1 = Math.sin(a) * r1, x2 = Math.cos(a2) * r2, z2 = Math.sin(a2) * r2;
-      var x = (x1 + x2) / 2, z = (z1 + z2) / 2, h = T.heightAt(x, z);
-      if (T.seaMask && T.seaMask(x, z) > 0.2) continue;   /* 바다 위엔 성벽을 쌓지 않는다 */
-      var len = Math.hypot(x2 - x1, z2 - z1) + 0.35, yaw = Math.atan2(-(z2 - z1), x2 - x1) - lot.ry;
-      var p = local(x, h - 0.4, z);
-      put(tmp, new THREE.BoxGeometry(len, 2.6, 1.5), stoneM, p[0], p[1] + 1.3, p[2], 0, yaw, 0);
-      put(tmp, new THREE.BoxGeometry(len + 0.1, 0.22, 1.7), topM, p[0], p[1] + 2.7, p[2], 0, yaw, 0);
-      var ox = Math.cos(am) * 0.72, oz = Math.sin(am) * 0.72; rm = rm;
-      var q1 = local(x + ox, h - 0.4, z + oz);
-      put(tmp, new THREE.BoxGeometry(len * 0.4, 0.55, 0.28), topM, q1[0], q1[1] + 3.1, q1[2], 0, yaw, 0);
-      if (i % 8 === 4) {
-        var tp = local(x, h - 0.4, z);
-        put(tmp, new THREE.BoxGeometry(2.6, 4.2, 2.6), towerM, tp[0], tp[1] + 2.1, tp[2], 0, yaw, 0);
-        put(tmp, new THREE.BoxGeometry(3.0, 0.3, 3.0), topM, tp[0], tp[1] + 4.3, tp[2], 0, yaw, 0);
-        var rf = put(tmp, new THREE.ConeGeometry(2.1, 1.3, 4), roofM, tp[0], tp[1] + 5.1, tp[2], 0, yaw + Math.PI / 4, 0);
+    var W = gateHalf || 2.08;
+    /* 관문 옆면 점(관문 로컬 x = ±W) — 월드 좌표: 로컬 x축 = (cos ry, -sin ry) */
+    var tx = Math.cos(lot.ry), tz = -Math.sin(lot.ry);
+    var sideP = [lot.x + tx * W, lot.z + tz * W], sideM = [lot.x - tx * W, lot.z - tz * W];
+    /* 관문 옆면에서 성벽 선을 따라 갈 첫 각도 — 옆면 점과 가장 가까운 곡선 위 각도 */
+    function angNear(q, dir) {
+      var best = a0, bd = 1e9;
+      for (var k = 0; k <= 200; k++) { var aa = a0 + dir * k * 0.0015, pp = pt(aa), d = Math.hypot(pp[0] - q[0], pp[1] - q[1]); if (d < bd) { bd = d; best = aa; } }
+      return best;
+    }
+    var aP = angNear(sideP, 1), aM = angNear(sideM, -1);
+    var free = TAU - (aP - aM), half = free * frac / 2;
+    var step = TAU / N, cnt = Math.max(1, Math.round(half / step)), towerIx = 0;
+    function wallSide(dir) {
+      var aStart = dir > 0 ? aP : aM, prev = dir > 0 ? sideP : sideM, prevH = lot.gy, first = true;
+      for (var i = 1; i <= cnt; i++) {
+        var aa = aStart + dir * (frac >= 1 && i === cnt ? half : i * (half / cnt)), cur = pt(aa);
+        var x = (prev[0] + cur[0]) / 2, z = (prev[1] + cur[1]) / 2;
+        var skip = T.seaMask && T.seaMask(x, z) > 0.2;   /* 바다 위엔 성벽을 쌓지 않는다 */
+        if (!skip) {
+          var hh = T.heightAt(x, z), h = first ? Math.min(hh, lot.gy) : hh;   /* 관문에 붙는 조각은 관문 바닥 높이에 맞춰 윗면이 이어지게 */
+          var seg = Math.hypot(cur[0] - prev[0], cur[1] - prev[1]);
+          /* 관문 쪽 끝은 늘이지 않고(관문 옆면에 딱), 이음매 쪽만 살짝 겹쳐 틈을 막는다 */
+          var len = first ? seg + 0.175 : seg + 0.35, cx = x, cz = z;
+          if (first) { var ux = (cur[0] - prev[0]) / (seg || 1), uz = (cur[1] - prev[1]) / (seg || 1); cx = prev[0] + ux * len / 2; cz = prev[1] + uz * len / 2; }
+          var yaw = Math.atan2(-(cur[1] - prev[1]), cur[0] - prev[0]) - lot.ry;
+          var p = local(cx, h - 0.4, cz);
+          put(tmp, new THREE.BoxGeometry(len, 2.6, 1.5), stoneM, p[0], p[1] + 1.3, p[2], 0, yaw, 0);
+          put(tmp, new THREE.BoxGeometry(len + (first ? 0 : 0.1), 0.22, 1.7), topM, p[0] + (first ? 0 : 0), p[1] + 2.7, p[2], 0, yaw, 0);
+          var am = Math.atan2(cz, cx), ox = Math.cos(am) * 0.72, oz = Math.sin(am) * 0.72;
+          var q1 = local(cx + ox, h - 0.4, cz + oz);
+          put(tmp, new THREE.BoxGeometry(len * 0.4, 0.55, 0.28), topM, q1[0], q1[1] + 3.1, q1[2], 0, yaw, 0);
+          if (++towerIx % 8 === 4) {
+            put(tmp, new THREE.BoxGeometry(2.6, 4.2, 2.6), towerM, p[0], p[1] + 2.1, p[2], 0, yaw, 0);
+            put(tmp, new THREE.BoxGeometry(3.0, 0.3, 3.0), topM, p[0], p[1] + 4.3, p[2], 0, yaw, 0);
+            put(tmp, new THREE.ConeGeometry(2.1, 1.3, 4), roofM, p[0], p[1] + 5.1, p[2], 0, yaw + Math.PI / 4, 0);
+          }
+        }
+        prev = cur; first = false;
       }
     }
+    wallSide(1); wallSide(-1);
     return bakeGroup(tmp);
   }
   function spawnFlash(isl, lot, big) {
@@ -12332,6 +12397,13 @@ window.GNS = GNS;
       ba.addEventListener('click', function () { setView('all'); });
       document.body.appendChild(ba);
     }
+    if (!document.getElementById('isl-tools')) {
+      var it = document.createElement('div'); it.id = 'isl-tools';
+      it.innerHTML = '<button type="button" id="isl-reset" title="이 섬을 처음 보던 자리로">↺ 처음 위치</button><button type="button" id="isl-mine" title="지금 공부하는 단원 건물로">📍 내 건물로</button>';
+      document.body.appendChild(it);
+      it.querySelector('#isl-reset').addEventListener('click', islandResetCam);
+      it.querySelector('#isl-mine').addEventListener('click', islandToMine);
+    }
     var bar = document.createElement('div'); bar.id = 'grade-bar'; bar.setAttribute('role', 'tablist');
     var layer = document.createElement('div'); layer.id = 'isle-chips';
     GB_ISLES.forEach(function (id, i) {
@@ -12720,9 +12792,43 @@ window.GNS = GNS;
       tag.innerHTML = '📍 지금 여기 · <b>' + esc(bu.name) + '</b>';
       tag.title = bu.name + ' — 누르면 ' + (CLIMB_LABEL[bisl.id] ? CLIMB_LABEL[bisl.id][1] : '') + ' 섬으로 들어가요';
     } else { bc.group.visible = false; bc.isl = null; bc.u = null; tag.style.display = 'none'; }
+    heroUpdate(bisl, blot);
     /* 4) 징검돌 불빛 · 5) 고도계 HUD */
     climbBuildStones();
     climbUpdateHUD();
+  }
+  /* 🏛️ 회의 4차 — 학생의 지금 섬(빛기둥 섬)은 전체 보기에서만 대표 건물 1개(빛기둥 건물, 없으면 그 섬에서 가장 높은 건물)를
+     1.25배 더 높인다. 0.6초 부드럽게 한 번만 커지고(반복 루프 없음), 섬 안 보기에서는 이름표를 가리지 않게 원래대로.
+     상한: 꼭대기가 바로 위 섬 바닥·수능 성 밑보다 아래 */
+  var HERO = { rec: null };
+  function heroSetGoal(rec, goal) {
+    if (!rec) return;
+    if (Math.abs((rec.hbGoal == null ? (rec.hb || 1) : rec.hbGoal) - goal) < 0.001) return;
+    rec.hbGoal = goal;
+    for (var i = 0; i < ERA_ANIMS.length; i++) if (ERA_ANIMS[i].kind === 'hero' && ERA_ANIMS[i].rec === rec) { ERA_ANIMS[i].from = rec.hb || 1; ERA_ANIMS[i].to = goal; ERA_ANIMS[i].t = 0; return; }
+    ERA_ANIMS.push({ kind: 'hero', rec: rec, from: rec.hb || 1, to: goal, t: 0, dur: 0.6 });
+  }
+  function heroApplyScale(rec) {
+    rec.group.scale.y = rec.baseSY * (rec.hb || 1);
+    var dv = rec.dancer;
+    if (dv && dv.pop >= 1) { dv.group.scale.y = dv.group.scale.x * rec.group.scale.x / Math.max(0.001, rec.group.scale.y); }
+  }
+  function heroUpdate(bisl, blot) {
+    var want = null, goal = 1;
+    if (view === 'all' && bisl && blot && !(CELE && CELE.playing)) {
+      want = bisl.buildings[blot.u.id] || null;
+      if (!want) Object.keys(bisl.buildings).forEach(function (id) { var r = bisl.buildings[id]; if (r && r.group && (!want || r.top > want.top)) want = r; });
+      if (want && want.top > 0) {
+        var nIx = CLIMB_ISLES.indexOf(bisl.id), nIsl = nIx >= 0 ? islById[CLIMB_ISLES[nIx + 1]] : null;
+        var baseY = bisl.center.y + (want.lot ? want.lot.gy : 0);
+        var lim = nIsl ? (nIsl.center.y - nIsl.R * 1.3) - baseY : 1e9;
+        if (islById.castle && bisl.id !== 'castle') lim = Math.min(lim, islById.castle.center.y - baseY);
+        goal = Math.max(1, Math.min(1.25, (lim * 0.9) / want.top));
+      }
+    }
+    if (HERO.rec && HERO.rec !== want) heroSetGoal(HERO.rec, 1);
+    HERO.rec = want;
+    if (want) heroSetGoal(want, goal);
   }
   function climbRefresh() {
     climbCompute();
@@ -12777,6 +12883,82 @@ window.GNS = GNS;
   var view = 'all';
   var fly = { active: false, pos: new THREE.Vector3(), target: new THREE.Vector3() };
   window.addEventListener('popstate', function () { if (view !== 'all') setView('all', false, { fromPop: true }); });
+  /* ==== 회의 5차(원장님 '총괄 의견대로' 2026-12-23) — 섬 안 조작 범위 ====
+     최소 거리 = 처음 거리×0.45, 최대 = ×1.6(더 모으면 전체 보기로), 위아래 약 32°~72°, 좌우 360°.
+     날아가는 중·합격 장면 중에는 예전 넓은 범위(카메라가 튀지 않게) */
+  var CAM_LIM = { d0: 0, mode: '', outAt: 0, wheelOut: 0 };
+  function camLimitsTick() {
+    var isl = view !== 'all' ? islById[view] : null, mode;
+    if (!isl || !CAM_LIM.d0 || fly.active || (CELE && CELE.playing)) mode = 'loose';
+    else mode = ERA_ZOOM.id ? 'zoom' : 'tight';
+    if (mode !== CAM_LIM.mode) {
+      CAM_LIM.mode = mode;
+      if (mode === 'loose') { controls.minDistance = 34; controls.maxDistance = 6800; controls.minPolarAngle = 0.16; controls.maxPolarAngle = Math.PI * 0.492; }
+      else {
+        controls.minDistance = mode === 'zoom' ? 34 : CAM_LIM.d0 * 0.45; controls.maxDistance = CAM_LIM.d0 * 1.6;
+        controls.minPolarAngle = 0.56; controls.maxPolarAngle = 1.25;
+      }
+    }
+    /* 태블릿 화면 이동: 바라보는 점이 섬 중심에서 반지름 0.6배 밖으로 못 나가게(카메라도 같이 되돌림) */
+    if (isl && controls.enablePan && mode === 'tight') {
+      var c = isl.focusTarget, t = controls.target, lim = (isl.R || 50) * 0.6;
+      var dx = t.x - c.x, dy = t.y - c.y, dz = t.z - c.z, h = Math.hypot(dx, dz);
+      var nx = dx, nz = dz, ny = Math.max(-lim, Math.min(lim, dy));
+      if (h > lim) { nx = dx * lim / h; nz = dz * lim / h; }
+      if (nx !== dx || ny !== dy || nz !== dz) {
+        var ox = c.x + nx - t.x, oy = c.y + ny - t.y, oz = c.z + nz - t.z;
+        t.x += ox; t.y += oy; t.z += oz; camera.position.x += ox; camera.position.y += oy; camera.position.z += oz;
+      }
+    }
+  }
+  function camAtMax() { return CAM_LIM.mode === 'tight' && camera.position.distanceTo(controls.target) >= controls.maxDistance * 0.985; }
+  /* 최대 거리에서 더 모으면(핀치 아웃 계속·휠 계속) 전체 보기로 넘어간다 */
+  (function () {
+    var el = renderer.domElement, pin = 0;
+    function pd(e) { var a = e.touches[0], b = e.touches[1]; return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); }
+    el.addEventListener('touchmove', function (e) {
+      if (view === 'all' || e.touches.length !== 2) { pin = 0; return; }
+      var d = pd(e);
+      if (!camAtMax()) { pin = 0; return; }
+      if (!pin) { pin = d; return; }
+      if (d < pin * 0.72) { pin = 0; setView('all'); }
+    }, { passive: true });
+    el.addEventListener('touchend', function () { pin = 0; }, { passive: true });
+    el.addEventListener('wheel', function (e) {
+      if (view === 'all') return;
+      if (e.deltaY > 0 && camAtMax()) { if (++CAM_LIM.wheelOut >= 4) { CAM_LIM.wheelOut = 0; setView('all'); } }
+      else CAM_LIM.wheelOut = 0;
+    }, { passive: true });
+  })();
+  function islToolsSync() {
+    var it = document.getElementById('isl-tools'); if (!it) return;
+    it.classList.toggle('on', view !== 'all');
+    var mine = document.getElementById('isl-mine');
+    var st = GUEST ? null : currentStudent(), bu = st ? studentNowUnit(st) : null;
+    if (mine) mine.style.display = (bu && islById[tierThemeId(bu.tier)]) ? '' : 'none';
+  }
+  function islandResetCam() {
+    var isl = islById[view]; if (!isl) return;
+    if (ERA_ZOOM.id) { eraUnzoom(); return; }
+    var fc = islandFocusCamera(isl); isl.focusPos.copy(fc.pos); isl.focusTarget.copy(fc.target);
+    fly.pos.copy(fc.pos); fly.target.copy(fc.target); fly.active = true; controls.enabled = false;
+  }
+  function islandToMine() {
+    var st = GUEST ? null : currentStudent(), bu = st ? studentNowUnit(st) : null; if (!bu) return;
+    var id = tierThemeId(bu.tier), isl = islById[id]; if (!isl) return;
+    var lot = lotForUnit(isl, bu); if (!lot) return;
+    if (view !== id) { setView(id); setTimeout(function () { if (view === id) { eraZoomTo(lot.u); spawnFlash(isl, lot, false); } }, 900); return; }
+    eraZoomTo(lot.u); spawnFlash(isl, lot, false);
+  }
+  var TG_KEY = 'gns-math3d-touchguide-v1';
+  function touchGuideOnce() {
+    try { if (localStorage.getItem(TG_KEY)) return; localStorage.setItem(TG_KEY, '1'); } catch (e) { return; }
+    var g = document.createElement('div'); g.id = 'touch-guide';
+    g.innerHTML = '👆 한 손가락: 돌리기<br>✌️ 두 손가락: 크게/작게';
+    document.body.appendChild(g);
+    setTimeout(function () { g.classList.add('on'); }, 600);
+    setTimeout(function () { g.classList.remove('on'); setTimeout(function () { g.remove(); }, 500); }, 3600);
+  }
   function setView(name, instant, opts) {
     opts = opts || {};
     ERA_ZOOM.id = null; eraCenterTools(true);
@@ -12784,6 +12966,7 @@ window.GNS = GNS;
     view = name;
     state.view = name;
     var baEl = document.getElementById('back-all'); if (baEl) baEl.classList.toggle('on', name !== 'all');
+    islToolsSync();
     try {   /* 섬에 들어가면 기록 한 칸 → 휴대폰 뒤로가기로 전체 섬에 돌아온다 */
       var hs = history.state || {};
       if (name !== 'all') { if (hs.gnsIsl) history.replaceState({ gnsIsl: name }, ''); else history.pushState({ gnsIsl: name }, ''); }
@@ -12813,7 +12996,11 @@ window.GNS = GNS;
     var pos, target;
     /* 전체 보기에서는 확대·축소를 끈다 — 단원은 건물 누르기(한 줄 보기)·단원 찾기로 고르고, 섬 안에서만 줌 */
     controls.enableZoom = !!fl;
+    /* 회의 5차 — 두 손가락 화면 이동: 폰은 끄고, 태블릿(넓은 화면)만 섬 안에서 켬(섬 중심 0.6R 안으로 묶음) */
+    controls.enablePan = !!fl && Math.min(window.innerWidth, window.innerHeight) >= 600;
     if (fl) { var fc = islandFocusCamera(fl); pos = fc.pos; target = fc.target; }
+    CAM_LIM.d0 = fl ? fc.pos.distanceTo(fc.target) : 0; CAM_LIM.outAt = 0; CAM_LIM.wheelOut = 0;
+    if (fl && !opts.quiet && !(CELE && CELE.playing)) touchGuideOnce();
     else { pos = VIEW_ALL_POS; target = VIEW_ALL_TARGET; }
     fly.pos.copy(pos); fly.target.copy(target);
     if (instant) {
@@ -13754,25 +13941,38 @@ window.GNS = GNS;
     var W = window.innerWidth, H = window.innerHeight;
     var mv = (e.clientX - d.x) - (e.clientY - d.y) * 0.5;
     var ns = Math.max(-0.3, Math.min(CLIMB_ISLES.length - 0.7, d.s0 - mv / (Math.min(W, H * 1.2) / 2.6)));
+    ns = Math.max(Math.round(d.s0) - 1.25, Math.min(Math.round(d.s0) + 1.25, ns));   /* 한 번 밀 때 섬 1칸까지만 */
     var now = performance.now(), dtm = Math.max(1, now - SCROLL.last);
     SCROLL.vel = (ns - SCROLL.s) / dtm; SCROLL.last = now; SCROLL.s = ns;
   });
   function scrollRelease() {
     if (!SCROLL.drag) return;
+    var b0 = Math.round(SCROLL.drag.s0);
     SCROLL.drag = null;
-    scrollTo(Math.round(SCROLL.s + Math.max(-1.5, Math.min(1.5, SCROLL.vel * 180))));
+    /* 할머니 눈높이 회의 — 여러 번 빨리 밀어도 한 번에 섬 1칸만(내 섬을 잃지 않게) */
+    scrollTo(Math.max(b0 - 1, Math.min(b0 + 1, Math.round(SCROLL.s + Math.max(-1.5, Math.min(1.5, SCROLL.vel * 180))))));
   }
   window.addEventListener('pointerup', scrollRelease); window.addEventListener('pointercancel', scrollRelease);
   renderer.domElement.addEventListener('wheel', function (e) {
     if (view !== 'all' || !SCROLL.ready) return;
-    scrollTo(Math.round((SCROLL.goal != null ? SCROLL.goal : SCROLL.s) + (e.deltaY + e.deltaX > 0 ? 1 : -1)));
+    /* 휠을 연달아 돌려도 섬 1칸씩 — 한 칸 이동이 거의 끝나기 전(0.45초)엔 다음 칸을 받지 않는다 */
+    var wNow = performance.now();
+    if (SCROLL.goal != null && Math.abs(SCROLL.goal - SCROLL.s) > 0.25) return;
+    if (wNow - (SCROLL.wheelAt || 0) < 450) return;
+    SCROLL.wheelAt = wNow;
+    scrollTo(Math.round(SCROLL.s) + (e.deltaY + e.deltaX > 0 ? 1 : -1));
   }, { passive: true });
   renderer.domElement.addEventListener('pointerdown', function (e) {
     activePointers++;
     if (activePointers > 1) multiTouch = true;
-    pointerDown = { x: e.clientX, y: e.clientY };
+    pointerDown = { x: e.clientX, y: e.clientY, t: performance.now(), mv: 0 };
     yieldFly();
   });
+  /* 회의 5차 — 누르기/끌기 구분: 8px 넘게 움직였거나 0.3초 넘게 누르면 끌기(정보 창 안 염) */
+  window.addEventListener('pointermove', function (e) {
+    if (!pointerDown) return;
+    var m = Math.hypot(e.clientX - pointerDown.x, e.clientY - pointerDown.y); if (m > pointerDown.mv) pointerDown.mv = m;
+  }, { passive: true });
   renderer.domElement.addEventListener('pointercancel', function () {
     activePointers = Math.max(0, activePointers - 1);
     pointerDown = null;
@@ -13783,20 +13983,28 @@ window.GNS = GNS;
     var wasMulti = multiTouch;
     if (!activePointers) multiTouch = false;
     if (!pointerDown) return;
-    var dx = e.clientX - pointerDown.x, dy = e.clientY - pointerDown.y;
+    var dx = e.clientX - pointerDown.x, dy = e.clientY - pointerDown.y, pdT = performance.now() - pointerDown.t, pdMv = pointerDown.mv;
     pointerDown = null;
     if (wasMulti) return;
-    if (Math.hypot(dx, dy) > 8) return;
+    if (Math.hypot(dx, dy) > 8 || pdMv > 8 || pdT > 300) return;
     var hit = pickAt(e.clientX, e.clientY);
     showTip(null);
     if (!hit) {
+      /* 회의 5차 — 섬 안 빈 곳 두 번 톡톡 = 처음 위치로(건물 누르기와 안 겹치게 빈 곳만) */
+      var tNow = performance.now();
+      if (view !== 'all' && tNow - (CAM_LIM.emptyTap || 0) < 380) { CAM_LIM.emptyTap = 0; islandResetCam(); return; }
+      CAM_LIM.emptyTap = tNow;
       if (ERA_ZOOM.id) eraUnzoom();
       if (state.selected) { closeCard(); }
       return;
     }
     if (hit.kind === 'island') { setView(hit.isl.id); return; }
     /* 건물을 누르면 섬은 그대로, 연관 단원이 한 줄로 펼쳐진다(원장님 2026-12-18) */
-    if (hit.kind === 'unit') { selectUnit(hit.u.id); relLineOpen(hit.u.id); }
+    if (hit.kind === 'unit') {
+      var tIsl = islById[view], tLot = tIsl && lotForUnit(tIsl, hit.u);
+      if (tLot) { try { spawnFlash(tIsl, tLot, false); } catch (e2) { } }   /* 눌린 건물이 짧게 반짝 */
+      selectUnit(hit.u.id); relLineOpen(hit.u.id);
+    }
   });
   renderer.domElement.addEventListener('pointermove', function (e) {
     if (pointerDown) return;
@@ -13986,7 +14194,7 @@ window.GNS = GNS;
         if (rec.tick) rec.tick(elapsed, dt);
         if (rec.dancer) {
           var dv = rec.dancer;
-          if (dv.pop < 1) { dv.pop = Math.min(1, dv.pop + dt / 0.7); dv.group.scale.setScalar(Math.max(0.001, (1 - Math.pow(1 - dv.pop, 3)) * 1.5)); }
+          if (dv.pop < 1) { dv.pop = Math.min(1, dv.pop + dt / 0.7); dv.group.scale.setScalar(Math.max(0.001, (1 - Math.pow(1 - dv.pop, 3)) * 1.5)); dv.group.scale.y *= rec.group.scale.x / Math.max(0.001, rec.group.scale.y); }
           if (dv.sprite) roofUpdate(dv); else danceAva(dv, elapsed);
           if (dv.s3d && dv.s3d.rig && dv.s3d.rig.ready) stuDance3d(dv, elapsed);
         }
@@ -14004,6 +14212,15 @@ window.GNS = GNS;
     }
     for (var ea = ERA_ANIMS.length - 1; ea >= 0; ea--) {
       var an = ERA_ANIMS[ea]; an.t += dt;
+      if (an.kind === 'hero') {
+        var hRec = an.rec, hBusy = false;
+        for (var hb = 0; hb < ERA_ANIMS.length; hb++) if (!ERA_ANIMS[hb].kind && ERA_ANIMS[hb].g === hRec.group) hBusy = true;   /* 솟아오르는 연출이 끝난 뒤에 */
+        if (hBusy) { an.t = 0; continue; }
+        var hk = clamp(an.t / an.dur, 0, 1), he = 1 - Math.pow(1 - hk, 3);
+        hRec.hb = an.from + (an.to - an.from) * he; heroApplyScale(hRec);
+        if (hk >= 1) { hRec.hb = an.to; hRec.hbGoal = null; heroApplyScale(hRec); ERA_ANIMS.splice(ea, 1); }
+        continue;
+      }
       if (an.kind === 'clip') {
         var ck = clamp(an.t / an.dur, 0, 1), ce = ck < 0.5 ? 2 * ck * ck : 1 - Math.pow(-2 * ck + 2, 2) / 2;
         an.plane.constant = an.ys + (an.y1 - an.ys) * ce;
@@ -14125,6 +14342,7 @@ window.GNS = GNS;
       s.position.x = ud.baseX + Math.sin(elapsed * 0.045 * ud.drift + ud.ph) * ud.amp;
       s.material.rotation += ud.spin * dt;
     }
+    camLimitsTick();
     controls.update();
     pfxRender(dt); pfxAdapt(nowMs); gbChipsTick();
     updateLabels();
