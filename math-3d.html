@@ -978,6 +978,10 @@ html.gns-app-simple #mood-chips,html.gns-app-simple .status-block{display:none!i
 #climb-hud{display:none!important}
 #back-all{position:fixed;right:10px;top:calc(env(safe-area-inset-top) + 60px);z-index:31;display:none;padding:11px 20px;border:0;border-radius:999px;background:linear-gradient(#F8D271,#E3A93A);color:#3A2A08;font:800 16px/1 system-ui,-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;box-shadow:0 4px 14px rgba(60,40,0,.28);cursor:pointer}
 #back-all.on{display:block}
+#to-world{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + 60px);z-index:31;display:flex;align-items:center;gap:6px;padding:10px 16px;border-radius:999px;background:rgba(14,22,44,.78);color:#FFF6DE;border:1px solid rgba(255,214,120,.55);font:800 15px/1 system-ui,-apple-system,'Apple SD Gothic Neo',sans-serif;text-decoration:none;box-shadow:0 8px 22px rgba(0,0,0,.25);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+#to-world:active{transform:scale(.96)}
+html:not(.gns-app-simple) body:not(.guest-mode) #to-world{top:calc(env(safe-area-inset-top) + 140px)}
+#guest-back{display:none!important}
 html:not(.gns-app-simple) body:not(.guest-mode) #back-all{top:calc(env(safe-area-inset-top) + 140px)}
 #grade-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 92px);z-index:30;display:flex;
   border-radius:12px;overflow:hidden;box-shadow:0 6px 18px rgba(20,30,60,.28);max-width:calc(100vw - 16px)}
@@ -1020,11 +1024,12 @@ html.gns-app-simple #grade-bar,body.guest-mode #grade-bar{bottom:calc(env(safe-a
   </button>
 </aside>
 
+<a id="to-world" href="world.html" title="진도표로 가기" aria-label="진도표로 가기">🗺️ 진도표</a>
 <header class="topbar" id="topbar">
   <div class="brand">
     <div class="brand-mark">GNS</div>
     <div class="brand-txt">
-      <h1>GNS 수학 하늘섬 <span>12개 섬 · 수능 완주 여정</span></h1>
+      <h1>GNS 수학 하늘섬 <span>초4 → 수능 완주 여정</span></h1>
     </div>
   </div>
 
@@ -4045,7 +4050,7 @@ window.GNS = GNS;
         var hay = (u.name + ' ' + TIER[u.tier].label + ' ' + (TIER[u.tier].short || '') + ' ' + DOM[u.domain].name + ' ' + THEME[tierThemeId(u.tier)].name).toLowerCase();
         return hay.indexOf(q) >= 0;
       });
-      tpMeta.innerHTML = '<span class="pill">전체 ' + units.length + '단원</span><span class="pill">' + (q ? '검색 ' + allList.length + '개' : '초4 → 고3 · 12개 섬') + '</span>';
+      tpMeta.innerHTML = '<span class="pill">전체 ' + units.length + '단원</span><span class="pill">' + (q ? '검색 ' + allList.length + '개' : '초4 → 고3 · ' + ISLANDS.length + '개 섬') + '</span>';
       tpTitle.textContent = '🔍 단원 찾기';
       tpSub.textContent = '단원을 고르면 전체 지도에서 그 단원과 선수·후속 단원이 함께 빛납니다.';
       if (tpSearchEl) tpSearchEl.hidden = false;
@@ -5802,7 +5807,7 @@ window.GNS = GNS;
       topMesh.castShadow = true; topMesh.receiveShadow = true; group.add(topMesh);
 
       var uRings = qualityMode === 'hq' ? 12 : 7, depth = Math.max(cfg.depth || 36, R * 1.15);   /* 6차: 거꾸로 선 산처럼 깊게 */
-      var GREY = C(0x9A9CA3), soilC = C(cfg.soil || 0x8A5F3C).lerp(C(0x6E8A4A), 0.35), rockA = C(cfg.rock[0]).lerp(GREY, 0.8), rockB = C(cfg.rock[1]).lerp(C(0x86888F), 0.85), rockC = C(cfg.rock[2]).lerp(C(0x72747B), 0.88);
+      var GREY = C(0x9A9CA3), soilC = C(cfg.soil || 0x6B4A2E).lerp(C(0x4E3A26), 0.35), rockA = C(cfg.rock[0]).lerp(C(0xA88E6E), 0.75), rockB = C(cfg.rock[1]).lerp(C(0x8A7660), 0.8), rockC = C(cfg.rock[2]).lerp(C(0x5E5652), 0.85), strataC = C(0xC2A985);   /* 9차(원장님 「섬 리얼하게」) — 회색 대신 흙·사암 지층 */
       var upos = [], ucol = [], uidx = [], ringStart = [];
       for (i = 0; i <= uRings; i++) {
         var tt = i / uRings, shrink = tt < 0.22 ? 1 - tt * 0.15 : 0.967 * Math.pow(1 - (tt - 0.22) / 0.78, 0.72), yy = -Math.pow(tt, 1.0) * depth;   /* 위쪽은 곧은 절벽, 아래는 뾰족하게 */
@@ -5817,6 +5822,8 @@ window.GNS = GNS;
           upos.push(px, py, pz);
           tmp.copy(soilC).lerp(rockA, smoothstep(0.0, 0.13, tt));
           tmp.lerp(rockB, smoothstep(0.25, 0.85, tt)); tmp.lerp(rockC, smoothstep(0.82, 1.0, tt) * 0.85);
+          var band = Math.sin(py * 0.62 + fbm(px * 0.05 + seed, pz * 0.05, 2) * 5.0);   /* 가로 지층 줄무늬 */
+          if (tt > 0.06) tmp.lerp(band > 0.45 ? strataC : C(0x5A4636), (band > 0.45 ? 0.32 : (band < -0.6 ? 0.28 : 0)) * (1 - tt * 0.6));
           var shade = 0.82 + 0.3 * fbm(px * 0.14 + 7.1, py * 0.14, 2);
           shade *= 0.86 + 0.22 * Math.abs(Math.sin(a * 23 + seed));   /* 세로 결 명암 */
           var moss = (1 - smoothstep(0.02, 0.1 + 0.1 * fbm(Math.cos(a) * 5 + seed, Math.sin(a) * 5, 2), tt)) * 0.6;   /* 가장자리에서 흘러내린 이끼 */
@@ -5844,10 +5851,21 @@ window.GNS = GNS;
         var sh = depth * (big ? 0.55 + rnd() * 0.4 : 0.18 + rnd() * 0.35), sw = R * (big ? 0.12 + rnd() * 0.08 : 0.04 + rnd() * 0.06);
         var topY = -depth * Math.min(0.95, 0.12 + Math.pow(1 - Math.min(1, sr / (R * 0.97)), 0.7) * 0.75);
         var cg = craggy(new THREE.ConeGeometry(sw, sh, 6, 3), 0.22, 0.5, sk * 1.7 + seed);
-        var stal = new THREE.Mesh(cg, stdMat([0x8A8C93, 0x76787F, 0x9A9CA2, 0x6A6C72][sk % 4], { flat: true, roughness: 0.95 }));
+        var stal = new THREE.Mesh(cg, stdMat([0x7E6E5E, 0x6A5C50, 0x8E7C68, 0x5C524A][sk % 4], { flat: true, roughness: 0.95 }));
         stal.rotation.set(Math.PI + (rnd() - 0.5) * 0.25, rnd() * TAU, (rnd() - 0.5) * 0.25);
         stal.position.set(Math.cos(sa) * sr, topY - sh * 0.45, Math.sin(sa) * sr);
         spk.add(stal);
+      }
+      /* 🌿 가장자리에서 늘어진 뿌리·덩굴 (9차 「섬 리얼하게」) */
+      var NV = qualityMode === 'hq' ? 26 : 12;
+      for (var vk = 0; vk < NV; vk++) {
+        var va = rnd() * TAU;
+        if (SEA && Math.abs(Math.atan2(Math.sin(va - SEA.a), Math.cos(va - SEA.a))) < SEA.w) continue;
+        var ver = edgeR(va) * 0.985, vl = 4 + rnd() * (vk % 3 ? 9 : 18);
+        var vine = new THREE.Mesh(new THREE.ConeGeometry(0.28 + rnd() * 0.25, vl, 4), stdMat(vk % 4 ? 0x3F6B32 : 0x5A4430, { flat: true, roughness: 1 }));
+        vine.rotation.set(Math.PI + (rnd() - 0.5) * 0.2, 0, (rnd() - 0.5) * 0.2);
+        vine.position.set(Math.cos(va) * ver, -0.6 - vl / 2, Math.sin(va) * ver);
+        spk.add(vine);
       }
       try { group.add(bakeGroup(spk)); } catch (e) { group.add(spk); }
       /* 섬 가장자리에서 떨어지는 폭포 한두 줄기 */
@@ -11476,8 +11494,8 @@ window.GNS = GNS;
     /* 2026-12-22 5차(원장님 사진 그대로) — 왼쪽 아래 초4(START)에서 오른쪽 위 수능 성채(FINISH)까지
        섬들이 한 줄 대각선으로 오르고 황금 다리로 이어진다. 위로 갈수록 뒤로 물러나 작아지고,
        맨 끝 성채만 앞으로 당겨 크게. 심화 별관은 성채 뒤 먼 하늘에 작게 떠 있다. 카메라는 낮게(정면에 가깝게). */
-    land: { e4: [0, 0, 0], e5: [57, 10, -235], e6: [36, 21, -470], m1: [-34, 34, -705], m2: [-58, 48, -940], m3: [-2, 64, -1175], ch1: [56, 82, -1410], ch2: [37, 101, -1645], alg: [-33, 122, -1880], cal: [-58, 144, -2115], prob: [-4, 168, -2350], cal2: [56, 194, -2585], geom: [39, 221, -2820], goal: [0, 371, -3315], adv: [39, 221, -2820] },
-    port: { e4: [0, 0, 0], e5: [57, 10, -235], e6: [36, 21, -470], m1: [-34, 34, -705], m2: [-58, 48, -940], m3: [-2, 64, -1175], ch1: [56, 82, -1410], ch2: [37, 101, -1645], alg: [-33, 122, -1880], cal: [-58, 144, -2115], prob: [-4, 168, -2350], cal2: [56, 194, -2585], geom: [39, 221, -2820], goal: [0, 371, -3315], adv: [39, 221, -2820] }
+    land: { e4: [0, 0, 0], e5: [57, 18, -235], e6: [36, 39, -470], m1: [-34, 64, -705], m2: [-58, 92, -940], m3: [-2, 124, -1175], ch1: [56, 160, -1410], ch2: [37, 199, -1645], alg: [-33, 242, -1880], cal: [-58, 288, -2115], prob: [-4, 338, -2350], cal2: [56, 392, -2585], geom: [39, 449, -2820], goal: [0, 599, -3315], adv: [39, 449, -2820] },
+    port: { e4: [0, 0, 0], e5: [57, 18, -235], e6: [36, 39, -470], m1: [-34, 64, -705], m2: [-58, 92, -940], m3: [-2, 124, -1175], ch1: [56, 160, -1410], ch2: [37, 199, -1645], alg: [-33, 242, -1880], cal: [-58, 288, -2115], prob: [-4, 338, -2350], cal2: [56, 392, -2585], geom: [39, 449, -2820], goal: [0, 599, -3315], adv: [39, 449, -2820] }
   };
   var layoutMode = 'land';
   var VIEW_ALL_POS = new THREE.Vector3(), VIEW_ALL_TARGET = new THREE.Vector3();
@@ -11682,6 +11700,24 @@ window.GNS = GNS;
      ================================================================== */
   /* 🏰 먼 하늘 — 아득히 떠 있는 다른 섬·첨탑 실루엣과 아래쪽 뭉게구름(전체 보기에서만) */
   var FAR_SKY = null;
+  /* ☁️ 섬 허리·밑동을 감싸는 구름띠 — 섬이 구름 위에 떠 있는 느낌 (섬에 붙어 함께 움직인다) */
+  var ISL_CLOUDS = false;
+  function buildIslandClouds() {
+    if (ISL_CLOUDS) return; ISL_CLOUDS = true;
+    var rnd = mulberry32(777);
+    ISLANDS.forEach(function (isl) {
+      if (!isl.group) return;
+      var R = isl.R || 50, g = new THREE.Group(), n = qualityMode === 'hq' ? 9 : 5;
+      for (var k = 0; k < n; k++) {
+        var a = k / n * TAU + rnd() * 0.5, rr = R * (0.75 + rnd() * 0.45);
+        var sp = sprite(k % 2 ? TEX.smoke : (TEX.cloud || TEX.smoke), k % 3 ? 0xF6F4FA : 0xE8E5EF, R * (1.2 + rnd() * 0.7), 0.62, false);
+        sp.position.set(Math.cos(a) * rr, -R * (0.45 + rnd() * 0.4), Math.sin(a) * rr);
+        g.add(sp);
+      }
+      var big = sprite(TEX.cloud || TEX.smoke, 0xF2F0F6, R * 2.6, 0.55, false); big.position.set(0, -R * 1.05, 0); g.add(big);
+      isl.group.add(g); isl._clouds = g;
+    });
+  }
   function buildFarSky() {
     if (FAR_SKY) { FAR_SKY.visible = (view === 'all'); return; }
     var g = new THREE.Group(), rnd = mulberry32(4242);
@@ -11698,6 +11734,17 @@ window.GNS = GNS;
       }
       g.add(isl);
     }
+    /* ☁️ 9차(원장님 「구름 더 진하게」) — 섬길 아래로 짙은 구름 바다를 깐다 (섬마다 4덩이) */
+    ISLANDS.forEach(function (isl, ii) {
+      if (!isl.center) return;
+      var nC = qualityMode === 'hq' ? 4 : 2;
+      for (var k = 0; k < nC; k++) {
+        var sz = (isl.R || 50) * (4.2 + rnd() * 2.2);
+        var cs = sprite(k % 2 ? (TEX.cloud || TEX.smoke) : TEX.smoke, k % 3 ? 0xF4F2F8 : 0xE6E4EE, sz, 0.75, false);
+        cs.position.set(isl.center.x + (rnd() - 0.5) * 260, isl.center.y - 95 - rnd() * 60, isl.center.z + (rnd() - 0.5) * 140);
+        g.add(cs);
+      }
+    });
     for (var c = 0; c < 10; c++) {
       var cl = sprite(TEX.cloud || TEX.smoke, c % 2 ? 0xFFF4EA : 0xFFE9DC, 420 + rnd() * 380, 0.85, false);
       cl.position.set(-1200 + c * 270 + (rnd() - 0.5) * 120, -360 - rnd() * 100, -100 - rnd() * 400); cl.material.fog = false; g.add(cl);
@@ -12024,8 +12071,8 @@ window.GNS = GNS;
     if (!BRIDGE_M) BRIDGE_M = {
       gold: new THREE.MeshStandardMaterial({ color: 0xE9BE57, roughness: 0.42, metalness: 0.45, emissive: 0x5A3A08, emissiveIntensity: 0.25 }),
       goldD: new THREE.MeshStandardMaterial({ color: 0xC99A38, roughness: 0.5, metalness: 0.4 }),
-      stone: new THREE.MeshStandardMaterial({ color: 0xE6DFD2, roughness: 0.8 }),
-      stoneD: new THREE.MeshStandardMaterial({ color: 0xC9C0B0, roughness: 0.85 })
+      stone: new THREE.MeshStandardMaterial({ color: 0xB8946A, roughness: 0.85 }),   /* 9차: 앞길은 나무 다리 빛 */
+      stoneD: new THREE.MeshStandardMaterial({ color: 0x7A5A3A, roughness: 0.9 })
     };
     var BRIDGE_GOLD = BRIDGE_M.gold, BRIDGE_GOLD_D = BRIDGE_M.goldD, BRIDGE_STONE = BRIDGE_M.stone, BRIDGE_STONE_D = BRIDGE_M.stoneD;
     var bw = portLay ? 7.5 : 9.5;   /* 6차: 사진처럼 두툼한 황금 다리 */
@@ -12039,11 +12086,11 @@ window.GNS = GNS;
       var deck = new THREE.Mesh(new THREE.BoxGeometry(L, 1.3, bw), mat); br.add(deck);
       var under = new THREE.Mesh(new THREE.BoxGeometry(L, 1.1, bw * 0.7), rail); under.position.y = -1.1; br.add(under);
       [-1, 1].forEach(function (s) {
-        var r = new THREE.Mesh(new THREE.BoxGeometry(L, 0.28, 0.3), rail); r.position.set(0, 1.25, s * (bw / 2 - 0.15)); br.add(r);
+        var r = new THREE.Mesh(new THREE.BoxGeometry(L, 0.42, 0.42), rail); r.position.set(0, 2.1, s * (bw / 2 - 0.2)); br.add(r);
         var np = Math.max(2, Math.round(L / (portLay ? 6 : 8)));
         for (var k = 0; k <= np; k++) {
-          var post = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.25, 0.3), rail);
-          post.position.set(-L / 2 + L * k / np, 0.62, s * (bw / 2 - 0.15)); br.add(post);
+          var post = new THREE.Mesh(new THREE.BoxGeometry(0.42, 2.1, 0.42), rail);
+          post.position.set(-L / 2 + L * k / np, 1.05, s * (bw / 2 - 0.2)); br.add(post);
         }
       });
       grp.add(br);
@@ -12304,8 +12351,8 @@ window.GNS = GNS;
     var beam = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 8.0, 118, 16, 1, true), beamMat); beam.position.y = 59; g.add(beam);
     var coreMat = new THREE.MeshBasicMaterial({ color: 0xFFF6D6, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false });
     var core = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 2.8, 126, 12, 1, true), coreMat); core.position.y = 63; g.add(core);
-    var cap = sprite(TEX.glow, 0xFFE9B0, 30, 0.8); cap.position.y = 124; g.add(cap);
-    var baseGlow = sprite(TEX.glow, 0xFFD36A, 64, 0.32); baseGlow.position.y = 6; g.add(baseGlow);
+    var cap = sprite(TEX.glow, 0xFFE9B0, 22, 0.5); cap.position.y = 124; g.add(cap);
+    var baseGlow = sprite(TEX.glow, 0xFFD36A, 48, 0.22); baseGlow.position.y = 6; g.add(baseGlow);
     var ringMat = new THREE.MeshBasicMaterial({ color: 0xFFE08A, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false });
     var ring = new THREE.Mesh(new THREE.RingGeometry(10, 14, 44), ringMat); ring.rotation.x = -Math.PI / 2; ring.position.y = 2.6; g.add(ring);
     var ring2Mat = new THREE.MeshBasicMaterial({ color: 0xFFF3C4, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false });
@@ -12506,6 +12553,7 @@ window.GNS = GNS;
     if (name !== 'all' && islById.castle) islById.castle.group.scale.setScalar(1);
     if (stepMesh) stepMesh.visible = (name === 'all');
     try { buildFarSky(); FAR_SKY.visible = (name === 'all'); } catch (e) { }
+    try { buildIslandClouds(); } catch (e) { }
     // 포커스 라이트 — 보고 있는 섬 위로 1개
     var fl = islById[name];
     if (!fl && SCROLL.ready) {
@@ -13310,7 +13358,7 @@ window.GNS = GNS;
     var anyOn = 0; for (var i = 1; i <= 4; i++) if (lvls[i] > 0) anyOn = i;
     bbDots.innerHTML = buildDots(anyOn);
     if (view === 'all') {
-      bbCount.textContent = '전체 12개 섬 · 완성 ' + full + '/' + n + ' · 4층 도전 ' + chal;
+      bbCount.textContent = '전체 ' + ISLANDS.length + '개 섬 · 완성 ' + full + '/' + n + ' · 4층 도전 ' + chal;
     } else {
       var th = islById[view];
       bbCount.textContent = (th ? th.short + ' ' : '') + '단원 ' + n + '개 · 1층↑ ' + (lvls[1] + lvls[2] + lvls[3] + lvls[4]) + ' · 완성 ' + full + ' · 🏆 ' + chal;
@@ -13792,15 +13840,15 @@ window.GNS = GNS;
     }
     if (climbBeacon && climbBeacon.group.visible) {
       var bp = 0.5 + 0.5 * Math.sin(elapsed * 2.4);
-      climbBeacon.beamMat.opacity = 0.15 + 0.16 * bp;
-      climbBeacon.coreMat.opacity = 0.30 + 0.32 * bp;
+      climbBeacon.beamMat.opacity = 0.07 + 0.08 * bp;
+      climbBeacon.coreMat.opacity = 0.14 + 0.16 * bp;
       climbBeacon.ringMat.opacity = 0.42 + 0.4 * bp;
       climbBeacon.ring2Mat.opacity = 0.22 + 0.32 * bp;
       var brs = 1 + 0.07 * bp; climbBeacon.ring.scale.set(brs, brs, 1);
       var brs2 = 1 + 0.10 * (1 - bp); climbBeacon.ring2.scale.set(brs2, brs2, 1);
       climbBeacon.ring.rotation.z = elapsed * 0.5; climbBeacon.ring2.rotation.z = -elapsed * 0.35;
-      var cps = 26 + 12 * bp; climbBeacon.cap.scale.set(cps, cps, 1);
-      var bgs = 56 + 16 * bp; climbBeacon.baseGlow.scale.set(bgs, bgs, 1);
+      var cps = 18 + 8 * bp; climbBeacon.cap.scale.set(cps, cps, 1);
+      var bgs = 40 + 10 * bp; climbBeacon.baseGlow.scale.set(bgs, bgs, 1);
     }
     if (stepMesh && stepMesh.visible) {
       /* 별빛 반짝임 — 작은 별들이 은은하게 명멸한다 */
@@ -13883,6 +13931,13 @@ window.GNS = GNS;
     refreshVisuals();
     updateStudentUI();
     if (!GUEST) cloudInit();   /* 🌐 체험판은 클라우드 동기화를 하지 않는다 */
+    /* 🗺️ 진도표로 가기 — 누를 때 지금 학생으로 연결 */
+    (function () {
+      var tw = document.getElementById('to-world'); if (!tw) return;
+      function href() { var st = GUEST ? null : currentStudent(); return GUEST ? 'world.html?guest=1' : ('world.html' + (st && st.id ? '?student=' + encodeURIComponent(st.id) : '')); }
+      tw.href = href();
+      tw.addEventListener('click', function () { tw.href = href(); });
+    })();
     /* 🌐 체험판 — 진도표로 돌아가기 링크 보임 · 다른 탭/뒤로가기로 돌아오면 진도를 다시 읽는다 */
     if (GUEST) {
       var gb = document.getElementById('guest-back'); if (gb) gb.hidden = false;
