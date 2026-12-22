@@ -10916,21 +10916,21 @@ window.GNS = GNS;
     /* 2026-12-22 5차(원장님 사진 그대로) — 왼쪽 아래 초4(START)에서 오른쪽 위 수능 성채(FINISH)까지
        섬들이 한 줄 대각선으로 오르고 황금 다리로 이어진다. 위로 갈수록 뒤로 물러나 작아지고,
        맨 끝 성채만 앞으로 당겨 크게. 심화 별관은 성채 뒤 먼 하늘에 작게 떠 있다. 카메라는 낮게(정면에 가깝게). */
-    land: { e4: [0, 0, 0], e5: [32, 20, -200], e6: [64, 45, -400], m1: [96, 77, -600], m2: [128, 116, -800], m3: [160, 161, -1000], ch1: [192, 213, -1200], ch2: [224, 272, -1400], alg: [256, 339, -1600], cal: [288, 414, -1800], prob: [320, 492, -2000], cal2: [352, 570, -2200], geom: [384, 648, -2400], goal: [426, 815, -2800], adv: [384, 648, -2400] },
-    port: { e4: [0, 0, 0], e5: [32, 20, -200], e6: [64, 45, -400], m1: [96, 77, -600], m2: [128, 116, -800], m3: [160, 161, -1000], ch1: [192, 213, -1200], ch2: [224, 272, -1400], alg: [256, 339, -1600], cal: [288, 414, -1800], prob: [320, 492, -2000], cal2: [352, 570, -2200], geom: [384, 648, -2400], goal: [426, 815, -2800], adv: [384, 648, -2400] }
+    land: { e4: [0, 0, 0], e5: [44, 10, -235], e6: [28, 21, -470], m1: [-26, 34, -705], m2: [-44, 48, -940], m3: [-2, 64, -1175], ch1: [43, 82, -1410], ch2: [29, 101, -1645], alg: [-25, 122, -1880], cal: [-45, 144, -2115], prob: [-3, 168, -2350], cal2: [43, 194, -2585], geom: [30, 221, -2820], goal: [0, 371, -3315], adv: [30, 221, -2820] },
+    port: { e4: [0, 0, 0], e5: [44, 10, -235], e6: [28, 21, -470], m1: [-26, 34, -705], m2: [-44, 48, -940], m3: [-2, 64, -1175], ch1: [43, 82, -1410], ch2: [29, 101, -1645], alg: [-25, 122, -1880], cal: [-45, 144, -2115], prob: [-3, 168, -2350], cal2: [43, 194, -2585], geom: [30, 221, -2820], goal: [0, 371, -3315], adv: [30, 221, -2820] }
   };
   var layoutMode = 'land';
   var VIEW_ALL_POS = new THREE.Vector3(), VIEW_ALL_TARGET = new THREE.Vector3();
 
   function fitView(points, target, dir, topPx, botPx, sidePx, sideRightPx, recenter) {
     var W = window.innerWidth, H = window.innerHeight, aspect = W / H;
-    var vHalf = camera.fov * Math.PI / 360;
+    var vHalf = 34 * Math.PI / 360;
     var leftPx = sidePx || 0, rightPx = (sideRightPx == null) ? leftPx : sideRightPx;
     var limTop = 1 - 2 * topPx / H, limBot = -(1 - 2 * botPx / H);
     var limL = 1 - 2 * leftPx / W, limR = 1 - 2 * rightPx / W;
     var rcx0 = (limR - limL) / 2, rcy0 = (limTop + limBot) / 2;
     var cy = rcy0, cx = rcx0;
-    var cam = new THREE.PerspectiveCamera(camera.fov, aspect, 1, 30000);
+    var cam = new THREE.PerspectiveCamera(34, aspect, 1, 30000);
     var tmpP = new THREE.Vector3();
     var rightV = new THREE.Vector3(0, 1, 0).cross(dir).normalize();
     /* 오른쪽에 등산 고도계 자리를 비우면 그만큼 카메라를 옆으로 옴겨 가용 영역 안에 맞춘다 */
@@ -11008,7 +11008,8 @@ window.GNS = GNS;
   /* 2026-12-20 3차 — 전체 보기 부감(내려다보는) 각도. rad(호도)
      · 0.60 ≈ 34.4° — 섬 윗면(마을 집·화산·용암·숲·신전·성채)이 넓고 입체적으로 펼쳐 보이는 각도
      · 0.55 ≈ 31.5° — 데스크톱 가로 화면(5-4-3 피라미드 구도)용 */
-  var ALL_EL_PORT = 0.25, ALL_EL_LAND = 0.22;   /* 8차: 지평선이 화면 위쪽에 들어와 멀리 이어지는 길과 성이 보이게 */   /* 7차: 사진처럼 섬 위 도시가 보이게 조금 내려다본다 */   /* 5차: 사진처럼 낮은 정면 시점 — 섬 밑 바위까지 보인다 */   /* 4차: 섬 밑동 바위가 보여 '떠 있는' 느낌이 살도록 조금 낮춤 */
+  var ALL_EL_PORT = 0.42, ALL_EL_LAND = 0.36;
+  var ALL_FOV = 52;   /* 전체 보기만 넓은 화각(원근감) — 섬 보기는 원래 34° */   /* 8차: 지평선이 화면 위쪽에 들어와 멀리 이어지는 길과 성이 보이게 */   /* 7차: 사진처럼 섬 위 도시가 보이게 조금 내려다본다 */   /* 5차: 사진처럼 낮은 정면 시점 — 섬 밑 바위까지 보인다 */   /* 4차: 섬 밑동 바위가 보여 '떠 있는' 느낌이 살도록 조금 낮춤 */
 
   /* 섬 하나의 실루엣 꼭짓점(3D) — 그 부감 각도(el)에서 화면 실루엣을 만드는 실제 메시 정점만 남긴다.
      실제 메시 정점을 한 번만 훑어 카메라 시선 방향으로 평면 투영 → 볼록 껍질 → 그 꼭짓점의 3D 좌표.
@@ -11104,7 +11105,7 @@ window.GNS = GNS;
     /* 1차 — 시선 방향 실루엣으로 대강 맞춘 뒤, 2차 — 그 카메라 시점(원근 포함)에서 다시 추린
        진짜 실루엣 꼭짓점으로 최종 fit. → 가장자리 섬의 비스듬한 원근까지 반영해 잘림 0. */
     var pre = fitView(pts, target, dir, topPx, botPx, leftPx, rightPx, true);
-    var camP = new THREE.PerspectiveCamera(camera.fov, window.innerWidth / Math.max(1, window.innerHeight), 1, 30000);
+    var camP = new THREE.PerspectiveCamera(34, window.innerWidth / Math.max(1, window.innerHeight), 1, 30000);
     camP.position.copy(pre.pos); camP.lookAt(pre.target); camP.updateMatrixWorld(); camP.updateProjectionMatrix();
     var pts2 = [];
     ISLANDS.forEach(function (isl) {
@@ -11161,16 +11162,16 @@ window.GNS = GNS;
     var app = document.documentElement.classList.contains('gns-app-simple'), narrow = (layoutMode === 'port');
     var botPx = (app ? 70 : 150) + (narrow ? 40 : 30), topPx = narrow ? 64 : 76;
     var usableH = Math.max(0.4, (H - botPx - topPx) / H);
-    var tanV = Math.tan(camera.fov * Math.PI / 360);
+    var tanV = Math.tan(ALL_FOV * Math.PI / 360);
     /* 8차(원장님) — 지금 보는 섬 하나만 앞에 크게, 다음 섬들은 뒤로 멀어지며 작아진다(원근법) */
-    var spanX = narrow ? R * 2.45 : R * 4.2;
+    var spanX = narrow ? R * 2.6 : R * 3.4;
     var spanY = R * 3.2;
     var D = Math.max(spanX / (2 * tanV * aspect), spanY / (2 * tanV * usableH)) * 1.04;
     SCROLL.offP.copy(dir).normalize().multiplyScalar(D);
-    /* 아래 막대·위 제목만큼 화면 가운데를 살짝 올린다 + 섬 바위가 보이게 조금 아래를 본다 */
-    var shiftPx = (botPx - topPx) / 2, worldPerPx = (2 * tanV * D) / H;
-    SCROLL.offT.set(0, -shiftPx * worldPerPx + H * 0.16 * worldPerPx, 0);   /* 지금 섬은 화면 아래쪽, 위쪽에 멀어지는 길 */
-    SCROLL.offP.add(SCROLL.offT);
+    /* 9차(원장님 「배치·구도가 이상해」) — 넓은 화각 + 거의 수평으로 앞을 바라본다.
+       지금 섬은 화면 아래쪽에 크게, 다음 섬들은 지평선(소실점) 쪽으로 쭉 이어지며 작아지고, 성은 그 위 하늘에. */
+    var pitch = Math.max(0.04, el - (narrow ? 0.11 : 0.12));
+    SCROLL.offT.set(SCROLL.offP.x, SCROLL.offP.y - Math.sin(pitch) * D, SCROLL.offP.z - Math.cos(pitch) * D);
     SCROLL.ready = true;
     if (!SCROLL.init) { SCROLL.init = true; SCROLL.s = scrollHomeIx(); }
     scrollApply();
@@ -11185,6 +11186,8 @@ window.GNS = GNS;
   }
   function scrollTo(ix) { SCROLL.goal = Math.max(0, Math.min(CLIMB_ISLES.length - 1, ix)); }
   function scrollTick(dt) {
+    var wantFov = (view === 'all' && !(CELE && CELE.playing)) ? ALL_FOV : 34;
+    if (Math.abs(camera.fov - wantFov) > 0.05) { camera.fov += (wantFov - camera.fov) * (1 - Math.exp(-6 * dt)); camera.updateProjectionMatrix(); }
     if (!SCROLL.ready || view !== 'all' || fly.active || (CELE && CELE.playing)) return;
     if (!SCROLL.drag && SCROLL.goal != null) {
       SCROLL.s += (SCROLL.goal - SCROLL.s) * (1 - Math.exp(-7 * dt));
@@ -13215,14 +13218,14 @@ window.GNS = GNS;
     }
     if (climbBeacon && climbBeacon.group.visible) {
       var bp = 0.5 + 0.5 * Math.sin(elapsed * 2.4);
-      climbBeacon.beamMat.opacity = 0.15 + 0.16 * bp;
-      climbBeacon.coreMat.opacity = 0.30 + 0.32 * bp;
+      climbBeacon.beamMat.opacity = 0.05 + 0.05 * bp;   /* 빛기둥은 은은하게(화면이 하얗게 뜨지 않게) */
+      climbBeacon.coreMat.opacity = 0.10 + 0.10 * bp;
       climbBeacon.ringMat.opacity = 0.42 + 0.4 * bp;
       climbBeacon.ring2Mat.opacity = 0.22 + 0.32 * bp;
       var brs = 1 + 0.07 * bp; climbBeacon.ring.scale.set(brs, brs, 1);
       var brs2 = 1 + 0.10 * (1 - bp); climbBeacon.ring2.scale.set(brs2, brs2, 1);
       climbBeacon.ring.rotation.z = elapsed * 0.5; climbBeacon.ring2.rotation.z = -elapsed * 0.35;
-      var cps = 26 + 12 * bp; climbBeacon.cap.scale.set(cps, cps, 1);
+      var cps = 12 + 5 * bp; climbBeacon.cap.scale.set(cps, cps, 1);
       var bgs = 56 + 16 * bp; climbBeacon.baseGlow.scale.set(bgs, bgs, 1);
     }
     if (stepMesh && stepMesh.visible) {
