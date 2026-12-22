@@ -19,8 +19,8 @@ function swap(file, re, val) {
   if (!m) throw new Error(file + ' 에서 ' + re + ' 못 찾음');
   s = s.replace(re, (all, a, b, c) => a + val + c); wr(file, s);
 }
-/* 1) math-3d */
-{
+/* 1) math-3d  (SKIP_3D=1 이면 건너뜀 — 3D 파일을 다른 작업이 고치는 중일 때) */
+if (!process.env.SKIP_3D) {
   let s = rd('math-3d.html');
   const re = /<script>(\/\* GNS 영어수학 · 2022 개정 수학 교육과정 3D 맵 — curriculum data[\s\S]*?\n\}\)\(\);\n(?:window\.GNS = GNS;\n)?)<\/script>/;
   const m = s.match(re); if (!m) throw new Error('math-3d 블록 없음');

@@ -136,9 +136,11 @@ const GNS = (function () {
     ['h2-line',      '직선의 방정식',             'ch2',   'geo',  '직선을 방정식으로 표현하고 두 직선의 평행·수직을 판별합니다.'],
     ['h2-circle',    '원의 방정식',               'ch2',   'geo',  '원을 방정식으로 나타내고 원과 직선의 위치 관계를 해석합니다.'],
     ['h2-move',      '도형의 이동',               'ch2',   'geo',  '평행이동·대칭이동으로 도형과 그래프가 옮겨지는 규칙을 다룹니다.'],
-    ['h2-set',       '집합과 명제',               'ch2',   'alg',  '집합의 연산과 명제의 참·거짓으로 논리를 세웁니다.'],
+    ['h2-set',       '집합',                      'ch2',   'alg',  '집합의 뜻과 포함 관계, 합집합·교집합·여집합의 연산을 다룹니다.'],
+    ['h2-prop',      '명제',                      'ch2',   'alg',  '명제와 조건, 역·대우, 필요·충분조건과 증명으로 논리를 세웁니다.'],
     ['h2-func',      '함수',                      'ch2',   'fn',   '합성함수·역함수로 함수 개념을 고등 수준으로 완성합니다.'],
-    ['h2-ratfn',     '유리함수와 무리함수',       'ch2',   'fn',   '분수식·근호식 함수의 그래프와 변환을 다룹니다.'],
+    ['h2-ratfn',     '유리함수',                  'ch2',   'fn',   '유리식의 계산과 유리함수 y = k/(x−p) + q 의 그래프·점근선을 다룹니다.'],
+    ['h2-irrfn',     '무리함수',                  'ch2',   'fn',   '무리식의 계산과 무리함수 y = √(a(x−p)) + q 의 그래프·변환을 다룹니다.'],
 
   /* ── 대수 ──────────────────────────────────── */
     ['s-exp',        '지수와 로그',               'alg',   'alg',  '지수법칙을 실수로 넓히고 그 역인 로그를 정의합니다.'],
@@ -231,15 +233,15 @@ const GNS = (function () {
     ['m1-coord','h2-plane'], ['m2-sim','h2-plane'], ['m2-pyth','h2-plane'], ['m3-sqrt','h2-plane'], ['h2-plane','h2-line'],
     ['m2-linfn','h2-line'], ['m2-linfn-eq','h2-line'], ['h2-plane','h2-circle'], ['h2-line','h2-circle'], ['m3-circle','h2-circle'],
     ['h1-quadeq','h2-circle'], ['h2-line','h2-move'], ['h2-circle','h2-move'], ['m3-quadfn','h2-move'], ['m1-prime','h2-set'],
-    ['m2-ineq','h2-set'], ['h2-set','h2-func'], ['m2-linfn','h2-func'], ['h1-quadfn','h2-func'], ['h2-func','h2-ratfn'],
-    ['h2-move','h2-ratfn'], ['h1-factor','h2-ratfn'], ['m3-sqrt','h2-ratfn'],
+    ['m2-ineq','h2-prop'], ['h2-set','h2-prop'], ['h2-set','h2-func'], ['m2-linfn','h2-func'], ['h1-quadfn','h2-func'], ['h2-func','h2-ratfn'],
+    ['h2-move','h2-ratfn'], ['h1-factor','h2-ratfn'], ['h2-ratfn','h2-irrfn'], ['h2-func','h2-irrfn'], ['m3-sqrt','h2-irrfn'],
 
     ['m2-poly','s-exp'], ['m3-sqrt','s-exp'], ['s-exp','s-expfn'], ['h2-func','s-expfn'], ['h2-move','s-expfn'],
     ['m3-sin','s-trig'], ['h2-func','s-trig'], ['h2-circle','s-trig'], ['s-trig','s-trigfn'], ['s-trigfn','s-trigapp'], ['m3-circle','s-trigapp'],
     ['m2-pyth','s-trigapp'], ['h2-func','s-seq'], ['m2-linfn','s-seq'], ['s-exp','s-seq'], ['s-seq','s-seqsum'], ['s-seqsum','s-induct'],
     ['h2-set','s-seqsum'],
 
-    ['h2-func','c1-limit'], ['h2-ratfn','c1-limit'], ['c1-limit','c1-cont'], ['c1-cont','c1-diff'], ['h2-line','c1-diff'], ['h1-poly','c1-diff'],
+    ['h2-func','c1-limit'], ['h2-ratfn','c1-limit'], ['h2-irrfn','c1-limit'], ['c1-limit','c1-cont'], ['c1-cont','c1-diff'], ['h2-line','c1-diff'], ['h1-poly','c1-diff'],
     ['c1-diff','c1-tan'], ['h2-line','c1-tan'], ['c1-diff','c1-incdec'], ['h1-eqineq','c1-incdec'], ['c1-incdec','c1-diffapp'], ['c1-tan','c1-diffapp'],
     ['c1-diff','c1-indef'], ['c1-indef','c1-int'], ['c1-int','c1-intapp'], ['c1-diffapp','c1-intapp'], ['h1-eqineq','c1-intapp'],
 
@@ -334,7 +336,7 @@ const GNS = (function () {
              'p-perm', 'p-comb', 'p-binom', 'p-prob', 'p-cond', 'p-indep', 'p-dist', 'p-normal', 'p-est'],
     common: ['h1-poly', 'h1-rem', 'h1-factor', 'h1-complex', 'h1-quadeq', 'h1-quadfn',
              'h1-eqineq', 'h1-perm', 'h1-matrix',
-             'h2-plane', 'h2-line', 'h2-circle', 'h2-move', 'h2-set', 'h2-func', 'h2-ratfn'],
+             'h2-plane', 'h2-line', 'h2-circle', 'h2-move', 'h2-set', 'h2-prop', 'h2-func', 'h2-ratfn', 'h2-irrfn'],
     middle: ['m1-lineq', 'm2-linfn', 'm2-sim', 'm2-pyth',
              'm3-sqrt', 'm3-factor', 'm3-quadeq', 'm3-quadfn', 'm3-sin', 'm3-circle']
   };
@@ -403,7 +405,7 @@ const GNS = (function () {
     /* 중1 */ 'm1-basic', 'm1-construct', 'm1-planefig', 'm1-stat',
     /* 중2 */ 'm2-trig', 'm2-quad', 'm2-sim', 'm2-pyth', 'm2-case', 'm2-prob',
     /* 중3 */ 'm3-sin', 'm3-circle', 'm3-stat',
-    /* 공통수학1 · 2 */ 'h1-perm', 'h2-set',
+    /* 공통수학1 · 2 */ 'h1-perm', 'h2-set', 'h2-prop',
     /* 확률과 통계 */ 'p-perm', 'p-comb', 'p-binom', 'p-prob', 'p-cond', 'p-indep', 'p-dist', 'p-normal', 'p-est',
     /* 기하 (수능 밖 심화) */ 'g-parab', 'g-ellipse', 'g-hyper', 'g-conic', 'g-space', 'g-coord', 'g-vector', 'g-dot', 'g-veceq'
   ];
@@ -518,7 +520,9 @@ const GNS = (function () {
     'c1-limit': ['c1-limit', 'c1-cont'], 'c1-diffapp': ['c1-tan', 'c1-incdec', 'c1-diffapp'], 'c1-int': ['c1-indef', 'c1-int'],
     'p-case': ['p-perm', 'p-comb', 'p-binom'], 'p-cond': ['p-cond', 'p-indep'], 'p-dist': ['p-dist', 'p-normal'],
     'c2-seq': ['c2-seq', 'c2-series'], 'c2-diff': ['c2-expdiff', 'c2-trigdiff', 'c2-diff'], 'c2-int': ['c2-intfn', 'c2-int'],
-    'g-conic': ['g-parab', 'g-ellipse', 'g-hyper', 'g-conic'], 'g-space': ['g-space', 'g-coord'], 'g-vector': ['g-vector', 'g-dot', 'g-veceq']
+    'g-conic': ['g-parab', 'g-ellipse', 'g-hyper', 'g-conic'], 'g-space': ['g-space', 'g-coord'], 'g-vector': ['g-vector', 'g-dot', 'g-veceq'],
+    /* 2026-12-23 원장님 — 공통수학2 집합/명제, 유리함수/무리함수 분리 */
+    'h2-set': ['h2-set', 'h2-prop'], 'h2-ratfn': ['h2-ratfn', 'h2-irrfn']
   };
   /* 새 단원 → 그 단원을 함께 다루던 옛 시험지 코드(새 시험지가 생기기 전까지 이 시험지로 친다) */
   const LEGACY_SHEET = {};
