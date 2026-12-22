@@ -173,7 +173,7 @@ html.in-desk header .rnav{display:none}
   <label>학생<select id="rS"></select></label><label>날짜<input type="date" id="rD"></label>
   <label>단원·시험명<input id="rU" placeholder="예: 정수의 덧셈"></label>
   <label>점수<input id="rP" type="number" min="0" max="100" style="width:80px"></label>
-  <label>통과<select id="rO"><option value="1">통과</option><option value="0">미통과</option></select></label>
+  <label>통과<select id="rO"><option value="1">통과</option><option value="0">다시 도전</option></select></label>
   <label>메모<input id="rM"></label><button class="b" id="rAdd">추가</button></div></div>
  <div class="card"><h2>성적 목록 <small id="rCnt"></small></h2><div class="row" style="margin-bottom:8px"><label>학생 필터<select id="rF"></select></label></div>
  <div class="scroll"><table><thead><tr><th>날짜<th>학생<th>단원·시험<th>점수<th>결과<th>메모<th></tr></thead><tbody id="rT"></tbody></table></div></div>
@@ -195,7 +195,7 @@ html.in-desk header .rnav{display:none}
    <button class="b g" id="hGo">📝 AI 오답 맞춤 숙제 만들기</button>
    <label>숙제문항 수 <select id="hN"><option value="5">5</option><option value="8" selected>8</option><option value="10">10</option></select>문항</label>
    <label><input type="checkbox" id="hSol" checked> 정답·풀이 포함</label>
-   <span class="tip">미통과·낮은 점수 단원과 오답 문항·메모를 모아 학생 학년에 맞는 실제 문제로 출제합니다.</span>
+   <span class="tip">아직 통과 못 한 시험·낮은 점수 단원과 오답 문항·메모를 모아 학생 학년에 맞는 실제 문제로 출제합니다.</span>
   </div></div>
  <div class="sheet" id="sheet"><p class="mut" style="text-align:center">학생과 기간을 고르고 “성적표 만들기”를 눌러 주세요.</p></div>
  <div class="hwbar no-print" id="hwBar" hidden><b>📝 오답 맞춤 숙제지 (A4)</b><span class="mut">분석·문항·정답은 아래에서 바로 고칠 수 있어요</span><button class="b g" id="hRe">🔄 다시 생성</button><button class="b" id="hPr">🖨️ 숙제지 인쇄 / PDF 저장</button></div>
@@ -224,7 +224,7 @@ html.in-desk header .rnav{display:none}
   <div id="mList"></div></div>
 </section>
 <section id="data" class="tab no-print" hidden>
- <div class="card"><h2>시험 결과 붙여넣기</h2><p class="mut">엑셀·구글시트에서 복사하거나 CSV로 붙여넣으세요. 첫 줄은 <b>이름,날짜,단원,점수,통과</b> 순서입니다. 통과는 O/X 또는 통과/미통과로 적어요. 없는 학생은 자동 등록돼요.</p>
+ <div class="card"><h2>시험 결과 붙여넣기</h2><p class="mut">엑셀·구글시트에서 복사하거나 CSV로 붙여넣으세요. 첫 줄은 <b>이름,날짜,단원,점수,통과</b> 순서입니다. 통과는 O/X 또는 통과/다시 도전으로 적어요. 없는 학생은 자동 등록돼요.</p>
  <textarea id="iT" rows="6" style="width:100%" placeholder="이름,날짜,단원,점수,통과&#10;김하늘,2026-12-01,정수의 덧셈,92,O"></textarea>
  <div class="row" style="margin-top:8px"><button class="b" id="iGo">가져오기</button><span id="iMsg" class="mut"></span></div></div>
  <div class="card"><h2>시험장·진도 데이터 연동</h2><p class="mut">이 화면은 <b>같은 브라우저</b>의 시험장(exam-zone.html)이 저장한 <b>실제 채점 기록·학생 명부</b>을 그대로 읽어 성적표를 만듭니다. <span id="liveInfo" class="mut">불러오는 중…</span></p>
@@ -237,7 +237,7 @@ html.in-desk header .rnav{display:none}
 </main>
 <script>try{if(window.self!==window.top)document.documentElement.classList.add('in-desk')}catch(e){document.documentElement.classList.add('in-desk')}</script>
 <script src="gns-wallet.js?v=19"></script>
-<script src="gns-curriculum.js?v=6"></script>
+<script src="gns-curriculum.js?v=7"></script>
 <script>
 (function(){
   const L=window.GNS_LOCK||null, g=document.getElementById('rgate');
@@ -375,7 +375,7 @@ const tr=cells=>{const r=document.createElement("tr");cells.forEach(c=>{const d=
 function fillSel(sel,all){const v=sel.value;sel.replaceChildren();if(all){const o=el("option","전체");o.value="";sel.append(o)}
  allStudents().forEach(s=>{const o=el("option",s.name+(s.grade?" ("+s.grade+")":"")+(s.live?" · 실제":""));o.value=s.id;sel.append(o)});
  if([...sel.options].some(o=>o.value===v))sel.value=v}
-function resultCell(p){return el("span",p?"통과":"미통과",p?"ok":"no")}
+function resultCell(p){return el("span",p?"통과":"다시 도전",p?"ok":"no")}
 function render(){
  ["rS","pS"].forEach(i=>fillSel($(i)));fillSel($("rF"),true);
  const f=$("rF").value;
@@ -571,7 +571,7 @@ function phEditor(side,it,id){
  const t=el("table");t.className="ans";const h=el("thead");h.innerHTML="<tr><th>문항<th>학생 답<th>정답<th>채점 (눌러서 고치기)</tr>";t.append(h);const b=el("tbody");
  const sum=el("p","","mut"),save=el("button","💾 고친 채점 저장","b");save.disabled=true;
  const paint=()=>{const c=phCalc(it,ed),n=Object.keys(ed).length;
-  sum.textContent=(n?"고친 문항 "+n+"개 · 점수 "+(it.score!=null?it.score:"—")+"점 → "+c.score+"점"+(c.score>=PASS?" (통과)":" (미통과)"):"AI 채점 "+(it.score!=null?it.score+"점":"")+" · 고칠 문항을 누르세요")+(ans.some(a=>a.ed)?" · ✏️ 원장님이 고친 적 있음":"");
+  sum.textContent=(n?"고친 문항 "+n+"개 · 점수 "+(it.score!=null?it.score:"—")+"점 → "+c.score+"점"+(c.score>=PASS?" (통과)":" (다시 도전)"):"AI 채점 "+(it.score!=null?it.score+"점":"")+" · 고칠 문항을 누르세요")+(ans.some(a=>a.ed)?" · ✏️ 원장님이 고친 적 있음":"");
   save.disabled=!n};
  ans.forEach((a,i)=>{
   const m=phMax(a),cell=el("span");cell.style.cssText="display:flex;gap:4px;align-items:center;flex-wrap:wrap";
@@ -603,7 +603,7 @@ function phEditor(side,it,id){
    if(sug.length)PH.sug[id]=sug;
    const li=PH.items.find(x=>x.id===id);if(li)li.score=j.score;
    let msg="✅ 보관함 채점을 고쳤어요 · "+j.score+"점";
-   try{const r=await phSyncRecord(it,j.score);msg+=r?" · 성적·진도표에도 반영 ("+(r.pass?"통과":"미통과")+")":" · ⚠ 성적 기록을 찾지 못해 보관함 점수만 고쳤어요"}catch(e2){msg+=" · ⚠ 성적 기록 반영 실패: "+String(e2.message||e2).slice(0,60)}
+   try{const r=await phSyncRecord(it,j.score);msg+=r?" · 성적·진도표에도 반영 ("+(r.pass?"통과":"다시 도전")+")":" · ⚠ 성적 기록을 찾지 못해 보관함 점수만 고쳤어요"}catch(e2){msg+=" · ⚠ 성적 기록 반영 실패: "+String(e2.message||e2).slice(0,60)}
    phSetRev(id,true);phStat(msg,"ok");phRender();phOpen(id);
   }catch(e){phStat("⚠ 저장 실패 · "+String(e.message||e),"no");setBusy(save,false)}
  };
@@ -1043,12 +1043,12 @@ function aiFacts(s,rs){
  if(an.stages.length)L.push("단계별 평균: "+an.stages.map(x=>stageName(x.k)+" "+x.avg+"점("+x.n+"회)").join(" / "));
  const u={};rs.forEach(r=>{(u[r.unit||""]=u[r.unit||""]||[]).push(r)});
  L.push("단원별: "+Object.keys(u).map(k=>{const a=u[k],best=Math.max.apply(null,a.map(r=>r.score)),last=a[a.length-1];
-  return unitName(k)+" 최고 "+best+"점 · 최근 "+last.score+"점 "+(last.pass?"통과":"미통과")}).join(" / "));
+  return unitName(k)+" 최고 "+best+"점 · 최근 "+last.score+"점 "+(last.pass?"통과":"다시 도전")}).join(" / "));
  if(an.weakTop.length)L.push("자주 나온 약점: "+an.weakTop.join(", "));
  if(an.retest.length)L.push("아직 통과하지 못한 시험: "+an.retest.join(", "));
  L.push("시험 기록(오래된 순):");
  L.push(rs.slice(-24).map(r=>{
-  const b=[r.date,unitName(r.unit),r.stage?stageName(r.stage):"",r.score+"점",r.pass?"통과":"미통과"];
+  const b=[r.date,unitName(r.unit),r.stage?stageName(r.stage):"",r.score+"점",r.pass?"통과":"다시 도전"];
   if(r.timeMs)b.push(fmtDur(r.timeMs));
   if(r.wrong&&r.wrong.length)b.push("틀린 문항 "+r.wrong.slice(0,12).join(","));
   if(r.weak&&r.weak.length)b.push("약점 "+r.weak.slice(0,4).join(","));
@@ -1105,7 +1105,7 @@ function hwPrompt(s,A,B,n){
  return ["너는 대구 봉무동 지엔에스(GNS)영어수학학원의 수학 선생님이다. 아래 학생의 오답 기록으로 '오답 맞춤 숙제'를 낸다.",
   "","[기록]",aiFacts(s,rs),"",
   "[출제 규칙]",
-  "- 총 "+n+"문항. "+(s.grade?s.grade+" " : "")+"수준의 실제 수학 문제를 새로 만든다. 기록에 나온 미통과·낮은 점수 단원과 약점 개념을 중심으로 하고, 같은 유형의 틀린 문항 번호를 반드시 다시 다룬다.",
+  "- 총 "+n+"문항. "+(s.grade?s.grade+" " : "")+"수준의 실제 수학 문제를 새로 만든다. 기록에 나온 아직 통과 못 한 시험·낮은 점수 단원과 약점 개념을 중심으로 하고, 같은 유형의 틀린 문항 번호를 반드시 다시 다룬다.",
   "- 난이도는 1~2번 개념 확인, 3~"+Math.max(3,n-3)+"번 기본 계산, 그 뒤는 응용·서술형으로 올린다.",
   "- 문제는 학생이 종이에 혼자 풀 수 있게 조건과 값이 분명해야 하고, 답이 하나로 정해져야 한다.",
   "- 수식은 유니코드로 쓴다: ² ³ √ × ÷ ≤ ≥ ≠ π ∠ °, 분수는 3/4, 범위는 x ≥ 2 처럼. 그림이 필요한 문제는 내지 않는다.",

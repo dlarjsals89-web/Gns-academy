@@ -399,7 +399,7 @@ const GNS = (function () {
        · 경우의 수·확률·집합과 명제 — 세고 따지는 단원
      여기 없는 단원은 모두 3단계(개념·계산력·응용력)입니다. */
   const NO_CALC = [
-    /* 초4 */ 'e34-move', 'e34-plane', 'e34-angle', 'e34-circle', 'e34-tri', 'e34-graph',
+    /* 초4 */ 'e34-move', 'e34-plane', 'e34-angle', 'e34-circle', 'e34-tri', 'e34-graph', 'e34-polygon',   /* 다각형(2026-12-23): 계산력 시험지가 없는 도형 단원인데 목록에서 빠져 3단계로 잡혀 있었다 */
     /* 초5 */ 'e56-cong', 'e56-cuboid', 'e56-avg', 'e56-prob',
     /* 초6 */ 'e56-prism', 'e56-round', 'e56-cube', 'e56-line',
     /* 중1 */ 'm1-basic', 'm1-construct', 'm1-planefig', 'm1-stat',
