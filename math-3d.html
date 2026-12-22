@@ -2414,6 +2414,7 @@ create policy gns_state_rw on public.gns_state
 </script>
 <script>/* GNS 영어수학 · 2022 개정 수학 교육과정 3D 맵 — curriculum data
    106 units, 5 domains, 12 tiers (초4 → 확률과 통계 → 수능 밖 심화). No student data anywhere in this file.
+   2026-12-22: 2022 개정 재검토 — 평면도형의 이동(초4)·수의 범위와 어림하기(초5)·공간과 입체(초6) 신설, 미적분1·확통·미적분2·기하 소단원 분리(9·9·9·9), 기하 순서 이차곡선→공간→벡터.
    2026-12-20: 2022 개정 맞춤 — e34-num 큰 수 · e34-graph 막대+꺾은선 · e56-line 여러 가지 그래프 · 초6 원의 넓이(e56-carea) 신설 · 중2 통계(m2-stat) 삭제(중3과 겹침) · 미적분2 도함수의 활용·정적분의 활용 신설.
    2026-12-12: 초5 「다각형」(e56-poly) 삭제 · 확률과 통계 「경우의 수와 이항정리」(p-case) 신설 · 관문(gate) 9개 계산.
    (머리말의 단원 수가 101로 적혀 있던 것을 실제 배열(102)에 맞춰 고침 — 2026-12-12) */
@@ -2439,9 +2440,7 @@ const GNS = (function () {
     { id: 'alg',   label: '대수',            short: '대수',          stage: 'high', exam: true  },
     { id: 'cal',   label: '미적분1',         short: '미적분1',       stage: 'high', exam: true  },
     { id: 'prob',  label: '확률과 통계',     short: '확률과통계',    stage: 'high', exam: true  },
-    { id: 'cal2',  label: '미적분2',         short: '미적분2',       stage: 'high', exam: false },
-    { id: 'geom',  label: '기하',            short: '기하',          stage: 'high', exam: false },
-    { id: 'goal',  label: '수능',            short: '수능',          stage: 'high', exam: false },
+    { id: 'adv',   label: '기하·미적분2',    short: '기하·미적2',    stage: 'high', exam: false },
   ];
 
   /* 수능 수학 완주 지점 — 2022 개정 수능 수학 범위는 공통수학1·2 + 선택(대수·미적분Ⅰ·확률과 통계)까지 */
@@ -2460,6 +2459,7 @@ const GNS = (function () {
     ['e34-frac',     '분수와 소수',               'e4',    'alg',  '전체를 나누어 나타내는 분수와 소수의 첫 개념입니다.'],
     ['e34-add',      '분수·소수의 덧셈과 뺄셈',   'e4',    'alg',  '같은 단위끼리 더하고 빼는 원리를 분수·소수로 옮깁니다.'],
     ['e34-plane',    '평면도형',                  'e4',    'geo',  '선분·직선·각, 다각형의 기본 요소를 익힙니다.'],
+    ['e34-move',     '평면도형의 이동',           'e4',    'geo',  '밀기·뒤집기·돌리기로 도형이 어떻게 바뀌는지, 점의 이동을 위치와 방향으로 설명합니다.'],
     ['e34-angle',    '각도',                      'e4',    'geo',  '각의 크기를 재고 어림하며 도형의 성질을 수치로 봅니다.'],
     ['e34-circle',   '원',                        'e4',    'geo',  '원의 중심·반지름·지름과 컴퍼스 작도를 배웁니다.'],
     ['e34-tri',      '삼각형과 사각형',           'e4',    'geo',  '변과 각에 따라 도형을 분류하는 사고를 시작합니다.'],
@@ -2470,6 +2470,7 @@ const GNS = (function () {
 
   /* ── 초5 ───────────────────────────────────── */
     ['e56-mixed',    '자연수의 혼합 계산',        'e5',    'alg',  '계산 순서를 지켜 여러 연산이 섞인 식을 정확히 계산합니다.'],
+    ['e56-est',      '수의 범위와 어림하기',      'e5',    'alg',  '이상·이하·초과·미만으로 범위를 나타내고 올림·버림·반올림으로 어림합니다.'],
     ['e56-div',      '약수와 배수',               'e5',    'alg',  '약수·배수·공약수·공배수로 수의 관계를 들여다봅니다.'],
     ['e56-fracop',   '약분과 통분',               'e5',    'alg',  '분수를 같은 크기로 맞추는 통분이 분수 계산의 열쇠입니다.'],
     ['e56-fracadd',  '분수의 덧셈과 뺄셈',        'e5',    'alg',  '통분을 이용해 분모가 다른 분수를 더하고 뺍니다.'],
@@ -2487,6 +2488,7 @@ const GNS = (function () {
     ['e56-decdiv',   '소수의 나눗셈',             'e6',    'alg',  '나누어떨어지지 않는 경우까지 나눗셈을 확장합니다.'],
     ['e56-prism',    '각기둥과 각뿔',             'e6',    'geo',  '밑면과 옆면의 구조로 기둥과 뿔을 구분합니다.'],
     ['e56-round',    '원기둥·원뿔·구',            'e6',    'geo',  '곡면을 가진 입체도형의 요소를 이해합니다.'],
+    ['e56-cube',     '공간과 입체',               'e6',    'geo',  '쌓기나무로 만든 입체를 위·앞·옆에서 본 모양으로 나타내고 쌓기나무 개수를 셉니다.'],
     ['e56-carea',    '원의 넓이',                 'e6',    'geo',  '원주와 원주율을 알고 원의 넓이를 어림하고 공식으로 구합니다.'],
     ['e56-vol',      '넓이와 부피',               'e6',    'geo',  '부피 단위와 겉넓이·부피 계산으로 공간 양감을 키웁니다.'],
     ['e56-ratio',    '비와 비율',                 'e6',    'fn',   '두 양을 비교하는 비율 개념은 중학 함수의 씨앗입니다.'],
@@ -2561,34 +2563,52 @@ const GNS = (function () {
     ['s-induct',     '수학적 귀납법',             'alg',   'fn',   '수열의 귀납적 정의와 수학적 귀납법으로 증명하는 힘을 기릅니다.'],
 
   /* ── 미적분1 ───────────────────────────────── */
-    ['c1-limit',     '함수의 극한과 연속',        'cal',   'fn',   '다가가는 방식으로 함수의 값을 따지는 미적분의 입구입니다.'],
+    ['c1-limit',     '함수의 극한',               'cal',   'fn',   '다가가는 방식으로 함수의 값을 따지고 극한의 성질로 계산합니다.'],
+    ['c1-cont',      '함수의 연속',               'cal',   'fn',   '연속의 뜻과 성질, 최대·최소 정리와 사잇값 정리를 다룹니다.'],
     ['c1-diff',      '미분계수와 도함수',         'cal',   'fn',   '순간변화율로 도함수를 정의하고 미분 공식을 익힙니다.'],
-    ['c1-diffapp',   '도함수의 활용',             'cal',   'fn',   '접선·증감·극값·최적화로 미분을 문제 해결에 씁니다.'],
-    ['c1-int',       '부정적분과 정적분',         'cal',   'fn',   '미분의 역연산으로 넓이를 구하는 정적분을 세웁니다.'],
+    ['c1-tan',       '접선의 방정식과 평균값 정리', 'cal', 'fn',   '곡선 위의 접선을 구하고 롤의 정리·평균값 정리를 이해합니다.'],
+    ['c1-incdec',    '함수의 증가·감소와 극대·극소', 'cal', 'fn',  '도함수의 부호로 증가·감소를 판정하고 극값을 구합니다.'],
+    ['c1-diffapp',   '도함수의 활용',             'cal',   'fn',   '그래프 개형·최대최소·방정식과 부등식·속도와 가속도에 미분을 씁니다.'],
+    ['c1-indef',     '부정적분',                  'cal',   'fn',   '미분의 역연산으로 다항함수의 부정적분을 구합니다.'],
+    ['c1-int',       '정적분',                    'cal',   'fn',   '정적분의 뜻과 성질, 미적분의 기본정리를 다룹니다.'],
     ['c1-intapp',    '정적분의 활용',             'cal',   'fn',   '넓이·속도·거리 등 정적분으로 양을 계산합니다.'],
 
   /* ── 확률과 통계 ───────────────────────────── */
-    ['p-case',       '경우의 수와 이항정리',      'prob',  'stat', '순열·조합·중복순열과 이항정리로 세는 힘을 세웁니다 — 확률분포의 선수입니다.'],
-    ['p-prob',       '확률의 뜻과 활용',          'prob',  'stat', '확률의 공리와 덧셈정리로 확률 계산을 체계화합니다.'],
-    ['p-cond',       '조건부확률',                'prob',  'stat', '조건이 주어졌을 때의 확률과 독립을 다룹니다.'],
-    ['p-dist',       '확률분포',                  'prob',  'stat', '이산·연속 확률변수와 정규분포를 이해합니다.'],
+    ['p-perm',       '여러 가지 순열',            'prob',  'stat', '중복순열과 같은 것이 있는 순열로 경우의 수를 셉니다.'],
+    ['p-comb',       '중복조합',                  'prob',  'stat', '중복을 허락해 순서 없이 고르는 경우의 수를 셉니다.'],
+    ['p-binom',      '이항정리',                  'prob',  'stat', '이항정리로 전개식의 계수를 구하고 이항계수의 성질을 탐구합니다.'],
+    ['p-prob',       '확률의 뜻과 활용',          'prob',  'stat', '확률의 공리와 덧셈정리, 여사건의 확률로 확률 계산을 체계화합니다.'],
+    ['p-cond',       '조건부확률',                'prob',  'stat', '조건이 주어졌을 때의 확률과 확률의 곱셈정리를 다룹니다.'],
+    ['p-indep',      '사건의 독립과 독립시행',    'prob',  'stat', '두 사건의 독립·종속을 판정하고 독립시행의 확률을 구합니다.'],
+    ['p-dist',       '이산확률분포와 이항분포',   'prob',  'stat', '이산확률변수의 평균·분산과 이항분포를 이해합니다.'],
+    ['p-normal',     '연속확률분포와 정규분포',   'prob',  'stat', '연속확률변수와 정규분포·표준정규분포로 확률을 구합니다.'],
     ['p-est',        '통계적 추정',               'prob',  'stat', '표본으로 모평균·모비율을 추정하는 원리를 배웁니다.'],
 
-  /* ── 기하·미적분2 ──────────────────────────── */
-    ['g-conic',      '이차곡선',                  'geom',   'geo',  '포물선·타원·쌍곡선을 방정식과 성질로 분석합니다.'],
-    ['g-vector',     '평면벡터',                  'geom',   'geo',  '벡터의 연산과 내적으로 도형을 새롭게 봅니다.'],
-    ['g-space',      '공간도형과 공간좌표',       'geom',   'geo',  '3차원 위치와 도형을 좌표로 계산합니다.'],
-    ['c2-seq',       '수열의 극한',               'cal2',   'fn',   '무한수열의 수렴과 급수의 합을 다룹니다.'],
-    ['c2-diff',      '여러 가지 미분법',          'cal2',   'fn',   '삼각·지수·로그·합성함수의 미분을 익힙니다.'],
-    ['c2-int',       '여러 가지 적분법',          'cal2',   'fn',   '치환·부분적분으로 다양한 함수의 적분을 계산합니다.'],
-    ['c2-diffapp',   '도함수의 활용(미적분2)',    'cal2',   'fn',   '지수·로그·삼각함수의 극값·변곡점·그래프 개형과 속도·가속도를 다룹니다.'],
-    ['c2-intapp',    '정적분의 활용(미적분2)',    'cal2',   'fn',   '정적분과 급수, 넓이·부피, 움직인 거리를 여러 함수로 구합니다.'],
+  /* ── 미적분2 · 기하 (수능 밖 심화) ──────────── */
+    ['c2-seq',       '수열의 극한',               'adv',   'fn',   '무한수열의 수렴·발산과 극한값의 계산을 다룹니다.'],
+    ['c2-series',    '급수',                      'adv',   'fn',   '급수의 수렴과 등비급수의 합을 구합니다.'],
+    ['c2-expdiff',   '지수함수와 로그함수의 미분', 'adv',  'fn',   '지수·로그함수의 극한과 도함수를 구합니다.'],
+    ['c2-trigdiff',  '삼각함수의 미분',           'adv',   'fn',   '삼각함수의 덧셈정리와 극한으로 삼각함수를 미분합니다.'],
+    ['c2-diff',      '여러 가지 미분법',          'adv',   'fn',   '몫·합성함수·매개변수·음함수·역함수의 미분과 이계도함수를 익힙니다.'],
+    ['c2-diffapp',   '도함수의 활용(미적분2)',    'adv',   'fn',   '지수·로그·삼각함수의 극값·변곡점·그래프 개형과 속도·가속도를 다룹니다.'],
+    ['c2-intfn',     '여러 가지 함수의 적분',     'adv',   'fn',   '지수·로그·삼각함수 등 여러 가지 함수의 부정적분을 구합니다.'],
+    ['c2-int',       '치환적분과 부분적분',       'adv',   'fn',   '치환적분법과 부분적분법으로 적분을 계산합니다.'],
+    ['c2-intapp',    '정적분의 활용(미적분2)',    'adv',   'fn',   '정적분과 급수, 넓이·부피, 움직인 거리를 여러 함수로 구합니다.'],
+    ['g-parab',      '포물선',                    'adv',   'geo',  '초점과 준선으로 포물선의 방정식과 성질을 다룹니다.'],
+    ['g-ellipse',    '타원',                      'adv',   'geo',  '두 초점까지 거리의 합으로 타원의 방정식과 성질을 다룹니다.'],
+    ['g-hyper',      '쌍곡선',                    'adv',   'geo',  '두 초점까지 거리의 차로 쌍곡선의 방정식과 점근선을 다룹니다.'],
+    ['g-conic',      '이차곡선과 직선',           'adv',   'geo',  '이차곡선과 직선의 위치 관계와 접선의 방정식을 구합니다.'],
+    ['g-space',      '직선과 평면의 위치 관계',   'adv',   'geo',  '공간에서 직선·평면의 위치 관계, 삼수선의 정리, 정사영을 다룹니다.'],
+    ['g-coord',      '공간좌표',                  'adv',   'geo',  '공간좌표로 두 점 사이 거리·내분점과 구의 방정식을 구합니다.'],
+    ['g-vector',     '벡터의 연산',               'adv',   'geo',  '벡터의 뜻과 덧셈·뺄셈·실수배를 다룹니다.'],
+    ['g-dot',        '벡터의 성분과 내적',        'adv',   'geo',  '평면벡터의 성분과 내적으로 길이·각을 계산합니다.'],
+    ['g-veceq',      '벡터와 도형의 방정식',      'adv',   'geo',  '벡터로 직선과 원의 방정식을 나타냅니다.'],
   ];
 
   /* 선수 → 후수 */
   const EDGES = [  /* 선수 → 후수 — 2022 개정 교육과정 기준 재정비(2026-12-18): '먼저 반드시 알아야 하는 단원'만, 간접 선수는 사슬로 */
     ['e34-num','e34-mul'], ['e34-mul','e34-frac'], ['e34-frac','e34-add'], ['e34-plane','e34-angle'], ['e34-plane','e34-circle'],
-    ['e34-angle','e34-tri'], ['e34-num','e34-meas'], ['e34-num','e34-graph'], ['e34-num','e34-rule'], ['e34-tri','e34-polygon'],
+    ['e34-angle','e34-tri'], ['e34-num','e34-meas'], ['e34-num','e34-graph'], ['e34-num','e34-rule'], ['e34-tri','e34-polygon'], ['e34-plane','e34-move'], ['e34-move','e56-cong'], ['e34-num','e56-est'], ['e56-cuboid','e56-cube'], ['e56-prism','e56-cube'],
     ['e34-mul','e56-mixed'], ['e56-mixed','e56-div'], ['e56-div','e56-fracop'], ['e34-frac','e56-fracop'], ['e56-fracop','e56-fracadd'],
     ['e34-add','e56-fracadd'], ['e56-fracop','e56-fracmul'], ['e56-fracmul','e56-decmul'], ['e34-add','e56-decmul'], ['e34-tri','e56-cong'],
     ['e34-tri','e56-cuboid'], ['e34-polygon','e56-area'], ['e34-meas','e56-area'], ['e34-rule','e56-pattern'], ['e34-graph','e56-avg'],
@@ -2631,20 +2651,21 @@ const GNS = (function () {
     ['m2-pyth','s-trigapp'], ['h2-func','s-seq'], ['m2-linfn','s-seq'], ['s-exp','s-seq'], ['s-seq','s-seqsum'], ['s-seqsum','s-induct'],
     ['h2-set','s-seqsum'],
 
-    ['h2-func','c1-limit'], ['h2-ratfn','c1-limit'], ['c1-limit','c1-diff'], ['h2-line','c1-diff'], ['h1-poly','c1-diff'],
-    ['c1-diff','c1-diffapp'], ['h1-eqineq','c1-diffapp'], ['h2-line','c1-diffapp'], ['c1-diff','c1-int'], ['c1-int','c1-intapp'],
-    ['c1-diffapp','c1-intapp'], ['h1-eqineq','c1-intapp'],
+    ['h2-func','c1-limit'], ['h2-ratfn','c1-limit'], ['c1-limit','c1-cont'], ['c1-cont','c1-diff'], ['h2-line','c1-diff'], ['h1-poly','c1-diff'],
+    ['c1-diff','c1-tan'], ['h2-line','c1-tan'], ['c1-diff','c1-incdec'], ['h1-eqineq','c1-incdec'], ['c1-incdec','c1-diffapp'], ['c1-tan','c1-diffapp'],
+    ['c1-diff','c1-indef'], ['c1-indef','c1-int'], ['c1-int','c1-intapp'], ['c1-diffapp','c1-intapp'], ['h1-eqineq','c1-intapp'],
 
-    ['h1-perm','p-case'], ['p-case','p-prob'], ['m2-prob','p-prob'], ['h2-set','p-prob'], ['p-prob','p-cond'],
-    ['p-case','p-dist'], ['p-cond','p-dist'], ['s-seqsum','p-dist'], ['m3-stat','p-dist'], ['p-dist','p-est'],
-    ['m3-stat','p-est'],
+    ['h1-perm','p-perm'], ['p-perm','p-comb'], ['p-comb','p-binom'], ['p-perm','p-prob'], ['m2-prob','p-prob'], ['h2-set','p-prob'],
+    ['p-prob','p-cond'], ['p-cond','p-indep'], ['p-indep','p-dist'], ['p-binom','p-dist'], ['s-seqsum','p-dist'], ['m3-stat','p-dist'],
+    ['p-dist','p-normal'], ['p-normal','p-est'], ['m3-stat','p-est'],
 
-    ['h2-circle','g-conic'], ['h2-move','g-conic'], ['h1-quadeq','g-conic'], ['m3-quadfn','g-conic'], ['h2-plane','g-vector'],
-    ['h2-line','g-vector'], ['h2-circle','g-vector'], ['m3-sin','g-vector'], ['m1-solid','g-space'], ['h2-plane','g-space'],
-    ['m2-pyth','g-space'], ['m3-sin','g-space'], ['s-seq','c2-seq'], ['s-seqsum','c2-seq'], ['c1-limit','c2-seq'],
-    ['c1-diffapp','c2-diff'], ['s-trig','c2-diff'], ['s-expfn','c2-diff'], ['c2-seq','c2-diff'], ['c2-diff','c2-int'],
-    ['c1-int','c2-int'], ['c1-intapp','c2-int'], ['c2-seq','c2-int'],
-    ['c2-diff','c2-diffapp'], ['c1-diffapp','c2-diffapp'], ['c2-int','c2-intapp'], ['c1-intapp','c2-intapp'], ['c2-diffapp','c2-intapp'],
+    ['s-seq','c2-seq'], ['s-seqsum','c2-seq'], ['c1-limit','c2-seq'], ['c2-seq','c2-series'], ['s-expfn','c2-expdiff'], ['c1-diff','c2-expdiff'],
+    ['s-trig','c2-trigdiff'], ['c2-expdiff','c2-trigdiff'], ['c2-trigdiff','c2-diff'], ['c1-diffapp','c2-diff'], ['c2-diff','c2-diffapp'],
+    ['c1-diffapp','c2-diffapp'], ['c2-diff','c2-intfn'], ['c1-int','c2-intfn'], ['c2-intfn','c2-int'], ['c2-int','c2-intapp'], ['c1-intapp','c2-intapp'],
+    ['c2-diffapp','c2-intapp'], ['c2-series','c2-intapp'],
+    ['h2-move','g-parab'], ['m3-quadfn','g-parab'], ['h2-circle','g-ellipse'], ['g-parab','g-ellipse'], ['g-ellipse','g-hyper'], ['g-hyper','g-conic'],
+    ['h1-quadeq','g-conic'], ['m1-solid','g-space'], ['m2-pyth','g-space'], ['m3-sin','g-space'], ['g-space','g-coord'], ['h2-plane','g-coord'],
+    ['h2-plane','g-vector'], ['h2-line','g-vector'], ['g-vector','g-dot'], ['m3-sin','g-dot'], ['g-dot','g-veceq'], ['h2-circle','g-veceq'],
   ];
 
   /* 상담용 발표 코스 (스텝 = 단원 + 설명) */
@@ -2721,8 +2742,8 @@ const GNS = (function () {
        · 기하 · 미적분Ⅱ는 2028 수능 범위에서 제외(진로선택) → 붉은 테두리 없음. */
   const NEED = {
     direct: ['s-exp', 's-expfn', 's-trig', 's-trigfn', 's-trigapp', 's-seq', 's-seqsum', 's-induct',
-             'c1-limit', 'c1-diff', 'c1-diffapp', 'c1-int', 'c1-intapp',
-             'p-prob', 'p-cond', 'p-dist', 'p-est'],
+             'c1-limit', 'c1-cont', 'c1-diff', 'c1-tan', 'c1-incdec', 'c1-diffapp', 'c1-indef', 'c1-int', 'c1-intapp',
+             'p-perm', 'p-comb', 'p-binom', 'p-prob', 'p-cond', 'p-indep', 'p-dist', 'p-normal', 'p-est'],
     common: ['h1-poly', 'h1-rem', 'h1-factor', 'h1-complex', 'h1-quadeq', 'h1-quadfn',
              'h1-eqineq', 'h1-perm', 'h1-matrix',
              'h2-plane', 'h2-line', 'h2-circle', 'h2-move', 'h2-set', 'h2-func', 'h2-ratfn'],
@@ -2788,15 +2809,15 @@ const GNS = (function () {
        · 경우의 수·확률·집합과 명제 — 세고 따지는 단원
      여기 없는 단원은 모두 3단계(개념·계산력·응용력)입니다. */
   const NO_CALC = [
-    /* 초4 */ 'e34-plane', 'e34-angle', 'e34-circle', 'e34-tri', 'e34-graph',
+    /* 초4 */ 'e34-move', 'e34-plane', 'e34-angle', 'e34-circle', 'e34-tri', 'e34-graph',
     /* 초5 */ 'e56-cong', 'e56-cuboid', 'e56-avg', 'e56-prob',
-    /* 초6 */ 'e56-prism', 'e56-round', 'e56-line',
+    /* 초6 */ 'e56-prism', 'e56-round', 'e56-cube', 'e56-line',
     /* 중1 */ 'm1-basic', 'm1-construct', 'm1-planefig', 'm1-stat',
     /* 중2 */ 'm2-trig', 'm2-quad', 'm2-sim', 'm2-pyth', 'm2-case', 'm2-prob',
     /* 중3 */ 'm3-sin', 'm3-circle', 'm3-stat',
     /* 공통수학1 · 2 */ 'h1-perm', 'h2-set',
-    /* 확률과 통계 */ 'p-case', 'p-prob', 'p-cond', 'p-dist', 'p-est',
-    /* 기하 (수능 밖 심화) */ 'g-conic', 'g-vector', 'g-space'
+    /* 확률과 통계 */ 'p-perm', 'p-comb', 'p-binom', 'p-prob', 'p-cond', 'p-indep', 'p-dist', 'p-normal', 'p-est',
+    /* 기하 (수능 밖 심화) */ 'g-parab', 'g-ellipse', 'g-hyper', 'g-conic', 'g-space', 'g-coord', 'g-vector', 'g-dot', 'g-veceq'
   ];
   const UNIT_NO_CALC = {};
   NO_CALC.forEach(function (id) { UNIT_NO_CALC[id] = true; });
@@ -2815,7 +2836,6 @@ const GNS = (function () {
      · 옆길(side) = 그 층의 나머지 단원. 미뤄도 다음 관문이 열린다.
      · 곁가지(adv 6단원)는 정상이 아니라 별도 봉우리.
      같은 규칙의 원본 계산: work/experts/tools/gates.py */
-  var ADV_T = { cal2: 1, geom: 1, adv: 1 };   /* 수능 밖 심화(미적분2·기하) */
   const GATE_TIERS = ['e4', 'e5', 'e6', 'm1', 'm2', 'm3', 'ch1', 'ch2', 'alg', 'cal', 'prob'];
   const GATE_NO = { e4: 1, e5: 2, e6: 3, m1: 4, m2: 5, m3: 6, ch1: 7, ch2: 8, alg: 9, cal: 9, prob: 9 };
   const GATE_NAME = {
@@ -2856,7 +2876,7 @@ const GNS = (function () {
     if (tier === 'alg' || tier === 'cal' || tier === 'prob') need = us.slice();
     else {
       var seed = us.filter(function (id) {
-        return (SUC[id] || []).some(function (b) { return UNIT_BY_ID[b] && UNIT_BY_ID[b].tier !== tier && !ADV_T[UNIT_BY_ID[b].tier]; });
+        return (SUC[id] || []).some(function (b) { return UNIT_BY_ID[b] && UNIT_BY_ID[b].tier !== tier && UNIT_BY_ID[b].tier !== 'adv'; });
       });
       need = tierClosure(seed, tier);
     }
@@ -2880,7 +2900,7 @@ const GNS = (function () {
     g.need.forEach(function (id) { GATE_OF[id] = g.no; GATE_BY_NO[g.no].need.push(id); });
     g.side.forEach(function (id) { GATE_OF[id] = g.no; SIDE_OF[id] = true; GATE_BY_NO[g.no].side.push(id); });
   });
-  UNIT_ORDER.forEach(function (id) { if (ADV_T[UNIT_BY_ID[id].tier]) GATE_OF[id] = 0; });
+  UNIT_ORDER.forEach(function (id) { if (UNIT_BY_ID[id].tier === 'adv') GATE_OF[id] = 0; });
 
   const TOTAL = {
     units: UNIT_ORDER.length,
@@ -2892,7 +2912,7 @@ const GNS = (function () {
     needWindows: GATES.reduce(function (a, g) { return a + g.needWindows; }, 0),
     sideUnits: GATES.reduce(function (a, g) { return a + g.side.length; }, 0),
     sideWindows: GATES.reduce(function (a, g) { return a + g.sideWindows; }, 0),
-    advUnits: UNIT_ORDER.filter(function (id) { return ADV_T[UNIT_BY_ID[id].tier]; }).length
+    advUnits: UNIT_ORDER.filter(function (id) { return UNIT_BY_ID[id].tier === 'adv'; }).length
   };
 
   /* 단원 순서(코스) — 관문 → 단원 → 단계. trail 이 '내 앞 5칸'을 이 순서로 그린다 */
@@ -2904,7 +2924,21 @@ const GNS = (function () {
     ids.forEach(function (s) { TILES.push({ unit: id, stage: s, gate: GATE_OF[id] || 0, tier: u.tier }); });
   });
 
-  return { DOMAINS, TIERS, GOAL, UNITS, EDGES, STORIES, SAMPLE_ACTIVE,
+  /* ── 2026-12-22 소단원 분리(원장님) — 옛 단원 → 새 단원. 학생 기록 옮기기·옛 시험지 채점에 쓴다.
+     옛 시험지(회차 1~20)는 옛 범위 전체를 다루므로, 통과하면 여기 적힌 새 단원도 함께 통과로 본다. */
+  const SPLIT = {
+    'c1-limit': ['c1-limit', 'c1-cont'], 'c1-diffapp': ['c1-tan', 'c1-incdec', 'c1-diffapp'], 'c1-int': ['c1-indef', 'c1-int'],
+    'p-case': ['p-perm', 'p-comb', 'p-binom'], 'p-cond': ['p-cond', 'p-indep'], 'p-dist': ['p-dist', 'p-normal'],
+    'c2-seq': ['c2-seq', 'c2-series'], 'c2-diff': ['c2-expdiff', 'c2-trigdiff', 'c2-diff'], 'c2-int': ['c2-intfn', 'c2-int'],
+    'g-conic': ['g-parab', 'g-ellipse', 'g-hyper', 'g-conic'], 'g-space': ['g-space', 'g-coord'], 'g-vector': ['g-vector', 'g-dot', 'g-veceq']
+  };
+  /* 새 단원 → 그 단원을 함께 다루던 옛 시험지 코드(새 시험지가 생기기 전까지 이 시험지로 친다) */
+  const LEGACY_SHEET = {};
+  Object.keys(SPLIT).forEach(function (old) { SPLIT[old].forEach(function (nu) { if (!LEGACY_SHEET[nu]) LEGACY_SHEET[nu] = old; }); });
+  const LEGACY_UNITS = [['p-case', '경우의 수와 이항정리(옛 통합)', 'prob', 'stat', '2026-12-22 여러 가지 순열·중복조합·이항정리로 나뉜 옛 단원입니다.']];
+
+  return {
+    SPLIT: SPLIT, LEGACY_SHEET: LEGACY_SHEET, LEGACY_UNITS: LEGACY_UNITS, DOMAINS, TIERS, GOAL, UNITS, EDGES, STORIES, SAMPLE_ACTIVE,
            EXAM_NEED, NEED, NEED_SOURCES, EXAM_STAGES, NO_CALC, UNIT_NO_CALC,
            GATES, GATE_BY_NO, GATE_OF, SIDE_OF, GATE_NAME, GATE_TIERS,
            UNIT_BY_ID, UNIT_ORDER, SUC, PRE, TIER_INDEX, TIER_BY_ID,
@@ -2932,6 +2966,17 @@ window.GNS = GNS;
         gns-cloud-v1 / gns-cloud-meta-v1, Supabase gns_state.gns-main)
      ===================================================================== */
 
+  /* 🏝️ 3D 전용 — 수능 밖 심화(adv)를 미적분2·기하 두 섬으로 나누고, 마지막에 '수능' 성(단원 없음)을 둔다 */
+  (function () {
+    if (GNS.TIERS.some(function (t) { return t.id === 'cal2'; })) return;
+    var at = GNS.TIERS.findIndex(function (t) { return t.id === 'adv'; });
+    if (at < 0) return;
+    GNS.TIERS.splice(at, 1,
+      { id: 'cal2', label: '미적분2', short: '미적분2', stage: 'high', exam: false },
+      { id: 'geom', label: '기하', short: '기하', stage: 'high', exam: false },
+      { id: 'goal', label: '수능', short: '수능', stage: 'high', exam: false });
+    GNS.UNITS.forEach(function (u) { if (u[2] === 'adv') u[2] = /^c2-/.test(u[0]) ? 'cal2' : 'geom'; });
+  })();
   var DOMAINS = GNS.DOMAINS, TIERS = GNS.TIERS, GOAL = GNS.GOAL,
       UNITS = GNS.UNITS, EDGES = GNS.EDGES, STORIES = GNS.STORIES || [],
       SAMPLE_ACTIVE = GNS.SAMPLE_ACTIVE || [],
@@ -2986,7 +3031,7 @@ window.GNS = GNS;
   TIERS.forEach(function (t) { byTier[t.id].forEach(function (u, i) { u.tierRank = i; }); });
   /* 🏗️ 3D 하늘섬 소단원(원장님 2026-12-22 「기하·확통·미적분을 대수만큼 소단원으로」)
      — 진도·시험 데이터는 큰 단원 그대로, 섬 위 건물만 소단원별로 나눈다. 소단원 건물은 큰 단원 진도를 따라 지어진다. */
-  var SUB3D = {
+  var SUB3D_OLD = {
     'c1-limit': ['함수의 극한', '함수의 연속'], 'c1-diff': ['미분계수', '도함수'], 'c1-diffapp': ['접선의 방정식', '함수의 증감과 극값'],
     'c1-int': ['부정적분', '정적분'], 'c1-intapp': ['정적분의 활용'],
     'p-case': ['순열', '조합', '이항정리'], 'p-prob': ['확률의 뜻과 활용'], 'p-cond': ['조건부확률', '사건의 독립'],
@@ -2995,6 +3040,7 @@ window.GNS = GNS;
     'c2-int': ['치환적분', '부분적분'], 'c2-diffapp': ['도함수의 활용'], 'c2-intapp': ['정적분의 활용'],
     'g-conic': ['포물선', '타원', '쌍곡선'], 'g-vector': ['벡터의 연산', '성분과 내적', '벡터방정식'], 'g-space': ['공간도형', '공간좌표']
   };
+  var SUB3D = {};   /* 2026-12-22 진짜 소단원으로 나뉘어 가상 소단원은 쓰지 않는다 */
   var ISL_LIST = {};
   function islList(tid) {
     if (ISL_LIST[tid]) return ISL_LIST[tid];
@@ -10605,6 +10651,50 @@ window.GNS = GNS;
       A.ball(st, d[2] * 0.4, GR, d[0], 0.25, d[1]);
     });
   });
+  /* 🏛️ 2022 개정 신설 단원용 고대 랜드마크 */
+  /* 🏯 에드푸 호루스 신전 — 거대한 사다리꼴 탑문(파일론) 두 개 사이 문 */
+  FB.edfu = famous(function (A) {
+    var S = 0xD8BE88, S2 = 0xBFA26E, D = 0x6A5030;
+    A.box(1, 9, 0.3, 5, 'stone2', 0, 0, 0);
+    [-1, 1].forEach(function (s) {
+      var g = new THREE.CylinderGeometry(1.0, 1.6, 6.6, 4, 1); g.rotateY(Math.PI / 4); g.scale(2.2, 1, 0.9);
+      A.geo(s < 0 ? 1 : 2, g, S, s * 2.4, 3.6, 0);
+      A.box(2, 3.4, 0.25, 1.9, S2, s * 2.4, 6.9, 0);
+      for (var k = 0; k < 3; k++) A.box(2, 1.4, 1.6, 0.06, D, s * 2.4, 1.2 + k * 1.9, 1.28 - k * 0.08);
+    });
+    A.box(2, 1.6, 4.6, 1.6, S2, 0, 0.3, 0); A.box(3, 1.0, 2.6, 0.06, 0x3A2A1A, 0, 0.3, 0.82);
+    A.box(3, 2.0, 0.5, 1.8, S, 0, 4.9, 0);
+    A.ball(3, 0.3, 0xF0C24E, 0, 5.6, 0.9, 1, true);
+    for (var c = 0; c < 4; c++) A.cyl(3, 0.28, 0.32, 2.8, 8, S, -1.5 + c, 0.3, -2.0);
+  });
+  /* 🌊 수니온 포세이돈 신전 — 바다 절벽 위에 남은 하얀 도리아 기둥 */
+  FB.sounion = famous(function (A) {
+    var M2 = 0xF0ECE2, R = 0xA89C88;
+    A.box(1, 8, 1.2, 5, R, 0, 0, 0);
+    A.box(1, 7.2, 0.5, 3.8, M2, 0, 1.2, 0);
+    var cols = [];
+    for (var i = 0; i < 6; i++) cols.push([-2.9 + i * 1.16, 1.5]);
+    for (var j = 0; j < 5; j++) cols.push([-2.9 + j * 1.16 + (j > 2 ? 1.16 : 0), -1.5]);
+    cols.push([-2.9, 0.4], [3.0, -0.4]);
+    cols.forEach(function (c, k) { A.cyl(k < 6 ? 2 : 3, 0.26, 0.32, 3.6, 10, M2, c[0], 1.7, c[1]); A.box(k < 6 ? 2 : 3, 0.7, 0.2, 0.7, M2, c[0], 5.3, c[1]); });
+    A.box(3, 7.0, 0.5, 0.8, M2, 0, 5.5, 1.5);
+    A.box(3, 3.4, 0.5, 0.8, M2, -1.7, 5.5, -1.5);
+    for (var r = 0; r < 4; r++) A.box(3, 0.7, 0.35, 0.6, M2, -3.2 + r * 2.1, 1.7, 2.2 + (r % 2) * 0.4, r * 0.5);
+  });
+  /* 🗿 진시황릉 병마용 — 흙빛 병사들이 줄지어 선 갱도 */
+  FB.terracotta = famous(function (A) {
+    var E = 0xA8805C, E2 = 0x8A6646, PIT = 0x7A5E44;
+    A.box(1, 9.6, 0.3, 7, PIT, 0, 0, 0);
+    for (var w = 0; w < 5; w++) A.box(1, 9.4, 0.9, 0.5, E2, 0, 0.3, -3.0 + w * 1.5);
+    for (var row = 0; row < 4; row++) for (var col = 0; col < 7; col++) {
+      var st = row < 2 ? 2 : 3, x = -3.6 + col * 1.2, z = -2.25 + row * 1.5;
+      A.cyl(st, 0.22, 0.28, 0.9, 6, E, x, 0.3, z);
+      A.box(st, 0.5, 0.55, 0.34, E, x, 1.2, z);
+      A.ball(st, 0.17, E2, x, 1.95, z);
+      A.box(st, 0.18, 0.12, 0.18, E2, x, 2.12, z);
+    }
+    A.box(3, 1.2, 0.8, 0.9, E2, 3.9, 0.3, 3.0); A.box(3, 0.5, 0.9, 0.5, E, 3.4, 0.3, 2.4);
+  });
   /* 건축물마다 서 있던 땅과 실제 규모 */
   var FB_SITE = {
     pyramid: { size: 1.4 }, sphinx: { size: 1.1 }, obelisk: { size: 0.9 }, karnak: { size: 1.15, water: 'front' },
@@ -10637,6 +10727,7 @@ window.GNS = GNS;
     dongnimmun: { size: 0.95 }, brooklyn: { size: 1.25, water: 'under' }, seokjojeon: { size: 1.1 }, myeongdong: { size: 1.05 },
     harbourbridge: { size: 1.3, water: 'under' }, seoulstation: { size: 1.1 }, fallingwater: { size: 1.05, forest: 6, forestCol: 0x3E7A40 },
     sixtythree: { size: 1.25 }, tokyotower: { size: 1.25 }, spaceneedle: { size: 1.2 }, taipei101: { size: 1.35 }, londoneye: { size: 1.2 },
+    edfu: { size: 1.1 }, sounion: { size: 1.05, rock: true, hill: 1.2 }, terracotta: { size: 1.05 },
     museumfuture: { size: 1.15 }, supertree: { size: 1.2, forest: 4, forestCol: 0x4E8A50 }, ddp: { size: 1.2 }, aliyev: { size: 1.2 }, cantontower: { size: 1.25 }, eden: { size: 1.15 },
     burj: { size: 1.35 }, lotte: { size: 1.3, water: 'front' }, marina: { size: 1.25, water: 'front' }, shard: { size: 1.15, water: 'front' }, gherkin: { size: 1.05 }, birdsnest: { size: 1.2 }
   };
@@ -10904,21 +10995,21 @@ window.GNS = GNS;
     basic: { emoji: '🔺', era: '고대 이집트·메소포타미아', when: '기원전 3000~1200년', kind: 'egypt', color: '#E2B65C',
       terrain: { grass: [0xD9B97A, 0xC9A866, 0xE6CC92], accent: 0x7CBF6A, soil: 0xB08850, rock: [0xB89A6E, 0x947650, 0x6E5638] },
       palette: { wall: 0xEAD3A0, wall2: 0xD9BE86, trim: 0x8A6A3E, wood: 0x8A6238, roof: 0xC28A4A, roof2: 0xA87438, stone: 0xC9AE7C, stone2: 0xB39568, gold: 0xF0C24E, leaf: 0x7FB55C, accent: 0x3C78B8, glow: 0xFFD98A, glow2: 0xFFC060, dark: 0x4A3420 },
-      roles: [role('🔺', '기자 대피라미드', 'pyramid'), role('🦁', '스핑크스', 'sphinx'), role('🗿', '오벨리스크', 'obelisk'), role('🏛️', '카르나크 신전', 'karnak'), role('🗿', '아부심벨 신전', 'abusimbel'), role('🪜', '우르 지구라트', 'ziggurat'), role('🪨', '스톤헨지', 'stonehenge'), role('🦁', '바빌론 이슈타르 문', 'ishtar'), role('🏛️', '하트셉수트 장제전', 'hatshepsut'), role('🌿', '바빌론 공중정원', 'hanging'), role('🏺', '크노소스 궁전', 'knossos'), role('🦁', '미케네 사자문', 'lionGate')],
+      roles: [role('🔺', '기자 대피라미드', 'pyramid'), role('🦁', '스핑크스', 'sphinx'), role('🗿', '오벨리스크', 'obelisk'), role('🏛️', '카르나크 신전', 'karnak'), role('🗿', '아부심벨 신전', 'abusimbel'), role('🪜', '우르 지구라트', 'ziggurat'), role('🪨', '스톤헨지', 'stonehenge'), role('🦁', '바빌론 이슈타르 문', 'ishtar'), role('🏛️', '하트셉수트 장제전', 'hatshepsut'), role('🌿', '바빌론 공중정원', 'hanging'), role('🏺', '크노소스 궁전', 'knossos'), role('🦁', '미케네 사자문', 'lionGate'), role('🏯', '에드푸 호루스 신전', 'edfu')],
       decor: { rocks: 18, rockColor: 0xB89A6E, trees: 12, treePal: { style: 'palm', trunk: 0x8A6238, leaf: [0x6FAE4E, 0x86C060, 0x5C9A40] }, blooms: 10, bloomColors: [0xF6E39A, 0xFFFFFF] },
       particles: [{ count: 60, tex: TEX.glow, size: 1.6, opacity: 0.6, colors: [0xFFE3A0, 0xF8D080], motion: 'drift', sp: [0.2, 0.6], y0: 1, y1: 14, area: 0.9 }],
       mood: { sub: '나일강의 황금빛 사막 하늘 · 뜨거운 오후 햇살', top: 0x3A78C0, mid: 0xE8C890, bot: 0xF6E2B8, fog: 0xF0D8A8, glowC: 0xFFC060, sunColor: 0xFFD8A0, hemiSky: 0xFFF0D8, cloud: 0xFFF2DC, star: 0, chips: ['#3A78C0', '#E8C890', '#F0C24E'] } },
     fire: { emoji: '🏺', era: '고대 그리스', when: '기원전 800~150년', kind: 'greece', color: '#4D9DE0',
       terrain: { grass: [0xB8B474, 0xA8A462, 0xC8C488], accent: 0xEDEBE2, soil: 0xB89A72, rock: [0xD8D4C8, 0xB8B2A2, 0x8E887A] },
       palette: { wall: 0xF4F1E8, wall2: 0xE6E1D2, trim: 0x6E6A5E, wood: 0x8A6A4A, roof: 0xC0603A, roof2: 0xA44E2E, stone: 0xDAD5C8, stone2: 0xC6C0B0, gold: 0xE8C060, leaf: 0x7E9E58, accent: 0x2E6EB8, glow: 0xFFF2C8, glow2: 0xBFE0FF, dark: 0x3A3830 },
-      roles: [role('🏛️', '파르테논 신전', 'parthenon'), role('🗼', '알렉산드리아 등대', 'pharos'), role('⭕', '델포이 원형 신전', 'tholos'), role('🎭', '에피다우로스 극장', 'theater'), role('🗽', '로도스의 거상', 'colossus'), role('🏯', '마우솔레움', 'mausoleum'), role('🏛️', '아르테미스 신전', 'artemis'), role('⚡', '올림피아 제우스 신전', 'zeusOlympia'), role('🏛️', '에레크테이온', 'erechtheion'), role('🏛️', '아탈로스 스토아', 'stoa'), role('🏛️', '페르세폴리스', 'persepolis'), role('☸️', '산치 대탑', 'sanchi')],
+      roles: [role('🏛️', '파르테논 신전', 'parthenon'), role('🗼', '알렉산드리아 등대', 'pharos'), role('⭕', '델포이 원형 신전', 'tholos'), role('🎭', '에피다우로스 극장', 'theater'), role('🗽', '로도스의 거상', 'colossus'), role('🏯', '마우솔레움', 'mausoleum'), role('🏛️', '아르테미스 신전', 'artemis'), role('⚡', '올림피아 제우스 신전', 'zeusOlympia'), role('🏛️', '에레크테이온', 'erechtheion'), role('🏛️', '아탈로스 스토아', 'stoa'), role('🏛️', '페르세폴리스', 'persepolis'), role('☸️', '산치 대탑', 'sanchi'), role('🌊', '수니온 포세이돈 신전', 'sounion')],
       decor: { rocks: 22, rockColor: 0xD0CBBE, trees: 16, treePal: { style: 'mix', trunk: 0x7A6448, leaf: [0x8AA868, 0x9CB878, 0x748E54] }, blooms: 24, bloomColors: [0xFFFFFF, 0xE8D0F0, 0xFFE8A0] },
       particles: [{ count: 50, tex: TEX.spark, size: 1.2, opacity: 0.5, colors: [0xFFFFFF, 0xDDEEFF], motion: 'drift', sp: [0.2, 0.5], y0: 2, y1: 18, area: 0.9 }],
       mood: { sub: '에게해의 쪽빛 하늘 · 하얀 대리석에 부서지는 햇살', top: 0x2668C8, mid: 0x78B8EE, bot: 0xDDEFFA, fog: 0xCFE6F6, glowC: 0xFFF0C0, sunColor: 0xFFF2D8, hemiSky: 0xE8F4FF, cloud: 0xFFFFFF, star: 0, chips: ['#2668C8', '#DDEFFA', '#F4F1E8'] } },
     water: { emoji: '🏟️', era: '로마 제국·한나라', when: '기원전 200~서기 300년', kind: 'rome', color: '#C8823C',
       terrain: { grass: [0x9AAE62, 0x88A052, 0xAEC078], accent: 0xD8C29A, soil: 0x9A7448, rock: [0xC8B48E, 0xA8946E, 0x7E6C4E] },
       palette: { wall: 0xE6D2AC, wall2: 0xD4BC92, trim: 0x7A5E3E, wood: 0x7E5A36, roof: 0xB8583A, roof2: 0x9A4A30, stone: 0xC9B48A, stone2: 0xB49E76, gold: 0xE8B84C, leaf: 0x6E9A48, accent: 0x5FB0D0, glow: 0xFFD89A, glow2: 0xFFB870, dark: 0x3E2E1E },
-      roles: [role('🏟️', '콜로세움', 'colosseum'), role('🏛️', '판테온', 'pantheon'), role('🚪', '티투스 개선문', 'arch'), role('🌉', '퐁뒤가르 수도교', 'aqueduct'), role('🧱', '만리장성', 'greatwall'), role('🏜️', '페트라 알카즈네', 'petra'), role('🏛️', '메종 카레', 'maisonCarree'), role('🔺', '테오티와칸 태양의 피라미드', 'teotihuacan'), role('🏰', '하드리아누스 영묘', 'santangelo')],
+      roles: [role('🏟️', '콜로세움', 'colosseum'), role('🏛️', '판테온', 'pantheon'), role('🚪', '티투스 개선문', 'arch'), role('🌉', '퐁뒤가르 수도교', 'aqueduct'), role('🧱', '만리장성', 'greatwall'), role('🏜️', '페트라 알카즈네', 'petra'), role('🏛️', '메종 카레', 'maisonCarree'), role('🔺', '테오티와칸 태양의 피라미드', 'teotihuacan'), role('🏰', '하드리아누스 영묘', 'santangelo'), role('🗿', '진시황릉 병마용', 'terracotta')],
       decor: { rocks: 20, rockColor: 0xB8A47E, trees: 14, treePal: { style: 'mix', trunk: 0x6E5034, leaf: [0x4E7A3A, 0x5E8A44, 0x3E6A30] }, blooms: 16, bloomColors: [0xF0E0B0, 0xE8A0A0] },
       particles: [{ count: 50, tex: TEX.glow, size: 1.4, opacity: 0.5, colors: [0xFFE0A8, 0xFFD088], motion: 'drift', sp: [0.2, 0.5], y0: 1, y1: 14, area: 0.9 }],
       mood: { sub: '로마의 따스한 늦은 오후 · 붉은 기와에 내리는 햇살', top: 0x3A70B8, mid: 0xA8C4E0, bot: 0xF4DEC0, fog: 0xE8D8C0, glowC: 0xFFB860, sunColor: 0xFFD2A0, hemiSky: 0xFFEEDC, cloud: 0xFFF0E0, star: 0, chips: ['#3A70B8', '#F4DEC0', '#C8823C'] } },
@@ -10991,7 +11082,7 @@ window.GNS = GNS;
   ERA.annex = { emoji: '🌆', era: '21세기 미래 도시', when: '서기 2000년~', kind: 'city3', color: '#7E9CD8',
     terrain: { grass: [0x9AA0AE, 0x8A90A0, 0xACB2C0], accent: 0xDDE8F4, soil: 0x5E6070, rock: [0x9AA2B4, 0x7880A0, 0x50587A] },
     palette: { wall: 0xE4ECF4, wall2: 0xC4D0DE, trim: 0x3A4458, wood: 0x5E5A60, roof: 0x5A6C8E, roof2: 0x46587A, stone: 0xC8D0DA, stone2: 0xAAB4C2, gold: 0xF0D080, leaf: 0x5AA870, accent: 0x5A8CE0, glow: 0xCFE4FF, glow2: 0xFFD0F0, dark: 0x1E2232 },
-    roles: [role('🌀', '미래 박물관(두바이)', 'museumfuture'), role('🌳', '가든스 바이 더 베이 슈퍼트리', 'supertree'), role('🛳️', '마리나 베이 샌즈', 'marina'), role('🛸', '동대문디자인플라자', 'ddp'), role('🌊', '헤이다르 알리예프 센터', 'aliyev'), role('🗼', '광저우 캔톤 타워', 'cantontower'), role('🪺', '베이징 국립경기장', 'birdsnest'), role('🫧', '에덴 프로젝트', 'eden')],
+    roles: [role('🌀', '미래 박물관(두바이)', 'museumfuture'), role('🌳', '가든스 바이 더 베이 슈퍼트리', 'supertree'), role('🛳️', '마리나 베이 샌즈', 'marina'), role('🛸', '동대문디자인플라자', 'ddp'), role('🌊', '헤이다르 알리예프 센터', 'aliyev'), role('🗼', '광저우 캔톤 타워', 'cantontower'), role('🪺', '베이징 국립경기장', 'birdsnest'), role('🫧', '에덴 프로젝트', 'eden'), role('🥒', '30 세인트 메리 액스(거킨)', 'gherkin')],
     decor: { rocks: 0, rockColor: 0x9AA2B4, trees: 3, treePal: { trunk: 0x4E3E30, leaf: [0x4E9A60, 0x5EAA6E, 0x3E8A54] }, blooms: 26, bloomColors: [0xCFE4FF, 0xFFD0F0, 0xFFFFFF] },
     particles: [{ count: 60, tex: TEX.star4, size: 1.4, opacity: 0.55, colors: [0xCFE4FF, 0xFFD0F0, 0xFFFFFF], motion: 'drift', sp: [0.2, 0.6], y0: 2, y1: 26, area: 0.9 }],
     mood: { sub: '노을 지는 미래 도시 · 유리 마천루와 불빛', top: 0x4A5AAE, mid: 0xC8A8D8, bot: 0xFAD8C8, fog: 0xE8D4DC, glowC: 0xFFB890, sunColor: 0xFFD8C0, hemiSky: 0xF4ECFF, cloud: 0xFFEEF4, star: 0.15, chips: ['#4A5AAE', '#FAD8C8', '#7E9CD8'] } };

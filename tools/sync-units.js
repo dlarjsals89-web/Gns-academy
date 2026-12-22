@@ -22,7 +22,7 @@ function swap(file, re, val) {
 /* 1) math-3d */
 {
   let s = rd('math-3d.html');
-  const re = /<script>(\/\* GNS 영어수학 · 2022 개정 수학 교육과정 3D 맵 — curriculum data[\s\S]*?\n\}\)\(\);\n)<\/script>/;
+  const re = /<script>(\/\* GNS 영어수학 · 2022 개정 수학 교육과정 3D 맵 — curriculum data[\s\S]*?\n\}\)\(\);\n(?:window\.GNS = GNS;\n)?)<\/script>/;
   const m = s.match(re); if (!m) throw new Error('math-3d 블록 없음');
   const body = src.replace(/^\/\* 자동 생성[\s\S]*?\*\/\n/, '');
   if (!/^\/\* GNS 영어수학 · 2022 개정/.test(body)) throw new Error('gns-curriculum 머리말 형식이 다름');
@@ -34,7 +34,8 @@ swap('world.html', /(  var STRAND_OF = )(\{.*?\})(;\n)/, JSON.stringify(Object.f
 const pre = {}; U.forEach(u => { const p = G.PRE[u.id]; if (p && [...p].length) pre[u.id] = [...p]; });
 swap('world.html', /(  var PREREQ = )(\{.*?\})(;\n)/, JSON.stringify(pre));
 /* 3) exam-zone */
-swap('exam-zone.html', /(<script>window\.__GNS_UNITS__ = )(\[.*?\])(;?<\/script>)/, JSON.stringify(U.map(u => ({ id: u.id, name: u.name, tier: u.tier, tierLabel: TL[u.tier], noCalc: !!NC[u.id] }))));
+const LEG = (G.LEGACY_UNITS || []).map(u => ({ id: u[0], name: u[1], tier: u[2], tierLabel: TL[u[2]], noCalc: true, legacy: true }));   /* 옛 단원 — 이미 뽑은 옛 시험지 채점용(고르기 목록엔 숨김) */
+swap('exam-zone.html', /(<script>window\.__GNS_UNITS__ = )(\[.*?\])(;?<\/script>)/, JSON.stringify(U.map(u => ({ id: u.id, name: u.name, tier: u.tier, tierLabel: TL[u.tier], noCalc: !!NC[u.id] })).concat(LEG)));
 /* 4) report */
 {
   const re = /(const UNIT_NAME=)(\{.*?\})(;)/; const old = JSON.parse(rd('report.html').match(re)[2]);

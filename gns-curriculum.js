@@ -2,6 +2,7 @@
    다시 만들기: python3 tools/extract-curriculum.py */
 /* GNS 영어수학 · 2022 개정 수학 교육과정 3D 맵 — curriculum data
    106 units, 5 domains, 12 tiers (초4 → 확률과 통계 → 수능 밖 심화). No student data anywhere in this file.
+   2026-12-22: 2022 개정 재검토 — 평면도형의 이동(초4)·수의 범위와 어림하기(초5)·공간과 입체(초6) 신설, 미적분1·확통·미적분2·기하 소단원 분리(9·9·9·9), 기하 순서 이차곡선→공간→벡터.
    2026-12-20: 2022 개정 맞춤 — e34-num 큰 수 · e34-graph 막대+꺾은선 · e56-line 여러 가지 그래프 · 초6 원의 넓이(e56-carea) 신설 · 중2 통계(m2-stat) 삭제(중3과 겹침) · 미적분2 도함수의 활용·정적분의 활용 신설.
    2026-12-12: 초5 「다각형」(e56-poly) 삭제 · 확률과 통계 「경우의 수와 이항정리」(p-case) 신설 · 관문(gate) 9개 계산.
    (머리말의 단원 수가 101로 적혀 있던 것을 실제 배열(102)에 맞춰 고침 — 2026-12-12) */
@@ -46,6 +47,7 @@ const GNS = (function () {
     ['e34-frac',     '분수와 소수',               'e4',    'alg',  '전체를 나누어 나타내는 분수와 소수의 첫 개념입니다.'],
     ['e34-add',      '분수·소수의 덧셈과 뺄셈',   'e4',    'alg',  '같은 단위끼리 더하고 빼는 원리를 분수·소수로 옮깁니다.'],
     ['e34-plane',    '평면도형',                  'e4',    'geo',  '선분·직선·각, 다각형의 기본 요소를 익힙니다.'],
+    ['e34-move',     '평면도형의 이동',           'e4',    'geo',  '밀기·뒤집기·돌리기로 도형이 어떻게 바뀌는지, 점의 이동을 위치와 방향으로 설명합니다.'],
     ['e34-angle',    '각도',                      'e4',    'geo',  '각의 크기를 재고 어림하며 도형의 성질을 수치로 봅니다.'],
     ['e34-circle',   '원',                        'e4',    'geo',  '원의 중심·반지름·지름과 컴퍼스 작도를 배웁니다.'],
     ['e34-tri',      '삼각형과 사각형',           'e4',    'geo',  '변과 각에 따라 도형을 분류하는 사고를 시작합니다.'],
@@ -56,6 +58,7 @@ const GNS = (function () {
 
   /* ── 초5 ───────────────────────────────────── */
     ['e56-mixed',    '자연수의 혼합 계산',        'e5',    'alg',  '계산 순서를 지켜 여러 연산이 섞인 식을 정확히 계산합니다.'],
+    ['e56-est',      '수의 범위와 어림하기',      'e5',    'alg',  '이상·이하·초과·미만으로 범위를 나타내고 올림·버림·반올림으로 어림합니다.'],
     ['e56-div',      '약수와 배수',               'e5',    'alg',  '약수·배수·공약수·공배수로 수의 관계를 들여다봅니다.'],
     ['e56-fracop',   '약분과 통분',               'e5',    'alg',  '분수를 같은 크기로 맞추는 통분이 분수 계산의 열쇠입니다.'],
     ['e56-fracadd',  '분수의 덧셈과 뺄셈',        'e5',    'alg',  '통분을 이용해 분모가 다른 분수를 더하고 뺍니다.'],
@@ -73,6 +76,7 @@ const GNS = (function () {
     ['e56-decdiv',   '소수의 나눗셈',             'e6',    'alg',  '나누어떨어지지 않는 경우까지 나눗셈을 확장합니다.'],
     ['e56-prism',    '각기둥과 각뿔',             'e6',    'geo',  '밑면과 옆면의 구조로 기둥과 뿔을 구분합니다.'],
     ['e56-round',    '원기둥·원뿔·구',            'e6',    'geo',  '곡면을 가진 입체도형의 요소를 이해합니다.'],
+    ['e56-cube',     '공간과 입체',               'e6',    'geo',  '쌓기나무로 만든 입체를 위·앞·옆에서 본 모양으로 나타내고 쌓기나무 개수를 셉니다.'],
     ['e56-carea',    '원의 넓이',                 'e6',    'geo',  '원주와 원주율을 알고 원의 넓이를 어림하고 공식으로 구합니다.'],
     ['e56-vol',      '넓이와 부피',               'e6',    'geo',  '부피 단위와 겉넓이·부피 계산으로 공간 양감을 키웁니다.'],
     ['e56-ratio',    '비와 비율',                 'e6',    'fn',   '두 양을 비교하는 비율 개념은 중학 함수의 씨앗입니다.'],
@@ -147,34 +151,52 @@ const GNS = (function () {
     ['s-induct',     '수학적 귀납법',             'alg',   'fn',   '수열의 귀납적 정의와 수학적 귀납법으로 증명하는 힘을 기릅니다.'],
 
   /* ── 미적분1 ───────────────────────────────── */
-    ['c1-limit',     '함수의 극한과 연속',        'cal',   'fn',   '다가가는 방식으로 함수의 값을 따지는 미적분의 입구입니다.'],
+    ['c1-limit',     '함수의 극한',               'cal',   'fn',   '다가가는 방식으로 함수의 값을 따지고 극한의 성질로 계산합니다.'],
+    ['c1-cont',      '함수의 연속',               'cal',   'fn',   '연속의 뜻과 성질, 최대·최소 정리와 사잇값 정리를 다룹니다.'],
     ['c1-diff',      '미분계수와 도함수',         'cal',   'fn',   '순간변화율로 도함수를 정의하고 미분 공식을 익힙니다.'],
-    ['c1-diffapp',   '도함수의 활용',             'cal',   'fn',   '접선·증감·극값·최적화로 미분을 문제 해결에 씁니다.'],
-    ['c1-int',       '부정적분과 정적분',         'cal',   'fn',   '미분의 역연산으로 넓이를 구하는 정적분을 세웁니다.'],
+    ['c1-tan',       '접선의 방정식과 평균값 정리', 'cal', 'fn',   '곡선 위의 접선을 구하고 롤의 정리·평균값 정리를 이해합니다.'],
+    ['c1-incdec',    '함수의 증가·감소와 극대·극소', 'cal', 'fn',  '도함수의 부호로 증가·감소를 판정하고 극값을 구합니다.'],
+    ['c1-diffapp',   '도함수의 활용',             'cal',   'fn',   '그래프 개형·최대최소·방정식과 부등식·속도와 가속도에 미분을 씁니다.'],
+    ['c1-indef',     '부정적분',                  'cal',   'fn',   '미분의 역연산으로 다항함수의 부정적분을 구합니다.'],
+    ['c1-int',       '정적분',                    'cal',   'fn',   '정적분의 뜻과 성질, 미적분의 기본정리를 다룹니다.'],
     ['c1-intapp',    '정적분의 활용',             'cal',   'fn',   '넓이·속도·거리 등 정적분으로 양을 계산합니다.'],
 
   /* ── 확률과 통계 ───────────────────────────── */
-    ['p-case',       '경우의 수와 이항정리',      'prob',  'stat', '순열·조합·중복순열과 이항정리로 세는 힘을 세웁니다 — 확률분포의 선수입니다.'],
-    ['p-prob',       '확률의 뜻과 활용',          'prob',  'stat', '확률의 공리와 덧셈정리로 확률 계산을 체계화합니다.'],
-    ['p-cond',       '조건부확률',                'prob',  'stat', '조건이 주어졌을 때의 확률과 독립을 다룹니다.'],
-    ['p-dist',       '확률분포',                  'prob',  'stat', '이산·연속 확률변수와 정규분포를 이해합니다.'],
+    ['p-perm',       '여러 가지 순열',            'prob',  'stat', '중복순열과 같은 것이 있는 순열로 경우의 수를 셉니다.'],
+    ['p-comb',       '중복조합',                  'prob',  'stat', '중복을 허락해 순서 없이 고르는 경우의 수를 셉니다.'],
+    ['p-binom',      '이항정리',                  'prob',  'stat', '이항정리로 전개식의 계수를 구하고 이항계수의 성질을 탐구합니다.'],
+    ['p-prob',       '확률의 뜻과 활용',          'prob',  'stat', '확률의 공리와 덧셈정리, 여사건의 확률로 확률 계산을 체계화합니다.'],
+    ['p-cond',       '조건부확률',                'prob',  'stat', '조건이 주어졌을 때의 확률과 확률의 곱셈정리를 다룹니다.'],
+    ['p-indep',      '사건의 독립과 독립시행',    'prob',  'stat', '두 사건의 독립·종속을 판정하고 독립시행의 확률을 구합니다.'],
+    ['p-dist',       '이산확률분포와 이항분포',   'prob',  'stat', '이산확률변수의 평균·분산과 이항분포를 이해합니다.'],
+    ['p-normal',     '연속확률분포와 정규분포',   'prob',  'stat', '연속확률변수와 정규분포·표준정규분포로 확률을 구합니다.'],
     ['p-est',        '통계적 추정',               'prob',  'stat', '표본으로 모평균·모비율을 추정하는 원리를 배웁니다.'],
 
-  /* ── 기하·미적분2 ──────────────────────────── */
-    ['g-conic',      '이차곡선',                  'adv',   'geo',  '포물선·타원·쌍곡선을 방정식과 성질로 분석합니다.'],
-    ['g-vector',     '평면벡터',                  'adv',   'geo',  '벡터의 연산과 내적으로 도형을 새롭게 봅니다.'],
-    ['g-space',      '공간도형과 공간좌표',       'adv',   'geo',  '3차원 위치와 도형을 좌표로 계산합니다.'],
-    ['c2-seq',       '수열의 극한',               'adv',   'fn',   '무한수열의 수렴과 급수의 합을 다룹니다.'],
-    ['c2-diff',      '여러 가지 미분법',          'adv',   'fn',   '삼각·지수·로그·합성함수의 미분을 익힙니다.'],
-    ['c2-int',       '여러 가지 적분법',          'adv',   'fn',   '치환·부분적분으로 다양한 함수의 적분을 계산합니다.'],
+  /* ── 미적분2 · 기하 (수능 밖 심화) ──────────── */
+    ['c2-seq',       '수열의 극한',               'adv',   'fn',   '무한수열의 수렴·발산과 극한값의 계산을 다룹니다.'],
+    ['c2-series',    '급수',                      'adv',   'fn',   '급수의 수렴과 등비급수의 합을 구합니다.'],
+    ['c2-expdiff',   '지수함수와 로그함수의 미분', 'adv',  'fn',   '지수·로그함수의 극한과 도함수를 구합니다.'],
+    ['c2-trigdiff',  '삼각함수의 미분',           'adv',   'fn',   '삼각함수의 덧셈정리와 극한으로 삼각함수를 미분합니다.'],
+    ['c2-diff',      '여러 가지 미분법',          'adv',   'fn',   '몫·합성함수·매개변수·음함수·역함수의 미분과 이계도함수를 익힙니다.'],
     ['c2-diffapp',   '도함수의 활용(미적분2)',    'adv',   'fn',   '지수·로그·삼각함수의 극값·변곡점·그래프 개형과 속도·가속도를 다룹니다.'],
+    ['c2-intfn',     '여러 가지 함수의 적분',     'adv',   'fn',   '지수·로그·삼각함수 등 여러 가지 함수의 부정적분을 구합니다.'],
+    ['c2-int',       '치환적분과 부분적분',       'adv',   'fn',   '치환적분법과 부분적분법으로 적분을 계산합니다.'],
     ['c2-intapp',    '정적분의 활용(미적분2)',    'adv',   'fn',   '정적분과 급수, 넓이·부피, 움직인 거리를 여러 함수로 구합니다.'],
+    ['g-parab',      '포물선',                    'adv',   'geo',  '초점과 준선으로 포물선의 방정식과 성질을 다룹니다.'],
+    ['g-ellipse',    '타원',                      'adv',   'geo',  '두 초점까지 거리의 합으로 타원의 방정식과 성질을 다룹니다.'],
+    ['g-hyper',      '쌍곡선',                    'adv',   'geo',  '두 초점까지 거리의 차로 쌍곡선의 방정식과 점근선을 다룹니다.'],
+    ['g-conic',      '이차곡선과 직선',           'adv',   'geo',  '이차곡선과 직선의 위치 관계와 접선의 방정식을 구합니다.'],
+    ['g-space',      '직선과 평면의 위치 관계',   'adv',   'geo',  '공간에서 직선·평면의 위치 관계, 삼수선의 정리, 정사영을 다룹니다.'],
+    ['g-coord',      '공간좌표',                  'adv',   'geo',  '공간좌표로 두 점 사이 거리·내분점과 구의 방정식을 구합니다.'],
+    ['g-vector',     '벡터의 연산',               'adv',   'geo',  '벡터의 뜻과 덧셈·뺄셈·실수배를 다룹니다.'],
+    ['g-dot',        '벡터의 성분과 내적',        'adv',   'geo',  '평면벡터의 성분과 내적으로 길이·각을 계산합니다.'],
+    ['g-veceq',      '벡터와 도형의 방정식',      'adv',   'geo',  '벡터로 직선과 원의 방정식을 나타냅니다.'],
   ];
 
   /* 선수 → 후수 */
   const EDGES = [  /* 선수 → 후수 — 2022 개정 교육과정 기준 재정비(2026-12-18): '먼저 반드시 알아야 하는 단원'만, 간접 선수는 사슬로 */
     ['e34-num','e34-mul'], ['e34-mul','e34-frac'], ['e34-frac','e34-add'], ['e34-plane','e34-angle'], ['e34-plane','e34-circle'],
-    ['e34-angle','e34-tri'], ['e34-num','e34-meas'], ['e34-num','e34-graph'], ['e34-num','e34-rule'], ['e34-tri','e34-polygon'],
+    ['e34-angle','e34-tri'], ['e34-num','e34-meas'], ['e34-num','e34-graph'], ['e34-num','e34-rule'], ['e34-tri','e34-polygon'], ['e34-plane','e34-move'], ['e34-move','e56-cong'], ['e34-num','e56-est'], ['e56-cuboid','e56-cube'], ['e56-prism','e56-cube'],
     ['e34-mul','e56-mixed'], ['e56-mixed','e56-div'], ['e56-div','e56-fracop'], ['e34-frac','e56-fracop'], ['e56-fracop','e56-fracadd'],
     ['e34-add','e56-fracadd'], ['e56-fracop','e56-fracmul'], ['e56-fracmul','e56-decmul'], ['e34-add','e56-decmul'], ['e34-tri','e56-cong'],
     ['e34-tri','e56-cuboid'], ['e34-polygon','e56-area'], ['e34-meas','e56-area'], ['e34-rule','e56-pattern'], ['e34-graph','e56-avg'],
@@ -217,20 +239,21 @@ const GNS = (function () {
     ['m2-pyth','s-trigapp'], ['h2-func','s-seq'], ['m2-linfn','s-seq'], ['s-exp','s-seq'], ['s-seq','s-seqsum'], ['s-seqsum','s-induct'],
     ['h2-set','s-seqsum'],
 
-    ['h2-func','c1-limit'], ['h2-ratfn','c1-limit'], ['c1-limit','c1-diff'], ['h2-line','c1-diff'], ['h1-poly','c1-diff'],
-    ['c1-diff','c1-diffapp'], ['h1-eqineq','c1-diffapp'], ['h2-line','c1-diffapp'], ['c1-diff','c1-int'], ['c1-int','c1-intapp'],
-    ['c1-diffapp','c1-intapp'], ['h1-eqineq','c1-intapp'],
+    ['h2-func','c1-limit'], ['h2-ratfn','c1-limit'], ['c1-limit','c1-cont'], ['c1-cont','c1-diff'], ['h2-line','c1-diff'], ['h1-poly','c1-diff'],
+    ['c1-diff','c1-tan'], ['h2-line','c1-tan'], ['c1-diff','c1-incdec'], ['h1-eqineq','c1-incdec'], ['c1-incdec','c1-diffapp'], ['c1-tan','c1-diffapp'],
+    ['c1-diff','c1-indef'], ['c1-indef','c1-int'], ['c1-int','c1-intapp'], ['c1-diffapp','c1-intapp'], ['h1-eqineq','c1-intapp'],
 
-    ['h1-perm','p-case'], ['p-case','p-prob'], ['m2-prob','p-prob'], ['h2-set','p-prob'], ['p-prob','p-cond'],
-    ['p-case','p-dist'], ['p-cond','p-dist'], ['s-seqsum','p-dist'], ['m3-stat','p-dist'], ['p-dist','p-est'],
-    ['m3-stat','p-est'],
+    ['h1-perm','p-perm'], ['p-perm','p-comb'], ['p-comb','p-binom'], ['p-perm','p-prob'], ['m2-prob','p-prob'], ['h2-set','p-prob'],
+    ['p-prob','p-cond'], ['p-cond','p-indep'], ['p-indep','p-dist'], ['p-binom','p-dist'], ['s-seqsum','p-dist'], ['m3-stat','p-dist'],
+    ['p-dist','p-normal'], ['p-normal','p-est'], ['m3-stat','p-est'],
 
-    ['h2-circle','g-conic'], ['h2-move','g-conic'], ['h1-quadeq','g-conic'], ['m3-quadfn','g-conic'], ['h2-plane','g-vector'],
-    ['h2-line','g-vector'], ['h2-circle','g-vector'], ['m3-sin','g-vector'], ['m1-solid','g-space'], ['h2-plane','g-space'],
-    ['m2-pyth','g-space'], ['m3-sin','g-space'], ['s-seq','c2-seq'], ['s-seqsum','c2-seq'], ['c1-limit','c2-seq'],
-    ['c1-diffapp','c2-diff'], ['s-trig','c2-diff'], ['s-expfn','c2-diff'], ['c2-seq','c2-diff'], ['c2-diff','c2-int'],
-    ['c1-int','c2-int'], ['c1-intapp','c2-int'], ['c2-seq','c2-int'],
-    ['c2-diff','c2-diffapp'], ['c1-diffapp','c2-diffapp'], ['c2-int','c2-intapp'], ['c1-intapp','c2-intapp'], ['c2-diffapp','c2-intapp'],
+    ['s-seq','c2-seq'], ['s-seqsum','c2-seq'], ['c1-limit','c2-seq'], ['c2-seq','c2-series'], ['s-expfn','c2-expdiff'], ['c1-diff','c2-expdiff'],
+    ['s-trig','c2-trigdiff'], ['c2-expdiff','c2-trigdiff'], ['c2-trigdiff','c2-diff'], ['c1-diffapp','c2-diff'], ['c2-diff','c2-diffapp'],
+    ['c1-diffapp','c2-diffapp'], ['c2-diff','c2-intfn'], ['c1-int','c2-intfn'], ['c2-intfn','c2-int'], ['c2-int','c2-intapp'], ['c1-intapp','c2-intapp'],
+    ['c2-diffapp','c2-intapp'], ['c2-series','c2-intapp'],
+    ['h2-move','g-parab'], ['m3-quadfn','g-parab'], ['h2-circle','g-ellipse'], ['g-parab','g-ellipse'], ['g-ellipse','g-hyper'], ['g-hyper','g-conic'],
+    ['h1-quadeq','g-conic'], ['m1-solid','g-space'], ['m2-pyth','g-space'], ['m3-sin','g-space'], ['g-space','g-coord'], ['h2-plane','g-coord'],
+    ['h2-plane','g-vector'], ['h2-line','g-vector'], ['g-vector','g-dot'], ['m3-sin','g-dot'], ['g-dot','g-veceq'], ['h2-circle','g-veceq'],
   ];
 
   /* 상담용 발표 코스 (스텝 = 단원 + 설명) */
@@ -307,8 +330,8 @@ const GNS = (function () {
        · 기하 · 미적분Ⅱ는 2028 수능 범위에서 제외(진로선택) → 붉은 테두리 없음. */
   const NEED = {
     direct: ['s-exp', 's-expfn', 's-trig', 's-trigfn', 's-trigapp', 's-seq', 's-seqsum', 's-induct',
-             'c1-limit', 'c1-diff', 'c1-diffapp', 'c1-int', 'c1-intapp',
-             'p-prob', 'p-cond', 'p-dist', 'p-est'],
+             'c1-limit', 'c1-cont', 'c1-diff', 'c1-tan', 'c1-incdec', 'c1-diffapp', 'c1-indef', 'c1-int', 'c1-intapp',
+             'p-perm', 'p-comb', 'p-binom', 'p-prob', 'p-cond', 'p-indep', 'p-dist', 'p-normal', 'p-est'],
     common: ['h1-poly', 'h1-rem', 'h1-factor', 'h1-complex', 'h1-quadeq', 'h1-quadfn',
              'h1-eqineq', 'h1-perm', 'h1-matrix',
              'h2-plane', 'h2-line', 'h2-circle', 'h2-move', 'h2-set', 'h2-func', 'h2-ratfn'],
@@ -374,15 +397,15 @@ const GNS = (function () {
        · 경우의 수·확률·집합과 명제 — 세고 따지는 단원
      여기 없는 단원은 모두 3단계(개념·계산력·응용력)입니다. */
   const NO_CALC = [
-    /* 초4 */ 'e34-plane', 'e34-angle', 'e34-circle', 'e34-tri', 'e34-graph',
+    /* 초4 */ 'e34-move', 'e34-plane', 'e34-angle', 'e34-circle', 'e34-tri', 'e34-graph',
     /* 초5 */ 'e56-cong', 'e56-cuboid', 'e56-avg', 'e56-prob',
-    /* 초6 */ 'e56-prism', 'e56-round', 'e56-line',
+    /* 초6 */ 'e56-prism', 'e56-round', 'e56-cube', 'e56-line',
     /* 중1 */ 'm1-basic', 'm1-construct', 'm1-planefig', 'm1-stat',
     /* 중2 */ 'm2-trig', 'm2-quad', 'm2-sim', 'm2-pyth', 'm2-case', 'm2-prob',
     /* 중3 */ 'm3-sin', 'm3-circle', 'm3-stat',
     /* 공통수학1 · 2 */ 'h1-perm', 'h2-set',
-    /* 확률과 통계 */ 'p-case', 'p-prob', 'p-cond', 'p-dist', 'p-est',
-    /* 기하 (수능 밖 심화) */ 'g-conic', 'g-vector', 'g-space'
+    /* 확률과 통계 */ 'p-perm', 'p-comb', 'p-binom', 'p-prob', 'p-cond', 'p-indep', 'p-dist', 'p-normal', 'p-est',
+    /* 기하 (수능 밖 심화) */ 'g-parab', 'g-ellipse', 'g-hyper', 'g-conic', 'g-space', 'g-coord', 'g-vector', 'g-dot', 'g-veceq'
   ];
   const UNIT_NO_CALC = {};
   NO_CALC.forEach(function (id) { UNIT_NO_CALC[id] = true; });
@@ -489,7 +512,21 @@ const GNS = (function () {
     ids.forEach(function (s) { TILES.push({ unit: id, stage: s, gate: GATE_OF[id] || 0, tier: u.tier }); });
   });
 
-  return { DOMAINS, TIERS, GOAL, UNITS, EDGES, STORIES, SAMPLE_ACTIVE,
+  /* ── 2026-12-22 소단원 분리(원장님) — 옛 단원 → 새 단원. 학생 기록 옮기기·옛 시험지 채점에 쓴다.
+     옛 시험지(회차 1~20)는 옛 범위 전체를 다루므로, 통과하면 여기 적힌 새 단원도 함께 통과로 본다. */
+  const SPLIT = {
+    'c1-limit': ['c1-limit', 'c1-cont'], 'c1-diffapp': ['c1-tan', 'c1-incdec', 'c1-diffapp'], 'c1-int': ['c1-indef', 'c1-int'],
+    'p-case': ['p-perm', 'p-comb', 'p-binom'], 'p-cond': ['p-cond', 'p-indep'], 'p-dist': ['p-dist', 'p-normal'],
+    'c2-seq': ['c2-seq', 'c2-series'], 'c2-diff': ['c2-expdiff', 'c2-trigdiff', 'c2-diff'], 'c2-int': ['c2-intfn', 'c2-int'],
+    'g-conic': ['g-parab', 'g-ellipse', 'g-hyper', 'g-conic'], 'g-space': ['g-space', 'g-coord'], 'g-vector': ['g-vector', 'g-dot', 'g-veceq']
+  };
+  /* 새 단원 → 그 단원을 함께 다루던 옛 시험지 코드(새 시험지가 생기기 전까지 이 시험지로 친다) */
+  const LEGACY_SHEET = {};
+  Object.keys(SPLIT).forEach(function (old) { SPLIT[old].forEach(function (nu) { if (!LEGACY_SHEET[nu]) LEGACY_SHEET[nu] = old; }); });
+  const LEGACY_UNITS = [['p-case', '경우의 수와 이항정리(옛 통합)', 'prob', 'stat', '2026-12-22 여러 가지 순열·중복조합·이항정리로 나뉜 옛 단원입니다.']];
+
+  return {
+    SPLIT: SPLIT, LEGACY_SHEET: LEGACY_SHEET, LEGACY_UNITS: LEGACY_UNITS, DOMAINS, TIERS, GOAL, UNITS, EDGES, STORIES, SAMPLE_ACTIVE,
            EXAM_NEED, NEED, NEED_SOURCES, EXAM_STAGES, NO_CALC, UNIT_NO_CALC,
            GATES, GATE_BY_NO, GATE_OF, SIDE_OF, GATE_NAME, GATE_TIERS,
            UNIT_BY_ID, UNIT_ORDER, SUC, PRE, TIER_INDEX, TIER_BY_ID,
