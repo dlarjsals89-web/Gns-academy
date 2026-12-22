@@ -10916,8 +10916,8 @@ window.GNS = GNS;
     /* 2026-12-22 5차(원장님 사진 그대로) — 왼쪽 아래 초4(START)에서 오른쪽 위 수능 성채(FINISH)까지
        섬들이 한 줄 대각선으로 오르고 황금 다리로 이어진다. 위로 갈수록 뒤로 물러나 작아지고,
        맨 끝 성채만 앞으로 당겨 크게. 심화 별관은 성채 뒤 먼 하늘에 작게 떠 있다. 카메라는 낮게(정면에 가깝게). */
-    land: { e4: [0, 0, 0], e5: [44, 10, -235], e6: [28, 21, -470], m1: [-26, 34, -705], m2: [-44, 48, -940], m3: [-2, 64, -1175], ch1: [43, 82, -1410], ch2: [29, 101, -1645], alg: [-25, 122, -1880], cal: [-45, 144, -2115], prob: [-3, 168, -2350], cal2: [43, 194, -2585], geom: [30, 221, -2820], goal: [0, 371, -3315], adv: [30, 221, -2820] },
-    port: { e4: [0, 0, 0], e5: [44, 10, -235], e6: [28, 21, -470], m1: [-26, 34, -705], m2: [-44, 48, -940], m3: [-2, 64, -1175], ch1: [43, 82, -1410], ch2: [29, 101, -1645], alg: [-25, 122, -1880], cal: [-45, 144, -2115], prob: [-3, 168, -2350], cal2: [43, 194, -2585], geom: [30, 221, -2820], goal: [0, 371, -3315], adv: [30, 221, -2820] }
+    land: { e4: [0, 0, 0], e5: [57, 10, -235], e6: [36, 21, -470], m1: [-34, 34, -705], m2: [-58, 48, -940], m3: [-2, 64, -1175], ch1: [56, 82, -1410], ch2: [37, 101, -1645], alg: [-33, 122, -1880], cal: [-58, 144, -2115], prob: [-4, 168, -2350], cal2: [56, 194, -2585], geom: [39, 221, -2820], goal: [0, 371, -3315], adv: [39, 221, -2820] },
+    port: { e4: [0, 0, 0], e5: [57, 10, -235], e6: [36, 21, -470], m1: [-34, 34, -705], m2: [-58, 48, -940], m3: [-2, 64, -1175], ch1: [56, 82, -1410], ch2: [37, 101, -1645], alg: [-33, 122, -1880], cal: [-58, 144, -2115], prob: [-4, 168, -2350], cal2: [56, 194, -2585], geom: [39, 221, -2820], goal: [0, 371, -3315], adv: [39, 221, -2820] }
   };
   var layoutMode = 'land';
   var VIEW_ALL_POS = new THREE.Vector3(), VIEW_ALL_TARGET = new THREE.Vector3();
@@ -11164,13 +11164,13 @@ window.GNS = GNS;
     var usableH = Math.max(0.4, (H - botPx - topPx) / H);
     var tanV = Math.tan(ALL_FOV * Math.PI / 360);
     /* 8차(원장님) — 지금 보는 섬 하나만 앞에 크게, 다음 섬들은 뒤로 멀어지며 작아진다(원근법) */
-    var spanX = narrow ? R * 2.6 : R * 3.4;
+    var spanX = narrow ? R * 2.45 : R * 3.4;
     var spanY = R * 3.2;
     var D = Math.max(spanX / (2 * tanV * aspect), spanY / (2 * tanV * usableH)) * 1.04;
     SCROLL.offP.copy(dir).normalize().multiplyScalar(D);
     /* 9차(원장님 「배치·구도가 이상해」) — 넓은 화각 + 거의 수평으로 앞을 바라본다.
        지금 섬은 화면 아래쪽에 크게, 다음 섬들은 지평선(소실점) 쪽으로 쭉 이어지며 작아지고, 성은 그 위 하늘에. */
-    var pitch = Math.max(0.04, el - (narrow ? 0.11 : 0.12));
+    var pitch = Math.max(0.04, el - (narrow ? 0.17 : 0.15));
     SCROLL.offT.set(SCROLL.offP.x, SCROLL.offP.y - Math.sin(pitch) * D, SCROLL.offP.z - Math.cos(pitch) * D);
     SCROLL.ready = true;
     if (!SCROLL.init) { SCROLL.init = true; SCROLL.s = scrollHomeIx(); }
@@ -11474,7 +11474,8 @@ window.GNS = GNS;
       var a = new THREE.Vector3(arc.ax, arc.ay - 0.6, arc.az), b = new THREE.Vector3(arc.bx, arc.by - 0.6, arc.bz);
       var d = b.clone().sub(a), L = d.length(), mid = a.clone().add(b).multiplyScalar(0.5);
       var br = new THREE.Group(); br.position.copy(mid);
-      br.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), d.clone().normalize());
+      /* 다리가 옆으로 기울지(삐뚤지) 않게 — 방향(좌우)과 오르막만 주고 옆 기울기는 0 */
+      br.rotation.order = 'YZX'; br.rotation.y = Math.atan2(-d.z, d.x); br.rotation.z = Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z));
       var deck = new THREE.Mesh(new THREE.BoxGeometry(L, 1.3, bw), mat); br.add(deck);
       var under = new THREE.Mesh(new THREE.BoxGeometry(L, 1.1, bw * 0.7), rail); under.position.y = -1.1; br.add(under);
       [-1, 1].forEach(function (s) {
@@ -13218,14 +13219,14 @@ window.GNS = GNS;
     }
     if (climbBeacon && climbBeacon.group.visible) {
       var bp = 0.5 + 0.5 * Math.sin(elapsed * 2.4);
-      climbBeacon.beamMat.opacity = 0.05 + 0.05 * bp;   /* 빛기둥은 은은하게(화면이 하얗게 뜨지 않게) */
-      climbBeacon.coreMat.opacity = 0.10 + 0.10 * bp;
+      climbBeacon.beamMat.opacity = 0.15 + 0.16 * bp;
+      climbBeacon.coreMat.opacity = 0.30 + 0.32 * bp;
       climbBeacon.ringMat.opacity = 0.42 + 0.4 * bp;
       climbBeacon.ring2Mat.opacity = 0.22 + 0.32 * bp;
       var brs = 1 + 0.07 * bp; climbBeacon.ring.scale.set(brs, brs, 1);
       var brs2 = 1 + 0.10 * (1 - bp); climbBeacon.ring2.scale.set(brs2, brs2, 1);
       climbBeacon.ring.rotation.z = elapsed * 0.5; climbBeacon.ring2.rotation.z = -elapsed * 0.35;
-      var cps = 12 + 5 * bp; climbBeacon.cap.scale.set(cps, cps, 1);
+      var cps = 26 + 12 * bp; climbBeacon.cap.scale.set(cps, cps, 1);
       var bgs = 56 + 16 * bp; climbBeacon.baseGlow.scale.set(bgs, bgs, 1);
     }
     if (stepMesh && stepMesh.visible) {
