@@ -81,7 +81,7 @@
         var help = body.querySelector('.help');
         if (help) help.onclick = function () {
           var c = concepts[q.concept];
-          help.insertAdjacentHTML('afterend', '<div class="card"><h4>' + esc(c.title) + '</h4>' + fmt(c.body) + '</div>');
+          help.insertAdjacentHTML('afterend', '<div class="card"><h4>' + fmt(c.title) + '</h4>' + fmt(c.body) + '</div>');
           help.remove();
         };
         body.querySelectorAll('.ch button').forEach(function (b) {

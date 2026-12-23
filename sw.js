@@ -27,7 +27,7 @@ var SHELL = [
   'math-mountain.html',
   'math-train.html',
   'gns-curriculum.js',
-  'gns-curriculum.js?v=9',
+  'gns-curriculum.js?v=10',
   'gns-wallet.js',
   'gns-wallet.js?v=19',
   'gns-nav.js?v=12',
