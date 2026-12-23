@@ -1002,6 +1002,14 @@ html:not(.gns-app-simple) body:not(.guest-mode) #isl-tools{top:calc(env(safe-are
 #insp .in-st span{flex:1;text-align:center;padding:6px 2px;border-radius:9px;font-size:13px;font-weight:800;background:rgba(255,255,255,.07);color:#93A2C2;white-space:nowrap}
 #insp .in-st span.on{background:rgba(46,196,182,.24);color:#8CF0E2}
 #insp .in-note{margin-top:9px;font-size:13px;line-height:1.45;color:#FFE3A8;word-break:keep-all}
+#insp .in-rk{margin-top:10px;max-height:min(34vh,290px);overflow-y:auto;-webkit-overflow-scrolling:touch}
+#insp .in-rk p{margin:0;padding:10px;border-radius:12px;background:rgba(255,255,255,.07);font-size:15px;line-height:1.5;text-align:center;word-break:keep-all}
+#insp .rk-top{padding:9px 12px;border-radius:12px;background:linear-gradient(90deg,rgba(248,210,113,.3),rgba(248,210,113,.08));font-size:16px;line-height:1.4;word-break:keep-all}
+#insp .rk-top b{font-weight:900}#insp .rk-top span{font-weight:900;color:#FFE08A}#insp .rk-top em{display:block;font-style:normal;font-size:14px;font-weight:800;color:#FFE9B4}
+#insp .in-rk ol{list-style:none;margin:6px 0 0;padding:0}
+#insp .in-rk li{display:grid;grid-template-columns:30px auto 1fr auto;gap:8px;align-items:center;padding:7px 8px;border-radius:10px;font-size:15px}
+#insp .in-rk li i{font-style:normal;font-weight:900;text-align:center}#insp .in-rk li small{font-size:12.5px;color:#BFCBE4;word-break:keep-all}#insp .in-rk li span{font-weight:900}
+#insp .in-rk li.me{background:rgba(46,196,182,.24)}
 #insp .in-act,#insp .in-nav{display:flex;gap:8px;margin-top:10px;align-items:center}
 #insp .in-act button{flex:1}
 #insp .in-act .gold{background:linear-gradient(#F8D271,#E3A93A);color:#3A2A08;border-color:transparent}
@@ -2010,6 +2018,7 @@ window.GNS = GNS;
 </script>
 <script src="vendor/postfx-r128.min.js?v=2"></script>
 <script src="gns-merge.js?v=2"></script>
+<script src="gns-chal.js?v=1"></script>
 <script src="gns-wallet.js?v=19"></script>
 <script>
 (function () {
@@ -2280,6 +2289,9 @@ window.GNS = GNS;
     if (h && Array.isArray(h.a)) h.a.forEach(function (q) { if (q && +q[0] > b) b = Math.round(+q[0]); });
     return b;
   }
+  /* 동상 색 — bronze 40 · silver 60 · gold 80 · light 100, 없으면 '' */
+  function chalMedal(st, unitId) { var k = GNS_CHAL.medal(chalBest(st, unitId)); return k || (chalDone(st, unitId) ? 'gold' : ''); }
+  function medalKo(st, unitId) { return GNS_CHAL.MEDAL_KO[chalMedal(st, unitId)] || '황금'; }
   /* 최고 기록 학생(공개 여부 무관) — 공개 선택 창은 이 학생에게만 */
   function chalTop(unitId) {
     if (GUEST) return null;   /* 🌐 체험판에서는 실재 학생의 기록·이름을 보여 주지 않는다 */
@@ -2697,7 +2709,7 @@ window.GNS = GNS;
     if (!c) return 0;
     var passed = 0;
     u.stageIds.forEach(function (k) { if (c[k]) passed++; });
-    if (passed >= u.stageCount) return chalDone(st, u.id) ? 4 : 3;
+    if (passed >= u.stageCount) return chalMedal(st, u.id) ? 4 : 3;   /* 4 = 동상이 선 단원(도전 40점부터) · '도전 통과'는 80점 그대로 */
     if (passed <= 0) return 0;
     if (u.noCalc) return 1;
     return passed;
@@ -2797,7 +2809,7 @@ window.GNS = GNS;
       '<span class="cq-lv"><b>' + lv + '</b> / ' + n + '</span></div>' +
       cqGaugeHTML(c, u) +
       '<p class="cq-sub">' +
-        (fl >= 4 ? '<b>도전까지 통과 — 내 황금 동상이 섰어요! 🏆</b>'
+        (fl >= 4 ? '<b>' + (st && !chalDone(st, u.id) ? '도전 ' + chalBest(st, u.id) + '점' : '도전까지 통과') + ' — 내 ' + medalKo(st, u.id) + ' 동상이 섰어요! 🏆</b>'
           : (lv >= n ? '<b>' + names + '을 모두 통과했어요 — 이 단원 완공! 도전 시험이 열렸어요.</b>'
             : (st ? names + ' 순서로 통과하면 건물이 ' + (two ? '1층 → 3층' : '1층 → 2층 → 3층') + '으로 자라요.'
                   : '학생을 선택하면 이 단원의 통과 도장과 건물 성장이 보여요.') +
@@ -2816,7 +2828,7 @@ window.GNS = GNS;
     var chOn = chalDone(st, u.id), myScore = chalBest(st, u.id), champ = championOf(u.id), top = chalTop(u.id);
     html += '<button type="button" class="cq-step chal' + (chOn ? ' on' : '') + '" data-chal="1"' + (st && lv >= n ? '' : ' disabled') + '>' +
       '<span class="csi">' + (chOn ? '🏆' : '✨') + '</span>' +
-      '<span class="cst"><b>도전 시험' + (myScore >= 0 ? ' · ' + myScore + '점' : '') + '</b><em>내 황금 동상이 서요 · 누르면 살아나 내 건물을 자랑해요 · ' +
+      '<span class="cst"><b>도전 시험' + (myScore >= 0 ? ' · ' + myScore + '점' : '') + '</b><em>40점부터 동상이 서요(동 40 · 은 60 · 금 80 · 빛나는 금 100) · 누르면 살아나 내 건물을 소개하고 랭킹을 보여 줘요 · ' +
       (st ? (lv >= n ? (chOn ? '통과! 다시 누르면 기록 지우기' : '눌러서 도전 점수 기록') : '응용까지 통과하면 열려요')
            : '학생을 선택하면 기록할 수 있어요') + '</em></span>' +
       '<span class="cs">' + (chOn ? '통과' : '시작 전') + '</span></button>';
@@ -2903,7 +2915,7 @@ window.GNS = GNS;
      [상세 보기]를 눌러야 #detail 카드가 열린다. */
   var miniBarEl = document.getElementById('unitMiniBar');
   function miniStageText(stg, active) {
-    if (stg >= 4) return '🏆 4층 도전';
+    if (stg >= 4) return '🏆 내 동상';
     if (stg === 3) return '3층 완공';
     if (stg === 2) return '2층 계산력';
     if (stg === 1) return '1층 개념';
@@ -7047,7 +7059,7 @@ window.GNS = GNS;
     if (window.GNS_HERO3D && window.GNS_HERO3D.buildStudent) return true;
     if (!STU3D_LOAD) {
       STU3D_LOAD = 1;
-      var sc = document.createElement('script'); sc.src = 'gns-hero3d.js?v=23';
+      var sc = document.createElement('script'); sc.src = 'gns-hero3d.js?v=24';
       sc.onload = function () { STU3D_LOAD = 2; };
       sc.onerror = function () { STU3D_LOAD = 0; };
       document.head.appendChild(sc);
@@ -7083,8 +7095,20 @@ window.GNS = GNS;
     var box = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.64, 0.1), gd), face = new THREE.Mesh(new THREE.PlaneGeometry(1.16, 0.58), new THREE.MeshBasicMaterial({ map: tx }));
     face.position.z = 0.056; g.add(box); g.add(face); g.rotation.x = -0.32; g.position.set(0, 0.3, 1.05); g.userData.plate = 1; return g;
   }
+  /* 💡 100점 — 발밑에서 올라오는 빛 받침대 */
+  function haloUpdate(dv, on) {
+    if (dv.halo) { dv.group.remove(dv.halo); dv.halo.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); dv.halo = null; }
+    if (!on) return;
+    var cv = document.createElement('canvas'); cv.width = 4; cv.height = 64; var c = cv.getContext('2d'), gr = c.createLinearGradient(0, 64, 0, 0);
+    gr.addColorStop(0, 'rgba(255,214,120,.4)'); gr.addColorStop(.35, 'rgba(255,214,120,.12)'); gr.addColorStop(1, 'rgba(255,214,120,0)'); c.fillStyle = gr; c.fillRect(0, 0, 4, 64);
+    var g = new THREE.Group(), beam = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 0.8, 2.6, 28, 1, true), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+    beam.position.y = 1.32; g.add(beam);
+    var ring = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.05, 8, 40), new THREE.MeshBasicMaterial({ color: 0xFFE9A0 })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.05; g.add(ring);
+    dv.halo = g; dv.group.add(g);
+  }
   function plateUpdate(dv, st, mode) {
-    var sc = mode === 'champ' ? -1 : chalBest(st, dv.unitId);
+    var sc = mode === 'champ' ? -1 : chalBest(st, dv.unitId), md = mode === 'champ' ? '' : chalMedal(st, dv.unitId);
+    if (dv.medal !== md) { dv.medal = md; haloUpdate(dv, md === 'light'); }
     if (dv.plateScore !== sc) {
       if (dv.plate) { dv.group.remove(dv.plate); dv.plate.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); dv.plate = null; }
       if (sc >= 0) { dv.plate = scorePlate(sc); dv.group.add(dv.plate); }
@@ -7107,7 +7131,7 @@ window.GNS = GNS;
     if (dv.s3d && dv.s3d.rig) {
       var rig = dv.s3d.rig, S3 = window.GNS_STU3D;
       rig.group.visible = ok;
-      if (ok && S3 && S3.setGold && !!rig.stuGold !== (mode === 'statue')) { S3.setGold(rig, mode === 'statue'); dv.posed = false; }
+      if (ok && S3 && S3.setGold && (rig.stuGold || false) !== (mode === 'statue' ? (dv.medal || 'gold') : false)) { if (rig.stuGold && mode === 'statue') S3.setGold(rig, false); S3.setGold(rig, mode === 'statue', dv.medal || 'gold'); dv.posed = false; }
     }
     if (label !== dv.badgeText) {
       if (dv.badge) { dv.group.remove(dv.badge); dv.badge.material.map.dispose(); dv.badge.material.dispose(); dv.badge = null; }
@@ -10879,7 +10903,7 @@ window.GNS = GNS;
   var worldCounts = {};
 
   function unitStageLabel(stg) {
-    return stg >= 4 ? '🏆 4층 도전 완료 — 내 황금 동상' : (stg === 3 ? '3층 완공 (응용)' : (stg === 2 ? '2층 (계산력)' : (stg === 1 ? '1층 (개념)' : '시작 전')));
+    return stg >= 4 ? '🏆 도전 — 내 동상이 섰어요' : (stg === 3 ? '3층 완공 (응용)' : (stg === 2 ? '2층 (계산력)' : (stg === 1 ? '1층 (개념)' : '시작 전')));
   }
 
   /* ==================================================================
@@ -12321,7 +12345,7 @@ window.GNS = GNS;
      아직 시작 전인 단원은 완성될 모습을 푸른 그림자로 보여 주고, 도전까지 통과한 단원은 내 동상을 따로 크게 본다 */
   var CAM_NEAR0 = camera.near;
   var INSP = { id: null, statue: false, alive: false, dist: 60, ghost: null, auto: false };
-  var INSP_CHAL = /^(s-|c2-diffapp$|c2-intapp$)/;   /* 도전 시험이 있는 단원 — exam-zone chalUnit 과 같다 */
+  var INSP_CHAL = { test: function (id) { return GNS_CHAL.has(id); } };   /* 도전 시험이 있는 단원 — gns-chal.js (exam-zone chalUnit 과 같다) */
   var INSP_AZ = { 'e56-fracop': 3.9 };   /* 뒷벽만 보이던 건물은 앞쪽에서 */
   var inspGhostMat = null;
   function inspEl() {
@@ -12335,8 +12359,41 @@ window.GNS = GNS;
       else if (a === 'bld') inspShow(INSP.id, false);
       else if (a === 'dance') inspAlive(!INSP.alive);
       else if (a === 'rel') relLineOpen(INSP.id);
+      else if (a === 'rank') { INSP.rank = !INSP.rank; if (INSP.rank) rankLoad(true); inspReframe(); }
+      else if (a === 'rank-re') { rankLoad(true); inspPaint(); }
     });
     return el;
+  }
+  /* 👑 도전 랭킹 — 점수 순(같으면 먼저 받은 사람), 1등을 지킨 시간. 학생 앱·웹 로그인은 서버에서(남의 이름은 가려서 온다), 원장님 기기는 이 기기의 기록으로 */
+  var RANK = { id: '', st: '', d: null, at: 0 };
+  function rankUnit() { var u = byId[INSP.id]; return u ? (u.parent && byId[u.parent] ? u.parent : u.id) : ''; }
+  function rankLoad(force) {
+    var id = rankUnit(); if (!id || GUEST) return;
+    if (!force && RANK.id === id && RANK.d && Date.now() - RANK.at < 60000) return;
+    RANK = { id: id, st: 'load', d: RANK.id === id ? RANK.d : null, at: Date.now() };
+    var me = currentStudent();
+    if (!GNS_CHAL.token()) { RANK.d = GNS_CHAL.rank(examStore.records, stuStore.students, id, me && me.id); RANK.st = 'ok'; RANK.off = 0; return; }
+    GNS_CHAL.fetchRank(id).then(function (d) {
+      if (RANK.id !== id) return;
+      if (d && d.ok) { RANK.d = d; RANK.st = 'ok'; RANK.off = (+d.now || Date.now()) - Date.now(); } else RANK.st = 'err';
+      if (INSP.id && INSP.rank && rankUnit() === id) inspReframe();
+    });
+  }
+  function rankHtml(id) {
+    var d = RANK.id === id ? RANK.d : null;
+    if (!d) return RANK.st === 'err' ? '<p>랭킹을 불러오지 못했어요. <button type="button" data-in="rank-re">다시 받기</button></p>' : '<p>랭킹을 불러오는 중이에요…</p>';
+    if (!d.rows.length) return '<p><b>아직 도전한 사람이 없어요.</b><br>첫 번째 1등이 되어 보세요!</p>';
+    var now = Date.now() + (RANK.off || 0), top = d.rows[0], lead = Math.max(0, now - d.since);
+    return '<div class="rk-top">👑 <b>' + esc(top.me ? '내가 1등' : top.n) + '</b> <span>' + top.s + '점</span><em>' + GNS_CHAL.dur(lead) + '째 1등을 지키는 중</em></div><ol>' +
+      d.rows.map(function (r) {
+        var h = (r.r === 1 ? lead : 0) + (+r.h || 0);
+        return '<li class="' + (r.me ? 'me' : '') + '"><i>' + (r.r < 4 ? ['🥇', '🥈', '🥉'][r.r - 1] : r.r) + '</i><b>' + esc(r.n) + (r.me ? ' (나)' : '') + '</b><small>' + esc((TIER[r.g] || {}).label || '') + (h && r.r > 1 ? ' · 1등이었던 시간 ' + GNS_CHAL.dur(h) : '') + '</small><span>' + r.s + '점</span></li>';
+      }).join('') + '</ol>';
+  }
+  setInterval(function () { if (INSP.id && INSP.rank && RANK.d && !document.hidden) { var b = document.querySelector('#insp .in-rk'); if (b) { var y = b.scrollTop; b.innerHTML = rankHtml(rankUnit()); b.scrollTop = y; } } }, 30000);
+  function inspReframe() {
+    var isl = islById[view], rec = isl && isl.buildings[INSP.id];
+    if (INSP.statue && rec && rec.dancer) inspStatueCam(isl, rec); else { var k = INSP.rank; inspShow(INSP.id, false, k); }
   }
   function inspPaint() {
     var u = byId[INSP.id], isl = islById[view]; if (!u || !isl) return;
@@ -12344,7 +12401,7 @@ window.GNS = GNS;
     var st = GUEST ? null : currentStudent(), cq = st ? ((st.conquest || {})[pu.id] || {}) : null, NM = { concept: '개념', calc: '계산력', app: '응용' };
     var chips = (pu.stageIds || ['concept', 'calc', 'app']).map(function (k, i) { var on = cq ? !!cq[k] : fl > i || fl >= 3; return '<span class="' + (on ? 'on' : '') + '">' + NM[k] + (on ? ' ✓' : '') + '</span>'; }).join('');
     var hasChal = INSP_CHAL.test(pu.id) || fl >= 4;
-    if (hasChal) { var cb = chalBest(st, pu.id); chips += '<span class="' + (fl >= 4 ? 'on' : '') + '">도전' + (cb >= 0 ? ' ' + cb + '점' : '') + (fl >= 4 ? ' ✓' : '') + '</span>'; }
+    if (hasChal) { var cb = chalBest(st, pu.id); chips += '<span class="' + (chalDone(st, pu.id) ? 'on' : '') + '">도전' + (cb >= 0 ? ' ' + cb + '점' : '') + (chalDone(st, pu.id) ? ' ✓' : '') + '</span>'; }
     /* 진도표·내 성적표와 같은 잠김 규칙 — 앞 단원이 남아 있으면 '잠김' */
     var need = [];
     if (st && !fl && !Object.keys(cq).length && (st._live || {})[pu.id] !== 'active' && (st._live || {})[pu.id] !== 'done' && !(climbBeacon && climbBeacon.u && climbBeacon.u.id === u.id)) {
@@ -12355,12 +12412,12 @@ window.GNS = GNS;
         var c2 = (st.conquest || {})[pid] || {}, p2 = byId[pid]; return !((p2 && p2.stageIds) || ['concept', 'calc', 'app']).every(function (k) { return c2[k]; });
       });
     }
-    var note = INSP.statue ? '' : need.length ? '🔒 잠김 · ' + need.map(function (id) { var x = byId[id] || (window.GNS && GNS.UNIT_BY_ID && GNS.UNIT_BY_ID[id]) || {}; return x.name || id; }).slice(0, 2).join(', ') + '부터 끝내면 열려요.' : fl === 0 ? '아직 시작 전이에요. 시험을 통과하면 이런 건물이 올라가요.' : (hasChal && fl < 4) ? '🏆 도전까지 통과하면 여기에 내 황금 동상이 서요.' : '';
+    var note = INSP.statue ? '' : need.length ? '🔒 잠김 · ' + need.map(function (id) { var x = byId[id] || (window.GNS && GNS.UNIT_BY_ID && GNS.UNIT_BY_ID[id]) || {}; return x.name || id; }).slice(0, 2).join(', ') + '부터 끝내면 열려요.' : fl === 0 ? '아직 시작 전이에요. 시험을 통과하면 이런 건물이 올라가요.' : (hasChal && fl < 4) ? (st && !GNS_CHAL.open(st.grade, pu.id)) ? '' : '🏆 도전에서 40점을 넘으면 내 동상이 서요. 동 40 · 은 60 · 금 80 · 빛나는 금 100점' : '';
     var act = INSP.statue
-      ? '<button type="button" class="gold" data-in="dance">' + (INSP.alive ? '🏆 동상으로 돌리기' : '🏛️ 내 건물 자랑하기') + '</button><button type="button" data-in="bld">🏛️ 건물 보기</button>'
-      : (fl >= 4 ? '<button type="button" class="gold" data-in="statue">🏆 내 동상 보기</button>' : '') + '<button type="button" data-in="rel">🔗 이어진 단원 보기</button>';
+      ? '<button type="button" class="gold" data-in="dance">' + (INSP.alive ? '🏆 동상으로 돌리기' : '🏆 소개와 랭킹 보기') + '</button><button type="button" data-in="bld">🏛️ 건물 보기</button>'
+      : (fl >= 4 ? '<button type="button" class="gold" data-in="statue">🏆 내 동상</button>' : '') + (hasChal && !GUEST ? '<button type="button" data-in="rank">' + (INSP.rank ? '랭킹 닫기' : '👑 도전 랭킹') + '</button>' : '') + '<button type="button" data-in="rel">🔗 이어진 단원</button>';
     inspEl().innerHTML = '<div class="in-h"><span class="in-ic">' + (INSP.statue ? '🏆' : rm.icon) + '</span><div class="in-t"><b>' + (INSP.statue ? '내 동상' : esc(rm.name)) + '</b><small>' + esc(TIER[u.tier].label) + ' · ' + esc(u.name) + '</small></div><button type="button" class="in-x" data-in="x" aria-label="닫기">✕</button></div>' +
-      '<div class="in-st">' + chips + '</div>' + (note ? '<div class="in-note">' + note + '</div>' : '') +
+      '<div class="in-st">' + chips + '</div>' + (note && !INSP.rank ? '<div class="in-note">' + note + '</div>' : '') + (INSP.rank ? '<div class="in-rk">' + rankHtml(pu.id) + '</div>' : '') +
       '<div class="in-act">' + act + '</div>' +
       '<div class="in-nav"><button type="button" data-in="prev">◀ 이전 건물</button><em>' + (ix + 1) + ' / ' + isl.lots.length + '</em><button type="button" data-in="next">다음 건물 ▶</button></div>';
   }
@@ -12401,6 +12458,7 @@ window.GNS = GNS;
   function inspAlive(on) {
     var isl = islById[view], rec = isl && isl.buildings[INSP.id]; if (!INSP.statue || !rec || !rec.dancer) return;
     INSP.alive = !!on; if (INSP.stage && INSP.stage.mini) INSP.stage.mini.visible = !!on;
+    INSP.rank = !!on && !GUEST; if (INSP.rank) rankLoad();   /* 소개하면서 랭킹표도 연다(원장님 2026-12-24) */
     inspStatueCam(isl, rec);
   }
   function inspStatueCam(isl, rec) {
@@ -12413,14 +12471,14 @@ window.GNS = GNS;
     var tgt = new THREE.Vector3(w.x, w.y + (topH - bot) / 2 * k - (botPx - topPx) / 2 / H * (2 * tan * dist), w.z);
     fly.pos.set(tgt.x + Math.sin(az) * Math.cos(el) * dist, tgt.y + Math.sin(el) * dist, tgt.z + Math.cos(az) * Math.cos(el) * dist); fly.target.copy(tgt); fly.active = true; controls.enabled = false; INSP.auto = !both;
   }
-  function inspShow(id, statue) {
+  function inspShow(id, statue, rank) {
     var isl = islById[view], u = byId[id]; if (!isl || !u) return;
     var lot = isl.lotOf[id]; if (!lot) return;
     var rec = isl.buildings[id];
     statue = !!(statue && rec && rec.dancer);
     inspGhostOff();
     if (statue) stageOn(isl, rec);
-    INSP.id = id; INSP.statue = statue; INSP.alive = false; ERA_ZOOM.id = id;
+    INSP.id = id; INSP.statue = statue; INSP.alive = false; INSP.rank = !!rank; ERA_ZOOM.id = id;
     eraCenterTools(false); if (isl._climbFlag) isl._climbFlag.group.visible = false;
     var body, ry = lot.ry || 0;
     if (rec) body = rec.group.children[0];
@@ -12460,7 +12518,7 @@ window.GNS = GNS;
   function inspClose(silent) {
     if (!INSP.id) return;
     var isl = islById[view]; inspGhostOff();
-    INSP.id = null; INSP.statue = false; INSP.alive = false; INSP.auto = false; controls.autoRotate = false; CAM_LIM.mode = '';
+    INSP.id = null; INSP.statue = false; INSP.alive = false; INSP.rank = false; INSP.auto = false; controls.autoRotate = false; CAM_LIM.mode = '';
     if (isl) { Object.keys(isl.buildings).forEach(function (k) { isl.buildings[k].group.visible = true; }); (isl.residents || []).forEach(function (r) { r.grp.visible = true; }); }
     document.body.classList.remove('insp-on'); if (camera.near !== CAM_NEAR0) { camera.near = CAM_NEAR0; camera.updateProjectionMatrix(); }
     controls.enableRotate = false; controls.rotateSpeed = 0.45; islTouchMode(); islZoomOn();
@@ -13196,7 +13254,7 @@ window.GNS = GNS;
     if (!heroLibsReady.go) { if (!heroLibsReady.t) heroLibsReady.t = setTimeout(function () { heroLibsReady.go = 1; try { refreshResidents(); } catch (e) { } }, 6000); return false; }
     heroLibs = 1;
     function ld(src, cb) { var sc = document.createElement('script'); sc.src = src; sc.onload = cb; sc.onerror = function () { heroLibs = 0; }; document.head.appendChild(sc); }
-    function step2() { if (window.GNS_HERO3D) { heroLibs = 2; try { refreshResidents(); } catch (e) { } return; } ld('gns-hero3d.js?v=23', function () { heroLibs = 2; try { refreshResidents(); } catch (e) { } }); }
+    function step2() { if (window.GNS_HERO3D) { heroLibs = 2; try { refreshResidents(); } catch (e) { } return; } ld('gns-hero3d.js?v=24', function () { heroLibs = 2; try { refreshResidents(); } catch (e) { } }); }
     if (window.GNS_HEROES_108) step2(); else ld('heroes-108.js?v=10', step2);
     return false;
   }
@@ -13548,6 +13606,19 @@ window.GNS = GNS;
     pointerDown = null;
     if (!activePointers) multiTouch = false;
   });
+  function statueAt(x, y) {
+    var isl = islById[view]; if (!isl) return null;
+    var a = new THREE.Vector3(), b = new THREE.Vector3(), best = null, bd = 1e9, W = window.innerWidth, H = window.innerHeight;
+    for (var id in isl.buildings) {
+      var dv = isl.buildings[id].dancer; if (!dv || !dv.s3d) continue;
+      dv.group.getWorldPosition(a); b.copy(a); b.y += 2.3 * 1.5 * isl.buildings[id].group.scale.x; var d = camera.position.distanceTo(a);
+      a.project(camera); b.project(camera); if (a.z > 1) continue;
+      var x0 = (a.x * .5 + .5) * W, y0 = (-a.y * .5 + .5) * H, y1 = (-b.y * .5 + .5) * H, h = Math.max(1, y0 - y1);
+      if (h < 14) continue;   /* 너무 작게 보일 때는 건물 누르기로 */
+      if (Math.abs(x - x0) < Math.max(14, h * .34) && y > y1 - 6 && y < y0 + 8 && d < bd) { bd = d; best = id; }
+    }
+    return best;
+  }
   renderer.domElement.addEventListener('pointerup', function (e) {
     activePointers = Math.max(0, activePointers - 1);
     var wasMulti = multiTouch;
@@ -13559,6 +13630,8 @@ window.GNS = GNS;
     if (INSP.id) { if (INSP.statue && !fly.active && Math.hypot(dx, dy) <= 8 && pdMv <= 8 && pdT <= 350) inspAlive(!INSP.alive); return; }   /* 내 동상을 누르면 살아나 건물을 자랑한다 · 건물 하나 보기 중 — 누르기·밀기는 돌려 보기에만 쓴다 */
     if (view !== 'all' && !islZoomed() && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.3) { islGo(dx < 0 ? 1 : -1); return; }   /* 섬 안에서 옆으로 밀기 = 옆 섬 */
     if (Math.hypot(dx, dy) > 8 || pdMv > 8 || pdT > 300) return;
+    var sId = view !== 'all' ? statueAt(e.clientX, e.clientY) : null;   /* 🏆 섬 안에서 동상을 바로 누르면 살아나 소개하고 랭킹표가 열린다 */
+    if (sId) { showTip(null); inspShow(sId, true); inspAlive(true); return; }
     var hit = pickAt(e.clientX, e.clientY);
     showTip(null);
     if (!hit) {
@@ -14065,7 +14138,7 @@ window.GNS = GNS;
     currentStudent: function () { var s = currentStudent(); return s ? s.id : null; },
     selectStudent: selectStudent,
     addStudent: function (data) { var st = makeStudent(data || {}); stuStore.students.push(st); persistStudents(); updateStudentUI(); return st.id; },
-    toggleConquest: toggleConquest, toggleChallenge: toggleChallenge, relLine: relLineOpen, inspect: function (id, st) { inspShow(id, st); }, insp: function () { return { id: INSP.id, statue: INSP.statue, dist: INSP.dist }; }, go: islGo, curtain: function () { return CURT.k; }, scroll: SCROLL,
+    toggleConquest: toggleConquest, toggleChallenge: toggleChallenge, relLine: relLineOpen, inspect: function (id, st) { inspShow(id, st); }, statuePos: function (id) { var b = islById[view].buildings[id]; if (!b || !b.dancer) return null; var v = new THREE.Vector3(); b.dancer.group.getWorldPosition(v); v.y += 1.7 * b.group.scale.x; v.project(camera); return [(v.x * .5 + .5) * innerWidth, (-v.y * .5 + .5) * innerHeight, statueAt((v.x * .5 + .5) * innerWidth, (-v.y * .5 + .5) * innerHeight)]; }, insp: function () { return { id: INSP.id, statue: INSP.statue, dist: INSP.dist }; }, go: islGo, curtain: function () { return CURT.k; }, scroll: SCROLL,
     mood: function () { return moodName; },
     camera: camera, controls: controls, scene: scene, renderer: renderer, islands: ISLANDS,
     relayout: function (map) {

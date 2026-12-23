@@ -1997,6 +1997,7 @@ html.gns-app-simple .map-legend{background:rgba(30,38,88,.97)}
 </div>
 
 <script src="gns-merge.js?v=2"></script>
+<script src="gns-chal.js?v=1"></script>
 <script src="gns-wallet.js?v=19"></script>
 <script>
 /* ===== QA — 런타임 오류 수집 (window.__world.errors()) · 화면에는 아무 영향 없음 ===== */
@@ -3361,6 +3362,7 @@ html.gns-app-simple .map-legend{background:rgba(30,38,88,.97)}
         n.p = p;
         n.done = p.full;
         n.crown = p.best.score >= 95;
+        n.chal = window.GNS_CHAL ? GNS_CHAL.best(st, n.unit.id) : -1;   /* 🏆 도전 최고 점수 — 칸 위쪽에 작게(원장님 2026-12-24) */
         n.locked = isLockedOf(n.unit, st);
         n.target = target && target.u.id === n.unit.id;
         n.state = n.done ? 'done' : n.target ? 'target' : n.locked ? 'lock' : 'open';
@@ -4025,18 +4027,14 @@ html.gns-app-simple .map-legend{background:rgba(30,38,88,.97)}
     }
     g.closePath();
   }
-  function roundHex(g, cx, cy, r, k) {
-    var pts = [];
-    for (var i = 0; i < 6; i++) {
-      var a = Math.PI / 180 * (60 * i - 90);
-      pts.push({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r });
-    }
+  function roundHex(g, cx, cy, r, k) {   /* 좌우가 뾰족한 육각형 — 여섯 모서리를 똑같이 둥글게(2026-12-24, 오른쪽 위만 찌그러지던 것) */
+    var P = [], q = 0.10 + (k || 0), i;
+    for (i = 0; i < 6; i++) { var a = Math.PI / 3 * i; P.push({ x: cx + Math.cos(a) * r * 0.9, y: cy + Math.sin(a) * r * 0.9 }); }
     g.beginPath();
-    for (var j = 0; j < 6; j++) {
-      var p0 = pts[j], p1 = pts[(j + 1) % 6];
-      var mx = (p0.x + p1.x) / 2, my = (p0.y + p1.y) / 2;
-      if (j === 0) g.moveTo((pts[5].x + p0.x) / 2, (pts[5].y + p0.y) / 2);
-      g.quadraticCurveTo(mx + (mx - cx) * k, my + (my - cy) * k, (p1.x + pts[(j + 2) % 6].x) / 2, (p1.y + pts[(j + 2) % 6].y) / 2);
+    for (i = 0; i < 6; i++) {
+      var p = P[i], u = P[(i + 5) % 6], v = P[(i + 1) % 6];
+      g[i ? 'lineTo' : 'moveTo'](p.x + (u.x - p.x) * q, p.y + (u.y - p.y) * q);
+      g.quadraticCurveTo(p.x, p.y, p.x + (v.x - p.x) * q, p.y + (v.y - p.y) * q);
     }
     g.closePath();
   }
@@ -4204,6 +4202,14 @@ html.gns-app-simple .map-legend{background:rgba(30,38,88,.97)}
       } else if (n.crown || lock) {
         g.font = Math.max(11, scaleR * 0.26) + 'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
         g.fillText(lock ? '🔒' : '👑', p.x, p.y + scaleR * 0.54);
+      }
+      if (n.kind === 'unit' && n.chal >= 0) {
+        var ct0 = '도전 ' + n.chal, cfs = Math.max(11, Math.min(12.5, scaleR * 0.25)), cm = GNS_CHAL.medal(n.chal), cy0 = p.y - r * 0.8;
+        g.font = '800 ' + cfs.toFixed(1) + 'px ' + famSingle;
+        var cw = g.measureText(ct0).width + 12, ch0 = cfs + 6;
+        g.beginPath(); if (g.roundRect) g.roundRect(p.x - cw / 2, cy0 - ch0 / 2, cw, ch0, ch0 / 2); else g.rect(p.x - cw / 2, cy0 - ch0 / 2, cw, ch0);
+        g.fillStyle = { light: '#FFD84F', gold: '#EDBC45', silver: '#D3DAE3', bronze: '#D08E5C' }[cm] || '#44566E'; g.fill();
+        g.fillStyle = cm ? '#1B1505' : '#E6EEF8'; g.fillText(ct0, p.x, cy0 + 0.5);
       }
       g.restore();
     });
@@ -6381,7 +6387,7 @@ document.addEventListener('click',function(ev){
     if (loaded) return loaded;
     loaded = (window.THREE ? Promise.resolve() : load('vendor/three-r128.min.js'))
       .then(function () { return window.GNS_HEROES_108 ? null : load('heroes-108.js?v=10'); })
-      .then(function () { return window.GNS_HERO3D ? null : load('gns-hero3d.js?v=23'); });
+      .then(function () { return window.GNS_HERO3D ? null : load('gns-hero3d.js?v=24'); });
     return loaded;
   }
   function rep() { try { var W = window.GNS_WALLET; return (W && W.repOf) ? W.repOf() : null; } catch (e) { return null; } }

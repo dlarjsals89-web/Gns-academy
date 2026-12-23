@@ -926,16 +926,19 @@
 
   /* 🏆 황금 동상 — 같은 3D 학생(소품까지)을 금빛 재질로 바꾼다. off 면 원래 재질로 */
   var GOLD = null;
-  function goldMats() {
-    if (GOLD) return GOLD;
-    var THREE = T(), p = { color: 0xE3B341, roughness: 0.34, metalness: 0.3, emissive: 0x4A3000, emissiveIntensity: 0.35, flatShading: false };
+  /* 동상 색 — 도전 점수로 정한다(gns-chal.js medal): 동 40 · 은 60 · 금 80 · 빛나는 금 100 (원장님 2026-12-24) */
+  var METAL = { bronze: [0xB4703A, 0x3A1A06, 0.3], silver: [0xCBD3DC, 0x3A424C, 0.32], gold: [0xE3B341, 0x4A3000, 0.35], light: [0xFFD25A, 0x8A5A00, 0.6] };
+  function goldMats(kind) {
+    kind = METAL[kind] ? kind : 'gold'; GOLD = GOLD || {};
+    if (GOLD[kind]) return GOLD[kind];
+    var THREE = T(), mk = METAL[kind], p = { color: mk[0], roughness: 0.34, metalness: 0.3, emissive: mk[1], emissiveIntensity: mk[2], flatShading: false };
     var a = new THREE.MeshStandardMaterial(p), b = new THREE.MeshStandardMaterial(p); b.skinning = true;
     a.userData.stuShared = 1; b.userData.stuShared = 1;
-    return (GOLD = { mesh: a, skin: b });
+    return (GOLD[kind] = { mesh: a, skin: b });
   }
-  function setGold(rig, on) {
+  function setGold(rig, on, kind) {
     if (!rig || !rig.group) return;
-    var g = goldMats(), s = rig.stu;
+    var g = goldMats(kind), s = rig.stu;
     rig.group.traverse(function (o) {
       if (!o.isMesh && !o.isSkinnedMesh) return;
       if (o.userData && o.userData.gnsFx) { o.visible = !on; return; }
@@ -951,10 +954,10 @@
       } else if (o.userData.origMat) { o.material = o.userData.origMat; o.visible = true; o.userData.origMat = null; }
     });
     if (s && s.fx) { s.fx.on = false; s.fx.g.visible = false; }
-    rig.stuGold = !!on;
+    rig.stuGold = on ? (METAL[kind] ? kind : 'gold') : false;
   }
   window.GNS_STU3D = {
-    version: 8, setGold: setGold, dress: dress, undress: undress, tick: tick, dance: dance,
+    version: 9, setGold: setGold, dress: dress, undress: undress, tick: tick, dance: dance,
     DANCES: Object.keys(DANCE), FACE: FACE_IDS, faceCanvas: faceCanvas, faceTex: faceTex, MODELS: MODELS, FUV: FUV,
     ITEMS: { head: Object.keys(HEAD), eye: Object.keys(EYE), body: Object.keys(BODYX), back: Object.keys(BACK), hand: Object.keys(HAND), aura: Object.keys(AURA) }
   };

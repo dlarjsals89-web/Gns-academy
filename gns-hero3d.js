@@ -592,7 +592,7 @@
     if (STU3D_Q) { STU3D_Q.push(cb); return; }
     STU3D_Q = [cb];
     var sc = document.createElement('script');
-    sc.src = ASSET_BASE + 'gns-student3d.js?v=10';
+    sc.src = ASSET_BASE + 'gns-student3d.js?v=11';
     sc.onload = function () { var q = STU3D_Q || []; STU3D_Q = null; q.forEach(function (fn) { try { fn(); } catch (e) { } }); };
     sc.onerror = function () { STU3D_Q = null; };
     document.head.appendChild(sc);
