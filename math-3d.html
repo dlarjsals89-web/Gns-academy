@@ -2272,6 +2272,14 @@ window.GNS = GNS;
     return (typeof r === 'object') ? r : { score: null };
   }
   function chalScore(st, unitId) { var r = chalRec(st, unitId); return (r && r.score != null && isFinite(+r.score)) ? +r.score : -1; }
+  /* 🏆 도전 시험 최고 점수 — 시험장에서 채점한 기록(exams·hist)과 직접 적은 점수 중 가장 높은 것(없으면 -1) */
+  function chalBest(st, unitId) {
+    if (!st) return -1;
+    var b = chalScore(st, unitId), h = (st.hist || {})[unitId + '|chal'];
+    (Array.isArray(st.exams) ? st.exams : []).forEach(function (e) { if (e && e.unit === unitId && e.stage === 'chal' && !e.void && +e.score > b) b = Math.round(+e.score); });
+    if (h && Array.isArray(h.a)) h.a.forEach(function (q) { if (q && +q[0] > b) b = Math.round(+q[0]); });
+    return b;
+  }
   /* 최고 기록 학생(공개 여부 무관) — 공개 선택 창은 이 학생에게만 */
   function chalTop(unitId) {
     if (GUEST) return null;   /* 🌐 체험판에서는 실재 학생의 기록·이름을 보여 주지 않는다 */
@@ -2312,7 +2320,7 @@ window.GNS = GNS;
       var raw = JSON.parse(localStorage.getItem(EXAM_KEY));
       if (raw && Array.isArray(raw.records)) {
         raw.records.forEach(function (r) {
-          if (!r || !byId[r.unit] || !STAGE[r.stage]) return;
+          if (!r || !byId[r.unit] || !(STAGE[r.stage] || r.stage === 'chal')) return;   /* 도전 시험 기록도 지우지 않고 남긴다 */
           var sc = Math.max(0, Math.min(100, Math.round(+r.score || 0)));
           out.records.push(Object.assign({}, r, {   /* 틀린 문항·약점 등 3D 가 안 쓰는 칸도 그대로 남긴다 */
             id: String(r.id || ('ex-' + Math.random().toString(36).slice(2, 8))),
@@ -2403,7 +2411,7 @@ window.GNS = GNS;
   }
   function normExams(raw) {
     if (!Array.isArray(raw)) return [];
-    return raw.filter(function (e) { return e && byId[e.unit] && STAGE[e.stage]; }).map(function (e) {
+    return raw.filter(function (e) { return e && byId[e.unit] && (STAGE[e.stage] || e.stage === 'chal'); }).map(function (e) {
       return Object.assign({}, e, { id: String(e.id || ''), unit: e.unit, stage: e.stage,
         score: Math.max(0, Math.min(100, Math.round(+e.score || 0))),
         at: +e.at || 0, pass: !!e.pass, edAt: +e.edAt || undefined, void: e.void ? 1 : undefined });
@@ -2805,7 +2813,7 @@ window.GNS = GNS;
         '<em>' + s.how + (last ? ' · 최근 ' + last.score + '점' : '') + '</em></span>' +
         '<span class="cs">' + (on ? '통과' : (last ? '다시 도전' : '시작 전')) + '</span></button>';
     });
-    var chOn = chalDone(st, u.id), myScore = chalScore(st, u.id), champ = championOf(u.id), top = chalTop(u.id);
+    var chOn = chalDone(st, u.id), myScore = chalBest(st, u.id), champ = championOf(u.id), top = chalTop(u.id);
     html += '<button type="button" class="cq-step chal' + (chOn ? ' on' : '') + '" data-chal="1"' + (st && lv >= n ? '' : ' disabled') + '>' +
       '<span class="csi">' + (chOn ? '🏆' : '✨') + '</span>' +
       '<span class="cst"><b>도전 시험' + (myScore >= 0 ? ' · ' + myScore + '점' : '') + '</b><em>내 황금 동상이 서요 · 누르면 살아나 내 건물을 자랑해요 · ' +
@@ -7063,6 +7071,27 @@ window.GNS = GNS;
     var r = s.rig;
     return !!(r && r.ready && !r.failed);
   }
+  /* 🏅 동상 앞 점수판 (원장님 2026-12-24) — 발치에 낮게 세워 나중에 캐릭터들이 돌아다닐 길을 막지 않는다 */
+  function scorePlate(sc) {
+    var cv = document.createElement('canvas'); cv.width = 256; cv.height = 128; var c = cv.getContext('2d');
+    c.fillStyle = '#2A1E08'; c.fillRect(0, 0, 256, 128); c.strokeStyle = '#FFD768'; c.lineWidth = 9; c.strokeRect(8, 8, 240, 112);
+    c.fillStyle = '#FFE9A8'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = '900 78px "Noto Sans KR",sans-serif'; var w = c.measureText(String(sc)).width; c.fillText(String(sc), 128 - 20, 68);
+    c.font = '800 36px "Noto Sans KR",sans-serif'; c.fillText('점', 128 - 20 + w / 2 + 26, 80);
+    var tx = new THREE.CanvasTexture(cv); tx.anisotropy = 4;
+    var g = new THREE.Group(), gd = stdMat(0xE6B23C, { roughness: 0.35, metalness: 0.5 });
+    var box = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.64, 0.1), gd), face = new THREE.Mesh(new THREE.PlaneGeometry(1.16, 0.58), new THREE.MeshBasicMaterial({ map: tx }));
+    face.position.z = 0.056; g.add(box); g.add(face); g.rotation.x = -0.32; g.position.set(0, 0.3, 1.05); g.userData.plate = 1; return g;
+  }
+  function plateUpdate(dv, st, mode) {
+    var sc = mode === 'champ' ? -1 : chalBest(st, dv.unitId);
+    if (dv.plateScore !== sc) {
+      if (dv.plate) { dv.group.remove(dv.plate); dv.plate.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); dv.plate = null; }
+      if (sc >= 0) { dv.plate = scorePlate(sc); dv.group.add(dv.plate); }
+      dv.plateScore = sc;
+    }
+    if (dv.plate) { var on = INSP.id === dv.unitId && INSP.statue; dv.plate.position.set(0, on ? -0.32 : 0.3, on ? 1.2 : 1.05); }   /* 전시 받침대에서는 아래 단에 */
+  }
   function roofUpdate(dv) {
     /* 2D 그림 인형은 없앴다(2026-12-19) — 동상도 살아난 캐릭터도 같은 3D 학생 모델. 동상은 금빛 재질로 바꿔 세운다 */
     var me = currentStudent(), champ = championOf(dv.unitId), mode, label = '', st3 = null;
@@ -7071,7 +7100,7 @@ window.GNS = GNS;
     else if (champ && (!me || champ.st.id !== me.id)) { mode = 'champ'; st3 = champ.st; label = '👑 ' + champ.st.name + ' · ' + champ.score + '점'; }
     else if (state.selected === dv.unitId) { mode = 'alive'; st3 = me; if (champ) label = '👑 내가 챔피언 · ' + champ.score + '점'; }
     else { mode = 'statue'; st3 = me || { id: 'guest', name: 'guest' }; if (champ) label = '👑 ' + champ.score + '점'; }
-    var ok = stu3dReady(dv, st3);
+    var ok = stu3dReady(dv, st3); plateUpdate(dv, me, mode);
     if (dv.mode !== mode) dv.posed = false;
     dv.mode = mode;
     dv.sprite.visible = false;
@@ -10435,8 +10464,31 @@ window.GNS = GNS;
     fly.active = false; controls.enabled = false;
     ERA_ANIMS.push({ kind: 'day', t: 0, dur: dur + 0.6, p0: big ? 0.0 : 0.22, p1: big ? 1.0 : 0.78, base: MOODS[view] || MOODS.all });
     ERA_ANIMS.push({ kind: 'clip', t: 0, dur: dur, plane: plane, ys: ys, y1: y1, mats: mats, isl: isl, lot: rec.lot, puff: 0 });
-    ERA_ANIMS.push({ kind: 'orbit', t: 0, dur: dur + 1.0, speed: big ? 0.32 : 0.22 });
+    /* 원장님 2026-12-24 — 어디서 시작하든 마지막은 건물 정면에서 멈춘다 */
+    var fr0 = eraFrame(rec);
+    if (controls.target.distanceTo(fr0.t) > fr0.D * 0.9) {   /* 느린 휴대폰에서 아직 날아오는 중이면 건물 옆에서 바로 시작 */
+      var sa = eraFrontAz(rec) - (big ? 1.9 : 0.8), sd = fr0.D * 1.35; controls.target.copy(fr0.t);
+      camera.position.set(fr0.t.x + Math.sin(sa) * Math.cos(0.42) * sd, fr0.t.y + Math.sin(0.42) * sd, fr0.t.z + Math.cos(sa) * Math.cos(0.42) * sd); camera.lookAt(fr0.t);
+    }
+    var o0 = camera.position.clone().sub(controls.target), a0 = Math.atan2(o0.x, o0.z), front = eraFrontAz(rec), want = big ? 1.9 : 0.8, dA = front - a0, best = 1e9, k;
+    for (k = -2; k <= 2; k++) { var c0 = dA + k * TAU; while (Math.abs(c0) > TAU + 1) c0 -= Math.sign(c0) * TAU; if (Math.abs(Math.abs(c0) - want) < Math.abs(Math.abs(best) - want)) best = c0; }
+    ERA_ANIMS.push({ kind: 'orbit', t: 0, dur: dur + 1.0, a0: a0, da: best, sw: Math.abs(best) < 0.35 ? 0.55 : 0, e0: Math.atan2(o0.y, Math.hypot(o0.x, o0.z)), D0: o0.length(), t0: controls.target.clone(), f: fr0, isl: isl, uid: rec.u.id });
     return dur;
+  }
+  /* 건물 앞쪽 방향(카메라가 서야 할 각도) — 터의 방향 + 건물마다 앞이 다른 경우 보정 */
+  var FRONT_AZ = { 'e34-mul': 1.25, 'e56-fracop': 3.7 };   /* 스핑크스 얼굴 쪽 · 원형 극장 무대 쪽 */
+  function nearReset() { if (camera.near !== CAM_NEAR0) { camera.near = CAM_NEAR0; camera.updateProjectionMatrix(); } }
+  function eraFrontAz(rec) { return (rec.lot.ry || 0) + (FRONT_AZ[rec.u.id] || 0); }
+  /* 마지막 화면 — 정면에서 건물 전체가 위 안내 글과 아래 막대 사이에 꽉 차게. 앞을 막는 나무·빌딩은 잘라 낸다(keep) */
+  function eraFrame(rec) {
+    rec.group.updateWorldMatrix(true, true);
+    var b = new THREE.Box3().setFromObject(rec.group.children[0]), c = new THREE.Vector3(), s = new THREE.Vector3(); b.getCenter(c); b.getSize(s);
+    var H = window.innerHeight, W = window.innerWidth, topPx = 190, botPx = 120, tan = Math.tan(camera.fov * Math.PI / 360);
+    var wide = Math.max(s.x, s.z) * 1.12, use = Math.max(0.3, (H - topPx - botPx) / H), el = s.y < wide * 0.62 ? 0.5 : 0.26;
+    var tall = s.y * Math.cos(el) + wide * Math.sin(el) * 0.8;
+    var D = Math.max(tall * 1.12 / (2 * tan * use), wide * 1.08 / (2 * tan * (W / H))) + wide * 0.35;
+    c.y -= (botPx - topPx) / 2 / H * (2 * tan * D);
+    return { t: c, D: D, el: el, keep: Math.max(wide, s.y * 0.5) * 0.85 + 4 };
   }
   var _dayA = new THREE.Color(), _dayB = new THREE.Color();
   var DAY_DAWN = { top: 0x34306E, mid: 0xD88AA0, bot: 0xFFC890, glowC: 0xFF9A6A, sunColor: 0xFFB088, hemiSky: 0xFFD8D0, fog: 0xE8B8B0, cloud: 0xFFD0C8 };
@@ -10503,6 +10555,8 @@ window.GNS = GNS;
     if (mc) mc.style.visibility = 'hidden';   /* 왼쪽 위 안내 카드 자리에 건너뛰기만 */
   }
   function celeWait(ms, fn) { var t0 = performance.now(); (function tick() { if (CELE.skip) return fn(); if (performance.now() - t0 >= ms) return fn(); setTimeout(tick, 120); })(); }
+  /* 느린 휴대폰에서도 카메라가 건물 정면에 다 온 뒤에 다음으로 — 최대 20초 */
+  function celeWaitOrbit(ms, fn) { var t0 = performance.now(); (function tick() { if (CELE.skip || performance.now() - t0 > 20000) return fn(); if (performance.now() - t0 >= ms && !ERA_ANIMS.some(function (a) { return a.kind === 'orbit' || a.kind === 'clip'; })) return fn(); setTimeout(tick, 80); })(); }
   function celeMark(u, stg) {
     var sid = CELE.sid; if (!sid) return;
     var all = celeAll(), s = all[sid] || {}; s[u.id] = stg; all[sid] = s; celeSaveAll(all);
@@ -10594,9 +10648,9 @@ window.GNS = GNS;
         celeMark(it.u, it.to);
         var nm = (rec && rec.role && rec.role.name) || roleOfUnit(it.u).name;
         celeBanner('🏗️ ' + nm + ' 건설 중… · ' + it.u.name + ' ' + (CELE_STAGE[it.to] || (it.to + '층')) + ' 통과!' + (it.to === 3 ? ' 단원 완공!' : ''));
-        celeWait(Math.max(900, d * 1000), function () {
+        celeWaitOrbit(Math.max(900, d * 1000), function () {
           if (big) celeBanner('🏛️ ' + nm + ' 완공! — ' + it.u.name);
-          i++; celeWait(big ? 1500 : 600, step);
+          i++; celeWait(big ? 2000 : 900, step);   /* 정면에서 잠깐 멈춰 보여 준다 */
         });
       });
     }
@@ -11339,6 +11393,7 @@ window.GNS = GNS;
     var lot = isl.lotOf[u.id]; if (!lot) return;
     var rec = isl.buildings[u.id], top = rec ? Math.max(4, rec.top) : 4;
     var tgt = new THREE.Vector3(isl.center.x + lot.x, isl.center.y + lot.gy + top * 0.45, isl.center.z + lot.z);
+    nearReset();
     /* 섬 안쪽(광장 쪽)에서 비스듬히 바라본다 — 건물 정면이 보이고 뒤는 하늘이라 깔끔하다 */
     var dir = new THREE.Vector3(-lot.x, 0, -lot.z);
     if (dir.lengthSq() < 1) dir.set(0, 0, 1);
@@ -12183,16 +12238,18 @@ window.GNS = GNS;
     else mode = INSP.id ? 'insp' : (ERA_ZOOM.id ? 'zoom' : 'tight');
     if (mode !== CAM_LIM.mode) {
       CAM_LIM.mode = mode;
-      if (mode === 'insp') { controls.minDistance = INSP.dist * 0.5; controls.maxDistance = INSP.dist * 1.35; controls.minPolarAngle = 0.5; controls.maxPolarAngle = 1.5; }
+      if (mode === 'insp') { controls.minDistance = INSP.dist * 0.3; controls.maxDistance = INSP.dist * 1.8; controls.minPolarAngle = 0.5; controls.maxPolarAngle = 1.5; }
       else if (mode === 'loose') { controls.minDistance = 5; controls.maxDistance = 6800; controls.minPolarAngle = 0.16; controls.maxPolarAngle = Math.PI * 0.492; }
       else {
-        controls.minDistance = mode === 'zoom' ? 34 : CAM_LIM.d0 * 0.45; controls.maxDistance = CAM_LIM.d0 * 1.6;
+        controls.minDistance = mode === 'zoom' ? 24 : CAM_LIM.d0 * 0.16; controls.maxDistance = CAM_LIM.d0 * 1.25;
         controls.minPolarAngle = 0.56; controls.maxPolarAngle = 1.25;
       }
     }
     /* 태블릿 화면 이동: 바라보는 점이 섬 중심에서 반지름 0.6배 밖으로 못 나가게(카메라도 같이 되돌림) */
+    if (view !== 'all') islTouchMode();
     if (isl && controls.enablePan && mode === 'tight') {
-      var c = isl.focusTarget, t = controls.target, lim = (isl.R || 50) * 0.6;
+      /* 가까이 갈수록 넓게 움직이고, 다시 멀어지면 저절로 섬 가운데로 돌아온다 */
+      var c = isl.focusTarget, t = controls.target, lim = (isl.R || 50) * 0.95 * Math.max(0, Math.min(1, (1 - camera.position.distanceTo(controls.target) / CAM_LIM.d0) * 2.4));
       var dx = t.x - c.x, dy = t.y - c.y, dz = t.z - c.z, h = Math.hypot(dx, dz);
       var nx = dx, nz = dz, ny = Math.max(-lim, Math.min(lim, dy));
       if (h > lim) { nx = dx * lim / h; nz = dz * lim / h; }
@@ -12202,10 +12259,35 @@ window.GNS = GNS;
       }
     }
   }
+  /* 🔍 섬 안 확대·축소 (원장님 2026-12-24) — 두 손가락으로 벌리면 가까이, 오므리면 멀리.
+     가까이 간 뒤에는 한 손가락으로 섬 위를 돌아다니고, 처음 크기에서는 예전처럼 옆으로 밀면 옆 섬 */
+  function islZoomed() { return view !== 'all' && !INSP.id && !ERA_ZOOM.id && CAM_LIM.d0 > 0 && camera.position.distanceTo(controls.target) < CAM_LIM.d0 * 0.9; }
+  function islTouchMode() {
+    if (INSP.id) { controls.touches.ONE = THREE.TOUCH.ROTATE; controls.mouseButtons.LEFT = THREE.MOUSE.ROTATE; return; }
+    if (activePointers) return;   /* 손을 대고 있는 동안에는 바꾸지 않는다 */
+    var z = islZoomed(); controls.touches.ONE = z ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE; controls.mouseButtons.LEFT = z ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
+  }
+  function islZoomOn() { controls.enableZoom = true; controls.enablePan = true; }
+  /* 손가락(마우스) 있는 자리가 그 자리에 남도록 — 보고 싶은 건물 쪽으로 가까워진다 */
+  var _zpN = new THREE.Vector3(), _zpP = new THREE.Vector3(), _zpR = new THREE.Raycaster(), _zpL = new THREE.Plane();
+  function zoomToward(px, py, ratio) {
+    if (INSP.id || CAM_LIM.mode !== 'tight' || ratio <= 1) return;
+    if (camera.position.distanceTo(controls.target) <= controls.minDistance * 1.02) return;
+    camera.getWorldDirection(_zpN); _zpL.setFromNormalAndCoplanarPoint(_zpN, controls.target);
+    _zpR.setFromCamera({ x: px / window.innerWidth * 2 - 1, y: -(py / window.innerHeight) * 2 + 1 }, camera);
+    if (!_zpR.ray.intersectPlane(_zpL, _zpP)) return;
+    _zpP.sub(controls.target).multiplyScalar(1 - 1 / ratio); controls.target.add(_zpP); camera.position.add(_zpP);
+  }
   function camAtMax() { return CAM_LIM.mode === 'tight' && camera.position.distanceTo(controls.target) >= controls.maxDistance * 0.985; }
   /* 최대 거리에서 더 모으면(핀치 아웃 계속·휠 계속) 전체 보기로 넘어간다 */
   (function () {
-    var el = renderer.domElement, pin = 0;
+    var el = renderer.domElement, pin = 0, lastD = 0;
+    el.addEventListener('touchstart', function (e) { lastD = e.touches.length === 2 ? pd(e) : 0; }, { passive: true });
+    el.addEventListener('touchmove', function (e) {
+      if (view === 'all' || e.touches.length !== 2) { lastD = 0; return; }
+      var d = pd(e); if (lastD > 0) zoomToward((e.touches[0].clientX + e.touches[1].clientX) / 2, (e.touches[0].clientY + e.touches[1].clientY) / 2, d / lastD); lastD = d;
+    }, { passive: true });
+    el.addEventListener('wheel', function (e) { if (view !== 'all' && e.deltaY < 0) zoomToward(e.clientX, e.clientY, 1 / Math.pow(0.95, controls.zoomSpeed)); }, { passive: true });
     function pd(e) { var a = e.touches[0], b = e.touches[1]; return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); }
     el.addEventListener('touchmove', function (e) {
       if (view === 'all' || e.touches.length !== 2) { pin = 0; return; }
@@ -12262,7 +12344,7 @@ window.GNS = GNS;
     var st = GUEST ? null : currentStudent(), cq = st ? ((st.conquest || {})[pu.id] || {}) : null, NM = { concept: '개념', calc: '계산력', app: '응용' };
     var chips = (pu.stageIds || ['concept', 'calc', 'app']).map(function (k, i) { var on = cq ? !!cq[k] : fl > i || fl >= 3; return '<span class="' + (on ? 'on' : '') + '">' + NM[k] + (on ? ' ✓' : '') + '</span>'; }).join('');
     var hasChal = INSP_CHAL.test(pu.id) || fl >= 4;
-    if (hasChal) chips += '<span class="' + (fl >= 4 ? 'on' : '') + '">도전' + (fl >= 4 ? ' ✓' : '') + '</span>';
+    if (hasChal) { var cb = chalBest(st, pu.id); chips += '<span class="' + (fl >= 4 ? 'on' : '') + '">도전' + (cb >= 0 ? ' ' + cb + '점' : '') + (fl >= 4 ? ' ✓' : '') + '</span>'; }
     /* 진도표·내 성적표와 같은 잠김 규칙 — 앞 단원이 남아 있으면 '잠김' */
     var need = [];
     if (st && !fl && !Object.keys(cq).length && (st._live || {})[pu.id] !== 'active' && (st._live || {})[pu.id] !== 'done' && !(climbBeacon && climbBeacon.u && climbBeacon.u.id === u.id)) {
@@ -12381,7 +12463,7 @@ window.GNS = GNS;
     INSP.id = null; INSP.statue = false; INSP.alive = false; INSP.auto = false; controls.autoRotate = false; CAM_LIM.mode = '';
     if (isl) { Object.keys(isl.buildings).forEach(function (k) { isl.buildings[k].group.visible = true; }); (isl.residents || []).forEach(function (r) { r.grp.visible = true; }); }
     document.body.classList.remove('insp-on'); if (camera.near !== CAM_NEAR0) { camera.near = CAM_NEAR0; camera.updateProjectionMatrix(); }
-    controls.enableRotate = false; controls.enableZoom = false; controls.rotateSpeed = 0.45;
+    controls.enableRotate = false; controls.rotateSpeed = 0.45; islTouchMode(); islZoomOn();
     if (!silent) eraUnzoom();
   }
   function inspTick() {
@@ -12419,18 +12501,18 @@ window.GNS = GNS;
     if (view !== id) { setView(id); setTimeout(function () { if (view === id) { inspShow(lot.u.id); } }, 900); return; }
     inspShow(lot.u.id);
   }
-  var TG_KEY = 'gns-math3d-touchguide-v2';
+  var TG_KEY = 'gns-math3d-touchguide-v3';
   function touchGuideOnce() {
     try { if (localStorage.getItem(TG_KEY)) return; localStorage.setItem(TG_KEY, '1'); } catch (e) { return; }
     var g = document.createElement('div'); g.id = 'touch-guide';
-    g.innerHTML = '👆 건물을 누르면 가까이서 볼 수 있어요<br>👈 옆으로 밀면 다음 섬으로 가요';
+    g.innerHTML = '🤏 두 손가락으로 벌리면 가까이 볼 수 있어요<br>👆 건물을 누르면 그 건물만 크게 봐요<br>👈 옆으로 밀면 다음 섬으로 가요';
     document.body.appendChild(g);
     setTimeout(function () { g.classList.add('on'); }, 600);
     setTimeout(function () { g.classList.remove('on'); setTimeout(function () { g.remove(); }, 500); }, 3600);
   }
   function setView(name, instant, opts) {
     opts = opts || {};
-    inspClose(true);
+    inspClose(true); nearReset();
     ERA_ZOOM.id = null; eraCenterTools(true);
     if (name !== 'all' && !islById[name]) name = 'all';
     if (name !== 'all') lazyFlush(name);
@@ -12465,18 +12547,17 @@ window.GNS = GNS;
     }
     if (name === 'all') allVisApply(); else { if (NEXT_VEIL) NEXT_VEIL.forEach(function (o) { o.visible = false; }); if (!CURT.anim) { CURT.u = 0; curtainSet(0, 0); } }
     state._prevView = name;
-    controls.enableRotate = false;   /* 원장님 2026-12-23 — 섬 안에서는 돌리기·확대 대신 건물을 눌러 하나씩 본다 */
+    controls.enableRotate = false;   /* 돌려 보기는 건물을 눌러 하나씩 볼 때만 */
     if (fl) { focusLight.color.set(THEME[fl.themeId].palette.glow); focusLight.intensity = 0.28; focusLight.distance = fl.R * 3.0; focusLight.position.set(fl.center.x, fl.center.y + 44, fl.center.z + 8); }
     else { focusLight.intensity = 0; }
     var pos, target;
     /* 전체 보기에서는 확대·축소를 끈다 — 단원은 건물 누르기(한 줄 보기)·단원 찾기로 고르고, 섬 안에서만 줌 */
-    controls.enableZoom = false;
-    /* 회의 5차 — 두 손가락 화면 이동: 폰은 끄고, 태블릿(넓은 화면)만 섬 안에서 켬(섬 중심 0.6R 안으로 묶음) */
-    controls.enablePan = false;
+    controls.enableZoom = false; controls.enablePan = false;
+    if (fl) islZoomOn();   /* 섬 안에서는 두 손가락으로 자유롭게 확대·축소·이동(원장님 2026-12-24) */
     if (fl) { var fc = islandFocusCamera(fl); pos = fc.pos; target = fc.target; }
     CAM_LIM.d0 = fl ? fc.pos.distanceTo(fc.target) : 0; CAM_LIM.outAt = 0; CAM_LIM.wheelOut = 0;
     if (fl && !opts.quiet && !(CELE && CELE.playing)) touchGuideOnce();
-    else { pos = VIEW_ALL_POS; target = VIEW_ALL_TARGET; }
+    if (!fl) { pos = VIEW_ALL_POS; target = VIEW_ALL_TARGET; }   /* 건설 장면 중에 섬으로 갈 때 빈 하늘을 비추던 것 고침(2026-12-24) */
     fly.pos.copy(pos); fly.target.copy(target);
     if (instant) {
       camera.position.copy(pos); controls.target.copy(target); controls.update();
@@ -13476,7 +13557,7 @@ window.GNS = GNS;
     pointerDown = null;
     if (wasMulti) return;
     if (INSP.id) { if (INSP.statue && !fly.active && Math.hypot(dx, dy) <= 8 && pdMv <= 8 && pdT <= 350) inspAlive(!INSP.alive); return; }   /* 내 동상을 누르면 살아나 건물을 자랑한다 · 건물 하나 보기 중 — 누르기·밀기는 돌려 보기에만 쓴다 */
-    if (view !== 'all' && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.3) { islGo(dx < 0 ? 1 : -1); return; }   /* 섬 안에서 옆으로 밀기 = 옆 섬 */
+    if (view !== 'all' && !islZoomed() && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.3) { islGo(dx < 0 ? 1 : -1); return; }   /* 섬 안에서 옆으로 밀기 = 옆 섬 */
     if (Math.hypot(dx, dy) > 8 || pdMv > 8 || pdT > 300) return;
     var hit = pickAt(e.clientX, e.clientY);
     showTip(null);
@@ -13769,10 +13850,13 @@ window.GNS = GNS;
       }
       if (an.kind === 'orbit') {
         if (!controls.enabled) {
-          var off = camera.position.clone().sub(controls.target), ang = an.speed * dt;
-          var ca = Math.cos(ang), sa = Math.sin(ang), ox = off.x * ca - off.z * sa, oz = off.x * sa + off.z * ca;
-          camera.position.set(controls.target.x + ox, camera.position.y, controls.target.z + oz);
+          var ok = clamp(an.t / an.dur, 0, 1), oe = ok * ok * (3 - 2 * ok), oa = an.a0 + an.da * oe + an.sw * Math.sin(Math.PI * ok);
+          var fr = an.f, oel = an.e0 + (fr.el - an.e0) * oe, oD = an.D0 + (fr.D - an.D0) * oe;
+          controls.target.lerpVectors(an.t0, fr.t, oe);
+          camera.position.set(controls.target.x + Math.sin(oa) * Math.cos(oel) * oD, controls.target.y + Math.sin(oel) * oD, controls.target.z + Math.cos(oa) * Math.cos(oel) * oD);
           camera.lookAt(controls.target);
+          var on = CAM_NEAR0 + Math.max(0, oD - fr.keep - CAM_NEAR0) * clamp((ok - 0.35) / 0.5, 0, 1); if (Math.abs(camera.near - on) > 0.2) { camera.near = on; camera.updateProjectionMatrix(); }
+          if (!an.hb && ok > 0.45) { an.hb = 1; var fa = an.a0 + an.da; eraHideBlockers(an.isl, an.uid, new THREE.Vector3(controls.target.x + Math.sin(fa) * fr.D, 0, controls.target.z + Math.cos(fa) * fr.D), controls.target); }
         }
         if (an.t >= an.dur) { controls.enabled = true; ERA_ANIMS.splice(ea, 1); }
         continue;
@@ -14039,6 +14123,17 @@ window.GNS = GNS;
       };
     },
     pad: function () { return pad; },
+    /* 건물 정면 확인용(검증) — 그 건물만 남기고 정면에서 본다 */
+    front: function (id, off) {
+      var u = byId[id], vid = tierThemeId(u.tier); if (view !== vid) setView(vid, true); inspShow(id);
+      var rec = islById[vid].buildings[id], az = rec ? eraFrontAz(rec) + (off || 0) : 0, fr = eraFrame(rec), d = fr.D, el = fr.el; fly.target.copy(fr.t);
+      camera.position.set(fly.target.x + Math.sin(az) * Math.cos(el) * d, fly.target.y + Math.sin(el) * d, fly.target.z + Math.cos(az) * Math.cos(el) * d);
+      controls.target.copy(fly.target); fly.active = false; INSP.auto = false; controls.enabled = true; controls.update(); return !!rec;
+    },
+    zoomInfo: function () { return { d: camera.position.distanceTo(controls.target), d0: CAM_LIM.d0, mode: CAM_LIM.mode, one: controls.touches.ONE, view: view, t: controls.target.toArray() }; },
+    playBuild: function (id) { var u = byId[id]; CELE.sid = null; CELE.hold[id] = 2; setUnitBuilding(islById[tierThemeId(u.tier)], u, 2); CELE.queue = [{ u: u, isl: islById[tierThemeId(u.tier)], from: 2, to: 3 }]; CELE.instant = true; celePlay(); },
+    celePlaying: function () { return { p: CELE.playing, az: Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z), anims: ERA_ANIMS.map(function (a) { return a.kind + ':' + a.t.toFixed(1); }) }; },
+    frontAz: function (id) { var u = byId[id]; var r = islById[tierThemeId(u.tier)].buildings[id]; return r ? eraFrontAz(r) : null; },
     /* 코인 상점 옷장·대표 캐릭터가 3D 학생에게 실제로 붙었는지 (검증용) */
     avatarDeco: function () {
       var st = currentStudent();
