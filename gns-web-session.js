@@ -357,14 +357,16 @@
       lsSet('gns-app-pass-seen-v1', JSON.stringify({ id: String(me.id), p: now }));
       if (!seen) return;
       var fresh = now.filter(function (x) { return seen.indexOf(x) < 0; });
-      if (fresh.length && fresh.length <= 5) lsSet('gns-web-pass-new-v1', JSON.stringify(fresh.map(function (x) { return { unit: x.split('|')[0], stage: x.split('|')[1] }; })));
+      if (fresh.length) lsSet('gns-web-pass-new-v1', JSON.stringify((readJSON('gns-web-pass-new-v1') || []).concat(fresh.map(function (x) { return { unit: x.split('|')[0], stage: x.split('|')[1] }; }))));
     } catch (e) { }
   }
   function showPassNews() {
     appPassNews();
+    if (/math-3d/.test(location.pathname || '')) return;   /* 3D 는 건물이 올라가는 장면이 축하를 대신한다 — 메시지는 다음 화면에서 */
     var list = readJSON('gns-web-pass-new-v1');
     if (!list || !list.length) return;
-    lsDel('gns-web-pass-new-v1');
+    /* 앱이 켜지자마자 스스로 새로고침해도 사라지지 않게 — 2초쯤 보였거나 눌러 닫았을 때 비로소 '본 것'으로 친다 */
+    var seenT = setTimeout(function () { lsDel('gns-web-pass-new-v1'); }, 2000), more = Math.max(0, list.length - 5); list = list.slice(-5);
     var box = document.createElement('div');
     box.setAttribute('role', 'status');
     box.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 14px);transform:translateX(-50%);z-index:99999;width:min(420px,92vw);' +
@@ -372,8 +374,8 @@
       'font:700 15px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo",sans-serif;text-align:center;cursor:pointer';
     box.innerHTML = '<div style="font-size:30px;margin-bottom:4px">🎉</div>' + list.map(function (r) {
       return '<div><b>' + String(unitNameOf(r.unit)).replace(/[<>&]/g, '') + '</b> ' + (STAGE_KO[r.stage] || '') + ' 통과!' + (r.score != null ? ' <span style="opacity:.85">(' + Math.round(+r.score) + '점)</span>' : '') + '</div>';
-    }).join('') + '<div style="font-size:11.5px;opacity:.8;margin-top:6px">눌러서 닫기</div>';
-    box.onclick = function () { box.remove(); };
+    }).join('') + (more ? '<div>그 밖에 ' + more + '개 단계 통과!</div>' : '') + '<div style="font-size:11.5px;opacity:.8;margin-top:6px">눌러서 닫기</div>';
+    box.onclick = function () { clearTimeout(seenT); lsDel('gns-web-pass-new-v1'); box.remove(); };
     (document.body || document.documentElement).appendChild(box);
     setTimeout(function () { if (box.parentNode) box.remove(); }, 9000);
   }

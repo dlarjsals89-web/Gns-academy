@@ -30,7 +30,7 @@ var SHELL = [
   'gns-wallet.js?v=19',
   'gns-nav.js?v=12',
   'gns-web-session.js',
-  'gns-web-session.js?v=5',
+  'gns-web-session.js?v=6',
   'manifest-student.webmanifest',
   'apple-touch-icon.png',
   'icon-student-192.png',
