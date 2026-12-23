@@ -366,6 +366,14 @@
       if (fresh.length) lsSet('gns-web-pass-new-v1', JSON.stringify((readJSON('gns-web-pass-new-v1') || []).concat(fresh.map(function (x) { return { unit: x.split('|')[0], stage: x.split('|')[1] }; }))));
     } catch (e) { }
   }
+  /* 학년·수능 범위·전체를 끝낸 순간이면 한 줄 더 */
+  function bigNews(list) {
+    try {
+      var g = window.__gnsProgUnits && window.__gnsProgUnits(); if (!g) return '';
+      var m = window.GNS_PROG.milestone(g.us, list.map(function (r) { return r.unit; }), g.grade);
+      return m ? '<div style="margin-top:6px;font-size:17px;font-weight:900">' + m + '</div>' : '';
+    } catch (e) { return ''; }
+  }
   function showPassNews() {
     appPassNews();
     if (/math-3d/.test(location.pathname || '')) return;   /* 3D 는 건물이 올라가는 장면이 축하를 대신한다 — 메시지는 다음 화면에서 */
@@ -380,7 +388,7 @@
       'font:700 15px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo",sans-serif;text-align:center;cursor:pointer';
     box.innerHTML = '<div style="font-size:30px;margin-bottom:4px">🎉</div>' + list.map(function (r) {
       return '<div><b>' + String(unitNameOf(r.unit)).replace(/[<>&]/g, '') + '</b> ' + (STAGE_KO[r.stage] || '') + ' 통과!' + (r.score != null ? ' <span style="opacity:.85">(' + Math.round(+r.score) + '점)</span>' : '') + '</div>';
-    }).join('') + (more ? '<div>그 밖에 ' + more + '개 단계 통과!</div>' : '') + '<div style="font-size:11.5px;opacity:.8;margin-top:6px">눌러서 닫기</div>';
+    }).join('') + bigNews(list) + (more ? '<div>그 밖에 ' + more + '개 단계 통과!</div>' : '') + '<div style="font-size:11.5px;opacity:.8;margin-top:6px">눌러서 닫기</div>';
     box.onclick = function () { clearTimeout(seenT); lsDel('gns-web-pass-new-v1'); box.remove(); };
     (document.body || document.documentElement).appendChild(box);
     setTimeout(function () { if (box.parentNode) box.remove(); }, 7000);

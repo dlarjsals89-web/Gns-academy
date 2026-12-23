@@ -114,3 +114,55 @@
   } catch (e) { }
   root.GNS_MERGE = { student: student, exams: exams, extra: extra };
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* =====================================================================
+   지금 위치 · 맨 위 한 줄 — 진도표 · 내 성적표 · 3D · 성적표(원장님)가 함께 쓰는 규칙 한 벌 (2026-12-23 전 직원 투표 K1·K2·K8)
+   us: [{ id, tier, full(시험으로 완공), past(완공 또는 등록 때 넘긴 단원), active(진행 중) }] 배우는 순서대로
+   · 지금 학년부터 위로만 찾는다 — 끝까지 다 했으면 아래 학년(초4)으로 내려가지 않고 멈춘다
+   · '수능까지 N단원'은 학생이 등록한 학년부터 센다(새 고등학생에게 초4부터 111단원으로 나오던 것)
+   ===================================================================== */
+(function (root) {
+  'use strict';
+  var ORD = ['e4', 'e5', 'e6', 'm1', 'm2', 'm3', 'ch1', 'ch2', 'alg', 'cal', 'prob', 'adv'];
+  var LB = { e4: '초4', e5: '초5', e6: '초6', m1: '중1', m2: '중2', m3: '중3', ch1: '공통수학1', ch2: '공통수학2', alg: '대수', cal: '미적분1', prob: '확률과 통계', adv: '기하·미적분2' };
+  function place(us, grade) {
+    function of(t) { return us.filter(function (u) { return u.tier === t; }); }
+    function open(t) { return of(t).some(function (u) { return !u.past; }); }
+    function count(l) { return l.filter(function (u) { return u.full; }).length; }
+    var ts = ORD.filter(function (t) { return of(t).length; }), gi = ts.indexOf(grade), cur = gi >= 0 ? grade : '';
+    if (!cur || !open(cur)) {
+      var nt = ts.slice(gi + 1).filter(function (t) { return t !== 'adv' && open(t); })[0] || '';
+      if (!nt && open('adv') && of('adv').some(function (u) { return u.active || u.full; })) nt = 'adv';   /* 심화는 스스로 시작한 학생만 */
+      cur = nt;
+    }
+    var l = cur ? of(cur) : [], unit = l.filter(function (u) { return u.active; })[0] || l.filter(function (u) { return !u.past; })[0] || null;
+    var st = grade === 'adv' || gi < 0 ? 0 : gi, main = ts.filter(function (t) { return t !== 'adv'; }), range = main.slice(st);
+    var cs = us.filter(function (u) { return range.indexOf(u.tier) >= 0; }), full = count(cs), left = cs.length - full;
+    var allCs = us.filter(function (u) { return u.tier !== 'adv'; }), csDone = count(allCs) === allCs.length, all = count(us) === us.length;
+    var end = grade === 'adv' || (csDone && of('adv').length && !open('adv')) ? 'adv' : main[main.length - 1];
+    var done = '';
+    if (!unit) {
+      if (all) done = us.length + '단원 모두 완공!';
+      else if (grade === 'adv') done = LB.adv + ' ' + of('adv').length + '단원 모두 완공!';
+      else if (csDone) done = '수능 범위 완공! 심화는 선택이에요';
+      else if (!left) done = (range.length > 1 ? LB[range[0]] + '부터 ' + LB[end] + '까지 ' : LB[end] + ' ') + cs.length + '단원 모두 완공!';
+      else done = LB[end] + '까지 다 지나왔어요';
+    }
+    var tier = unit ? unit.tier : end, tl = of(tier), line;
+    if (unit) line = LB[tier] + ' ' + tl.length + '단원 중 ' + count(tl) + '단원 완공' + (tier === 'adv' ? '' : ' · 수능까지 ' + left + '단원 남음');
+    else line = left && grade !== 'adv' ? '수능까지 ' + left + '단원 남음' : done;
+    return { unit: unit, tier: tier, tierLabel: LB[tier], tierDone: count(tl), tierTot: tl.length, done: done, line: line, left: left, full: full, tot: cs.length, from: LB[range[0]], csDone: csDone, all: all };
+  }
+  /* 방금 완공한 단원들로 큰 마디 축하 한 줄 (학년 · 수능 범위 · 전체) — 없으면 '' */
+  function milestone(us, ids, grade) {
+    var hit = us.filter(function (u) { return ids.indexOf(u.id) >= 0 && u.full; }); if (!hit.length) return '';
+    if (us.every(function (u) { return u.full; })) return '👑 ' + us.length + '단원 모두 완공! 정말 대단해요';
+    var cs = us.filter(function (u) { return u.tier !== 'adv'; });
+    if (hit.some(function (u) { return u.tier !== 'adv'; }) && cs.every(function (u) { return u.full; })) return '🎉 수능 범위 ' + cs.length + '단원 완공! 심화는 선택이에요';
+    var t = hit.map(function (u) { return u.tier; }).filter(function (x) { return us.every(function (u) { return u.tier !== x || u.full; }); })[0];
+    if (!t) return '';
+    var p = place(us, grade), n = us.filter(function (u) { return u.tier === t; }).length;
+    return '🏆 ' + LB[t] + ' ' + n + '단원 모두 완공!' + (p.unit && p.tier !== t ? ' 다음은 ' + LB[p.tier] + (/[가-힣]$/.test(LB[p.tier]) && (LB[p.tier].charCodeAt(LB[p.tier].length - 1) - 0xAC00) % 28 ? '이에요' : '예요') : '');
+  }
+  root.GNS_PROG = { place: place, milestone: milestone, LABEL: LB };
+})(typeof window !== 'undefined' ? window : globalThis);

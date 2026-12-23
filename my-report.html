@@ -59,7 +59,8 @@
   details.tier summary .tag{font-size:12px;font-weight:800;color:#0B1230;background:var(--teal2);border-radius:6px;padding:1px 6px;white-space:nowrap;flex:none}
   details.tier summary .cnt{margin-left:auto;font-size:12px;font-weight:700;color:var(--dim);white-space:nowrap}
   details.tier summary .arrow{color:var(--faint);font-size:10px;transition:transform .15s}
-  details.tier[open] summary .arrow{transform:rotate(90deg)}
+  details.tier[open]>summary .arrow{transform:rotate(90deg)}
+  .low-in{padding:6px 8px}
   .unit{display:flex;align-items:center;gap:6px;padding:8px 11px;border-top:1px solid rgba(130,170,220,.12)}
   .unit .nm{flex:1;min-width:0;font-size:12.5px;font-weight:700;line-height:1.35;word-break:keep-all;overflow-wrap:anywhere}
   .unit .nm em{display:block;font-style:normal;font-size:12.5px;color:var(--faint);font-weight:600}
@@ -148,8 +149,8 @@ html.gns-app-simple body{zoom:1.15}
   </footer>
 </div>
 
-<script src="gns-merge.js?v=1"></script>
-<script src="gns-curriculum.js?v=11"></script>
+<script src="gns-merge.js?v=2"></script>
+<script src="gns-curriculum.js?v=12"></script>
 <script>
 (function(){
   'use strict';
@@ -237,8 +238,9 @@ html.gns-app-simple body{zoom:1.15}
     if(u.tier==='adv')return;
     csatTot++; if(ok)csatDone++;
   });
-  var csatLeft=csatTot-csatDone, pct=units.length?Math.round(cqDone/units.length*100):0;
-  var topLine=(csatLeft?'수능까지 '+csatLeft+'단원 남음':'수능 범위 완공')+' · 전체 '+pct+'%';
+  var PL=window.GNS_PROG.place(units.map(function(u){return {id:u.id,tier:u.tier,full:u.full,past:u.pfull,active:u.pactive,u:u};}),sgrade);
+  window.__gnsProgUnits=function(){return {us:units.map(function(u){return {id:u.id,tier:u.tier,full:u.full,past:u.pfull,active:u.pactive};}),grade:sgrade};};
+  var topLine=PL.line;
 
   /* 시험 기록 — 앱이 심은 본인 기록(gns-exams-v1) + 학생 객체의 exams 합치기(같은 시험은 한 번만) */
   var exDoc=readJSON(EXAM_KEY)||{};
@@ -289,15 +291,9 @@ html.gns-app-simple body{zoom:1.15}
   function tierDone(t){return groups[t].filter(function(u){return u.full;}).length;}
   function tierPast(t){return groups[t].filter(function(u){return u.pfull;}).length;}   /* 지금 학년 고르기 전용 */
   /* 지금 학년 = 학생 학년. 그 학년을 다 끝냈으면 다음에 안 끝난 학년(곁가지 adv 는 마지막에) */
-  var curTier='';
-  if(groups[sgrade])curTier=sgrade;
-  if(!curTier||tierPast(curTier)===groups[curTier].length){
-    var from=curTier?tierOrder.indexOf(curTier)+1:0, cand=tierOrder.slice(from).concat(tierOrder.slice(0,from));
-    var nt=cand.filter(function(t){return t!=='adv'&&tierPast(t)<groups[t].length;})[0]||cand.filter(function(t){return tierPast(t)<groups[t].length;})[0];
-    if(nt)curTier=nt; else if(!curTier)curTier=tierOrder[0]||'';
-  }
+  var curTier=groups[PL.tier]?PL.tier:(tierOrder[0]||'');
   var curUs=groups[curTier]||[];
-  var curUnit=curUs.filter(function(u){return u.pactive;})[0]||curUs.filter(function(u){return !u.pfull;})[0]||null;
+  var curUnit=PL.unit?PL.unit.u:null;
   /* 🔒 잠김 — 진도표(world.html isLockedOf)와 같은 규칙: 앞 단원이 남아 있으면 잠김. 아래 학년·넘긴 단원은 '한 것'으로 본다 */
   function unitLocked(u){
     var G=window.GNS||{},P=G.PRE||{},ord=(G.TIERS||[]).map(function(t){return t.id;}),gi=ord.indexOf(sgrade),tv=function(id){var x=(G.UNIT_BY_ID||{})[id];return x?ord.indexOf(x.tier):-1;};
@@ -314,11 +310,11 @@ html.gns-app-simple body{zoom:1.15}
   (function(){
     var box=document.getElementById('nowBox');
     if(!curUnit){
-      box.innerHTML='<div class="l1">🎉 모든 단원 완공!</div><div class="l3">'+esc(topLine)+'</div>';
+      box.innerHTML='<div class="l1">🎉 '+esc(PL.done)+'</div>'+(topLine!==PL.done?'<div class="l3">'+esc(topLine)+'</div>':'');
       return;
     }
     box.innerHTML='<div class="l1">📍 지금 위치: '+esc(labelOf(curTier))+' · '+esc(curUnit.n)+'</div>'+
-      '<div class="l2">👉 다음 할 일: '+esc(curUnit.n)+' '+esc((STEP_NO[nextStage]||'')+' '+(STAGE_LONG[nextStage]||''))+' 시험'+(retry?' <span class="retry">(다시 도전)</span>':'')+'</div>'+
+      '<div class="l2">👉 다음 할 일: '+esc(curUnit.n)+' '+esc(((curUnit.need.length<3&&nextStage==='app')?'':(STEP_NO[nextStage]||'')+' ')+(STAGE_LONG[nextStage]||''))+' 시험'+(retry?' <span class="retry">(다시 도전)</span>':'')+'</div>'+
       '<div class="l3"><b>'+esc(topLine)+'</b></div>';
   })();
 
@@ -332,7 +328,7 @@ html.gns-app-simple body{zoom:1.15}
     document.getElementById('sPass').textContent=labelOf(curTier)+' 완공까지 ('+tierDone(curTier)+'/'+curUs.length+'단원)';
   }else{
     document.getElementById('cPass').textContent='완공 🎉';
-    document.getElementById('sPass').textContent='남은 단원 0개';
+    document.getElementById('sPass').textContent=labelOf(curTier)+' '+tierDone(curTier)+'/'+curUs.length+'단원';
   }
   /* 최근 시험 = 정말 가장 최근에 본 시험(도전 포함) — 바로 아래 그래프·목록의 맨 끝과 같아야 한다(2026-12-23) */
   var last=uniq.length?uniq[uniq.length-1]:null;
@@ -385,7 +381,7 @@ html.gns-app-simple body{zoom:1.15}
         h+='<div class="unit'+cls+'" data-u="'+esc(u.id)+'" role="button" tabindex="0"><div class="nm">'+esc(u.n)+'<em>'+(u.full?'🏁 완공':(u.active?'📚 진행 중 ('+u.pass+'/'+u.need.length+')':unitLocked(u)?'🔒 잠김':'시작 전'))+'</em></div><div class="pills">';
         STAGES.forEach(function(st){
           var k=st[0], on=!!(cq[u.id]&&cq[u.id][k]);
-          if(u.need.indexOf(k)<0){h+='<span class="pill na" title="이 단원은 계산력 시험이 없어요">'+st[1]+'</span>';return;}
+          if(u.need.indexOf(k)<0)return;   /* 계산력 시험이 없는 단원은 개념·응용 두 칸만 */
           h+='<span class="pill'+(on?' on':'')+'" title="'+esc((STAGE_LONG[k]||st[1])+(on?' 통과':' 아직 통과 전'))+'">'+st[1]+(on?' ✓':'')+'</span>';
         });
         h+='</div></div>';
@@ -393,15 +389,22 @@ html.gns-app-simple body{zoom:1.15}
       return h;
     }
     var html='';
-    tierOrder.forEach(function(t){
+    /* 지금 학년을 맨 위에 · 기록이 없는 아래 학년은 맨 아래 한 줄로 접는다 (2026-12-23 전 직원 투표) */
+    var ci=tierOrder.indexOf(curTier), hasRec=function(t){return groups[t].some(function(u){return u.pass>0||uniq.some(function(r){return String(r.unit)===u.id;});});};
+    var low=tierOrder.filter(function(t,i){return i<ci&&!hasRec(t);});
+    var shown=[curTier].concat(tierOrder.filter(function(t){return t!==curTier&&low.indexOf(t)<0;}));
+    if(low.length<2){shown=shown.concat(low);low=[];}
+    shown.concat(low).forEach(function(t){
+      if(low.length&&t===low[0])html+='<details class="tier low"><summary><span class="arrow">▶</span><span class="tn">아래 학년</span><span class="cnt">'+esc(labelOf(low[0]))+' ~ '+esc(labelOf(low[low.length-1]))+' · 시험 기록 없음</span></summary><div class="low-in">';
       var us=groups[t], done=tierDone(t), act=us.filter(function(u){return u.active;}).length;
       var open=(t===curTier);   /* 끝낸 학년·다른 학년은 접고 지금 학년만 펼친다 */
       var cnt=(done===us.length)?(done+'/'+us.length+'단원 완공 ✅'):(done+'/'+us.length+'단원 완공'+(act?' · 진행 중 '+act:''));
       html+='<details class="tier" data-t="'+esc(t)+'"'+(open?' open':'')+'><summary><span class="arrow">▶</span><span class="tn">'+esc(labelOf(t))+'</span>'+
-        (open?' <span class="tag">지금 위치</span>':'')+'<span class="cnt">'+cnt+'</span></summary>'+(open?rowsHtml(us):'')+'</details>';
+        (open&&curUnit?' <span class="tag">지금 위치</span>':'')+'<span class="cnt">'+cnt+'</span></summary>'+(open?rowsHtml(us):'')+'</details>';
     });
+    if(low.length)html+='</div></details>';
     box.innerHTML=html;
-    Array.prototype.forEach.call(box.querySelectorAll('details.tier'),function(d){
+    Array.prototype.forEach.call(box.querySelectorAll('details.tier[data-t]'),function(d){
       if(d.open)d._drawn=1;
       d.addEventListener('toggle',function(){if(d.open&&!d._drawn){d._drawn=1;d.insertAdjacentHTML('beforeend',rowsHtml(groups[d.getAttribute('data-t')]||[]));}});
     });
@@ -504,7 +507,7 @@ html.gns-app-simple body{zoom:1.15}
   })();
 })();
 </script>
-<script src="gns-web-session.js?v=8"></script>
+<script src="gns-web-session.js?v=9"></script>
 <script src="gns-nav.js?v=12" data-student-only="1"></script>
 </body>
 </html>
