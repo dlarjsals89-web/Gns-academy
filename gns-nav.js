@@ -163,6 +163,8 @@
     document.body.insertBefore(bar, document.body.firstChild);
     document.documentElement.classList.add('gns-nav');
     paintChip();
+    /* 좁은 화면에서도 지금 화면 칸이 보이게 */
+    try { var onA = bar.querySelector('a.on'), gl = bar.querySelector('.gt-links'); if (onA && gl) gl.scrollLeft = Math.max(0, onA.offsetLeft - (gl.clientWidth - onA.offsetWidth) / 2); } catch (er) { }
 
     /* 다른 화면으로 갈 때 — 그때의 학생을 붙여 보낸다 */
     bar.querySelector('.gt-links').addEventListener('click', function (e) {
@@ -174,6 +176,7 @@
       if (a.dataset.page === here) return;
       if (here === 'exam-zone.html') { e.preventDefault(); var w = window.open(a.href, 'gns-main'); if (w) try { w.focus(); } catch (er) { } }
       else if (a.dataset.page === 'exam-zone.html') { e.preventDefault(); openExam(a.href); }
+      else if (a.dataset.page === 'index.html') { e.preventDefault(); var hw = window.open(a.href, '_blank'); if (!hw) location.href = a.href; }   /* 학원 홈은 손님용이라 메뉴가 없다 — 새 창으로 */
     });
     var btn = bar.querySelector('#gtStuBtn'), menu = bar.querySelector('#gtStuMenu');
     btn.addEventListener('click', function (e) { e.stopPropagation(); if (menu.hidden) openMenu(); else menu.hidden = true; });
@@ -356,7 +359,7 @@
 
       var out = bar.querySelector('#gwLogout');
       if (out) out.addEventListener('click', function () {
-        if (!window.confirm('로그아웃할까요?\n이 기기에 저장된 내 진도·성적 정보가 지워집니다.')) return;
+        if (!window.confirm('로그아웃할까요?\n학원 기록은 그대로 있고, 다시 로그인하면 또 보여요.')) return;
         out.disabled = true; out.textContent = '…';
         var go = function () { location.replace('student-login.html?logout=1'); };
         try {

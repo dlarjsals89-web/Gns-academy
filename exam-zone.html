@@ -2230,7 +2230,7 @@ create policy gns_state_rw on public.gns_state
 .deskfeed .df-t{font-weight:900;color:var(--ink);margin-right:2px;white-space:nowrap}
 .deskfeed .df-c{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;border:1px solid var(--line-2);background:var(--paper);cursor:pointer;font:inherit;font-weight:700;color:inherit;white-space:nowrap}
 .deskfeed .df-c.ok{border-color:#9AD3B9;background:#EAF7F0;color:#17694A}
-.deskfeed .df-c.no{border-color:#EDB9B0;background:#FDF0ED;color:#A2382A}
+.deskfeed .df-c.no{border-color:#F0C58A;background:#FFF5E6;color:#9A5200}
 .deskfeed .df-c.wait{border-color:#E9C86A;background:#FFF6DC;color:#7A5A08}
 .deskfeed .df-c.new{animation:deskPop 1.6s ease 3}
 .deskfeed .df-more{margin-left:auto;font:inherit;font-weight:800;cursor:pointer;border:0;background:none;color:var(--mint-dark);white-space:nowrap}
@@ -2251,7 +2251,7 @@ create policy gns_state_rw on public.gns_state
 #deskBoard td.sc{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:900;font-size:15px}
 #deskBoard .pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:900}
 #deskBoard .pill.ok{background:#EAF7F0;color:#17694A}
-#deskBoard .pill.no{background:#FDF0ED;color:#A2382A}
+#deskBoard .pill.no{background:#FFF1DC;color:#9A5200}
 #deskBoard .pill.wait{background:#FFF6DC;color:#7A5A08}
 #deskBoard .db-acts{white-space:nowrap}
 #deskBoard .db-del{color:#A33226;margin-left:6px}
@@ -2641,10 +2641,16 @@ create policy gns_state_rw on public.gns_state
     if (!box || !sel) return;
     const q = String(box.value || "").trim();
     const list = q ? students.filter(s => String(s.name || "").indexOf(q) >= 0) : students;
-    const keep = list.some(s => s.id === sel.value) ? sel.value : (list[0] ? list[0].id : "");
-    const html = optionsHtml(list.length ? list : students);
+    /* 검색만으로는 학생이 바뀌지 않는다 — 고르는 칸에 다른 이름이 보이는데 점수는 앞 학생에게 저장되던 문제(2026-12-23) */
+    const inList = list.some(s => String(s.id) === String(currentId));
+    const html = (inList ? "" : '<option value="">' + (list.length ? "👉 이름을 골라 주세요 (" + list.length + "명)" : "그런 이름이 없어요") + "</option>") + optionsHtml(list);
     if (sel.innerHTML !== html) sel.innerHTML = html;
-    sel.value = keep || (currentId || "");
+    sel.value = inList ? currentId : "";
+  }
+  function studentSearchClear() {
+    const box = $("#studentSearch");
+    if (box && box.value) box.value = "";
+    applyStudentFilter();
   }
 
   function loadStudents() {
@@ -2973,6 +2979,45 @@ create policy gns_state_rw on public.gns_state
       Object.keys(b).forEach(k => { const d = Math.floor(+b[k]); if (!(d >= 0)) return; if (a[k] == null || (d && (!a[k] || d < a[k]))) a[k] = d; });
     });
   }
+  /* 이 시험(skip) 말고 다른 시험으로 이 단계를 통과한 기록이 있는가 */
+  function examLogOf() { try { const d = JSON.parse(localStorage.getItem(MAP_EXAM_KEY) || "null"); return (d && Array.isArray(d.records)) ? d : { version: 1, records: [] }; } catch (err) { return { version: 1, records: [] }; } }
+  function otherPass(st, unitId, stageId, skip) {
+    const ok = x => x && x.pass && !x.void && x.unit === unitId && x.stage === stageId && !skip(x);
+    return (st.exams || []).some(ok) || examLogOf().records.some(r => String(r && r.studentId) === String(st.id) && ok(r));
+  }
+  function passCancel(st, unitId, stageId) {
+    const c = (st.conquest || {})[unitId];
+    if (c) delete c[stageId];
+    st.cqOff = st.cqOff || {}; st.cqOff[unitId + "|" + stageId] = Date.now();
+    st.statuses = st.statuses || {};
+    if (st.statuses[unitId] === "done") st.statuses[unitId] = "active";
+  }
+  /* ↩ 확정 취소 — 학생을 잘못 골라 저장한 시험을 되돌린다. 기록을 지우면 다른 기기에서 되살아나므로 '취소됨(void)' 표시를 남기고 모든 화면에서 숨긴다 */
+  function voidExam(r) {
+    const store = readMap(), st = (store.students || []).find(s => s && String(s.id) === String(r.studentId));
+    const same = x => x && x.unit === r.unit && x.stage === r.stage && (r.pkey || r.code ? (x.pkey || x.code) === (r.pkey || r.code) : (+x.at || 0) === (+r.at || 0));
+    const now = Date.now(), kill = x => { x.void = 1; x.score = 0; x.pass = false; x.wrong = []; x.weak_points = []; x.edAt = now; };
+    const log = examLogOf(), had = !!r.pass, at = +r.at || 0;
+    if (st) {
+      const keep = otherPass(st, r.unit, r.stage, same);
+      (st.exams || []).filter(same).forEach(kill);
+      const h = st.hist && st.hist[r.unit + "|" + r.stage], m = Math.floor(at / 60000);
+      if (h && Array.isArray(h.a)) h.a = h.a.filter(q => !(Array.isArray(q) && q[1] === m));
+      if (st.exVer && r.code) delete st.exVer[r.code];
+      if (had && !keep) {
+        passCancel(st, r.unit, r.stage);
+        const c = (st.conquest || {})[r.unit];
+        if (!c || !Object.keys(c).length) { if (st.conquest) delete st.conquest[r.unit]; if (st.statuses[r.unit] === "active" && st.startUnit !== r.unit) delete st.statuses[r.unit]; }
+      }
+    }
+    log.records.filter(x => x && String(x.studentId) === String(r.studentId) && same(x)).forEach(kill);
+    try {
+      if (st) localStorage.setItem(MAP_STU_KEY, JSON.stringify(store));
+      localStorage.setItem(MAP_EXAM_KEY, JSON.stringify(log));
+    } catch (err) { toast("⚠️ 저장공간이 부족해 취소하지 못했어요"); return false; }
+    loadStudents(); renderAll(); cloudPushSoon(300);
+    return true;
+  }
   function applyToMap(k, e, score) {
     const stu = currentStudent();
     if (!settings.sync) return { ok: false, reason: "off" };
@@ -2990,12 +3035,16 @@ create policy gns_state_rw on public.gns_state
       /* 원장님이 예전에 통과를 취소했던 단계를 다시 통과하면 취소 표시를 되살림으로 바꾼다 */
       if (st.cqOff && +st.cqOff[unitId + "|" + stageId] > 0) st.cqOff[unitId + "|" + stageId] = -Date.now();
     }
+    /* 🔁 같은 학생이 같은 시험지(같은 코드)를 다시 넣으면 지난 기록을 지우고 마지막 것만 남긴다 */
+    const sameCode = examCode(e) || (unitId + ":" + stageId + (Number(e.ver) ? ":v" + Number(e.ver) : ":m" + (e.src === "manual" && e.mkey ? e.mkey : Math.floor((+((e.result || {}).at) || +e.at || Date.now()) / 1000))));   /* 회차 없이 손으로 넣은 점수는 볼 때마다 새 기록(앞 기록을 지우지 않는다) */
+    st.statuses = st.statuses || {};
+    /* 통과로 확정했던 그 시험을 기준 점수 아래로 고쳐 다시 확정하면 통과도 취소한다 (다른 시험으로 통과한 기록이 있으면 그대로) */
+    if (!pass && c[stageId] && (st.exams || []).some(x => x && (x.pkey || x.code) === sameCode && x.pass) && !otherPass(st, unitId, stageId, x => (x.pkey || x.code) === sameCode)) passCancel(st, unitId, stageId);
     const ids = unitStageIds(UNIT[unitId]);
     const lvl = ids.filter(x => c[x]).length;
     if (!Object.keys(c).length) delete st.conquest[unitId];
-    st.statuses = st.statuses || {};
     if (lvl >= ids.length) st.statuses[unitId] = "done";
-    else if (lvl > 0) st.statuses[unitId] = "active";
+    else if (lvl > 0 && st.statuses[unitId] !== "done") st.statuses[unitId] = "active";   /* 넘긴 단원을 보충해도 지금 위치는 하던 단원에 그대로 */
     /* 🧩 옛 통합 시험지(회차)로 통과하면 그 시험지가 다루던 새 소단원도 함께 통과 */
     if (pass) splitFamily(e).forEach(sid => {
       if (sid === unitId || !UNIT[sid]) return;
@@ -3008,8 +3057,6 @@ create policy gns_state_rw on public.gns_state
     });
     /* lvl === 0 이어도 학생·원장님이 직접 '진행중'으로 표시해 둔 값은 보존한다 */
     const at = Date.now();
-    /* 🔁 같은 학생이 같은 시험지(같은 코드)를 다시 넣으면 지난 기록을 지우고 마지막 것만 남긴다 */
-    const sameCode = examCode(e) || (unitId + ":" + stageId + (Number(e.ver) ? ":v" + Number(e.ver) : ":m" + (e.src === "manual" && e.mkey ? e.mkey : Math.floor((+((e.result || {}).at) || +e.at || Date.now()) / 1000))));   /* 회차 없이 손으로 넣은 점수는 볼 때마다 새 기록(앞 기록을 지우지 않는다) */
     st.exams = (st.exams || []).filter(x => !(x && (x.pkey || x.code) === sameCode));
     st.exams = (st.exams || []).concat([{
       id: "ex-" + at.toString(36) + "-" + Math.random().toString(36).slice(2, 5),
@@ -3164,7 +3211,14 @@ create policy gns_state_rw on public.gns_state
      ========================================================= */
   const studentSelect = $("#studentSelect");
   const studentSearch = $("#studentSearch");
-  if (studentSearch) studentSearch.addEventListener("input", applyStudentFilter);
+  if (studentSearch) {
+    studentSearch.addEventListener("input", applyStudentFilter);
+    studentSearch.addEventListener("keydown", ev => {   /* 한 명만 남았으면 Enter 로 바로 고른다 */
+      if (ev.key !== "Enter") return; ev.preventDefault();
+      const q = String(studentSearch.value || "").trim(), l = q ? students.filter(s => String(s.name || "").indexOf(q) >= 0) : [];
+      if (l.length === 1) requestStudent(l[0].id); else if (l.length) toast("여러 명이에요 — 옆 칸에서 이름을 골라 주세요");
+    });
+  }
   /* 학생 전환 — 학생 비밀번호(4자리) → 없으면 부스 잠금(원장 PIN) 순으로 확인 */
   function requestStudent(want) {
     if (!want) return;
@@ -3228,10 +3282,13 @@ create policy gns_state_rw on public.gns_state
   function switchStudent(id) {
     const prevStu = currentId, prevUnit = currentUnitId;
     currentId = id;
+    studentSearchClear();
     if (studentSelect) studentSelect.value = id;
+    manualClear();
     if (id) rememberStudent(id);
     /* 활성 학생을 모든 화면과 맞춘다 — 진도맵·게임이 같은 학생 지갑을 본다 */
     if (window.GNS_WALLET && GNS_WALLET.setActive && !(currentStudent() || {}).demo) GNS_WALLET.setActive(id);
+    try { document.dispatchEvent(new CustomEvent("gns:student-change")); } catch (err) {}   /* 맨 위 이름표도 지금 학생으로 */
     const setStu = $("#setStudent");
     if (setStu) setStu.value = id;
     resetTimer();
@@ -3243,8 +3300,11 @@ create policy gns_state_rw on public.gns_state
     hideHandSug();
     carryInboxPaper(prevStu, prevUnit).catch(() => {});
   }
+  /* 손 점수 칸 비우기 — 앞 학생 점수가 다음 학생 칸에 남지 않게 */
+  function manualClear() { [1, 2, 3].forEach(n => { const m = $("#manualScore" + n); if (m) m.value = ""; }); }
   function switchUnit(id) {
     const prevStu = currentId, prevUnit = currentUnitId;
+    manualClear();
     setUnit(id);
     const u = UNIT[currentUnitId];
     toast("단원을 바꿨어요 · " + (u ? u.name : id) + (u && u.noCalc ? " (2단계 단원)" : ""));
@@ -4231,6 +4291,7 @@ create policy gns_state_rw on public.gns_state
     const sel = $("#studentSelect"); if (sel) sel.value = id;
     rememberStudent(id);
     if (window.GNS_WALLET && GNS_WALLET.setActive && !((currentStudent() || {}).demo)) GNS_WALLET.setActive(id);
+    try { document.dispatchEvent(new CustomEvent("gns:student-change")); } catch (err) {}   /* 맨 위 이름표도 지금 학생으로 */
     const setStu = $("#setStudent"); if (setStu) setStu.value = id;
     resetTimer();
     paintBrand(); paintNavCoin();
@@ -8425,7 +8486,7 @@ create policy gns_state_rw on public.gns_state
       const raw = JSON.parse(localStorage.getItem(MAP_EXAM_KEY) || "null");
       const recs = (raw && Array.isArray(raw.records)) ? raw.records : [];
       recs.forEach(r => {
-        if (!r || r.demo || (r.studentId && r !== latestOf(recs, r))) return;   /* 다시 본 학생은 마지막 점수로 한 명만 */
+        if (!r || r.demo || r.void || (r.studentId && r !== latestOf(recs, r))) return;   /* 다시 본 학생은 마지막 점수로 한 명만 */
         if (unitId && String(r.unit) !== String(unitId)) return;
         if (stage && String(r.stage) !== String(stage)) return;
         const v = Number(r.score);
@@ -10691,7 +10752,7 @@ create policy gns_state_rw on public.gns_state
     const inp = $("#adjInput" + k);
     if (!inp) return;
     let v = Number(inp.value);
-    if (!isFinite(v)) { toast("0~100 사이 숫자를 넣어 주세요"); return; }
+    if (!isFinite(v) || String(inp.value).trim() === "" || v < 0 || v > 100) { toast("0~100 사이 숫자를 넣어 주세요"); return; }
     if (!e.result) return;
     if (e.result.wrongPaper) { toast("🚨 다른 단원 시험지라 AI 점수를 고칠 수 없습니다 — 단원을 맞춰 다시 채점하거나 원장님 수동 점수로 기록해 주세요"); return; }
     needAdmin("점수를 직접 고치는 건 원장님만 할 수 있습니다. PIN을 넣어 주세요.", () => commitAdjust(k, Math.max(0, Math.min(100, Math.round(v)))));
@@ -10721,7 +10782,7 @@ create policy gns_state_rw on public.gns_state
   function applyManual(k) {
     const inp = $("#manualScore" + k);
     const v = inp ? Number(inp.value) : NaN;
-    if (!isFinite(v) || String(inp.value).trim() === "") { toast("0~100 사이 점수를 넣어 주세요"); return; }
+    if (!isFinite(v) || String(inp.value).trim() === "" || v < 0 || v > 100) { toast("0~100 사이 점수를 넣어 주세요"); return; }
     needAdmin("수동 점수는 원장님이 직접 남기는 기록입니다. PIN을 넣어 주세요.", () => {
       const e = entry(k);
       const score = Math.max(0, Math.min(100, Math.round(v)));
@@ -10899,9 +10960,9 @@ create policy gns_state_rw on public.gns_state
     const go = $("#cutinGo"), stay = $("#cutinStay");
     if (go) go.addEventListener("click", () => {
       if (!cutinUrl) return;
-      /* 원장 모드에서는 시험장을 떠나지 않고 진도표를 겹쳐 연다 (스캔 감시가 끊기지 않게) */
-      if (isAdmin()) { hideCutin(); deskDrawerOpen("world"); return; }
+      /* 언제 눌러도 새 창으로 — 겹쳐 연 창은 확정 1.2초 뒤 자동 잠금 때 함께 닫혀 버렸다. 새 창을 못 여는 기기만 겹쳐 연다 */
       if (openAside(cutinUrl)) { hideCutin(); return; }
+      if (isAdmin()) { hideCutin(); deskDrawerOpen("world"); return; }
       location.href = cutinUrl;
     });
     if (stay) stay.addEventListener("click", hideCutin);
@@ -10972,6 +11033,7 @@ create policy gns_state_rw on public.gns_state
       }
     } catch (err) { }
     e.confirmed = true;
+    manualClear();
     liveEv("saved", { k: k, name: studentName(), unit: unitLabel(e.unit), stage: (STAGE_DEF[e.stage] || {}).short || "", score: Math.round(score), pass: !!(link && link.pass), auto: !!e._autoSavePending });
     e._archP = archiveConfirmed(k, e, score);
     e.score = score;
@@ -11052,7 +11114,7 @@ create policy gns_state_rw on public.gns_state
     return out;
   }
 
-  function latestOf(recs, r) { let b = null; recs.forEach(x => { if (x.unit === r.unit && x.stage === r.stage && String(x.studentId) === String(r.studentId) && (!b || (+x.at || 0) >= (+b.at || 0))) b = x; }); return b; }
+  function latestOf(recs, r) { let b = null; recs.forEach(x => { if (!x.void && x.unit === r.unit && x.stage === r.stage && String(x.studentId) === String(r.studentId) && (!b || (+x.at || 0) >= (+b.at || 0))) b = x; }); return b; }
   function renderRank(score) {
     let recs = [];
     try {
@@ -11060,7 +11122,7 @@ create policy gns_state_rw on public.gns_state
       if (raw && Array.isArray(raw.records)) recs = raw.records;
     } catch (e) {}
     const e = entry(3);
-    const mine = recs.filter(r => r.unit === e.unit && r.stage === e.stage && !r.demo)
+    const mine = recs.filter(r => r.unit === e.unit && r.stage === e.stage && !r.demo && !r.void)
       .filter(r => !r.studentId || (r === latestOf(recs, r) && String(r.studentId) !== String((currentStudent() || {}).id)));   /* 학생마다 마지막 점수 한 번만, 나는 아래에서 따로 센다 */
     const demo = recs.filter(r => r.unit === e.unit && r.stage === e.stage && r.demo);
     /* 실제 응시 기록이 적으면 샘플 코호트를 함께 놓아 랭킹이 의미를 갖게 한다 */
@@ -11172,10 +11234,19 @@ create policy gns_state_rw on public.gns_state
     if (sv) sv.textContent = v;
     if (sl) sl.value = v;
   }
+  /* ± 단추·슬라이더로 바꾼 점수는 이미 기록한 결과에도 함께 넣는다 — 화면은 80점인데 70점으로 확정되던 문제 */
+  function scoreByHand(v) {
+    setScoreValue(v);
+    const e = entry(2);
+    if (!e.result || e.result.wrongPaper || e.result.score === e.score) return;
+    e.result.score = e.score; e.result.passed = e.score >= passMark(e);
+    e.result.src = e.result.src === "ai" ? "ai" : "manual"; e.src = e.result.src; e.confirmed = false;
+    persistZone(); renderResult(2); renderGauge();
+  }
   $$(".score-btns button").forEach(b => b.addEventListener("click", () => {
     const e = entry(2);
     const next = (e.score || 0) + Number(b.dataset.delta);
-    const doIt = () => setScoreValue(next);
+    const doIt = () => scoreByHand(next);
     /* 슬라이더·± 조작은 원장님만 — 학생이 맞은 개수를 임의로 바꾸지 못하게 */
     if (!isAdmin()) { needAdmin("맞은 개수 조정은 원장님만 할 수 있습니다. PIN을 넣어 주세요.", doIt); return; }
     doIt();
@@ -11184,11 +11255,12 @@ create policy gns_state_rw on public.gns_state
   if (slider) slider.addEventListener("input", ev => {
     if (!isAdmin()) {
       const e = entry(2);
+      const want = ev.target.valueAsNumber;
       ev.target.value = e.score == null ? 0 : e.score;
-      needAdmin("슬라이더로 맞은 개수를 바꾸려면 원장님 PIN이 필요합니다.", () => setScoreValue(ev.target.value));
+      needAdmin("슬라이더로 맞은 개수를 바꾸려면 원장님 PIN이 필요합니다.", () => scoreByHand(want));
       return;
     }
-    setScoreValue(ev.target.value);
+    scoreByHand(ev.target.value);
   });
   const treset = $("#timerReset");
   if (treset) treset.addEventListener("click", () => {
@@ -11788,7 +11860,7 @@ create policy gns_state_rw on public.gns_state
       if (raw && Array.isArray(raw.records)) recs = raw.records;
     } catch (e) {}
     const t0 = deskDayStart();
-    return recs.filter(r => r && !r.demo && (+r.at || 0) >= t0).sort((a, b) => (b.at || 0) - (a.at || 0));
+    return recs.filter(r => r && !r.demo && !r.void && (+r.at || 0) >= t0).sort((a, b) => (b.at || 0) - (a.at || 0));
   }
   /* 채점은 됐지만(또는 실패했지만) 아직 확정되지 않은 시험지 — 모든 학생·단원·자리 */
   function deskPending() {
@@ -11887,19 +11959,19 @@ create policy gns_state_rw on public.gns_state
     html += '</div><div><p class="db-sec">✅ 오늘 확정된 성적 (' + recs.length + ')</p>';
     if (!recs.length) html += '<div class="db-empty">오늘 확정된 성적이 아직 없습니다</div>';
     else {
-      html += '<table><thead><tr><th>시각</th><th>학생</th><th>단원 · 단계</th><th>점수</th><th>결과</th><th>틀린 문항</th></tr></thead><tbody>';
-      recs.forEach(r => {
+      html += '<table><thead><tr><th>시각</th><th>학생</th><th>단원 · 단계</th><th>점수</th><th>결과</th><th>틀린 문항</th><th></th></tr></thead><tbody>';
+      recs.forEach((r, ri) => {
         const wrong = Array.isArray(r.wrong) ? r.wrong.map(w => (w && (w.label || w.no || w.q)) != null ? String(w.label || w.no || w.q) : (typeof w === "string" || typeof w === "number" ? String(w) : "")).filter(Boolean).slice(0, 12).join(", ") : "";
         html += '<tr><td>' + deskTime(r.at) + '</td><td><b>' + esc(r.name || "학생") + '</b></td><td>' + esc(deskUnitName(r.unit) + " · " + deskStageName(r.stage)) + '</td>' +
           '<td class="sc">' + Math.round(+r.score || 0) + '</td><td><span class="pill ' + (r.pass ? "ok" : "no") + '">' + (r.pass ? "통과" : "다시 도전") + '</span>' + (r.partial ? ' <span class="pill wait">부분</span>' : '') + '</td>' +
-          '<td class="db-wrong">' + esc(wrong || "—") + '</td></tr>';
+          '<td class="db-wrong">' + esc(wrong || "—") + '</td><td><button type="button" class="btn btn-ghost db-del" data-desk-void="' + ri + '" title="학생을 잘못 골랐을 때 — 이 시험의 점수와 통과를 함께 되돌립니다">확정 취소</button></td></tr>';
       });
       html += '</tbody></table>';
     }
     html += '</div>';
     const body = $("#deskBoardBody");
     if (body && body.innerHTML !== html) body.innerHTML = html;
-    DESK._pend = pend;
+    DESK._pend = pend; DESK._recs = recs;
   }
   /* 🗑 확인 대기에서 빼기 — 채점 실패·다른 단원 시험지 등을 사진·결과째 지운다 (확정된 성적은 건드리지 않는다) */
   function deskDrop(list) {
@@ -11953,6 +12025,15 @@ create policy gns_state_rw on public.gns_state
     if (t.closest("[data-desk-board]")) { deskBoardOpen(); return; }
     const del = t.closest("[data-desk-del]");
     if (del) { const p = (DESK._pend || [])[Number(del.dataset.deskDel)]; if (p) deskDrop([p]); return; }
+    const vd = t.closest("[data-desk-void]");
+    if (vd) {
+      const r = (DESK._recs || [])[Number(vd.dataset.deskVoid)];
+      if (r) needAdmin("확정한 시험을 취소하려면 원장님 PIN이 필요합니다.", () => {
+        if (!confirm((r.name || "학생") + " · " + deskUnitName(r.unit) + " " + deskStageName(r.stage) + " · " + Math.round(+r.score || 0) + "점\n이 확정을 취소할까요? 점수 기록과 통과가 함께 지워집니다.")) return;
+        if (voidExam(r)) { deskRefresh(); toast("↩ 확정을 취소했어요 · " + (r.name || "학생") + " " + deskUnitName(r.unit) + " " + deskStageName(r.stage)); }
+      });
+      return;
+    }
     if (t.closest("[data-desk-delfail]")) { deskDrop((DESK._pend || []).filter(p => p.fail)); return; }
     const go = t.closest("[data-desk-go]");
     if (go) { const p = (DESK._pend || [])[Number(go.dataset.deskGo)]; if (p) deskGoto(p); return; }

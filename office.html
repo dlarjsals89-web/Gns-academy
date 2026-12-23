@@ -498,7 +498,7 @@ body.v3d #msg{position:fixed;top:calc(var(--hh,150px) + 110px);left:10px;right:7
   async function fetchBase(){try{const r=await fetch("data/office-todo.json?t="+Date.now(),{cache:"no-store"});const j=await r.json();base=Array.isArray(j.items)?j.items:[]}catch(e){}render()}
   function sync(){
     const open=!!(window.GNS_OFFICE_GATE_OPEN&&window.GNS_OFFICE_GATE_OPEN());
-    if(open&&!box.classList.contains("on")){box.classList.add("on");fold(!!load().min);place();fetchBase()}
+    if(open&&!box.classList.contains("on")){box.classList.add("on");{const m=load().min;fold(m==null?window.innerWidth<700:!!m)};place();fetchBase()}
     if(!open)box.classList.remove("on");
   }
   window.addEventListener("resize",place);
@@ -878,7 +878,7 @@ async function api(path,opt){
         일이 있을 때만 '작업 중', 없으면 '대기'(Zz)로 쉬면서 오늘 실적만 보여 준다. */
 const LIVE={gl:[],pq:null,pa:[],ex:null,exAt:0,okAt:0};
 const DUTY={grader:"grade",notifier:"print","dev-exam":"exam","dev-site":"sim"};
-const DUTY_ROLE={grade:"🤖 시험장 AI 채점 (실시간)",print:"🖨️ 인쇄실 대기열 담당",exam:"📊 오늘 확정 시험·통과·재시험 집계",sim:"🧪 6년 시뮬레이션 진행 감시",rescue:"🤖 AI 채점 · Gemini가 막히면 원장님 PC의 Claude가 이어받음"};
+const DUTY_ROLE={grade:"🤖 시험장 AI 채점 (실시간)",print:"🖨️ 인쇄실 대기열 담당",exam:"📊 오늘 확정 시험·통과·다시 도전 집계",sim:"🧪 6년 시뮬레이션 진행 감시",rescue:"🤖 AI 채점 · Gemini가 막히면 원장님 PC의 Claude가 이어받음"};
 /* 🆘 1층 채점팀의 비상 채점 — Gemini가 끝내 실패한 시험지 대기줄(gns-grade rescue-count · 건수만) */
 function liveRescue(){
  const q=LIVE.rq;if(!q)return null;
@@ -902,7 +902,7 @@ function liveGrade(){
  }
  const last=all.sort((a,b)=>(b.at||0)-(a.at||0))[0];
  if(last&&last.st==="fail"&&ago(last.at)<10*60e3)return{status:"문제 있음",chip:"채점 실패",note:`${seatName(last)} ${last.name||""} 채점 실패 — ${last.msg||"다시 채점하거나 수동 점수를 넣어 주세요"}`};
- if(last&&last.st==="done"&&ago(last.at)<2*60e3)return{status:"완료",chip:last.wrong?"다른 시험지":`${last.score}점 ${last.pass?"통과":"재시험"}`,note:`${seatName(last)} ${last.name||""} 채점 끝 — 원장님 확인만 남았어요`};
+ if(last&&last.st==="done"&&ago(last.at)<2*60e3)return{status:"완료",chip:last.wrong?"다른 시험지":`${last.score}점 ${last.pass?"통과":"다시 도전"}`,note:`${seatName(last)} ${last.name||""} 채점 끝 — 원장님 확인만 남았어요`};
  return{status:"대기",chip:n?`쉬는 중 · 오늘 ${n}장`:"쉬는 중",note:n?`오늘 ${n}장 채점했어요 — 다음 시험지 사진을 기다려요`:"시험지 사진이 올라오면 바로 채점해요"};
 }
 function livePrint(){
@@ -924,9 +924,9 @@ function liveExam(){
  const today=kday(Date.now()),recs=LIVE.ex.filter(r=>r&&!r.demo&&r.at&&kday(r.at)===today);
  const pass=recs.filter(r=>r.pass).length,re=recs.length-pass;
  const fresh=recs.filter(r=>ago(r.at)<10*60e3).sort((a,b)=>b.at-a.at);
- const sum=`오늘 확정 ${recs.length}건 · 통과 ${pass} · 재시험 ${re}`;
- if(fresh.length){const r=fresh[0];return{status:"작업 중",chip:`확정 ${recs.length} · 재시험 ${re}`,note:`방금 ${r.name||"학생"} ${r.score!=null?r.score+"점 ":""}${r.pass?"통과":"재시험"} — 진도·성적에 반영했어요. ${sum}`,progress:pass,total:recs.length}}
- return{status:"대기",chip:recs.length?`오늘 ${recs.length}건 · 재시험 ${re}`:"쉬는 중",note:recs.length?sum:"오늘은 아직 확정된 시험이 없어요",progress:pass,total:recs.length};
+ const sum=`오늘 확정 ${recs.length}건 · 통과 ${pass} · 다시 도전 ${re}`;
+ if(fresh.length){const r=fresh[0];return{status:"작업 중",chip:`확정 ${recs.length} · 다시 도전 ${re}`,note:`방금 ${r.name||"학생"} ${r.score!=null?r.score+"점 ":""}${r.pass?"통과":"재시험"} — 진도·성적에 반영했어요. ${sum}`,progress:pass,total:recs.length}}
+ return{status:"대기",chip:recs.length?`오늘 ${recs.length}건 · 다시 도전 ${re}`:"쉬는 중",note:recs.length?sum:"오늘은 아직 확정된 시험이 없어요",progress:pass,total:recs.length};
 }
 function liveSim(){
  const R=readLS("gnssim:gns-sim-run-v1");if(!R||!Array.isArray(R.jobs))return null;
@@ -969,6 +969,7 @@ async function loadLive(){
 }
 window.addEventListener("storage",e=>{if(e.key&&/gns-grade-live-v1|gns-sim-run-v1/.test(e.key))applyLive()});
 let RT=false,busy=false,fails=0;
+let SEEDED=0;
 async function load(){
  if(busy)return;busy=true;
  try{
@@ -981,14 +982,15 @@ async function load(){
   if(stats)STATS=Array.isArray(stats)?stats[0]:stats;
   if(Array.isArray(logs))LOGS=logs;
   render();renderStats();renderLogs();
-  fails=0;$("msg").innerHTML="";
+  fails=0;SEEDED=0;$("msg").innerHTML="";
   $("lastAt").textContent="마지막 확인 "+hm(k(Date.now()));
   if(!RT)setLive("poll","15초 자동 새로고침");
  }catch(e){
   fails++;
-  if(!ROWS.length){BASE=SEED;ROWS=overlay(BASE);render()}
+  if(!ROWS.length){BASE=SEED;ROWS=overlay(BASE);render();SEEDED=1}
+  if(!LOGS.length)$("logs").innerHTML='<li class="empty" style="display:block">기록을 불러오지 못했어요</li>';
   setLive("off","연결 끊김");
-  $("msg").innerHTML=`<div class="note err">상태를 불러오지 못했어요 (${esc(e.message==="NO_CLOUD"?"연결 정보 없음":e.name==="AbortError"?"시간 초과":e.message)}). 15초 뒤에 다시 시도할게요.</div>`;
+  $("msg").innerHTML=`<div class="note err">상태를 불러오지 못했어요 (${esc(e.message==="NO_CLOUD"?"연결 정보 없음":e.name==="AbortError"?"시간 초과":e.message)}). 15초 뒤에 다시 시도할게요.${SEEDED?" <b>아래 숫자는 예시예요.</b>":""}</div>`;
  }finally{busy=false}
 }
 

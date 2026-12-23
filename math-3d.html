@@ -968,7 +968,7 @@
   html.gns-guest .guest-back .txt { display:inline!important; }
 
 </style>
-<script>(function(){try{var ua=navigator.userAgent||'';if(/GNSStudent\//.test(ua)&&!/GNSGuest/.test(ua)&&!/[?&]guest=1/.test(location.search))document.documentElement.classList.add('gns-app-simple');}catch(e){}})();</script>
+<script>(function(){try{var ua=navigator.userAgent||'';if(/GNSStudent\//.test(ua)&&!/GNSGuest/.test(ua)&&!/[?&]guest=1/.test(location.search))document.documentElement.classList.add('gns-app-simple');else if(!/[?&]guest=1/.test(location.search)){var ws=JSON.parse(localStorage.getItem('gns-web-session-v1')||'null');if(ws&&ws.token&&ws.sid&&!(+ws.expiresAt&&+ws.expiresAt<=Date.now()))document.documentElement.classList.add('gns-app-simple','gns-web-stu');}}catch(e){}})();/* 웹으로 로그인한 학생(아이폰 등)도 학생 앱과 같은 모양 */</script>
 <style>/* 📱 학생 앱 — 하늘섬만 크게 보고, 원장·게임용 단추는 숨긴다(원장님 2026-12-22 「할머니도 쓸 수 있게」) */
 html.gns-app-simple #buildbar,html.gns-app-simple #mode-seg,html.gns-app-simple #menu-open,html.gns-app-simple #cloud-chip,
 html.gns-app-simple #cloud-pop,html.gns-app-simple #student-menu,html.gns-app-simple #hint,html.gns-app-simple #tp-toggle,
@@ -1018,6 +1018,13 @@ html:not(.gns-app-simple) body:not(.guest-mode) #isl-tools{top:calc(env(safe-are
 #touch-guide.on{opacity:1}
 #to-world{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + 60px);z-index:31;display:flex;align-items:center;gap:6px;padding:10px 16px;border-radius:999px;background:rgba(14,22,44,.78);color:#FFF6DE;border:1px solid rgba(255,214,120,.55);font:800 15px/1 system-ui,-apple-system,'Apple SD Gothic Neo',sans-serif;text-decoration:none;box-shadow:0 8px 22px rgba(0,0,0,.25);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 #to-world:active{transform:scale(.96)}
+/* 웹 로그인 학생 — 맨 위 메뉴 줄(42px)에 진도표가 있으니 단추는 숨기고 나머지는 그만큼 내린다 */
+html.gns-web-stu #to-world{display:none!important}
+html.gns-web-stu #back-all{top:calc(env(safe-area-inset-top) + 104px)}
+html.gns-web-stu #isl-tools{top:calc(env(safe-area-inset-top) + 158px)}
+html.gns-app-simple.gns-web-stu .moodcard{top:calc(env(safe-area-inset-top,0px) + 104px)!important}
+html.gns-web-stu #cele-banner{top:104px!important}html.gns-web-stu .cb-skip{top:calc(190px + env(safe-area-inset-top,0px))!important}
+#cele-banner{word-break:keep-all;width:max-content}#touch-guide{word-break:keep-all;width:max-content;max-width:86vw}
 html:not(.gns-app-simple) body:not(.guest-mode) #to-world{top:calc(env(safe-area-inset-top) + 74px)}
 /* 10차(회의 「진도표 버튼이 섬 제목 카드·도움말을 가린다」) — 섬 제목 카드는 진도표 버튼 아래 줄로, 열린 서랍은 버튼·학년 막대 위로 */
 html:not(.gns-app-simple) body:not(.guest-mode) .moodcard{top:calc(env(safe-area-inset-top,0px) + 124px)!important}
@@ -1253,7 +1260,7 @@ create policy gns_state_rw on public.gns_state
         · 섬 안에서 <b>건물</b>을 누르면 그 건물만 가까이 보여요. 한 손가락으로 밀면 돌려 볼 수 있어요. <b>이어진 단원 보기</b>도 거기 있어요.<br>
         · 섬 안에서 <b>옆으로 밀면</b> 옆 섬으로 가요. 도전까지 통과한 단원은 <b>내 동상</b>을 크게 볼 수 있어요.<br>
         · 노란 <b>🏝️ 전체 섬 보기</b>를 누르면 처음 화면으로 돌아가요.<br>
-        · 학생을 고르면 그 학생이 <b>실제로 통과한 만큼</b> 건물이 올라가요. 학생을 안 고르면 아래 <b>체험 +1층</b>으로 미리 볼 수 있어요.
+        · 학생을 고르면 그 학생이 <b>실제로 통과한 만큼</b> 건물이 올라가요. 둘러보기에서는 진도표의 <b>개념 퀴즈</b>를 통과하면 건물이 올라가요.
       </p>
     </div>
     <div class="credit">GNS 영어수학 · 2022 개정 수학과 교육과정을 단원 단위로 재구성한 상담용 하늘섬 3D 지도<br>수능 범위: 교육부 2028 대입개편 · 평가원 2028 수능 예시문항(2025.4)<br>학생 진도는 이 PC 브라우저에 저장되며, 클라우드 DB를 연결하면 함께 동기화됩니다</div>
@@ -2285,7 +2292,7 @@ window.GNS = GNS;
             unit: r.unit, stage: r.stage, score: sc, total: 100,
             correct: +r.correct || 0, items: +r.items || 0,
             at: +r.at || 0, studentId: r.studentId || null,
-            name: String(r.name || ''), demo: !!r.demo, pass: !!r.pass, edAt: +r.edAt || undefined
+            name: String(r.name || ''), demo: !!r.demo, pass: !!r.pass, edAt: +r.edAt || undefined, void: r.void ? 1 : undefined, pkey: r.pkey || undefined, code: r.code || undefined
           });
         });
       }
@@ -2298,7 +2305,7 @@ window.GNS = GNS;
     catch (e) { toast('채점 기록을 이 브라우저에 저장하지 못했습니다'); return false; }
   }
   function examRecords(unitId, stageId) {
-    return examStore.records.filter(function (r) { return r.unit === unitId && r.stage === stageId && !r.demo; });
+    return examStore.records.filter(function (r) { return r.unit === unitId && r.stage === stageId && !r.demo && !r.void; });
   }
   function addExamRecord(rec) {
     rec.id = 'ex-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 5);
@@ -2372,7 +2379,7 @@ window.GNS = GNS;
     return raw.filter(function (e) { return e && byId[e.unit] && STAGE[e.stage]; }).map(function (e) {
       return { id: String(e.id || ''), unit: e.unit, stage: e.stage,
         score: Math.max(0, Math.min(100, Math.round(+e.score || 0))),
-        at: +e.at || 0, pass: !!e.pass, edAt: +e.edAt || undefined };
+        at: +e.at || 0, pass: !!e.pass, edAt: +e.edAt || undefined, void: e.void ? 1 : undefined, pkey: e.pkey || undefined, code: e.code || undefined };
     }).slice(-80);
   }
   function normAvatarOf(v) {
@@ -2575,6 +2582,7 @@ window.GNS = GNS;
       } else ok = (demoStage[u.id] || 0) >= 3;
       if (ok) done++; else if (u.exam) csatLeft++;
     });
+    if (st) { var nu1 = studentNowUnit(st); if (nu1 && floorOfStudent(st, nu1) < 1 && !(st._live && st._live[nu1.id] === 'active')) now++; }   /* '지금 할 단원'도 진행 중 — 진도표·내 성적표와 같은 수 */
     var pct = total ? Math.round(done / total * 100) : 0;
     if (pct >= 100 && done < total) pct = 99;
     return { total: total, done: done, now: now, left: Math.max(0, total - done), csatLeft: csatLeft, pct: pct };
@@ -2718,7 +2726,7 @@ window.GNS = GNS;
   function lastExamOf(st, unitId, stageId) {
     if (!st || !st.exams) return null;
     var hit = null;
-    st.exams.forEach(function (e) { if (e.unit === unitId && e.stage === stageId) hit = e; });
+    st.exams.forEach(function (e) { if (e.unit === unitId && e.stage === stageId && !e.void) hit = e; });
     return hit;
   }
   function cqGaugeHTML(c, u) {

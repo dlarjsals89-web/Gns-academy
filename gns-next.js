@@ -59,7 +59,7 @@
   function level(st, id) { var c = cq(st, id), n = 0; stagesOf(id).forEach(function (s) { if (c[s]) n++; }); return n; }
   function full(st, id) { return !!id && level(st, id) >= stagesOf(id).length; }
   function examsOf(st, id) {
-    return ((st && st.exams) || []).filter(function (e) { return e && e.unit === id; });
+    return ((st && st.exams) || []).filter(function (e) { return e && !e.void && e.unit === id; });
   }
   function lastExam(st, id) {
     var l = examsOf(st, id).slice().sort(function (a, b) { return num(b.at) - num(a.at); });
@@ -210,7 +210,7 @@
   function nextTile(st, opts) {
     opts = opts || {};
     if (!st) return null;
-    var ex = (st.exams || []).slice().sort(function (a, b) { return num(b.at) - num(a.at); });
+    var ex = (st.exams || []).filter(function (e) { return e && !e.void; }).sort(function (a, b) { return num(b.at) - num(a.at); });
 
     /* ① 실패한 칸 재도전 — 방금 친 시험의 그 단원·그 단계 */
     for (var i = 0; i < ex.length; i++) {

@@ -319,11 +319,11 @@ function liveRecords(){
     const k0=mk(sid,r),kp=mkp(sid,r);if(r.hist&&edited[k0])return;   /* 고친 시험은 요약(hist)의 옛 점수를 쓰지 않는다 */
     const k=edited[kp]?kp:k0+(at?"|"+Math.round(+r.score||0):"");
     /* ✏️ 시험지 검토에서 고친 기록(edAt)이 더 새것이면 그것으로 바꾼다 */
-    if(seen[k]){const i=seen[k]-1;if((+r.edAt||0)>(out[i].edAt||0)){out[i].score=Math.round(+r.score||0);out[i].pass=(r.pass!=null?!!r.pass:out[i].score>=PASS);out[i].edAt=+r.edAt||0}return}
+    if(seen[k]){const i=seen[k]-1;if((+r.edAt||0)>(out[i].edAt||0)){out[i].score=Math.round(+r.score||0);out[i].pass=(r.pass!=null?!!r.pass:out[i].score>=PASS);out[i].edAt=+r.edAt||0;out[i].void=!!r.void}return}
     seen[k]=out.length+1;
     out.push({edAt:+r.edAt||0,id:"L:"+k,sid:"L:"+sid,date:at?ymd(at):"",
       unit:unit,stage:stage,score:Math.round(+r.score||0),pass:(r.pass!=null?!!r.pass:(+r.score||0)>=PASS),
-      timeMs:(r.timeMs!=null?+r.timeMs:null),wrong:r.wrong||[],weak:r.weak_points||[],live:true,at:at,pk:r.pkey||r.code||""});
+      timeMs:(r.timeMs!=null?+r.timeMs:null),wrong:r.wrong||[],weak:r.weak_points||[],live:true,at:at,pk:r.pkey||r.code||"",void:!!r.void});
   };
   [readLS(EXAM_KEY)||{},CLOUD.exams||{}].forEach(ex=>(ex.records||[]).forEach(r=>{if(r&&!r.demo)push(r)}));
   stuDocs().forEach(stu=>(stu.students||[]).forEach(s=>{(s.exams||[]).forEach(e=>push(Object.assign({studentId:s.id},e)))}));
@@ -336,7 +336,7 @@ function liveRecords(){
   out.sort((a,b)=>b.at-a.at);
   /* 같은 학생 · 같은 시험지(코드)는 마지막 것만 (시험장 덮어쓰기와 같은 규칙) */
   const lastPk={};
-  return out.filter(r=>{const pk=r.pk;if(!pk)return true;const k=r.sid+"|"+pk;if(lastPk[k])return false;lastPk[k]=1;return true});
+  return out.filter(r=>{const pk=r.pk;if(!pk)return true;const k=r.sid+"|"+pk;if(lastPk[k])return false;lastPk[k]=1;return true}).filter(r=>!r.void);   /* 확정이 취소된 시험은 뺀다 */
 }
 function coinsOf(id){
   let sid=String(id||"").replace(/^L:/,"");
@@ -625,9 +625,9 @@ function phEditor(side,it,id){
 /* 고친 점수를 성적 기록(서버 gns-main · 이 기기)에 반영 — 같은 학생·단원·단계 중 확정 시각이 가장 가까운 기록 */
 function phApplyDoc(stuDoc,exDoc,it,score,now){
  const sid=String(it.student_id),cAt=Date.parse(it.confirmed_at)||0;let best=null;
- const cand=[];((exDoc&&exDoc.records)||[]).forEach(r=>{if(r&&String(r.studentId)===sid&&r.unit===it.unit&&r.stage===it.stage)cand.push(r)});
+ const cand=[];((exDoc&&exDoc.records)||[]).forEach(r=>{if(r&&!r.void&&String(r.studentId)===sid&&r.unit===it.unit&&r.stage===it.stage)cand.push(r)});
  const st=((stuDoc&&stuDoc.students)||[]).find(s=>s&&String(s.id)===sid);
- ((st&&st.exams)||[]).forEach(x=>{if(x&&x.unit===it.unit&&x.stage===it.stage)cand.push(x)});
+ ((st&&st.exams)||[]).forEach(x=>{if(x&&!x.void&&x.unit===it.unit&&x.stage===it.stage)cand.push(x)});
  cand.forEach(r=>{const d=Math.abs((+r.at||0)-cAt);if(d<45*60e3&&(!best||d<best.d))best={d:d,at:+r.at||0,mark:+r.passMark||PASS}});
  if(!best)return null;
  const pass=score>=best.mark;let hit=0;
