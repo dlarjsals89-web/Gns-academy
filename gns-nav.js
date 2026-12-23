@@ -55,7 +55,7 @@
     } catch (e) { return 0; }
   }
   var ST = safeTop();
-  try { if (here0() === 'exam-zone.html') window.name = 'gns-exam'; else if (!window.name || window.name === 'gns-exam') window.name = 'gns-main'; } catch (e) { }
+  try { if (window.top !== window) { /* 화면 안에 숨은 틀(자동 인쇄 대기)은 이름을 갖지 않는다 — 메뉴가 그 틀 안에서 열려 안 보이던 문제 */ } else if (here0() === 'exam-zone.html') window.name = 'gns-exam'; else if (!window.name || window.name === 'gns-exam') window.name = 'gns-main'; } catch (e) { }
   function here0() { return (location.pathname.split('/').pop() || 'index.html').toLowerCase(); }
   var PAGES = [
     ['index.html', '🏠', '학원'],
