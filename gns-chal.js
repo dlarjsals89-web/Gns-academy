@@ -5,9 +5,10 @@
   'use strict';
   var NEW = {
    c1: "cont diff diffapp incdec indef int intapp limit tan",
-   c2: "diff expdiff seq series trigdiff",
+   c2: "diff diffapp expdiff int intapp intfn seq series trigdiff",
    e34: "add angle circle frac graph meas move mul num plane polygon rule tri",
    e56: "area avg carea cong cube cuboid decdiv decmul div est fracadd fracdiv fracmul fracop line mixed pattern prism prob prop ratio round vol",
+   g: "conic coord dot ellipse hyper parab space veceq vector",
    h1: "complex eqineq factor matrix perm poly quadeq quadfn rem",
    h2: "circle func irrfn line move plane prop ratfn set",
    m1: "basic construct coord expr int lineq lineq-app planefig prime prop solid stat",
