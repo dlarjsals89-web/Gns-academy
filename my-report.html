@@ -230,7 +230,7 @@ html.gns-app-simple body{zoom:1.15}
   var csatLeft=csatTot-csatDone, pct=units.length?Math.round(cqDone/units.length*100):0;
   var topLine=(csatLeft?'수능까지 '+csatLeft+'단원 남음':'수능 범위 완공')+' · 전체 '+pct+'%';
 
-  /* 시험 기록 — 앱이 심은 본인 기록(gns-exams-v1) + 학생 객체의 exams 합치기(중복 id 제거) */
+  /* 시험 기록 — 앱이 심은 본인 기록(gns-exams-v1) + 학생 객체의 exams 합치기(같은 시험은 한 번만) */
   var exDoc=readJSON(EXAM_KEY)||{};
   var recs=[];
   function addRec(r){
@@ -242,8 +242,14 @@ html.gns-app-simple body{zoom:1.15}
   }
   (Array.isArray(exDoc.records)?exDoc.records:[]).forEach(addRec);
   (Array.isArray(me.exams)?me.exams:[]).forEach(addRec);
+  /* 같은 시험이 두 곳(시험 기록·학생 기록)에 서로 다른 번호(id)로 저장된다 — id 가 아니라
+     '단원·단계·본 시각(분)·점수'가 같으면 같은 시험으로 본다(성적 관리 report.html 과 같은 방식). 2026-12-23 */
   var seen={},uniq=[];
-  recs.forEach(function(r){var k=r.id?String(r.id):[r.unit,r.stage,r.at,r.score].join('|');if(seen[k])return;seen[k]=1;uniq.push(r);});
+  recs.forEach(function(r){
+    var at=+r.at||0;
+    var k=at?[r.unit,r.stage,Math.floor(at/60000),Math.round(+r.score||0)].join('|'):(r.id?String(r.id):[r.unit,r.stage,r.at,r.score].join('|'));
+    if(seen[k])return;seen[k]=1;uniq.push(r);
+  });
   uniq.sort(function(a,b){return (+a.at||0)-(+b.at||0);});
   /* 소단원 분리 전 기록은 옛(넓은) 범위 — 이름 뒤에 '(옛 범위)'를 붙인다.
      분리한 날: 대부분 2026-12-22, 공통수학2 집합·유리함수는 2026-12-23 */
