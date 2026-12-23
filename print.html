@@ -92,10 +92,11 @@ input[type=password]{font:inherit;font-size:18px;padding:12px 14px;border:2px so
 #sheet .ft .side{font-family:monospace;font-size:9pt;color:#15595a;font-weight:700}
 #sheet .rd{position:relative;display:inline-block}#sheet .rd::after{content:"";position:absolute;left:50%;top:.04em;width:.2em;height:.2em;border-radius:50%;background:currentColor;transform:translateX(-50%)}
 #sheet .vec{position:relative;display:inline-block;padding-top:.25em}#sheet .vec::before{content:"→";position:absolute;left:0;right:0;top:-.28em;font-size:.72em;line-height:1;text-align:center}
-#sheet .lim{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1;margin:0 .6mm}#sheet .lim>i{font-style:normal;font-size:.62em;margin-top:.3mm;white-space:nowrap}#sheet .lim>b{font-weight:400}#sheet .lim>s{text-decoration:none;font-size:.62em;margin-bottom:.2mm;white-space:nowrap}
+#sheet .itg{display:inline-flex;align-items:center;vertical-align:middle;line-height:1;margin:0 .3mm 0 .5mm;white-space:nowrap}#sheet .itg>b{font-weight:400!important;font-size:1.75em!important;line-height:1;color:inherit!important;margin:0!important;padding:0}#sheet .itg>span{display:inline-flex;flex-direction:column;justify-content:space-between;align-self:stretch;margin-left:-.12em}#sheet .itg s,#sheet .itg i{font-style:normal;text-decoration:none;font-size:.64em;line-height:1}#sheet .itg i{margin-left:-.35em}
+#sheet .lim>b{color:inherit!important;margin:0!important;font-weight:400!important}#sheet .lim{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1;margin:0 .6mm}#sheet .lim>i{font-style:normal;font-size:.62em;margin-top:.3mm;white-space:nowrap}#sheet .lim>b{font-weight:400;color:inherit}#sheet .lim>s{text-decoration:none;font-size:.62em;margin-bottom:.2mm;white-space:nowrap}
 #sheet .fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;line-height:1.05;margin:0 .4mm;font-size:.92em}
 #sheet .cj{display:inline-block;position:relative;padding:0 .02em}#sheet .cj::before{content:"";position:absolute;left:.04em;right:.02em;top:.34em;border-top:.075em solid currentColor}#sheet .cj.up::before{top:.1em}
-#sheet .fr span:first-child{border-bottom:.28mm solid currentColor;padding:0 .6mm .35mm;margin-top:-.35mm}
+#sheet .fr>span:first-child{border-bottom:.28mm solid currentColor;padding:0 .6mm .35mm;margin-top:-.35mm}
 #sheet .sq{display:inline-flex;align-items:stretch;vertical-align:-.12em;line-height:1.12;white-space:nowrap}#sheet .sq .sqr{flex:none;width:.62em;height:auto;align-self:stretch;overflow:visible;margin-right:-.5px}#sheet .sq .sqb{border-top:.28mm solid currentColor;padding:.06em .12em 0 .08em}
 #sheet sup{font-size:.7em;line-height:0}
 #sheet .bl{display:flex;gap:2mm;align-items:center;min-height:13.6mm;font-size:11pt;line-height:1.55;border-bottom:.25mm dashed #cfe3e3;padding:.8mm 0}
@@ -417,6 +418,7 @@ input[type=password]{font:inherit;font-size:18px;padding:12px 14px;border:2px so
     s = esc(s);
     s = s.replace(/\[\[(.+?)\/(.+?)\]\]/g, '<span class="fr"><span>$1</span><span>$2</span></span>');
     /* 극한·합 기호 — lim_{x→2}, ∑_{k=1}^{n} 은 아래(위)에 작게 쌓아 교과서처럼 · 그 밖의 _{…} 는 아래첨자 (2026-12-14) */
+    s = s.replace(/∫_\{([^}]+)\}\^\{([^}]+)\}/g, '<span class="itg"><b>∫</b><span><s>$2</s><i>$1</i></span></span>');   /* 적분 기호 — 크게, 위끝·아래끝은 오른쪽에(교과서 모양) */
     s = s.replace(/(lim|∑|Σ|∫)_\{([^}]+)\}\^\{([^}]+)\}/g, '<span class="lim"><s>$3</s><b>$1</b><i>$2</i></span>');
     s = s.replace(/(lim|∑|Σ|∫)_\{([^}]+)\}/g, '<span class="lim"><b>$1</b><i>$2</i></span>');
     s = s.replace(/_\{([^}]+)\}/g, "<sub>$1</sub>");
