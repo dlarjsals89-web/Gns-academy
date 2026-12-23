@@ -86,6 +86,7 @@ h1{margin:0;font-weight:900;color:var(--t3);line-height:1.2}
 .side{flex:0 0 clamp(240px,28vw,360px);display:flex;flex-direction:column;gap:14px}
 .side h2{margin:0;font-size:20px;font-weight:900;color:var(--t3)}
 .vers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media (min-width:821px){.vers{max-height:max(236px,calc(100vh - 440px));overflow-y:auto;align-content:start;padding:2px}}
 .vers button{min-height:68px;border-radius:16px;border:2px solid var(--bd);background:#fff;font-size:20px;font-weight:900;color:var(--t3)}
 .vers button small{display:block;font-size:12px;font-weight:700;color:var(--mut)}
 .vers button.on{border-color:var(--t3);background:#e2f4f2}
@@ -495,7 +496,7 @@ th{color:var(--t2);font-size:14px}
 </script>
 <script src="gns-qr.js"></script>
 <!-- 🏔 수학 등산로 미니 이정표 — 등산로와 같은 규칙 (2026-12-12) -->
-<script src="gns-curriculum.js?v=10"></script>
+<script src="gns-curriculum.js?v=11"></script>
 <script src="gns-next.js"></script>
 <script>
 (function () {
@@ -597,7 +598,7 @@ th{color:var(--t2);font-size:14px}
   /* 📗 기본 시험지 — 회차 시험지(1~20회)가 아직 서버에 없는 단원·단계는
      시험장이 채점에 쓰는 공식 시험지(data/answer-keys.json · 초4~중3)를 그대로 인쇄한다.
      정답·풀이 칸은 빼고 문제만 쓴다. 코드는 e34-num-01 처럼 회차 없는 공식 코드라 시험장이 공식 정답표로 채점한다. */
-  let BASE = null, SERVER_N = 0;
+  let BASE = null, SERVER_N = 0, SHEET_ST = "";   /* 회차 시험지 목록을 받았는지 — ok · empty · nocode · badcode · err:… */
   const BASE_HIDE = ["answer", "accept", "why", "model", "keyPoints", "rubric"];
   async function pullBase() {
     if (BASE) return;
@@ -627,6 +628,7 @@ th{color:var(--t2);font-size:14px}
   }
   async function pullSheets() {
     const st = await pullServerSheets();
+    SHEET_ST = st;
     await pullBase();
     addBase();
     addAlias();
@@ -647,7 +649,9 @@ th{color:var(--t2);font-size:14px}
     const pre = PREREQ[id];
     return Array.isArray(pre) && pre.length > 0 && pre.every(pid => unitFull(st, pid));
   }
-  const FROM_LABEL = { own: "", open: "선수 단원 통과로 열림", past: "지난 학년 복습" };
+  const FROM_LABEL = { own: "", now: "지금 할 단원", open: "선수 단원 통과로 열림", past: "지난 학년 복습" };
+  /* 📍 지금 위치 — 진도표·내 성적표·3D 와 같은 규칙(gns-curriculum.js). '' = 모두 완공, null = 계산 못 함 */
+  function nowOf(st) { try { return GNS.nowUnit(st); } catch (e) { return null; } }
   function unitsFor(st) {
     const have = {};
     LIST.forEach(x => { const u = have[x.unit] || (have[x.unit] = { id: x.unit, tag: x.tag || "", title: x.title || x.unit, grade: x.grade || "", stages: {} }); (u.stages[x.stage] || (u.stages[x.stage] = [])).push(Number(x.version) || 0); });
@@ -658,18 +662,19 @@ th{color:var(--t2);font-size:14px}
     const g = st.grade || "", lab = TIER_LABEL[g] || "";
     let out = [];
     const gi = TIER_ORDER.indexOf(g);
+    const nowId = nowOf(st);
     if (CATALOG.length) {
-      const own = [], open = [], past = [];
+      const now = [], own = [], open = [], past = [];
       CATALOG.forEach(c => {
         const u = have[c.id];
         if (!u) return;
         const ti = TIER_ORDER.indexOf(c.t);
-        const from = c.t === g ? "own" : prereqOpen(st, c.id) ? "open" : (gi >= 0 && ti >= 0 && ti < gi) ? "past" : "";
+        const from = c.t === g ? "own" : c.id === nowId ? "now" : prereqOpen(st, c.id) ? "open" : (gi >= 0 && ti >= 0 && ti < gi) ? "past" : "";
         if (!from) return;
         u.name = c.n || u.title; u.from = from; u.tierLab = TIER_LABEL[c.t] || c.t || "";
-        (from === "own" ? own : from === "open" ? open : past).push(u);
+        (from === "now" ? now : from === "own" ? own : from === "open" ? open : past).push(u);
       });
-      out = own.concat(open, past);
+      out = now.concat(own, open, past);
     }
     if (!out.length) out = Object.values(have).filter(u => u.grade === g || (lab && u.grade === lab) || u.id.indexOf(g + "-") === 0)
       .sort((a, b) => String(a.tag).localeCompare(String(b.tag), "ko", { numeric: true }));
@@ -698,12 +703,13 @@ th{color:var(--t2);font-size:14px}
   function codeOf(unit, stage, ver) { unit = SHEET_ALIAS[unit] || unit; return unit + "-" + STAGE_NO[stage] + (Number(ver) ? "-v" + pad(ver) : ""); }
   function used(st, unit, stage, ver) { return (st.exVer && st.exVer[codeOf(unit, stage, ver)]) || null; }
   function nextVer(st, u, s) { const vs = u.stages[s] || []; const v = vs.find(x => !used(st, u.id, s, x)); return v != null ? v : (vs[0] || 0); }
-  /* 오늘 칠 차례: ① 하다 만 단원 → ② 아직 안 끝낸 첫 단원 */
+  /* 오늘 칠 차례: 내 성적표의 '지금 위치'와 같은 단원. 그 시험지가 없으면 지난 학년 것을 대신 내밀지 않고 비워 둔다(학생이 직접 고르거나 선생님을 부른다) */
   function myPart(st) {
     const us = unitsFor(st);
     const open = us.filter(u => nextStage(st, u));
     const mid = open.find(u => u.order.some(s => passed(st, u, s)) || (st.statuses && st.statuses[u.id] === "active"));
-    const u = mid || open.find(x => x.from === "own") || open.find(x => x.from === "open") || open[0] || us[0];
+    const now = nowOf(st);
+    const u = now != null ? us.find(x => x.id === now) : (mid || open.find(x => x.from === "own"));
     if (!u) return null;
     const s = nextStage(st, u) || u.order[u.order.length - 1];
     return { unit: u.id, stage: s, ver: nextVer(st, u, s) };
@@ -861,8 +867,15 @@ th{color:var(--t2);font-size:14px}
     if (none) {
       $("pTitle").textContent = (TIER_LABEL[cur.grade] || "") + " 시험지";
       $("pEmpty").textContent = !staff ? "이 태블릿에 시험지 인쇄 코드가 아직 없어요. 선생님을 불러 주세요."
+        : /^(err|badcode)/.test(SHEET_ST) ? "시험지 목록을 받지 못했어요. 아래 ‘다시 받기’를 눌러 보고, 계속 안 되면 선생님을 불러 주세요."
+        : nowOf(cur) === "" ? "모든 단원을 완공했어요! 복습하려면 ‘다른 단원 고르기’를 눌러 주세요."
         : !LIST.length ? "인쇄할 시험지가 아직 올라오지 않았어요. 선생님께 말해 주세요."
-        : "내 학년에 올라온 시험지가 아직 없어요. 선생님께 말해 주세요.";
+        : "지금 할 단원의 시험지가 아직 없어요. 선생님께 말하거나 ‘다른 단원 고르기’에서 골라 주세요.";
+      if (staff && /^(err|badcode)/.test(SHEET_ST)) {
+        const b = document.createElement("button"); b.type = "button"; b.className = "alt"; b.textContent = "다시 받기"; b.style.cssText = "display:block;margin-top:14px;text-align:center";
+        b.onclick = async () => { b.disabled = true; b.textContent = "받는 중…"; await pullSheets(); if (!cur || scr !== "print") return; sel = myPart(cur) || { unit: "", stage: "", ver: 0 }; drawPrint(); };
+        $("pEmpty").appendChild(b);
+      }
       return;
     }
     $("pTitle").textContent = (u.tierLab || TIER_LABEL[cur.grade] || "") + " · " + u.name + (u.from !== "own" ? " (" + FROM_LABEL[u.from] + ")" : "");

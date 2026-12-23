@@ -147,7 +147,7 @@ html.gns-app-simple body{zoom:1.15}
   </footer>
 </div>
 
-<script src="gns-curriculum.js?v=10"></script>
+<script src="gns-curriculum.js?v=11"></script>
 <script>
 (function(){
   'use strict';
@@ -179,6 +179,11 @@ html.gns-app-simple body{zoom:1.15}
     /* 못 찾았을 때 '불러오는 중…'을 남기지 않는다 — 안내는 맨 위 한 번만 */
     document.getElementById('who').textContent='아직 내 기록을 받아 오지 못했어요';
     document.getElementById('nowBox').innerHTML='<div class="l1">아직 내 기록을 받아 오지 못했어요</div><div class="l3">인터넷을 확인하고 위쪽 <b>새로고침</b>을 눌러 주세요. 계속 안 되면 학원에 말씀해 주세요.</div>';
+    /* 웹에서 로그인하지 않고 바로 연 경우 — 인터넷 문제가 아니라 로그인이 필요하다고 알린다(앱은 위 안내 그대로) */
+    if(!/GNSStudent\//.test(navigator.userAgent||'')){
+      document.getElementById('who').textContent='로그인하면 볼 수 있어요';
+      document.getElementById('nowBox').innerHTML='<div class="l1">로그인하면 내 성적표를 볼 수 있어요</div><div class="l3"><a href="student-login.html" style="display:inline-block;margin-top:8px;padding:12px 22px;border-radius:12px;background:#0B6E78;color:#fff;font-weight:800;text-decoration:none">로그인하기</a></div>';
+    }
     document.getElementById('sDone').textContent='기록 없음';
     document.getElementById('sPass').textContent='기록 없음';
     ['chartBox','unitsBox','recBox'].forEach(function(id){document.getElementById(id).innerHTML='<div class="empty">아직 없어요.</div>';});

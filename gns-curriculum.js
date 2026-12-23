@@ -529,7 +529,31 @@ const GNS = (function () {
   Object.keys(SPLIT).forEach(function (old) { SPLIT[old].forEach(function (nu) { if (!LEGACY_SHEET[nu]) LEGACY_SHEET[nu] = old; }); });
   const LEGACY_UNITS = [['p-case', '경우의 수와 이항정리(옛 통합)', 'prob', 'stat', '2026-12-22 여러 가지 순열·중복조합·이항정리로 나뉜 옛 단원입니다.']];
 
+  /* 📍 지금 위치 — 진도표(nowUnitOf)·내 성적표·3D 와 같은 규칙. 명부·인쇄실이 함께 쓴다.
+     완공(필요한 단계 모두 통과)했거나 '넘긴 단원'(statuses done)은 지나간 것으로 본다. 모두 끝냈으면 '' */
+  function nowUnit(st) {
+    st = st || {};
+    var cq = st.conquest || {}, sts = st.statuses || {};
+    function ids(id) { return UNIT_BY_ID[id].stages === 2 ? ['concept', 'app'] : STAGE_ORDER; }
+    function n(id) { var c = cq[id] || {}; return ids(id).filter(function (k) { return c[k]; }).length; }
+    function full(id) { return n(id) >= ids(id).length || sts[id] === 'done'; }
+    function listOf(t) { return UNIT_ORDER.filter(function (id) { return UNIT_BY_ID[id].tier === t; }); }
+    function tierFull(t) { return listOf(t).every(full); }
+    var tiers = TIERS.map(function (t) { return t.id; }).filter(function (t) { return listOf(t).length; });
+    var cur = tiers.indexOf(st.grade) >= 0 ? st.grade : '';
+    if (!cur || tierFull(cur)) {
+      var from = cur ? tiers.indexOf(cur) + 1 : 0, cand = tiers.slice(from).concat(tiers.slice(0, from));
+      var left = cand.filter(function (t) { return !tierFull(t); });
+      var nt = left.filter(function (t) { return t !== 'adv'; })[0] || left[0];
+      if (!nt) return '';
+      cur = nt;
+    }
+    var us = listOf(cur).filter(function (id) { return !full(id); });
+    return us.filter(function (id) { return n(id) > 0 || sts[id] === 'active'; })[0] || us[0] || '';
+  }
+
   return {
+    nowUnit: nowUnit,
     SPLIT: SPLIT, LEGACY_SHEET: LEGACY_SHEET, LEGACY_UNITS: LEGACY_UNITS, DOMAINS, TIERS, GOAL, UNITS, EDGES, STORIES, SAMPLE_ACTIVE,
            EXAM_NEED, NEED, NEED_SOURCES, EXAM_STAGES, NO_CALC, UNIT_NO_CALC,
            GATES, GATE_BY_NO, GATE_OF, SIDE_OF, GATE_NAME, GATE_TIERS,
