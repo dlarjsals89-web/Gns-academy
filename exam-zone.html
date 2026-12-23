@@ -4169,6 +4169,10 @@ create policy gns_state_rw on public.gns_state
       return names.some(n => n === title || (n.length >= 3 && title.length >= 3 && (title.indexOf(n) >= 0 || n.indexOf(title) >= 0)));
     });
     const only = arr => (arr.length === 1 ? arr[0] : "");
+    /* 단원 번호(중2-07)는 순서가 바뀌면 다른 단원과 겹칠 수 있다 — 단원 id 가 아니라 번호로만 맞았고 인쇄된 단원명이 다른 단원이면 단원명을 믿는다 */
+    const byId = codeHits.filter(id => normPaperKey(id) === code);
+    if (only(byId)) return only(byId);
+    if (only(codeHits) && titleHits.length && titleHits.indexOf(codeHits[0]) < 0) return only(titleHits);
     if (only(codeHits)) return only(codeHits);
     if (codeHits.length > 1) return only(codeHits.filter(id => titleHits.indexOf(id) >= 0));
     return only(titleHits);
