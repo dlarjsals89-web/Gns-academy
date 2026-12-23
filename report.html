@@ -310,12 +310,14 @@ function liveRecords(){
   const out=[];const seen={};
   /* 점수를 고친 적이 있는 시험(edAt)은 점수가 달라도 같은 시험 — 그 밖에는 같은 분에 넣었어도 점수가 다르면 다른 시험 */
   const edited={};const mk=(sid,r)=>sid+"|"+(r.unit||"")+"|"+(r.stage||"")+"|"+Math.floor((+r.at||0)/60000);
-  [readLS(EXAM_KEY)||{},CLOUD.exams||{}].forEach(ex=>(ex.records||[]).forEach(r=>{if(r&&r.edAt)edited[mk(String(r.studentId||r.sid||""),r)]=1}));
-  stuDocs().forEach(d=>(d.students||[]).forEach(s=>(s&&s.exams||[]).forEach(r=>{if(r&&r.edAt)edited[mk(String(s.id),r)]=1})));
+  const mkp=(sid,r)=>mk(sid,r)+"|"+(r.pkey||r.code||"");
+  [readLS(EXAM_KEY)||{},CLOUD.exams||{}].forEach(ex=>(ex.records||[]).forEach(r=>{if(r&&r.edAt){edited[mk(String(r.studentId||r.sid||""),r)]=1;edited[mkp(String(r.studentId||r.sid||""),r)]=1}}));
+  stuDocs().forEach(d=>(d.students||[]).forEach(s=>(s&&s.exams||[]).forEach(r=>{if(r&&r.edAt){edited[mk(String(s.id),r)]=1;edited[mkp(String(s.id),r)]=1}})));
   const push=r=>{
     if(!r)return;const sid=String(r.studentId||r.sid||"");if(!sid)return;
     const at=+r.at||0;const unit=r.unit||"";const stage=r.stage||"";
-    const k0=mk(sid,r),k=k0+(edited[k0]||!at?"":"|"+Math.round(+r.score||0));
+    const k0=mk(sid,r),kp=mkp(sid,r);if(r.hist&&edited[k0])return;   /* 고친 시험은 요약(hist)의 옛 점수를 쓰지 않는다 */
+    const k=edited[kp]?kp:k0+(at?"|"+Math.round(+r.score||0):"");
     /* ✏️ 시험지 검토에서 고친 기록(edAt)이 더 새것이면 그것으로 바꾼다 */
     if(seen[k]){const i=seen[k]-1;if((+r.edAt||0)>(out[i].edAt||0)){out[i].score=Math.round(+r.score||0);out[i].pass=(r.pass!=null?!!r.pass:out[i].score>=PASS);out[i].edAt=+r.edAt||0}return}
     seen[k]=out.length+1;
@@ -635,7 +637,9 @@ function phApplyDoc(stuDoc,exDoc,it,score,now){
   const k=it.unit+"|"+it.stage;st.conquest=st.conquest||{};st.cqOff=st.cqOff||{};
   const stillPass=((st.exams||[]).some(x=>x&&x.unit===it.unit&&x.stage===it.stage&&x.pass&&(+x.at||0)!==best.at))||((exDoc&&exDoc.records)||[]).some(r=>r&&String(r.studentId)===sid&&r.unit===it.unit&&r.stage===it.stage&&r.pass&&(+r.at||0)!==best.at);
   if(pass){(st.conquest[it.unit]=st.conquest[it.unit]||{})[it.stage]=true;if(+st.cqOff[k]>0)st.cqOff[k]=-now}
-  else if(!stillPass){const c=st.conquest[it.unit];if(c){delete c[it.stage];if(!Object.keys(c).length)delete st.conquest[it.unit]}st.cqOff[k]=now}
+  else if(!stillPass){const c=st.conquest[it.unit];if(c){delete c[it.stage];if(!Object.keys(c).length)delete st.conquest[it.unit]}st.cqOff[k]=now;
+   if(st.statuses&&st.statuses[it.unit]==="done"&&!unitNeed(it.unit).every(x=>(st.conquest[it.unit]||{})[x]))st.statuses[it.unit]="active"}   /* 완공이 취소되면 지금 위치도 이 단원으로 */
+  if(pass&&unitNeed(it.unit).every(x=>(st.conquest[it.unit]||{})[x])){st.statuses=st.statuses||{};st.statuses[it.unit]="done"}
   st.exams=(st.exams||[]).slice(-200)}
  return hit?{pass:pass,at:best.at}:null;
 }
@@ -811,6 +815,7 @@ function perKey(){return ($("pA").value||"")+"~"+($("pB").value||"")}
 function commentSync(){const c=$("pC"),sid=$("pS").value;if(!c)return "";
  if(PC.sid!==sid){if(PC.sid!=null)PC.map[PC.sid]={t:c.value,per:PC.per,auto:PC.auto};else if(c.value.trim())PC.map[sid]={t:c.value,per:perKey(),auto:""};
   const m=PC.map[sid]||{t:"",per:perKey(),auto:""};c.value=m.t;PC.sid=sid;PC.per=m.per;PC.auto=m.auto}
+ if(PC.auto&&c.value===PC.auto&&PC.per===perKey()){const s=findStudent(sid);if(s)c.value=PC.auto=autoComment(s,analyze(periodRecs(sid,$("pA").value||"0000-00-00",$("pB").value||"9999-99-99")))}
  if(PC.per!==perKey()){if(PC.auto&&c.value===PC.auto){const s=findStudent(sid);if(s)c.value=PC.auto=autoComment(s,analyze(periodRecs(sid,$("pA").value||"0000-00-00",$("pB").value||"9999-99-99")));PC.per=perKey()}
   else if(!c.value.trim())PC.per=perKey();
   else return "stale"}
@@ -962,6 +967,7 @@ function autoComment(s,an){
  if(an.retest.length)L.push("다시 볼 시험: "+an.retest.slice(0,3).join(", ")+(an.retest.length>3?" 외 "+(an.retest.length-3)+"개":"")+".");
  L.push(an.pc===0||(an.rate<50&&an.retest.length)?"아직 통과하지 못한 시험은 수업 시간에 개념부터 다시 짚어 보겠습니다.":an.trend&&an.trend.d<=-5?"점수가 낮았던 부분은 수업 시간에 개념부터 다시 짚어 보겠습니다.":"지금처럼 꾸준히 하면 다음 단계도 충분히 해낼 수 있습니다.");
  return L.join("\n")}
+function cutSent(t,n){if(t.length<=n)return t;const h=t.slice(0,n),i=Math.max(h.lastIndexOf(". "),h.lastIndexOf("다."),h.lastIndexOf("요."),h.lastIndexOf("! "));return i>20?h.slice(0,i+2).trim():h.trim()+"…"}
 function smsText(s,rs,an,A,B,acad,tel){
  const per=(A&&A[0]!=="0"?A.slice(5).replace("-","/"):"")+(B&&B[0]!=="9"?"~"+B.slice(5).replace("-","/"):"");
  const L=["["+(acad||"GNS 영어수학")+"] "+s.name+" 학생 "+(per?per+" ":"")+"학습 결과 안내"];
@@ -970,7 +976,9 @@ function smsText(s,rs,an,A,B,acad,tel){
   L.push("· "+(an.again?"다시 도전해서 "+an.again+"개를 통과했습니다. ":"")+trendText(an.trend,an));
   if(an.weakTop.length)L.push("· 보완할 점: "+an.weakTop.join(", "));
   if(an.retest.length)L.push("· 다시 볼 시험: "+an.retest.slice(0,2).join(", "))}
- const c=($("pC")&&$("pS").value===s.id?$("pC").value.trim():"");if(c&&c!==PC.auto&&!/^이번 기간/.test(c))L.push("· 선생님 말씀: "+c.split("\n")[0].slice(0,80));
+ const m=$("pC")&&$("pS").value===s.id?{t:$("pC").value,auto:PC.auto}:(PC.map[s.id]||{t:"",auto:""});let c=String(m.t||"").trim();const au=String(m.auto||"").trim();
+ if(au&&c.startsWith(au))c=c.slice(au.length).trim();   /* 자동으로 쓴 부분은 빼고 직접 쓴 말만 */
+ if(c)L.push("· 선생님 말씀: "+cutSent(c.replace(/\s*\n\s*/g," "),160));
  if(tel)L.push("문의 "+tel);
  return L.join("\n")}
 function smsHref(phone,body){const num=String(phone||"").replace(/[^0-9+]/g,"");return "sms:"+num+"?&body="+encodeURIComponent(body)}
@@ -988,7 +996,7 @@ function openSms(s,body){const ph=phoneOf(s.id);
 function periodRecs(sid,A,B){return allRecords().filter(r=>r.sid===sid&&String(r.date)>=A&&String(r.date)<=B).sort(byTime)}
 
 $("pAuto").onclick=()=>{const s=findStudent($("pS").value);if(!s)return;const A=$("pA").value||"0000-00-00",B=$("pB").value||"9999-99-99";commentSet(s.id,autoComment(s,analyze(periodRecs(s.id,A,B))),true);report()};
-$("pSms").onclick=()=>{commentSync();const s=findStudent($("pS").value);if(!s)return;const A=$("pA").value||"0000-00-00",B=$("pB").value||"9999-99-99";const rs=periodRecs(s.id,A,B);openSms(s,smsText(s,rs,analyze(rs),A,B,$("pAc").value,$("mTel").value))};
+$("pSms").onclick=()=>{if(commentSync()==="stale"&&!confirm("선생님 코멘트는 다른 기간일 때 쓴 글이에요. 그대로 문자에 넣을까요?\n(취소하면 코멘트를 먼저 고칠 수 있어요)"))return;const s=findStudent($("pS").value);if(!s)return;const A=$("pA").value||"0000-00-00",B=$("pB").value||"9999-99-99";const rs=periodRecs(s.id,A,B);openSms(s,smsText(s,rs,analyze(rs),A,B,$("pAc").value,$("mTel").value))};
 $("mGo").onclick=()=>{commentSync();const A=$("mA").value||"0000-00-00",B=$("mB").value||"9999-99-99",box=$("mList");box.replaceChildren();let n=0;
  allStudents().forEach(s=>{const rs=periodRecs(s.id,A,B);if(!rs.length)return;n++;const body=smsText(s,rs,analyze(rs),A,B,$("mAc").value,$("mTel").value);
   const row=el("div",null,"sms-row");const ta=el("textarea",null,"msg");ta.value=body;const ph=phoneOf(s.id);
@@ -1230,7 +1238,7 @@ function printHw(){
  setTimeout(()=>{try{window.print()}catch(e){}setTimeout(off,2000)},40);
 }
 $("hGo").onclick=()=>makeHomework($("hGo"));
-$("hRe").onclick=()=>{const b=$("hRe");if(HWCTX){$("pS").value=HWCTX.sid;$("pA").value=HWCTX.A==="0000-00-00"?"":HWCTX.A;$("pB").value=HWCTX.B==="9999-99-99"?"":HWCTX.B;$("hN").value=String(HWCTX.n);$("hSol").checked=!!HWCTX.sol}makeHomework(b,true)};
+$("hRe").onclick=()=>{const b=$("hRe");if(HWCTX){commentSync();$("pS").value=HWCTX.sid;commentSync();$("pA").value=HWCTX.A==="0000-00-00"?"":HWCTX.A;$("pB").value=HWCTX.B==="9999-99-99"?"":HWCTX.B;$("hN").value=String(HWCTX.n);$("hSol").checked=!!HWCTX.sol}makeHomework(b,true)};
 $("hPr").onclick=printHw;
 $("pG").value=chartMode();$("pG").onchange=()=>{try{localStorage.setItem("gns-report-chart",$("pG").value)}catch(e){}if($("sheet").children.length)report()};
 $("pGo").onclick=report;$("pS").addEventListener("change",commentSync);$("pPr").onclick=()=>{report();document.body.classList.remove("print-hw");window.print()};
