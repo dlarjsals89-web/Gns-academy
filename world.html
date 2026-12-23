@@ -3519,10 +3519,11 @@ html.gns-app-simple .map-legend{background:rgba(30,38,88,.97)}
   }
 
   /* 이 단원이 속한 학년 섬의 완공 수 — 축하 중인 단원은 완공으로 센다(미리보기 포함) */
+  function isleNameOf(u) { return u.t === 'adv' ? (/^g-/.test(u.id) ? '기하' : '미적분2') : (GRADE_LABEL[u.t] || ''); }
   function isleProgressOf(st, u) {
     var tot = 0, done = 0;
     UNITS.forEach(function (x) {
-      if (x.t !== u.t) return;
+      if (x.t !== u.t || (u.t === 'adv' && /^g-/.test(x.id) !== /^g-/.test(u.id))) return;   /* 심화는 기하 섬 · 미적분2 섬이 따로 */
       tot++;
       if (x.id === u.id || (st && progressOf(st, x).full)) done++;
     });
@@ -3563,13 +3564,13 @@ html.gns-app-simple .map-legend{background:rgba(30,38,88,.97)}
     cutEl('ciTitle').innerHTML = '「' + esc(u.n) + '」 <span class="ci-done">완공!</span>';
     /* 코인 칩 대신 학년 섬 진척 — 예: 「중1 섬 4/12 완공」 (2026-12-23 회의) */
     var cst = currentStudent(), isle = isleProgressOf(cst, u);
-    cutEl('ciCoin').innerHTML = esc(GRADE_LABEL[u.t] || '') + ' 섬 <b>' + isle.done + '/' + isle.tot + '</b> 완공';
+    cutEl('ciCoin').innerHTML = esc(isleNameOf(u)) + ' 섬 <b>' + isle.done + '/' + isle.tot + '</b> 완공';
     cutEl('ciPow').textContent = '⚡ 다음 단계로 성장';
     var openEl = cutEl('ciOpen'), names = (info.opened || []).slice(0);
     /* 다음 단원은 내 성적표·3D 의 '지금 위치'와 같은 단원으로(2026-12-23) */
     var nx = (!GUEST && nowUnitOf(cst)) || null; if (nx && nx.id === u.id) nx = null;
     if (nx) names = []; else nx = nextChallengeOf(cst, u);
-    if (isle.tot && isle.done >= isle.tot) cutEl('ciPow').textContent = '🎉 ' + (GRADE_LABEL[u.t] || '') + ' 모두 완공!';
+    if (isle.tot && isle.done >= isle.tot) cutEl('ciPow').textContent = '🎉 ' + isleNameOf(u) + ' 모두 완공!';
     if (names.length) openEl.innerHTML = '🔓 ' + esc(names.slice(0, 2).join(' · ')) +
       (names.length > 2 ? ' <em>+' + (names.length - 2) + '</em>' : '');
     else {
@@ -5023,7 +5024,7 @@ html.gns-app-simple .map-legend{background:rgba(30,38,88,.97)}
     if (currentStage === 4) {
       var csN = csatLeftOf(st);
       if (meta) meta.textContent = '수능 · ' + Math.round(t.tot ? t.full / t.tot * 100 : 0) + '%';
-      el.innerHTML = '<div class="nt-main">수능까지 <span class="hl">' + csN.left + '단원</span> 남음 <span style="font-size:11px;color:#8FB6C8">· 전체 ' + t.tot + '단원 중 ' + t.full + '단원 완공 (' + Math.round(t.tot ? t.full / t.tot * 100 : 0) + '%) · ' + RANKS[t.rank].n + '</span></div>' +
+      el.innerHTML = '<div class="nt-main">' + (csN.left ? '수능까지 <span class="hl">' + csN.left + '단원</span> 남음' : '수능 범위 완공!') + ' <span style="font-size:11px;color:#8FB6C8">· 전체 ' + t.tot + '단원 중 ' + t.full + '단원 완공 (' + Math.round(t.tot ? t.full / t.tot * 100 : 0) + '%) · ' + RANKS[t.rank].n + '</span></div>' +
         '<div class="nt-sub"><span>영토 개념 ' + t.concept + '/' + t.tot + '</span><span class="nt-bar"><i style="width:' + Math.round(t.landPct * 100) + '%"></i></span><span>응용 ' + t.app + '/' + t.tot + '</span><span>평균 ' + t.avg + '점</span></div>';
       return;
     }
@@ -5671,7 +5672,7 @@ html.gns-app-simple .map-legend{background:rgba(30,38,88,.97)}
     var info = STAGE_INFO[n];
     document.getElementById('transK').textContent = info.tag + ' · ' + info.tier;
     document.getElementById('transN').textContent = info.icon + ' ' + info.name;
-    document.getElementById('transS').textContent = n === 4 ? info.sub + ' · 수능까지 ' + csatLeftOf(currentStudent()).left + '단원 남음' : (n === 3 || n === 5) ? info.sub : info.sub + ' · ' + STAGE_UNITS[n].length + '단원';
+    document.getElementById('transS').textContent = n === 4 ? info.sub + (function (l) { return l ? ' · 수능까지 ' + l + '단원 남음' : ' · 수능 범위 완공!'; })(csatLeftOf(currentStudent()).left) : (n === 3 || n === 5) ? info.sub : info.sub + ' · ' + STAGE_UNITS[n].length + '단원';
     overlay.classList.add('on');
     overlay.setAttribute('aria-hidden', 'false');
     TR.on = true; TR.applied = false; TR.n = n;
@@ -6435,7 +6436,7 @@ document.addEventListener('click',function(ev){
   check();
 })();
 </script>
-<script src="gns-web-session.js?v=6"></script>
+<script src="gns-web-session.js?v=7"></script>
 <script src="gns-nav.js?v=12"></script>
 <script src="gns-quiz.js?v=5" defer></script>
 <script>

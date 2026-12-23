@@ -369,7 +369,7 @@
     var seenT = setTimeout(function () { lsDel('gns-web-pass-new-v1'); }, 2000), more = Math.max(0, list.length - 5); list = list.slice(-5);
     var box = document.createElement('div');
     box.setAttribute('role', 'status');
-    box.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 14px);transform:translateX(-50%);z-index:99999;width:min(420px,92vw);' +
+    box.style.cssText = 'position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);transform:translateX(-50%);z-index:99999;width:min(420px,92vw);' +
       'background:linear-gradient(135deg,#1F7A5C,#34A6A7);color:#fff;border-radius:16px;padding:14px 16px;box-shadow:0 12px 34px rgba(0,0,0,.4);' +
       'font:700 15px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo",sans-serif;text-align:center;cursor:pointer';
     box.innerHTML = '<div style="font-size:30px;margin-bottom:4px">🎉</div>' + list.map(function (r) {
@@ -377,7 +377,7 @@
     }).join('') + (more ? '<div>그 밖에 ' + more + '개 단계 통과!</div>' : '') + '<div style="font-size:11.5px;opacity:.8;margin-top:6px">눌러서 닫기</div>';
     box.onclick = function () { clearTimeout(seenT); lsDel('gns-web-pass-new-v1'); box.remove(); };
     (document.body || document.documentElement).appendChild(box);
-    setTimeout(function () { if (box.parentNode) box.remove(); }, 9000);
+    setTimeout(function () { if (box.parentNode) box.remove(); }, 7000);
   }
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(showPassNews, 400); });
