@@ -11153,7 +11153,7 @@ window.GNS = GNS;
   /* ☁️ 원장님 2026-12-23 「수능 섬 말고는 구름으로 아예 안 보이게 — 너무 난잡해」
      전체 보기에는 지금 섬과 수능 성만 그린다. 다음 섬 자리는 뭉게구름이 덮고, 옮겨 갈 때 구름 막이 닫혔다가 좌우로 걷힌다.
      (안 보이는 섬은 아예 그리지 않아 화면도 가벼워진다) */
-  var NEXT_VEIL = null;
+  var NEXT_VEIL = null, _hz = new THREE.Vector3();
   /* 원장님 2026-12-23 「이미 통과한 건 구름을 없애줘 — 초4부터 통과한 곳까지 섬은 모두 보이게」
      REACH.ix = 학생이 와 있는(또는 시험을 하나라도 통과한) 가장 먼 섬 번호. 그 섬까지는 구름 없이 다 보이고 계단도 이어진다 */
   var REACH = { ix: 0 };
@@ -11165,27 +11165,45 @@ window.GNS = GNS;
     }
     REACH.ix = r;
   }
+  /* 원장님 2026-12-24 「다음 섬을 흐리게 표현? 구름은 오히려 렉이 걸리게 할 수 있잖아」
+     아직 못 간 섬은 겹겹 구름 대신 안개색 그림 한 장만 앞에 놓아 흐리게 보인다. 밀면 다음 섬이 또렷해지고 그다음 섬이 흐리게 나타난다.
+     hazeOf: 0 = 또렷 · 0.62 = 바로 다음 섬 · 1 = 안 그림 */
+  function hazeOf(mi) {
+    var d = mi - Math.max(SCROLL.s, REACH.ix);
+    return d <= 0 ? 0 : d <= 1 ? 0.62 * d : Math.min(1, 0.62 + (d - 1) * 0.95);
+  }
   function allShown(isl) {
     if (CELE && CELE.playing) return true;
     var ix = Math.round(SCROLL.s), id = CLIMB_ISLES[Math.max(0, Math.min(CLIMB_ISLES.length - 1, ix))];
     if (isl.id === 'castle' || isl.id === id) return true;
     var mi = CLIMB_ISLES.indexOf(isl.id);
     if (mi >= 0 && mi <= REACH.ix) return mi > SCROLL.s - 0.65;   /* 카메라 뒤로 지나간 섬만 뺀다 */
+    if (mi > REACH.ix && hazeOf(mi) < 0.97) return true;   /* 다음 섬 하나(미는 동안에는 그다음 섬까지) — 흐리게 */
     return id === 'castle' && ANNEX_ISLES.indexOf(isl.id) >= 0;   /* 수능 성 앞에 서면 심화 별관 두 섬도 보인다 */
   }
   function allVisApply() {
     for (var i = 0; i < ISLANDS.length; i++) { var v = allShown(ISLANDS[i]); if (ISLANDS[i].group.visible !== v) ISLANDS[i].group.visible = v; }
     if (stepMesh) stepMesh.visible = true;   /* 계단은 와 본 섬 사이에만 놓여 있다 */
     if (!NEXT_VEIL) {
-      NEXT_VEIL = new THREE.Group(); var rnd = mulberry32(3131);
-      [[0, 0, 0, 3.4], [-1.0, -0.25, 0.3, 2.6], [1.0, -0.2, 0.35, 2.7], [-0.35, 0.45, -0.3, 2.3], [0.5, 0.5, -0.35, 2.1]].forEach(function (q, k) {
-        var sp = sprite(TEX.cumulusDeep, k % 2 ? 0xFFFFFF : 0xF8F2FA, 1, 0.97, false); sp.scale.set(q[3], q[3] * 0.56, 1); sp.position.set(q[0], q[1], q[2]); cloudVary(sp, rnd, k); NEXT_VEIL.add(sp);
+      NEXT_VEIL = [0, 1].map(function () {
+        var sp = sprite(canvasTex(128, function (g, z) {
+          var q = g.createRadialGradient(z / 2, z / 2, 0, z / 2, z / 2, z / 2);
+          q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.62, 'rgba(255,255,255,.97)'); q.addColorStop(0.82, 'rgba(255,255,255,.5)'); q.addColorStop(1, 'rgba(255,255,255,0)');
+          g.fillStyle = q; g.fillRect(0, 0, z, z);
+        }), 0xEBD3CB, 1, 0.6, false);
+        sp.userData.climb = true; sp.renderOrder = 6; scene.add(sp); return sp;
       });
-      NEXT_VEIL.traverse(function (o) { o.userData.climb = true; }); scene.add(NEXT_VEIL);
     }
-    var nx = Math.max(Math.round(SCROLL.s), REACH.ix) + 1, nIsl = nx < CLIMB_ISLES.length - 1 ? islById[CLIMB_ISLES[nx]] : null;
-    NEXT_VEIL.visible = !!nIsl && view === 'all' && !(CELE && CELE.playing);
-    if (nIsl) { NEXT_VEIL.position.copy(nIsl.center); NEXT_VEIL.scale.setScalar(nIsl.R || 50); }
+    var on = view === 'all' && !(CELE && CELE.playing), first = Math.max(Math.floor(SCROLL.s + 0.001), REACH.ix) + 1;
+    NEXT_VEIL.forEach(function (sp, k) {
+      var ni = first + k, nI = ni < CLIMB_ISLES.length - 1 ? islById[CLIMB_ISLES[ni]] : null, h = hazeOf(ni);
+      sp.visible = on && !!nI && h > 0.02 && h < 0.97;
+      if (!sp.visible) return;
+      var R = nI.R || 50;
+      _hz.copy(camera.position).sub(nI.center).normalize();
+      sp.position.copy(nI.center).addScaledVector(_hz, R * 1.25); sp.position.y -= R * 0.35;
+      sp.scale.set(R * 3.1, R * 2.9, 1); sp.material.opacity = h;
+    });
   }
   /* 구름 막 — 화면 위에 덮는 그림 두 장(왼쪽·오른쪽)을 옆으로 밀기만 한다(3D 계산 없음 → 렉 없음) */
   var CURT = { el: null, l: null, r: null, k: -1, hold: 0, anim: 0 };
@@ -11220,16 +11238,9 @@ window.GNS = GNS;
     CURT.el.style.opacity = Math.min(1, k * 4).toFixed(2);   /* 마지막에는 옅어지며 사라진다 */
     document.body.classList.toggle('curt-full', k > 0.35);
   }
-  function curtainScroll() {   /* 전체 보기에서 밀 때 — 손가락을 따라 닫혔다 열린다. 하늘 위 수능 성은 가리지 않는다 */
+  function curtainScroll() {   /* 밀 때는 구름 막 없이 — 흐리던 섬이 바로 또렷해진다 (원장님 2026-12-24). 구름 막은 섬 → 섬으로 바로 옮길 때만 */
     if (CURT.anim) return;
-    var now = performance.now(), dt = Math.min(0.25, (now - (CURT.at || now)) / 1000), want = 0; CURT.at = now;
-    if (Math.ceil(SCROLL.s - 0.001) > REACH.ix) {   /* 와 본 섬끼리는 구름 없이 */
-      var d = Math.abs(SCROLL.s - Math.round(SCROLL.s));
-      want = Math.max(0, Math.min(1, (d - 0.05) / 0.27));
-    }
-    /* 닫힐 때는 손가락을 따라, 걷힐 때는 천천히(약 2초) */
-    CURT.u = Math.max(want, (CURT.u || 0) - dt / 2.0);
-    curtainSet(CURT.u * CURT.u * (3 - 2 * CURT.u), 17);
+    if (CURT.u > 0) { CURT.u = 0; curtainSet(0, 0); }
   }
   /* 섬 → 다른 섬: 지금 화면을 멈춘 채 구름이 닫히고, 다 덮이면 새 섬이 좌우로 걷히며 나타난다 */
   function curtainJump() {
@@ -12452,7 +12463,7 @@ window.GNS = GNS;
       if (fromIx >= 0) SCROLL.s = fromIx;
       SCROLL.goal = null; scrollApply();
     }
-    if (name === 'all') allVisApply(); else { if (NEXT_VEIL) NEXT_VEIL.visible = false; if (!CURT.anim) { CURT.u = 0; curtainSet(0, 0); } }
+    if (name === 'all') allVisApply(); else { if (NEXT_VEIL) NEXT_VEIL.forEach(function (o) { o.visible = false; }); if (!CURT.anim) { CURT.u = 0; curtainSet(0, 0); } }
     state._prevView = name;
     controls.enableRotate = false;   /* 원장님 2026-12-23 — 섬 안에서는 돌리기·확대 대신 건물을 눌러 하나씩 본다 */
     if (fl) { focusLight.color.set(THEME[fl.themeId].palette.glow); focusLight.intensity = 0.28; focusLight.distance = fl.R * 3.0; focusLight.position.set(fl.center.x, fl.center.y + 44, fl.center.z + 8); }
