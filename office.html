@@ -921,11 +921,11 @@ function livePrint(){
 }
 function liveExam(){
  if(!LIVE.ex)return null;
- const today=kday(Date.now()),recs=LIVE.ex.filter(r=>r&&!r.demo&&r.at&&kday(r.at)===today);
+ const today=kday(Date.now()),recs=LIVE.ex.filter(r=>r&&!r.demo&&!r.void&&r.at&&kday(r.at)===today);
  const pass=recs.filter(r=>r.pass).length,re=recs.length-pass;
  const fresh=recs.filter(r=>ago(r.at)<10*60e3).sort((a,b)=>b.at-a.at);
  const sum=`오늘 확정 ${recs.length}건 · 통과 ${pass} · 다시 도전 ${re}`;
- if(fresh.length){const r=fresh[0];return{status:"작업 중",chip:`확정 ${recs.length} · 다시 도전 ${re}`,note:`방금 ${r.name||"학생"} ${r.score!=null?r.score+"점 ":""}${r.pass?"통과":"재시험"} — 진도·성적에 반영했어요. ${sum}`,progress:pass,total:recs.length}}
+ if(fresh.length){const r=fresh[0];return{status:"작업 중",chip:`확정 ${recs.length} · 다시 도전 ${re}`,note:`방금 ${r.name||"학생"} ${r.score!=null?r.score+"점 ":""}${r.pass?"통과":"다시 도전"} — 진도·성적에 반영했어요. ${sum}`,progress:pass,total:recs.length}}
  return{status:"대기",chip:recs.length?`오늘 ${recs.length}건 · 다시 도전 ${re}`:"쉬는 중",note:recs.length?sum:"오늘은 아직 확정된 시험이 없어요",progress:pass,total:recs.length};
 }
 function liveSim(){

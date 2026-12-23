@@ -5274,15 +5274,16 @@ html.gns-app-simple .map-legend{background:rgba(30,38,88,.97)}
       var pu = UNIT_BY_ID[pid];
       if (!pu) return '';
       var pp = progressOf(st, pu);
-      if (pp.full) preDone++;
-      return '<button class="preq' + (pp.full ? '' : ' miss') + '" type="button" data-jump="' + esc(pid) + '" title="' + esc(pu.n) + '로 이동">' +
+      var skip = !pp.full && prereqMissingOf(u, st).indexOf(pid) < 0;   /* 넘긴 단원·아래 학년 단원 — '한 것'으로 본다 */
+      if (pp.full || skip) preDone++;
+      return '<button class="preq' + (pp.full || skip ? '' : ' miss') + '" type="button" data-jump="' + esc(pid) + '" title="' + esc(pu.n) + '로 이동">' +
         '<span class="pq-g">' + esc(GRADE_LABEL[pu.t] || '') + '</span>' +
         '<span class="pq-n">' + esc(pu.n) + '</span>' +
         (pp.full ? '' : '<span class="pq-f">' + pp.pass + '/' + pp.total + '</span>') +
-        '<span class="pq-s">' + (pp.full ? '✓ 완공' : appSimple ? (pp.pass > 0 || MAP.targetId === pid ? '진행 중' : '시작 전') : '구멍 · 보완 필요') + '</span>' +
+        '<span class="pq-s">' + (pp.full ? '✓ 완공' : skip ? '넘어감' : appSimple ? (pp.pass > 0 || MAP.targetId === pid ? '진행 중' : '시작 전') : '구멍 · 보완 필요') + '</span>' +
         '<span class="pq-go" aria-hidden="true">→</span></button>';
     }).join('') : '<p class="preq-none">첫 단원 — 필요한 선수 단원이 없습니다. 여기서 시작합니다.</p>';
-    var preBlk = '<div class="ublk"><h3>🔗 ' + (appSimple ? '먼저 알아야 할 단원' : '필요한 선수 단원') + ' <em style="font-style:normal;font-weight:800;font-size:9.5px;color:' + (preDone === preIds.length ? '#7AFFCC' : '#FFA24F') + '">' + preDone + '/' + preIds.length + ' 완공</em></h3>' +
+    var preBlk = '<div class="ublk"><h3>🔗 ' + (appSimple ? '먼저 알아야 할 단원' : '필요한 선수 단원') + ' <em style="font-style:normal;font-weight:800;font-size:9.5px;color:' + (preDone === preIds.length ? '#7AFFCC' : '#FFA24F') + '">' + preDone + '/' + preIds.length + ' 끝냄</em></h3>' +
       '<div class="preqs">' + preHTML + '</div></div>';
     var html = '<div class="ublk"><h3>단원 진행 <em style="font-style:normal;font-weight:800;font-size:9.5px;color:#7E9AAF">' + (appSimple ? '— 시험에 통과하면 칸이 채워져요' : '— 칸을 누르면 통과') + '</em></h3><div class="lvline">' + lvRows + '</div>' +
       '<div class="prog" style="margin-top:10px"><i style="width:' + pct + '%"></i></div>' +

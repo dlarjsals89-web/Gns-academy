@@ -2996,13 +2996,18 @@ create policy gns_state_rw on public.gns_state
   function voidExam(r) {
     const store = readMap(), st = (store.students || []).find(s => s && String(s.id) === String(r.studentId));
     const same = x => x && x.unit === r.unit && x.stage === r.stage && (r.pkey || r.code ? (x.pkey || x.code) === (r.pkey || r.code) : (+x.at || 0) === (+r.at || 0));
-    const now = Date.now(), kill = x => { x.void = 1; x.score = 0; x.pass = false; x.wrong = []; x.weak_points = []; x.edAt = now; };
+    const now = Date.now(), kill = x => { x.void = 1; x.score = 0; x.pass = false; x.edAt = now; };
+    const wk = (r.weak_points || []).slice(0, 4).map(w => String(w || "").trim().slice(0, 24)), wr = (r.wrong || []).slice(0, 30).map(w => String(w || "").trim().slice(0, 24));
     const log = examLogOf(), had = !!r.pass, at = +r.at || 0;
     if (st) {
       const keep = otherPass(st, r.unit, r.stage, same);
       (st.exams || []).filter(same).forEach(kill);
       const h = st.hist && st.hist[r.unit + "|" + r.stage], m = Math.floor(at / 60000);
-      if (h && Array.isArray(h.a)) h.a = h.a.filter(q => !(Array.isArray(q) && q[1] === m));
+      if (h && Array.isArray(h.a)) {
+        h.a = h.a.filter(q => !(Array.isArray(q) && q[1] === m));
+        if (!had) [[h.w, wk], [h.x, wr]].forEach(p => { if (p[0]) p[1].forEach(n => { if (p[0][n] > 1) p[0][n]--; else delete p[0][n]; }); });   /* 취소한 시험의 약점·틀린 문항도 요약에서 뺀다 */
+        h.edAt = now;
+      }
       if (st.exVer && r.code) delete st.exVer[r.code];
       if (had && !keep) {
         passCancel(st, r.unit, r.stage);
@@ -12323,6 +12328,9 @@ create policy gns_state_rw on public.gns_state
       mine.hist = mine.hist || {};
       Object.keys(oh).forEach(hk => {
         const b = oh[hk] || {}, a = mine.hist[hk] || (mine.hist[hk] = { a: [], w: {}, x: {} });
+        /* 확정 취소(edAt)가 있으면 더 새로 고친 쪽 요약을 그대로 따른다 — 합치면 취소한 시험이 되살아난다 */
+        const ea = +a.edAt || 0, eb = +b.edAt || 0;
+        if (ea !== eb) { if (eb > ea) mine.hist[hk] = JSON.parse(JSON.stringify(b)); return; }
         const seen = {};
         (a.a || []).forEach(q => { seen["v" + (q[2] || 0)] = 1; });
         (b.a || []).forEach(q => { const key = "v" + (q[2] || 0); if (!seen[key]) { seen[key] = 1; (a.a = a.a || []).push(q); } });

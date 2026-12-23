@@ -296,6 +296,12 @@ html.gns-app-simple body{zoom:1.15}
   }
   var curUs=groups[curTier]||[];
   var curUnit=curUs.filter(function(u){return u.pactive;})[0]||curUs.filter(function(u){return !u.pfull;})[0]||null;
+  /* 🔒 잠김 — 진도표(world.html isLockedOf)와 같은 규칙: 앞 단원이 남아 있으면 잠김. 아래 학년·넘긴 단원은 '한 것'으로 본다 */
+  function unitLocked(u){
+    var G=window.GNS||{},P=G.PRE||{},ord=(G.TIERS||[]).map(function(t){return t.id;}),gi=ord.indexOf(sgrade),tv=function(id){var x=(G.UNIT_BY_ID||{})[id];return x?ord.indexOf(x.tier):-1;};
+    if(u===curUnit||u.pfull||u.pactive||(gi>0&&tv(u.id)>=0&&tv(u.id)<gi))return false;
+    return (P[u.id]||[]).some(function(pid){var pu=byUnit[pid];if(gi>0&&tv(pid)>=0&&tv(pid)<gi)return false;return !pu||!pu.pfull;});
+  }
   if(curUnit&&!curUnit.full)curUnit.active=true;   /* '지금 위치' 단원은 통과 0이어도 진도표처럼 '진행 중'(2026-12-23) */
   var nextStage=curUnit?(curUnit.need.filter(function(k){return !(cq[curUnit.id]&&cq[curUnit.id][k]);})[0]||'app'):'';
   var STEP_NO={concept:'1단계',calc:'2단계',app:'3단계'};
@@ -374,7 +380,7 @@ html.gns-app-simple body{zoom:1.15}
       var h='';
       us.forEach(function(u){
         var cls=u.full?' done':(u.active?' active':'');
-        h+='<div class="unit'+cls+'" data-u="'+esc(u.id)+'" role="button" tabindex="0"><div class="nm">'+esc(u.n)+'<em>'+(u.full?'🏁 완공':(u.active?'📚 진행 중 ('+u.pass+'/'+u.need.length+')':'시작 전'))+'</em></div><div class="pills">';
+        h+='<div class="unit'+cls+'" data-u="'+esc(u.id)+'" role="button" tabindex="0"><div class="nm">'+esc(u.n)+'<em>'+(u.full?'🏁 완공':(u.active?'📚 진행 중 ('+u.pass+'/'+u.need.length+')':unitLocked(u)?'🔒 잠김':'시작 전'))+'</em></div><div class="pills">';
         STAGES.forEach(function(st){
           var k=st[0], on=!!(cq[u.id]&&cq[u.id][k]);
           if(u.need.indexOf(k)<0){h+='<span class="pill na" title="이 단원은 계산력 시험이 없어요">'+st[1]+'</span>';return;}
