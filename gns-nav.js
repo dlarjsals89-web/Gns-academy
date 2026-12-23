@@ -235,6 +235,7 @@
       var cs = getComputedStyle(el);
       if (cs.position !== 'fixed' && cs.position !== 'sticky') continue;
       if (cs.display === 'none') continue;
+      if (cs.position === 'sticky') { var pf = el.parentElement, inFix = false; while (pf && pf !== document.body) { if (getComputedStyle(pf).position === 'fixed') { inFix = true; break; } pf = pf.parentElement; } if (inFix) continue; }   /* 창 안의 머리줄은 내리지 않는다 */
       var t = parseFloat(cs.top);
       if (isNaN(t) || t > 4 || t < -1) continue;
       /* 화면 전체를 덮는 창(모달·가림막)이 열려 있지 않은 상태에서만 잰다 — 닫힌 모달은 그냥 둬도 위에 뜬다 */

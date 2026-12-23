@@ -269,7 +269,7 @@ html.gns-app-simple body{zoom:1.15}
   function oldRangeNote(r){
     var id=String(r.unit||'');if(!isOldRange(r)||!SPLIT[id])return '';
     var ns=SPLIT[id].map(function(x){return byUnit[x]?byUnit[x].n:'';}).filter(Boolean);
-    return ns.length>1?'옛 시험지: '+ns.join('·')+' 함께':'';
+    return ns.length>1?'옛 시험지: '+ns.join(' / ')+' 함께':'';
   }
 
   /* 학년(티어) 묶음 — 맨 위 '지금 위치'와 단원별 진도가 같이 쓴다 */
@@ -398,7 +398,9 @@ html.gns-app-simple body{zoom:1.15}
       var id=el.getAttribute('data-u');
       /* 옛 통합 단원(예: 경우의 수와 이항정리) 기록은 그 범위에 들던 지금 단원에서도 보여 준다 */
       var oldId=(G&&G.LEGACY_SHEET&&G.LEGACY_SHEET[id])||'';if(!LEG[oldId])oldId='';
-      var rs=uniq.filter(function(r){var ru=String(r.unit);return ru===id||(oldId&&ru===oldId);}).sort(function(a,b){return (+b.at||0)-(+a.at||0);});
+      /* 나뉘기 전 시험지(예: 옛 집합과 명제)로 함께 본 단원에서도 그 기록을 보여 준다 */
+      var fam=Object.keys(SPLIT).filter(function(k){return k!==id&&SPLIT[k].indexOf(id)>=0;});
+      var rs=uniq.filter(function(r){var ru=String(r.unit);return ru===id||(oldId&&ru===oldId)||(fam.indexOf(ru)>=0&&isOldRange(r));}).sort(function(a,b){return (+b.at||0)-(+a.at||0);});
       var d=document.createElement('div');d.className='uhist';
       if(!rs.length){d.innerHTML='<div class="uh-empty">아직 이 단원 시험 기록이 없어요.</div>';}
       else{
@@ -473,7 +475,7 @@ html.gns-app-simple body{zoom:1.15}
   (function(){
     var box=document.getElementById('recBox'), sub=document.getElementById('recSub');
     var rows=uniq.slice().sort(function(a,b){return (+b.at||0)-(+a.at||0);});
-    sub.textContent=rows.length?('총 '+rows.length+'건'):'';
+    sub.textContent=rows.length?('총 '+rows.length+'건'+(rows.length>40?' · 최근 40건만 보여요':'')):'';
     if(!rows.length){box.innerHTML='<div class="empty">아직 시험 기록이 없어요.<br>시험에 응시하고 채점이 끝나면 여기에 나타나요.</div>';return;}
     var html='';
     rows.slice(0,40).forEach(function(r){
@@ -488,6 +490,6 @@ html.gns-app-simple body{zoom:1.15}
 })();
 </script>
 <script src="gns-web-session.js?v=4"></script>
-<script src="gns-nav.js?v=10" data-student-only="1"></script>
+<script src="gns-nav.js?v=11" data-student-only="1"></script>
 </body>
 </html>
