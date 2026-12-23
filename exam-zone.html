@@ -2279,7 +2279,7 @@ create policy gns_state_rw on public.gns_state
 </div>
 <script src="gns-wallet.js?v=19"></script>
 <script src="gns-qr.js?v=1"></script>
-<script src="gns-archive-sync.js?v=2"></script>
+<script src="gns-archive-sync.js?v=3"></script>
 <!-- 🏔 수학 등산로(trail.html)와 같은 교육과정·다음 1칸 규칙 (2026-12-12) -->
 <script src="gns-curriculum.js?v=9"></script>
 <script src="gns-next.js"></script>
@@ -12694,12 +12694,13 @@ create policy gns_state_rw on public.gns_state
       pill.textContent = msg; pill.hidden = false;
     }
     function hideBar() { if (pill) pill.hidden = true; }
-    let busy = false, fullTry = 0;
+    let busy = false, fullTry = 0, lastTry = 0;
     async function tick(force) {
       const S = window.GnsArchiveSync;
       if (!S || busy) return;
       if (!force && (grading || SCAN.busy || (SCAN.queue && SCAN.queue.length))) return;
-      if (!force && Date.now() - (window.__gnsLastTouch || 0) < 15000) return;
+      if (!force && Date.now() - lastTry < 40000) return;   /* 10초마다 틈을 보되 서버에는 40초에 한 번만 묻는다 */
+      lastTry = Date.now();
       const h = await S.dirReady(await S.dirLoad(), !!force);
       if (!h) { bar("📁 시험지 PC 자동 저장 — 눌러서 저장 폴더 허용하기"); return; }
       if (!S.code()) { bar("📁 시험지 PC 자동 저장 — 눌러서 원장님 코드 넣기"); return; }
@@ -12737,7 +12738,7 @@ create policy gns_state_rw on public.gns_state
     if (btn) btn.addEventListener("click", () => setup());
     window.GnsArchiveSync && window.GnsArchiveSync.dirLoad().then(h => { if (h) note("저장 폴더: " + h.name + (window.GnsArchiveSync.lastDay() === window.GnsArchiveSync.today() ? " · 오늘 저장함" : "")); });
     setTimeout(() => { tick(false).catch(() => {}); }, 20000);
-    setInterval(() => { tick(false).catch(() => {}); }, 60000);
+    setInterval(() => { tick(false).catch(() => {}); }, 10000);
   })();
 
   window.__GNS_EXAM__ = {
