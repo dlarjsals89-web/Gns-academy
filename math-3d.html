@@ -44,7 +44,7 @@
   document.head.appendChild(link);
 })();
 </script>
-<meta name="description" content="2022 개정 수학 전 단원(초4~고3) 102개를 12개 하늘섬으로 보는 학원 상담용 3D 지도">
+<meta name="description" content="2022 개정 수학 전 단원(초4~고3) 129개를 12개 하늘섬으로 보는 학원 상담용 3D 지도">
 <style>
   :root{
     --ink:#0b0f18;
@@ -1760,7 +1760,7 @@ const GNS = (function () {
 
   /* ── 수능 필수 단원 (서랍 앞면 붉은 테두리) ─────────────────────────
      근거 — 2026년 12월 확인:
-       · 2028학년도 수능 수학 출제 범위 = 대수 · 미적분Ⅰ · 확률과 통계 (교육부 2028 대입개편,
+       · 2028학년도 수능 수학 출제 범위 = 대수 · 미적분1 · 확률과 통계 (교육부 2028 대입개편,
          한국교육과정평가원 「2028학년도 수능 예시문항 안내」 2025.4) → 세 과목 단원은 매년 직접 출제.
        · 평가원은 “출제 범위 이외 공통 과목인 공통수학1·2의 내용은 간접적으로 출제 범위에 포함”이라고 밝힘
          → 공통수학1·2 단원은 선수 개념으로 반드시 필요.
@@ -1779,8 +1779,8 @@ const GNS = (function () {
   };
 
   const NEED_WHY = {
-    direct: '2028 수능 수학 직접 출제 과목(대수 · 미적분Ⅰ · 확률과 통계)입니다. 해마다 빠짐없이 출제됩니다.',
-    common: '평가원이 공통수학1·2를 2028 수능 출제 범위에 간접 포함으로 밝혔습니다. 대수·미적분Ⅰ의 선수 개념이라 반드시 거쳐야 합니다.',
+    direct: '2028 수능 수학 직접 출제 과목(대수 · 미적분1 · 확률과 통계)입니다. 해마다 빠짐없이 출제됩니다.',
+    common: '평가원이 공통수학1·2를 2028 수능 출제 범위에 간접 포함으로 밝혔습니다. 대수·미적분1의 선수 개념이라 반드시 거쳐야 합니다.',
     middle: '중등에서 고등 첫 단원·수능 개념으로 바로 이어지는 직결 단원입니다.'
   };
 
@@ -1816,13 +1816,13 @@ const GNS = (function () {
      · mode 'count' = 맞은 개수 입력 — 회차마다 문항 수가 다르다 (정확도·스피드)
      계산력(calc) 단계가 없는 단원은 아래 NO_CALC 목록 — 개념·서술형 → 응용·심화 2단계로 정복합니다. */
   const EXAM_STAGES = [
-    { id: 'concept', name: '개념·서술형 시험', short: '개념·서술형', icon: '📘',
+    { id: 'concept', name: '개념 시험', short: '개념', icon: '📘',
       mode: 'omr', items: 10, per: 10, pass: 80, color: '#2BD9A0',
       how: '개념 정의·공식과 서술형 문항을 함께 평가합니다 (10문항 × 10점)' },
-    { id: 'calc', name: '계산력 타임어택', short: '계산력', icon: '⚡',
+    { id: 'calc', name: '계산력 시험', short: '계산력', icon: '⚡',
       mode: 'count', items: 100, per: 1, pass: 80, color: '#38BDF8',
       how: '회차마다 문항 수가 다른 계산력 시험 — 제한 시간 안에 푼 정확도·스피드를 100점으로 환산합니다' },
-    { id: 'app', name: '응용·심화', short: '응용·심화', icon: '🏆',
+    { id: 'app', name: '응용 시험', short: '응용', icon: '🏆',
       mode: 'omr', items: 10, per: 10, pass: 80, color: '#FFB020',
       how: '인근 학교 기출 변형·고난도 응용 문항으로 평가합니다 (10문항 × 10점)' }
   ];
@@ -1850,14 +1850,14 @@ const GNS = (function () {
   NO_CALC.forEach(function (id) { UNIT_NO_CALC[id] = true; });
 
   const NEED_SOURCES = [
-    { label: '교육부 2028 대입제도 개편안', note: '수학 출제범위 = 대수 · 미적분Ⅰ · 확률과 통계' },
+    { label: '교육부 2028 대입제도 개편안', note: '수학 출제범위 = 대수 · 미적분1 · 확률과 통계' },
     { label: '평가원 2028 수능 예시문항 안내 (2025.4)', note: '공통수학1·2는 간접 출제 범위' },
     { label: '2028 수능 수학 단원별 출제 비중', note: '지수·로그 4 · 삼각함수 3 · 수열 4 · 극한 2 · 미분 5 · 적분 4문항' }
   ];
 
 
   /* ── 관문(gate) 9개 · 옆길(side) — 2026-12-12 회의 확정 규칙 ────────────────
-     · 관문 = 학년·과정 층(tier) 9개. 마지막 관문(9)은 대수 · 미적분Ⅰ · 확률과 통계(수능 세 봉우리).
+     · 관문 = 학년·과정 층(tier) 9개. 마지막 관문(9)은 대수 · 미적분1 · 확률과 통계(수능 세 봉우리).
      · 필수(need) = 그 층에서 '층 밖(곁가지 adv 제외)'으로 이어지는 단원의 **층 안 선수 폐포**.
        (한 걸음(1-hop)만 쓰면 공통수학1이 3단원으로 열려 너무 느슨해진다 → 폐포 기준으로 확정)
      · 옆길(side) = 그 층의 나머지 단원. 미뤄도 다음 관문이 열린다.
@@ -2742,7 +2742,7 @@ window.GNS = GNS;
         cqGaugeHTML(c, u) +
         '<p class="cq-sub">' + (gDone
           ? '<b>개념 퀴즈를 통과한 단원이에요 — 하늘섬 건물이 3층으로 완성됐어요!</b>'
-          : '진도표(world.html?guest=1)에서 <b>개념 퀴즈</b>(5문제 모두 맞히기)를 통과하면 이 단원 건물이 올라와요.') +
+          : '진도표에서 <b>개념 퀴즈</b>(5문제 모두 맞히기)를 통과하면 이 단원 건물이 올라와요.') +
         '</p></div>';
     }
     var html = '<div class="cq-block' + (two ? ' two' : '') + '">' +
@@ -2751,9 +2751,9 @@ window.GNS = GNS;
       '<span class="cq-lv"><b>' + lv + '</b> / ' + n + '</span></div>' +
       cqGaugeHTML(c, u) +
       '<p class="cq-sub">' +
-        (fl >= 4 ? '<b>4층 도전모드까지 완료 — 내 황금 동상이 섰어요! 🏆</b>'
-          : (lv >= n ? '<b>' + names + '을 모두 통과했습니다 — 이 단원 완공! 4층 도전모드가 열렸습니다.</b>'
-            : (st ? names + ' 순서로 통과하면 건물이 ' + (two ? '1층 → 3층' : '1층 → 2층 → 3층') + '으로 자랍니다.'
+        (fl >= 4 ? '<b>도전까지 통과 — 내 황금 동상이 섰어요! 🏆</b>'
+          : (lv >= n ? '<b>' + names + '을 모두 통과했어요 — 이 단원 완공! 도전 시험이 열렸어요.</b>'
+            : (st ? names + ' 순서로 통과하면 건물이 ' + (two ? '1층 → 3층' : '1층 → 2층 → 3층') + '으로 자라요.'
                   : '학생을 선택하면 이 단원의 통과 도장과 건물 성장이 보입니다.') +
               ' 지금 건물: ' + (fl === 0 ? '시작 전' : (fl === 3 ? '3층 완공 건물' : fl + '층 공사 중')))) +
       (two ? '<em class="cq-why">도형·자료·경우의 수처럼 계산력 시험이 없는 단원은 개념 · 응용 2단계를 통과하면 완공이에요.</em>' : '') +
@@ -2763,21 +2763,21 @@ window.GNS = GNS;
       var last = lastExamOf(st, u.id, s.id);
       html += '<button type="button" class="cq-step st-' + s.id + (on ? ' on' : '') + '" data-cq="' + s.id + '"' + (st ? '' : ' disabled') + '>' +
         '<span class="csi">' + (on ? '✓' : s.icon) + '</span>' +
-        '<span class="cst"><b>' + unitStageNo(u, s.id) + '단계 ' + s.name + '</b>' +
+        '<span class="cst"><b>' + s.name + '</b>' +
         '<em>' + s.how + (last ? ' · 최근 ' + last.score + '점' : '') + '</em></span>' +
         '<span class="cs">' + (on ? '통과' : (last ? '다시 도전' : '시작 전')) + '</span></button>';
     });
     var chOn = chalDone(st, u.id), myScore = chalScore(st, u.id), champ = championOf(u.id), top = chalTop(u.id);
     html += '<button type="button" class="cq-step chal' + (chOn ? ' on' : '') + '" data-chal="1"' + (st && lv >= n ? '' : ' disabled') + '>' +
       '<span class="csi">' + (chOn ? '🏆' : '✨') + '</span>' +
-      '<span class="cst"><b>4층 도전모드' + (myScore >= 0 ? ' · ' + myScore + '점' : '') + '</b><em>옥상 무대에 내 황금 동상이 서요 · 누르면 살아나 내 건물을 자랑해요 · ' +
-      (st ? (lv >= n ? (chOn ? '클리어! 다시 누르면 기록 지우기' : '눌러서 도전모드 점수 기록') : '3층(응용력)까지 통과하면 열립니다')
+      '<span class="cst"><b>도전 시험' + (myScore >= 0 ? ' · ' + myScore + '점' : '') + '</b><em>내 황금 동상이 서요 · 누르면 살아나 내 건물을 자랑해요 · ' +
+      (st ? (lv >= n ? (chOn ? '통과! 다시 누르면 기록 지우기' : '눌러서 도전 점수 기록') : '응용까지 통과하면 열려요')
            : '학생을 선택하면 기록할 수 있습니다') + '</em></span>' +
-      '<span class="cs">' + (chOn ? '도전 완료' : '미도전') + '</span></button>';
+      '<span class="cs">' + (chOn ? '통과' : '시작 전') + '</span></button>';
     if (champ) {
       var meCh = st && champ.st.id === st.id;
       html += '<p class="cq-champ">👑 <b>' + (meCh ? '내가 챔피언!' : '챔피언 ' + esc(champ.st.name)) + '</b> · ' + champ.score + '점 · ' +
-        (meCh ? '모든 학생 화면의 이 옥상에 내 캐릭터가 서요' : '이 점수를 넘으면 이 옥상 무대는 내 차지') + '</p>';
+        (meCh ? '모든 학생 화면의 이 옥상에 내 캐릭터가 서요' : '이 점수를 넘으면 내가 최고 기록') + '</p>';
     } else if (top) {
       html += '<p class="cq-champ dim">👑 최고 기록 ' + top.score + '점 · 챔피언이 공개를 고르지 않아 비어 있어요</p>';
     }
@@ -3730,7 +3730,7 @@ window.GNS = GNS;
     padStagesEl.innerHTML = unitStages(u).map(function (s) {
       var on = !!(st && st.conquest && st.conquest[u.id] && st.conquest[u.id][s.id]);
       return '<button type="button" class="pad-stage' + (pad.stage === s.id ? ' on' : '') + (on ? ' passed' : '') + '" data-stg="' + s.id + '">' +
-        '<b>' + s.icon + ' ' + unitStageNo(u, s.id) + '단계 ' + s.name + '</b><em>' + s.how + (on ? ' · ✓ 통과' : '') + '</em></button>';
+        '<b>' + s.icon + ' ' + s.name + '</b><em>' + s.how + (on ? ' · ✓ 통과' : '') + '</em></button>';
     }).join('');
     var s = STAGE[pad.stage] || unitStages(u)[0];
     padStageNote.textContent = s.how + ' · 통과 기준 ' + s.pass + '점 · ' + unitStageNo(u, s.id) + '단계 통과 → 건물 ' +

@@ -219,7 +219,7 @@
     }
     var L = window.GNS_LOCK;
     if (id && L && L.isAdmin && !L.isAdmin()) {
-      if (L.studentPin && L.studentPin(id) && L.gateStudent) { L.gateStudent(id, go, { sub: '이 학생의 진도·코인을 열려면 학생이 정한 4자리 비밀번호가 필요합니다.' }); return; }
+      if (L.studentPin && L.studentPin(id) && L.gateStudent) { L.gateStudent(id, go, { sub: '이 학생의 진도를 열려면 학생이 정한 4자리 비밀번호가 필요합니다.' }); return; }
       var cfg = L.cfg ? L.cfg() : {};
       if (cfg.lockSwitch && L.require) { L.require({ sub: '학생을 바꾸려면 원장님 PIN이 필요합니다.' }, go); return; }
     }
@@ -356,7 +356,7 @@
 
       var out = bar.querySelector('#gwLogout');
       if (out) out.addEventListener('click', function () {
-        if (!window.confirm('로그아웃할까요?\n이 기기에 저장된 내 진도·성적·코인 정보가 지워집니다.')) return;
+        if (!window.confirm('로그아웃할까요?\n이 기기에 저장된 내 진도·성적 정보가 지워집니다.')) return;
         out.disabled = true; out.textContent = '…';
         var go = function () { location.replace('student-login.html?logout=1'); };
         try {

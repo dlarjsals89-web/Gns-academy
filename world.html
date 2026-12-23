@@ -5249,7 +5249,8 @@ html.gns-app-simple .map-legend{background:rgba(30,38,88,.97)}
     var bestTxt = p.best.score ? p.best.score + '점' + (OLD_AT[u.id] && p.best.at > 0 && p.best.at < OLD_AT[u.id] ? ' <em style="font-style:normal;font-weight:700;font-size:.85em;color:#B9C9E8">(옛 범위)</em>' : '') : '—';
     /* 📱 학생 앱에서는 손으로 통과시키는 칸·단추를 감춘다(2026-12-23 원장님 승인) — 통과는 시험으로만.
        원장님 웹·태블릿 화면은 그대로(누르면 PIN 확인 뒤 수동 통과) */
-    var appSimple = document.documentElement.classList.contains('gns-app-simple');
+    /* 학생 앱 + 웹으로 로그인한 학생(아이폰 등) — 둘 다 학생용 쉬운 글 */
+    var appSimple = document.documentElement.classList.contains('gns-app-simple') || (function () { try { var ws = window.GNS_WEB_SESSION && GNS_WEB_SESSION.getSession(); return !!(ws && ws.token); } catch (e) { return false; } })();
     var lvRows = p.ids.map(function (k, i) {
       var dn = !!p.cq[k];
       if (appSimple) return '<div class="lvrow ro' + (dn ? ' done on' : '') + '">' +
@@ -5710,7 +5711,7 @@ html.gns-app-simple .map-legend{background:rgba(30,38,88,.97)}
       if (LOCK && !LOCK.isAdmin()) {
         if (LOCK.studentPin && LOCK.studentPin(pick)) {
           e.target.value = stuRaw.selected || '';
-          LOCK.gateStudent(pick, apply, { sub: '이 학생의 진도·코인을 열려면 학생이 정한 4자리 비밀번호가 필요합니다.' });
+          LOCK.gateStudent(pick, apply, { sub: '이 학생의 진도를 열려면 학생이 정한 4자리 비밀번호가 필요합니다.' });
           return;
         }
         if (lockCfg().lockSwitch) {
