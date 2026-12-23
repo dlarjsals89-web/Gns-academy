@@ -701,7 +701,7 @@ th{color:var(--t2);font-size:14px}
     LIST = LIST.concat(out);
   }
   function codeOf(unit, stage, ver) { unit = SHEET_ALIAS[unit] || unit; return unit + "-" + STAGE_NO[stage] + (Number(ver) ? "-v" + pad(ver) : ""); }
-  function used(st, unit, stage, ver) { return (st.exVer && st.exVer[codeOf(unit, stage, ver)]) || null; }
+  function used(st, unit, stage, ver) { const u = st.exVer && st.exVer[codeOf(unit, stage, ver)]; return u && !u.void ? u : null; }
   function nextVer(st, u, s) { const vs = u.stages[s] || []; const v = vs.find(x => !used(st, u.id, s, x)); return v != null ? v : (vs[0] || 0); }
   /* 오늘 칠 차례: 내 성적표의 '지금 위치'와 같은 단원. 그 시험지가 없으면 지난 학년 것을 대신 내밀지 않고 비워 둔다(학생이 직접 고르거나 선생님을 부른다) */
   function myPart(st) {

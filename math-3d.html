@@ -1032,7 +1032,8 @@ html:not(.gns-app-simple) body:not(.guest-mode) .moodcard{top:calc(env(safe-area
 html.gns-app-simple .moodcard,body.guest-mode .moodcard{top:calc(env(safe-area-inset-top,0px) + 110px)!important}
 .drawer.show{z-index:45}
 #here-tag{position:fixed;left:0;top:0;z-index:13;padding:5px 11px;border-radius:999px;border:2px solid #2EC4B6;background:rgba(10,30,36,.86);color:#fff;font:700 13px/1.15 system-ui,-apple-system,'Apple SD Gothic Neo',sans-serif;white-space:nowrap;max-width:70vw;overflow:hidden;text-overflow:ellipsis;cursor:pointer;box-shadow:0 4px 12px rgba(0,40,40,.3)}
-#here-tag b{color:#7FF0E2}#here-tag.in-isl{pointer-events:none;font-size:12px;padding:3px 9px}#here-tag.in-isl b{display:none}
+.cele-on #to-world,.cele-on #back-all,.cele-on #isl-tools{visibility:hidden}
+#here-tag b{color:#7FF0E2}#here-tag.in-isl{font-size:12px;padding:5px 10px}#here-tag::after{content:'';position:absolute;inset:-9px}#here-tag.in-isl b{display:none}
 @media (max-width:600px){html:not(.gns-app-simple) body:not(.guest-mode) .toast{bottom:calc(178px + env(safe-area-inset-bottom,0px))}html.gns-app-simple .toast{bottom:calc(100px + env(safe-area-inset-bottom,0px))}html.gns-app-simple body.mb-on .toast,html:not(.gns-app-simple) body.mb-on:not(.guest-mode) .toast{bottom:calc(196px + env(safe-area-inset-bottom,0px))}}
 .isle-chip .here{display:block;margin:0 auto 4px;padding:3px 8px;border-radius:999px;background:#E8503A;color:#fff;font:800 12px/1.1 system-ui,-apple-system,'Apple SD Gothic Neo',sans-serif;box-shadow:0 3px 10px rgba(120,30,10,.35)}
 #guest-back{display:none!important}
@@ -1768,7 +1769,7 @@ const GNS = (function () {
 
   /* ── 수능 필수 단원 (서랍 앞면 붉은 테두리) ─────────────────────────
      근거 — 2026년 12월 확인:
-       · 2028학년도 수능 수학 출제 범위 = 대수 · 미적분1 · 확률과 통계 (교육부 2028 대입개편,
+       · 2028학년도 수능 수학 출제 범위 = 대수 · 미적분Ⅰ · 확률과 통계 (교육부 2028 대입개편,
          한국교육과정평가원 「2028학년도 수능 예시문항 안내」 2025.4) → 세 과목 단원은 매년 직접 출제.
        · 평가원은 “출제 범위 이외 공통 과목인 공통수학1·2의 내용은 간접적으로 출제 범위에 포함”이라고 밝힘
          → 공통수학1·2 단원은 선수 개념으로 반드시 필요.
@@ -1787,8 +1788,8 @@ const GNS = (function () {
   };
 
   const NEED_WHY = {
-    direct: '2028 수능 수학 직접 출제 과목(대수 · 미적분1 · 확률과 통계)입니다. 해마다 빠짐없이 출제됩니다.',
-    common: '평가원이 공통수학1·2를 2028 수능 출제 범위에 간접 포함으로 밝혔습니다. 대수·미적분1의 선수 개념이라 반드시 거쳐야 합니다.',
+    direct: '2028 수능 수학 직접 출제 과목(대수 · 미적분Ⅰ · 확률과 통계)입니다. 해마다 빠짐없이 출제됩니다.',
+    common: '평가원이 공통수학1·2를 2028 수능 출제 범위에 간접 포함으로 밝혔습니다. 대수·미적분Ⅰ의 선수 개념이라 반드시 거쳐야 합니다.',
     middle: '중등에서 고등 첫 단원·수능 개념으로 바로 이어지는 직결 단원입니다.'
   };
 
@@ -1824,13 +1825,13 @@ const GNS = (function () {
      · mode 'count' = 맞은 개수 입력 — 회차마다 문항 수가 다르다 (정확도·스피드)
      계산력(calc) 단계가 없는 단원은 아래 NO_CALC 목록 — 개념·서술형 → 응용·심화 2단계로 정복합니다. */
   const EXAM_STAGES = [
-    { id: 'concept', name: '개념 시험', short: '개념', icon: '📘',
+    { id: 'concept', name: '개념·서술형 시험', short: '개념·서술형', icon: '📘',
       mode: 'omr', items: 10, per: 10, pass: 80, color: '#2BD9A0',
       how: '개념 정의·공식과 서술형 문항을 함께 평가합니다 (10문항 × 10점)' },
-    { id: 'calc', name: '계산력 시험', short: '계산력', icon: '⚡',
+    { id: 'calc', name: '계산력 타임어택', short: '계산력', icon: '⚡',
       mode: 'count', items: 100, per: 1, pass: 80, color: '#38BDF8',
       how: '회차마다 문항 수가 다른 계산력 시험 — 제한 시간 안에 푼 정확도·스피드를 100점으로 환산합니다' },
-    { id: 'app', name: '응용 시험', short: '응용', icon: '🏆',
+    { id: 'app', name: '응용·심화', short: '응용·심화', icon: '🏆',
       mode: 'omr', items: 10, per: 10, pass: 80, color: '#FFB020',
       how: '인근 학교 기출 변형·고난도 응용 문항으로 평가합니다 (10문항 × 10점)' }
   ];
@@ -1858,14 +1859,14 @@ const GNS = (function () {
   NO_CALC.forEach(function (id) { UNIT_NO_CALC[id] = true; });
 
   const NEED_SOURCES = [
-    { label: '교육부 2028 대입제도 개편안', note: '수학 출제범위 = 대수 · 미적분1 · 확률과 통계' },
+    { label: '교육부 2028 대입제도 개편안', note: '수학 출제범위 = 대수 · 미적분Ⅰ · 확률과 통계' },
     { label: '평가원 2028 수능 예시문항 안내 (2025.4)', note: '공통수학1·2는 간접 출제 범위' },
     { label: '2028 수능 수학 단원별 출제 비중', note: '지수·로그 4 · 삼각함수 3 · 수열 4 · 극한 2 · 미분 5 · 적분 4문항' }
   ];
 
 
   /* ── 관문(gate) 9개 · 옆길(side) — 2026-12-12 회의 확정 규칙 ────────────────
-     · 관문 = 학년·과정 층(tier) 9개. 마지막 관문(9)은 대수 · 미적분1 · 확률과 통계(수능 세 봉우리).
+     · 관문 = 학년·과정 층(tier) 9개. 마지막 관문(9)은 대수 · 미적분Ⅰ · 확률과 통계(수능 세 봉우리).
      · 필수(need) = 그 층에서 '층 밖(곁가지 adv 제외)'으로 이어지는 단원의 **층 안 선수 폐포**.
        (한 걸음(1-hop)만 쓰면 공통수학1이 3단원으로 열려 너무 느슨해진다 → 폐포 기준으로 확정)
      · 옆길(side) = 그 층의 나머지 단원. 미뤄도 다음 관문이 열린다.
@@ -1974,7 +1975,31 @@ const GNS = (function () {
   Object.keys(SPLIT).forEach(function (old) { SPLIT[old].forEach(function (nu) { if (!LEGACY_SHEET[nu]) LEGACY_SHEET[nu] = old; }); });
   const LEGACY_UNITS = [['p-case', '경우의 수와 이항정리(옛 통합)', 'prob', 'stat', '2026-12-22 여러 가지 순열·중복조합·이항정리로 나뉜 옛 단원입니다.']];
 
+  /* 📍 지금 위치 — 진도표(nowUnitOf)·내 성적표·3D 와 같은 규칙. 명부·인쇄실이 함께 쓴다.
+     완공(필요한 단계 모두 통과)했거나 '넘긴 단원'(statuses done)은 지나간 것으로 본다. 모두 끝냈으면 '' */
+  function nowUnit(st) {
+    st = st || {};
+    var cq = st.conquest || {}, sts = st.statuses || {};
+    function ids(id) { return UNIT_BY_ID[id].stages === 2 ? ['concept', 'app'] : STAGE_ORDER; }
+    function n(id) { var c = cq[id] || {}; return ids(id).filter(function (k) { return c[k]; }).length; }
+    function full(id) { return n(id) >= ids(id).length || sts[id] === 'done'; }
+    function listOf(t) { return UNIT_ORDER.filter(function (id) { return UNIT_BY_ID[id].tier === t; }); }
+    function tierFull(t) { return listOf(t).every(full); }
+    var tiers = TIERS.map(function (t) { return t.id; }).filter(function (t) { return listOf(t).length; });
+    var cur = tiers.indexOf(st.grade) >= 0 ? st.grade : '';
+    if (!cur || tierFull(cur)) {
+      var from = cur ? tiers.indexOf(cur) + 1 : 0, cand = tiers.slice(from).concat(tiers.slice(0, from));
+      var left = cand.filter(function (t) { return !tierFull(t); });
+      var nt = left.filter(function (t) { return t !== 'adv'; })[0] || left[0];
+      if (!nt) return '';
+      cur = nt;
+    }
+    var us = listOf(cur).filter(function (id) { return !full(id); });
+    return us.filter(function (id) { return n(id) > 0 || sts[id] === 'active'; })[0] || us[0] || '';
+  }
+
   return {
+    nowUnit: nowUnit,
     SPLIT: SPLIT, LEGACY_SHEET: LEGACY_SHEET, LEGACY_UNITS: LEGACY_UNITS, DOMAINS, TIERS, GOAL, UNITS, EDGES, STORIES, SAMPLE_ACTIVE,
            EXAM_NEED, NEED, NEED_SOURCES, EXAM_STAGES, NO_CALC, UNIT_NO_CALC,
            GATES, GATE_BY_NO, GATE_OF, SIDE_OF, GATE_NAME, GATE_TIERS,
@@ -1984,6 +2009,7 @@ const GNS = (function () {
 window.GNS = GNS;
 </script>
 <script src="vendor/postfx-r128.min.js?v=2"></script>
+<script src="gns-merge.js?v=1"></script>
 <script src="gns-wallet.js?v=19"></script>
 <script>
 (function () {
@@ -2288,13 +2314,13 @@ window.GNS = GNS;
         raw.records.forEach(function (r) {
           if (!r || !byId[r.unit] || !STAGE[r.stage]) return;
           var sc = Math.max(0, Math.min(100, Math.round(+r.score || 0)));
-          out.records.push({
+          out.records.push(Object.assign({}, r, {   /* 틀린 문항·약점 등 3D 가 안 쓰는 칸도 그대로 남긴다 */
             id: String(r.id || ('ex-' + Math.random().toString(36).slice(2, 8))),
             unit: r.unit, stage: r.stage, score: sc, total: 100,
             correct: +r.correct || 0, items: +r.items || 0,
             at: +r.at || 0, studentId: r.studentId || null,
-            name: String(r.name || ''), demo: !!r.demo, pass: !!r.pass, edAt: +r.edAt || undefined, void: r.void ? 1 : undefined, pkey: r.pkey || undefined, code: r.code || undefined
-          });
+            name: String(r.name || ''), demo: !!r.demo, pass: !!r.pass, edAt: +r.edAt || undefined, void: r.void ? 1 : undefined
+          }));
         });
       }
     } catch (e) { }
@@ -2378,10 +2404,10 @@ window.GNS = GNS;
   function normExams(raw) {
     if (!Array.isArray(raw)) return [];
     return raw.filter(function (e) { return e && byId[e.unit] && STAGE[e.stage]; }).map(function (e) {
-      return { id: String(e.id || ''), unit: e.unit, stage: e.stage,
+      return Object.assign({}, e, { id: String(e.id || ''), unit: e.unit, stage: e.stage,
         score: Math.max(0, Math.min(100, Math.round(+e.score || 0))),
-        at: +e.at || 0, pass: !!e.pass, edAt: +e.edAt || undefined, void: e.void ? 1 : undefined, pkey: e.pkey || undefined, code: e.code || undefined };
-    }).slice(-80);
+        at: +e.at || 0, pass: !!e.pass, edAt: +e.edAt || undefined, void: e.void ? 1 : undefined });
+    }).slice(-200);
   }
   function normAvatarOf(v) {
     var A = window.GNS_AVATAR;
@@ -2413,6 +2439,8 @@ window.GNS = GNS;
     };
     if (!st.first) stampFirst(st);
     st._live = liveStatusesOf(st.statuses);
+    /* 3D 가 모르는 칸(응시 요약 hist · 친 회차 exVer · combat 등)은 그대로 들고 있다가 저장할 때 함께 쓴다 */
+    st._keep = {}; Object.keys(raw).forEach(function (k) { if (!(k in st) && k.charAt(0) !== '_') st._keep[k] = raw[k]; });
     return st;
   }
   function loadStuStore() {
@@ -2438,7 +2466,7 @@ window.GNS = GNS;
       app: 'GNS 수학 교육과정 3D 하늘섬 여정 · 학생 진도 백업',
       version: 4, exportedAt: new Date().toISOString(),
       students: stuStore.students.map(function (st) {
-        return {
+        return Object.assign({}, st._keep || {}, {
           id: st.id, name: st.name, grade: st.grade, memo: st.memo,
           createdAt: st.createdAt, statuses: compactStatuses(st._live),
           conquest: compactConquest(st.conquest),
@@ -2447,7 +2475,7 @@ window.GNS = GNS;
           pin: st.pin ? { salt: st.pin.salt, hash: st.pin.hash, alg: st.pin.alg || 'sha256', at: st.pin.at } : null,
           demo: !!st.demo, rAt: +st.rAt || 0, cqOff: st.cqOff || undefined,
           startUnit: st.startUnit || undefined, handwritingNote: st.handwritingNote || undefined, avatar: normAvatarOf(st.avatar)
-        };
+        });
       }),
       examLog: examStore.records.filter(function (r) { return !r.demo; })
     };
@@ -3993,7 +4021,7 @@ window.GNS = GNS;
       for (var i = 0; i < out.length; i++) if (String(out[i].id) === k) { mine = out[i]; break; }
       if (!mine) return;
       rosterAdopt(mine, s, force);
-      gnsEditMerge(mine, s);
+      if (!window.GNS_MERGE) gnsEditMerge(mine, s);
       mine.conquest = mine.conquest || {};
       var cq = (s.conquest && typeof s.conquest === 'object') ? s.conquest : {};
       Object.keys(cq).forEach(function (uid) {
@@ -4014,7 +4042,7 @@ window.GNS = GNS;
         mine.challenge[uid] = best;
       });
       mergeFirst(mine, s);
-      gnsCqOff(mine);
+      if (window.GNS_MERGE) window.GNS_MERGE.student(mine, s); else gnsCqOff(mine);
     });
     var base = {};
     Object.keys(cloudStu).forEach(function (k) { base[k] = cloudStu[k]; });
@@ -4078,9 +4106,12 @@ window.GNS = GNS;
           mode = 'merge'; cloudRefreshUI();
         });
       }
-      if (!dirty && cloudAt > meta.baseAt + 500) {
+      if (!dirty && cloudAt !== meta.baseAt) {
         cloudApplyDoc(row, { mergeStudents: true, preferCloud: true });
         var mergedP = cloudLocalDoc(); mode = 'pull'; cloudRefreshUI();
+        if (window.GNS_MERGE && window.GNS_MERGE.extra(mergedP, row)) return cloudPush(mergedP).then(function (r) {   /* 이 기기에만 있는 기록은 다시 올린다 */
+          cloudSetMeta({ baseAt: Date.parse(r.updated_at) || Date.now(), baseSig: cloudSig(mergedP), lastSyncAt: new Date().toISOString(), lastError: '' });
+        });
         cloudSetMeta({ baseAt: cloudAt, baseSig: cloudSig(mergedP), lastSyncAt: new Date().toISOString(), lastError: '' });
         return;
       }
@@ -10460,12 +10491,13 @@ window.GNS = GNS;
     var mc = document.getElementById('moodcard');
     if (txt == null) {
       el.style.opacity = '0'; setTimeout(function () { if (el.style.opacity === '0') el.style.display = 'none'; }, 400);
-      if (CELE.sk) CELE.sk.style.display = 'none'; if (mc) mc.style.visibility = '';
+      document.body.classList.remove('cele-on'); if (CELE.sk) CELE.sk.style.display = 'none'; if (mc) mc.style.visibility = '';
       return;
     }
     el.style.display = 'flex'; el.style.opacity = '1';
     el.querySelector('.cb-t').textContent = txt;
-    if (CELE.sk) CELE.sk.style.display = withSkip === false ? 'none' : '';
+    if (CELE.sk) { CELE.sk.style.display = withSkip === false ? 'none' : ''; var cb = el.getBoundingClientRect(); CELE.sk.style.setProperty('top', Math.max(124, Math.round(cb.bottom + 10)) + 'px', 'important'); }   /* 글이 두 줄이 되어도 건너뛰기는 그 아래 */
+    document.body.classList.add('cele-on');
     if (mc) mc.style.visibility = 'hidden';   /* 왼쪽 위 안내 카드 자리에 건너뛰기만 */
   }
   function celeWait(ms, fn) { var t0 = performance.now(); (function tick() { if (CELE.skip) return fn(); if (performance.now() - t0 >= ms) return fn(); setTimeout(tick, 120); })(); }
@@ -11873,7 +11905,7 @@ window.GNS = GNS;
   function hereTagEl() {
     if (HERE_TAG) return HERE_TAG;
     var el = document.createElement('button'); el.type = 'button'; el.id = 'here-tag'; el.style.display = 'none';
-    el.addEventListener('click', function () { if (climbBeacon && climbBeacon.isl && view !== climbBeacon.isl.id) setView(climbBeacon.isl.id); });
+    el.addEventListener('click', function () { if (!climbBeacon || !climbBeacon.isl) return; if (view !== climbBeacon.isl.id) setView(climbBeacon.isl.id); else if (climbBeacon.u) inspShow(climbBeacon.u.id, false); });
     document.body.appendChild(el); HERE_TAG = el; return el;
   }
   var _hereV = new THREE.Vector3();
@@ -12219,7 +12251,17 @@ window.GNS = GNS;
     var chips = (pu.stageIds || ['concept', 'calc', 'app']).map(function (k, i) { var on = cq ? !!cq[k] : fl > i || fl >= 3; return '<span class="' + (on ? 'on' : '') + '">' + NM[k] + (on ? ' ✓' : '') + '</span>'; }).join('');
     var hasChal = INSP_CHAL.test(pu.id) || fl >= 4;
     if (hasChal) chips += '<span class="' + (fl >= 4 ? 'on' : '') + '">도전' + (fl >= 4 ? ' ✓' : '') + '</span>';
-    var note = INSP.statue ? '' : fl === 0 ? '아직 시작 전이에요. 시험을 통과하면 이런 건물이 올라가요.' : (hasChal && fl < 4) ? '🏆 도전까지 통과하면 여기에 내 황금 동상이 서요.' : '';
+    /* 진도표·내 성적표와 같은 잠김 규칙 — 앞 단원이 남아 있으면 '잠김' */
+    var need = [];
+    if (st && !fl && !Object.keys(cq).length && (st._live || {})[pu.id] !== 'active' && (st._live || {})[pu.id] !== 'done' && !(climbBeacon && climbBeacon.u && climbBeacon.u.id === u.id)) {
+      var LG = window.GNS || {}, lo = (LG.TIERS || []).map(function (t) { return t.id; }), lg = lo.indexOf(st.grade), ltv = function (id) { var x = (LG.UNIT_BY_ID || {})[id]; return x ? lo.indexOf(x.tier) : -1; };
+      if (!(lg > 0 && ltv(pu.id) >= 0 && ltv(pu.id) < lg)) need = ((LG.PRE || {})[pu.id] || []).filter(function (pid) {
+        if (lg > 0 && ltv(pid) >= 0 && ltv(pid) < lg) return false;
+        if ((st._live || {})[pid] === 'done' || (st.statuses || {})[pid] === 'done') return false;
+        var c2 = (st.conquest || {})[pid] || {}, p2 = byId[pid]; return !((p2 && p2.stageIds) || ['concept', 'calc', 'app']).every(function (k) { return c2[k]; });
+      });
+    }
+    var note = INSP.statue ? '' : need.length ? '🔒 잠김 · ' + need.map(function (id) { var x = byId[id] || (window.GNS && GNS.UNIT_BY_ID && GNS.UNIT_BY_ID[id]) || {}; return x.name || id; }).slice(0, 2).join(', ') + '부터 끝내면 열려요.' : fl === 0 ? '아직 시작 전이에요. 시험을 통과하면 이런 건물이 올라가요.' : (hasChal && fl < 4) ? '🏆 도전까지 통과하면 여기에 내 황금 동상이 서요.' : '';
     var act = INSP.statue
       ? '<button type="button" class="gold" data-in="dance">' + (INSP.alive ? '🏆 동상으로 돌리기' : '🏛️ 내 건물 자랑하기') + '</button><button type="button" data-in="bld">🏛️ 건물 보기</button>'
       : (fl >= 4 ? '<button type="button" class="gold" data-in="statue">🏆 내 동상 보기</button>' : '') + '<button type="button" data-in="rel">🔗 이어진 단원 보기</button>';
@@ -14006,7 +14048,7 @@ window.GNS = GNS;
 })();
 
 </script>
-<script src="gns-web-session.js?v=7"></script>
+<script src="gns-web-session.js?v=8"></script>
 <script src="gns-nav.js?v=12" data-student-only="1"></script>
 </body>
 </html>

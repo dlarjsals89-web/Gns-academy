@@ -147,7 +147,9 @@ public class MainActivity extends AppCompatActivity {
                     selectTab(TAB_PROGRESS);
                     return;
                 }
-                finish();
+                /* 진도표에 열린 창(퀴즈·단원 상세)이 있으면 그것부터 닫고, 없을 때만 앱을 끝낸다 */
+                web.evaluateJavascript("(function(){try{return !!(window.__gnsBack&&window.__gnsBack());}catch(e){return false;}})()",
+                        v -> { if (!"true".equals(v)) finish(); });
             }
         });
 
@@ -280,7 +282,7 @@ public class MainActivity extends AppCompatActivity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         s.setJavaScriptCanOpenWindowsAutomatically(false);
-        s.setUserAgentString(s.getUserAgentString() + " GNSStudent/1.4.1");
+        s.setUserAgentString(s.getUserAgentString() + " GNSStudent/1.4.2");
 
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
@@ -425,7 +427,7 @@ public class MainActivity extends AppCompatActivity {
                 o.put("grade", Prefs.studentGrade(MainActivity.this));
                 o.put("notify", Prefs.notifyOn(MainActivity.this));
                 o.put("app", true);
-                o.put("version", "1.4.1");
+                o.put("version", "1.4.2");
             } catch (Exception ignored) {
             }
             return o.toString();
@@ -483,7 +485,7 @@ public class MainActivity extends AppCompatActivity {
         String name = Prefs.studentName(this);
         String grade = UnitNames.grade(Prefs.studentGrade(this));
         who.setText(name + (grade.isEmpty() ? "" : " · " + grade));
-        sub.setText("지엔에스영어수학학원 · GNS 진도표 v1.4.1 · 내 기기에만 로그인 정보가 저장돼요");
+        sub.setText("지엔에스영어수학학원 · GNS 진도표 v1.4.2 · 내 기기에만 로그인 정보가 저장돼요");
 
         notify.setChecked(Prefs.notifyOn(this));
         notify.setOnCheckedChangeListener((b, on) -> {

@@ -65,7 +65,8 @@
   .unit .nm em{display:block;font-style:normal;font-size:12.5px;color:var(--faint);font-weight:600}
   .unit.done .nm{color:var(--teal2)}
   .pills{display:flex;gap:4px;flex:none}
-  .pill{font-size:11px;font-weight:800;padding:4px 6px;border-radius:7px;border:1px solid var(--line);color:var(--faint);white-space:nowrap;min-width:32px;text-align:center}
+  @supports (width:1em){@media (max-width:430px){.unit{flex-wrap:wrap}.unit .nm{flex:1 1 8.5em;overflow-wrap:break-word}.pills{margin-left:auto}}}
+  .pill{font-size:12px;font-weight:800;padding:4px 6px;border-radius:7px;border:1px solid var(--line);color:var(--faint);white-space:nowrap;min-width:32px;text-align:center}
   .pill.on{background:var(--okbg);border-color:var(--teal);color:var(--teal2)}
   .pill.na{opacity:.35;text-decoration:line-through}
   .rec{display:flex;align-items:center;gap:8px;padding:8px 2px;border-top:1px solid rgba(130,170,220,.12);font-size:12.5px}
@@ -147,6 +148,7 @@ html.gns-app-simple body{zoom:1.15}
   </footer>
 </div>
 
+<script src="gns-merge.js?v=1"></script>
 <script src="gns-curriculum.js?v=11"></script>
 <script>
 (function(){
@@ -416,10 +418,11 @@ html.gns-app-simple body{zoom:1.15}
       var d=document.createElement('div');d.className='uhist';
       if(!rs.length){d.innerHTML='<div class="uh-empty">아직 이 단원 시험 기록이 없어요.</div>';}
       else{
-        var best={};rs.forEach(function(r){var k=r.stage||'';best[k]=Math.max(best[k]||0,Math.round(+r.score||0));});
+        var own=function(r){return fam.indexOf(String(r.unit))<0;};   /* 나뉘기 전 시험지 점수는 '최고'에 넣지 않고 아래 목록에만 */
+        var best={};rs.filter(own).forEach(function(r){var k=r.stage||'';best[k]=Math.max(best[k]||0,Math.round(+r.score||0));});
         d.innerHTML='<div class="uh-best">'+STAGES.filter(function(st){return best[st[0]]!=null;}).map(function(st){return '<span>'+st[1]+' 최고 <b>'+best[st[0]]+'점</b></span>';}).join('')+'</div>'+
           rs.map(function(r){var sc=Math.round(+r.score||0),pass=!!r.pass;
-            var sub=[];if(isOldRange(r))sub.push(String(r.unit)===id?'옛 범위 시험지':unitNameOf(r));if(r.partial)sub.push('부분 채점');
+            var sub=[];if(isOldRange(r))sub.push(String(r.unit)===id?'옛 범위 시험지':'나뉘기 전 시험지 · '+unitNameOf(r).replace(' (옛 범위)',''));if(r.partial)sub.push('부분 채점');
             return '<div class="rec"><span class="date">'+esc(dateLabel(r.at))+'</span><span class="nm">'+esc(STAGE_LONG[r.stage]||'')+(sub.length?'<em>'+esc(sub.join(' · '))+'</em>':'')+'</span><span class="sc">'+sc+'점</span><span class="bg '+(pass?'p':'f')+'">'+(pass?'통과':'다시 도전')+'</span></div>';}).join('');
       }
       el.after(d);el.classList.add('opened');
@@ -501,7 +504,7 @@ html.gns-app-simple body{zoom:1.15}
   })();
 })();
 </script>
-<script src="gns-web-session.js?v=7"></script>
+<script src="gns-web-session.js?v=8"></script>
 <script src="gns-nav.js?v=12" data-student-only="1"></script>
 </body>
 </html>

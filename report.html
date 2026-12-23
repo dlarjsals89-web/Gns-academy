@@ -329,9 +329,10 @@ function liveRecords(){
   stuDocs().forEach(stu=>(stu.students||[]).forEach(s=>{(s.exams||[]).forEach(e=>push(Object.assign({studentId:s.id},e)))}));
   /* 📚 오래된 응시 — 시험장은 최근 80건만 남기므로 단원·단계별 요약(hist)에서 되살린다 */
   const VNO={concept:"01",calc:"02",app:"03",chal:"04"};
+  const OFF={};stuDocs().forEach(d=>(d.students||[]).forEach(s=>{const H=s&&s.hist;if(H&&typeof H==="object")Object.keys(H).forEach(hk=>{const o=H[hk]&&H[hk].off;if(o)OFF[s.id+"|"+hk]=Object.assign(OFF[s.id+"|"+hk]||{},o)})}));
   stuDocs().forEach(stu=>(stu.students||[]).forEach(s=>{const H=s&&s.hist;if(!H||typeof H!=="object")return;
-    Object.keys(H).forEach(hk=>{const [u,st]=hk.split("|");const h=H[hk]||{};HIST["L:"+s.id+"|"+hk]={w:h.w||{},x:h.x||{}};
-      (h.a||[]).forEach(q=>{if(!Array.isArray(q))return;const v=+q[2]||0;
+    Object.keys(H).forEach(hk=>{const off=OFF[s.id+"|"+hk]||{};const [u,st]=hk.split("|");const h=H[hk]||{};HIST["L:"+s.id+"|"+hk]={w:h.w||{},x:h.x||{}};
+      (h.a||[]).forEach(q=>{if(!Array.isArray(q)||off[q[1]+":"+Math.round(+q[0]||0)])return;const v=+q[2]||0;
         push({studentId:s.id,unit:u,stage:st,score:+q[0]||0,pass:!!q[3],at:(+q[1]||0)*60000,pkey:v&&VNO[st]?u+"-"+VNO[st]+"-v"+String(v).padStart(2,"0"):u+":"+st+":v0",hist:true})})})}));
   out.sort((a,b)=>b.at-a.at);
   /* 같은 학생 · 같은 시험지(코드)는 마지막 것만 (시험장 덮어쓰기와 같은 규칙) */

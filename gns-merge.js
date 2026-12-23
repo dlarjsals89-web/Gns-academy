@@ -1,0 +1,116 @@
+/* =====================================================================
+   GNS 학생 기록 합치기 — gns-merge.js (2026-12-23)
+   · 시험장 · 진도표 · 3D · 학생 명부가 함께 쓴다. 기기마다 합치는 규칙이 조금씩 달라 기록이 빠지거나
+     취소한 통과가 되살아나던 문제를 한 곳에서 막는다. 몇 번을 불러도 결과가 같다.
+   · 시험(exams): 둘 다 남긴다. 같은 시험은 더 새로 고친 쪽(edAt), 같은 시험지(pkey)는 마지막 것
+   · 통과 취소(cqOff): 더 새로운 표시를 따르되, 취소한 뒤에 진짜로 통과한 시험이 있으면 통과를 살린다
+   · 응시 요약(hist): 둘 다 남긴다. 취소·교체한 시험(off)은 어느 기기에서 와도 되살리지 않는다
+   · 친 회차(exVer): 둘 다 남긴다. 취소한 회차는 '안 친 것'
+   ===================================================================== */
+(function (root) {
+  'use strict';
+  function obj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+  function copy(v) { return JSON.parse(JSON.stringify(v)); }
+  function exams(a, b) {
+    var out = [], at = {};
+    (Array.isArray(a) ? a : []).concat(Array.isArray(b) ? b : []).forEach(function (x) {
+      if (!x || !x.unit) return;
+      var k = x.id ? 'i' + x.id : 'u' + [x.unit, x.stage, x.at, x.score].join('|');
+      if (at[k] == null) { at[k] = out.length; out.push(x); }
+      else if ((+x.edAt || 0) > (+out[at[k]].edAt || 0)) out[at[k]] = x;
+    });
+    out.sort(function (p, q) { return (+p.at || 0) - (+q.at || 0); });
+    var last = {};
+    out.forEach(function (x, i) { var p = x.pkey || x.code; if (p) last[p] = i; });
+    return out.filter(function (x, i) { var p = x.pkey || x.code; return !p || last[p] === i; }).slice(-200);
+  }
+  function hist(mine, other) {
+    var oh = other.hist; if (!obj(oh)) oh = {};
+    if (!obj(mine.hist)) { if (!Object.keys(oh).length) return; mine.hist = {}; }
+    Object.keys(oh).concat(Object.keys(mine.hist)).forEach(function (hk, i, all) {
+      if (all.indexOf(hk) !== i) return;
+      var a = obj(mine.hist[hk]) ? mine.hist[hk] : { a: [], w: {}, x: {} }, b = obj(oh[hk]) ? oh[hk] : { a: [], w: {}, x: {} };
+      var off = {}, best = {}, ea = +a.edAt || 0, eb = +b.edAt || 0;
+      [a.off, b.off].forEach(function (o) { if (obj(o)) Object.keys(o).forEach(function (m) { off[m] = 1; }); });
+      (eb > ea ? (b.a || []).concat(a.a || []) : (a.a || []).concat(b.a || [])).forEach(function (q) {
+        if (!Array.isArray(q) || off[q[1] + ':' + Math.round(+q[0] || 0)]) return;
+        var k = 'v' + (+q[2] || 0);
+        if (!best[k] || (+q[1] || 0) > (+best[k][1] || 0)) best[k] = q;
+      });
+      a.a = Object.keys(best).map(function (k) { return best[k]; }).sort(function (p, q) { return (p[1] || 0) - (q[1] || 0); }).slice(-40);
+      ['w', 'x'].forEach(function (f) {
+        var m = obj(a[f]) ? a[f] : {}, o = obj(b[f]) ? b[f] : {};
+        if (eb > ea) m = copy(o);
+        else if (eb === ea) Object.keys(o).forEach(function (n) { m[n] = Math.max(+m[n] || 0, +o[n] || 0); });
+        a[f] = m;
+      });
+      if (Object.keys(off).length) a.off = off;
+      if (Math.max(ea, eb)) a.edAt = Math.max(ea, eb);
+      mine.hist[hk] = a;
+    });
+  }
+  function student(mine, other) {
+    if (!obj(mine) || !obj(other)) return mine;
+    mine.exams = exams(mine.exams, other.exams);
+    if (!obj(mine.conquest)) mine.conquest = {};
+    var cq = obj(other.conquest) ? other.conquest : {};
+    Object.keys(cq).forEach(function (u) { Object.keys(cq[u] || {}).forEach(function (s) { if (cq[u][s]) (mine.conquest[u] = mine.conquest[u] || {})[s] = true; }); });
+    var off = {};
+    [mine.cqOff, other.cqOff].forEach(function (o) { if (obj(o)) Object.keys(o).forEach(function (k) { if (Math.abs(+o[k] || 0) > Math.abs(+off[k] || 0)) off[k] = +o[k]; }); });
+    Object.keys(off).forEach(function (k) {
+      if (!(off[k] > 0)) return;
+      var p = k.split('|'), again = 0;
+      mine.exams.forEach(function (x) { if (x.unit === p[0] && x.stage === p[1] && x.pass && !x.void && (+x.at || 0) > off[k]) again = Math.max(again, +x.at); });
+      if (again) { off[k] = -again; (mine.conquest[p[0]] = mine.conquest[p[0]] || {})[p[1]] = true; return; }
+      var c = mine.conquest[p[0]]; if (c) delete c[p[1]];
+      if (c && !Object.keys(c).length) delete mine.conquest[p[0]];
+      /* 완공이 취소된 단원은 '완공' 상태도 내린다(지금 위치가 다음 단원으로 건너뛰지 않게) */
+      if (c && Object.keys(c).length && obj(mine.statuses) && mine.statuses[p[0]] === 'done') mine.statuses[p[0]] = 'active';
+    });
+    if (Object.keys(off).length) mine.cqOff = off;
+    hist(mine, other);
+    var ev = {};
+    [mine.exVer, other.exVer].forEach(function (o) { if (obj(o)) Object.keys(o).forEach(function (k) { if (o[k] && (!ev[k] || (+o[k].at || 0) > (+ev[k].at || 0))) ev[k] = o[k]; }); });
+    if (Object.keys(ev).length) mine.exVer = ev;
+    return mine;
+  }
+  /* 이 기기에만 있는 기록이 서버 것보다 많은가 — 거의 동시에 올려 서버에서 밀려난 기록을 스스로 다시 올리기 위해 */
+  function extra(local, row) {
+    var lr = (local && local.exams && local.exams.records) || [], cr = (row && row.exams && row.exams.records) || [], seen = {}, i;
+    var pk = {}; cr.forEach(function (r) { if (r && r.id) { seen[r.id] = +r.edAt || 1; var p = r.pkey || r.code; if (p) pk[r.studentId + '|' + p] = Math.max(pk[r.studentId + '|' + p] || 0, +r.at || 0); } });
+    for (i = 0; i < lr.length; i++) {
+      var r = lr[i]; if (!r || !r.id || r.demo) continue;
+      if (seen[r.id]) { if ((+r.edAt || 1) > seen[r.id]) return true; continue; }
+      var p2 = r.pkey || r.code; if (p2 && (pk[r.studentId + '|' + p2] || 0) >= (+r.at || 0)) continue;
+      if (cr.length >= 1500 && (+r.at || 0) <= (+cr[0].at || 0)) continue;
+      return true;
+    }
+    var by = {}; (((row || {}).students || {}).students || []).forEach(function (s) { if (s && s.id) by[s.id] = s; });
+    return (((local || {}).students || {}).students || []).some(function (s) {
+      if (!s || !s.id || s.demo) return false;
+      var c = by[s.id]; if (!c) return false;
+      if ((+s.rAt || 0) > (+c.rAt || 0)) return true;
+      var a = s.conquest || {}, b = c.conquest || {};
+      if (Object.keys(a).some(function (u) { return Object.keys(a[u] || {}).some(function (k) { return a[u][k] && !(b[u] || {})[k]; }); })) return true;
+      var oa = s.cqOff || {}, ob = c.cqOff || {};
+      if (Object.keys(oa).some(function (k) { return Math.abs(+oa[k] || 0) > Math.abs(+ob[k] || 0); })) return true;
+      var ids = {}; (c.exams || []).forEach(function (x) { if (x && x.id) ids[x.id] = 1; if (x && (x.pkey || x.code)) ids['p' + (x.pkey || x.code)] = 1; });
+      if ((s.exams || []).some(function (x) { return x && x.id && !ids[x.id] && !ids['p' + (x.pkey || x.code)]; }) && (c.exams || []).length < 200) return true;
+      var ha = s.hist || {}, hb = c.hist || {};
+      return Object.keys(ha).some(function (k) { return !hb[k]; });
+    });
+  }
+  /* 화면을 열 때 한 번 — 취소된 통과가 이 기기에 남아 있으면 지운다 (학생 앱·웹 로그인 학생에게도 취소가 보이게) */
+  try {
+    var raw = root.localStorage && root.localStorage.getItem('gns-students-v1');
+    if (raw && raw.indexOf('"cqOff"') >= 0) {
+      var doc = JSON.parse(raw), hit = 0;
+      (doc.students || []).forEach(function (s) {
+        var o = s && s.cqOff; if (!obj(o)) return;
+        if (Object.keys(o).some(function (k) { var p = k.split('|'); return +o[k] > 0 && ((s.conquest || {})[p[0]] || {})[p[1]]; })) { student(s, {}); hit++; }
+      });
+      if (hit) root.localStorage.setItem('gns-students-v1', JSON.stringify(doc));
+    }
+  } catch (e) { }
+  root.GNS_MERGE = { student: student, exams: exams, extra: extra };
+})(typeof window !== 'undefined' ? window : globalThis);

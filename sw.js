@@ -26,8 +26,9 @@ var SHELL = [
   'math-3d.html',
   'gns-curriculum.js?v=11',
   'gns-wallet.js?v=19',
+  'gns-merge.js?v=1',
   'gns-nav.js?v=12',
-  'gns-web-session.js?v=7',
+  'gns-web-session.js?v=8',
   'manifest-student.webmanifest',
   'apple-touch-icon.png',
   'icon-student-192.png',
@@ -79,7 +80,9 @@ self.addEventListener('fetch', function (e) {
         return res;
       }).catch(function () {
         return caches.match(req).then(function (hit) {
-          return hit || caches.match('exam-zone.html') || caches.match('index.html');
+          /* 주소 뒤에 ?student=… 가 붙어 있어도 저장해 둔 그 화면을 연다 */
+          return hit || caches.match(req, { ignoreSearch: true });
+        }).then(function (hit) { return hit || caches.match('index.html');
         });
       })
     );

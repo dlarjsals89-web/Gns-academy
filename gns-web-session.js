@@ -149,6 +149,12 @@
         if (src[stg] && !dst[stg]) dst[stg] = true;
       }
     }
+    /* 원장님이 취소한 통과(cqOff)는 이 기기에 남아 있던 것도 지운다 */
+    var off = (target.cqOff && typeof target.cqOff === 'object') ? target.cqOff : {};
+    Object.keys(off).forEach(function (k) {
+      var p = k.split('|');
+      if (+off[k] > 0 && cqTo[p[0]] && !(cqFrom[p[0]] || {})[p[1]]) { delete cqTo[p[0]][p[1]]; if (!Object.keys(cqTo[p[0]]).length) delete cqTo[p[0]]; }
+    });
     /* 내 캐릭터 — 이 기기에서 꾸민 옷장(cos 포함)을 지우지 않는다. 없을 때만 서버 값 */
     if (mine.avatar && typeof mine.avatar === 'object') {
       if (!target.avatar || typeof target.avatar !== 'object') target.avatar = mine.avatar;

@@ -115,6 +115,7 @@
 <div id="toast"></div>
 
 <script src="gns-curriculum.js?v=11"></script>
+<script src="gns-merge.js?v=1"></script>
 <script src="gns-wallet.js?v=19"></script>
 <script>
 (function () {
@@ -205,6 +206,7 @@
     return true;
   }
   function unionConquest(a, b) {
+    if (window.GNS_MERGE) { window.GNS_MERGE.student(a, b); return; }   /* 시험장·진도표·3D 와 같은 규칙 — 취소한 통과가 명부 저장으로 되살아나지 않게 */
     var cq = isObj(b.conquest) ? b.conquest : {};
     a.conquest = isObj(a.conquest) ? a.conquest : {};
     Object.keys(cq).forEach(function (u) {
@@ -270,9 +272,11 @@
     return pull().then(function (row) {
       var cs = (row && isObj(row.students)) ? row.students : { students: [] };
       var gone = goneOf(cs);
+      /* 이 기기에서 고친 명부가 서버에서 밀려났으면(시험장과 동시에 저장) 다시 올린다 */
+      var mineNew = !!(window.GNS_MERGE && window.GNS_MERGE.extra({ students: localDoc() }, row));
       var added = mergeInto(cs, localDoc().students.filter(function (s) { return !s.demo; }), gone);
       cs.deleted = gone;
-      var p = added ? push(cs).then(function () { toast('이 기기에만 있던 학생 ' + added + '명을 서버 명부에 합쳤어요'); }) : Promise.resolve();
+      var p = (added || mineNew) ? push(cs).then(function () { if (added) toast('이 기기에만 있던 학생 ' + added + '명을 서버 명부에 합쳤어요'); }) : Promise.resolve();
       return p.then(function () {
         writeLocal(cs, gone);
         VIEW.students = cs.students.filter(function (s) { return !s.demo; });
@@ -516,7 +520,7 @@
       });
     }).then(function () {
       toast(name + (savedRec ? ' 저장했어요 · 🔒 비밀번호도 저장됨' : (pinClear ? ' 저장했어요 · 잠금 풀림' : ' 저장했어요')));
-      if (savedRec) verifyPin(id, savedRec, 2);
+      if (savedRec) verifyPin(id, savedRec, 2); else setTimeout(function () { if (!busy && !document.body.classList.contains('open')) load(); }, 6000);   /* 6초 뒤 서버에 그대로 남았는지 확인하고, 밀려났으면 다시 올린다 */
       closeSheet();
     }).catch(function (err) { toast('저장 못 했어요 · ' + String(err.message || err).slice(0, 60)); })
       .then(function () { $('#saveBtn').disabled = false; });

@@ -2277,6 +2277,7 @@ create policy gns_state_rw on public.gns_state
     <div class="mcard-foot"><button class="btn btn-ghost" type="button" id="deskBoardReport">📊 성적표 열기</button><button class="btn btn-ghost" type="button" data-desk-x>닫기</button></div>
   </div>
 </div>
+<script src="gns-merge.js?v=1"></script>
 <script src="gns-wallet.js?v=19"></script>
 <script src="gns-qr.js?v=1"></script>
 <script src="gns-archive-sync.js?v=3"></script>
@@ -2998,7 +2999,7 @@ create policy gns_state_rw on public.gns_state
     const same = x => x && x.unit === r.unit && x.stage === r.stage && (r.pkey || r.code ? (x.pkey || x.code) === (r.pkey || r.code) : (+x.at || 0) === (+r.at || 0));
     const now = Date.now(), kill = x => { x.void = 1; x.score = 0; x.pass = false; x.edAt = now; };
     const wk = (r.weak_points || []).slice(0, 4).map(w => String(w || "").trim().slice(0, 24)), wr = (r.wrong || []).slice(0, 30).map(w => String(w || "").trim().slice(0, 24));
-    const log = examLogOf(), had = !!r.pass, at = +r.at || 0;
+    const log = examLogOf(), had = !!r.pass, at = +r.at || 0, sc0 = Math.round(+r.score || 0);
     if (st) {
       const keep = otherPass(st, r.unit, r.stage, same);
       (st.exams || []).filter(same).forEach(kill);
@@ -3006,9 +3007,9 @@ create policy gns_state_rw on public.gns_state
       if (h && Array.isArray(h.a)) {
         h.a = h.a.filter(q => !(Array.isArray(q) && q[1] === m));
         if (!had) [[h.w, wk], [h.x, wr]].forEach(p => { if (p[0]) p[1].forEach(n => { if (p[0][n] > 1) p[0][n]--; else delete p[0][n]; }); });   /* 취소한 시험의 약점·틀린 문항도 요약에서 뺀다 */
-        h.edAt = now;
+        h.off = h.off || {}; h.off[m + ':' + sc0] = 1; h.edAt = now;
       }
-      if (st.exVer && r.code) delete st.exVer[r.code];
+      if (r.code) { st.exVer = st.exVer || {}; st.exVer[r.code] = { at: now, void: 1 }; }   /* 취소한 회차 = 안 친 것(표시를 남겨야 다른 기기에서 되살아나지 않는다) */
       if (had && !keep) {
         passCancel(st, r.unit, r.stage);
         const c = (st.conquest || {})[r.unit];
@@ -3041,7 +3042,14 @@ create policy gns_state_rw on public.gns_state
       if (st.cqOff && +st.cqOff[unitId + "|" + stageId] > 0) st.cqOff[unitId + "|" + stageId] = -Date.now();
     }
     /* 🔁 같은 학생이 같은 시험지(같은 코드)를 다시 넣으면 지난 기록을 지우고 마지막 것만 남긴다 */
-    const sameCode = examCode(e) || (unitId + ":" + stageId + (Number(e.ver) ? ":v" + Number(e.ver) : ":m" + (e.src === "manual" && e.mkey ? e.mkey : Math.floor((+((e.result || {}).at) || +e.at || Date.now()) / 1000))));   /* 회차 없이 손으로 넣은 점수는 볼 때마다 새 기록(앞 기록을 지우지 않는다) */
+    const code0 = examCode(e) || (unitId + ":" + stageId + (Number(e.ver) ? ":v" + Number(e.ver) : ":m" + (e.src === "manual" && e.mkey ? e.mkey : Math.floor((+((e.result || {}).at) || +e.at || Date.now()) / 1000))));   /* 회차 없이 손으로 넣은 점수는 볼 때마다 새 기록(앞 기록을 지우지 않는다) */
+    /* 방금 확정한 그 자리의 점수를 고친 것인지, 이미 통과한 시험지를 새로 넣은 것인지 가린다.
+       새로 넣어 떨어진 시험은 따로 남기고, 이미 얻은 통과와 그 점수는 지우지 않는다 (2026-12-23) */
+    const rAtNow = e.src === "manual" ? 0 : (+((e.result || {}).at) || 0);
+    const isEdit = !!(e._cfm && e._cfm.c === code0 && e._cfm.s === String(st.id) && (!e._cfm.t || !rAtNow || e._cfm.t === rAtNow));
+    const again = !isEdit && !pass && (st.exams || []).some(x => x && !x.void && x.pass && (x.pkey || x.code) === code0);
+    const sameCode = isEdit && e._cfm.k ? e._cfm.k : again ? code0 + ":r" + Math.floor(Date.now() / 1000) : code0;
+    e._cfm = { c: code0, k: sameCode, s: String(st.id), t: rAtNow };
     st.statuses = st.statuses || {};
     /* 통과로 확정했던 그 시험을 기준 점수 아래로 고쳐 다시 확정하면 통과도 취소한다 (다른 시험으로 통과한 기록이 있으면 그대로) */
     if (!pass && c[stageId] && (st.exams || []).some(x => x && (x.pkey || x.code) === sameCode && x.pass) && !otherPass(st, unitId, stageId, x => (x.pkey || x.code) === sameCode)) passCancel(st, unitId, stageId);
@@ -3062,6 +3070,7 @@ create policy gns_state_rw on public.gns_state
     });
     /* lvl === 0 이어도 학생·원장님이 직접 '진행중'으로 표시해 둔 값은 보존한다 */
     const at = Date.now();
+    const oldSame = (st.exams || []).filter(x => x && (x.pkey || x.code) === sameCode);
     st.exams = (st.exams || []).filter(x => !(x && (x.pkey || x.code) === sameCode));
     st.exams = (st.exams || []).concat([{
       id: "ex-" + at.toString(36) + "-" + Math.random().toString(36).slice(2, 5),
@@ -3078,7 +3087,8 @@ create policy gns_state_rw on public.gns_state
       st.hist = st.hist || {};
       const hk = unitId + "|" + stageId;
       const h = st.hist[hk] = st.hist[hk] || { a: [], w: {}, x: {} };
-      const vNo = Number(e.ver) || 0;
+      const vNo = (Number(e.ver) || 0) + (sameCode === code0 ? 0 : 100);
+      oldSame.forEach(x => { const xm = Math.floor((+x.at || 0) / 60000); const xs = Math.round(+x.score || 0); h.edAt = Date.now(); if (!x.void && (xm !== Math.floor(at / 60000) || xs !== Math.round(score))) { h.off = h.off || {}; h.off[xm + ":" + xs] = 1; } });   /* 점수를 고쳐 다시 확정하면 앞 점수는 요약에서도 뺀다 */
       h.a = (h.a || []).filter(q => !(Array.isArray(q) && (Number(q[2]) || 0) === vNo));   /* 같은 시험지(회차)는 마지막 것만 — 시험장 덮어쓰기와 같은 규칙 */
       h.a.push([Math.round(score), Math.floor(at / 60000), vNo, pass ? 1 : 0]);
       if (h.a.length > 40) h.a = h.a.slice(-40);
@@ -8215,7 +8225,7 @@ create policy gns_state_rw on public.gns_state
     const m = (st && st.exVer) || {};
     const pre = sheetUnit(unit) + "-" + VSTAGE_NO[stage] + "-v";
     const out = {};
-    Object.keys(m).forEach(c => { if (c.indexOf(pre) === 0) out[Number(c.slice(pre.length))] = m[c]; });
+    Object.keys(m).forEach(c => { if (c.indexOf(pre) === 0 && m[c] && !m[c].void) out[Number(c.slice(pre.length))] = m[c]; });
     return out;
   }
   /* 회차 정답표(문항 구성) 받기 — 같은 회차를 이미 받는 중이면 그 받기가 끝날 때까지 함께 기다린다.
@@ -12351,7 +12361,7 @@ create policy gns_state_rw on public.gns_state
       /* 같은 학생이 양쪽에 있으면 단계 통과 도장을 합친다 */
       const mine = out.find(x => String(x.id) === k);
       rosterAdopt(mine, s, force);
-      gnsEditMerge(mine, s);
+      if (!window.GNS_MERGE) gnsEditMerge(mine, s);
       mine.conquest = mine.conquest || {};
       const cq = (s.conquest && typeof s.conquest === "object") ? s.conquest : {};
       Object.keys(cq).forEach(uid => {
@@ -12359,8 +12369,7 @@ create policy gns_state_rw on public.gns_state
         Object.keys(cq[uid] || {}).forEach(st => { if (cq[uid][st]) a[st] = true; });
       });
       mergeFirst(mine, s);
-      histMerge(mine, s);
-      gnsCqOff(mine);
+      if (window.GNS_MERGE) GNS_MERGE.student(mine, s); else { histMerge(mine, s); gnsCqOff(mine); }
     });
     return Object.assign({}, cloudStu, localStu, { students: out });
   }
@@ -12436,12 +12445,12 @@ create policy gns_state_rw on public.gns_state
         cloudSetMeta({ baseAt: Date.parse(r.updated_at) || Date.now(), baseSig: cloudSig(merged), lastSyncAt: new Date().toISOString(), lastError: "" });
         mode = "merge";
         loadStudents(); renderAll();
-      } else if (!dirty && cloudAt > meta.baseAt + 500) {
+      } else if (!dirty && cloudAt !== meta.baseAt) {
         /* 🛡 받아올 때도 합친다 — 클라우드 명부가 잘못 줄어 있어도 이 기기 학생이 지워지지 않게 (2026-12-13 명부 사고)
              같은 학생은 서버 쪽 이름·학년·단원을 따른다 (이 기기에서 바꾼 것이 없으니까) */
         cloudApplyDoc(row, { mergeStudents: true, preferCloud: true });
         const merged = cloudLocalDoc();
-        if (cloudCount(merged) > cloudCount({ students: row.students })) {
+        if (cloudCount(merged) > cloudCount({ students: row.students }) || (window.GNS_MERGE && GNS_MERGE.extra(merged, row))) {   /* 이 기기에만 있는 시험·통과·명부 수정도 다시 올린다 */
           const r = await cloudPush(merged);
           cloudSetMeta({ baseAt: Date.parse(r.updated_at) || Date.now(), baseSig: cloudSig(merged), lastSyncAt: new Date().toISOString(), lastError: "" });
         } else cloudSetMeta({ baseAt: cloudAt, baseSig: cloudSig(merged), lastSyncAt: new Date().toISOString(), lastError: "" });
