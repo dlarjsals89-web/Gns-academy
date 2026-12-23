@@ -10813,6 +10813,29 @@ create policy gns_state_rw on public.gns_state
     return c.step + (full ? c.finish : 0);
   }
   /* ✦ 같은 자리 위에 띄우는 축하 컷인 — world.html 로 강제로 넘기지 않는다 */
+  /* 🔒 시험장 창은 다른 화면으로 넘어가지 않는다 (2026-12-23) — 넘어가면 스캔 감시·태블릿 인쇄·사진 저장이 모두 멈춘다.
+     상단 메뉴뿐 아니라 화면 안의 모든 링크(하늘섬·진도표·학원 안내 등)를 다른 창(gns-main)에서 연다.
+     새 창을 못 여는 기기(태블릿 전용 앱)는 예전처럼 이동한다 */
+  function openAside(url) {
+    if (document.documentElement.classList.contains("in-kiosk")) return false;
+    let w = null;
+    try { w = window.open(url, "gns-main"); } catch (e) {}
+    if (!w || w === window) return false;
+    try { w.focus(); } catch (e) {}
+    return true;
+  }
+  document.addEventListener("click", ev => {
+    if (ev.defaultPrevented || ev.button || ev.ctrlKey || ev.shiftKey || ev.metaKey) return;
+    const a = ev.target && ev.target.closest && ev.target.closest("a[href]");
+    if (!a || (a.target && a.target !== "_self") || a.hasAttribute("download")) return;
+    let u; try { u = new URL(a.href, location.href); } catch (e) { return; }
+    if (!/^https?:$/.test(u.protocol)) return;
+    if (u.pathname === location.pathname) {   /* 시험장에서 ‘시험장’을 눌러도 새로고침하지 않는다 */
+      if (!u.hash && !document.documentElement.classList.contains("in-kiosk")) ev.preventDefault();
+      return;
+    }
+    if (openAside(u.href)) ev.preventDefault();
+  });
   let cutinUrl = "";
   function showCutin(opts) {
     const box = $("#cutin");
@@ -10877,6 +10900,7 @@ create policy gns_state_rw on public.gns_state
       if (!cutinUrl) return;
       /* 원장 모드에서는 시험존을 떠나지 않고 진도표를 겹쳐 연다 (스캔 감시가 끊기지 않게) */
       if (isAdmin()) { hideCutin(); deskDrawerOpen("world"); return; }
+      if (openAside(cutinUrl)) { hideCutin(); return; }
       location.href = cutinUrl;
     });
     if (stay) stay.addEventListener("click", hideCutin);
