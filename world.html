@@ -1204,17 +1204,16 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
 .preq.miss .pq-go{color:#FFA24F}
 .preq-none{margin:0;font-size:10.5px;font-weight:700;color:#7E9AAF}
 
-/* ---------- 미니 각성 컷인 — 1/3 · 2/3 통과 (약 0.9초) ---------- */
+/* ---------- 미니 각성 컷인 — 1/3 · 2/3 통과 (약 3초) ---------- */
 #minicut{
   position:fixed;left:50%;top:max(112px,21vh);z-index:190;transform:translateX(-50%);
   pointer-events:none;opacity:0;max-width:94vw
 }
-#minicut.on{animation:mcLife .9s cubic-bezier(.16,.84,.24,1) both}
+#minicut.on{animation:mcLife 2.9s linear both}
 @keyframes mcLife{
   0%{opacity:0;transform:translateX(-50%) translateY(-12px) scale(.93);filter:blur(7px) brightness(2.4)}
-  11%{opacity:1;transform:translateX(-50%) translateY(0) scale(1);filter:none}
-  72%{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}
-  84%{opacity:.9;transform:translateX(-50%) translateY(0) scale(1.012)}
+  6%{opacity:1;transform:translateX(-50%) translateY(0) scale(1);filter:none}
+  88%{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}
   100%{opacity:0;transform:translateX(-50%) translateY(-8px) scale(.985);filter:blur(5px)}
 }
 #minicut .mc-frame{
@@ -1243,7 +1242,7 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
 #minicut .mc-kick{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:8.5px;font-weight:800;letter-spacing:.22em;color:#7CF0FF}
 #minicut .mc-kick i{width:5px;height:5px;border-radius:50%;background:#7CF0FF;box-shadow:0 0 8px #38E6FF}
 #minicut .mc-kick .mc-code{color:rgba(255,222,158,.9);letter-spacing:.12em}
-#minicut .mc-title{font-size:clamp(13px,1.5vw,16px);font-weight:900;letter-spacing:-.03em;color:#F4FEFF;white-space:nowrap;text-shadow:0 0 14px rgba(80,230,250,.5)}
+#minicut .mc-title{font-size:clamp(16px,2vw,21px);font-weight:900;letter-spacing:-.03em;color:#F4FEFF;white-space:nowrap;text-shadow:0 0 14px rgba(80,230,250,.5)}
 #minicut .mc-title em{font-style:normal;color:#FFE4A8;text-shadow:0 0 10px rgba(255,200,90,.55)}
 #minicut .mc-chips{position:relative;z-index:2;display:flex;align-items:center;gap:6px;flex:0 0 auto}
 #minicut .mc-chip{
@@ -1263,9 +1262,9 @@ body[data-skin="space"]{--cyan:#C9A8FF;--cyan-2:#9A78F0;--line:rgba(180,150,255,
   #minicut{top:max(150px,23vh)}
   #minicut .mc-frame{flex-direction:column;justify-content:center;gap:5px;padding:9px 12px;text-align:center}
   #minicut .mc-bolt{width:26px;height:26px;font-size:13px}
-  #minicut .mc-title{font-size:13px;white-space:normal}
-  #minicut .mc-kick{font-size:7.5px;letter-spacing:.14em;justify-content:center}
-  #minicut .mc-chip{font-size:9px;padding:4px 7px}
+  #minicut .mc-title{font-size:17px;white-space:normal}
+  #minicut .mc-kick{font-size:11px;letter-spacing:.06em;justify-content:center}
+  #minicut .mc-chip{font-size:12px;padding:5px 9px}
 }
 
 /* ---------- 시험장 복귀 버튼 — 시험 확정 컷인이 끝나면 등장 ---------- */
@@ -3587,8 +3586,8 @@ html.gns-app-simple .map-legend{background:rgba(30,38,88,.97)}
     if (!reduceMotion && CUT.g) CUT.raf = requestAnimationFrame(cutinLoop);
 
     var t2 = reduceMotion ? 24 : 250;
-    var t3 = reduceMotion ? 520 : 950;
-    var t4 = reduceMotion ? 1400 : 1520;
+    var t3 = 3400;   /* 완공 메시지 — 읽을 시간(누르면 바로 넘어간다) */
+    var t4 = 4000;
     CUT.timers.push(setTimeout(function () { cutinBurstPhase(); }, t2));
     CUT.timers.push(setTimeout(function () { cutinExitPhase(); }, t3));
     CUT.timers.push(setTimeout(function () { endCutin(false); }, t4));
@@ -3826,7 +3825,7 @@ html.gns-app-simple .map-legend{background:rgba(30,38,88,.97)}
     var tx = miniTextOf(u, p, info.step, info.gain);
     cutEl('mcKick').textContent = '단계 통과!';
     cutEl('mcCode').textContent = (GRADE_LABEL[u.t] || '') + ' · ' + (LINE_NAME[lineKeyOf(u.id)] || '');
-    cutEl('mcTitle').innerHTML = '「' + esc(u.n) + '」 ' + esc(tx.step) + ' <em>돌파!</em>';
+    cutEl('mcTitle').innerHTML = '「' + esc(u.n) + '」 ' + esc(tx.step) + ' <em>통과!</em>';
     cutEl('mcProg').textContent = tx.prog;
     cutEl('mcCoin').textContent = tx.coin;
     cutEl('mcCoin').style.display = tx.coin ? '' : 'none';
@@ -3835,8 +3834,8 @@ html.gns-app-simple .map-legend{background:rgba(30,38,88,.97)}
     host.className = 'on';
     host.setAttribute('aria-hidden', 'false');
     MINI.on = true;
-    MINI.timers.push(setTimeout(function () { if (host) host.classList.add('out'); }, 640));
-    MINI.timers.push(setTimeout(function () { endMiniCutin(); }, 940));
+    MINI.timers.push(setTimeout(function () { if (host) host.classList.add('out'); }, 2600));   /* 0.6초 → 2.6초: 통과 메시지를 읽을 시간이 없었다(2026-12-23) */
+    MINI.timers.push(setTimeout(function () { endMiniCutin(); }, 2900));
     return true;
   }
   function endMiniCutin() {
@@ -6208,7 +6207,7 @@ html.gns-app-simple .map-legend{background:rgba(30,38,88,.97)}
     }
     /* 컷인이 끝나면 바로 3D 하늘섬으로 넘어가 그 단원의 건축물이 지어지는 장면을 보여 준다(원장님 2026-12-21).
        3D 화면이 끝나면 스스로 시험장으로 돌아간다. 이동이 안 되면 시험장 복귀 버튼이 그대로 뜬다. */
-    var wait = full ? (reduceMotion ? 760 : 1680) : (reduceMotion ? 320 : 1020);
+    var wait = full ? 3900 : 2900;
     setTimeout(backExamShow, wait);
     setTimeout(function () { goBuild3D(u.id, st, false); }, wait + 300);
     try { history.replaceState(null, '', '?stage=' + currentStage); } catch (e) { }
@@ -6233,6 +6232,7 @@ html.gns-app-simple .map-legend{background:rgba(30,38,88,.97)}
     var qs = new URLSearchParams(location.search);
     var s0 = +qs.get('stage');
     currentStage = (s0 >= 1 && s0 <= 5) ? s0 : (stageForStudent(currentStudent()) || 1);
+    window.__GNS_UNITS__ = window.__GNS_UNITS__ || UNITS.map(function (u) { return { id: u.id, name: u.n }; });   /* 통과 알림이 단원 이름을 쓰게 */
     buildMap();
     paintAll();
     mapRaf = requestAnimationFrame(mapLoop);
@@ -6369,7 +6369,7 @@ document.addEventListener('click',function(ev){
     if (loaded) return loaded;
     loaded = (window.THREE ? Promise.resolve() : load('vendor/three-r128.min.js'))
       .then(function () { return window.GNS_HEROES_108 ? null : load('heroes-108.js?v=10'); })
-      .then(function () { return window.GNS_HERO3D ? null : load('gns-hero3d.js?v=19'); });
+      .then(function () { return window.GNS_HERO3D ? null : load('gns-hero3d.js?v=22'); });
     return loaded;
   }
   function rep() { try { var W = window.GNS_WALLET; return (W && W.repOf) ? W.repOf() : null; } catch (e) { return null; } }
@@ -6434,7 +6434,7 @@ document.addEventListener('click',function(ev){
   check();
 })();
 </script>
-<script src="gns-web-session.js?v=4"></script>
+<script src="gns-web-session.js?v=5"></script>
 <script src="gns-nav.js?v=12"></script>
 <script src="gns-quiz.js?v=5" defer></script>
 <script>

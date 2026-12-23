@@ -230,7 +230,7 @@
     transition:border-color .5s ease;
   }
   .mood-title{font-size:15px; font-weight:800; letter-spacing:-.01em;}
-  .mood-sub{margin-top:4px; font-size:11.5px; color:var(--sub); letter-spacing:-.005em; line-height:1.4;}
+  .mood-sub{margin-top:4px; font-size:11.5px; color:var(--sub); letter-spacing:-.005em; line-height:1.4; word-break:keep-all;}
   .mood-row{display:flex; gap:5px; margin-top:9px;}
   .rel-row{display:none; flex-wrap:wrap; gap:5px; margin-top:8px; max-width:250px;}
   .rel-row.show{display:flex;}
@@ -1011,7 +1011,7 @@ html:not(.gns-app-simple) body:not(.guest-mode) #isl-tools{top:calc(env(safe-are
 .isl-arrow[hidden]{display:none}
 #isl-prev{left:8px}#isl-next{right:8px}
 #curtain{position:fixed;inset:0;z-index:11;overflow:hidden;pointer-events:none;visibility:hidden}
-#curtain i{position:absolute;top:0;width:74%;height:128%;background-size:100% 100%;will-change:transform}
+#curtain canvas{position:absolute;top:0;width:74%;height:128%;will-change:transform}
 #curtain .cl{left:0}#curtain .cr{right:0}
 .curt-full #here-tag,.curt-full #isle-chips,.curt-full .lot-tag{visibility:hidden}
 #touch-guide{position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);z-index:40;padding:14px 20px;border-radius:16px;background:rgba(12,18,40,.84);color:#FFF6DE;font:800 16px/1.5 system-ui,-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;text-align:center;pointer-events:none;opacity:0;transition:opacity .4s;box-shadow:0 8px 24px rgba(0,0,0,.3)}
@@ -1169,7 +1169,7 @@ create policy gns_state_rw on public.gns_state
 
 <div class="moodcard" id="moodcard">
   <div class="mood-title" id="mood-title">🏝️ 전체 보기</div>
-  <div class="mood-sub" id="mood-sub">14개 섬이 떠 있는 하늘 · 초4부터 고3 수능까지</div>
+  <div class="mood-sub" id="mood-sub">지금까지 온 섬과 목표인 수능 성이 보여요</div>
   <div class="mood-row" id="mood-chips"></div>
   <div class="rel-row" id="rel-chips"></div>
 </div>
@@ -1200,7 +1200,7 @@ create policy gns_state_rw on public.gns_state
   <span class="lg"><i class="lg-sq lg-1"></i>1층 개념</span>
   <span class="lg"><i class="lg-sq lg-2"></i>2층 계산력</span>
   <span class="lg"><i class="lg-sq lg-3"></i>3층 완공</span>
-  <span class="lg"><i class="lg-sq lg-4"></i>4층 도전·춤</span>
+  <span class="lg"><i class="lg-sq lg-4"></i>4층 도전·동상</span>
 </div>
 
 <button type="button" class="pill-btn tp-toggle" id="tp-toggle" style="display:none" title="이 섬의 단원 목록 열기">📋 단원 목록</button>
@@ -1336,7 +1336,7 @@ create policy gns_state_rw on public.gns_state
           <label class="stu-f"><span>간단 메모 <i>(선택)</i></span><input id="stu-memo" maxlength="40" placeholder="예: 화·목 7시 반"></label>
         </div>
         <div class="stu-av" id="stu-av">
-          <div class="sav-head"><span class="sav-ico">🎨</span><b>내 캐릭터</b><em>4층 도전 무대에서 춤추는 학생의 옷 색 · 머리입니다</em></div>
+          <div class="sav-head"><span class="sav-ico">🎨</span><b>내 캐릭터</b><em>4층 도전 무대에 서는 내 동상의 옷 색 · 머리입니다</em></div>
           <div class="sav-body" id="stu-av-picker"></div>
         </div>
         <div class="stu-pin" id="stu-pin-block">
@@ -2751,7 +2751,7 @@ window.GNS = GNS;
       '<span class="cq-lv"><b>' + lv + '</b> / ' + n + '</span></div>' +
       cqGaugeHTML(c, u) +
       '<p class="cq-sub">' +
-        (fl >= 4 ? '<b>4층 도전모드까지 완료 — 건물 위에서 학생이 춤춥니다! 🎵</b>'
+        (fl >= 4 ? '<b>4층 도전모드까지 완료 — 내 황금 동상이 섰어요! 🏆</b>'
           : (lv >= n ? '<b>' + names + '을 모두 통과했습니다 — 이 단원 완공! 4층 도전모드가 열렸습니다.</b>'
             : (st ? names + ' 순서로 통과하면 건물이 ' + (two ? '1층 → 3층' : '1층 → 2층 → 3층') + '으로 자랍니다.'
                   : '학생을 선택하면 이 단원의 통과 도장과 건물 성장이 보입니다.') +
@@ -2770,14 +2770,14 @@ window.GNS = GNS;
     var chOn = chalDone(st, u.id), myScore = chalScore(st, u.id), champ = championOf(u.id), top = chalTop(u.id);
     html += '<button type="button" class="cq-step chal' + (chOn ? ' on' : '') + '" data-chal="1"' + (st && lv >= n ? '' : ' disabled') + '>' +
       '<span class="csi">' + (chOn ? '🏆' : '✨') + '</span>' +
-      '<span class="cst"><b>4층 도전모드' + (myScore >= 0 ? ' · ' + myScore + '점' : '') + '</b><em>옥상 무대에 내 황금 동상이 서요 · 누르면 살아나 춤춰요 · ' +
+      '<span class="cst"><b>4층 도전모드' + (myScore >= 0 ? ' · ' + myScore + '점' : '') + '</b><em>옥상 무대에 내 황금 동상이 서요 · 누르면 살아나 내 건물을 자랑해요 · ' +
       (st ? (lv >= n ? (chOn ? '클리어! 다시 누르면 기록 지우기' : '눌러서 도전모드 점수 기록') : '3층(응용력)까지 통과하면 열립니다')
            : '학생을 선택하면 기록할 수 있습니다') + '</em></span>' +
       '<span class="cs">' + (chOn ? '도전 완료' : '미도전') + '</span></button>';
     if (champ) {
       var meCh = st && champ.st.id === st.id;
       html += '<p class="cq-champ">👑 <b>' + (meCh ? '내가 챔피언!' : '챔피언 ' + esc(champ.st.name)) + '</b> · ' + champ.score + '점 · ' +
-        (meCh ? '모든 학생 화면의 이 옥상에서 내 캐릭터가 춤춰요' : '이 점수를 넘으면 이 옥상 무대는 내 차지') + '</p>';
+        (meCh ? '모든 학생 화면의 이 옥상에 내 캐릭터가 서요' : '이 점수를 넘으면 이 옥상 무대는 내 차지') + '</p>';
     } else if (top) {
       html += '<p class="cq-champ dim">👑 최고 기록 ' + top.score + '점 · 챔피언이 공개를 고르지 않아 비어 있어요</p>';
     }
@@ -3018,7 +3018,7 @@ window.GNS = GNS;
             chalPop({
               icon: '👑', title: '이 단원 최고 기록 ' + sc + '점!',
               body: (beat ? esc(prevTop.st.name) + ' 학생의 ' + prevTop.score + '점을 넘었어요.<br>' : '') +
-                '모든 학생 화면의 <b>' + esc(u.name) + '</b> 옥상 무대에서<br>내 캐릭터가 춤추게 공개할까요?<br><small>공개해도 이름·점수·캐릭터만 보여요 · 언제든 끌 수 있어요</small>',
+                '모든 학생 화면의 <b>' + esc(u.name) + '</b> 옥상 무대에<br>내 캐릭터가 보이게 공개할까요?<br><small>공개해도 이름·점수·캐릭터만 보여요 · 언제든 끌 수 있어요</small>',
               yes: '🌐 모두에게 공개', no: '🔒 나만 보기',
               onYes: function () { chalSetPub(unitId, true); }, onNo: function () { chalSetPub(unitId, false); }
             });
@@ -3043,7 +3043,7 @@ window.GNS = GNS;
     if (!st || !r || r.score == null) return;
     st.challenge[unitId] = Object.assign({}, r, { pub: !!on, pubAt: Date.now() });
     chalSaved(st, unitId);
-    toast(on ? '🌐 공개했어요 — 모든 학생 화면에서 이 옥상에 내 캐릭터가 춤춰요' : '🔒 비공개 — 내 화면에서만 보여요');
+    toast(on ? '🌐 공개했어요 — 모든 학생 화면에서 이 옥상에 내 캐릭터가 서요' : '🔒 비공개 — 내 화면에서만 보여요');
   }
   function chalPop(o) {
     var w = document.createElement('div'); w.className = 'chal-pop';
@@ -4419,23 +4419,59 @@ window.GNS = GNS;
     sg.addColorStop(0, 'rgba(150,175,220,0)'); sg.addColorStop(1, 'rgba(126,150,200,.30)');
     g.globalCompositeOperation = 'source-atop'; g.fillStyle = sg; g.fillRect(0, 0, s, s); g.globalCompositeOperation = 'source-over';
   });
-  /* ☁️ 10차(원장님 「구름 더 진하게」) — 덩어리감 있는 뭉게구름: 위는 흰색, 아래는 회보라 그늘 */
-  function cumulusDeepTex(seedC) { return canvasTex(256, function (g, s) {
-    g.clearRect(0, 0, s, s);
-    var rnd = mulberry32(seedC), blobs = [], i;
-    for (i = 0; i < 11; i++) blobs.push({ x: s * (0.12 + i * 0.076 + (rnd() - 0.5) * 0.03), y: s * (0.66 - Math.sin(i / 10 * Math.PI) * 0.08), r: s * (0.08 + Math.sin(i / 10 * Math.PI) * 0.05 + rnd() * 0.02) });
-    for (i = 0; i < 7; i++) blobs.push({ x: s * (0.22 + i * 0.09 + (rnd() - 0.5) * 0.04), y: s * (0.52 - Math.sin(i / 6 * Math.PI) * 0.11), r: s * (0.09 + Math.sin(i / 6 * Math.PI) * 0.065 + rnd() * 0.02) });
-    for (i = 0; i < 4; i++) blobs.push({ x: s * (0.36 + i * 0.09), y: s * (0.38 - Math.sin(i / 3 * Math.PI) * 0.05), r: s * (0.08 + Math.sin(i / 3 * Math.PI) * 0.04 + rnd() * 0.015) });
+  /* ☁️ 2026-12-23(원장님 「지금 구름 모양 안 이뻐」) — 뭉게구름을 덩어리(크고 작은 공)로 쌓아 높이를 만들고 빛을 비춰 그린다.
+     한 번만 그려 두고 그림으로 쓰므로 움직일 때 부담이 없다. blobs = [[x, y, r, z], …] (픽셀) */
+  function paintClouds(W, H, blobs, rnd, opt) {
+    opt = opt || {};
+    var N = W * H, h = new Float32Array(N), a = new Float32Array(N), i, x, y, list = [];
+    /* 큰 덩어리 윗부분에 중간·작은 덩어리를 붙여 몽글몽글하게 */
     blobs.forEach(function (b) {
-      var gr = g.createRadialGradient(b.x, b.y - b.r * 0.25, 0, b.x, b.y, b.r);
-      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.62, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-      g.fillStyle = gr; g.beginPath(); g.arc(b.x, b.y, b.r, 0, TAU); g.fill();
+      list.push(b);
+      var n1 = 11;
+      for (var k = 0; k < n1; k++) {
+        var t = -Math.PI * (0.02 + 0.96 * (k + rnd() * 0.7) / n1), rr = b[2] * (0.26 + rnd() * 0.22), d = b[2] * (0.62 + rnd() * 0.3);
+        var mx = b[0] + Math.cos(t) * d, my = b[1] + Math.sin(t) * d, mz = b[3] + Math.sqrt(Math.max(0, b[2] * b[2] - d * d)) * 0.75;
+        list.push([mx, my, rr, mz]);
+        for (var q = 0; q < 5; q++) { var u = -Math.PI * rnd(), r3 = rr * (0.3 + rnd() * 0.22), d3 = rr * (0.6 + rnd() * 0.35); list.push([mx + Math.cos(u) * d3, my + Math.sin(u) * d3, r3, mz + Math.sqrt(Math.max(0, rr * rr - d3 * d3)) * 0.8]); }
+      }
+      for (var j = 0; j < 7; j++) { var v = rnd() * 6.283, d2 = b[2] * rnd() * 0.6, r2 = b[2] * (0.24 + rnd() * 0.2); list.push([b[0] + Math.cos(v) * d2, b[1] + Math.sin(v) * d2 * 0.8, r2, b[3] + Math.sqrt(b[2] * b[2] - d2 * d2) * 0.86]); }
     });
-    var sg = g.createLinearGradient(0, s * 0.34, 0, s * 0.80);
-    sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(0.45, 'rgba(196,188,214,.55)'); sg.addColorStop(1, 'rgba(128,118,160,.9)');
-    g.globalCompositeOperation = 'source-atop'; g.fillStyle = sg; g.fillRect(0, 0, s, s); g.globalCompositeOperation = 'source-over';
-  }); }
-  TEX.cumulusDeep = cumulusDeepTex(9191); TEX.cumulusDeep2 = cumulusDeepTex(5153);
+    list.forEach(function (b) {
+      var r = b[2], r2 = r * r, x0 = Math.max(0, Math.ceil(b[0] - r)), x1 = Math.min(W - 1, Math.floor(b[0] + r)), y0 = Math.max(0, Math.ceil(b[1] - r)), y1 = Math.min(H - 1, Math.floor(b[1] + r));
+      for (var yy = y0; yy <= y1; yy++) { var dy = yy - b[1], o = yy * W; for (var xx = x0; xx <= x1; xx++) { var dx = xx - b[0], s = r2 - dx * dx - dy * dy; if (s <= 0) continue; var q = Math.sqrt(s), z = b[3] + q; if (z > h[o + xx]) h[o + xx] = z; var e = q / r; if (e > a[o + xx]) a[o + xx] = e; } }
+    });
+    function blur(src, R) {
+      var tmp = new Float32Array(N), out = new Float32Array(N), w = 2 * R + 1, s, i2;
+      for (y = 0; y < H; y++) { var o = y * W; s = src[o] * (R + 1); for (i2 = 1; i2 <= R; i2++) s += src[o + Math.min(W - 1, i2)]; for (x = 0; x < W; x++) { tmp[o + x] = s / w; s += src[o + Math.min(W - 1, x + R + 1)] - src[o + Math.max(0, x - R)]; } }
+      for (x = 0; x < W; x++) { s = tmp[x] * (R + 1); for (i2 = 1; i2 <= R; i2++) s += tmp[x + Math.min(H - 1, i2) * W]; for (y = 0; y < H; y++) { out[x + y * W] = s / w; s += tmp[x + Math.min(H - 1, y + R + 1) * W] - tmp[x + Math.max(0, y - R) * W]; } }
+      return out;
+    }
+    var U = opt.unit || W / 100, h1 = blur(h, Math.max(1, Math.round(U * 0.9))), hs = blur(blur(h, Math.round(U * 2.2)), Math.round(U * 2.2)), hb = blur(h, Math.round(U * 5)), as = blur(blur(a, Math.max(1, Math.round(U * 0.8))), Math.max(1, Math.round(U * 0.8)));
+    for (i = 0; i < N; i++) hs[i] = hs[i] * 0.62 + h1[i] * 0.38;   /* 큰 굴곡 위주 — 비눗방울처럼 보이지 않게 */
+    var c = document.createElement('canvas'); c.width = W; c.height = H;
+    var g = c.getContext('2d'), im = g.createImageData(W, H), D = im.data, SH = [150, 142, 190], MD = [226, 214, 234], LT = [255, 253, 250];
+    var lx = -0.42, ly = -0.72, lz = 0.55;
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+      i = y * W + x; var al = Math.min(1, Math.max(0, (as[i] - 0.08) / 0.55)); if (opt.low) al *= opt.low(x, y); if (al <= 0) continue;
+      var gx = hs[y * W + Math.min(W - 1, x + 1)] - hs[y * W + Math.max(0, x - 1)], gy = hs[Math.min(H - 1, y + 1) * W + x] - hs[Math.max(0, y - 1) * W + x];
+      var nx = -gx * 0.8, ny = -gy * 0.8, nl = 1 / Math.sqrt(nx * nx + ny * ny + 1);
+      var L = (nx * lx + ny * ly + lz) * nl, ao = Math.max(-1, Math.min(1, (hs[i] - hb[i]) / (U * 6)));
+      var k = 0.5 + L * 0.42 + ao * 0.3 - (opt.fade ? opt.fade(x, y) : 0); k = Math.max(0, Math.min(1, k));
+      var A = k < 0.5 ? SH : MD, B = k < 0.5 ? MD : LT, f = k < 0.5 ? k * 2 : Math.min(1, (k - 0.5) * 2.5), o4 = i * 4;
+      D[o4] = A[0] + (B[0] - A[0]) * f; D[o4 + 1] = A[1] + (B[1] - A[1]) * f; D[o4 + 2] = A[2] + (B[2] - A[2]) * f; D[o4 + 3] = 255 * al * al * (3 - 2 * al);
+    }
+    g.putImageData(im, 0, 0);
+    return c;
+  }
+  /* 뭉게구름 한 덩이 — 봉우리가 한쪽으로 치우친 자연스러운 모양, 아래는 라벤더빛 그늘로 옅게 풀린다 */
+  function cloudPuff(seedC, S) {
+    var rnd = mulberry32(seedC), B = [], n = 5, pk = 0.35 + rnd() * 0.3, i, t;
+    for (i = 0; i < n; i++) { t = i / (n - 1); var m = Math.exp(-Math.pow((t - pk) / 0.34, 2)); B.push([S * (0.2 + t * 0.6) + (rnd() - 0.5) * S * 0.047, S * (0.64 - m * 0.17 - rnd() * 0.03), S * (0.085 + m * 0.105 + rnd() * 0.02), i % 2 * S * 0.04]); }
+    for (i = 0; i < 5; i++) { t = i / 4; B.push([S * (0.15 + t * 0.7), S * 0.68, S * (0.06 + Math.sin(t * Math.PI) * 0.045), S * 0.024]); }
+    return paintClouds(S, S, B, rnd, { unit: S / 116, fade: function (x, y) { return Math.max(0, (y / S - 0.5) * 2.6); }, low: function (x, y) { return 1 - Math.max(0, Math.min(1, (y / S - 0.66) / 0.12)); } });
+  }
+  function cumulusDeepTex(seedC) { return canvasTex(256, function (g, s) { g.clearRect(0, 0, s, s); g.drawImage(cloudPuff(seedC, 256), 0, 0, s, s); }); }
+  TEX.cumulusDeep = cumulusDeepTex(3); TEX.cumulusDeep2 = cumulusDeepTex(8);
   /* 같은 구름이 줄지어 보이지 않게 — 그림 2가지 · 좌우 뒤집기 · 살짝 기울이기 */
   function cloudVary(sp, rnd, k) {
     if (k % 2) sp.material.map = TEX.cumulusDeep2;
@@ -4763,7 +4799,7 @@ window.GNS = GNS;
       var list = (byTier[isl.tier] || []).filter(function (u) { return !u.legacy; });
       if (!list.length) return m.title;
       var fin = 0; list.forEach(function (u) { if (floorOfUnit(u) >= 3) fin++; });
-      return String(m.title).split(' · ')[0] + ' · ' + list.length + '개 중 ' + fin + '개 끝';
+      return String(m.title).split(' · ')[0] + ' · ' + list.length + '개 중 ' + fin + '개 완공';
     } catch (e) { return m.title; }
   }
   function moodTitleSync() {
@@ -5128,7 +5164,7 @@ window.GNS = GNS;
      ================================================================== */
   var MOODS = {
     all: {
-      title: '🏝️ 전체 보기', sub: '14개 섬이 떠 있는 하늘 · 초4부터 고3 수능까지',
+      title: '🏝️ 전체 보기', sub: '지금까지 온 섬과 목표인 수능 성이 보여요',
       /* 6차(원장님 사진) — 노을빛 황금 시간: 위는 맑은 하늘색, 아래로 복숭아·크림빛, 발밑은 구름 바다 */
       /* 10차(회의) — 하늘을 한 톤 진하게(파스텔 유지) · 해 번짐과 먼 안개를 줄여 위쪽 섬·수능 성이 또렷하게 */
       top: 0x4F7EC9, mid: 0xE9C3A6, bot: 0xA9B8DE,
@@ -6916,7 +6952,8 @@ window.GNS = GNS;
   var STATUE_POSES = [['victory', 3.6], ['cheer', 0.5], ['heart', 1.0], ['catdance', 0.3], ['parapara', 0.2], ['armwave', 0.4],
     ['robot', 1.4], ['floss', 0.2], ['shuffle', 0.2], ['gise', 0.3], ['victory', 1.5], ['cheer', 1.5]];
   function avOfStu(st) { var A = window.GNS_AVATAR; try { return (st && A.of) ? A.of(st.id) : A.DEF; } catch (e) { return A.DEF; } }
-  function danceOfStu(st) { var A = window.GNS_AVATAR; try { return (st && A.danceOf) ? A.danceOf(st.id).on : 'groove'; } catch (e) { return 'groove'; } }
+  /* 원장님 2026-12-23 「춤추는 거 말고 내 건물 자랑하는 듯한 행동으로」 — 살아난 동상은 모두 이 동작(gns-student3d.js 의 proud) */
+  function danceOfStu() { return 'proud'; }
 
 
 
@@ -6957,7 +6994,7 @@ window.GNS = GNS;
     if (window.GNS_HERO3D && window.GNS_HERO3D.buildStudent) return true;
     if (!STU3D_LOAD) {
       STU3D_LOAD = 1;
-      var sc = document.createElement('script'); sc.src = 'gns-hero3d.js?v=20';
+      var sc = document.createElement('script'); sc.src = 'gns-hero3d.js?v=22';
       sc.onload = function () { STU3D_LOAD = 2; };
       sc.onerror = function () { STU3D_LOAD = 0; };
       document.head.appendChild(sc);
@@ -10719,7 +10756,7 @@ window.GNS = GNS;
   var worldCounts = {};
 
   function unitStageLabel(stg) {
-    return stg >= 4 ? '🏆 4층 도전모드 완료 — 춤추는 학생' : (stg === 3 ? '3층 완공 (응용)' : (stg === 2 ? '2층 (계산력)' : (stg === 1 ? '1층 (개념)' : '시작 전')));
+    return stg >= 4 ? '🏆 4층 도전 완료 — 내 황금 동상' : (stg === 3 ? '3층 완공 (응용)' : (stg === 2 ? '2층 (계산력)' : (stg === 1 ? '1층 (개념)' : '시작 전')));
   }
 
   /* ==================================================================
@@ -10904,6 +10941,10 @@ window.GNS = GNS;
     var el = narrow ? ALL_EL_PORT : ALL_EL_LAND;
     var topPx = narrow ? PORT_ALL_TOP : 70, botPx = narrow ? PORT_ALL_BOT : 104;
     var leftPx = narrow ? PORT_ALL_LEFT : 24, rightPx = narrow ? PORT_ALL_RIGHT : 24;
+    /* ⚡ 2026-12-23 첫 로딩 — 6차부터 전체 보기 카메라는 scrollFrame 이 정한다. 예전 방식(모든 섬의 꼭짓점 수십만 개로 화면 맞추기)은
+       결과를 쓰지 않는데도 켤 때마다 두세 번씩 돌아 로딩의 절반을 차지했다 → 건너뛴다 */
+    scrollFrame(el, new THREE.Vector3(0, Math.sin(el), Math.cos(el)));
+    if (SCROLL.ready) return;
     var pts = [];
     /* 2026-12-18~20 — 전체 보기에서 섬 이름표(.biome-label)를 없앤 만큼 이름표 여유 없이,
        각 섬의 실루엣 꼭짓점을 그대로 fitView 포인트로 쓴다. */
@@ -11081,22 +11122,24 @@ window.GNS = GNS;
   var CURT = { el: null, l: null, r: null, k: -1, hold: 0, anim: 0 };
   function curtainEl() {
     if (CURT.el) return CURT.el;
-    var W = 640, H = 1000, c = document.createElement('canvas'); c.width = W; c.height = H;
-    var g = c.getContext('2d'), rnd = mulberry32(90210), a = TEX.cumulusDeep.image, b = TEX.cumulusDeep2.image;
-    var gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#FBF7FC'); gr.addColorStop(1, '#D9D1E6');
-    /* 바탕(안쪽 가장자리·윗변은 구름 그림이 울퉁불퉁하게 만든다) */
-    g.fillStyle = gr; g.fillRect(0, H * 0.13, W * 0.74, H * 0.87);
-    for (var y = 0; y < 15; y++) for (var x = 0; x < 5; x++) {
-      var sz = W * (0.52 + rnd() * 0.22), px = x * W * 0.165 - W * 0.12 + rnd() * W * 0.07, py = H * 0.02 + y * H * 0.066 + rnd() * 26;
-      if (px + sz > W * 1.0) px = W * 1.0 - sz;
-      g.drawImage((x + y) % 2 ? a : b, px, py, sz, sz * 0.62);
+    var W = 560, H = 1220, S = 400, P = [3, 8, 21, 33].map(function (q) { return cloudPuff(q, S); });
+    function side(seed) {   /* 왼쪽·오른쪽을 따로 쌓는다 — 거울처럼 똑같아 보이지 않게 */
+    var c = document.createElement('canvas'); c.width = W; c.height = H; var g = c.getContext('2d'), rnd = mulberry32(seed);
+    var gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#E9DFEE'); gr.addColorStop(1, '#CDC2DD'); g.fillStyle = gr;
+    /* 바탕(구름 사이 틈을 메운다) — 가장자리는 그 위에 겹겹이 쌓은 뭉게구름이 만든다 */
+    g.beginPath(); g.moveTo(0, H * 0.33); for (var y = 0; y <= 20; y++) g.lineTo(W * (0.62 + 0.04 * Math.sin(y * 1.7)), H * (0.33 + y * 0.04)); g.lineTo(0, H * 1.05); g.fill();
+    var TN = ['rgba(255,216,194,.13)', 'rgba(208,194,234,.15)', 'rgba(255,255,255,0)'];   /* 노을빛 · 라벤더빛 · 흰색이 섞이게 */
+    for (var r = 0; r < 11; r++) for (var k = 0; k < 2; k++) {
+      var wide = r % 2, w = W * (0.78 + rnd() * 0.24), h = w * 0.92, x = k ? W * (0.99 - rnd() * 0.09 - (wide ? 0.07 : 0)) - w : -w * (0.42 + rnd() * 0.12) + (wide ? W * 0.1 : 0);
+      var yy = H * (0.27 + r * 0.092) + (k ? 0 : (r ? H * 0.035 : -H * 0.01)) - h * 0.62, q = document.createElement('canvas'); q.width = q.height = S;
+      var z = q.getContext('2d'); z.drawImage(P[(r + k * 2 + (rnd() * 2 | 0)) % 4], 0, 0); z.globalCompositeOperation = 'source-atop'; z.fillStyle = TN[(r + k) % 3]; z.fillRect(0, 0, S, S);
+      g.save(); if (rnd() < 0.5) { g.translate(x + w, yy); g.scale(-1, 1); g.drawImage(q, 0, 0, w, h); } else g.drawImage(q, x, yy, w, h); g.restore();
     }
-    var u = 'url(' + c.toDataURL('image/png') + ')';
-    var c2 = document.createElement('canvas'); c2.width = W; c2.height = H; var g2 = c2.getContext('2d'); g2.translate(W, 0); g2.scale(-1, 1); g2.drawImage(c, 0, 0);
+    return c; }
+    var c = side(7), c0 = side(29), c2 = document.createElement('canvas'); c2.width = W; c2.height = H; var g2 = c2.getContext('2d'); g2.translate(W, 0); g2.scale(-1, 1); g2.drawImage(c0, 0, 0);
     var el = document.createElement('div'); el.id = 'curtain'; el.setAttribute('aria-hidden', 'true');
-    el.innerHTML = '<i class="cl"></i><i class="cr"></i>'; document.body.appendChild(el);
-    CURT.el = el; CURT.l = el.children[0]; CURT.r = el.children[1];
-    CURT.l.style.backgroundImage = u; CURT.r.style.backgroundImage = 'url(' + c2.toDataURL('image/png') + ')';
+    c.className = 'cl'; c2.className = 'cr'; el.appendChild(c); el.appendChild(c2); document.body.appendChild(el);
+    CURT.el = el; CURT.l = c; CURT.r = c2;
     return el;
   }
   function curtainSet(k, topPct) {   /* k 0 = 다 걷힘 · 1 = 다 덮음 */
@@ -11105,18 +11148,23 @@ window.GNS = GNS;
     var off = (1 - k) * 108;
     CURT.l.style.transform = 'translate3d(' + (-off).toFixed(2) + '%,' + topPct + '%,0)';
     CURT.r.style.transform = 'translate3d(' + off.toFixed(2) + '%,' + topPct + '%,0)';
+    CURT.el.style.opacity = Math.min(1, k * 4).toFixed(2);   /* 마지막에는 옅어지며 사라진다 */
     document.body.classList.toggle('curt-full', k > 0.35);
   }
   function curtainScroll() {   /* 전체 보기에서 밀 때 — 손가락을 따라 닫혔다 열린다. 하늘 위 수능 성은 가리지 않는다 */
     if (CURT.anim) return;
-    if (Math.ceil(SCROLL.s - 0.001) <= REACH.ix) { curtainSet(0, 0); return; }   /* 와 본 섬끼리는 구름 없이 */
-    var d = Math.abs(SCROLL.s - Math.round(SCROLL.s));
-    var k = Math.max(0, Math.min(1, (d - 0.05) / 0.27)); k = k * k * (3 - 2 * k);
-    curtainSet(k, 17);
+    var now = performance.now(), dt = Math.min(0.1, (now - (CURT.at || now)) / 1000), want = 0; CURT.at = now;
+    if (Math.ceil(SCROLL.s - 0.001) > REACH.ix) {   /* 와 본 섬끼리는 구름 없이 */
+      var d = Math.abs(SCROLL.s - Math.round(SCROLL.s));
+      want = Math.max(0, Math.min(1, (d - 0.05) / 0.27));
+    }
+    /* 닫힐 때는 손가락을 따라, 걷힐 때는 천천히(약 2초) */
+    CURT.u = Math.max(want, (CURT.u || 0) - dt / 2.0);
+    curtainSet(CURT.u * CURT.u * (3 - 2 * CURT.u), 17);
   }
   /* 섬 → 다른 섬: 지금 화면을 멈춘 채 구름이 닫히고, 다 덮이면 새 섬이 좌우로 걷히며 나타난다 */
   function curtainJump() {
-    var t0 = performance.now(), IN = 380, KEEP = 160, OUT = 850, id = ++CURT.seq || (CURT.seq = 1);
+    var t0 = performance.now(), IN = 520, KEEP = 260, OUT = 1900, id = ++CURT.seq || (CURT.seq = 1);
     CURT.anim = id; CURT.hold = t0 + IN + 60;
     (function go() {
       if (CURT.anim !== id) return;
@@ -11124,8 +11172,8 @@ window.GNS = GNS;
       if (t < IN) { k = t / IN; k = 1 - (1 - k) * (1 - k); }
       else if (t < IN + KEEP) k = 1;
       else { k = 1 - (t - IN - KEEP) / OUT; if (k > 0) k = k * k * (3 - 2 * k); }
-      if (k <= 0) { CURT.anim = 0; curtainSet(0, -12); return; }
-      curtainSet(Math.max(0.002, k), -12); requestAnimationFrame(go);
+      if (k <= 0) { CURT.anim = 0; CURT.u = 0; curtainSet(0, -20); return; }
+      curtainSet(Math.max(0.002, k), -20); requestAnimationFrame(go);
     })();
   }
   function scrollTo(ix) { SCROLL.goal = Math.max(0, Math.min(CLIMB_ISLES.length - 1, ix)); }
@@ -12130,7 +12178,7 @@ window.GNS = GNS;
       else if (a === 'prev') inspStep(-1); else if (a === 'next') inspStep(1);
       else if (a === 'statue') inspShow(INSP.id, true);
       else if (a === 'bld') inspShow(INSP.id, false);
-      else if (a === 'dance') { INSP.alive = !INSP.alive; inspPaint(); }
+      else if (a === 'dance') inspAlive(!INSP.alive);
       else if (a === 'rel') relLineOpen(INSP.id);
     });
     return el;
@@ -12144,7 +12192,7 @@ window.GNS = GNS;
     if (hasChal) chips += '<span class="' + (fl >= 4 ? 'on' : '') + '">도전' + (fl >= 4 ? ' ✓' : '') + '</span>';
     var note = INSP.statue ? '' : fl === 0 ? '아직 시작 전이에요. 시험을 통과하면 이런 건물이 올라가요.' : (hasChal && fl < 4) ? '🏆 도전까지 통과하면 여기에 내 황금 동상이 서요.' : '';
     var act = INSP.statue
-      ? '<button type="button" class="gold" data-in="dance">' + (INSP.alive ? '🏆 동상으로 돌리기' : '💃 춤추게 하기') + '</button><button type="button" data-in="bld">🏛️ 건물 보기</button>'
+      ? '<button type="button" class="gold" data-in="dance">' + (INSP.alive ? '🏆 동상으로 돌리기' : '🏛️ 내 건물 자랑하기') + '</button><button type="button" data-in="bld">🏛️ 건물 보기</button>'
       : (fl >= 4 ? '<button type="button" class="gold" data-in="statue">🏆 내 동상 보기</button>' : '') + '<button type="button" data-in="rel">🔗 이어진 단원 보기</button>';
     inspEl().innerHTML = '<div class="in-h"><span class="in-ic">' + (INSP.statue ? '🏆' : rm.icon) + '</span><div class="in-t"><b>' + (INSP.statue ? '내 동상' : esc(rm.name)) + '</b><small>' + esc(TIER[u.tier].label) + ' · ' + esc(u.name) + '</small></div><button type="button" class="in-x" data-in="x" aria-label="닫기">✕</button></div>' +
       '<div class="in-st">' + chips + '</div>' + (note ? '<div class="in-note">' + note + '</div>' : '') +
@@ -12157,6 +12205,7 @@ window.GNS = GNS;
     S.hid.forEach(function (o) { o.visible = true; });
     if (S.ped.parent) S.ped.parent.remove(S.ped);
     S.ped.traverse(function (o) { if (o.geometry) o.geometry.dispose(); });
+    if (S.mini) { if (S.mini.parent) S.mini.parent.remove(S.mini); S.mini.children.slice(1).forEach(function (o) { if (o.geometry) o.geometry.dispose(); }); }   /* 모형의 모양은 원래 건물 것이라 지우지 않는다 */
   }
   function stageOn(isl, rec) {
     var hid = [], dg = rec.dancer.group;
@@ -12166,13 +12215,37 @@ window.GNS = GNS;
     var ped = new THREE.Group(), st = stdMat(0xF3EBDD, { roughness: 0.7 }), gd = stdMat(0xE6B23C, { roughness: 0.35, metalness: 0.5 });
     put(ped, new THREE.CylinderGeometry(0.82, 0.92, 0.5, 40), st, 0, -0.27, 0); put(ped, new THREE.CylinderGeometry(0.86, 0.86, 0.09, 40), gd, 0, -0.045, 0);
     put(ped, new THREE.CylinderGeometry(1.08, 1.18, 0.45, 40), st, 0, -0.74, 0); put(ped, new THREE.CylinderGeometry(1.12, 1.12, 0.08, 40), gd, 0, -0.55, 0);
-    dg.add(ped); INSP.stage = { hid: hid, ped: ped };
+    dg.add(ped);
+    /* 🏛️ 자랑할 내 건물 — 같은 건물을 작은 모형으로 옆 받침대에 올린다(모양은 원래 건물 것을 그대로 함께 쓴다) */
+    var mini = new THREE.Group(), src = rec.group.children[0], cl = src.clone(true), bx = new THREE.Box3(), sz = new THREE.Vector3(), ct = new THREE.Vector3();
+    cl.position.set(0, 0, 0); cl.rotation.set(0, 0, 0); cl.scale.set(1, 1, 1); cl.visible = true; cl.updateMatrixWorld(true); bx.setFromObject(cl); bx.getSize(sz); bx.getCenter(ct);
+    var mk = Math.min(2.7 / Math.max(0.1, sz.y), 2.4 / Math.max(0.1, sz.x, sz.z)); cl.scale.setScalar(mk); cl.position.set(-ct.x * mk, -bx.min.y * mk, -ct.z * mk);
+    mini.add(cl); put(mini, new THREE.CylinderGeometry(1.3, 1.4, 0.5, 40), st, 0, -0.27, 0); put(mini, new THREE.CylinderGeometry(1.34, 1.34, 0.09, 40), gd, 0, -0.045, 0);
+    put(mini, new THREE.CylinderGeometry(1.5, 1.6, 0.45, 40), st, 0, -0.74, 0); put(mini, new THREE.CylinderGeometry(1.54, 1.54, 0.08, 40), gd, 0, -0.55, 0);
+    mini.position.set(2.7, 0, -0.35); mini.visible = false; dg.add(mini);
+    INSP.stage = { hid: hid, ped: ped, mini: mini, src: src };
   }
   function inspGhostOff() {
     stageOff();
     var g = INSP.ghost; if (!g) return; INSP.ghost = null;
     if (g.parent) g.parent.remove(g);
     g.traverse(function (o) { if (o.isMesh && o.geometry) o.geometry.dispose(); });
+  }
+  /* 동상 ↔ 살아난 나 — 살아나면 옆에 내 건물 모형이 나오고 둘이 함께 보이게 화면을 맞춘다 */
+  function inspAlive(on) {
+    var isl = islById[view], rec = isl && isl.buildings[INSP.id]; if (!INSP.statue || !rec || !rec.dancer) return;
+    INSP.alive = !!on; if (INSP.stage && INSP.stage.mini) INSP.stage.mini.visible = !!on;
+    inspStatueCam(isl, rec);
+  }
+  function inspStatueCam(isl, rec) {
+    var dg = rec.dancer.group, w = new THREE.Vector3(), k = 1.5 * rec.group.scale.x, ry = (rec.lot && rec.lot.ry) || 0, both = INSP.alive; dg.getWorldPosition(w);
+    if (both) { w.x += Math.cos(ry) * 1.6 * k; w.z -= Math.sin(ry) * 1.6 * k; }
+    inspPaint();
+    var hw = both ? 2.8 : 1.0, bot = 0.95, topH = both ? 2.75 : 2.5, H = window.innerHeight, W = window.innerWidth, botPx = inspEl().offsetHeight + 24, topPx = 76, tan = Math.tan(17 * Math.PI / 180), use = Math.max(0.3, (H - botPx - topPx) / H), el = 0.12, az = ry + (both ? 0.02 : 0.3);
+    var tall = (topH + bot) * k + 2 * k * Math.sin(el), dist = Math.max(tall * 1.12 / (2 * tan * use), hw * 2 * k * 1.04 / (2 * tan * (W / H))) + k;
+    INSP.dist = dist; INSP.keep = dist; CAM_LIM.mode = '';
+    var tgt = new THREE.Vector3(w.x, w.y + (topH - bot) / 2 * k - (botPx - topPx) / 2 / H * (2 * tan * dist), w.z);
+    fly.pos.set(tgt.x + Math.sin(az) * Math.cos(el) * dist, tgt.y + Math.sin(el) * dist, tgt.z + Math.cos(az) * Math.cos(el) * dist); fly.target.copy(tgt); fly.active = true; controls.enabled = false; INSP.auto = !both;
   }
   function inspShow(id, statue) {
     var isl = islById[view], u = byId[id]; if (!isl || !u) return;
@@ -12305,7 +12378,7 @@ window.GNS = GNS;
       if (fromIx >= 0) SCROLL.s = fromIx;
       SCROLL.goal = null; scrollApply();
     }
-    if (name === 'all') allVisApply(); else { if (NEXT_VEIL) NEXT_VEIL.visible = false; if (!CURT.anim) curtainSet(0, 0); }
+    if (name === 'all') allVisApply(); else { if (NEXT_VEIL) NEXT_VEIL.visible = false; if (!CURT.anim) { CURT.u = 0; curtainSet(0, 0); } }
     state._prevView = name;
     controls.enableRotate = false;   /* 원장님 2026-12-23 — 섬 안에서는 돌리기·확대 대신 건물을 눌러 하나씩 본다 */
     if (fl) { focusLight.color.set(THEME[fl.themeId].palette.glow); focusLight.intensity = 0.28; focusLight.distance = fl.R * 3.0; focusLight.position.set(fl.center.x, fl.center.y + 44, fl.center.z + 8); }
@@ -12953,9 +13026,11 @@ window.GNS = GNS;
   function heroLibsReady() {
     if (window.GNS_HERO3D && window.GNS_HEROES_108) return true;
     if (heroLibs) return false;
+    /* ⚡ 첫 화면이 뜬 뒤에 받는다 — 첫 섬(초4)을 걷는 위인 하나 때문에 로딩이 늦어지던 것 */
+    if (!heroLibsReady.go) { if (!heroLibsReady.t) heroLibsReady.t = setTimeout(function () { heroLibsReady.go = 1; try { refreshResidents(); } catch (e) { } }, 6000); return false; }
     heroLibs = 1;
     function ld(src, cb) { var sc = document.createElement('script'); sc.src = src; sc.onload = cb; sc.onerror = function () { heroLibs = 0; }; document.head.appendChild(sc); }
-    function step2() { if (window.GNS_HERO3D) { heroLibs = 2; try { refreshResidents(); } catch (e) { } return; } ld('gns-hero3d.js?v=20', function () { heroLibs = 2; try { refreshResidents(); } catch (e) { } }); }
+    function step2() { if (window.GNS_HERO3D) { heroLibs = 2; try { refreshResidents(); } catch (e) { } return; } ld('gns-hero3d.js?v=22', function () { heroLibs = 2; try { refreshResidents(); } catch (e) { } }); }
     if (window.GNS_HEROES_108) step2(); else ld('heroes-108.js?v=10', step2);
     return false;
   }
@@ -13315,7 +13390,7 @@ window.GNS = GNS;
     var dx = e.clientX - pointerDown.x, dy = e.clientY - pointerDown.y, pdT = performance.now() - pointerDown.t, pdMv = pointerDown.mv;
     pointerDown = null;
     if (wasMulti) return;
-    if (INSP.id) return;   /* 건물 하나 보기 중 — 누르기·밀기는 돌려 보기에만 쓴다 */
+    if (INSP.id) { if (INSP.statue && !fly.active && Math.hypot(dx, dy) <= 8 && pdMv <= 8 && pdT <= 350) inspAlive(!INSP.alive); return; }   /* 내 동상을 누르면 살아나 건물을 자랑한다 · 건물 하나 보기 중 — 누르기·밀기는 돌려 보기에만 쓴다 */
     if (view !== 'all' && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.3) { islGo(dx < 0 ? 1 : -1); return; }   /* 섬 안에서 옆으로 밀기 = 옆 섬 */
     if (Math.hypot(dx, dy) > 8 || pdMv > 8 || pdT > 300) return;
     var hit = pickAt(e.clientX, e.clientY);
@@ -13431,6 +13506,8 @@ window.GNS = GNS;
     SAFE_CACHE.key = key; SAFE_CACHE.r = r;
     return r;
   }
+  /* 비켜 놓을 자리 — [위아래 칸, 옆으로]. 가까운 곳부터, 다 완공한 섬(높은 건물이 몰린 곳)에서도 이름이 모두 보이게 멀리까지 */
+  var TAG_OFF = [[0, 0], [1, 0], [-1, 0], [2, 0], [-2, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1], [3, 0], [-3, 0], [2, 1], [2, -1], [-2, 1], [-2, -1], [4, 0], [-4, 0], [3, 1], [3, -1], [-3, 1], [-3, -1], [5, 0], [-5, 0], [4, 1], [4, -1], [-4, 1], [-4, -1], [6, 0], [-6, 0]];
   function placeLotTags(isl) {
     var W = window.innerWidth, H = window.innerHeight;
     var safe = safeAreaRect();
@@ -13464,11 +13541,11 @@ window.GNS = GNS;
       var it = items[k], tt = it.t, show = it.ok;
       var x0 = it.x - tt.w / 2 - 2, y0 = it.y - tt.h / 2 - 2, x1 = it.x + tt.w / 2 + 2, y1 = it.y + tt.h / 2 + 2;
       if (show) {   /* 겹치면 숨기지 말고 위아래로 비켜 놓는다 */
-        var OFF = [0, 1, -1, 2, -2, 3, -3], ok2 = false, bh = tt.h + 4;
-        for (var oi = 0; oi < OFF.length && !ok2; oi++) {
-          var dy = OFF[oi] * bh * 0.9, hitq = y0 + dy < safe.t - 4 || y1 + dy > safe.b + 4;
-          for (var q = 0; q < placed.length && !hitq; q++) { var p = placed[q]; if (x0 < p[2] && x1 > p[0] && y0 + dy < p[3] && y1 + dy > p[1]) hitq = true; }
-          if (!hitq) { ok2 = true; it.y += dy; y0 += dy; y1 += dy; }
+        var ok2 = false, bh = tt.h + 4;
+        for (var oi = 0; oi < TAG_OFF.length && !ok2; oi++) {
+          var dy = TAG_OFF[oi][0] * bh * 0.9, dx = TAG_OFF[oi][1] * tt.w * 0.55, hitq = y0 + dy < safe.t - 4 || y1 + dy > safe.b + 4 || x0 + dx < safe.l - 4 || x1 + dx > safe.r + 4;
+          for (var q = 0; q < placed.length && !hitq; q++) { var p = placed[q]; if (x0 + dx < p[2] && x1 + dx > p[0] && y0 + dy < p[3] && y1 + dy > p[1]) hitq = true; }
+          if (!hitq) { ok2 = true; it.y += dy; y0 += dy; y1 += dy; it.x += dx; x0 += dx; x1 += dx; }
         }
         show = ok2;
       }
@@ -13503,6 +13580,7 @@ window.GNS = GNS;
   function frameGap(now) {
     if (fly.active || WORLD_FX.length || ERA_ANIMS.length || CELE.playing) return 0;
     if (INSP.id && now - lastInputAt < 20000) return 0;
+    if (CURT.u > 0 || CURT.anim) return 0;   /* 구름이 걷히는 동안은 부드럽게 */
     if (SCROLL.goal != null && view === 'all') return 0;   /* 섬 사이를 미끄러지는 동안은 전속력 */
     var idle = now - lastInputAt;
     if (idle < 1800) return 0;
@@ -13779,6 +13857,8 @@ window.GNS = GNS;
     if (q.get('unit') && byId[q.get('unit')]) setTimeout(function () { selectUnit(q.get('unit')); }, 300);
     updateHintForView();
     animate();
+    /* 구름 막 그림은 화면이 뜬 뒤 한가할 때 미리 그려 둔다 */
+    setTimeout(function () { (window.requestIdleCallback || function (f) { f(); })(function () { try { curtainEl(); } catch (e) { } }); }, 3500);
   })();
 
   window.__HSL = {
@@ -13883,7 +13963,7 @@ window.GNS = GNS;
 })();
 
 </script>
-<script src="gns-web-session.js?v=4"></script>
+<script src="gns-web-session.js?v=5"></script>
 <script src="gns-nav.js?v=12" data-student-only="1"></script>
 </body>
 </html>

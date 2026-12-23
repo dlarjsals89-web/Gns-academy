@@ -338,13 +338,30 @@
   }
 
   /* 🎉 통과 축하 메시지 — 자동 새로고침으로 새 통과가 들어오면 화면 위에 띄운다 (안드로이드 앱의 통과 알림 대신) */
-  var STAGE_KO = { concept: '① 개념', calc: '② 연산', app: '③ 응용·심화', chal: '④ 도전' };
+  var STAGE_KO = { concept: '개념', calc: '계산력', app: '응용', chal: '도전' };
   function unitNameOf(id) {
     try { var G = window.GNS; if (G && G.UNITS) { for (var i = 0; i < G.UNITS.length; i++) if (G.UNITS[i][0] === id) return G.UNITS[i][1]; } } catch (e) { }
     try { var U = window.__GNS_UNITS__; if (U) for (var j = 0; j < U.length; j++) if (U[j].id === id) return U[j].name; } catch (e) { }
     return id;
   }
+  /* 📱 학생 앱 — 지난번에 본 뒤로 새로 통과한 단계가 있으면 앱을 열었을 때 한 번 축하한다(2026-12-23). 처음 여는 기기는 지난 기록까지 축하하지 않는다 */
+  function appPassNews() {
+    if (!/GNSStudent\//.test(navigator.userAgent || '') || /GNSGuest/.test(navigator.userAgent || '')) return;
+    try {
+      var doc = readJSON('gns-students-v1') || {}, l = doc.students || [], me = null, i;
+      for (i = 0; i < l.length; i++) if (String(l[i].id) === String(doc.selected)) me = l[i];
+      me = me || (l.length === 1 ? l[0] : null); if (!me || me.demo) return;
+      var now = [], cq = me.conquest || {};
+      Object.keys(cq).forEach(function (u) { ['concept', 'calc', 'app', 'chal'].forEach(function (k) { if (cq[u] && cq[u][k]) now.push(u + '|' + k); }); });
+      var box = readJSON('gns-app-pass-seen-v1'), seen = box && box.id === String(me.id) ? box.p : null;
+      lsSet('gns-app-pass-seen-v1', JSON.stringify({ id: String(me.id), p: now }));
+      if (!seen) return;
+      var fresh = now.filter(function (x) { return seen.indexOf(x) < 0; });
+      if (fresh.length && fresh.length <= 5) lsSet('gns-web-pass-new-v1', JSON.stringify(fresh.map(function (x) { return { unit: x.split('|')[0], stage: x.split('|')[1] }; })));
+    } catch (e) { }
+  }
   function showPassNews() {
+    appPassNews();
     var list = readJSON('gns-web-pass-new-v1');
     if (!list || !list.length) return;
     lsDel('gns-web-pass-new-v1');

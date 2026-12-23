@@ -24,17 +24,13 @@ var SHELL = [
   'student-login.html',
   'my-report.html',
   'math-3d.html',
-  'math-mountain.html',
-  'math-train.html',
   'gns-curriculum.js',
   'gns-curriculum.js?v=11',
   'gns-wallet.js',
   'gns-wallet.js?v=19',
   'gns-nav.js?v=12',
   'gns-web-session.js',
-  'gns-web-session.js?v=4',
-  'gns-hero3d.js?v=19',
-  'gns-student3d.js?v=8',
+  'gns-web-session.js?v=5',
   'manifest-student.webmanifest',
   'apple-touch-icon.png',
   'icon-student-192.png',
@@ -46,9 +42,10 @@ self.addEventListener('install', function (e) {
   self.skipWaiting();
   e.waitUntil(
     caches.open(VER).then(function (c) {
+      /* ⚡ 2026-12-23 — 'reload'(무조건 다시 받기) → 'no-cache'(바뀐 파일만 다시 받기). 사이트를 고칠 때마다 앱 첫 실행에서 2MB 를 통째로 다시 받아 느려지던 것 */
       /* 하나가 없어도 설치는 계속되게 파일마다 따로 담는다 */
       return Promise.all(SHELL.map(function (u) {
-        return c.add(new Request(u, { cache: 'reload' })).catch(function () { });
+        return c.add(new Request(u, { cache: 'no-cache' })).catch(function () { });
       }));
     }).then(function () {
       return caches.open(KEEP).then(function (k) {
