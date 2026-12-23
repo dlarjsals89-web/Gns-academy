@@ -2021,6 +2021,8 @@ window.GNS = GNS;
   var DOM = {}, TIER = {}, LANE_IX = {};
   DOMAINS.forEach(function (d, i) { d.index = i; DOM[d.id] = d; LANE_IX[d.id] = i; });
   TIERS.forEach(function (t, i) { t.index = i; TIER[t.id] = t; });
+  /* 학생 학년 '심화(adv)' — 3D 안에서는 미적2·기하 두 섬으로 나뉘어 있어, 예전엔 모르는 학년으로 보고 중1로 바꿔 저장했다(2026-12-23 고침) */
+  if (!TIER.adv && TIER.cal2) TIER.adv = { id: 'adv', label: '기하·미적분2', short: '심화', stage: 'high', exam: true, index: TIER.cal2.index };
 
   var EXAM_TIERS = TIERS.filter(function (t) { return t.exam; });
   var BAND_IX = {};
@@ -2381,7 +2383,7 @@ window.GNS = GNS;
   }
   function makeStudent(raw) {
     raw = raw || {};
-    var grade = (raw.grade && TIER[raw.grade] && TIER[raw.grade].exam) ? raw.grade : 'm1';
+    var grade = (raw.grade === 'adv' || (raw.grade && TIER[raw.grade] && TIER[raw.grade].exam)) ? raw.grade : 'm1';
     var name = String(raw.name == null ? '' : raw.name).trim().slice(0, 20);
     var st = {
       id: (typeof raw.id === 'string' && raw.id) ? raw.id : newStuId(),
@@ -13804,6 +13806,6 @@ window.GNS = GNS;
 
 </script>
 <script src="gns-web-session.js?v=4"></script>
-<script src="gns-nav.js?v=11" data-student-only="1"></script>
+<script src="gns-nav.js?v=12" data-student-only="1"></script>
 </body>
 </html>
