@@ -195,7 +195,7 @@ $("autoDl").onchange=async e=>{clearInterval(AUTO_T);if(!e.target.checked)return
  const run=async()=>{try{await $("list").onclick();if(LIST.length)await saveAll(h)}catch(err){log("자동 저장 실패 · "+(err.message||err))}};
  log("🔁 자동 저장 켜짐 · "+h.name+" · 5분마다");run();AUTO_T=setInterval(run,5*60e3)};
 async function saveAll(root){const code=$("code").value.trim();
- /* 📁 2026-12-21: 시험장 자동 저장과 같은 방식(gns-archive-sync.js) — 같은 학생·단원·단계는 마지막 시험지로 덮어쓴다 */
+ /* 📁 2026-12-21: 시험장 자동 저장과 같은 방식(gns-archive-sync.js) — 날짜·시각이 붙은 이름이라 덮어쓰지 않는다 */
  if(!root){alert("폴더 저장은 PC 크롬·엣지에서 돼요.");return}
  if(code)GnsArchiveSync.setCode(code);
  $("save").disabled=true;
@@ -216,5 +216,5 @@ $("up").onclick=async()=>{const sid=$("stu").value,s=studs.find(x=>String(x.id)=
  try{await fn({action:"hw-save",student_id:sid,student_name:s?s.name:"",image:sheetData},60000);$("upMsg").textContent="✓ "+(s?s.name:"")+" 학생의 글씨 등록지를 저장했어요. 다음 채점부터 함께 참고합니다."}
  catch(e){$("upMsg").textContent="저장 실패: "+(e.message||e);$("up").disabled=false}};
 }
-</script><script src="gns-nav.js?v=11"></script>
+</script><script src="gns-archive-sync.js?v=2"></script><script src="gns-nav.js?v=11"></script>
 </body></html>
