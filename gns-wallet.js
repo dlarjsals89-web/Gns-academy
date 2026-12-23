@@ -3778,7 +3778,7 @@ var AV_SPR = {"v":"v12-sd","scale":0.55,"fixed":{"cx":515,"feet":1414,"hh":1338}
     av3dWait = [cb];
     var fin = function (ok) { var w = av3dWait || []; av3dWait = null; w.forEach(function (f) { try { f(ok); } catch (e) { } }); };
     function ld(src, next) { var sc = document.createElement('script'); sc.src = AV3D_BASE + src; sc.onload = next; sc.onerror = function () { fin(false); }; document.head.appendChild(sc); }
-    var go = function () { if (window.GNS_HERO3D && window.GNS_HERO3D.studentViewer) return fin(true); ld('gns-hero3d.js?v=22', function () { fin(!!(window.GNS_HERO3D && window.GNS_HERO3D.studentViewer)); }); };
+    var go = function () { if (window.GNS_HERO3D && window.GNS_HERO3D.studentViewer) return fin(true); ld('gns-hero3d.js?v=23', function () { fin(!!(window.GNS_HERO3D && window.GNS_HERO3D.studentViewer)); }); };
     if (window.THREE) go(); else ld('vendor/three-r128.min.js', go);
   }
   function avPicker(el, initial, onChange) {

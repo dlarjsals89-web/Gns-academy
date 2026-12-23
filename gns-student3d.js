@@ -801,7 +801,7 @@
   }
 
   /* 🎭 춤에 맞는 표정 — 기본 표정('반짝')일 때만 바꿔 준다 */
-  var DANCE_FACE = { groove: 'sparkle', parapara: 'wink', catdance: 'cat', heart: 'heart', shuffle: 'grin', robot: 'focus', armwave: 'happy', floss: 'cool', cheer: 'happy', gise: 'star', spin: 'grin', jump: 'surprise', hop: 'surprise', victory: 'happy', proud: 'grin', idol: 'wink', wave: 'happy', walk: 'sparkle', idle: 'sparkle' };
+  var DANCE_FACE = { groove: 'sparkle', parapara: 'wink', catdance: 'cat', heart: 'heart', shuffle: 'grin', robot: 'focus', armwave: 'happy', floss: 'cool', cheer: 'happy', gise: 'star', spin: 'grin', jump: 'surprise', hop: 'surprise', victory: 'happy', proud: 'sparkle', idol: 'wink', wave: 'happy', walk: 'sparkle', idle: 'sparkle' };
 
   /* =====================================================================
      🕺 3D 춤 — 코인 상점 춤 id 와 같다. 값: 라디안 · y 는 월드(학생 키 2.5)
@@ -852,11 +852,11 @@
   /* 🏛️ 내 건물 자랑(원장님 2026-12-23) — 오른쪽(+x)의 건물을 두 손으로 소개 → 허리에 손 얹고 뿌듯하게 끄덕 → 건물 높이를 쓸어 올리며 '이만큼!' → 엄지로 나를 가리킴 */
   DANCE.proud = (function () {
     var K = [
-      { aRz: 1.45, aRx: -0.35, eRx: -0.25, aLz: -0.55, aLx: -1.05, aLy: 0.5, eLx: -0.55, hy: 0.55, hx: -0.05, by: 0.22, bz: -0.05, bx: -0.03 },
+      { aRz: 1.12, aRx: -0.45, eRx: -0.3, eRz: 0.2, aLz: -0.55, aLx: -1.05, aLy: 0.5, eLx: -0.55, hy: 0.55, hx: -0.05, by: 0.22, bz: -0.05, bx: -0.03 },
       { aRz: 0.95, aRx: 0.35, eRz: -1.75, eRx: -0.3, aLz: -0.95, aLx: 0.35, eLz: 1.75, eLx: -0.3, bx: -0.12, hx: -0.1, hy: 0, by: 0 },
-      { aRz: 1.15, aRx: -0.3, eRx: -0.1, aLz: -0.95, aLx: 0.35, eLz: 1.75, eLx: -0.3, hy: 0.5, hx: 0.05, by: 0.15, bz: -0.04 },
-      { aRz: 2.45, aRx: -0.25, eRx: -0.05, aLz: -0.95, aLx: 0.35, eLz: 1.75, eLx: -0.3, hy: 0.45, hx: -0.28, by: 0.15, bx: -0.08, y: 0.05 },
-      { aRz: 1.4, aRx: -0.3, eRx: -0.2, aLz: -0.3, aLx: -0.75, eLx: -2.05, eLz: 0.35, hy: -0.05, hz: -0.1, bx: -0.1, by: 0.05 }
+      { aRz: 0.95, aRx: -0.4, eRx: -0.1, aLz: -0.95, aLx: 0.35, eLz: 1.75, eLx: -0.3, hy: 0.5, hx: 0.05, by: 0.15, bz: -0.04 },
+      { aRz: 1.75, aRx: -0.45, eRx: -0.05, eRz: 0.35, aLz: -0.95, aLx: 0.35, eLz: 1.75, eLx: -0.3, hy: 0.45, hx: -0.28, by: 0.15, bx: -0.08, y: 0.05 },
+      { aRz: 1.1, aRx: -0.4, eRx: -0.2, eRz: 0.15, aLz: -0.3, aLx: -0.75, eLx: -2.05, eLz: 0.35, hy: -0.05, hz: -0.1, bx: -0.1, by: 0.05 }
     ], D = [2.2, 1.8, 0.7, 1.5, 1.8], TT = 8;
     return function (t) {
       var u = ((t % TT) + TT) % TT, i = 0; while (u > D[i]) { u -= D[i]; i++; }

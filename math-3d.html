@@ -4291,6 +4291,9 @@ window.GNS = GNS;
   }
   /* 버거우면 단계적으로 낮춘다: 0 → 그림자 끔(10차: 가장 비싼 것부터) → 해상도 1.5배 → 1.25배 → 후처리 끔
      10차: 가만히 둬서 일부러 천천히 그린 시간(frameGap)은 재지 않는다 — fpsAvg 는 쉬지 않고 그릴 때만 갱신(animate) */
+  /* 낮춘 단계는 이 기기에 사흘 동안 기억해, 느린 폰은 다음에 처음부터 가볍게 시작한다 */
+  var PFX_KEY = 'gns-3d-lite-level-v1';
+  function pfxRemember() { try { localStorage.setItem(PFX_KEY, JSON.stringify({ l: PFX.level, at: Date.now() })); } catch (e) { } }
   function pfxAdapt(nowMs) {
     if (!PFX.checkAt) { PFX.checkAt = nowMs + 4500; return; }
     if (nowMs < PFX.checkAt || qualityMode === 'lite') return;
@@ -4298,7 +4301,7 @@ window.GNS = GNS;
     if (fpsFresh < 20) return;   /* 지난 검사 뒤로 제대로 잰 프레임이 모자라면(쉬는 중) 판단하지 않는다 */
     fpsFresh = 0;
     if (fpsAvg > 0 && fpsAvg < 34 && PFX.level < 4) {
-      PFX.level++;
+      PFX.level++; setTimeout(pfxRemember, 0);
       var cur = renderer.getPixelRatio();
       if (PFX.level === 1) {
         if (RENDER_OK && renderer.shadowMap.enabled) {
@@ -6977,7 +6980,7 @@ window.GNS = GNS;
     var sp = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, opacity: 0 }));
     sp.center.set(0.5, 0.04); sp.scale.set(2.5, 3.125, 1); sp.position.y = 0.02;
     g.add(sp);
-    var foot = sprite(TEX.glow, 0xFFF2CE, 2.4, 0.35); foot.position.y = 0.08; g.add(foot);
+    var foot = sprite(TEX.glow, 0xFFF2CE, 2.4, 0.35); foot.position.y = 0.08; foot.userData.foot = 1; g.add(foot);
     /* 🧑‍🎓 3D 학생 캐릭터(student-*.glb)가 서는 자리 — 준비되면 그림(sprite)은 숨긴다 */
     var hold = new THREE.Group(); g.add(hold);
     return { group: g, sprite: sp, unitId: unitId, poseIdx: seedOf(unitId) % STATUE_POSES.length, mode: '', badge: null, badgeText: '',
@@ -6994,7 +6997,7 @@ window.GNS = GNS;
     if (window.GNS_HERO3D && window.GNS_HERO3D.buildStudent) return true;
     if (!STU3D_LOAD) {
       STU3D_LOAD = 1;
-      var sc = document.createElement('script'); sc.src = 'gns-hero3d.js?v=22';
+      var sc = document.createElement('script'); sc.src = 'gns-hero3d.js?v=23';
       sc.onload = function () { STU3D_LOAD = 2; };
       sc.onerror = function () { STU3D_LOAD = 0; };
       document.head.appendChild(sc);
@@ -10696,6 +10699,23 @@ window.GNS = GNS;
     WORLD_FX.push({ s: s, g: isl.group, t: 0, dur: big ? 1.2 : 0.8, big: big, base: big ? 16 : 10 });
   }
 
+  /* ⚡ 첫 로딩 — 시작할 때는 지금 보이는 섬의 건물만 세우고, 다른 섬 건물은 화면이 뜬 뒤 한 섬씩 채운다(그 섬에 들어가면 그 자리에서 바로) */
+  var LAZY = { boot: true, done: false, home: null, go: {}, q: {} };
+  function lazyWait(isl) { return !LAZY.done && !LAZY.go[isl.id] && (LAZY.boot || (isl.id !== LAZY.home && isl.id !== view)); }
+  function lazyFlush(id) {
+    if (LAZY.done || !islById[id]) return; LAZY.go[id] = 1; if (!LAZY.q[id]) return; delete LAZY.q[id];
+    var isl = islById[id], list = islList(isl.tier);
+    for (var j = 0; j < list.length; j++) { var stg = Math.min(4, floorOfUnit(list[j])); if (CELE.hold[list[j].id] != null) stg = Math.min(stg, CELE.hold[list[j].id]); setUnitBuilding(isl, list[j], stg); }
+  }
+  function lazyStep() {
+    var ids = Object.keys(LAZY.q); if (!ids.length) { LAZY.done = true; return; }
+    if (SCROLL.goal == null && !fly.active && !(CURT.u > 0) && !(CELE && CELE.playing)) {
+      var at = CLIMB_ISLES[Math.round(SCROLL.s)], ix = CLIMB_ISLES.indexOf(at);
+      ids.sort(function (a, b) { var x = CLIMB_ISLES.indexOf(a), y = CLIMB_ISLES.indexOf(b); return Math.abs((x < 0 ? 99 : x) - ix) - Math.abs((y < 0 ? 99 : y) - ix); });
+      try { lazyFlush(ids[0]); } catch (e) { delete LAZY.q[ids[0]]; }
+    }
+    setTimeout(lazyStep, 180);
+  }
   /* ---------- 진행 데이터 → 건물 동기화 ---------- */
   function refreshVisuals() {
     var counts = {};
@@ -10718,7 +10738,7 @@ window.GNS = GNS;
           else if (stg > sv) { cPend.push({ isl: isl, u: u, from: sv, to: stg }); CELE.hold[u.id] = sv; }
         }
         if (CELE.hold[u.id] != null) showStg = Math.min(stg, CELE.hold[u.id]);
-        setUnitBuilding(isl, u, showStg);
+        if (lazyWait(isl) && !cPend.some(function (q) { return q.isl === isl; })) LAZY.q[isl.id] = 1; else setUnitBuilding(isl, u, showStg);
       }
       counts[isl.id] = c;
     }
@@ -11153,7 +11173,7 @@ window.GNS = GNS;
   }
   function curtainScroll() {   /* 전체 보기에서 밀 때 — 손가락을 따라 닫혔다 열린다. 하늘 위 수능 성은 가리지 않는다 */
     if (CURT.anim) return;
-    var now = performance.now(), dt = Math.min(0.1, (now - (CURT.at || now)) / 1000), want = 0; CURT.at = now;
+    var now = performance.now(), dt = Math.min(0.25, (now - (CURT.at || now)) / 1000), want = 0; CURT.at = now;
     if (Math.ceil(SCROLL.s - 0.001) > REACH.ix) {   /* 와 본 섬끼리는 구름 없이 */
       var d = Math.abs(SCROLL.s - Math.round(SCROLL.s));
       want = Math.max(0, Math.min(1, (d - 0.05) / 0.27));
@@ -11172,7 +11192,7 @@ window.GNS = GNS;
       if (t < IN) { k = t / IN; k = 1 - (1 - k) * (1 - k); }
       else if (t < IN + KEEP) k = 1;
       else { k = 1 - (t - IN - KEEP) / OUT; if (k > 0) k = k * k * (3 - 2 * k); }
-      if (k <= 0) { CURT.anim = 0; CURT.u = 0; curtainSet(0, -20); return; }
+      if (t >= IN + KEEP && k <= 0) { CURT.anim = 0; CURT.u = 0; curtainSet(0, -20); return; }
       curtainSet(Math.max(0.002, k), -20); requestAnimationFrame(go);
     })();
   }
@@ -12215,11 +12235,12 @@ window.GNS = GNS;
     var ped = new THREE.Group(), st = stdMat(0xF3EBDD, { roughness: 0.7 }), gd = stdMat(0xE6B23C, { roughness: 0.35, metalness: 0.5 });
     put(ped, new THREE.CylinderGeometry(0.82, 0.92, 0.5, 40), st, 0, -0.27, 0); put(ped, new THREE.CylinderGeometry(0.86, 0.86, 0.09, 40), gd, 0, -0.045, 0);
     put(ped, new THREE.CylinderGeometry(1.08, 1.18, 0.45, 40), st, 0, -0.74, 0); put(ped, new THREE.CylinderGeometry(1.12, 1.12, 0.08, 40), gd, 0, -0.55, 0);
+    dg.children.forEach(function (o) { if (o.userData.foot) hide(o); });   /* 발밑 빛이 다리를 희게 비추지 않게 */
     dg.add(ped);
     /* 🏛️ 자랑할 내 건물 — 같은 건물을 작은 모형으로 옆 받침대에 올린다(모양은 원래 건물 것을 그대로 함께 쓴다) */
     var mini = new THREE.Group(), src = rec.group.children[0], cl = src.clone(true), bx = new THREE.Box3(), sz = new THREE.Vector3(), ct = new THREE.Vector3();
     cl.position.set(0, 0, 0); cl.rotation.set(0, 0, 0); cl.scale.set(1, 1, 1); cl.visible = true; cl.updateMatrixWorld(true); bx.setFromObject(cl); bx.getSize(sz); bx.getCenter(ct);
-    var mk = Math.min(2.7 / Math.max(0.1, sz.y), 2.4 / Math.max(0.1, sz.x, sz.z)); cl.scale.setScalar(mk); cl.position.set(-ct.x * mk, -bx.min.y * mk, -ct.z * mk);
+    var mk = Math.min(2.7 / Math.max(0.1, sz.y), 2.4 / Math.max(0.1, sz.x, sz.z)); cl.scale.setScalar(mk); cl.position.set(-ct.x * mk, -Math.max(0, bx.min.y) * mk, -ct.z * mk);   /* 언덕 밑 바위 끝은 받침대 속으로 */
     mini.add(cl); put(mini, new THREE.CylinderGeometry(1.3, 1.4, 0.5, 40), st, 0, -0.27, 0); put(mini, new THREE.CylinderGeometry(1.34, 1.34, 0.09, 40), gd, 0, -0.045, 0);
     put(mini, new THREE.CylinderGeometry(1.5, 1.6, 0.45, 40), st, 0, -0.74, 0); put(mini, new THREE.CylinderGeometry(1.54, 1.54, 0.08, 40), gd, 0, -0.55, 0);
     mini.position.set(2.7, 0, -0.35); mini.visible = false; dg.add(mini);
@@ -12349,6 +12370,7 @@ window.GNS = GNS;
     inspClose(true);
     ERA_ZOOM.id = null; eraCenterTools(true);
     if (name !== 'all' && !islById[name]) name = 'all';
+    if (name !== 'all') lazyFlush(name);
     if (!instant && !opts.quiet && name !== view && name !== 'all' && !(CELE && CELE.playing) &&
         (view !== 'all' || (SCROLL.ready && CLIMB_ISLES[Math.round(SCROLL.s)] !== name)) &&
         !(CLIMB_ISLES.indexOf(name) >= 0 && CLIMB_ISLES.indexOf(name) <= REACH.ix && (view === 'all' || (CLIMB_ISLES.indexOf(view) >= 0 && CLIMB_ISLES.indexOf(view) <= REACH.ix)))) { curtainJump(); instant = true; }
@@ -13030,7 +13052,7 @@ window.GNS = GNS;
     if (!heroLibsReady.go) { if (!heroLibsReady.t) heroLibsReady.t = setTimeout(function () { heroLibsReady.go = 1; try { refreshResidents(); } catch (e) { } }, 6000); return false; }
     heroLibs = 1;
     function ld(src, cb) { var sc = document.createElement('script'); sc.src = src; sc.onload = cb; sc.onerror = function () { heroLibs = 0; }; document.head.appendChild(sc); }
-    function step2() { if (window.GNS_HERO3D) { heroLibs = 2; try { refreshResidents(); } catch (e) { } return; } ld('gns-hero3d.js?v=22', function () { heroLibs = 2; try { refreshResidents(); } catch (e) { } }); }
+    function step2() { if (window.GNS_HERO3D) { heroLibs = 2; try { refreshResidents(); } catch (e) { } return; } ld('gns-hero3d.js?v=23', function () { heroLibs = 2; try { refreshResidents(); } catch (e) { } }); }
     if (window.GNS_HEROES_108) step2(); else ld('heroes-108.js?v=10', step2);
     return false;
   }
@@ -13819,13 +13841,20 @@ window.GNS = GNS;
      시작 · 외부(검증 도구) 손잡이
      ================================================================== */
   (function boot() {
+    (function () {   /* 지난번에 버거워 낮췄던 기기 — 그 단계로 시작 */
+      var m = null; try { m = JSON.parse(localStorage.getItem(PFX_KEY)); } catch (e) { }
+      if (!m || !(m.l > 0) || Date.now() - m.at > 3 * 864e5 || !RENDER_OK || qualityMode === 'lite') return;
+      PFX.level = Math.min(4, m.l); renderer.shadowMap.enabled = false; sun.castShadow = false;
+      if (PFX.level >= 2) { renderer.setPixelRatio(Math.min(renderer.getPixelRatio(), PFX.level >= 3 ? 1.25 : 1.5)); renderer.setSize(window.innerWidth, window.innerHeight); }
+      if (PFX.level >= 4) PFX.on = false; else if (PFX.level >= 2 && PFX.on) pfxResize();
+    })();
     applyLayout(wantedLayout());
     applyQualityInitial();
     function applyQualityInitial() {
       Array.prototype.forEach.call(document.querySelectorAll('#mode-seg button'), function (b) { b.classList.toggle('on', b.dataset.mode === qualityMode); });
     }
     setMood('all', true); applyLive();
-    refreshVisuals();
+    refreshVisuals(); LAZY.boot = false; LAZY.home = 'basic';
     updateStudentUI();
     if (!GUEST) cloudInit();   /* 🌐 체험판은 클라우드 동기화를 하지 않는다 */
     /* 🗺️ 진도표로 가기 — 누를 때 지금 학생으로 연결 */
@@ -13852,13 +13881,15 @@ window.GNS = GNS;
         else { stuStore.selected = null; updateStudentUI(); }
       }
     }
+    LAZY.home = studentHomeId() || CLIMB_ISLES[scrollHomeIx()] || 'basic'; lazyFlush(LAZY.home); lazyFlush('castle');
     if (startView && (startView === 'all' || islById[startView])) setView(startView, true);
     else setView('all', true);
     if (q.get('unit') && byId[q.get('unit')]) setTimeout(function () { selectUnit(q.get('unit')); }, 300);
     updateHintForView();
     animate();
+    setTimeout(lazyStep, 900);
     /* 구름 막 그림은 화면이 뜬 뒤 한가할 때 미리 그려 둔다 */
-    setTimeout(function () { (window.requestIdleCallback || function (f) { f(); })(function () { try { curtainEl(); } catch (e) { } }); }, 3500);
+    setTimeout(function () { (window.requestIdleCallback || function (f) { f(); })(function () { try { curtainEl(); } catch (e) { } }, { timeout: 2500 }); }, 2500);
   })();
 
   window.__HSL = {
