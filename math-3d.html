@@ -1055,6 +1055,7 @@ html.gns-guest #grade-bar{bottom:calc(env(safe-area-inset-bottom) + 14px)}
 .gb-seg.is-view{outline:3px solid #2F6FE0;outline-offset:-3px;font-weight:900}
 .gb-seg.is-annex{background:rgba(226,214,246,.92);color:#4B3A78;line-height:1}
 .gb-seg.is-annex small{display:block;font-size:9px;font-weight:800;color:#7A64B0;margin-bottom:1px}
+.gb-seg.is-annex.is-done{background:rgba(74,58,122,.94);color:#fff}.gb-seg.is-annex.is-done small{color:#D9CBFF}
 .gb-seg.is-annex.is-now{background:linear-gradient(#F8D271,#E3A93A);color:#3A2A08}
 .gb-seg.is-annex.is-now small{color:#7A4A00}
 @media (max-width:600px){#grade-bar{display:grid;grid-template-columns:repeat(7,1fr);width:calc(100vw - 16px)}.gb-seg{padding:10px 2px;min-height:44px;font-size:13px;border-bottom:1px solid rgba(255,255,255,.16)}}
@@ -1247,10 +1248,10 @@ create policy gns_state_rw on public.gns_state
     <div class="filter-card">
       <h3>이 화면 쓰는 법</h3>
       <p class="hintmini" style="margin:0">
-        · 아래 <b>학년 칸</b>을 누르면 그 섬 안으로 바로 들어가요. 섬 위의 <b>이름표</b>(초4, 중1 …)를 눌러도 돼요. 화면을 위아래로 밀면 다른 섬이 보여요.<br>
+        · 아래 <b>학년 칸</b>을 누르면 그 섬 안으로 바로 들어가요. 섬 위의 <b>이름표</b>(초4, 중1 …)를 눌러도 돼요. 화면을 옆으로 밀면 구름이 걷히며 다음 섬이 나와요.<br>
         · <b>수능 성</b>은 확통 바로 위에 있어요. 미적2·기하는 수능 범위 밖이라 성 옆 <b>심화 별관</b>에 있어요.<br>
-        · <b>건물</b>을 누르면 무슨 공부인지 나와요. <b>먼저 배울 단원</b>과 <b>다음에 배울 단원</b>도 함께 빛나요.<br>
-        · 섬 안에서는 <b>한 손가락으로 밀면</b> 돌아가고, <b>두 손가락으로 벌리면</b> 커져요.<br>
+        · 섬 안에서 <b>건물</b>을 누르면 그 건물만 가까이 보여요. 한 손가락으로 밀면 돌려 볼 수 있어요. <b>이어진 단원 보기</b>도 거기 있어요.<br>
+        · 섬 안에서 <b>옆으로 밀면</b> 옆 섬으로 가요. 도전까지 통과한 단원은 <b>내 동상</b>을 크게 볼 수 있어요.<br>
         · 노란 <b>🏝️ 전체 섬 보기</b>를 누르면 처음 화면으로 돌아가요.<br>
         · 학생을 고르면 그 학생이 <b>실제로 통과한 만큼</b> 건물이 올라가요. 학생을 안 고르면 아래 <b>체험 +1층</b>으로 미리 볼 수 있어요.
       </p>
@@ -1469,10 +1470,10 @@ const GNS = (function () {
 
   /* 수능 수학 완주 지점 — 2022 개정 수능 수학 범위는 공통수학1·2 + 선택(대수·미적분Ⅰ·확률과 통계)까지 */
   const GOAL = {
-    title: '수능 수학 완주',
-    short: '수능 완주',
-    sub: '2022 개정 수능 수학 = 공통수학1·2 + 대수 · 미적분Ⅰ · 확률과 통계',
-    note: '기하 · 미적분Ⅱ는 수능 수학 범위 밖의 심화 확장입니다. 여기까지 오면 수능 수학은 이미 완주입니다.'
+    title: '수능 수학 완공',
+    short: '수능 완공',
+    sub: '2022 개정 수능 수학 = 공통수학1·2 + 대수 · 미적분1 · 확률과 통계',
+    note: '기하 · 미적분2는 수능 수학 범위 밖의 심화 확장입니다. 여기까지 오면 수능 수학은 이미 완공입니다.'
   };
 
   /* [id, 이름, 티어, 영역, 설명] — 티어 순서 = 초4 → 수능 범위 끝(확률과 통계) → 수능 밖 심화 */
@@ -3262,7 +3263,7 @@ window.GNS = GNS;
       stuPillIco.textContent = '👩‍🎓';
       stuPillName.textContent = st.name;
       stuPillSub.textContent = TIER[st.grade].label + (st.memo ? ' · ' + st.memo : '');
-      stuPillPct.textContent = '전체 ' + progStats(st).pct + '%';   /* 6차 회의 V5 — 무엇의 %인지 '전체'를 붙인다 */
+      var psp = progStats(st); stuPillPct.textContent = (psp.csatLeft === 0 ? '수능 완공 · ' : '전체 ') + psp.pct + '%';   /* 6차 회의 V5 — 무엇의 %인지 '전체'를 붙인다 */
       stuPillPct.hidden = false;
       stuPillLock.hidden = !isLocked(st);
       stuPill.title = st.name + ' · ' + TIER[st.grade].label + ' — 이 학생의 진도만 표시·저장합니다' + (isLocked(st) ? ' (학생 비밀번호로 잠김)' : '');
@@ -3767,7 +3768,7 @@ window.GNS = GNS;
     pad.score = Math.max(0, Math.min(100, Math.round(+pad.score || 0)));
     var score = pad.score, pass = score >= s.pass;
     var rec = addExamRecord({ unit: u.id, stage: s.id, score: score, total: 100, correct: score, items: 100, at: Date.now(), studentId: st.id, name: st.name, demo: false, pass: pass });
-    st.exams = (st.exams || []).concat([{ id: rec.id, unit: u.id, stage: s.id, score: score, at: rec.at, pass: pass }]).slice(-80);
+    st.exams = (st.exams || []).concat([{ id: rec.id, unit: u.id, stage: s.id, score: score, at: rec.at, pass: pass }]).slice(-200);
     st.conquest = st.conquest || {};
     if (pass) {
       var c = st.conquest[u.id] || (st.conquest[u.id] = {});
@@ -10322,7 +10323,7 @@ window.GNS = GNS;
     if (_bq.get('build')) CELE.ret = 'map';
   } catch (e) { }
   var ERA_ANIMS = [];
-  var CELE_STAGE = { 1: '1층 개념', 2: '2층 계산력', 3: '3층 응용 — 완공', 4: '4층 도전' };
+  var CELE_STAGE = { 1: '개념', 2: '계산력', 3: '응용', 4: '도전' };
   function celeAll() { try { return JSON.parse(localStorage.getItem(CELE.key) || '{}') || {}; } catch (e) { return {}; } }
   function celeSaveAll(all) { try { localStorage.setItem(CELE.key, JSON.stringify(all)); } catch (e) { } }
   function celeSid() { var st = currentStudent(); return st ? String(st.id || 'guest') : null; }
@@ -10459,7 +10460,7 @@ window.GNS = GNS;
       var isl = islById[id];
       if (isl && celeIslandFull(isl)) {
         climbRefresh();
-        celeBanner('🏆 ' + (THEME[id].era || THEME[id].name) + ' 섬 완공! 모든 건축물이 완성됐어요');
+        celeBanner('🏆 ' + ((TIER[isl.tier] || {}).label || THEME[id].name) + ' 섬 완공! 모든 건축물이 완성됐어요');
         setView(id); return celeWait(1800, next);
       }
       next();
@@ -10500,7 +10501,7 @@ window.GNS = GNS;
         var d = rec ? eraBuildReveal(it.isl, rec, it.to >= 4 ? prevTop : (prevTop > 0 && !big ? prevTop * 0.7 : 0), big) : 0;
         celeMark(it.u, it.to);
         var nm = (rec && rec.role && rec.role.name) || roleOfUnit(it.u).name;
-        celeBanner('🏗️ ' + nm + ' 건설 중… · ' + it.u.name + ' ' + (CELE_STAGE[it.to] || (it.to + '층')) + ' 통과!');
+        celeBanner('🏗️ ' + nm + ' 건설 중… · ' + it.u.name + ' ' + (CELE_STAGE[it.to] || (it.to + '층')) + ' 통과!' + (it.to === 3 ? ' 단원 완공!' : ''));
         celeWait(Math.max(900, d * 1000), function () {
           if (big) celeBanner('🏛️ ' + nm + ' 완공! — ' + it.u.name);
           i++; celeWait(big ? 1500 : 600, step);
@@ -11535,18 +11536,20 @@ window.GNS = GNS;
     });
     document.body.appendChild(layer); document.body.appendChild(bar);
   }
+  function annexFull(id) { var st = GUEST ? null : currentStudent(), isl = islById[id]; return !!(st && isl && isl.lots.length && isl.lots.every(function (l) { return floorOfUnit(l.u) >= 3; })); }
   function gbUpdate() {
     gbBuild();
     Array.prototype.forEach.call(document.querySelectorAll('#grade-bar .gb-seg'), function (b) {
       var it = CLIMB.isl[b.dataset.id] || {};
       var anx = ANNEX_ISLES.indexOf(b.dataset.id) >= 0;
-      b.className = 'gb-seg ' + (anx ? ('is-annex' + (CLIMB.nowIsl === b.dataset.id ? ' is-now' : '')) : (it.state === 'done' ? 'is-done' : (!CLIMB.noMark && (it.state === 'frontier' || it.state === 'current')) ? 'is-now' : 'is-future')) + (view === b.dataset.id ? ' is-view' : '');
+      b.className = 'gb-seg ' + (anx ? ('is-annex' + (CLIMB.nowIsl === b.dataset.id ? ' is-now' : annexFull(b.dataset.id) ? ' is-done' : '')) : (it.state === 'done' ? 'is-done' : (!CLIMB.noMark && (it.state === 'frontier' || it.state === 'current')) ? 'is-now' : 'is-future')) + (view === b.dataset.id ? ' is-view' : '');
     });
     var homeId = studentHomeId();
     Object.keys(GB.chips).forEach(function (id) {
       var it = CLIMB.isl[id] || {}, c = GB.chips[id];
       c.classList.toggle('is-now', !CLIMB.noMark && (it.state === 'frontier' || it.state === 'current'));
       c.classList.toggle('is-done', it.state === 'done');
+      if (id === 'castle') { var cEm = c.querySelector('em'), cT = CLIMB.csatLeft === 0 && currentStudent() ? '완공' : '목표'; if (cEm && cEm.textContent !== cT) { cEm.textContent = cT; c._base = c.innerHTML; } }
       /* 📍 10차(회의) — 고른 학생의 지금 학년 섬 위에 '지금 여기' 표시(글자 이름표 하나, 3D 물체 없음) */
       var here = false;   /* 10차: '지금 여기'는 빛기둥 꼭대기 이름표(단원 이름 포함)로 옮김 */
       if (here !== c._here) { c._here = here; c._h = 0; c.innerHTML = (here ? '<i class="here">📍 지금 여기</i>' : '') + c._base; }
@@ -11557,7 +11560,7 @@ window.GNS = GNS;
   /* 고른 학생의 지금 학년 섬(학생 없음·체험판이면 없음) */
   function studentHomeId() {
     var st = GUEST ? null : currentStudent();
-    if (!st || !st.grade || !TIER[st.grade]) return null;
+    if (!st || !st.grade || (!TIER[st.grade] && st.grade !== 'adv')) return null;
     var nu0 = studentNowUnit(st);   /* 6차 회의 — '지금 여기' 단원이 있는 섬(학년을 다 끝냈으면 다음 학년 섬) */
     var id = tierThemeId(nu0 ? nu0.tier : st.grade);
     if (ANNEX_ISLES.indexOf(id) >= 0) return 'castle';   /* 심화(미적2·기하) 학생은 수능 성 앞에서 시작 */

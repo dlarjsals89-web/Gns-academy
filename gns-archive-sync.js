@@ -3,9 +3,10 @@
    ----------------------------------------------------------------------------
    · 클라우드 보관함(gns_exam_archive)에서 아직 PC에 없는 시험지를 골라 둔 폴더에 저장한다.
    · 저장 위치: <고른 폴더>/GNS 시험지/<학생>/<단원 단계>/
-        채점_1쪽.jpg · 채점_2쪽.jpg · 원본_1쪽.jpg · 원본_2쪽.jpg · 답.txt
-     → 같은 학생 · 같은 단원 · 같은 단계 시험지는 **마지막에 확정한 시험지로 덮어쓴다** (파일이 쌓이지 않음)
-   · 시험장(exam-zone.html)이 매일 밤 12시(꺼져 있었으면 다음에 켤 때) 자동으로 부른다.
+        2026-12-23_1824_92점_v01_채점_1쪽.jpg … 원본_2쪽.jpg · 답.txt
+     → 날짜·시각이 이름에 들어가 예전 사진을 덮어쓰지 않는다 (2026-12-23 원장님)
+     → 1년 지난 사진은 원장님 PC의 예약 작업(클로드/도구/gns-photo-clean.py)이 지운다 · 답.txt 는 남긴다
+   · 시험장(exam-zone.html)이 1분마다 새로 확정된 시험지를 자동으로 저장한다.
      시험지 보관함(archive.html)의 내려받기 버튼도 같은 방식으로 저장한다.
    · 폴더 기억: IndexedDB gns-archive-dir (archive.html 과 같은 저장 — 한쪽에서 고르면 양쪽에서 쓴다)
    · 원장님 코드: localStorage gns-print-staff-v1 (인쇄실·보관함과 같은 코드)
@@ -61,7 +62,6 @@
   function dataToBlob(d) { var m = /^data:([^;]+);base64,(.*)$/.exec(d || ''); if (!m) return null; var bin = atob(m[2]); var a = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return new Blob([a], { type: m[1] }); }
   async function sub(dir, name) { return dir.getDirectoryHandle(name, { create: true }); }
   async function put(dir, name, blob) { var f = await dir.getFileHandle(name, { create: true }); var w = await f.createWritable(); await w.write(blob); await w.close(); }
-  async function del(dir, name) { try { await dir.removeEntry(name); } catch (e) { } }
   function noteOf(a) { var n = String(a.steps || '').trim(); if (!n || !/[①②③④⑤]/.test(n)) return ''; var d = a.points != null && a.max != null ? Number(a.max) - Number(a.points) : 0; return ((d > 0 ? '-' + (Math.round(d * 10) / 10) + '점 ' : '') + n).slice(0, 60); }
   function markedBlob(dataUrl, marks) {
     return new Promise(function (res) {
@@ -94,24 +94,28 @@
   }
   function ansText(it) {
     return '학생: ' + (it.student_name || '') + '\n단원: ' + (it.unit_label || it.unit || '') + '\n단계: ' + (STAGE[it.stage] || it.stage || '') + '\n점수: ' + (it.score != null ? it.score : '') +
-      '\n확정: ' + new Date(it.confirmed_at).toLocaleString('ko-KR') + (it.exam_code ? '\n시험지: ' + it.exam_code : '') + '\n(같은 단원·단계는 마지막 시험지로 덮어써요)\n\n문항 | 학생 답 | 정답 | 결과\n' +
+      '\n확정: ' + new Date(it.confirmed_at).toLocaleString('ko-KR') + (it.exam_code ? '\n시험지: ' + it.exam_code : '') + '\n\n문항 | 학생 답 | 정답 | 결과\n' +
       (it.answers || []).map(function (a) { return [a.label || a.no, a.student_answer || '', a.correct_answer || '', (a.ok ? 'O' : (Number(a.points) > 0 ? '△' : 'X')) + (a.points != null && a.max != null ? ' ' + a.points + '/' + a.max : ''), noteOf(a)].filter(function (v, ix) { return ix < 4 || v; }).join(' | '); }).join('\n');
   }
-  /** 한 장 저장 — 같은 학생·단원·단계 폴더의 고정 파일 이름에 덮어쓴다 */
+  /** 파일 이름 앞부분 — 날짜·시각·점수·회차가 들어가 예전 사진을 덮어쓰지 않는다 (예: 2026-12-23_1824_92점_v01_) */
+  function baseOf(it) {
+    var d = new Date(it.confirmed_at), p = function (n) { return ('0' + n).slice(-2); };
+    var v = /-(v\d+)$/.exec(String(it.exam_code || ''));
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '_' + p(d.getHours()) + p(d.getMinutes()) + '_' + (it.score != null ? it.score : '-') + '점_' + (v ? v[1] : 'n' + it.id) + '_';
+  }
+  /** 한 장 저장 — 사진을 다 쓴 뒤 답.txt 를 마지막에 쓴다. 이미 있던 파일은 지우지 않는다 */
   async function saveOne(root, it) {
     var am = (it.answers || []).filter(function (a) { return Array.isArray(a.box); });
     var m1 = await markedBlob(it.photo1, am.filter(function (a) { return (Number(a.img) || 1) === 1; }));
     var m2 = await markedBlob(it.photo2, am.filter(function (a) { return Number(a.img) === 2; }));
     var files = { '채점_1쪽.jpg': m1, '채점_2쪽.jpg': m2, '원본_1쪽.jpg': dataToBlob(it.photo1), '원본_2쪽.jpg': dataToBlob(it.photo2), '답.txt': new Blob(['\ufeff' + ansText(it)], { type: 'text/plain' }) };
+    if (!files['원본_1쪽.jpg'] && !files['원본_2쪽.jpg']) throw new Error('사진을 받지 못함');
     var d1 = await sub(root, 'GNS 시험지'), d2 = await sub(d1, safe(it.student_name || it.student_id)), d3 = await sub(d2, safe((it.unit_label || it.unit || '단원') + ' ' + (STAGE[it.stage] || it.stage || '')));
-    for (var i = 0; i < FILES.length; i++) {
-      var n = FILES[i];
-      if (files[n]) await put(d3, n, files[n]); else await del(d3, n);    /* 새 시험지에 없는 쪽(예: 2쪽)은 지난 파일을 지운다 */
-    }
+    var b = baseOf(it);
+    for (var i = 0; i < FILES.length; i++) if (files[FILES[i]]) await put(d3, b + FILES[i], files[FILES[i]]);
   }
-  function keyOf(x) { return String(x.student_id || x.student_name) + '|' + String(x.unit) + '|' + String(x.stage); }
 
-  /** 아직 PC에 없는 시험지를 모두 저장 — 같은 학생·단원·단계는 가장 늦게 확정한 한 장만 받아 덮어쓴다 */
+  /** 아직 PC에 없는 시험지를 모두 저장 (opt.all: 예전에 덮어써진 것까지 서버에 사진이 남은 시험지 전부) */
   var running = false;
   async function run(opt) {
     opt = opt || {};
@@ -123,32 +127,28 @@
     if (!staff) throw new Error('NO_CODE');
     running = true;
     try {
-      var j = await fn({ action: 'archive-list', staff_code: staff }, 30000);
-      var list = (j.items || []).slice().sort(function (a, b) { return Date.parse(a.confirmed_at) - Date.parse(b.confirmed_at); });
-      if (!list.length) { log('새로 저장할 시험지가 없어요'); return { saved: 0, marked: 0 }; }
-      var last = {};
-      list.forEach(function (x) { last[keyOf(x)] = x; });
-      var pickList = Object.keys(last).map(function (k) { return last[k]; });
-      var done = [], ok = {}, i = 0;
-      for (var n = 0; n < pickList.length; n++) {
-        var x = pickList[n]; i++;
+      var j = await fn({ action: 'archive-list', staff_code: staff }, 30000), list = (j.items || []).slice();
+      if (opt.all) {
+        var have = {}; list.forEach(function (x) { have[x.id] = 1; });
+        ((await fn({ action: 'archive-list', staff_code: staff, all: true }, 30000)).items || []).forEach(function (x) { if (!have[x.id]) list.push(x); });
+      }
+      if (!list.length) { log('새로 저장할 시험지가 없어요'); return { saved: 0, marked: 0, failed: 0, folder: root.name }; }
+      var saved = 0, marked = 0, failed = 0;
+      for (var n = 0; n < list.length; n++) {
+        var x = list[n];
         try {
           var g = await fn({ action: 'archive-get', staff_code: staff, id: x.id }, 60000);
-          await saveOne(root, g.item);
-          ok[keyOf(x)] = true;
-          log('저장 ' + (x.student_name || '') + ' · ' + (x.unit_label || '') + ' · ' + (STAGE[x.stage] || ''));
-        } catch (e) { log('실패 #' + x.id + ' · ' + (e.message || e)); }
-        prog(i / pickList.length);
+          if (g.item && (g.item.photo1 || g.item.photo2)) {
+            await saveOne(root, g.item); saved++;
+            log('저장 ' + (x.student_name || '') + ' · ' + (x.unit_label || '') + ' · ' + (STAGE[x.stage] || ''));
+            /* 파일을 다 쓴 다음에만 '받음' 표시 — 한 장씩 표시해서 중간에 꺼져도 나머지는 다음에 저장된다 */
+            if (!x.exported_at) { await fn({ action: 'archive-mark', staff_code: staff, ids: [x.id] }, 60000); marked++; }
+          } else if (!x.exported_at) throw new Error('사진을 받지 못함');
+        } catch (e) { failed++; log('실패 #' + x.id + ' · ' + (e.message || e)); }
+        prog((n + 1) / list.length);
       }
-      /* 덮어쓴 예전 것(같은 학생·단원·단계)도 '받음'으로 표시 — 다음에 다시 받지 않게 */
-      list.forEach(function (x) { if (ok[keyOf(x)]) done.push(x.id); });
-      var marked = 0;
-      if (done.length) {
-        try { var m = await fn({ action: 'archive-mark', staff_code: staff, ids: done }, 60000); marked = (m && m.marked) || done.length; }
-        catch (e) { log('저장은 끝났지만 클라우드 표시 실패 · ' + (e.message || e)); }
-      }
-      log('완료 · ' + Object.keys(ok).length + '개 시험지 저장 (확정 ' + done.length + '장 반영 · 같은 단원·단계는 마지막 것으로 덮어씀)');
-      return { saved: Object.keys(ok).length, marked: marked, folder: root.name };
+      log('완료 · 시험지 ' + saved + '개 저장' + (failed ? ' · 실패 ' + failed + '개 (다음에 다시 저장)' : ''));
+      return { saved: saved, marked: marked, failed: failed, folder: root.name };
     } finally { running = false; }
   }
 
@@ -156,6 +156,8 @@
     run: run, pick: pick, dirLoad: dirLoad, dirSave: dirSave, dirReady: dirReady,
     code: code, setCode: setCode, today: today, DAY_KEY: DAY_KEY,
     lastDay: function () { try { return localStorage.getItem(DAY_KEY) || ''; } catch (e) { return ''; } },
+    fullDone: function () { try { return localStorage.getItem('gns-archive-full-v2') === '1'; } catch (e) { return true; } },
+    markFull: function () { try { localStorage.setItem('gns-archive-full-v2', '1'); } catch (e) { } },
     markDay: function () { try { localStorage.setItem(DAY_KEY, today()); } catch (e) { } }
   };
 })();
