@@ -139,6 +139,7 @@ input[type=password]{font:inherit;font-size:18px;padding:12px 14px;border:2px so
 #sheet .v2cols .it{flex:1 0 auto;position:relative;padding:1.4mm 0 .9mm;border-bottom:.2mm dotted #9bb}
 #sheet .v2cols .it:last-child{border-bottom:0}
 #sheet .v2cols .it.es{flex:0 0 auto}
+#sheet .page.c6 .v2cols .it.es{flex:1 0 auto}   /* ④ 도전 새 형식 — 문항마다 풀이 공간을 고르게 */
 #sheet .v2cols .q{font-size:1em;line-height:1.55;word-break:keep-all}
 #sheet .v2cols .q .no{color:#1a9ea0;font-size:1.12em;margin-right:1.3mm}
 #sheet .v2cols .q em{font-style:normal;font-size:.84em;color:#4c6b6b}
@@ -408,7 +409,8 @@ input[type=password]{font:inherit;font-size:18px;padding:12px 14px;border:2px so
     calc: "연산은 <b>시간 안에 정확하게</b>. 답은 오른쪽 칸 안에만 쓰고, 분수는 기약분수로, 음수는 부호를 크게 쓰세요.",
     app: "객관식은 고른 번호(1~5)를 <b>답 칸에 숫자로</b> 쓰세요. 서답형은 답 칸에 답만, 풀이는 왼쪽 빈 곳에 쓰세요.",
     app2: "선택형은 고른 번호를 <b>답 칸에 숫자로</b> 쓰세요. 서술형은 <b>풀이 과정</b>을 쓰지 않으면 점수가 없습니다. 계산은 빈 곳에 하세요.",
-    chal: "④ 도전 — 1~4번은 고른 번호를, 5~10번은 답(자연수)을 <b>답 칸에 크게</b> 쓰세요. 풀이는 빈 곳이나 연습장에 하세요. 문항마다 10점."
+    chal: "④ 도전 — 1~4번은 고른 번호를, 5~10번은 답(자연수)을 <b>답 칸에 크게</b> 쓰세요. 풀이는 빈 곳이나 연습장에 하세요. 문항마다 10점.",
+    chal6: "④ 도전 — 1·2번은 고른 번호를, 3~6번은 답(자연수)을 <b>답 칸에 크게</b> 쓰세요. 풀이는 빈 곳이나 연습장에 하세요. 1·2번 10점, 3~6번 20점."
   };
   function rich(s) {
     s = esc(s);
@@ -433,7 +435,7 @@ input[type=password]{font:inherit;font-size:18px;padding:12px 14px;border:2px so
   }
   function pts(p) { const n = Number(p); return Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100); }
   function header(ex, side, sub) {
-    return '<div class="hd"><img src="assets/gns-logo.jpg" alt="GNS 영어수학"><div class="tt"><b style="white-space:nowrap' + (((ex.tag || "") + (ex.title || "")).length > 15 ? ";font-size:" + Math.max(11, 17 - (((ex.tag || "") + (ex.title || "")).length - 15) * 0.6).toFixed(1) + "pt" : "") + '">' + esc(ex.tag) + " " + esc(ex.title) + "</b><span>" + esc(STAGE[ex.stage]) + " · " + esc(sub) + "</span></div>" +
+    return '<div class="hd"><img src="assets/gns-logo.jpg" alt="GNS 영어수학"><div class="tt"><b style="white-space:nowrap' + (((ex.tag || "") + (ex.title || "")).length > 15 ? ";font-size:" + Math.max(11, 17 - (((ex.tag || "") + (ex.title || "")).length - 15) * 0.8).toFixed(1) + "pt" : "") + '">' + esc(ex.tag) + " " + esc(ex.title) + "</b><span>" + esc(STAGE[ex.stage]) + " · " + esc(sub) + "</span></div>" +
       '<div class="vr"><div class="vb"><small>' + esc(STAGE[ex.stage]) + "</small><b>제 " + String(ex.version).padStart(2, "0") + "회</b><i>" + esc(ex.code) + "</i></div>" +
       '<canvas class="qr" data-qr="GNS|' + esc(ex.code) + "|" + side + '"></canvas></div></div>';
   }
@@ -531,7 +533,7 @@ input[type=password]{font:inherit;font-size:18px;padding:12px 14px;border:2px so
       const left = ex.stage === "chal" ? Math.ceil(html.length / 2) : Math.min(5, html.length);   /* ④ 도전: 쪽마다 5문항을 두 단에 */
       const side = i + 1, rg = its.length ? its[0].no + "–" + its[its.length - 1].no + "번" : "";
       const body = '<div class="v2cols"><div class="col">' + html.slice(0, left).join("") + '</div><div class="col">' + html.slice(left).join("") + "</div></div>";
-      return page(ex, side, rg, body, side === 1 ? (ex.stage === "chal" ? RULE.chal : RULE.app2) : null).replace('<section class="page">', '<section class="page v2">');
+      return page(ex, side, rg, body, side === 1 ? (ex.stage === "chal" ? (ex.chal6 ? RULE.chal6 : RULE.chal) : RULE.app2) : null).replace('<section class="page">', '<section class="page v2' + (ex.chal6 ? " c6" : "") + '">');
     }).join("");
   }
   /* 한 쪽 안에 다 들어가게 — 넘치는 쪽만 글자·서술 칸을 4%씩 줄인다(최대 7번 · 72%까지) */

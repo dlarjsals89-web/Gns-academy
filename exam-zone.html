@@ -2336,10 +2336,10 @@ create policy gns_state_rw on public.gns_state
     calc: { id: "calc", name: "2단계 계산력 시험", short: "계산력", icon: "⚡", items: 100, per: 1, how: "회차마다 문항 수가 다른 계산력 시험 — 제한 시간 안에 푼 정확도·스피드를 100점으로 환산" },
     app: { id: "app", name: "3단계 응용", short: "응용", icon: "🏆", items: 10, per: 10, how: "인근 학교 기출 변형·고난도 응용" },
     /* ④ 도전·킬러 (2026-12-18 · 대수부터) — 고르면 치는 선택 단계. 단원 정복·코인에는 들어가지 않는다 */
-    chal: { id: "chal", name: "4단계 도전", short: "도전", icon: "🔥", items: 10, per: 10, how: "수능·모의고사 고난도 유형 변형 10문항(각 10점)" }
+    chal: { id: "chal", name: "4단계 도전", short: "도전", icon: "🔥", items: 10, per: 10, how: "경시·모의고사 고난도 문항에 도전 (80점 이상 통과)" }
   };
   /* ④ 도전 시험지가 있는 단원 (지금은 대수 8단원) */
-  function chalUnit(unitId) { return /^(s-|c2-diffapp$|c2-intapp$)/.test(String(unitId || ""));   /* ④ 도전: 대수 8단원 + 미적분2 활용 2단원 */ }
+  function chalUnit(unitId) { return /^(s-|c2-diffapp$|c2-intapp$)/.test(String(unitId || ""));   /* ④ 도전: 대수 8 + 미적분2 활용 2 (새 형식 시범 6단원은 정답표를 올린 뒤 여기에 더한다) */ }
   const STATION_STAGE = { 1: "concept", 2: "calc", 3: "app" };
   const STATIONS = [1, 2, 3];
 
@@ -4111,7 +4111,7 @@ create policy gns_state_rw on public.gns_state
     properties: {
       unit_code: { type: "STRING", description: "시험지 위쪽에 인쇄된 단원 코드 (예: 초4-01, 중1-03, e34-num). 읽지 못했으면 빈 문자열" },
       unit_title: { type: "STRING", description: "인쇄된 단원명 (예: 네 자리 수). 읽지 못했으면 빈 문자열" },
-      stage: { type: "STRING", description: "concept | calc | app | chal 중 하나 — 인쇄된 단계 표시(개념·서술형/계산력/응용·심화/도전·킬러)를 보고 고른다" },
+      stage: { type: "STRING", description: "concept | calc | app | chal 중 하나 — 인쇄된 단계 표시(개념·서술형/계산력/응용·심화/도전)를 보고 고른다" },
       student_name: { type: "STRING", description: "시험지에 적힌 학생 이름 (없으면 빈 문자열)" },
       page_side: { type: "INTEGER", description: "이 사진이 몇 쪽인지 — 꼬리말 '1/2'이면 1, '2/2'이면 2. 이름 칸·제목이 있으면 1, 문제만 이어지면 2. 모르면 0" },
       confidence: { type: "NUMBER", description: "인쇄된 글자를 맞게 읽었다고 보는 확신 0~1" }
@@ -4130,7 +4130,7 @@ create policy gns_state_rw on public.gns_state
       "· '이름:' 뒤에 학생이 쓴 이름을 띄어쓰기 그대로 student_name에 넣는다. 비어 있거나 알아볼 수 없으면 빈 문자열로 둔다.",
       "· 단원 코드는 오른쪽 위 코드 칩이나 맨 아래 꼬리말에 인쇄되어 있다 (예: 초4-01, 중1-03, e34-num).",
       "· 태블릿에서 뽑은 회차 시험지는 맨 아래 꼬리말에 'm2-case-01-v05 · 1/2'처럼 [단원 id]-[단계 번호 01·02·03]-v[회차]가 인쇄되어 있다. 이 코드가 보이면 v 번호까지 빠짐없이 그대로 unit_code에 적는다.",
-      "· 단계 표시: '개념·서술형'/'개념' → concept, '계산력'/'연산' → calc, '응용·심화'/'활용'/'학교·모의고사' → app, '도전·킬러'/'④' → chal.",
+      "· 단계 표시: '개념·서술형'/'개념' → concept, '계산력'/'연산' → calc, '응용·심화'/'활용'/'학교·모의고사' → app, '도전'/'도전·킬러'/'④' → chal.",
       "· 아래 후보 목록에서 가장 비슷한 단원 하나를 고른다. 확실하지 않으면 confidence를 낮게 준다.",
       "· 읽지 못했으면 unit_code와 unit_title을 빈 문자열로 둔다.",
       "· page_side: 맨 아래 꼬리말의 쪽 표시(1/2 → 1, 2/2 → 2)를 읽는다. 꼬리말이 안 보이면 맨 위에 제목·이름 칸이 있으면 1, 없이 문제만 이어지면 2. 모르면 0.",
@@ -8389,7 +8389,7 @@ create policy gns_state_rw on public.gns_state
     plan.pages.forEach(x => {
       lines.push("===== " + (x.page.label || x.slot + "쪽") + " =====");
       (x.page.parts || []).forEach(p => {
-        const each = p.items.length ? p.items[0].points : 0;
+        const each = p.items.length && p.items.every(it => Number(it.points) === Number(p.items[0].points)) ? p.items[0].points : 0;   /* 배점이 섞인 시험지에 '문항당 N점'이라고 알려 주지 않는다 */
         const ptotal = p.items.reduce((a, it) => a + (Number(it.points) || 0), 0);
         lines.push("[" + (p.id ? "PART " + p.id + " " : "") + p.name + " · " + p.items.length + "문항 · 합계 " + fmtPts(ptotal) + "점" + (p.kind !== "essay" && each ? " · 문항당 " + fmtPts(each) + "점" : "") + "]");
         p.items.forEach(it => lines.push(keyItemLine(p, it)));
@@ -8601,7 +8601,8 @@ create policy gns_state_rw on public.gns_state
       if (!VSTAGE_NO[e.stage] || !verUnit(e.unit)) return "";
       const used = usedVers(e.unit, e.stage);
       let o = '<option value="">회차 없음(예전 시험지)</option>';
-      for (let i = 1; i <= 20; i++) {
+      const vTop = e.stage === "chal" && !/^(s-|c2-diffapp$|c2-intapp$)/.test(e.unit) ? 5 : 20;   /* 새 형식 ④ 도전은 단원마다 5회 */
+      for (let i = 1; i <= vTop; i++) {
         const u = used[i];
         o += '<option value="' + i + '"' + (Number(e.ver) === i ? " selected" : "") + ">" + String(i).padStart(2, "0") + "회" + (u ? " · 응시함 " + (u.score != null ? u.score + "점" : "") : "") + "</option>";
       }
