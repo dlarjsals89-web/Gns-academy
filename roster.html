@@ -363,10 +363,13 @@
 
   /* ---------- 편집 시트 ---------- */
   var OPENED = null, EDIT = null, AV = null, picker = null, pinClear = false;
+  /* 새 학생은 학년을 꼭 고르게 — 미리 '중1'이 골라져 있어 그대로 저장되던 것 (원장님 2026-12-23) */
+  (function () { var o = document.createElement('option'); o.value = ''; o.textContent = '학년을 골라 주세요'; o.disabled = true; $('#fGrade').appendChild(o); })();
   TIERS.forEach(function (t) { var o = document.createElement('option'); o.value = t.id; o.textContent = t.label; $('#fGrade').appendChild(o); });
   function fillUnits(keep) {
     var g = $('#fGrade').value;
-    $('#fUnit').innerHTML = '<option value="">— 학년 첫 단원부터 —</option>' +
+    $('#fUnit').disabled = !g;
+    $('#fUnit').innerHTML = '<option value="">' + (g ? '— 학년 첫 단원부터 —' : '학년을 먼저 골라 주세요') + '</option>' +
       unitsOf(g).map(function (u, i) { return '<option value="' + u.id + '">' + (i + 1) + '. ' + esc(u.name) + '</option>'; }).join('');
     if (keep && UB[keep] && UB[keep].tier === g) $('#fUnit').value = keep;
   }
@@ -377,7 +380,7 @@
     EDIT = s ? s.id : null; pinClear = false;
     $('#shTitle').textContent = s ? s.name + ' 수정' : '새 학생 등록';
     $('#fName').value = s ? s.name : '';
-    $('#fGrade').value = s && TL[s.grade] ? s.grade : 'm1';
+    $('#fGrade').value = s && TL[s.grade] ? s.grade : '';
     var u = s ? curUnit(s) : null;
     fillUnits(u ? u.id : '');
     /* 지금 위치가 다른 학년으로 넘어간 학생 — 고르지 않으면 진도를 건드리지 않는다 */
@@ -491,6 +494,7 @@
     e.preventDefault();
     var name = String($('#fName').value || '').trim().slice(0, 20);
     if (!name) { toast('이름을 넣어 주세요'); return; }
+    if (!$('#fGrade').value) { toast('학년·과정을 골라 주세요'); try { $('#fGrade').focus(); } catch (e) { } return; }
     var pin = String($('#fPin').value || '').replace(/\D/g, '');
     if (String($('#fPin').value || '') && pin.length !== 4) { toast('비밀번호는 숫자 4자리로 넣어 주세요'); return; }
     var grade = $('#fGrade').value, unit = $('#fUnit').value, auto = $('#fAuto').checked, memo = String($('#fMemo').value || '').trim().slice(0, 40);

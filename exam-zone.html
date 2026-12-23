@@ -1132,7 +1132,11 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
 /* ▲ 선택 화면 접기 — 학생·단원·스캔 줄과 바로가기·게이지를 접어 시험지를 넓게 본다 */
 .top-fold{font:inherit;font-size:12px;font-weight:800;margin-left:8px;padding:3px 10px;border-radius:999px;border:1px solid var(--line,#E5D9C6);background:#fff;color:var(--mint-dark,#1F7A68);cursor:pointer;vertical-align:middle}
 .top-fold:hover{background:var(--mint-soft,#E6F5F0)}
-.topbar.folded .student-box,.topbar.folded .quicknav,.topbar.folded .deskfeed,.topbar.folded .gauge-strip,.topbar.folded .brand .sub,.topbar.folded .brand .logo{display:none!important}
+/* 접었을 때도 꼭 쓰는 것은 남긴다 — 학생 · 단원 · 미전송 · 스캔 연결 · 오늘 결과 한 줄 (원장님 2026-12-23) */
+.topbar.folded .quicknav,.topbar.folded .gauge-strip,.topbar.folded .brand .sub,.topbar.folded .brand .logo,
+.topbar.folded .student-box>label,.topbar.folded #handBtn,.topbar.folded #keyBadge,.topbar.folded #buildBadge,.topbar.folded #settingsBtn,.topbar.folded #fsBtn,.topbar.folded #rcamOpen,
+.topbar.folded #scanLive>label,.topbar.folded #scanLive>#scanChange{display:none!important}
+.topbar.folded .deskfeed{flex-wrap:nowrap;overflow:hidden;margin-bottom:6px;padding:5px 10px}
 .topbar.folded .topbar-inner{padding-top:4px;padding-bottom:4px}
 .topbar.folded .brand h1{font-size:15px}
 .quicknav .qn{display:inline-flex;align-items:center;gap:4px;min-height:30px;padding:3px 10px;border-radius:999px;
@@ -1284,7 +1288,7 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
     <div class="brand">
       <div class="logo" aria-hidden="true">GNS</div>
       <div class="brand-text">
-        <h1>자습실 3자리 시험장 <span class="chip">v2</span> <button type="button" class="top-fold" id="topFold" aria-expanded="true" title="학생·단원·스캔 선택 줄을 접어 시험지를 넓게 봅니다">▲ 선택 화면 접기</button> <button type="button" id="inboxBtn" class="top-fold" title="원장님 확인을 기다리는 시험지 (보류·채점 실패) — 선택 화면을 펼치지 않아도 바로 열 수 있어요" style="color:#8a5a00;border-color:#E9C86A;background:#FFF8E6">📥 확인함 0</button></h1>
+        <h1>자습실 3자리 시험장 <span class="chip">v2</span> <button type="button" class="top-fold" id="topFold" aria-expanded="true" title="학생·단원·스캔 선택 줄을 접어 시험지를 넓게 봅니다">▲ 접기</button> <button type="button" id="inboxBtn" class="top-fold" title="원장님 확인을 기다리는 시험지 (보류·채점 실패) — 선택 화면을 펼치지 않아도 바로 열 수 있어요" style="color:#8a5a00;border-color:#E9C86A;background:#FFF8E6">📥 확인함 0</button></h1>
         <p class="sub">GNS 영어수학 · 대구 봉무동 · <b id="brandUnit">중2 일차함수와 그래프</b></p>
       </div>
     </div>
@@ -3111,8 +3115,10 @@ create policy gns_state_rw on public.gns_state
     } catch (err) {
       return { ok: false, reason: "quota" };
     }
+    const newId = "ex-" + at.toString(36) + "-" + Math.random().toString(36).slice(2, 5);
+    unsentAdd(newId);
     pushExamLog({
-      id: "ex-" + at.toString(36) + "-" + Math.random().toString(36).slice(2, 5),
+      id: newId,
       unit: unitId, stage: stageId, score: Math.round(score), total: 100,
       correct: score, items: (STAGE_DEF[stageId] || {}).items || 0,
       at: at, studentId: String(stu.id), name: stu.name, demo: false, pass: pass,
@@ -12067,16 +12073,16 @@ create policy gns_state_rw on public.gns_state
       if (!hdr || !b) return;
       const paint = on => {
         hdr.classList.toggle("folded", on);
-        b.textContent = on ? "▼ 선택 화면 펼치기" : "▲ 선택 화면 접기";
+        b.textContent = on ? "▼ 설정 · 메뉴 펼치기" : "▲ 접기";
         b.setAttribute("aria-expanded", on ? "false" : "true");
       };
-      let folded = false;
-      try { folded = localStorage.getItem(KEY) === "1"; } catch (e) {}
+      let folded = true;   /* 처음부터 접어 둔다 — 확정 결과와 점수 칸이 첫 화면에 보이게 (원장님 2026-12-23). 펼치면 그 기기는 계속 펼친 채 */
+      try { folded = localStorage.getItem(KEY) !== "open"; } catch (e) {}
       paint(folded);
       b.addEventListener("click", ev => {
         ev.preventDefault(); ev.stopPropagation();
         folded = !folded; paint(folded);
-        try { localStorage.setItem(KEY, folded ? "1" : "0"); } catch (e) {}
+        try { localStorage.setItem(KEY, folded ? "1" : "open"); } catch (e) {}
       });
     })();
     on("#deskReport", () => deskDrawerOpen("report"));
@@ -12426,6 +12432,7 @@ create policy gns_state_rw on public.gns_state
     CLOUD.busy = true;
     paintCloudState("syncing");
     let mode = "same";
+    const sentIds = unsentList();   /* 이 순간까지 확정한 것 — 성공하면 '미전송'에서 뺀다 */
     try {
       const row = await cloudPull();
       const meta = cloudMeta();
@@ -12474,10 +12481,12 @@ create policy gns_state_rw on public.gns_state
       }
       /* 학생별 게임 지갑(코인·보유 위인·펫·챕터)도 같은 표에 맞춘다 — gns-games 행 */
       if (window.GNS_WALLET && GNS_WALLET.cloudSync) { try { GNS_WALLET.cloudSync(); } catch (e) {} }
+      unsentDone(sentIds);
       return { ok: true, mode };
     } catch (e) {
       const msg = String((e && e.message) || e);
       cloudSetMeta({ lastError: msg });
+      if (sentIds.length) { pendingPush = 1; paintPushBadge(); }
       if (!opts.silent) toast("☁️ 클라우드 동기화 실패 · " + msg.slice(0, 100));
       return { ok: false, reason: "error", error: msg };
     } finally {
@@ -12486,12 +12495,19 @@ create policy gns_state_rw on public.gns_state
     }
   }
   /* 확정 직후처럼 곧바로 올리고 싶을 때 — 연속 저장은 0.9초로 묶고, 실패하면 최대 3회 재시도 */
+  /* 아직 서버에 못 올린 확정은 이 기기에 적어 둔다 — 새로고침하거나 껐다 켜도 "미전송 N건"이 남고, 올라가면 저절로 없어진다 (원장님 2026-12-23) */
+  const UNSENT_KEY = "gns-exam-unsent-v1";
+  function unsentList() { try { const l = JSON.parse(localStorage.getItem(UNSENT_KEY) || "[]"); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
+  function unsentSave(l) { try { if (l.length) localStorage.setItem(UNSENT_KEY, JSON.stringify(l.slice(-300))); else localStorage.removeItem(UNSENT_KEY); } catch (e) {} }
+  function unsentAdd(id) { if (!CLOUD.on || !cloudConfigured()) return; const l = unsentList(); l.push(id); unsentSave(l); }
+  function unsentDone(sent) { if (sent.length) unsentSave(unsentList().filter(x => sent.indexOf(x) < 0)); pendingPush = 0; paintPushBadge(); }
   let pendingPush = 0;
   function paintPushBadge() {
     const el = $("#pushBadge");
     if (!el) return;
-    el.hidden = pendingPush <= 0;
-    el.textContent = "☁️ 미전송 " + pendingPush + "건";
+    const n = Math.max(unsentList().length, pendingPush ? 1 : 0);
+    el.hidden = n <= 0 || !(pendingPush || navigator.onLine === false);
+    el.textContent = "☁️ 미전송 " + n + "건";
     el.style.background = "#FDECEC"; el.style.borderColor = "#E7A9A2"; el.style.color = "#A33226";
   }
   function cloudPushSoon(delay, attempt) {
@@ -12499,15 +12515,15 @@ create policy gns_state_rw on public.gns_state
     clearTimeout(CLOUD.timer);
     CLOUD.timer = setTimeout(async () => {
       const doc = cloudLocalDoc();
-      if (cloudMeta().baseSig && cloudSig(doc) === cloudMeta().baseSig) { pendingPush = 0; paintPushBadge(); return; }
+      if (cloudMeta().baseSig && cloudSig(doc) === cloudMeta().baseSig) { unsentDone(unsentList()); return; }
       const r = await cloudSync({ silent: true });
       if (r && r.ok) {
-        pendingPush = 0; paintPushBadge();
         if (r.mode === "push") toast("☁️ 클라우드 저장 완료");
         return;
       }
       if (r && r.reason === "off") return;
-      pendingPush += 1;
+      if (r && r.reason === "busy") { cloudPushSoon(1200, attempt); return; }   /* 다른 저장이 끝나면 이어서 */
+      pendingPush = 1;
       paintPushBadge();
       const n = attempt || 0;
       if (n < 3) {

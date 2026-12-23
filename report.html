@@ -158,6 +158,7 @@ html.in-desk header .rnav{display:none}
 .hand-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
 .hand-chips button.hk{font:inherit;font-size:12px;padding:3px 8px;border-radius:999px;border:1px solid #D9DCEA;background:#fff;color:#33406B;cursor:pointer}
 .hand-sugbtn{font:inherit;font-size:12.5px;font-weight:800;padding:5px 10px;border-radius:8px;border:1px solid #C7D2F5;background:#EEF3FF;color:#2F4B9A;cursor:pointer}
+.qp{display:inline-flex;gap:6px;align-self:flex-end}.qp .b{min-height:40px}.qp .b.on{background:#127e7f;color:#fff;border-color:#127e7f}
 </style></head><body>
 <div class="rgate on" id="rgate" role="dialog" aria-modal="true" aria-labelledby="rgT"><div class="box">
  <div style="font-size:54px">🔒</div>
@@ -187,7 +188,7 @@ html.in-desk header .rnav{display:none}
 </section>
 <section id="rep" class="tab" hidden>
  <div class="card no-print"><h2>성적표 만들기</h2><div class="row">
-  <label>학생<select id="pS"></select></label><label>시작일<input type="date" id="pA"></label><label>종료일<input type="date" id="pB"></label>
+  <label>학생<select id="pS"></select></label><label>시작일<input type="date" id="pA"></label><label>종료일<input type="date" id="pB"></label><span class="qp" data-for="p" role="group" aria-label="기간 바로 고르기"><button type="button" class="b g" data-per="now">이번 달</button><button type="button" class="b g" data-per="prev">지난달</button><button type="button" class="b g" data-per="all">전체</button></span>
   <label>학원명<input id="pAc" value="GNS 영어수학"></label><label>담당 선생님<input id="pT" placeholder="원장님 이름"></label><label>단원 그래프<select id="pG"><option value="line">꺾은선</option><option value="bar">막대</option></select></label></div>
   <label style="margin-top:8px">선생님 코멘트<textarea id="pC" rows="3" placeholder="이번 기간의 학습 태도, 칭찬, 보완할 점을 적어 주세요."></textarea></label>
   <div class="row" style="margin-top:8px"><button class="b" id="pGo">성적표 만들기</button><button class="b g" id="pAuto">✍️ 코멘트 자동 작성</button><button class="b g" id="pAi">🤖 AI 분석 의견</button><button class="b g" id="pPr">🖨️ 인쇄 / PDF 저장</button><button class="b g" id="pSms">💬 이 학생 문자 보내기</button></div>
@@ -221,7 +222,7 @@ html.in-desk header .rnav{display:none}
  <div class="card"><h2>오래 시험을 안 본 학생</h2><p class="mut" style="margin-top:0">마지막 시험이 <b>6개월(180일)</b> 이상 지난 학생을 모아 보여 줍니다. 오랜만에 시험을 보는 학생은 글씨가 바뀌었을 수 있으니, 첫 시험은 AI 판독을 꼼꼼히 확인하거나 <a href="archive.html">글씨 등록지</a>를 새로 받아 주세요.</p>
   <div class="scroll"><table><thead><tr><th>학생<th>마지막 시험<th>지난 날<th>연락처<th></tr></thead><tbody id="idleT"></tbody></table></div></div>
  <div class="card"><h2>학부모 성적 문자 만들기</h2>
-  <div class="row"><label>시작일<input type="date" id="mA"></label><label>종료일<input type="date" id="mB"></label><label>학원명<input id="mAc" value="GNS 영어수학"></label><label>학원 연락처<input id="mTel" value="053-986-9393"></label><button class="b" id="mGo">문자 초안 만들기</button></div>
+  <div class="row"><label>시작일<input type="date" id="mA"></label><label>종료일<input type="date" id="mB"></label><span class="qp" data-for="m" role="group" aria-label="기간 바로 고르기"><button type="button" class="b g" data-per="now">이번 달</button><button type="button" class="b g" data-per="prev">지난달</button><button type="button" class="b g" data-per="all">전체</button></span><label>학원명<input id="mAc" value="GNS 영어수학"></label><label>학원 연락처<input id="mTel" value="053-986-9393"></label><button class="b" id="mGo">문자 초안 만들기</button></div>
   <p class="mut" style="font-size:13px">기간 안에 시험을 본 학생마다 초안을 만듭니다. "문자 앱 열기"는 휴대폰·태블릿에서 누르면 문자 앱에 내용이 채워진 채 열려요. 컴퓨터에서는 "복사"해서 카카오톡이나 문자 서비스에 붙여 넣으세요.</p>
   <div id="mList"></div></div>
 </section>
@@ -1024,7 +1025,14 @@ $("mGo").onclick=()=>{commentSync();const A=$("mA").value||"0000-00-00",B=$("mB"
   const cp=el("button","복사","b g");cp.onclick=()=>{ta.select();try{document.execCommand("copy")}catch(e){}if(navigator.clipboard)navigator.clipboard.writeText(ta.value).catch(()=>{});cp.textContent="복사됨"};
   const r2=el("div",null,"row");r2.append(go,cp);row.append(el("b",s.name+(s.grade?" ("+s.grade+")":"")),ta,r2);box.append(row)});
  if(!n)box.append(el("p","이 기간에 시험을 본 학생이 없어요.","mut"))};
-(()=>{const d=new Date(),p=x=>String(x).padStart(2,"0");$("mB").value=d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());const a=new Date(d.getFullYear(),d.getMonth(),1);$("mA").value=a.getFullYear()+"-"+p(a.getMonth()+1)+"-01"})();
+/* 기간 바로 고르기 — 이번 달 · 지난달 · 전체. 처음에는 이번 달 (원장님 2026-12-23) */
+function perDates(k){const d=new Date(),f=x=>x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0"),y=d.getFullYear(),m=d.getMonth();
+ return k==="all"?["",""]:k==="prev"?[f(new Date(y,m-1,1)),f(new Date(y,m,0))]:[f(new Date(y,m,1)),f(d)]}
+function perPaint(){document.querySelectorAll(".qp").forEach(q=>{const w=q.dataset.for,a=$(w+"A").value,b=$(w+"B").value;q.querySelectorAll("[data-per]").forEach(x=>{const v=perDates(x.dataset.per),on=v[0]===a&&v[1]===b;x.classList.toggle("on",on);x.setAttribute("aria-pressed",on?"true":"false")})})}
+["p","m"].forEach(w=>{const v=perDates("now");$(w+"A").value=v[0];$(w+"B").value=v[1];["A","B"].forEach(x=>$(w+x).addEventListener("change",perPaint))});
+document.querySelectorAll(".qp [data-per]").forEach(b=>b.onclick=()=>{const w=b.parentNode.dataset.for,v=perDates(b.dataset.per);$(w+"A").value=v[0];$(w+"B").value=v[1];perPaint();
+ if(w==="p"){if($("pS").value&&document.querySelector("#sheet h1,#sheet .info"))report()}else if($("mList").children.length)$("mGo").click()});
+perPaint();
 
 /* ============ 🤖 AI 분석 의견 · 📝 오답 맞춤 숙제 ============
    · 시험장(exam-zone.html)이 저장한 설정(gns-exam-settings-v1: Gemini 키·모델)을 그대로 쓴다.
