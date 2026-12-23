@@ -116,6 +116,10 @@
   }
 
   /** 아직 PC에 없는 시험지를 모두 저장 (opt.all: 예전에 덮어써진 것까지 서버에 사진이 남은 시험지 전부) */
+  /* 이 PC에 이미 받은 시험지 번호 — 전부 대조하다가 창이 꺼져도 받은 데서 이어 간다 */
+  var GOT = 'gns-archive-got-v2';
+  function gotIds() { var o = {}; (readLS(GOT) || []).forEach(function (i) { o[i] = 1; }); return o; }
+  function markGot(id) { try { var a = readLS(GOT) || []; if (a.indexOf(id) < 0) a.push(id); localStorage.setItem(GOT, JSON.stringify(a.slice(-3000))); } catch (e) { } }
   var running = false;
   async function run(opt) {
     opt = opt || {};
@@ -129,8 +133,8 @@
     try {
       var j = await fn({ action: 'archive-list', staff_code: staff }, 30000), list = (j.items || []).slice();
       if (opt.all) {
-        var have = {}; list.forEach(function (x) { have[x.id] = 1; });
-        ((await fn({ action: 'archive-list', staff_code: staff, all: true }, 30000)).items || []).forEach(function (x) { if (!have[x.id]) list.push(x); });
+        var have = {}, got = gotIds(); list.forEach(function (x) { have[x.id] = 1; });
+        ((await fn({ action: 'archive-list', staff_code: staff, all: true }, 30000)).items || []).forEach(function (x) { if (!have[x.id] && !got[x.id]) list.push(x); });
       }
       if (!list.length) { log('새로 저장할 시험지가 없어요'); return { saved: 0, marked: 0, failed: 0, folder: root.name }; }
       var saved = 0, marked = 0, failed = 0;
@@ -139,7 +143,7 @@
         try {
           var g = await fn({ action: 'archive-get', staff_code: staff, id: x.id }, 60000);
           if (g.item && (g.item.photo1 || g.item.photo2)) {
-            await saveOne(root, g.item); saved++;
+            await saveOne(root, g.item); saved++; markGot(x.id);
             log('저장 ' + (x.student_name || '') + ' · ' + (x.unit_label || '') + ' · ' + (STAGE[x.stage] || ''));
             /* 파일을 다 쓴 다음에만 '받음' 표시 — 한 장씩 표시해서 중간에 꺼져도 나머지는 다음에 저장된다 */
             if (!x.exported_at) { await fn({ action: 'archive-mark', staff_code: staff, ids: [x.id] }, 60000); marked++; }
