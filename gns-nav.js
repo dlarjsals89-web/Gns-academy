@@ -109,6 +109,15 @@
     lsSet('gns-active-student-v1', id || null);
     lsSet('gns-exam-last-student-v1', id || null);
   }
+  /* 열려 있는 시험장 창은 새로고침하지 않고 앞으로만 — 채점 중이던 화면이 처음으로 돌아가지 않게 (2026-12-23)
+     주소 없이 열면 같은 이름의 창은 그대로 돌아온다. 새로 생긴 빈 창이거나 시험장이 아닌 화면일 때만 주소를 넣는다. */
+  function openExam(url) {
+    var w = window.open('', 'gns-exam'); if (!w) return;
+    var on = false;
+    try { on = /\/exam-zone\.html$/i.test(w.location.pathname); } catch (er) { }
+    if (!on) w.location.href = new URL(url, location.href).href;
+    try { w.focus(); } catch (er) { }
+  }
   function hrefFor(page, id) {
     if (!id) return page;
     if (page === 'math-3d.html') return page + '?student=' + encodeURIComponent(id);
@@ -164,7 +173,7 @@
            · 다른 화면에서 시험장을 누르면 → 이미 열린 시험장 창으로 간다(없으면 새 창) */
       if (a.dataset.page === here) return;
       if (here === 'exam-zone.html') { e.preventDefault(); var w = window.open(a.href, 'gns-main'); if (w) try { w.focus(); } catch (er) { } }
-      else if (a.dataset.page === 'exam-zone.html') { e.preventDefault(); var w2 = window.open(a.href, 'gns-exam'); if (w2) try { w2.focus(); } catch (er) { } }
+      else if (a.dataset.page === 'exam-zone.html') { e.preventDefault(); openExam(a.href); }
     });
     var btn = bar.querySelector('#gtStuBtn'), menu = bar.querySelector('#gtStuMenu');
     btn.addEventListener('click', function (e) { e.stopPropagation(); if (menu.hidden) openMenu(); else menu.hidden = true; });
