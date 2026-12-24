@@ -88,7 +88,7 @@
 .uh-ph{margin-top:8px}.uh-ph-h{font-size:12.5px;color:#9FB3CC;margin-bottom:6px}
 .uh-ph-list{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
 .uh-ph-b{flex:none;width:92px;border:1px solid rgba(255,255,255,.15);background:rgba(0,0,0,.2);border-radius:10px;padding:4px;color:#EAF1FB;font-size:12px;cursor:pointer;text-align:center}
-.uh-ph-b img{display:block;width:82px;height:110px;object-fit:cover;border-radius:6px;background:#223}
+.uh-ph-b img{display:block;width:82px;height:116px;object-fit:cover}
 #phView{position:fixed;inset:0;z-index:9999;background:#0a1220;display:none;flex-direction:column}
 #phView .pv-top{display:flex;gap:6px;align-items:center;padding:10px 12px;color:#EAF1FB;font-size:14px;flex-wrap:wrap}
 #phView .pv-top b{flex:1;min-width:120px}#phView button{min-height:38px;padding:4px 12px;border-radius:9px;border:0;background:#34506B;color:#fff;font-weight:800;font-size:14px}
@@ -96,10 +96,10 @@
 #phView .pv-sc{flex:1;overflow:auto;-webkit-overflow-scrolling:touch}
 #phView .pv-wrap{position:relative;margin:0 auto;width:100%;max-width:900px}#phView .pv-wrap.z{width:220%;max-width:none}
 #phView .pv-wrap img{display:block;width:100%}
-#phView .pv-mk{position:absolute;border:3px solid;border-radius:8px;box-sizing:border-box;pointer-events:none}
-#phView .pv-mk.o{border-color:rgba(47,158,107,.9)}#phView .pv-mk.x{border-color:rgba(216,87,63,.95)}
-#phView .pv-mk b{position:absolute;left:-3px;bottom:100%;font:900 13px/1.2 system-ui;color:#fff;padding:1px 5px;border-radius:6px 6px 6px 0;white-space:nowrap}
-#phView .pv-mk.o b{background:#2f9e6b}#phView .pv-mk.x b{background:#d8573f}
+.red-pen{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.uh-ph-im{position:relative;display:block;width:82px;height:116px;border-radius:6px;overflow:hidden;background:#223}
+#phView .pv-more{max-width:900px;margin:0 auto;padding:10px 14px 24px;color:#EAF1FB;font-size:15px;line-height:1.7}#phView .pv-more b{color:#FF9C9C}
+.rec-ph{flex:none;margin-left:6px;min-height:36px;padding:4px 10px;border-radius:9px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:inherit;font:800 13px/1.2 inherit;cursor:pointer}
 .uhist .uh-empty{font-size:12.5px;color:#7488AC;padding:4px 0}
 </style>
 <script>(function(){try{if(/GNSStudent\//.test(navigator.userAgent||''))document.documentElement.classList.add('gns-app-simple');}catch(e){}})();</script>
@@ -449,16 +449,41 @@ html.gns-app-simple body{zoom:1.15}
           if(j&&j.error==='INVALID_TOKEN'){ph.innerHTML='<div class="uh-ph-h">📷 로그인이 끝났어요 — 다시 로그인하면 사진을 볼 수 있어요</div>';return;}
           if(!it.length){ph.innerHTML='<div class="uh-ph-h">📷 서버에 남아 있는 이 단원 시험지 사진이 없어요</div>';return;}
           ph._items=it;
-          ph.innerHTML='<div class="uh-ph-h">📷 내 시험지 사진 — 눌러서 크게 보기</div><div class="uh-ph-list">'+it.map(function(x,i){
-            return '<button type="button" class="uh-ph-b" data-pi="'+i+'"><img src="'+esc(x.urls[0])+'" loading="lazy" alt=""><span>'+esc(dateLabel(Date.parse(x.at)))+' · '+esc(STAGE_LONG[x.stage]||'')+'<br><b>'+Math.round(+x.score||0)+'점</b></span></button>';
+          ph.innerHTML='<div class="uh-ph-h">📷 채점된 내 시험지 — 눌러서 크게 보기</div><div class="uh-ph-list">'+it.map(function(x,i){
+            return '<button type="button" class="uh-ph-b" data-pi="'+i+'"><span class="uh-ph-im"><img src="'+esc(x.urls[0])+'" data-pi="'+i+'" loading="lazy" alt=""></span><span>'+esc(dateLabel(Date.parse(x.at)))+' · '+esc(STAGE_LONG[x.stage]||'')+'<br><b>'+Math.round(+x.score||0)+'점</b></span></button>';
           }).join('')+'</div>';
+          ph.querySelectorAll('.uh-ph-im img').forEach(function(im){var go=function(){if(im.naturalWidth&&!im.nextSibling)im.insertAdjacentHTML('afterend',redPen(it[+im.getAttribute('data-pi')],0,im.naturalHeight/im.naturalWidth,true));};if(im.complete)go();else im.onload=go;});
         }).catch(function(){ph.innerHTML='<div class="uh-ph-h">📷 사진을 불러오지 못했어요 — 인터넷을 확인해 주세요</div>';});
+    }
+    /* 🖍️ 빨간 펜 채점 — 원장님 성적표와 같은 모양(맞으면 동그라미 · 부분점수는 세모 · 틀리면 체크, 옆에 깎인 점수). 100점 기준으로 적고 정답은 보여 주지 않는다 (2026-12-24 원장님) */
+    function marksOf(x){return (x&&x.marks)||[];}
+    function hasBox(m){return Array.isArray(m.box)&&m.box.length===4;}
+    function pageOf(x,m){return x.urls.length>1&&+m.img===2?1:0;}
+    function lostOf(x,m){var tot=marksOf(x).reduce(function(a,q){return a+(+q.max||0);},0);if(!tot||m.max==null||m.points==null)return 0;return Math.max(0,Math.round((+m.max-+m.points)*1000/tot)/10);}
+    function redPen(x,pg,R,thumb){
+      var H=1000*R,sw=thumb?9:6,g='',placed=[];
+      marksOf(x).filter(function(m){return hasBox(m)&&pageOf(x,m)===pg;}).forEach(function(m){
+        var x0=+m.box[1],x1=+m.box[3],y0=+m.box[0]*R,y1=+m.box[2]*R,cx=(x0+x1)/2,cy=(y0+y1)/2,h=Math.max(y1-y0,25),w=Math.max(x1-x0,h);
+        var n=function(v){return v.toFixed(1);};
+        if(m.ok)g+='<ellipse cx="'+n(cx)+'" cy="'+n(cy)+'" rx="'+n(w/2+h*.35)+'" ry="'+n(h/2+h*.35)+'"/>';
+        else if(+m.points>0){var s=h*1.2;g+='<path d="M'+n(cx)+' '+n(cy-s*.8)+'L'+n(cx+s*.85)+' '+n(cy+s*.6)+'L'+n(cx-s*.85)+' '+n(cy+s*.6)+'Z"/>';}
+        else{var q=h*1.1;g+='<path d="M'+n(cx-q*.55)+' '+n(cy)+'L'+n(cx-q*.1)+' '+n(cy+q*.5)+'L'+n(cx+q*.7)+' '+n(cy-q*.7)+'"/>';}
+        var d=m.ok?0:lostOf(x,m);
+        if(d&&!thumb){var t='-'+d+'점',tw=t.length*15+10,tx=x1+16,ty=cy;if(tx+tw>995){tx=Math.max(4,995-tw);ty=y1+24;}placed.forEach(function(p){if(Math.abs(p[1]-ty)<30&&tx<p[0]+p[2]&&tx+tw>p[0])ty=p[1]+32;});placed.push([tx,ty,tw]);
+          g+='<rect x="'+n(tx)+'" y="'+n(ty-14)+'" width="'+tw+'" height="28" rx="4" fill="rgba(255,255,255,.92)" stroke-width="2"/><text x="'+n(tx+tw/2)+'" y="'+n(ty+7)+'" text-anchor="middle" fill="#c81e1e" stroke="none" font-size="21" font-weight="800">'+t+'</text>';}
+      });
+      return '<svg class="red-pen" viewBox="0 0 1000 '+H.toFixed(1)+'" preserveAspectRatio="xMidYMid slice" fill="none" stroke="rgba(226,30,30,.9)" stroke-width="'+sw+'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+g+'</svg>';
+    }
+    /* 사진에서 자리를 못 찾은 문항(서술형 등)은 사진 아래에 글로 */
+    function noBoxNote(x){
+      var l=marksOf(x).filter(function(m){return !hasBox(m);});if(!l.length)return '';
+      return '사진에 표시하지 못한 문항<br>'+l.map(function(m){var d=lostOf(x,m);return esc(String(m.label==null?'':m.label))+'번 '+(m.ok?'맞음':'<b>'+(+m.points>0?'부분점수':'틀림')+(d?' (-'+d+'점)':'')+'</b>');}).join(' · ');
     }
     var PV={it:null,pg:0,z:false};
     function pvEl(){
       var v=document.getElementById('phView');if(v)return v;
       v=document.createElement('div');v.id='phView';
-      v.innerHTML='<div class="pv-top"><b id="pvT"></b><span id="pvPg"></span><button type="button" data-pv="z">🔍 확대</button><button type="button" data-pv="x">닫기</button></div><div class="pv-sc"><div class="pv-wrap" id="pvW"><img id="pvI" alt=""><div id="pvM"></div></div></div>';
+      v.innerHTML='<div class="pv-top"><b id="pvT"></b><span id="pvPg"></span><button type="button" data-pv="z">🔍 확대</button><button type="button" data-pv="x">닫기</button></div><div class="pv-sc"><div class="pv-wrap" id="pvW"><img id="pvI" alt=""><div id="pvM"></div></div><div class="pv-more" id="pvN"></div></div>';
       document.body.appendChild(v);
       v.addEventListener('click',function(e){
         var b=e.target.closest('[data-pv]');if(!b)return;var a=b.getAttribute('data-pv');
@@ -474,16 +499,22 @@ html.gns-app-simple body{zoom:1.15}
       document.getElementById('pvPg').innerHTML=x.urls.length>1?x.urls.map(function(u,i){return '<button type="button" data-pv="p'+i+'"'+(i===PV.pg?' class="on"':'')+'>'+(i+1)+'쪽</button>';}).join(' '):'';
       var z=document.querySelector('#phView [data-pv="z"]');if(z){z.classList.toggle('on',PV.z);z.textContent=PV.z?'🔍 원래 크기':'🔍 확대';}
       document.getElementById('pvW').classList.toggle('z',PV.z);
-      document.getElementById('pvI').src=x.urls[PV.pg]||x.urls[0];
-      var two=x.urls.length>1;
-      document.getElementById('pvM').innerHTML=(x.marks||[]).filter(function(m){return Array.isArray(m.box)&&m.box.length===4&&((two?(+m.img===2?1:0):0)===PV.pg);}).map(function(m){
-        var t=m.box[0]/10,l=m.box[1]/10,h=(m.box[2]-m.box[0])/10,w=(m.box[3]-m.box[1])/10;
-        var ess=m.max!=null&&m.points!=null, full=ess?(+m.points>=+m.max):m.ok;
-        var lab=ess?(Math.round(+m.points*10)/10+'/'+Math.round(+m.max*10)/10+'점'):(m.ok?'⭕':'❌');
-        return '<div class="pv-mk '+(full?'o':'x')+'" style="top:'+t+'%;left:'+l+'%;width:'+Math.max(w,2)+'%;height:'+Math.max(h,1)+'%"><b>'+esc(lab)+'</b></div>';
-      }).join('');
+      var im=document.getElementById('pvI'),M=document.getElementById('pvM'),src=x.urls[PV.pg]||x.urls[0],pg=PV.pg;
+      var draw=function(){if(PV.it===x&&PV.pg===pg&&im.naturalWidth)M.innerHTML=redPen(x,pg,im.naturalHeight/im.naturalWidth);};
+      document.getElementById('pvN').innerHTML=noBoxNote(x);
+      if(im.getAttribute('src')===src&&im.complete)draw();else{M.innerHTML='';im.onload=draw;im.src=src;}
     }
     function pvOpen(x){PV.it=x;PV.pg=0;PV.z=false;var v=pvEl();v.style.display='flex';pvPaint();var sc=v.querySelector('.pv-sc');if(sc)sc.scrollTop=0;}
+    /* 최근 시험 기록의 📷 단추 — 그 시험의 채점된 시험지를 바로 연다 */
+    window.__openGraded=function(unit,stage,at,btn){
+      var tok=photoToken(),say=function(t){btn.textContent=t;setTimeout(function(){btn.textContent='📷 채점지';},2500);};
+      if(!tok){say('로그인 필요');return;}
+      btn.textContent='여는 중…';
+      fetch(FN,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'student-photos',token:tok,unit:unit})}).then(function(r){return r.json();}).then(function(j){
+        var best=null,gap=36e5;((j&&j.items)||[]).forEach(function(x){if(x.stage!==stage)return;var d=Math.abs(Date.parse(x.at)-at);if(d<gap){gap=d;best=x;}});
+        if(best){btn.textContent='📷 채점지';pvOpen(best);}else say('사진 없음');
+      }).catch(function(){say('다시 눌러 주세요');});
+    };
     box.addEventListener('click',function(e){var b=e.target.closest('.uh-ph-b');if(!b)return;e.stopPropagation();var ph=b.closest('.uh-ph');var x=ph&&ph._items&&ph._items[+b.getAttribute('data-pi')];if(x)pvOpen(x);},true);
     box.addEventListener('click',function(e){var el=e.target.closest('.unit[data-u]');if(el)openUnit(el);});
     box.addEventListener('keydown',function(e){if(e.key!=='Enter'&&e.key!==' ')return;var el=e.target.closest('.unit[data-u]');if(el){e.preventDefault();openUnit(el);}});
@@ -501,9 +532,10 @@ html.gns-app-simple body{zoom:1.15}
       var note=oldRangeNote(r);
       html+='<div class="rec"><span class="date">'+esc(dateLabel(r.at))+'</span><span class="nm">'+esc(unitNameOf(r))+
         '<em>'+esc(STAGE_LONG[r.stage]||'')+(r.partial?' · 부분 채점':'')+(note?' · '+note:'')+'</em></span>'+
-        '<span class="sc">'+sc+'점</span><span class="bg '+(pass?'p':'f')+'">'+(pass?'통과':'다시 도전')+'</span></div>';
+        '<span class="sc">'+sc+'점</span><span class="bg '+(pass?'p':'f')+'">'+(pass?'통과':'다시 도전')+'</span>'+(r.unit?'<button type="button" class="rec-ph" data-u="'+esc(r.unit)+'" data-s="'+esc(r.stage)+'" data-at="'+(+r.at||0)+'">📷 채점지</button>':'')+'</div>';
     });
     box.innerHTML=html;
+    box.addEventListener('click',function(e){var b=e.target.closest('.rec-ph');if(b&&window.__openGraded)window.__openGraded(b.getAttribute('data-u'),b.getAttribute('data-s'),+b.getAttribute('data-at'),b);});
   })();
 })();
 </script>
