@@ -557,6 +557,27 @@ th{color:var(--t2);font-size:14px}
     opt.signal = ctl.signal;
     try { return await fetch(c.url + path, opt); } finally { clearTimeout(t); }
   }
+  /* 🪶 읽기(GET)는 CORS 프리플라이트(OPTIONS) 없이 — apikey 를 주소에 붙이고 헤더를 안 붙인다.
+     브라우저는 단순 요청으로 보내 OPTIONS 를 따로 보내지 않는다 (2026-12-24 printq2 폴링 최적화).
+     서버가 쿼리 apikey 를 거부하면(400·401·403) 이 기기에서는 예전 헤더 방식으로 돌아간다. */
+  let SIMPLE_OFF = false;
+  async function restGet(path, ms) {
+    const c = cfg();
+    if (!c.url || !c.key) throw new Error("이 태블릿에 클라우드 연결 정보가 없어요");
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms || 8000);
+    try {
+      return await fetch(c.url + path + (path.indexOf("?") >= 0 ? "&" : "?") + "apikey=" + encodeURIComponent(c.key), { method: "GET", cache: "no-store", signal: ctl.signal });
+    } finally { clearTimeout(t); }
+  }
+  async function restGetOrHead(path, ms) {
+    if (!SIMPLE_OFF) {
+      const r = await restGet(path, ms);
+      if (r.ok) return r;
+      if (r.status === 400 || r.status === 401 || r.status === 403 || r.status === 415) SIMPLE_OFF = true;
+      else return r;
+    }
+    return http(path, { method: "GET", cache: "no-store" }, ms);
+  }
   async function fn(body, ms) {
     const r = await http("/functions/v1/gns-grade", { method: "POST", body: JSON.stringify(Object.assign({ staff_code: staff }, body)) }, ms || 30000);
     let j = {}; try { j = await r.json(); } catch (e) { }
@@ -572,7 +593,7 @@ th{color:var(--t2);font-size:14px}
     if (!force && STU_UPD) {
       /* 바뀌었나 확인 — updated_at(약 48B)만 먼저 본다. 다르거나 확인에 실패하면 아래 본문 받기로 내려간다 */
       try {
-        const hr = await http("/rest/v1/gns_state?id=eq.gns-main&select=updated_at", { method: "GET", cache: "no-store" }, 8000);
+        const hr = await restGetOrHead("/rest/v1/gns_state?id=eq.gns-main&select=updated_at", 8000);
         if (hr.ok) {
           const hl = await hr.json(), hrow = Array.isArray(hl) && hl[0];
           if (hrow && hrow.updated_at && String(hrow.updated_at) === STU_UPD) return;
@@ -581,7 +602,7 @@ th{color:var(--t2);font-size:14px}
     }
     setStudents(localStudents());
     try {
-      const r = await http("/rest/v1/gns_state?id=eq.gns-main&select=students,updated_at", { method: "GET", cache: "no-store" }, 12000);
+      const r = await restGetOrHead("/rest/v1/gns_state?id=eq.gns-main&select=students,updated_at", 12000);
       if (!r.ok) throw new Error("HTTP " + r.status);
       const l = await r.json(), row = Array.isArray(l) && l[0];
       if (row && row.updated_at) STU_UPD = String(row.updated_at);
@@ -784,7 +805,7 @@ th{color:var(--t2);font-size:14px}
   async function attSync() {
     if (syncing) return; syncing = true;
     try {
-      const r = await http("/rest/v1/gns_state?id=eq." + ATT_ROW + "&select=students", { method: "GET", cache: "no-store" }, 12000);
+      const r = await restGetOrHead("/rest/v1/gns_state?id=eq." + ATT_ROW + "&select=students", 12000);
       if (!r.ok) throw new Error("HTTP " + r.status);
       const l = await r.json(), row = Array.isArray(l) && l[0];
       mergeDays(ATT.days, (row && row.students && row.students.days) || {});
@@ -1034,14 +1055,16 @@ th{color:var(--t2);font-size:14px}
   /* 2026-12-12 — 줄 이름을 printq2·printack2 로 바꿨다. 새로고침하지 않은 예전 대기 창(같은 요청을 겹쳐 뽑던 판)은
      새 요청을 아예 못 보게 해서 두 부씩 나오는 일을 끊는다. 새 대기 창이 하나도 없으면 태블릿이 직접 인쇄한다. */
   const PQ_ROW = "gns-remote-cam-printq2", PA_ROW = "gns-remote-cam-printack2", REMOTE_KEY = "gns-print-remote-v1";
-  const JOB_TTL = 10 * 60 * 1000, STATION_ALIVE_MS = 90000;
+  /* 2026-12-24 — 생존 신호를 2분에 한 번만 올리므로 살아 있음 기준을 90초 → 4분으로 넓혔다 (print.html·office.html 도 같은 값) */
+  const JOB_TTL = 10 * 60 * 1000, STATION_ALIVE_MS = 240000;
   function remoteOn() { const d = readLS(REMOTE_KEY); return !!(d && d.on); }
-  async function rowGet(id) {
-    const r = await http("/rest/v1/gns_state?id=eq." + id + "&select=students", { method: "GET", cache: "no-store" }, 8000);
+  async function rowGetBoth(id) {
+    const r = await restGetOrHead("/rest/v1/gns_state?id=eq." + id + "&select=students,updated_at", 8000);
     if (!r.ok) throw new Error("HTTP " + r.status);
     const l = await r.json(), row = Array.isArray(l) && l[0];
-    return (row && row.students) || {};
+    return { doc: (row && row.students) || {}, upd: row && row.updated_at ? String(row.updated_at) : "" };
   }
+  async function rowGet(id) { return (await rowGetBoth(id)).doc; }
   async function rowPut(id, doc) {
     const w = await http("/rest/v1/gns_state?on_conflict=id", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
       body: JSON.stringify({ id: id, students: doc, exams: [], updated_at: new Date().toISOString() }) }, 10000);
@@ -1094,7 +1117,7 @@ th{color:var(--t2);font-size:14px}
   const STN_ONLY = ((/[?&]only=(elem|mid)\b/.exec(location.search) || [])[1]) || "";
   /* 시험장 안에 숨겨 띄운 대기 창(embed=1) · mono=1 이면 중고등 시험지만 회색으로 보낸다 (프린터 ‘자동 색상’이면 흑백으로 나간다) */
   const STN_EMBED = /[?&]embed=1/.test(location.search), STN_MONO = /[?&]mono=1/.test(location.search);
-  const STN = { done: {}, busy: false, n: 0, lines: [], lastErr: "", okAt: 0 };
+  const STN = { done: {}, busy: false, n: 0, lines: [], lastErr: "", okAt: 0, pqUpd: "", ackAt: 0, askAt: 0, jobAt: 0, errAt: 0, started: false };
   function stnLog(t) { STN.lines.unshift(hm(Date.now()) + "  " + t); STN.lines = STN.lines.slice(0, 60); $("stnLog").textContent = STN.lines.join("\n"); }
   function stnPaint() {
     const c = cfg(), linked = !!(c.url && c.key);
@@ -1137,17 +1160,43 @@ th{color:var(--t2);font-size:14px}
     await new Promise(r => setTimeout(r, 80));
     window.print(); document.title = title;
   }
-  /* 🪶 하루 종일 켜 두어도 되게 — 낮 5초, 밤(0시 반~7시)에 10분 넘게 인쇄가 없으면 20초마다 묻는다 (2026-12-24 Supabase 전송량) */
-  function stnGap() { const d = new Date(), m = d.getHours() * 60 + d.getMinutes(); return m >= 30 && m < 420 && Date.now() - (STN.jobAt || 0) > 600000 ? 19000 : 4500; }
+  /* 🪶 하루 종일 켜 두어도 되게 — 인쇄가 들어온 뒤 3분은 5초, 10분까지는 10초, 낮 유휴는 20초,
+     밤(0시 반~7시) 유휴는 60초, 숨긴 창은 30초(다시 보이면 곧바로 한 번 확인)마다 묻는다.
+     오래 쉬다 첫 인쇄가 오면 최대 20초(밤 60초) 안에 뽑는다. 오류가 나면 60초 동안은 30초 간격으로 물러난다 (2026-12-24 Supabase 전송량) */
+  function stnGap() {
+    const idle = Date.now() - (STN.jobAt || 0);
+    if (idle < 3 * 60000) return 5000;
+    const d = new Date(), m = d.getHours() * 60 + d.getMinutes();
+    let g = (m >= 30 && m < 420 && idle > 10 * 60000) ? 60000 : (idle < 10 * 60000 ? 10000 : 20000);
+    if (typeof document !== "undefined" && document.hidden) g = Math.max(g, 30000);
+    if (STN.errAt && Date.now() - STN.errAt < 60000) g = Math.max(g, 30000);
+    return g;
+  }
+  /* 🪶 생존 신호(printack2 POST) — 인쇄 직후 5분은 30초마다, 그 밖에는 2분마다. 내용이 바뀌면(뽑음·실패) 그 즉시 올린다 */
+  function stnAckGap() { return Date.now() - (STN.jobAt || 0) < 300000 ? 30000 : 120000; }
   async function stnTick() {
     if (STN.busy || Date.now() - (STN.askAt || 0) < stnGap()) return; STN.busy = true; STN.askAt = Date.now();
     try {
       const c = cfg(); if (!c.url || !c.key) { stnPaint(); return; }
-      const q = await rowGet(PQ_ROW);
-      STN.okAt = Date.now(); STN.lastErr = "";
+      /* 🪶 printq2 가 바뀌었나 updated_at(약 48B)만 먼저 본다 — 그대로면 jobs(본문)는 받지 않는다.
+         확인에 실패하면 예전처럼 본문을 바로 받는다(인쇄 요청을 놓치지 않게). */
+      let q = null, same = false, seenUpd = "";
+      try {
+        const hr = await restGetOrHead("/rest/v1/gns_state?id=eq." + PQ_ROW + "&select=updated_at", 8000);
+        if (hr.ok) {
+          const hl = await hr.json(), hrow = Array.isArray(hl) && hl[0];
+          seenUpd = hrow && hrow.updated_at ? String(hrow.updated_at) : "";
+          if (seenUpd && STN.pqUpd && seenUpd === STN.pqUpd) same = true;
+        }
+      } catch (e) { }
+      if (!same) {
+        const got = await rowGetBoth(PQ_ROW);
+        q = got.doc; STN.pqUpd = got.upd || seenUpd || STN.pqUpd || "";
+      }
+      STN.okAt = Date.now(); STN.lastErr = ""; STN.errAt = 0;
       const myRow = PA_ROW + (STN_ONLY ? "-" + STN_ONLY : "");
-      const jobs = (Array.isArray(q.jobs) ? q.jobs : []).filter(j => j && j.id && !STN.done[j.id] &&
-        (j.st ? j.st === myRow : (!STN_ONLY || jobClass(j.u) === STN_ONLY))).sort((a, b) => (a.at || 0) - (b.at || 0));
+      const jobs = q ? (Array.isArray(q.jobs) ? q.jobs : []).filter(j => j && j.id && !STN.done[j.id] &&
+        (j.st ? j.st === myRow : (!STN_ONLY || jobClass(j.u) === STN_ONLY))).sort((a, b) => (a.at || 0) - (b.at || 0)) : [];
       let changed = false;
       if (jobs.length) STN.jobAt = Date.now();
       for (const j of jobs) {
@@ -1158,8 +1207,8 @@ th{color:var(--t2);font-size:14px}
         changed = true;
       }
       const keys = Object.keys(STN.done); if (keys.length > 80) keys.sort((a, b) => STN.done[a].at - STN.done[b].at).slice(0, keys.length - 80).forEach(k => delete STN.done[k]);
-      if (changed || Date.now() - (STN.ackAt || 0) > 29000) { await stnAck(); STN.ackAt = Date.now(); writeLS("gns-print-station-done-v1", STN.done); }
-    } catch (e) { STN.lastErr = String(e.message || e).slice(0, 80); }
+      if (changed || Date.now() - (STN.ackAt || 0) > stnAckGap()) { await stnAck(); STN.ackAt = Date.now(); writeLS("gns-print-station-done-v1", STN.done); }
+    } catch (e) { STN.lastErr = String(e.message || e).slice(0, 80); STN.errAt = Date.now(); }
     finally { STN.busy = false; stnPaint(); }
   }
   async function startStation() {
@@ -1191,6 +1240,9 @@ th{color:var(--t2);font-size:14px}
     };
     await pullBase();
     stnPaint();
+    STN.started = true; STN.jobAt = Date.now();   /* 켜자마자는 3분 동안 5초 간격 — 첫 인쇄도 바로 받는다 */
+    /* 다시 화면에 보이면 기다리지 않고 바로 한 번 확인한다 */
+    document.addEventListener("visibilitychange", () => { if (STN.started && !document.hidden) { STN.askAt = 0; stnTick(); } });
     /* 창을 작게 줄여 두면 브라우저가 화면 쪽 타이머를 늦춘다 — 워커 타이머로 2.5초마다 깨운다 */
     try {
       const w = new Worker(URL.createObjectURL(new Blob(["setInterval(function(){postMessage(1)},2500)"], { type: "text/javascript" })));
@@ -1530,15 +1582,19 @@ th{color:var(--t2);font-size:14px}
   $("admX").onclick = () => { qrStop(); $("adm").hidden = true; if (L && L.lock) try { L.lock(); } catch (e) { } goHome(); fs(); };
   $("offOn").onclick = () => needAdmin("인쇄실은 원장님이 켜 주세요.", () => { writeLS(ON_KEY, { on: true, at: Date.now() }); $("off").hidden = true; start(true); });
 
+  let STARTED = false;
   async function start(openAdm) {
+    STARTED = true;
     attLoad(); tick(); setInterval(tick, 20000);
     await Promise.all([pullStudents(), pullCatalog(), pullSheets()]);
     goHome(); attSync();
-    setInterval(() => { attSync(); }, 60000);
+    /* 화면이 꺼져(숨겨져) 있으면 쉬고, 다시 보이면 바로 한 번 맞춘다 (2026-12-24) */
+    setInterval(() => { if (!document.hidden) attSync(); }, 60000);
     /* 시험지 목록(sheet-list, 5,000여 행)은 5분 → 4시간으로 줄인다(한 번에 1MB). 새 시험지는 ‘새로 받기’·인쇄 때 바로 받는다 (2026-12-24) */
-    setInterval(() => { if (scr === "home" && $("adm").hidden) pullSheets(); }, 4 * 3600000);
+    setInterval(() => { if (!document.hidden && scr === "home" && $("adm").hidden) pullSheets(); }, 4 * 3600000);
     /* 통과 기록은 자주 확인한다 — updated_at(48B)만 보고 바뀌었을 때만 명부를 받는다 (2026-12-24) */
-    setInterval(() => { if (scr === "home" && $("adm").hidden) pullStudents().then(() => { if (scr === "home") drawHome(); }); }, 20000);
+    setInterval(() => { if (!document.hidden && scr === "home" && $("adm").hidden) pullStudents().then(() => { if (scr === "home") drawHome(); }); }, 20000);
+    document.addEventListener("visibilitychange", () => { if (document.hidden || !STARTED) return; attSync(); if (scr === "home" && $("adm").hidden) pullStudents().then(() => { if (scr === "home") drawHome(); }); });
     if (openAdm) { admDay = dayKey(); $("adm").hidden = false; admDraw(); }
   }
   window.__GNS_PRINTROOM__ = { myPart: myPart, unitsFor: unitsFor, mergeDays: mergeDays, renderExam: renderExam, baseSheet: baseSheet, pullSheets: pullSheets, baseUnits: () => Object.keys(BASE || {}) };

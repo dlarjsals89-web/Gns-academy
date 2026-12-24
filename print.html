@@ -400,7 +400,7 @@ input[type=password]{font:inherit;font-size:18px;padding:12px 14px;border:2px so
   async function toPc(c, v, key) {
     const cls = /^e\d/.test(unit) ? "elem" : "mid", rows = [PA_ROW + "-" + cls, PA_ROW, PA_ROW + "-" + (cls === "mid" ? "elem" : "mid")];
     let st = "";
-    for (const id of rows) { try { const a = await row(id); if (a.at && Date.now() - a.at < 90000 && (!key || Number(a.v) >= 2)) { st = id; break; } } catch (e) { } }
+    for (const id of rows) { try { const a = await row(id); if (a.at && Date.now() - a.at < 240000 && (!key || Number(a.v) >= 2)) { st = id; break; }   /* 생존 신호가 2분에 한 번 → 4분까지 살아 있음으로 (2026-12-24) */ } catch (e) { } }
     if (!st) return false;
     const job = { id: "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), c: c, u: unit, s: stage, v: v, n: key ? "답지" : "원장님", d: 1, k: key ? 1 : 0, cls: cls, st: st, at: Date.now() };
     const q = await row(PQ_ROW);

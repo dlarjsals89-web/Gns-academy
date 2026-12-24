@@ -907,7 +907,7 @@ function liveGrade(){
 }
 function livePrint(){
  const done={};let alive=false,errs=[];
- LIVE.pa.forEach(a=>{if(a.at&&ago(a.at)<90000)alive=true;Object.entries(a.done||{}).forEach(([id,d])=>{done[id]=d})});
+ LIVE.pa.forEach(a=>{if(a.at&&ago(a.at)<240000)alive=true;   /* 대기 창 생존 신호가 2분에 한 번이라 4분까지 살아 있음으로 본다 (2026-12-24) */Object.entries(a.done||{}).forEach(([id,d])=>{done[id]=d})});
  if(!alive&&LIVE.paOld)return{status:"문제 있음",chip:"인쇄 창 새로고침 필요",note:"원장님 PC의 ‘자동 인쇄 대기’ 창이 예전 판이에요 — 그 창에서 F5(새로고침)를 눌러 주세요. 그 전까지는 태블릿이 직접 인쇄해서 앞뒤가 한 장으로 안 나올 수 있어요"};
  if(!LIVE.pq&&!LIVE.pa.length)return null;
  const jobs=(LIVE.pq&&Array.isArray(LIVE.pq.jobs)?LIVE.pq.jobs:[]).filter(j=>j&&j.id);
