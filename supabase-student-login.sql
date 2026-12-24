@@ -1,7 +1,9 @@
 -- =====================================================================
--- GNS 진도표 학생 앱 · 로그인(RPC) SQL  (v1.3 — 원장 로그인 보안 강화)
+-- GNS 진도표 학생 앱 · 로그인(RPC) SQL  (v1.4 — 비밀번호 미설정 학생은 이름만으로 로그인)
 --   실행 방법: Supabase → SQL Editor → 아래 전체를 붙여넣고 Run (한 번만 · 다시 실행해도 안전)
 --   · v1.2.1 앱의 '원장 이름 로그인'을 쓰려면 이 파일을 SQL Editor 에서 한 번 다시 실행해야 합니다.
+--   · v1.4 — 비밀번호를 아직 정하지 않은 학생은 비밀번호 칸을 비워 두고 이름만 넣어 로그인할 수 있습니다(응답에 pinNotSet:true).
+--            비밀번호가 이미 있는 학생은 빈 비번을 받지 않고, 원장('임건민'·'원장'·'원장님'·'principal')은 빈 비번을 절대 허용하지 않습니다.
 --   · 여러 번 실행해도 안전합니다 (idempotent).
 --   · 기존 학원 태블릿(exam-zone.html · roster.html · world.html · report.html)이
 --     쓰는 public.gns_state 표와 정책은 건드리지 않습니다.
@@ -12,7 +14,7 @@
 --     1) gns_sessions        로그인 세션(토큰) 표 — 앱에서만 via 함수로 접근 (RLS + 권한 차단)
 --     2) gns_login_attempts  비밀번호 시도 횟수 표 — 5번 틀리면 10분 잠금
 --     3) gns_student_login(이름, 4자리 PIN, 학년[선택])
---          → 성공: { ok:true, token, sid, name, grade, expiresAt, expiresIn }
+--          → 성공: { ok:true, token, sid, name, grade, expiresAt, expiresIn, pinNotSet? }
 --          → 실패: { ok:false, error:'WRONG_PIN'|'LOCKED'|'NOT_FOUND'|'AMBIGUOUS_NAME'|
 --                                    'PIN_NOT_SET'|'PIN_UNSUPPORTED'|'BAD_INPUT'|'NO_DATA', message, ... }
 --        · 원장 이름 로그인 (v1.2.1)
@@ -137,15 +139,21 @@ declare
   v_pname   text := '임건민 (원장)';
   v_pgrade  text := '전체';
 begin
-  -- 기본 검사
-  if v_key = '' or v_pin = '' then
+  -- 기본 검사 (v1.4 — 비밀번호는 비워 둘 수 있다. 학생은 이름만으로 로그인, 원장은 빈 비번 금지)
+  if v_key = '' then
     return jsonb_build_object('ok', false, 'error', 'BAD_INPUT',
-      'message', '이름과 4자리 비밀번호를 넣어 주세요.');
+      'message', '이름을 넣어 주세요.');
   end if;
   -- 원장 호칭/성함인가 · 시도 횟수 칸(원장 이름들은 한 칸을 함께 쓴다)
   v_is_principal := v_key in ('임건민', '원장', '원장님', 'principal');
+  -- v1.4 — 원장은 빈 비번을 절대 허용하지 않는다
+  if v_is_principal and v_pin = '' then
+    return jsonb_build_object('ok', false, 'error', 'BAD_INPUT',
+      'message', '원장 비밀번호를 넣어 주세요.');
+  end if;
   -- v1.3 — 학생은 숫자 4자리, 원장은 4~8자리(더 긴 원장 PIN 허용)
-  if v_pin !~ (case when v_is_principal then '^[0-9]{4,8}$' else '^[0-9]{4}$' end) then
+  -- v1.4 — 빈 비번은 여기서 막지 않고 명부의 pin 설정 여부로 학생만 판정한다
+  if v_pin <> '' and v_pin !~ (case when v_is_principal then '^[0-9]{4,8}$' else '^[0-9]{4}$' end) then
     return jsonb_build_object('ok', false, 'error', 'BAD_INPUT',
       'message', '비밀번호는 숫자 4자리예요.');
   end if;
@@ -314,12 +322,40 @@ begin
   v_sgrade := btrim(coalesce(v_stu ->> 'grade', ''));
   v_pin_rec := v_stu -> 'pin';
 
-  -- 아직 4자리 비밀번호를 정하지 않은 학생
+  -- 아직 4자리 비밀번호를 정하지 않은 학생 (v1.4 — 비번 칸이 비어 있으면 이름만으로 로그인 성공)
   if v_pin_rec is null
      or jsonb_typeof(v_pin_rec) <> 'object'
      or coalesce(v_pin_rec ->> 'hash', '') = '' then
-    return jsonb_build_object('ok', false, 'error', 'PIN_NOT_SET',
-      'message', '아직 비밀번호가 정해지지 않았어요. 선생님께 받아 주세요.');
+    if v_pin <> '' then
+      -- 아직 비번을 정하지 않았는데 비번을 넣어 왔다 — 실패 횟수는 올리지 않는다
+      return jsonb_build_object('ok', false, 'error', 'PIN_NOT_SET',
+        'message', '아직 비밀번호가 정해지지 않았어요. 비밀번호 칸을 비워 두고 이름만 넣어 로그인해 주세요.');
+    end if;
+    -- 성공 — 시도 횟수 지우고, 오래된 세션 정리하고, 새 토큰 발급 (pinNotSet: true)
+    delete from public.gns_login_attempts where k = v_att_key;
+    delete from public.gns_sessions where expires_at <= v_now;
+
+    v_token := encode(gen_random_bytes(24), 'hex');   -- 48자리 hex
+    v_exp   := v_now + interval '30 days';
+    insert into public.gns_sessions (token, sid, name, grade, created_at, expires_at)
+    values (v_token, v_sid, v_name, v_sgrade, v_now, v_exp);
+
+    return jsonb_build_object(
+      'ok', true,
+      'token', v_token,
+      'sid', v_sid,
+      'name', v_name,
+      'grade', v_sgrade,
+      'pinNotSet', true,
+      'expiresAt', to_char(v_exp at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+      'expiresIn', extract(epoch from (v_exp - v_now))::bigint
+    );
+  end if;
+
+  -- v1.4 — 비밀번호가 이미 정해진 학생은 빈 비번을 받지 않는다 (시도 횟수는 올리지 않는다)
+  if v_pin = '' then
+    return jsonb_build_object('ok', false, 'error', 'BAD_INPUT',
+      'message', '비밀번호가 설정된 학생이에요. 숫자 4자리 비밀번호를 넣어 주세요.');
   end if;
 
   v_alg  := lower(coalesce(nullif(btrim(v_pin_rec ->> 'alg'), ''), 'sha256'));

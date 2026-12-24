@@ -34,7 +34,8 @@ import java.util.List;
  * 맞으면 세션 토큰을 준다. 앱은 그 토큰으로 자기 데이터만 받는다.
  *
  *   · 같은 이름이 여러 명이면 서버가 AMBIGUOUS_NAME + 학년 목록을 돌려준다 → 학년 선택 칸이 나타난다.
- *   · 아직 PIN 을 정하지 않은 학생은 PIN_NOT_SET → "선생님께 받아 주세요" 안내.
+ *   · 아직 PIN 을 정하지 않은 학생(v1.4)은 비밀번호 칸을 비워 두고 이름만으로 로그인한다(pinNotSet).
+ *     비번을 넣어 오면 PIN_NOT_SET 안내, 비번이 이미 있는 학생이 빈 칸으로 오면 BAD_INPUT 안내.
  *   · 원장 이름 로그인 (v1.2.1) — 이름에 '임건민' · '원장' · '원장님' · 'principal' 을 넣고
  *     원장 PIN(기본 9393, 서버 gns_state 의 adminPin 이 있으면 그 값)을 넣으면 sid='principal' 세션을 준다.
  *     이때 서버는 개인정보 없는 원장 체험용 학생 객체만 내려보낸다.
@@ -139,8 +140,9 @@ public class LoginActivity extends AppCompatActivity {
             nameInput.requestFocus();
             return;
         }
-        if (!pin.matches("[0-9]{4}")) {
-            errorText.setText("비밀번호는 숫자 4자리예요. 선생님께 받은 번호를 넣어 주세요.");
+        /* v1.4 — 비번 칸이 비어 있으면 그대로 서버로 보낸다 (비번이 아직 없는 학생은 이름만으로 로그인) */
+        if (!pin.isEmpty() && !pin.matches("[0-9]{4}")) {
+            errorText.setText("비밀번호는 숫자 4자리예요. (비밀번호가 없으면 비워 두세요)");
             pinInput.requestFocus();
             return;
         }
@@ -239,8 +241,17 @@ public class LoginActivity extends AppCompatActivity {
             else if (ra > 0) msg = msg + " (" + ra + "초 뒤)";
         } else if ("NOT_FOUND".equals(code)) {
             nameInput.requestFocus();
-        } else if ("PIN_NOT_SET".equals(code) || "PIN_UNSUPPORTED".equals(code)) {
-            msg = msg + "\n비밀번호는 선생님께 받아요.";
+        } else if ("PIN_NOT_SET".equals(code)) {
+            /* 서버 안내를 그대로 보여 준다 — 아직 비번이 없으면 비번 칸을 비우고 이름만으로 로그인 */
+            pinInput.requestFocus();
+        } else if ("PIN_UNSUPPORTED".equals(code)) {
+            pinInput.requestFocus();
+        } else if ("BAD_INPUT".equals(code)) {
+            if (msg.contains("비밀번호")) pinInput.requestFocus();
+            else {
+                nameInput.requestFocus();
+                nameInput.selectAll();
+            }
         }
         errorText.setText(msg);
     }
@@ -248,13 +259,13 @@ public class LoginActivity extends AppCompatActivity {
     private static String defaultMessage(String code) {
         switch (code == null ? "" : code) {
             case "BAD_INPUT":
-                return "이름과 4자리 비밀번호를 넣어 주세요.";
+                return "이름과 비밀번호를 다시 확인해 주세요.";
             case "NOT_FOUND":
                 return "이 이름으로 등록된 학생을 찾지 못했어요.";
             case "AMBIGUOUS_NAME":
                 return "같은 이름이 여러 명이에요. 학년을 골라 주세요.";
             case "PIN_NOT_SET":
-                return "아직 비밀번호가 정해지지 않았어요. 선생님께 받아 주세요.";
+                return "아직 비밀번호가 정해지지 않았어요. 비밀번호 칸을 비워 두고 이름만 넣어 로그인해 주세요.";
             case "PIN_UNSUPPORTED":
                 return "선생님께 비밀번호를 다시 정해 달라고 해 주세요.";
             case "WRONG_PIN":
