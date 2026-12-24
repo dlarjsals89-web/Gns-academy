@@ -9,6 +9,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.media.AudioAttributes;
+import android.net.Uri;
 import android.os.Build;
 
 import androidx.core.app.NotificationCompat;
@@ -18,9 +20,16 @@ import androidx.core.content.ContextCompat;
 /** "🎉 통과닷!" 알림 */
 final class Notifier {
 
-    static final String CHANNEL = "gns_pass";
+    /** 소리는 채널을 처음 만들 때만 정해진다 — "통과!" 음성을 넣으면서 채널 이름을 새로 바꿨다 (v1.4.3) */
+    static final String CHANNEL = "gns_pass_voice";
+    private static final String OLD_CHANNEL = "gns_pass";
 
     private Notifier() {}
+
+    /** "통과!" 하고 말해 주는 알림 소리 */
+    static Uri voice(Context c) {
+        return Uri.parse("android.resource://" + c.getPackageName() + "/" + R.raw.pass_voice);
+    }
 
     static void ensureChannel(Context c) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
@@ -32,7 +41,12 @@ final class Notifier {
         ch.enableVibration(true);
         ch.setShowBadge(true);
         ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        ch.setSound(voice(c), new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build());
         nm.createNotificationChannel(ch);
+        nm.deleteNotificationChannel(OLD_CHANNEL);
     }
 
     static boolean allowed(Context c) {
@@ -66,6 +80,7 @@ final class Notifier {
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setAutoCancel(true)
+                .setSound(voice(c))
                 .setContentIntent(openApp(c));
 
         int id = (int) (System.currentTimeMillis() % 100000);

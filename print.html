@@ -194,9 +194,10 @@ input[type=password]{font:inherit;font-size:18px;padding:12px 14px;border:2px so
     <label><input type="checkbox" id="optStu"> 학생별로 이미 친 회차 표시</label>
     <select id="stu" hidden style="font:inherit;font-size:16px;padding:6px 10px;border-radius:10px;border:2px solid var(--bd)"></select>
    </div>
+   <div class="opt" style="margin-top:6px"><label style="font-weight:800;color:#127e7f"><input type="checkbox" id="optPc" checked> 🖥 인쇄 창 없이 PC 프린터로 바로 인쇄</label></div>
    <div class="opt" style="margin-top:6px"><label style="font-weight:800;color:#8a4b00"><input type="checkbox" id="optKey"> 📄 답지로 인쇄 (정답·풀이·채점기준) — 체크하고 회차를 누르면 시험지 대신 답지가 나와요</label></div>
    <div class="vers" id="vers"></div>
-   <p class="mut" style="margin:12px 0 0">회차를 누르면 바로 인쇄 창이 열려요. 프린터에서 <b>양면 인쇄(긴 쪽 넘김)</b>와 <b>배율 100%(실제 크기)</b>를 골라 주세요.</p>
+   <p class="mut" style="margin:12px 0 0">회차를 누르면 PC 프린터에서 바로 나와요. PC 자동 인쇄 창이 꺼져 있으면 이 기기의 인쇄 창이 열려요. 프린터에서 <b>양면 인쇄(긴 쪽 넘김)</b>와 <b>배율 100%(실제 크기)</b>를 골라 주세요.</p>
   </div>
  </div>
 </div>
@@ -376,10 +377,57 @@ input[type=password]{font:inherit;font-size:18px;padding:12px 14px;border:2px so
     });
     return h + "</div>";
   }
+  /* 🖥 PC로 바로 인쇄 — 학생 인쇄실과 같은 줄(printq2)에 요청만 넣으면 원장님 PC의 자동 인쇄 창이 인쇄 창 없이 바로 뽑는다 (2026-12-24 원장님).
+     PC 창이 꺼져 있으면 예전처럼 이 기기의 인쇄 창을 연다. 대기 창 판(v)이 2 미만이면 답지를 모르므로 답지는 이 기기에서. */
+  const PQ_ROW = "gns-remote-cam-printq2", PA_ROW = "gns-remote-cam-printack2", PC_KEY = "gns-print-direct-pc-v1";
+  try { $("optPc").checked = localStorage.getItem(PC_KEY) !== "0"; } catch (e) { }
+  $("optPc").onchange = () => { try { localStorage.setItem(PC_KEY, $("optPc").checked ? "1" : "0"); } catch (e) { } };
+  async function row(id, doc) {
+    const c = cfg(), h = { "Content-Type": "application/json", apikey: c.key, Authorization: "Bearer " + c.key };
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 8000);
+    try {
+      if (doc) {
+        h.Prefer = "resolution=merge-duplicates,return=minimal";
+        const w = await fetch(c.url + "/rest/v1/gns_state?on_conflict=id", { method: "POST", headers: h, signal: ctl.signal, body: JSON.stringify({ id: id, students: doc, exams: [], updated_at: new Date().toISOString() }) });
+        if (!w.ok) throw new Error("HTTP " + w.status);
+        return doc;
+      }
+      const r = await fetch(c.url + "/rest/v1/gns_state?id=eq." + id + "&select=students", { headers: h, cache: "no-store", signal: ctl.signal });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const l = await r.json(); return (Array.isArray(l) && l[0] && l[0].students) || {};
+    } finally { clearTimeout(t); }
+  }
+  async function toPc(c, v, key) {
+    const cls = /^e\d/.test(unit) ? "elem" : "mid", rows = [PA_ROW + "-" + cls, PA_ROW, PA_ROW + "-" + (cls === "mid" ? "elem" : "mid")];
+    let st = "";
+    for (const id of rows) { try { const a = await row(id); if (a.at && Date.now() - a.at < 90000 && (!key || Number(a.v) >= 2)) { st = id; break; } } catch (e) { } }
+    if (!st) return false;
+    const job = { id: "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), c: c, u: unit, s: stage, v: v, n: key ? "답지" : "원장님", d: 1, k: key ? 1 : 0, cls: cls, st: st, at: Date.now() };
+    const q = await row(PQ_ROW);
+    const jobs = (Array.isArray(q.jobs) ? q.jobs : []).filter(j => j && j.id && Date.now() - (j.at || 0) < 600000).slice(-30);
+    jobs.push(job); await row(PQ_ROW, { v: 1, jobs: jobs });
+    msg("🖥 PC 프린터로 보냈어요 · " + c + (key ? " 답지" : ""), 15000);
+    (async () => {
+      for (let i = 0; i < 15; i++) {
+        await new Promise(r => setTimeout(r, 2000));
+        try {
+          const d = ((await row(st)).done || {})[job.id];
+          if (d) { msg(d.err ? "⚠ PC에서 인쇄하지 못했어요 · " + d.err : "🖨️ 프린터에서 나오고 있어요 · " + c, 6000); return; }
+        } catch (e) { }
+      }
+      msg("⚠ PC에서 아직 대답이 없어요 — PC의 ‘시험장 + 자동인쇄’ 창과 프린터를 봐 주세요", 8000);
+    })();
+    return true;
+  }
   async function printOne(btn, v) {
     const c = unit + "-" + STAGE_NO[stage] + "-v" + String(v).padStart(2, "0");
     btn.classList.add("busy");
     try {
+      if ($("optPc").checked) {
+        let sent = false; try { sent = await toPc(c, v, $("optKey").checked); } catch (e) { }
+        if (sent) return;
+        msg("PC 자동 인쇄 창이 꺼져 있어 이 기기에서 인쇄합니다 — PC에서 ‘GNS 시험장 + 자동인쇄’를 열어 두면 바로 나와요", 7000);
+      }
       if ($("optKey").checked) {
         const kk = KCACHE[c] || (KCACHE[c] = (await fn({ action: "key-get", code: c }, 30000)).key);
         $("sheet").innerHTML = renderKey(kk);

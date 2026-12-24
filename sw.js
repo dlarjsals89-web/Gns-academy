@@ -29,7 +29,7 @@ var SHELL = [
   'gns-wallet.js?v=21',
   'gns-merge.js?v=3',
   'gns-nav.js?v=12',
-  'gns-web-session.js?v=9',
+  'gns-web-session.js?v=10',
   'manifest-student.webmanifest',
   'apple-touch-icon.png',
   'icon-student-192.png',

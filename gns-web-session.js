@@ -374,8 +374,21 @@
       return m ? '<div style="margin-top:6px;font-size:17px;font-weight:900">' + m + '</div>' : '';
     } catch (e) { return ''; }
   }
+  /* 🔊 새로 통과했으면 "통과!" 하고 말해 준다 — 같은 통과는 한 번만. 소리가 막힌 브라우저에서는 화면을 처음 누를 때 나온다 (2026-12-24) */
+  function passVoice(list) {
+    try {
+      var sig = JSON.stringify(list); if (lsGet('gns-pass-voiced-v1') === sig) return;
+      var a = new Audio('assets/pass-voice.mp3'), ok = function () { lsSet('gns-pass-voiced-v1', sig); };
+      var p = a.play(); if (!p || !p.then) { ok(); return; }
+      p.then(ok, function () {
+        var go = function () { document.removeEventListener('pointerdown', go, true); a.play().then(ok, function () { }); };
+        document.addEventListener('pointerdown', go, true);
+      });
+    } catch (e) { }
+  }
   function showPassNews() {
     appPassNews();
+    var fresh = readJSON('gns-web-pass-new-v1'); if (fresh && fresh.length) passVoice(fresh);
     if (/math-3d/.test(location.pathname || '')) return;   /* 3D 는 건물이 올라가는 장면이 축하를 대신한다 — 메시지는 다음 화면에서 */
     var list = readJSON('gns-web-pass-new-v1');
     if (!list || !list.length) return;
