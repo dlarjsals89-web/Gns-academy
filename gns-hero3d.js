@@ -515,10 +515,10 @@
      · 불러오지 못하면 rig.failed = true → 부르는 쪽이 기존 2D 그림으로 폴백
      ===================================================================== */
   var GLB_STUDENT = {
-    boy1: { file: 'student-boy1.glb', v: 7, h: 2.5 },
-    boy2: { file: 'student-boy2.glb', v: 6, h: 2.5 },
-    girl1: { file: 'student-girl1.glb', v: 7, h: 2.5 },
-    girl2: { file: 'student-girl2.glb', v: 6, h: 2.5 }
+    boy1: { file: 'student-boy1.glb', v: 8, h: 2.5 },
+    boy2: { file: 'student-boy2.glb', v: 7, h: 2.5 },
+    girl1: { file: 'student-girl1.glb', v: 8, h: 2.5 },
+    girl2: { file: 'student-girl2.glb', v: 7, h: 2.5 }
   };
   var STUDENT_FAILED = {};
   /* 머리 모양 → 여학생 3D 모델. 나머지 머리(짧은·삐죽·투블럭·울프컷 등)는 남학생 3D 모델 */
@@ -593,7 +593,7 @@
     if (STU3D_Q) { STU3D_Q.push(cb); return; }
     STU3D_Q = [cb];
     var sc = document.createElement('script');
-    sc.src = ASSET_BASE + 'gns-student3d.js?v=11';
+    sc.src = ASSET_BASE + 'gns-student3d.js?v=12';
     sc.onload = function () { var q = STU3D_Q || []; STU3D_Q = null; q.forEach(function (fn) { try { fn(); } catch (e) { } }); };
     sc.onerror = function () { STU3D_Q = null; };
     document.head.appendChild(sc);

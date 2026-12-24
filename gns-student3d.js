@@ -1,5 +1,5 @@
 /* =====================================================================
-   🧑‍🎓 GNS 학생 3D 꾸미기 · 표정 · 춤 — gns-student3d.js (v8 · 2026-12-20)
+   🧑‍🎓 GNS 학생 3D 꾸미기 · 표정 · 춤 — gns-student3d.js (v10 · 2026-12-25)
    · gns-hero3d.js 의 buildStudent 가 student-boy1·boy2·girl1·girl2.glb 를 불러오면
      이 파일의 GNS_STU3D.dress(rig, avatar) 가 3D 모델에 표정·옷 색·소품·의상을 입힌다.
    · 모델은 3D 생성 도구(TRELLIS.2-4B · TRELLIS · Stable Fast 3D)로 뽑은 텍스처 스킨 메시 1개(StuBody)
@@ -18,18 +18,18 @@
   /* 모델별 얼굴·머리·옷 정보
      cov: 원본 얼굴 텍스처의 눈·눈썹·입을 살색으로 덮는 반경 [rx, ry] (모델 단위) */
   var MODELS = {
-    boy1:  { skin: '#F3BFA3', brow: '#4C3325', lash: '#2A1B15', eye: ['#2C160C', '#6E401D', '#C98B45'], rim: '#1C0F09',
-             eyeStyle: 'boy', mouth: 'open', browW: 0.0044, tintMean: '#7FC6B6', glasses: false,
-             cov: { eye: [0.0305, 0.0385], brow: [0.030, 0.010], mouth: [0.033, 0.019] } },
-    boy2:  { skin: '#F1CEB3', brow: '#33333D', lash: '#1E1F2A', eye: ['#12224C', '#2F5FB8', '#8FC0F5'], rim: '#0E1834',
-             eyeStyle: 'boy', mouth: 'smile', browW: 0.0042, tintMean: '#CDB294', glasses: true,
-             cov: { eye: [0.0275, 0.0355], brow: [0.028, 0.0095], mouth: [0.019, 0.013] } },
-    girl1: { skin: '#F4C4A2', brow: '#7A4A30', lash: '#2C1A12', eye: ['#3A1D0C', '#8E5521', '#E0AA5C'], rim: '#2A1408',
-             eyeStyle: 'girl', mouth: 'open', browW: 0.0034, tintMean: '#F3E8D3', glasses: false,
-             cov: { eye: [0.031, 0.039], brow: [0.029, 0.0095], mouth: [0.036, 0.020] } },
-    girl2: { skin: '#FBC8AA', brow: '#30304A', lash: '#1A1B2E', eye: ['#241A56', '#5D4AB4', '#BCA6F5'], rim: '#1A123E',
+    boy1:  { skin: '#F2C2A2', brow: '#26262F', lash: '#17171F', eye: ['#17306B', '#3C76D6', '#9DC9FF'], rim: '#0F1F45',
+             eyeStyle: 'boy', mouth: 'smile', browW: 0.0042, tintMean: '#D9C3A0', glasses: true,
+             cov: { eye: [0.042, 0.046], brow: [0.042, 0.014], mouth: [0.034, 0.020] } },
+    boy2:  { skin: '#F2C6A6', brow: '#33241A', lash: '#1E140D', eye: ['#3A2210', '#7E4B20', '#D69C52'], rim: '#2A180C',
+             eyeStyle: 'boy', mouth: 'open', browW: 0.0042, tintMean: '#7FC6B6', glasses: false,
+             cov: { eye: [0.042, 0.046], brow: [0.042, 0.014], mouth: [0.036, 0.022] } },
+    girl1: { skin: '#F6C8A8', brow: '#2C2838', lash: '#191824', eye: ['#2A2A7A', '#5E5ED4', '#BCBCFF'], rim: '#191950',
              eyeStyle: 'girl', mouth: 'smile', browW: 0.0034, tintMean: '#BBA5CF', glasses: false,
-             cov: { eye: [0.029, 0.036], brow: [0.027, 0.0095], mouth: [0.020, 0.013] } }
+             cov: { eye: [0.042, 0.046], brow: [0.042, 0.014], mouth: [0.034, 0.020] } },
+    girl2: { skin: '#F8C9A6', brow: '#482C18', lash: '#291A0E', eye: ['#4A2A10', '#A45E22', '#ECB464'], rim: '#2E1A08',
+             eyeStyle: 'girl', mouth: 'open', browW: 0.0034, tintMean: '#EFE3C8', glasses: false,
+             cov: { eye: [0.042, 0.046], brow: [0.042, 0.014], mouth: [0.036, 0.022] } }
   };
   var FACE_IDS = ['sparkle', 'wink', 'happy', 'cool', 'cat', 'blush', 'star', 'focus', 'surprise', 'sulk', 'heart', 'sleepy', 'smirk', 'teary', 'wink2', 'grin'];
 
@@ -47,7 +47,7 @@
      😊 표정 16종 — 512×512 캔버스에 그려 얼굴 판 텍스처로 올린다
      · 좌표는 모델 단위(x 오른쪽 · y 위쪽). 눈 한가운데 (EYE_X, EYE_Y)
      ===================================================================== */
-  var EYE_X = 0.0435, EYE_Y = 0.8110, EW = 0.0262, EH = 0.0312, BROW_Y = 0.8550, MOUTH_Y = 0.7520, NOSE_Y = 0.7790;
+  var EYE_X = 0.0520, EYE_Y = 0.8110, EW = 0.0330, EH = 0.0400, BROW_Y = 0.8550, MOUTH_Y = 0.7520, NOSE_Y = 0.7790;
   var FACE_TEX = {};
   function faceCanvas(id, model) {
     var M = MODELS[model] || MODELS.boy1;
@@ -957,7 +957,7 @@
     rig.stuGold = on ? (METAL[kind] ? kind : 'gold') : false;
   }
   window.GNS_STU3D = {
-    version: 9, setGold: setGold, dress: dress, undress: undress, tick: tick, dance: dance,
+    version: 10, setGold: setGold, dress: dress, undress: undress, tick: tick, dance: dance,
     DANCES: Object.keys(DANCE), FACE: FACE_IDS, faceCanvas: faceCanvas, faceTex: faceTex, MODELS: MODELS, FUV: FUV,
     ITEMS: { head: Object.keys(HEAD), eye: Object.keys(EYE), body: Object.keys(BODYX), back: Object.keys(BACK), hand: Object.keys(HAND), aura: Object.keys(AURA) }
   };
