@@ -1288,7 +1288,7 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
     <div class="brand">
       <div class="logo" aria-hidden="true">GNS</div>
       <div class="brand-text">
-        <h1>자습실 3자리 시험장 <span class="chip">v2</span> <button type="button" class="top-fold" id="topFold" aria-expanded="true" title="학생·단원·스캔 선택 줄을 접어 시험지를 넓게 봅니다">▲ 접기</button> <button type="button" id="inboxBtn" class="top-fold" title="원장님 확인을 기다리는 시험지 (보류·채점 실패) — 선택 화면을 펼치지 않아도 바로 열 수 있어요" style="color:#8a5a00;border-color:#E9C86A;background:#FFF8E6">📥 확인함 0</button> <button type="button" id="deskTopBtn" class="top-fold" title="오늘 채점해 확정한 점수를 봅니다">📋 오늘 점수 0</button></h1>
+        <h1>자습실 3자리 시험장 <span class="chip">v2</span> <button type="button" class="top-fold" id="topFold" aria-expanded="true" title="학생·단원·스캔 선택 줄을 접어 시험지를 넓게 봅니다">▲ 접기</button> <button type="button" id="inboxBtn" class="top-fold" title="원장님 확인을 기다리는 시험지 (보류·채점 실패) — 선택 화면을 펼치지 않아도 바로 열 수 있어요" style="color:#8a5a00;border-color:#E9C86A;background:#FFF8E6">📥 확인함 0</button> <button type="button" id="deskTopBtn" class="top-fold" title="오늘 채점해 확정한 점수를 봅니다">📋 오늘 점수 0</button> <button type="button" id="dayStart" hidden style="font:inherit;font-size:14px;font-weight:900;margin-left:8px;padding:7px 18px;border-radius:999px;border:0;background:#1F7A68;color:#fff;cursor:pointer"></button></h1>
         <p class="sub">GNS 영어수학 · 대구 봉무동 · <b id="brandUnit">중2 일차함수와 그래프</b></p>
       </div>
     </div>
@@ -1349,6 +1349,7 @@ footer .hub-link{font-weight:900;color:var(--mint-dark)}
     <label class="qn" title="이 시험장 화면이 켜져 있으면 인쇄실(태블릿)의 인쇄 요청을 여기서 바로 뽑습니다 — 기본은 양면 컬러 (PC 크롬을 --kiosk-printing 바로가기로 열면 인쇄 창 없이 바로 나옵니다)" style="cursor:pointer;gap:5px"><input type="checkbox" id="apOn" style="width:17px;height:17px;accent-color:#15595a"> 🖨️ 이 PC로 자동 인쇄 (인쇄 창 없이 여는 PC만)</label>
     <label class="qn" title="중고등 시험지만 회색으로 보냅니다 — 프린터 설정에서 ‘자동 색상(컬러/흑백 자동)’을 켜 두면 흑백으로 인쇄됩니다" style="cursor:pointer;gap:5px"><input type="checkbox" id="apMono" style="width:17px;height:17px;accent-color:#333"> ⚫ 중고등 흑백</label>
     <span id="apState" style="font-size:11.5px;color:#127e7f;align-self:center"></span>
+    <label class="qn" title="켜면 처음부터 원장님 PC의 Claude가 채점합니다(10분쯤 뒤 점수). 끄면 Gemini가 먼저 채점하고, 막히면 Claude에게 넘깁니다" style="cursor:pointer;gap:5px"><input type="checkbox" id="claudeFirstOn" checked style="width:17px;height:17px;accent-color:#15595a"> 🤖 Claude가 채점</label>
     <label class="qn" title="예전에 뽑아 둔 옛 시험지(학교 시험형 이전 10문항 응용지 · 대수 재구성 전 삼각함수·수열 ①②)를 성적표용으로 채점할 때만 켜세요. 창을 닫으면 꺼집니다." style="cursor:pointer;gap:5px;color:#8a4b00"><input type="checkbox" id="oldKeyOn" style="width:17px;height:17px;accent-color:#b26a00"> 📜 옛 시험지 채점</label>
     <button class="qn desk-btn" type="button" id="deskToday" hidden title="오늘 확정된 성적과 확인을 기다리는 시험지를 한 번에 봅니다">📋 오늘 결과 <b id="deskTodayN">0</b></button>
     <button class="qn" type="button" id="deskReport" hidden style="display:none!important"></button>
@@ -5012,11 +5013,11 @@ create policy gns_state_rw on public.gns_state
      (2026-12-18 원장님: 채점 전인 시험지가 왜 확인함에 있냐) · 시험지마다 2번까지 · 원장님이 화면을 만지는 중이면 기다린다 */
   let inboxRegradeAt = 0;
   async function inboxAutoRegrade() {
-    if (!SCAN.watching || SCAN.busy || grading || (SCAN.queue && SCAN.queue.length)) return;
+    if (SCAN.busy || grading || (SCAN.queue && SCAN.queue.length)) return;
     if (Date.now() - inboxRegradeAt < 30000) return;
     if (Date.now() - (window.__gnsLastTouch || 0) < 20000) return;
     if ($("#inboxReview") && $("#inboxReview").style.display === "block") return;
-    const id = inboxKeys().find(x => { const c = zone[x]; return c && !c.result && !c.confirmed && (c.photo || c.hasPhoto) && !(c.rescue && !c.rescue.done && Date.now() - (c.rescue.at || 0) < 3 * 3600e3) && (c._regrade || 0) < (c.rescue ? 2 : 4); });
+    const id = inboxKeys().find(x => { const c = zone[x]; return c && !c.result && !c.confirmed && (c.photo || c.hasPhoto) && !(c.rescue && !c.rescue.done && Date.now() - (c.rescue.at || 0) < 3 * 3600e3) && (c._regrade || 0) < (c.rescue ? 2 : 4) && (!c._inStu || students.some(y => y.id === c._inStu)); });
     if (!id) return;
     inboxRegradeAt = Date.now();
     const c = zone[id];
@@ -5035,6 +5036,64 @@ create policy gns_state_rw on public.gns_state
     finally { SCAN.busy = false; }
   }
   setInterval(() => { inboxAutoRegrade().catch(() => {}); }, 15000);
+  /* ☑ 자동 저장이 켜져 있으면 — Claude 점수가 붙은 스캔 시험지도 다른 채점과 같은 조건(의심 문항 없음 등)으로 바로 확정한다. 조건에 안 맞으면 이유를 적어 확인함에 둔다 */
+  async function inboxAutoFinish() {
+    if (!SCAN.autoSave || SCAN.busy || grading || (SCAN.queue && SCAN.queue.length)) return;
+    if (Date.now() - (window.__gnsLastTouch || 0) < 8000) return;
+    if ($("#inboxReview") && $("#inboxReview").style.display === "block") return;
+    const id = inboxKeys().find(x => { const c = zone[x]; return c && c._autoFin && c._scanReceived && c.result && !c.confirmed && (!c._inStu || students.some(y => y.id === c._inStu)); });
+    if (!id) return;
+    const c = zone[id], k = c._inK || 1;
+    delete c._autoFin; SCAN.busy = true;
+    try {
+      await inboxOpen(id, { quiet: true });
+      autoSaveRun(k);
+      const e = entry(k);
+      if (!e.confirmed) await inboxPark(k, "🤖 Claude 채점 완료 · " + String((SCAN.lastAutoSave && SCAN.lastAutoSave.why) || "확인 필요") + " — 열어서 확정해 주세요");
+    } catch (err) { } finally { SCAN.busy = false; inboxPaint(); const p = $("#inboxPanel"); if (p && p.style.display !== "none") inboxPanel(true); }
+  }
+  setInterval(() => { inboxAutoFinish().catch(() => {}); }, 6000);
+  /* 🤖 확인함의 '채점 전' 시험지를 지금 모두 Claude(원장님 PC)에게 넘긴다 — Gemini 는 부르지 않는다 (2026-12-24 원장님) */
+  function inboxWaiting() { return inboxKeys().filter(x => { const c = zone[x]; return c && !c.result && !c.confirmed && (c.photo || c.hasPhoto) && !(c.rescue && !c.rescue.done); }); }
+  let allBusy = false;
+  async function inboxAllToClaude() {
+    if (allBusy) return;
+    if (grading || SCAN.busy) { toast("⏳ 지금 채점 중인 시험지가 끝나면 다시 눌러 주세요"); return; }
+    const ids = inboxWaiting(); if (!ids.length) return;
+    allBusy = true; SCAN.busy = true; gemBlock();
+    let n = 0;
+    try {
+      for (const id of ids) {
+        const c = zone[id]; if (!c) continue;
+        if (c._inStu && !students.some(x => x.id === c._inStu)) continue;   /* 명단에 없는 학생은 다른 학생으로 섞이지 않게 둔다 */
+        const k = c._inK || 1;
+        c._regrade = (c._regrade || 0) + 1;
+        await inboxOpen(id, { quiet: true });
+        await scanGradeAndMaybeSave(k, !!SCAN.autoSave);
+        n++;
+      }
+      toast("🤖 시험지 " + n + "장을 Claude에게 넘겼어요 · 10분쯤 뒤 점수가 붙어요");
+    } catch (err) { toast("넘기다 멈췄어요 · " + String(err && err.message || err).slice(0, 80)); }
+    finally { allBusy = false; SCAN.busy = false; inboxPaint(); const p = $("#inboxPanel"); if (p && p.style.display !== "none") inboxPanel(true); }
+  }
+  /* 🔄 시험장은 하루 종일 켜 두는 창이라 새 판이 올라와도 옛 화면이 남는다 — 10분마다 보고, 새 판이면 단추를 띄운다 */
+  (function verWatch() {
+    let mine = "";
+    async function look() {
+      try {
+        const m = /VER = '([^']+)'/.exec(await (await fetch("sw.js?t=" + Date.now(), { cache: "no-store" })).text());
+        if (!m) return;
+        if (!mine) { mine = m[1]; return; }
+        if (m[1] === mine || $("#newVerBtn")) return;
+        const b = document.createElement("button"); b.type = "button"; b.id = "newVerBtn";
+        b.textContent = "🔄 새 판이 나왔어요 — 채점이 끝났으면 눌러서 새로고침";
+        b.style.cssText = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9600;background:#15595a;color:#fff;border:0;border-radius:999px;padding:12px 20px;font:900 15px/1.3 inherit;box-shadow:0 8px 24px rgba(0,0,0,.3);cursor:pointer";
+        b.addEventListener("click", () => { if (grading || SCAN.busy) { toast("⏳ 채점이 끝난 뒤에 눌러 주세요"); return; } location.reload(); });
+        document.body.appendChild(b);
+      } catch (err) {}
+    }
+    look(); setInterval(look, 600000);
+  })();
   ["pointerdown", "keydown"].forEach(ev => document.addEventListener(ev, () => { window.__gnsLastTouch = Date.now(); }, { passive: true }));
   async function inboxPark(k, why) {
     const fromKey = storeKey(k), e = zone[fromKey];
@@ -5111,10 +5170,11 @@ create policy gns_state_rw on public.gns_state
       box = document.createElement("div");
       box.id = "inboxPanel";
       box.style.cssText = "position:fixed;inset:0;z-index:9500;background:rgba(20,30,30,.45);display:none;align-items:flex-start;justify-content:center;padding:6vh 12px";
-      box.innerHTML = '<div style="background:#fff;border-radius:16px;max-width:760px;width:100%;max-height:82vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.3)"><div style="display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid #eee;position:sticky;top:0;background:#fff"><b style="font-size:17px;flex:1">📥 확인함 — 원장님 확인을 기다리는 시험지</b><button type="button" id="inboxX" class="btn btn-ghost" style="min-height:36px">닫기</button></div><div id="inboxList" style="padding:8px 14px 14px"></div></div>';
+      box.innerHTML = '<div style="background:#fff;border-radius:16px;max-width:760px;width:100%;max-height:82vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.3)"><div style="display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid #eee;position:sticky;top:0;background:#fff"><b style="font-size:17px;flex:1">📥 확인함 — 원장님 확인을 기다리는 시험지</b><button type="button" id="inboxAll" class="btn btn-wood" style="min-height:36px;padding:4px 14px" hidden></button><button type="button" id="inboxX" class="btn btn-ghost" style="min-height:36px">닫기</button></div><div id="inboxList" style="padding:8px 14px 14px"></div></div>';
       document.body.appendChild(box);
       box.addEventListener("click", ev => {
         if (ev.target === box || ev.target.id === "inboxX") { inboxPanel(false); return; }
+        if (ev.target.id === "inboxAll") { inboxAllToClaude(); return; }
         const o = ev.target.closest("[data-inopen]"), d = ev.target.closest("[data-indrop]");
         if (o) needAdmin("확인함 시험지를 열려면 원장님 PIN이 필요합니다.", () => inboxReview(o.dataset.inopen));
         if (d) needAdmin("확인함 시험지를 버리려면 원장님 PIN이 필요합니다.", () => inboxDrop(d.dataset.indrop));
@@ -5122,6 +5182,7 @@ create policy gns_state_rw on public.gns_state
     }
     if (show === false) { box.style.display = "none"; return; }
     const keys = inboxKeys();
+    { const w = inboxWaiting().length, ab = $("#inboxAll"); if (ab) { ab.hidden = !w && !allBusy; ab.disabled = allBusy; ab.textContent = allBusy ? "⏳ 넘기는 중…" : "🤖 " + w + "장 모두 Claude가 채점"; } }
     const hm = t => { const d = new Date(t); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
     $("#inboxList").innerHTML = keys.length ? keys.map(id => {
       const c = zone[id], r = c.result;
@@ -5969,7 +6030,12 @@ create policy gns_state_rw on public.gns_state
     const pr = await scanPrime(saved);
     scanRender();
     scanSeenSave();
-    if (pr.hadSaved && pr.fresh.length) {
+    /* 하루 안에 들어온 것은 묻지 않고 차례로 채점한다 — 시험장만 열면 되게 (2026-12-24 원장님). 더 오래된 것이 섞였을 때만 묻는다 */
+    if (SCAN.auto && pr.hadSaved && pr.fresh.length && pr.fresh.every(o => Date.now() - (o.at || 0) < 24 * 3600e3)) {
+      pr.fresh.forEach(o => { SCAN.seen.delete(o.key); if (!SCAN.queue.some(q => q.key === o.key)) SCAN.queue.push({ file: o.file, name: o.name, key: o.key }); });
+      toast("📂 시험장이 닫혀 있던 동안 들어온 스캔 " + pr.fresh.length + "장을 차례로 채점합니다");
+      scanSchedule(300);
+    } else if (pr.hadSaved && pr.fresh.length) {
       const n = pr.fresh.length;
       const newest = pr.fresh.slice().sort((a, b) => (b.at || 0) - (a.at || 0))[0];
       const ans = await scanBannerShow({
@@ -6188,6 +6254,31 @@ create policy gns_state_rw on public.gns_state
       if (h) setTimeout(() => { scanBootAuto(h).catch(() => {}); }, 120);
     }).catch(() => scanRender());
   })();
+  /* ▶ 시험장 시작 — 한 번 누르면(PIN 한 번) 스캔 감시 · 자동 채점 · 자동 저장이 모두 켜진다 (2026-12-24 원장님 "열면 모두 세팅")
+     · 브라우저가 폴더 허용과 PIN 만은 사람 손을 거치게 해서, 빠진 것이 있을 때만 단추가 보인다 · 스캔 폴더를 쓰는 PC 에서만 */
+  (function dayStart() {
+    const b = $("#dayStart"); if (!b || typeof window.showDirectoryPicker !== "function") return;
+    const off = "gns-day-autosave-off-v1";   /* 자동 저장을 일부러 끈 PC 는 다시 켜지 않는다 */
+    function need() {
+      if (!SCAN.handle) return [];
+      const n = []; if (!SCAN.watching) n.push("스캔 감시"); if (!SCAN.auto && !scanAutoExplicitOff()) n.push("자동 채점");
+      if (!SCAN.autoSave && scanLSget(off, "0") !== "1") n.push("자동 저장");
+      return n;
+    }
+    function paint() { const n = need(); b.hidden = !n.length; if (n.length) { b.textContent = "▶ 시험장 시작 (" + n.join(" · ") + " 켜기)"; } }
+    b.addEventListener("click", ev => {
+      ev.preventDefault(); ev.stopPropagation();
+      const go = async () => {
+        if (!SCAN.watching) { const r = await scanBootTry().catch(() => null); if (!SCAN.watching && (!r || r.state !== "auto")) { await scanPick(true); } }
+        if (scanLSget(off, "0") !== "1" && !SCAN.autoSave) scanSetAutoSave(true);
+        paint();
+      };
+      if (isAdmin()) go(); else needAdmin("스캔 감시 · 자동 채점 · 자동 저장을 한 번에 켭니다.", go);
+    });
+    const as = $("#scanAutoSave"); if (as) as.addEventListener("change", () => { scanLSset(off, as.checked ? "0" : "1"); });
+    setInterval(paint, 1500); setTimeout(paint, 600);
+  })();
+  { const cf = $("#claudeFirstOn"); if (cf) { cf.checked = claudeFirst(); cf.addEventListener("change", () => { try { localStorage.setItem(CLAUDE_FIRST, cf.checked ? "1" : "0"); } catch (err) {} toast(cf.checked ? "🤖 채점은 Claude가 합니다 · 10분쯤 뒤 점수가 붙어요" : "Gemini가 먼저 채점하고, 막히면 Claude에게 넘깁니다"); }); } }
   document.addEventListener("click", ev => {
     const cam = ev.target.closest("[data-cam]");
     if (cam) { openCamera(Number(cam.dataset.cam), Number(cam.dataset.slot) === 2 ? 2 : 1); return; }
@@ -8920,7 +9011,11 @@ create policy gns_state_rw on public.gns_state
   }
   /* ⛔ Gemini 무료 한도가 끝나면(서버가 가벼운 모델로 대신 채점) 20분 동안은 부르지 않고 바로 Claude(원장님 PC)에게 넘긴다 (2026-12-24 원장님) */
   const GEM_BLOCK = "gns-gemini-block-v1";
-  function gemBlocked() { try { return Number(localStorage.getItem(GEM_BLOCK) || 0) > Date.now(); } catch (err) { return false; } }
+  /* 🤖 채점은 처음부터 Claude(원장님 PC)가 — Gemini 무료 정밀 모델은 하루 20번쯤이면 끝나 시험지 4~5장밖에 못 한다 (2026-12-24 원장님 "널 믿어야 할 거 같아").
+     맨 위 메뉴의 ‘🤖 Claude가 채점’을 끄면 예전처럼 Gemini 먼저 */
+  const CLAUDE_FIRST = "gns-grade-claude-first-v1";
+  function claudeFirst() { try { return localStorage.getItem(CLAUDE_FIRST) !== "0"; } catch (err) { return true; } }
+  function gemBlocked() { if (claudeFirst()) return true; try { return Number(localStorage.getItem(GEM_BLOCK) || 0) > Date.now(); } catch (err) { return false; } }
   function gemBlock() { try { localStorage.setItem(GEM_BLOCK, String(Date.now() + 20 * 60000)); } catch (err) {} }
   async function serverGrade(e) {
     const model = settings.model || DEFAULT_MODEL;
@@ -10085,6 +10180,7 @@ create policy gns_state_rw on public.gns_state
           x.lastError = "🆘 비상 채점반도 채점하지 못했어요 · " + String(it.note || "").slice(0, 80) + " — 다시 채점하거나 수동 점수를 넣어 주세요";
           return;
         }
+        if (it.status === "wait" && x._inWhy && Date.now() - (x.rescue.at || 0) > 40 * 60000) x._inWhy = "⚠ PC의 Claude가 40분 넘게 대답이 없어요 — PC에서 Claude 앱이 켜져 있는지 봐 주세요";
         if (it.status !== "done" || !it.result) return;
         const res = normalizeResult(it.result, x, "ai", "claude" + (it.model ? " · " + it.model : ""));
         res.via = "rescue";
@@ -10093,6 +10189,7 @@ create policy gns_state_rw on public.gns_state
         x.result = res; x.score = res.score; x.src = res.src; x.at = Date.now(); x.confirmed = false;
         x.lastError = ""; x.rescue.done = true;
         if (x._inWhy) x._inWhy = "🤖 Claude 채점 완료 — 열어서 확정해 주세요";
+        if (key.indexOf("INBOX|") === 0) x._autoFin = 1;
         toast("🤖 Claude 채점 완료 · " + (x.rescue.name || "학생") + " " + res.score + "점 — 원장님 확인만 남았어요");
       });
       persistZone();
@@ -10411,7 +10508,7 @@ create policy gns_state_rw on public.gns_state
             try { res = await claudeServerGrade(e); res.claudeFirst = true; res.claudeOnly = false; break; }
             catch (exCF) { e._claudeFirstFailed = true; toast("Claude 채점 실패 — Gemini로 채점합니다 · " + String(exCF && exCF.message || exCF).slice(0, 60)); }
           }
-          try { if (gemBlocked() && serverReady() && !claudeReady()) throw new Error("Gemini 429 — 무료 사용량이 끝나 Claude에게 넘깁니다"); res = await geminiGrade(e); break; }
+          try { if (gemBlocked() && serverReady() && !claudeReady()) throw new Error("Gemini 429 — Claude에게 넘깁니다"); res = await geminiGrade(e); break; }
           catch (ex2) {
             const m2 = String(ex2 && ex2.message || ex2);
             const busy = /과부하|HTTP 50[234]|HTTP 429|Gemini 50[03]|Gemini 429|high demand|overload|UNAVAILABLE|RESOURCE_EXHAUSTED|시간 초과|abort|Failed to fetch|NetworkError/i.test(m2);
@@ -10492,13 +10589,15 @@ create policy gns_state_rw on public.gns_state
     if (err) {
       /* 실패는 실패로 남긴다 — 예전처럼 샘플 점수를 대신 넣어 확정되는 일이 없게 */
       const msg = String(err && err.message || err);
-      if (msg === "NO_KEY") toast("Gemini API 키가 없습니다 · 원장님 설정에서 넣거나, 원장님 PIN으로 수동 점수를 넣어 주세요.");
+      const toC = RESCUE_BUSY_RE.test(msg) && serverReady();   /* Claude에게 넘길 것 — 실패 안내를 띄우지 않는다 */
+      if (toC) { /* 아래 rescueSend 가 안내한다 */ }
+      else if (msg === "NO_KEY") toast("Gemini API 키가 없습니다 · 원장님 설정에서 넣거나, 원장님 PIN으로 수동 점수를 넣어 주세요.");
       else if (/HTTP 5\d\d/.test(msg) && !settings.apiKey) toast("서버 채점이 일시 오류(" + (msg.match(/HTTP 5\d\d/) || [""])[0] + ")입니다 · 원장님 설정에 Gemini API 키를 넣으면 이 기기에서 바로 채점됩니다");
       else if (/Failed to fetch|NetworkError|abort/i.test(msg)) toast("AI 서버에 연결하지 못했습니다 · 인터넷을 확인하고 다시 채점하거나, 원장님 PIN으로 수동 점수를 넣어 주세요.");
       else toast("AI 채점 실패 · " + msg.slice(0, 90) + " · 다시 시도하거나 수동 점수를 넣어 주세요");
       e.result = null; e.score = null; e.src = null; e.at = 0; e.confirmed = false;
       e.lastError = msg;
-      gradeLive("fail", { k: k, msg: msg.slice(0, 80) });
+      gradeLive(toC ? "retry" : "fail", { k: k, msg: toC ? "Claude에게 넘김" : msg.slice(0, 80) });
       persistZone();
       renderResult(k);
       renderGauge();
