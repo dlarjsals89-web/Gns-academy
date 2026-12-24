@@ -1002,7 +1002,7 @@ HEROES_108.forEach(function(h){ BY[h.id] = h; });
    예전처럼 이 파일이 gns_shared_v1 하나를 쓴다(구버전 화면 대비). */
 const SKEY = 'gns_shared_v1';
 const WALLET = () => (window.GNS_WALLET || null);
-const STARTER = ['gauss','pythagoras','newton','euclid','pascal','ada'];
+const STARTER = ['imhotep'];   /* gns-wallet.js 와 같게 */
 const MAX_LV = 20, MAX_STAR = 5;
 const LV_COST = lv => lv * 35;            /* 다음 레벨로 올리는 코인 */
 const LV_MUL   = lv => 1 + 0.06 * (lv - 1);   /* 레벨 1당 +6% */
@@ -1043,7 +1043,7 @@ function readState(){
   const s = Object.assign(defaultState(), (d && typeof d === 'object') ? d : {});
   if(typeof s.coins !== 'number' || !isFinite(s.coins)) s.coins = Math.floor(s.coins) || 0;
   if(!s.owned || typeof s.owned !== 'object' || Array.isArray(s.owned)) s.owned = {};
-  /* 걸음마 6명은 기본 보유 */
+  /* 임호테프만 기본 보유 */
   STARTER.forEach(function(id){
     if(!s.owned[id]) s.owned[id] = {lv:1, star:1};
   });
@@ -1105,7 +1105,7 @@ function buyOrStarUp(id){
   if(!o){                                   /* ① 미보유 → 해금 */
     if(s.coins < h.price) return {ok:false, reason:'no_coin', need:h.price - s.coins, coins:s.coins};
     s.coins -= h.price;
-    s.owned[id] = {lv:1, star:1};
+    s.owned[id] = {lv:1, star:1, buy:1};
     writeState(s);
     return {ok:true, type:'buy', id:id, spent:h.price, coins:s.coins, owned:{lv:1, star:1}};
   }
@@ -1113,7 +1113,7 @@ function buyOrStarUp(id){
   if(s.coins < h.price) return {ok:false, reason:'no_coin', need:h.price - s.coins, coins:s.coins};
   s.coins -= h.price;
   o.star = Math.min(MAX_STAR, (o.star|0) + 1);
-  s.owned[id] = {lv: Math.max(1, o.lv|0), star: o.star};
+  s.owned[id] = {lv: Math.max(1, o.lv|0), star: o.star, buy:1};
   writeState(s);
   return {ok:true, type:'star', id:id, spent:h.price, coins:s.coins, owned:{lv:s.owned[id].lv, star:s.owned[id].star}};
 }
@@ -1129,7 +1129,7 @@ function levelUp(id){
   const cost = LV_COST(lv);
   if(s.coins < cost) return {ok:false, reason:'no_coin', need:cost - s.coins, coins:s.coins};
   s.coins -= cost;
-  s.owned[id] = {lv: lv + 1, star: Math.max(1, o.star|0)};
+  s.owned[id] = {lv: lv + 1, star: Math.max(1, o.star|0), buy:1};
   writeState(s);
   return {ok:true, type:'level', id:id, spent:cost, coins:s.coins, owned:s.owned[id]};
 }

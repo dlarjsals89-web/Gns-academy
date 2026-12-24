@@ -158,8 +158,8 @@
 <div class="toast" id="toast"></div>
 
 <script src="gns-curriculum.js?v=13"></script>
-<script src="gns-wallet.js?v=21"></script>
-<script src="heroes-108.js?v=10"></script>
+<script src="gns-wallet.js?v=23"></script>
+<script src="heroes-108.js?v=11"></script>
 <script>
 (function () {
   'use strict';
@@ -278,9 +278,9 @@
     var st = cur(); if (!st) return toast('먼저 학생을 만드세요');
     var r = rec(st.id); r.owned = r.owned || {};
     var o = r.owned[selId];
-    if (act === 'own') { if (!o) r.owned[selId] = { lv: 1, star: 1, floor: st.grade, at: Date.now() }; }
+    if (act === 'own') { if (!o) r.owned[selId] = { lv: 1, star: 1, buy: 1, floor: st.grade, at: Date.now() }; }
     else if (act === 'unown') { delete r.owned[selId]; }
-    else if (act === 'rep') { if (!o) r.owned[selId] = o = { lv: 1, star: 1, floor: st.grade, at: Date.now() }; }
+    else if (act === 'rep') { if (!o) r.owned[selId] = o = { lv: 1, star: 1, buy: 1, floor: st.grade, at: Date.now() }; }
     else if (o) {
       if (act === 'lv-') o.lv = Math.max(1, o.lv - 1); if (act === 'lv+') o.lv = Math.min(MAXLV, o.lv + 1); if (act === 'lvMax') o.lv = MAXLV;
       if (act === 'st-') o.star = Math.max(1, o.star - 1); if (act === 'st+') o.star = Math.min(MAXST, o.star + 1); if (act === 'stMax') o.star = MAXST;
@@ -296,7 +296,7 @@
     paintHeroes(); showPreview();
   }
   document.querySelectorAll('[data-h]').forEach(function (b) { b.onclick = function () { changeHero(b.getAttribute('data-h')); }; });
-  $('ownAll').onclick = function () { var st = cur(); if (!st) return; var r = rec(st.id); r.owned = r.owned || {}; HEROES.forEach(function (h) { if (!r.owned[h.id]) r.owned[h.id] = { lv: 1, star: 1, floor: st.grade, at: Date.now() }; }); writeRec(st.id, r, 'lab-hero'); paintHeroes(); toast('108명 전부 가졌어요'); };
+  $('ownAll').onclick = function () { var st = cur(); if (!st) return; var r = rec(st.id); r.owned = r.owned || {}; HEROES.forEach(function (h) { if (!r.owned[h.id]) r.owned[h.id] = { lv: 1, star: 1, buy: 1, floor: st.grade, at: Date.now() }; }); writeRec(st.id, r, 'lab-hero'); paintHeroes(); toast('108명 전부 가졌어요'); };
   $('ownNone').onclick = function () { var st = cur(); if (!st) return; var r = rec(st.id); var keep = {}; STARTER.forEach(function (id) { if (r.owned && r.owned[id]) keep[id] = r.owned[id]; }); r.owned = keep; writeRec(st.id, r, 'lab-hero'); paintHeroes(); };
 
   /* 3D 미리보기 — 진도표·하늘섬과 같은 그림 인형 */
@@ -304,7 +304,7 @@
   function libs(cb) {
     if (window.THREE && window.GNS_HERO3D) return cb();
     var a = document.createElement('script'); a.src = 'vendor/three-r128.min.js';
-    a.onload = function () { var b = document.createElement('script'); b.src = 'gns-hero3d.js?v=24'; b.onload = cb; document.head.appendChild(b); };
+    a.onload = function () { var b = document.createElement('script'); b.src = 'gns-hero3d.js?v=25'; b.onload = cb; document.head.appendChild(b); };
     document.head.appendChild(a);
   }
   function showPreview() {

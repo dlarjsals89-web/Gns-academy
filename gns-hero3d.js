@@ -349,7 +349,8 @@
      · 못 불러오면 그림 인형으로 자동 폴백(빈 허공에 연출만 뜨는 일 없게)
      ===================================================================== */
   var GLB_HERO = {
-    pythagoras: { file: 'pythagoras.glb', h: 2.15, v: 2 }
+    /* 피타고라스도 다른 위인과 같은 2D 그림으로 되돌림(원장님 2026-12-25). 다시 3D 로 쓰려면:
+       pythagoras: { file: 'pythagoras.glb', h: 2.15, v: 2 } */
     /* 가우스 3D 모델(gauss.glb)이 assets/models 에 들어오면 아래 한 줄만 풀면 된다:
        gauss: { file: 'gauss.glb', h: 2.15, v: 1 } */
   };

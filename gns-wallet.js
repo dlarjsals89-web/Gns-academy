@@ -22,7 +22,7 @@
   var CLOUD_TABLE = 'gns_state';
   var CLOUD_ROW = 'gns-games';
   var CLOUD_EVERY = 60000;                  /* 살아 있는 탭에서 서버 확인 주기 */
-  var STARTER = ['gauss', 'pythagoras', 'newton', 'euclid', 'pascal', 'ada'];
+  var STARTER = ['imhotep'];   /* 처음부터 주는 위인은 임호테프 하나 — 나머지는 모두 코인으로 산다 (2026-12-25 원장님) */
   var MAX_LV = 20, MAX_STAR = 5;
   var DEF_KEY = 'gns_def_v1';               /* 디펜스 진행 (예전 키 — 마이그레이션용) */
   var PET_KEY = 'gns-pet-proto-v1';         /* 펫 아지트 방 (예전 키 — 마이그레이션용) */
@@ -145,6 +145,9 @@
         var v = raw[id];
         if (!isObj(v)) return;
         o[id] = { lv: clamp(num(v.lv, 1), 1, MAX_LV), star: clamp(num(v.star, 1), 1, MAX_STAR) };
+        /* 코인으로 산 표시(buy)가 있는 것만 보유로 친다 — 2026-12-25 이전 보유는 공짜 6명과 원장님이 시험 삼아 산 것이라 모두 비웠다 */
+        if (!v.buy) { delete o[id]; return; }
+        o[id].buy = 1;
         /* 🏙 3D 대도시에서 이 캐릭터가 사는 층(학년 섬 id) — 산 순간의 학년, 3D 에서 옮기면 바뀐다 */
         if (typeof v.floor === 'string' && /^[a-z][a-z0-9]{0,5}$/.test(v.floor)) o[id].floor = v.floor;
       });
@@ -177,6 +180,7 @@
       s[k] = Math.max(0, num(s[k], 0));
     });
     s.owned = normOwned(s.owned);
+    if (s.rep && !s.owned[s.rep.id]) s.rep = null;   /* 이제 보유가 아닌 위인은 대표에서도 내린다 */
     var p = isObj(s.pet) ? s.pet : {};
     /* 펫 종 — 사신수 4종 + 12간지 12종 + 큐티 펫 6종 (예전 여우/드래곤/부엉이는 새 종으로 옮긴다) */
     var LEGACY_PET = { fox: 'tiger', owl: 'phoenix', dragon: 'dragon' };
@@ -3825,7 +3829,7 @@ var AV_SPR = {"v":"v12-sd","scale":0.55,"fixed":{"cx":515,"feet":1414,"hh":1338}
     av3dWait = [cb];
     var fin = function (ok) { var w = av3dWait || []; av3dWait = null; w.forEach(function (f) { try { f(ok); } catch (e) { } }); };
     function ld(src, next) { var sc = document.createElement('script'); sc.src = AV3D_BASE + src; sc.onload = next; sc.onerror = function () { fin(false); }; document.head.appendChild(sc); }
-    var go = function () { if (window.GNS_HERO3D && window.GNS_HERO3D.studentViewer) return fin(true); ld('gns-hero3d.js?v=24', function () { fin(!!(window.GNS_HERO3D && window.GNS_HERO3D.studentViewer)); }); };
+    var go = function () { if (window.GNS_HERO3D && window.GNS_HERO3D.studentViewer) return fin(true); ld('gns-hero3d.js?v=25', function () { fin(!!(window.GNS_HERO3D && window.GNS_HERO3D.studentViewer)); }); };
     if (window.THREE) go(); else ld('vendor/three-r128.min.js', go);
   }
   function avPicker(el, initial, onChange) {
