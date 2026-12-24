@@ -13320,10 +13320,10 @@ window.GNS = GNS;
      (owned[id].floor = 산 때 학년 · 시작 위인 6명은 제외 · 대표 캐릭터는 늘 포함) */
   var HERO_CAP = 4;   /* 섬 하나에 위인 최대 4명 — 드로우콜 아끼기 */
   var heroKeyNow = '';
-  /* 🚶 섬을 걷는 위인(원장님 2026-12-21) — 기본 위인은 가우스 하나: 누구에게나(체험판 포함) 첫 섬(초4)을 걷는다.
+  /* 🚶 섬을 걷는 위인(원장님 2026-12-21) — 기본 위인은 임호테프 하나(첫 섬이 고대 이집트라 피라미드 설계자로 · 2026-12-25 가우스에서 바꿈): 누구에게나(체험판 포함) 첫 섬(초4)을 걷는다.
        나머지 위인은 상점에서 '산' 위인만 걷는다(게임용으로 처음부터 주는 시작 위인은 걷지 않는다).
        산 위인은 산 순간의 학년 섬(또는 옮긴 섬)에서 걷는다 */
-  var FREE_WALKER = 'gauss', FREE_WALKER_ISLAND = 'basic';
+  var FREE_WALKER = 'imhotep', FREE_WALKER_ISLAND = 'basic';
   function heroList() {
     var out = [{ id: FREE_WALKER, island: FREE_WALKER_ISLAND, rep: false, lv: 0, star: 0 }];
     if (GUEST) return out;   /* 🌐 체험판 — 실재 학생이 산 위인은 보여 주지 않는다 */
@@ -13332,8 +13332,8 @@ window.GNS = GNS;
     try { rec = W && W.record ? W.record(st.id) : null; } catch (e) { rec = null; }
     var owned = (rec && rec.owned) || {}, starter = (W && W.STARTER) || [];
     Object.keys(owned).forEach(function (id) {
-      if (id === FREE_WALKER) return;
       var o = owned[id] || {};
+      if (id === FREE_WALKER && tierThemeId(o.home || o.floor || st.grade || '') === FREE_WALKER_ISLAND) return;   /* 같은 섬에 두 명 서지 않게 */
       if (starter.indexOf(id) >= 0) return;          /* 시작 위인 = 산 게 아님 */
       out.push({ id: id, floor: o.home || o.floor || st.grade || '', rep: false, lv: o.lv | 0, star: o.star | 0 });
     });
