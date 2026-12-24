@@ -21,7 +21,7 @@
   var CLOUD_CFG = 'gns-cloud-v1';
   var CLOUD_TABLE = 'gns_state';
   var CLOUD_ROW = 'gns-games';
-  var CLOUD_EVERY = 30000;                  /* 살아 있는 탭에서 서버 확인 주기 */
+  var CLOUD_EVERY = 60000;                  /* 살아 있는 탭에서 서버 확인 주기 */
   var STARTER = ['gauss', 'pythagoras', 'newton', 'euclid', 'pascal', 'ada'];
   var MAX_LV = 20, MAX_STAR = 5;
   var DEF_KEY = 'gns_def_v1';               /* 디펜스 진행 (예전 키 — 마이그레이션용) */
@@ -297,11 +297,20 @@
       if (!p && po && g && STARTER.indexOf(id) < 0) o.floor = g;   /* 이번에 새로 산 캐릭터 */
     });
   }
+  /* 화면이 열릴 때 같은 내용을 다시 적는 일이 있다 — 내용이 그대로면 '바뀐 시각'을 올리지 않아 서버에 또 올리지 않는다 (2026-12-24) */
+  function stampTime(prev, rec) {
+    var same = false, flat = function (o) { return JSON.stringify(Object.assign({}, o, { updated: 0, at: 0, source: 0 })); };
+    if (isObj(prev) && num(prev.updated, 0) > 0) {
+      try { same = flat(norm(prev)) === flat(rec); } catch (e) { }
+    }
+    if (same) { if (prev.at !== undefined) rec.at = prev.at; if (prev.source !== undefined) rec.source = prev.source; }
+    rec.updated = same ? prev.updated : Date.now();
+  }
   function write(s, why) {
     var b = ensure(), aid = activeId();
     var rec = norm(Object.assign({}, s));
     stampFloors(aid, b.byStudent[aid], rec);
-    rec.updated = Date.now();
+    stampTime(b.byStudent[aid], rec);
     coinLogDiff(aid, b.byStudent[aid], rec, why);
     b.byStudent[aid] = rec;
     saveBox(b);
@@ -314,7 +323,7 @@
     var b = ensure(), sid = String(id);
     var rec = norm(Object.assign({}, s));
     stampFloors(sid, b.byStudent[sid], rec);
-    rec.updated = Date.now();
+    stampTime(b.byStudent[sid], rec);
     coinLogDiff(sid, b.byStudent[sid], rec, why);
     b.byStudent[sid] = rec;
     saveBox(b);
@@ -494,23 +503,38 @@
     /* 전체 문자열 해시 — 중간 학생의 코인만 바뀌어도 지문이 달라진다 */
     return s.length + '|' + fnv1a(s).toString(16).padStart(8, '0');
   }
+  /* 🪶 마지막으로 서버와 맞춘 상태를 이 기기에 함께 적어 둔다 — 화면을 옮기거나 창을 여러 개 띄워도
+     지갑(52KB)을 창마다 다시 받고 다시 올리지 않는다 (2026-12-24 Supabase 전송량) */
+  var CLOUD_META = 'gns-wallet-cloud-meta-v1';
+  function metaRead() { var m = parse(lsGet(CLOUD_META)); return (isObj(m) && m.url === cloudCfg().url) ? m : null; }
+  function metaLoad() { var m = metaRead(); if (m) { cb.sig = String(m.sig || ''); cb.upd = String(m.upd || ''); } return m; }
+  function metaSave() { lsSet(CLOUD_META, JSON.stringify({ url: cloudCfg().url, sig: cb.sig, upd: cb.upd, at: Date.now() })); }
+  /* 다른 창이 방금 맞췄고 그 뒤로 바뀐 것이 없으면 이 창은 쉬어도 된다 */
+  function metaFresh() { var m = metaLoad(); return !!(m && cb.sig && Math.abs(Date.now() - num(m.at, 0)) < CLOUD_EVERY - 8000 && cloudSig() === cb.sig); }
+  /* 서버 것보다 이 기기 것이 새로운 학생이 있나 (다른 기기가 옛것으로 덮었을 때 다시 올리려고) */
+  function localAhead(row) {
+    var r = row && isObj(row.students) && isObj(row.students.sharedByStudent) ? row.students.sharedByStudent : {}, by = loadBox().byStudent;
+    return Object.keys(by).some(function (sid) { return !isObj(r[sid]) || num(by[sid].updated, 0) > num(r[sid].updated, 0); });
+  }
   function cloudSync() {
     if (!cloudConfigured()) { cb.state = 'off'; return Promise.resolve({ ok: false, reason: 'nocfg' }); }
     if (cb.busy) return Promise.resolve({ ok: false, reason: 'busy' });
     cb.busy = true;
+    metaLoad();
     /* 🪶 서버 updated_at 확인 — 마지막으로 받은 값과 같고 이 기기에서 바꾼 것이 없으면 본문(52KB)은 받지 않는다 (2026-12-24) */
     var dirty0 = !cb.sig || cloudSig() !== cb.sig;
+    var changed0 = !!cb.sig && dirty0;
     var pre = (!dirty0 && cb.upd) ? cloudHead().then(function (h) { return (!!h && h === cb.upd) ? 'same' : ''; }) : Promise.resolve('');
     return pre.then(function (same) {
-      if (same === 'same') return;
+      if (same === 'same') { metaSave(); return; }
       return cloudPull().then(function (row) {
         var merged = cloudMerge(row);
         var sig = cloudSig();
         var upd = (row && row.updated_at) ? String(row.updated_at) : '';
-        if (!row || merged || sig !== cb.sig || dirty0) {
-          return cloudPush().then(function (u) { cb.sig = cloudSig(); cb.upd = u || upd; });
+        if (!row || localAhead(row) || (changed0 && !merged)) {
+          return cloudPush().then(function (u) { cb.sig = sig; cb.upd = u || upd; metaSave(); });   /* 올리는 사이 바뀐 것은 다음에 또 올라간다 */
         }
-        cb.sig = sig; cb.upd = upd;
+        cb.sig = sig; cb.upd = upd; metaSave();
       });
     }).then(function () {
       cb.busy = false; cb.state = 'ok'; cb.msg = '';
@@ -525,17 +549,18 @@
     clearTimeout(cb.timer);
     cb.timer = setTimeout(function () {
       if (typeof document !== 'undefined' && document.hidden) return;
+      metaLoad();
       if (cb.sig && cloudSig() === cb.sig) return;      /* 달라진 것이 없으면 올리지 않는다 */
       cloudSync();
     }, 1600);
   }
   function cloudStart() {
     if (!cloudConfigured()) return;
-    setTimeout(function () { cloudSync(); }, 400);
+    setTimeout(function () { if (!metaFresh()) cloudSync(); }, 400);
     if (cb.tick) clearInterval(cb.tick);
     cb.tick = setInterval(function () {
       if (typeof document !== 'undefined' && document.hidden) return;
-      if (!cloudConfigured() || cb.busy) return;
+      if (!cloudConfigured() || cb.busy || metaFresh()) return;
       cloudSync();
     }, CLOUD_EVERY);
   }

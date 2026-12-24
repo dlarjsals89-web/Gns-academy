@@ -1996,9 +1996,9 @@ html.gns-app-simple .map-legend{background:rgba(30,38,88,.97)}
   <button class="be-x" id="backExamX" type="button" aria-label="닫기">✕</button>
 </div>
 
-<script src="gns-merge.js?v=2"></script>
+<script src="gns-merge.js?v=3"></script>
 <script src="gns-chal.js?v=3"></script>
-<script src="gns-wallet.js?v=20"></script>
+<script src="gns-wallet.js?v=21"></script>
 <script>
 /* ===== QA — 런타임 오류 수집 (window.__world.errors()) · 화면에는 아무 영향 없음 ===== */
 (function () {
@@ -3015,6 +3015,10 @@ html.gns-app-simple .map-legend{background:rgba(30,38,88,.97)}
       .then(function (row) {
         var n = row ? mergeCloud(row) : 0;
         if (n) refreshAll();
+        /* 🪶 합친 결과가 서버와 똑같으면 올리지 않는다 — 올리면 다른 기기가 전부 170KB 를 다시 받는다 (2026-12-24) */
+        var lx = readJSON(EXAM_KEY) || {}, ls = readJSON(STU_KEY) || {};
+        if (row && LOCK && LOCK.deleted) ls.deleted = LOCK.deleted();
+        if (row && (window.GNS_MERGE && GNS_MERGE.sameDoc && GNS_MERGE.sameDoc({ students: ls, exams: { records: (lx.records || []).filter(function (r) { return r && r.id && !r.demo; }) } }, row))) return true;
         return cloudPush();
       })
       .then(function () {

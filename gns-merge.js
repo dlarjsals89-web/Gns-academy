@@ -112,7 +112,21 @@
       if (hit) root.localStorage.setItem('gns-students-v1', JSON.stringify(doc));
     }
   } catch (e) { }
-  root.GNS_MERGE = { student: student, exams: exams, extra: extra };
+  /* 🪶 합친 문서가 서버 것과 내용이 똑같은가 (키·줄 차례와 '고른 학생'은 무시) — 똑같으면 다시 올릴 필요가 없다 (2026-12-24) */
+  function canon(v) {
+    if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
+    if (v && typeof v === 'object') return '{' + Object.keys(v).sort().filter(function (k) { return v[k] !== undefined; }).map(function (k) { return JSON.stringify(k) + ':' + canon(v[k]); }).join(',') + '}';
+    return JSON.stringify(v === undefined ? null : v);
+  }
+  function rows(l) { return (Array.isArray(l) ? l : []).map(function (x) { return String(x && x.id) + canon(x); }).sort().join('\n'); }
+  function sameDoc(doc, row) {
+    try {
+      var a = doc.students, b = row.students; if (!a || !b) return false;
+      var top = function (o) { var c = {}; Object.keys(o).forEach(function (k) { if (k !== 'students' && k !== 'selected') c[k] = o[k]; }); return canon(c); };
+      return top(a) === top(b) && rows(a.students) === rows(b.students) && rows(doc.exams && doc.exams.records) === rows(row.exams && row.exams.records);
+    } catch (e) { return false; }
+  }
+  root.GNS_MERGE = { student: student, exams: exams, extra: extra, sameDoc: sameDoc };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* =====================================================================

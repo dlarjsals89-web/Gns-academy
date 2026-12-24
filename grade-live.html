@@ -118,7 +118,7 @@ body.mini .minisum{display:block}
   <div id="devs"><div class="empty-all">시험장 신호를 기다리는 중이에요…</div></div>
 </main>
 
-<script src="gns-wallet.js?v=20"></script>
+<script src="gns-wallet.js?v=21"></script>
 <script>
 (function () {
   "use strict";
@@ -131,7 +131,7 @@ body.mini .minisum{display:block}
   function open() { gate.classList.remove("on"); if (!started) { started = true; tick(); setInterval(tick, 10000); setInterval(paintAgo, 1000); } }
   $("rgBtn").onclick = () => { if (!L) { alert("잠금 모듈을 읽지 못했어요. 새로고침해 주세요."); return; } L.require({ sub: "실시간 채점 현황은 원장님만 볼 수 있어요." }, open); };
   document.addEventListener("gns:admin-change", e => { if (!(e.detail && e.detail.admin)) gate.classList.add("on"); });
-  if (L && L.isAdmin && L.isAdmin()) open();
+  if (L && L.isAdmin && L.isAdmin()) setTimeout(open, 0);   /* 아래 준비가 끝난 뒤에 연다 */
   try { if ("serviceWorker" in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register("sw.js").catch(() => { }); } catch (e) { }
 
   function cfg() {
@@ -251,7 +251,7 @@ body.mini .minisum{display:block}
     const fresh = [];
     ROWS.forEach(d => {
       (d.ev || []).forEach(x => { const key = d.dev + "|" + x.at + "|" + x.t + "|" + (x.k || ""); if (!SEEN.has(key)) { SEEN.add(key); if (primed) fresh.push(Object.assign({ dev: d.dev }, x)); } });
-      const stale = d.watching && Date.now() - d.at > 30000;
+      const stale = d.watching && Date.now() - d.at > 75000;
       if (stale && !STALE_SENT[d.dev]) { STALE_SENT[d.dev] = 1; if (primed) fresh.push({ t: "lost", dev: d.dev, at: Date.now() }); }
       if (!stale) STALE_SENT[d.dev] = 0;
     });
@@ -297,7 +297,7 @@ body.mini .minisum{display:block}
       $("alerts").innerHTML = ""; return;
     }
     $("devs").innerHTML = ROWS.map(d => {
-      const stale = Date.now() - d.at > 20000;
+      const stale = Date.now() - d.at > 45000;
       const name = d.seat ? d.seat + "번 좌석 태블릿" : "시험장 (" + esc(d.dev) + ")";
       if (stale && d.watching) alerts.push(["bad", "📴 " + name + " 신호가 끊겼어요", "시험장 화면이 닫혔거나 기기가 잠들었을 수 있어요. 시험장 화면을 열어 주세요."]);
       else if (!d.watching) alerts.push(["warn", "⛔ " + name + " · 스캔 감시가 꺼져 있어요", "시험장에서 ‘▶ 스캔 폴더 바로 시작’을 눌러 주세요."]);

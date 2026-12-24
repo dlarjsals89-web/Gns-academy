@@ -2017,9 +2017,9 @@ const GNS = (function () {
 window.GNS = GNS;
 </script>
 <script src="vendor/postfx-r128.min.js?v=2"></script>
-<script src="gns-merge.js?v=2"></script>
+<script src="gns-merge.js?v=3"></script>
 <script src="gns-chal.js?v=3"></script>
-<script src="gns-wallet.js?v=20"></script>
+<script src="gns-wallet.js?v=21"></script>
 <script>
 (function () {
   'use strict';
@@ -4162,7 +4162,7 @@ window.GNS = GNS;
       if (dirty) {
         cloudApplyDoc(row, { mergeStudents: true });
         var mergedD = cloudLocalDoc();
-        return cloudPush(mergedD).then(function (r) {
+        return ((window.GNS_MERGE && GNS_MERGE.sameDoc && GNS_MERGE.sameDoc(mergedD, row)) ? Promise.resolve({ updated_at: cloudUpd }) : cloudPush(mergedD)).then(function (r) {
           cloudSetMeta({ baseAt: Date.parse(r.updated_at) || Date.now(), baseSig: cloudSig(mergedD), lastSyncAt: new Date().toISOString(), lastError: '', upd: String(r.updated_at || '') });
           mode = 'push'; cloudRefreshUI();
         });
@@ -4234,7 +4234,7 @@ window.GNS = GNS;
         .then(function () { b.disabled = false; b.textContent = old; });
     });
     document.getElementById('cloud-pop-sync').addEventListener('click', function () { if (!cloudConfigured()) { toast('먼저 URL과 anon key를 저장해 주세요'); return; } cloudSync({ force: true }); });
-    setInterval(cloudTick, 10000);
+    setInterval(cloudTick, 30000);
     document.addEventListener('visibilitychange', function () { if (!document.hidden) cloudSync({ silent: true }); });
     window.addEventListener('focus', function () { cloudSync({ silent: true }); });
     if (cloudConfigured()) setTimeout(function () { cloudSync({ silent: true }); }, 700);

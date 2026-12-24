@@ -470,7 +470,7 @@ th{color:var(--t2);font-size:14px}
   <p class="stat" id="appHelpMsg" style="line-height:1.7;white-space:pre-line"></p>
  </div>
 </div>
-<script src="gns-wallet.js?v=20"></script>
+<script src="gns-wallet.js?v=21"></script>
 <script>
 /* 📲 인쇄실을 태블릿 홈 화면 앱으로 설치 — 설치하면 주소창 없이 전체 화면으로 바로 열린다 */
 (function () {
@@ -1026,7 +1026,7 @@ th{color:var(--t2);font-size:14px}
   /* 2026-12-12 — 줄 이름을 printq2·printack2 로 바꿨다. 새로고침하지 않은 예전 대기 창(같은 요청을 겹쳐 뽑던 판)은
      새 요청을 아예 못 보게 해서 두 부씩 나오는 일을 끊는다. 새 대기 창이 하나도 없으면 태블릿이 직접 인쇄한다. */
   const PQ_ROW = "gns-remote-cam-printq2", PA_ROW = "gns-remote-cam-printack2", REMOTE_KEY = "gns-print-remote-v1";
-  const JOB_TTL = 10 * 60 * 1000, STATION_ALIVE_MS = 45000;
+  const JOB_TTL = 10 * 60 * 1000, STATION_ALIVE_MS = 90000;
   function remoteOn() { const d = readLS(REMOTE_KEY); return !!(d && d.on); }
   async function rowGet(id) {
     const r = await http("/rest/v1/gns_state?id=eq." + id + "&select=students", { method: "GET", cache: "no-store" }, 8000);
@@ -1093,7 +1093,7 @@ th{color:var(--t2);font-size:14px}
     $("stnLink").hidden = linked;
     $("stnCodeState").textContent = staff ? "· 저장됨" : "· 아직 없음";
     const st = $("stnState");
-    const bad = !linked || (STN.lastErr && Date.now() - STN.okAt > 15000);
+    const bad = !linked || (STN.lastErr && Date.now() - STN.okAt > 30000);
     st.classList.toggle("warn", !!bad);
     st.innerHTML = !linked ? "연결이 필요해요 <small>아래 ①에 세팅 코드를 넣어 주세요</small>"
       : bad ? "⚠ 서버에 닿지 않아요 <small>" + esc(STN.lastErr) + " · 인터넷을 확인해 주세요</small>"
@@ -1123,8 +1123,10 @@ th{color:var(--t2);font-size:14px}
     await new Promise(r => setTimeout(r, 80));
     window.print(); document.title = title;
   }
+  /* 🪶 하루 종일 켜 두어도 되게 — 낮 5초, 밤(0시 반~7시)에 10분 넘게 인쇄가 없으면 20초마다 묻는다 (2026-12-24 Supabase 전송량) */
+  function stnGap() { const d = new Date(), m = d.getHours() * 60 + d.getMinutes(); return m >= 30 && m < 420 && Date.now() - (STN.jobAt || 0) > 600000 ? 19000 : 4500; }
   async function stnTick() {
-    if (STN.busy) return; STN.busy = true;
+    if (STN.busy || Date.now() - (STN.askAt || 0) < stnGap()) return; STN.busy = true; STN.askAt = Date.now();
     try {
       const c = cfg(); if (!c.url || !c.key) { stnPaint(); return; }
       const q = await rowGet(PQ_ROW);
@@ -1133,6 +1135,7 @@ th{color:var(--t2);font-size:14px}
       const jobs = (Array.isArray(q.jobs) ? q.jobs : []).filter(j => j && j.id && !STN.done[j.id] &&
         (j.st ? j.st === myRow : (!STN_ONLY || jobClass(j.u) === STN_ONLY))).sort((a, b) => (a.at || 0) - (b.at || 0));
       let changed = false;
+      if (jobs.length) STN.jobAt = Date.now();
       for (const j of jobs) {
         if (Date.now() - (j.at || 0) > JOB_TTL) { STN.done[j.id] = { at: Date.now(), err: "old" }; changed = true; continue; }   /* 오래 묵은 요청은 뽑지 않는다 */
         if (!stnClaim(j.id)) { STN.done[j.id] = { at: Date.now(), err: "other-window" }; changed = true; continue; }
@@ -1141,7 +1144,7 @@ th{color:var(--t2);font-size:14px}
         changed = true;
       }
       const keys = Object.keys(STN.done); if (keys.length > 80) keys.sort((a, b) => STN.done[a].at - STN.done[b].at).slice(0, keys.length - 80).forEach(k => delete STN.done[k]);
-      if (changed || Date.now() - (STN.ackAt || 0) > 15000) { await stnAck(); STN.ackAt = Date.now(); writeLS("gns-print-station-done-v1", STN.done); }
+      if (changed || Date.now() - (STN.ackAt || 0) > 29000) { await stnAck(); STN.ackAt = Date.now(); writeLS("gns-print-station-done-v1", STN.done); }
     } catch (e) { STN.lastErr = String(e.message || e).slice(0, 80); }
     finally { STN.busy = false; stnPaint(); }
   }
@@ -1481,8 +1484,8 @@ th{color:var(--t2);font-size:14px}
     await Promise.all([pullStudents(), pullCatalog(), pullSheets()]);
     goHome(); attSync();
     setInterval(() => { attSync(); }, 60000);
-    /* 시험지 목록(sheet-list, 5,000여 행)은 5분 → 30분으로 줄인다. 새 시험지는 ‘새로 받기’·인쇄 때 바로 받는다 (2026-12-24) */
-    setInterval(() => { if (scr === "home" && $("adm").hidden) pullSheets(); }, 1800000);
+    /* 시험지 목록(sheet-list, 5,000여 행)은 5분 → 4시간으로 줄인다(한 번에 1MB). 새 시험지는 ‘새로 받기’·인쇄 때 바로 받는다 (2026-12-24) */
+    setInterval(() => { if (scr === "home" && $("adm").hidden) pullSheets(); }, 4 * 3600000);
     /* 통과 기록은 자주 확인한다 — updated_at(48B)만 보고 바뀌었을 때만 명부를 받는다 (2026-12-24) */
     setInterval(() => { if (scr === "home" && $("adm").hidden) pullStudents().then(() => { if (scr === "home") drawHome(); }); }, 20000);
     if (openAdm) { admDay = dayKey(); $("adm").hidden = false; admDraw(); }

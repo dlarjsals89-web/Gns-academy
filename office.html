@@ -507,7 +507,7 @@ body.v3d #msg{position:fixed;top:calc(var(--hh,150px) + 110px);left:10px;right:7
   render();sync();
 })();
 </script>
-<script src="gns-wallet.js?v=20"></script>
+<script src="gns-wallet.js?v=21"></script>
 <script>
 (function(){
   const L=window.GNS_LOCK||null, g=document.getElementById('rgate');
@@ -907,7 +907,7 @@ function liveGrade(){
 }
 function livePrint(){
  const done={};let alive=false,errs=[];
- LIVE.pa.forEach(a=>{if(a.at&&ago(a.at)<45000)alive=true;Object.entries(a.done||{}).forEach(([id,d])=>{done[id]=d})});
+ LIVE.pa.forEach(a=>{if(a.at&&ago(a.at)<90000)alive=true;Object.entries(a.done||{}).forEach(([id,d])=>{done[id]=d})});
  if(!alive&&LIVE.paOld)return{status:"문제 있음",chip:"인쇄 창 새로고침 필요",note:"원장님 PC의 ‘자동 인쇄 대기’ 창이 예전 판이에요 — 그 창에서 F5(새로고침)를 눌러 주세요. 그 전까지는 태블릿이 직접 인쇄해서 앞뒤가 한 장으로 안 나올 수 있어요"};
  if(!LIVE.pq&&!LIVE.pa.length)return null;
  const jobs=(LIVE.pq&&Array.isArray(LIVE.pq.jobs)?LIVE.pq.jobs:[]).filter(j=>j&&j.id);
@@ -951,7 +951,7 @@ function applyLive(){if(BASE.length){ROWS=overlay(BASE);render()}}
 async function rowsLike(pat){return api(`/rest/v1/gns_state?select=id,students,updated_at&id=like.${pat}`)}
 let liveBusy=false;
 async function loadLive(){
- if(liveBusy)return;liveBusy=true;
+ if(liveBusy)return;liveBusy=true;LIVED=Date.now();
  try{
   const c=cfg();
   if(c.url&&c.key){
@@ -961,17 +961,18 @@ async function loadLive(){
    try{LIVE.rq=await api("/functions/v1/gns-grade",{method:"POST",body:JSON.stringify({action:"rescue-count"})})}catch(e){}
    if(Date.now()-LIVE.exAt>60e3){
     LIVE.exAt=Date.now();
-    try{const m=await api("/rest/v1/gns_state?select=exams&id=eq.gns-main");const ex=m&&m[0]&&m[0].exams;if(ex)LIVE.ex=Array.isArray(ex.records)?ex.records:Array.isArray(ex)?ex:[]}catch(e){}
+    try{const hd=await api("/rest/v1/gns_state?select=updated_at&id=eq.gns-main").catch(()=>null);const hu=hd&&hd[0]&&hd[0].updated_at||"";
+     const m=LIVE.ex&&hu&&hu===EXU?null:await api("/rest/v1/gns_state?select=exams,updated_at&id=eq.gns-main");const ex=m&&m[0]&&m[0].exams;if(ex)EXU=m[0].updated_at||"";if(ex)LIVE.ex=Array.isArray(ex.records)?ex.records:Array.isArray(ex)?ex:[]}catch(e){}
    }
   }
   if(!LIVE.ex){const lx=readLS("gns-exams-v1");if(lx)LIVE.ex=Array.isArray(lx.records)?lx.records:Array.isArray(lx)?lx:null}
  }finally{liveBusy=false;applyLive()}
 }
 window.addEventListener("storage",e=>{if(e.key&&/gns-grade-live-v1|gns-sim-run-v1/.test(e.key))applyLive()});
-let RT=false,busy=false,fails=0;
+let RT=false,busy=false,fails=0,LOADED=0,LIVED=0,EXU="";
 let SEEDED=0;
 async function load(){
- if(busy)return;busy=true;
+ if(busy)return;busy=true;LOADED=Date.now();
  try{
   const [rows,stats,logs]=await Promise.all([
    api("/rest/v1/gns_office?select=*&order=sort"),
@@ -1063,7 +1064,8 @@ function boot(){
   return;
  }
  load();realtime();loadLive();
- setInterval(()=>{if(!document.hidden){load();loadLive()}},15000);
+ /* 실시간 연결 중이면 전체 새로 받기는 1분에 한 번이면 충분하다 (2026-12-24 Supabase 전송량) */
+ setInterval(()=>{if(!document.hidden){if(!RT||Date.now()-LOADED>55e3)load();if(Date.now()-LIVED>25e3)loadLive()}},15000);
  document.addEventListener("visibilitychange",()=>{if(!document.hidden)load()});
 }
 window.GNS_OFFICE_BOOT=boot;
