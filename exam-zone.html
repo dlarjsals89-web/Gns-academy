@@ -2882,9 +2882,10 @@ create policy gns_state_rw on public.gns_state
       delete c._autoSavePending;   /* 자동 저장 표식은 화면 안에서만 쓰는 임시값 */
       delete c._autoUnitSwitched;  /* 단원 자동 전환 표식도 화면 안에서만 */
       delete c._paperPick;         /* 1차 판별 캐시도 화면 안에서만 */
-      delete c._autoHold;          /* 학생 이름·자리 확인 보류 표식도 화면 안에서만 */
-      delete c._scanReceived;      /* 스캔으로 접수된 시험지 표식도 화면 안에서만 */
-      delete c._partialOk;         /* 1쪽만 채점 표식도 화면 안에서만 */
+      const inb = key.indexOf("INBOX|") === 0;   /* 확인함 시험지는 새로고침해도 ‘스캔 접수’와 ‘이름 확인 보류’를 기억한다 (2026-12-24) */
+      if (!inb) delete c._autoHold;          /* 학생 이름·자리 확인 보류 표식도 화면 안에서만 */
+      if (!inb) delete c._scanReceived;      /* 스캔으로 접수된 시험지 표식도 화면 안에서만 */
+      if (!inb) delete c._partialOk;         /* 1쪽만 채점 표식도 화면 안에서만 */
       out[key] = c;
     });
     return out;
@@ -5044,7 +5045,13 @@ create policy gns_state_rw on public.gns_state
     const id = inboxKeys().find(x => { const c = zone[x]; return c && c._autoFin && c._scanReceived && c.result && !c.confirmed && (!c._inStu || students.some(y => y.id === c._inStu)); });
     if (!id) return;
     const c = zone[id], k = c._inK || 1;
-    delete c._autoFin; SCAN.busy = true;
+    delete c._autoFin;
+    /* 같은 시험지를 두 번 스캔한 것 — 방금 저장한 것과 회차가 같으면 또 저장하지 않는다 */
+    try {
+      const code = examCode(c), dup = c.ver && deskTodayRecs().find(r => String(r.studentId) === String(c._inStu) && r.code === code && Date.now() - (+r.at || 0) < 3 * 3600e3);
+      if (dup) { c._inWhy = "같은 시험지가 이미 " + Math.round(+dup.score || 0) + "점으로 저장됐어요 — 두 번 스캔한 것이면 버려도 됩니다"; persistZone(); inboxPaint(); const p = $("#inboxPanel"); if (p && p.style.display !== "none") inboxPanel(true); return; }
+    } catch (err) { }
+    SCAN.busy = true;
     try {
       await inboxOpen(id, { quiet: true });
       autoSaveRun(k);
@@ -5836,7 +5843,7 @@ create policy gns_state_rw on public.gns_state
       scanAlertShow("⚠️ AI 키가 없어 샘플 채점으로만 표시했어요 — 원장님 설정에서 Gemini 키를 넣어 주세요 (샘플 점수는 자동 저장되지 않습니다)");
     }
     let holdWhy = "";
-    if (wantSave) {
+    if (wantSave && !toClaude) {   /* Claude에게 넘긴 것은 점수가 붙은 뒤 inboxAutoFinish 가 저장한다 — 여기서 ‘보류·실패’라고 띄우지 않는다 */
       try { autoSaveRun(k); }
       catch (err) { scanAlertShow("⚠️ 자동 저장 보류 — 확인이 필요합니다 (" + scanErrText(err) + ")"); }
       const v0 = entry(k);
@@ -10164,8 +10171,10 @@ create policy gns_state_rw on public.gns_state
     }
   }
   let rescueTimer = 0;
-  function rescueTickSoon(ms) { clearTimeout(rescueTimer); rescueTimer = setTimeout(rescueTick, ms || 60000); }
+  /* 이미 예약돼 있으면 그대로 둔다 — 스캔이 계속 들어올 때 확인이 자꾸 뒤로 밀리던 것 (2026-12-24) */
+  function rescueTickSoon(ms) { if (rescueTimer) return; rescueTimer = setTimeout(rescueTick, Math.min(ms || 30000, 30000)); }
   async function rescueTick() {
+    rescueTimer = 0;
     const wait = Object.keys(zone).filter(key => { const x = zone[key]; return x && x.rescue && !x.rescue.done && !x.result && !x.confirmed; });
     if (!wait.length || !serverReady()) return;
     try {
