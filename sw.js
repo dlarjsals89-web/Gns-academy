@@ -26,7 +26,7 @@ var SHELL = [
   'math-3d.html',
   'gns-curriculum.js?v=13',
   'gns-chal.js?v=3',
-  'gns-wallet.js?v=19',
+  'gns-wallet.js?v=20',
   'gns-merge.js?v=2',
   'gns-nav.js?v=12',
   'gns-web-session.js?v=9',

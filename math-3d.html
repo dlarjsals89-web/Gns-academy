@@ -2019,7 +2019,7 @@ window.GNS = GNS;
 <script src="vendor/postfx-r128.min.js?v=2"></script>
 <script src="gns-merge.js?v=2"></script>
 <script src="gns-chal.js?v=3"></script>
-<script src="gns-wallet.js?v=19"></script>
+<script src="gns-wallet.js?v=20"></script>
 <script>
 (function () {
   'use strict';
@@ -3949,9 +3949,9 @@ window.GNS = GNS;
   }
   function cloudMeta() {
     try { var raw = JSON.parse(localStorage.getItem(CLOUD.metaKey) || 'null');
-      if (raw && typeof raw === 'object') return { baseAt: +raw.baseAt || 0, baseSig: String(raw.baseSig || ''), lastSyncAt: String(raw.lastSyncAt || ''), lastError: String(raw.lastError || '') };
+      if (raw && typeof raw === 'object') return { baseAt: +raw.baseAt || 0, baseSig: String(raw.baseSig || ''), lastSyncAt: String(raw.lastSyncAt || ''), lastError: String(raw.lastError || ''), upd: String(raw.upd || '') };
     } catch (e) { }
-    return { baseAt: 0, baseSig: '', lastSyncAt: '', lastError: '' };
+    return { baseAt: 0, baseSig: '', lastSyncAt: '', lastError: '', upd: '' };
   }
   function cloudSetMeta(patch) {
     var m = cloudMeta(), k; patch = patch || {};
@@ -3984,15 +3984,26 @@ window.GNS = GNS;
       return res.json().then(function (list) { return (Array.isArray(list) && list[0]) ? list[0] : null; });
     });
   }
-  function cloudPush(doc) {
+  /* 🪶 바뀌었나 확인용 — 서버의 updated_at(약 48B)만 본다. 응답이 없거나 실패하면 null(→ 기존처럼 본문 받기) */
+  function cloudHead() {
     var c = cloudCfg();
-    var url = c.url + '/rest/v1/' + CLOUD.table + '?on_conflict=id';
-    var body = JSON.stringify({ id: CLOUD.row, students: doc.students, exams: doc.exams, updated_at: new Date().toISOString() });
+    if (!c.url || !c.key) return Promise.resolve(null);
+    var url = c.url + '/rest/v1/' + CLOUD.table + '?id=eq.' + encodeURIComponent(CLOUD.row) + '&select=updated_at';
+    return cloudFetchTimeout(url, { method: 'GET', headers: cloudHeaders(c.key), cache: 'no-store' }, 10000).then(function (res) {
+      if (!res.ok) return null;
+      return res.json().then(function (list) { var row = Array.isArray(list) && list[0]; return (row && row.updated_at) ? String(row.updated_at) : null; }, function () { return null; });
+    }, function () { return null; });
+  }
+  function cloudPush(doc) {
+    var c = cloudCfg(), sent = new Date().toISOString();
+    /* 돌려받을 것은 updated_at 한 칸뿐(약 50B) — 행 전체(170KB)를 되돌려받지 않는다 */
+    var url = c.url + '/rest/v1/' + CLOUD.table + '?on_conflict=id&select=updated_at';
+    var body = JSON.stringify({ id: CLOUD.row, students: doc.students, exams: doc.exams, updated_at: sent });
     return cloudFetchTimeout(url, { method: 'POST', headers: cloudHeaders(c.key, { Prefer: 'resolution=merge-duplicates,return=representation' }), body: body }, 20000).then(function (res) {
       return res.text().catch(function () { return ''; }).then(function (t) {
         if (!res.ok) throw new Error(cloudErrText(res.status, t));
         var row = null; try { var j = JSON.parse(t); row = Array.isArray(j) ? j[0] : j; } catch (e) { }
-        return row || {};
+        return { updated_at: (row && row.updated_at) ? String(row.updated_at) : sent };
       });
     });
   }
@@ -4111,20 +4122,31 @@ window.GNS = GNS;
     if (CLOUD.busy) return Promise.resolve({ ok: false, reason: 'busy' });
     CLOUD.busy = true; cloudPaint('syncing');
     var mode = 'same';
-    return cloudPull().then(function (row) {
+    /* 🪶 서버 updated_at 확인 — 마지막으로 받은 값과 같고 이 기기에서 바꾼 것이 없으면 본문(170KB)은 받지 않는다 (2026-12-24) */
+    var meta0 = cloudMeta(), sig0 = cloudSig(cloudLocalDoc());
+    var dirty0 = !meta0.baseSig || sig0 !== meta0.baseSig;
+    var pre = Promise.resolve(false);
+    if (!opts.force && !dirty0 && meta0.upd) pre = cloudHead().then(function (h) { return !!h && h === meta0.upd; });
+    return pre.then(function (same) {
+      if (same) {
+        cloudSetMeta({ baseAt: Math.max(meta0.baseAt, Date.parse(meta0.upd) || 0), lastSyncAt: new Date().toISOString(), lastError: '' });
+        return;
+      }
+      return cloudPull().then(function (row) {
       var meta = cloudMeta(), local = cloudLocalDoc(), sig = cloudSig(local);
       var cloudAt = (row && row.updated_at) ? (Date.parse(row.updated_at) || 0) : 0;
+      var cloudUpd = (row && row.updated_at) ? String(row.updated_at) : '';
       var dirty = !meta.baseSig || sig !== meta.baseSig;
       if (!row) {
         return cloudPush(local).then(function (r) {
-          cloudSetMeta({ baseAt: Date.parse(r.updated_at) || Date.now(), baseSig: sig, lastSyncAt: new Date().toISOString(), lastError: '' }); mode = 'push';
+          cloudSetMeta({ baseAt: Date.parse(r.updated_at) || Date.now(), baseSig: sig, lastSyncAt: new Date().toISOString(), lastError: '', upd: String(r.updated_at || '') }); mode = 'push';
         });
       }
       if (!meta.baseSig) {
         cloudApplyDoc(row, { mergeStudents: true });
         var merged = cloudLocalDoc();
         return cloudPush(merged).then(function (r) {
-          cloudSetMeta({ baseAt: Date.parse(r.updated_at) || Date.now(), baseSig: cloudSig(merged), lastSyncAt: new Date().toISOString(), lastError: '' });
+          cloudSetMeta({ baseAt: Date.parse(r.updated_at) || Date.now(), baseSig: cloudSig(merged), lastSyncAt: new Date().toISOString(), lastError: '', upd: String(r.updated_at || '') });
           mode = 'merge'; cloudRefreshUI();
         });
       }
@@ -4132,20 +4154,21 @@ window.GNS = GNS;
         cloudApplyDoc(row, { mergeStudents: true, preferCloud: true });
         var mergedP = cloudLocalDoc(); mode = 'pull'; cloudRefreshUI();
         if (window.GNS_MERGE && window.GNS_MERGE.extra(mergedP, row)) return cloudPush(mergedP).then(function (r) {   /* 이 기기에만 있는 기록은 다시 올린다 */
-          cloudSetMeta({ baseAt: Date.parse(r.updated_at) || Date.now(), baseSig: cloudSig(mergedP), lastSyncAt: new Date().toISOString(), lastError: '' });
+          cloudSetMeta({ baseAt: Date.parse(r.updated_at) || Date.now(), baseSig: cloudSig(mergedP), lastSyncAt: new Date().toISOString(), lastError: '', upd: String(r.updated_at || '') });
         });
-        cloudSetMeta({ baseAt: cloudAt, baseSig: cloudSig(mergedP), lastSyncAt: new Date().toISOString(), lastError: '' });
+        cloudSetMeta({ baseAt: cloudAt, baseSig: cloudSig(mergedP), lastSyncAt: new Date().toISOString(), lastError: '', upd: cloudUpd });
         return;
       }
       if (dirty) {
         cloudApplyDoc(row, { mergeStudents: true });
         var mergedD = cloudLocalDoc();
         return cloudPush(mergedD).then(function (r) {
-          cloudSetMeta({ baseAt: Date.parse(r.updated_at) || Date.now(), baseSig: cloudSig(mergedD), lastSyncAt: new Date().toISOString(), lastError: '' });
+          cloudSetMeta({ baseAt: Date.parse(r.updated_at) || Date.now(), baseSig: cloudSig(mergedD), lastSyncAt: new Date().toISOString(), lastError: '', upd: String(r.updated_at || '') });
           mode = 'push'; cloudRefreshUI();
         });
       }
-      cloudSetMeta({ baseAt: Math.max(cloudAt, meta.baseAt), lastSyncAt: new Date().toISOString(), lastError: '' });
+      cloudSetMeta({ baseAt: Math.max(cloudAt, meta.baseAt), lastSyncAt: new Date().toISOString(), lastError: '', upd: cloudUpd || meta.upd });
+      });
     }).then(function () {
       CLOUD.busy = false; cloudPaint();
       if (!opts.silent) toast(mode === 'pull' || mode === 'merge' ? '☁️ 클라우드에서 최신 기록을 받아왔어요' : '☁️ 클라우드 저장 완료 · ' + cloudFmtTime(cloudMeta().lastSyncAt));
@@ -4210,7 +4233,7 @@ window.GNS = GNS;
         function (e) { var msg = String((e && e.message) || e); cloudSetMeta({ lastError: msg }); toast('연결 실패 · ' + msg.slice(0, 110)); })
         .then(function () { b.disabled = false; b.textContent = old; });
     });
-    document.getElementById('cloud-pop-sync').addEventListener('click', function () { if (!cloudConfigured()) { toast('먼저 URL과 anon key를 저장해 주세요'); return; } cloudSync({}); });
+    document.getElementById('cloud-pop-sync').addEventListener('click', function () { if (!cloudConfigured()) { toast('먼저 URL과 anon key를 저장해 주세요'); return; } cloudSync({ force: true }); });
     setInterval(cloudTick, 10000);
     document.addEventListener('visibilitychange', function () { if (!document.hidden) cloudSync({ silent: true }); });
     window.addEventListener('focus', function () { cloudSync({ silent: true }); });

@@ -391,7 +391,7 @@
   });
 
   /* ----------------------------------------------------------- Supabase 동기화 */
-  var cb = { busy: false, timer: null, tick: null, state: 'off', msg: '', sig: '' };
+  var cb = { busy: false, timer: null, tick: null, state: 'off', msg: '', sig: '', upd: '' };
   function cloudNormUrl(v) {
     var s = String(v == null ? '' : v).trim();
     if (!s) return '';
@@ -430,6 +430,17 @@
         return r.json().then(function (l) { return (Array.isArray(l) && l[0]) ? l[0] : null; });
       });
   }
+  /* 🪶 바뀌었나 확인용 — 서버의 updated_at(약 48B)만 본다. 응답이 없거나 실패하면 null(→ 기존처럼 본문 받기) */
+  function cloudHead() {
+    var c = cloudCfg();
+    if (!c.url || !c.key) return Promise.resolve(null);
+    var url = c.url + '/rest/v1/' + CLOUD_TABLE + '?id=eq.' + encodeURIComponent(CLOUD_ROW) + '&select=updated_at';
+    return fetchTimeout(url, { method: 'GET', headers: cloudHeaders(c.key), cache: 'no-store' }, 8000)
+      .then(function (r) {
+        if (!r.ok) return null;
+        return r.json().then(function (l) { var row = Array.isArray(l) && l[0]; return (row && row.updated_at) ? String(row.updated_at) : null; }, function () { return null; });
+      }, function () { return null; });
+  }
   function cloudDoc() {
     var b = loadBox();
     var by = {};
@@ -437,17 +448,21 @@
     return { v: 1, app: 'GNS 학생별 게임 지갑', sharedByStudent: by, updated: new Date().toISOString() };
   }
   function cloudPush() {
-    var c = cloudCfg();
+    var c = cloudCfg(), sent = new Date().toISOString();
     var body = JSON.stringify({
-      id: CLOUD_ROW, students: cloudDoc(), exams: { v: 1, records: [] }, updated_at: new Date().toISOString()
+      id: CLOUD_ROW, students: cloudDoc(), exams: { v: 1, records: [] }, updated_at: sent
     });
-    return fetchTimeout(c.url + '/rest/v1/' + CLOUD_TABLE + '?on_conflict=id', {
+    /* 돌려받을 것은 updated_at 한 칸뿐(약 50B) — 행 전체(52KB)를 돌려받지 않는다 */
+    return fetchTimeout(c.url + '/rest/v1/' + CLOUD_TABLE + '?on_conflict=id&select=updated_at', {
       method: 'POST',
-      headers: cloudHeaders(c.key, { Prefer: 'resolution=merge-duplicates,return=minimal' }),
+      headers: cloudHeaders(c.key, { Prefer: 'resolution=merge-duplicates,return=representation' }),
       body: body
     }, 15000).then(function (r) {
-      if (!r.ok) return r.text().catch(function () { return ''; }).then(function (t) { throw new Error(cloudErr(r.status, t)); });
-      return true;
+      return r.text().catch(function () { return ''; }).then(function (t) {
+        if (!r.ok) throw new Error(cloudErr(r.status, t));
+        var row = null; try { var j = JSON.parse(t); row = Array.isArray(j) ? j[0] : j; } catch (e) { }
+        return (row && row.updated_at) ? String(row.updated_at) : sent;
+      });
     });
   }
   /* 서버에서 받은 학생별 상태를 합친다 — 학생마다 updated 가 더 새것을 남긴다 */
@@ -483,13 +498,20 @@
     if (!cloudConfigured()) { cb.state = 'off'; return Promise.resolve({ ok: false, reason: 'nocfg' }); }
     if (cb.busy) return Promise.resolve({ ok: false, reason: 'busy' });
     cb.busy = true;
-    return cloudPull().then(function (row) {
-      var merged = cloudMerge(row);
-      var sig = cloudSig();
-      if (!row || merged || sig !== cb.sig) {
-        return cloudPush().then(function () { cb.sig = cloudSig(); });
-      }
-      cb.sig = sig;
+    /* 🪶 서버 updated_at 확인 — 마지막으로 받은 값과 같고 이 기기에서 바꾼 것이 없으면 본문(52KB)은 받지 않는다 (2026-12-24) */
+    var dirty0 = !cb.sig || cloudSig() !== cb.sig;
+    var pre = (!dirty0 && cb.upd) ? cloudHead().then(function (h) { return (!!h && h === cb.upd) ? 'same' : ''; }) : Promise.resolve('');
+    return pre.then(function (same) {
+      if (same === 'same') return;
+      return cloudPull().then(function (row) {
+        var merged = cloudMerge(row);
+        var sig = cloudSig();
+        var upd = (row && row.updated_at) ? String(row.updated_at) : '';
+        if (!row || merged || sig !== cb.sig || dirty0) {
+          return cloudPush().then(function (u) { cb.sig = cloudSig(); cb.upd = u || upd; });
+        }
+        cb.sig = sig; cb.upd = upd;
+      });
     }).then(function () {
       cb.busy = false; cb.state = 'ok'; cb.msg = '';
       return { ok: true };

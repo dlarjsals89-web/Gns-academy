@@ -102,7 +102,7 @@ body.mini .minisum{display:block}
 
 <header>
   <a href="exam-zone.html" aria-label="시험장으로">‹</a>
-  <h1>📡 실시간 채점 현황<small id="hSub">시험장이 지금 무엇을 하고 있는지 3초마다 새로 받아요</small></h1>
+  <h1>📡 실시간 채점 현황<small id="hSub">시험장이 지금 무엇을 하고 있는지 10초마다 새로 받아요</small></h1>
   <button type="button" class="hbtn" id="miniBtn" title="다른 화면 위에 작게 띄워 둡니다">🪟 작은 창</button>
   <button type="button" class="hbtn" id="notiBtn" title="확인이 필요한 일이 생기면 소리와 함께 알려 줍니다">🔔 알림 켜기</button>
   <div class="live" id="live"><i></i><span id="liveT">연결 준비 중</span></div>
@@ -118,7 +118,7 @@ body.mini .minisum{display:block}
   <div id="devs"><div class="empty-all">시험장 신호를 기다리는 중이에요…</div></div>
 </main>
 
-<script src="gns-wallet.js?v=19"></script>
+<script src="gns-wallet.js?v=20"></script>
 <script>
 (function () {
   "use strict";
@@ -128,7 +128,7 @@ body.mini .minisum{display:block}
   const MINI = /[?&]mini=1/.test(location.search);
   if (MINI) document.body.classList.add("mini");
   let started = false;
-  function open() { gate.classList.remove("on"); if (!started) { started = true; tick(); setInterval(tick, 3000); setInterval(paintAgo, 1000); } }
+  function open() { gate.classList.remove("on"); if (!started) { started = true; tick(); setInterval(tick, 10000); setInterval(paintAgo, 1000); } }
   $("rgBtn").onclick = () => { if (!L) { alert("잠금 모듈을 읽지 못했어요. 새로고침해 주세요."); return; } L.require({ sub: "실시간 채점 현황은 원장님만 볼 수 있어요." }, open); };
   document.addEventListener("gns:admin-change", e => { if (!(e.detail && e.detail.admin)) gate.classList.add("on"); });
   if (L && L.isAdmin && L.isAdmin()) open();
@@ -154,19 +154,39 @@ body.mini .minisum{display:block}
   const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   const dayOf = t => new Date(+t + 9 * 3600e3).toISOString().slice(0, 10);
   let ROWS = [];
+  const BOARD = new Map();   /* id → 서버 행 { id, students, updated_at } — 바뀐 행만 다시 받는다 (2026-12-24) */
+  let TICKING = false;
 
+  /* 🪶 10초마다: 1) id·updated_at만(몇백 B) 먼저 확인 → 2) 바뀐 행만 본문 받기 → 같은 상태면 본문 0B */
   async function tick() {
+    if (TICKING) return;
     const c = cfg();
     if (!c.url || !c.key) { setLive("off", "연결 정보 없음"); $("devs").innerHTML = '<div class="empty-all">이 기기에 클라우드 연결 정보가 없어요.<br>시험장의 ⚙ 원장님 설정 → 10초 세팅 코드로 먼저 연결해 주세요.</div>'; return; }
+    TICKING = true;
     try {
-      const r = await fetch(c.url + "/rest/v1/gns_state?select=id,students,updated_at&id=like.gns-remote-cam-board-*", { headers: { apikey: c.key, Authorization: "Bearer " + c.key }, cache: "no-store" });
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      const rows = await r.json();
-      ROWS = (Array.isArray(rows) ? rows : []).map(x => x.students).filter(d => d && d.at && dayOf(d.at) === today())
+      const base = c.url + "/rest/v1/gns_state";
+      const hd = { headers: { apikey: c.key, Authorization: "Bearer " + c.key }, cache: "no-store" };
+      /* 1) 바뀌었나 확인용 머리 조회 — 행마다 id와 updated_at만 */
+      const hr = await fetch(base + "?select=id,updated_at&id=like.gns-remote-cam-board-*", hd);
+      if (!hr.ok) throw new Error("HTTP " + hr.status);
+      const head = await hr.json();
+      const list = (Array.isArray(head) ? head : []).filter(x => x && x.id);
+      const seen = new Set(list.map(x => x.id));
+      Array.from(BOARD.keys()).forEach(id => { if (!seen.has(id)) BOARD.delete(id); });   /* 서버에서 사라진 행은 화면에서도 뺀다 */
+      const need = list.filter(x => { const cur = BOARD.get(x.id); return !cur || String(cur.updated_at || "") !== String(x.updated_at || ""); }).map(x => x.id);
+      /* 2) 새 행·바뀐 행만(보통 0~1행) 본문을 받는다 */
+      if (need.length) {
+        const br = await fetch(base + "?select=id,students,updated_at&id=in.(" + need.map(id => encodeURIComponent(id)).join(",") + ")", hd);
+        if (!br.ok) throw new Error("HTTP " + br.status);
+        const body = await br.json();
+        (Array.isArray(body) ? body : []).forEach(x => { if (x && x.id) BOARD.set(x.id, x); });
+      }
+      ROWS = Array.from(BOARD.values()).map(x => x.students).filter(d => d && d.at && dayOf(d.at) === today())
         .sort((a, b) => b.at - a.at);
       setLive("on", "실시간");
       paint();
-    } catch (e) { setLive("off", "연결 끊김 · 다시 시도 중"); const w = document.querySelector("#devs .empty-all"); if (w) w.textContent = "서버에 연결하지 못했어요. 3초마다 다시 시도하고 있어요."; }
+    } catch (e) { setLive("off", "연결 끊김 · 다시 시도 중"); const w = document.querySelector("#devs .empty-all"); if (w) w.textContent = "서버에 연결하지 못했어요. 10초마다 다시 시도하고 있어요."; }
+    finally { TICKING = false; }
   }
   function agoText(t) {
     const s = Math.max(0, Math.round((Date.now() - t) / 1000));

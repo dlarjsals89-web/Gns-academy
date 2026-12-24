@@ -470,7 +470,7 @@ th{color:var(--t2);font-size:14px}
   <p class="stat" id="appHelpMsg" style="line-height:1.7;white-space:pre-line"></p>
  </div>
 </div>
-<script src="gns-wallet.js?v=19"></script>
+<script src="gns-wallet.js?v=20"></script>
 <script>
 /* 📲 인쇄실을 태블릿 홈 화면 앱으로 설치 — 설치하면 주소창 없이 전체 화면으로 바로 열린다 */
 (function () {
@@ -559,12 +559,24 @@ th{color:var(--t2);font-size:14px}
   /* ---------- 학생 (gns-students-v1 · 클라우드 gns-main) ---------- */
   function localStudents() { const d = readLS(STU_KEY); return (d && Array.isArray(d.students)) ? d.students : []; }
   function setStudents(list) { STUDENTS = (list || []).filter(s => s && !s.demo && typeof s.name === "string" && s.name.trim()); }
-  async function pullStudents() {
+  let STU_UPD = "";   /* 마지막으로 받은 gns-main updated_at — 같으면 명부 본문(86KB)을 다시 받지 않는다 (2026-12-24) */
+  async function pullStudents(force) {
+    if (!force && STU_UPD) {
+      /* 바뀌었나 확인 — updated_at(약 48B)만 먼저 본다. 다르거나 확인에 실패하면 아래 본문 받기로 내려간다 */
+      try {
+        const hr = await http("/rest/v1/gns_state?id=eq.gns-main&select=updated_at", { method: "GET", cache: "no-store" }, 8000);
+        if (hr.ok) {
+          const hl = await hr.json(), hrow = Array.isArray(hl) && hl[0];
+          if (hrow && hrow.updated_at && String(hrow.updated_at) === STU_UPD) return;
+        }
+      } catch (e) { }
+    }
     setStudents(localStudents());
     try {
-      const r = await http("/rest/v1/gns_state?id=eq.gns-main&select=students", { method: "GET", cache: "no-store" }, 12000);
+      const r = await http("/rest/v1/gns_state?id=eq.gns-main&select=students,updated_at", { method: "GET", cache: "no-store" }, 12000);
       if (!r.ok) throw new Error("HTTP " + r.status);
       const l = await r.json(), row = Array.isArray(l) && l[0];
+      if (row && row.updated_at) STU_UPD = String(row.updated_at);
       let cloud = (row && row.students && Array.isArray(row.students.students)) ? row.students.students : null;
       if (!cloud) return;
       /* 지운 학생은 다시 넣지 않는다 (지운 학생 표는 gns-wallet.js 가 관리) */
@@ -1425,7 +1437,7 @@ th{color:var(--t2);font-size:14px}
     writeLS("gns-cloud-v1", { v: 1, url: u, key: String(o.k).trim() });
     $("admSetup").value = "";
     msg("연결했어요 · 학생과 시험지를 받는 중…", 4000);
-    await Promise.all([pullStudents(), pullCatalog()]);
+    await Promise.all([pullStudents(true), pullCatalog()]);
     const st = await pullSheets(); await attSync(); admDraw(st);
     msg(STUDENTS.length ? "연결 완료 · 학생 " + STUDENTS.length + "명" : "연결은 됐지만 학생 명단을 받지 못했어요 — ‘학생·출결 새로 받기’를 눌러 주세요", 5000);
     return true;
@@ -1459,7 +1471,7 @@ th{color:var(--t2);font-size:14px}
       }, 350);
     } catch (e) { qrStop(); msg("카메라를 열지 못했어요 — 카메라 권한을 허용하거나 코드를 붙여 넣어 주세요", 6000); }
   };
-  $("admSync").onclick = async () => { await pullStudents(); const st = await pullSheets(); await attSync(); admDraw(st); msg("새로 받았어요"); };
+  $("admSync").onclick = async () => { await pullStudents(true); const st = await pullSheets(); await attSync(); admDraw(st); msg("새로 받았어요"); };
   $("admOff").onclick = () => { try { localStorage.removeItem(ON_KEY); } catch (e) { } location.reload(); };
   $("admX").onclick = () => { qrStop(); $("adm").hidden = true; if (L && L.lock) try { L.lock(); } catch (e) { } goHome(); fs(); };
   $("offOn").onclick = () => needAdmin("인쇄실은 원장님이 켜 주세요.", () => { writeLS(ON_KEY, { on: true, at: Date.now() }); $("off").hidden = true; start(true); });
@@ -1469,8 +1481,9 @@ th{color:var(--t2);font-size:14px}
     await Promise.all([pullStudents(), pullCatalog(), pullSheets()]);
     goHome(); attSync();
     setInterval(() => { attSync(); }, 60000);
-    setInterval(() => { if (scr === "home" && $("adm").hidden) pullSheets(); }, 300000);
-    /* 통과 기록은 자주 받는다 (명단 4KB 정도) — 대기 화면에서 20초마다 */
+    /* 시험지 목록(sheet-list, 5,000여 행)은 5분 → 30분으로 줄인다. 새 시험지는 ‘새로 받기’·인쇄 때 바로 받는다 (2026-12-24) */
+    setInterval(() => { if (scr === "home" && $("adm").hidden) pullSheets(); }, 1800000);
+    /* 통과 기록은 자주 확인한다 — updated_at(48B)만 보고 바뀌었을 때만 명부를 받는다 (2026-12-24) */
     setInterval(() => { if (scr === "home" && $("adm").hidden) pullStudents().then(() => { if (scr === "home") drawHome(); }); }, 20000);
     if (openAdm) { admDay = dayKey(); $("adm").hidden = false; admDraw(); }
   }

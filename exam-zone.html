@@ -2282,7 +2282,7 @@ create policy gns_state_rw on public.gns_state
   </div>
 </div>
 <script src="gns-merge.js?v=2"></script>
-<script src="gns-wallet.js?v=19"></script>
+<script src="gns-wallet.js?v=20"></script>
 <script src="gns-qr.js?v=1"></script>
 <script src="gns-archive-sync.js?v=3"></script>
 <!-- 🏔 수학 등산로(trail.html)와 같은 교육과정·다음 1칸 규칙 (2026-12-12) -->
@@ -12260,10 +12260,10 @@ create policy gns_state_rw on public.gns_state
     try {
       const raw = JSON.parse(localStorage.getItem(META_KEY) || "null");
       if (raw && typeof raw === "object") {
-        return { baseAt: +raw.baseAt || 0, baseSig: String(raw.baseSig || ""), lastSyncAt: String(raw.lastSyncAt || ""), lastError: String(raw.lastError || "") };
+        return { baseAt: +raw.baseAt || 0, baseSig: String(raw.baseSig || ""), lastSyncAt: String(raw.lastSyncAt || ""), lastError: String(raw.lastError || ""), upd: String(raw.upd || "") };
       }
     } catch (e) {}
-    return { baseAt: 0, baseSig: "", lastSyncAt: "", lastError: "" };
+    return { baseAt: 0, baseSig: "", lastSyncAt: "", lastError: "", upd: "" };
   }
   function cloudSetMeta(patch) {
     const m = Object.assign(cloudMeta(), patch || {});
@@ -12293,19 +12293,33 @@ create policy gns_state_rw on public.gns_state
     const list = await res.json();
     return (Array.isArray(list) && list[0]) ? list[0] : null;
   }
-  async function cloudPush(doc) {
+  /* 🪶 바뀌었나 확인용 — 서버의 updated_at(약 48B)만 본다. 응답이 없거나 실패하면 null(→ 기존처럼 본문 받기) */
+  async function cloudHead() {
     const c = cloudCfg();
-    const url = c.url + "/rest/v1/" + CLOUD_TABLE + "?on_conflict=id";
+    if (!c.url || !c.key) return null;
+    try {
+      const url = c.url + "/rest/v1/" + CLOUD_TABLE + "?id=eq." + encodeURIComponent(CLOUD_ROW) + "&select=updated_at";
+      const res = await fetchTimeout(url, { method: "GET", headers: cloudHeaders(c.key), cache: "no-store" }, 10000);
+      if (!res.ok) return null;
+      const list = await res.json();
+      const row = Array.isArray(list) && list[0];
+      return (row && row.updated_at) ? String(row.updated_at) : null;
+    } catch (e) { return null; }
+  }
+  async function cloudPush(doc) {
+    const c = cloudCfg(), sent = new Date().toISOString();
+    /* 돌려받을 것은 updated_at 한 칸뿐(약 50B) — 행 전체(170KB)를 돌려받지 않는다 */
+    const url = c.url + "/rest/v1/" + CLOUD_TABLE + "?on_conflict=id&select=updated_at";
     const res = await fetchTimeout(url, {
       method: "POST",
       headers: cloudHeaders(c.key, { Prefer: "resolution=merge-duplicates,return=representation" }),
-      body: JSON.stringify({ id: CLOUD_ROW, students: doc.students, exams: doc.exams, updated_at: new Date().toISOString() })
+      body: JSON.stringify({ id: CLOUD_ROW, students: doc.students, exams: doc.exams, updated_at: sent })
     }, 20000);
     const text = await res.text().catch(() => "");
     if (!res.ok) throw new Error(cloudErrText(res.status, text));
     let row = null;
     try { const j = JSON.parse(text); row = Array.isArray(j) ? j[0] : j; } catch (e) {}
-    return row || {};
+    return { updated_at: (row && row.updated_at) ? String(row.updated_at) : sent };
   }
   /* 저장소 두 곳(학생 진도 · 채점 기록)을 한 문서로 묶는다 — 샘플 응시생은 올리지 않는다 */
   function cloudLocalDoc() {
@@ -12454,22 +12468,34 @@ create policy gns_state_rw on public.gns_state
     let mode = "same";
     const sentIds = unsentList();   /* 이 순간까지 확정한 것 — 성공하면 '미전송'에서 뺀다 */
     try {
+      /* 🪶 서버 updated_at 확인 — 마지막으로 받은 값과 같고 이 기기에서 바꾼 것이 없으면 본문(170KB)은 받지 않는다 (2026-12-24) */
+      const meta0 = cloudMeta();
+      const dirty0 = !meta0.baseSig || cloudSig(cloudLocalDoc()) !== meta0.baseSig;
+      let skipPull = false;
+      if (!opts.force && !dirty0 && meta0.upd) {
+        const h = await cloudHead();
+        skipPull = !!h && h === meta0.upd;
+      }
+      if (skipPull) {
+        cloudSetMeta({ baseAt: Math.max(meta0.baseAt, Date.parse(meta0.upd) || 0), lastSyncAt: new Date().toISOString(), lastError: "" });
+      } else {
       const row = await cloudPull();
       const meta = cloudMeta();
       const local = cloudLocalDoc();
       const sig = cloudSig(local);
       const cloudAt = row && row.updated_at ? (Date.parse(row.updated_at) || 0) : 0;
+      const cloudUpd = (row && row.updated_at) ? String(row.updated_at) : "";
       const dirty = !meta.baseSig || sig !== meta.baseSig;
       if (!row) {
         const r = await cloudPush(local);
-        cloudSetMeta({ baseAt: Date.parse(r.updated_at) || Date.now(), baseSig: sig, lastSyncAt: new Date().toISOString(), lastError: "" });
+        cloudSetMeta({ baseAt: Date.parse(r.updated_at) || Date.now(), baseSig: sig, lastSyncAt: new Date().toISOString(), lastError: "", upd: String(r.updated_at || "") });
         mode = "push";
       } else if (!meta.baseSig) {
         /* 이 브라우저에서 처음 연결 — 쌍방을 합쳐 올린다(한쪽 자료가 지워지지 않게) */
         cloudApplyDoc(row, { mergeStudents: true });
         const merged = cloudLocalDoc();
         const r = await cloudPush(merged);
-        cloudSetMeta({ baseAt: Date.parse(r.updated_at) || Date.now(), baseSig: cloudSig(merged), lastSyncAt: new Date().toISOString(), lastError: "" });
+        cloudSetMeta({ baseAt: Date.parse(r.updated_at) || Date.now(), baseSig: cloudSig(merged), lastSyncAt: new Date().toISOString(), lastError: "", upd: String(r.updated_at || "") });
         mode = "merge";
         loadStudents(); renderAll();
       } else if (!dirty && cloudAt !== meta.baseAt) {
@@ -12479,8 +12505,8 @@ create policy gns_state_rw on public.gns_state
         const merged = cloudLocalDoc();
         if (cloudCount(merged) > cloudCount({ students: row.students }) || (window.GNS_MERGE && GNS_MERGE.extra(merged, row))) {   /* 이 기기에만 있는 시험·통과·명부 수정도 다시 올린다 */
           const r = await cloudPush(merged);
-          cloudSetMeta({ baseAt: Date.parse(r.updated_at) || Date.now(), baseSig: cloudSig(merged), lastSyncAt: new Date().toISOString(), lastError: "" });
-        } else cloudSetMeta({ baseAt: cloudAt, baseSig: cloudSig(merged), lastSyncAt: new Date().toISOString(), lastError: "" });
+          cloudSetMeta({ baseAt: Date.parse(r.updated_at) || Date.now(), baseSig: cloudSig(merged), lastSyncAt: new Date().toISOString(), lastError: "", upd: String(r.updated_at || "") });
+        } else cloudSetMeta({ baseAt: cloudAt, baseSig: cloudSig(merged), lastSyncAt: new Date().toISOString(), lastError: "", upd: cloudUpd });
         mode = "pull";
         loadStudents(); renderAll();
       } else if (dirty) {
@@ -12488,11 +12514,12 @@ create policy gns_state_rw on public.gns_state
         cloudApplyDoc(row, { mergeStudents: true });
         const merged = cloudLocalDoc();
         const r = await cloudPush(merged);
-        cloudSetMeta({ baseAt: Date.parse(r.updated_at) || Date.now(), baseSig: cloudSig(merged), lastSyncAt: new Date().toISOString(), lastError: "" });
+        cloudSetMeta({ baseAt: Date.parse(r.updated_at) || Date.now(), baseSig: cloudSig(merged), lastSyncAt: new Date().toISOString(), lastError: "", upd: String(r.updated_at || "") });
         mode = "push";
         loadStudents(); renderAll();
       } else {
-        cloudSetMeta({ baseAt: Math.max(cloudAt, meta.baseAt), lastSyncAt: new Date().toISOString(), lastError: "" });
+        cloudSetMeta({ baseAt: Math.max(cloudAt, meta.baseAt), lastSyncAt: new Date().toISOString(), lastError: "", upd: cloudUpd || meta.upd });
+      }
       }
       if (!opts.silent) {
         toast(mode === "pull" || mode === "merge"
@@ -12620,7 +12647,7 @@ create policy gns_state_rw on public.gns_state
     const sync = $("#cloudSync");
     if (sync) sync.addEventListener("click", () => {
       if (!cloudConfigured()) { toast("먼저 URL과 anon key를 저장해 주세요"); return; }
-      cloudSync({});
+      cloudSync({ force: true });
     });
     const clr = $("#cloudClear");
     if (clr) clr.addEventListener("click", () => {
