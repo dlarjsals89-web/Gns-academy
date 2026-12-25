@@ -1594,6 +1594,15 @@
     return null;
   }
   var AV_DEF = { hair: 'short', color: '#34518F', acc: 'none', face: 'sparkle' };
+  /* 🧑‍🎓 학생 주인공 4명 — 3D 모델(student-boy1·boy2·girl1·girl2.glb)과 1:1.
+     학생명부에 등록할 때 한 번 고른다 (상점에서는 바꾸지 못한다). 새 3D 모델이 오면 파일만 바꿔 끼운다. */
+  var AV_MODELS = [
+    { id: 'boy1',  name: '주인공 1', sub: '남학생 · 안경', hair: 'short' },
+    { id: 'boy2',  name: '주인공 2', sub: '남학생', hair: 'spiky' },
+    { id: 'girl1', name: '주인공 3', sub: '여학생', hair: 'long' },
+    { id: 'girl2', name: '주인공 4', sub: '여학생', hair: 'pony' }
+  ];
+  function avModelOk(m) { for (var i = 0; i < AV_MODELS.length; i++) if (AV_MODELS[i].id === m) return true; return false; }
   var AV_OL = '#2A2233';
 
   function avHex(v) {
@@ -1612,7 +1621,10 @@
     if (j >= AV_ACCS.length) okAcc = AV_DEF.acc;
     for (var k = 0; k < AV_FACES.length; k++) if (AV_FACES[k].id === face) { okFace = face; break; }
     if (k >= AV_FACES.length) okFace = AV_DEF.face;
-    return { hair: okHair, color: avHex(o.color), acc: okAcc, face: okFace, cos: normCosList(o.cos) };
+    var out = { hair: okHair, color: avHex(o.color), acc: okAcc, face: okFace, cos: normCosList(o.cos) };
+    var mdl = String(o.model == null ? '' : o.model);
+    if (avModelOk(mdl)) out.model = mdl;          /* 고른 주인공 — 없으면 예전처럼 머리 모양으로 정한다 */
+    return out;
   }
   function avShade(hex, k) {
     var h = String(hex || '').replace('#', '');
@@ -3638,6 +3650,7 @@ var AV_SPR = {"v":"v12-sd","scale":0.55,"fixed":{"cx":515,"feet":1414,"hh":1338}
   }
   function danceBuy(sid, id) {
     var d = GNS_DANCES[id]; if (!d) return { ok: false, reason: 'item' };
+    if (!deviceAcademy()) return { ok: false, reason: 'device' };
     var r = record(sid); if (!r) return { ok: false, reason: 'student' };
     var cur = danceOf(sid);
     if (cur.owned[id]) return { ok: false, reason: 'owned' };
@@ -3649,6 +3662,7 @@ var AV_SPR = {"v":"v12-sd","scale":0.55,"fixed":{"cx":515,"feet":1414,"hh":1338}
     return { ok: true, coins: next.coins };
   }
   function danceSet(sid, id) {
+    if (!deviceAcademy()) return false;
     var r = record(sid); if (!r) return false; var cur = danceOf(sid);
     if (!cur.owned[id]) return false;
     var next = Object.assign({}, r); next.dances = { owned: cur.owned, on: id }; writeOf(sid, next, 'dance-on'); return true;
@@ -3842,6 +3856,9 @@ var AV_SPR = {"v":"v12-sd","scale":0.55,"fixed":{"cx":515,"feet":1414,"hh":1338}
       '<div class="gav">' +
       '<div class="gav-stage"><canvas class="gav-cv" width="' + Math.round(CW * dpr) + '" height="' + Math.round(CH * dpr) + '" role="img" aria-label="내 캐릭터 미리보기"></canvas></div>' +
       '<div class="gav-ctl">' +
+        '<div class="gav-row"><span class="gav-lbl">주인공</span><div class="gav-opts" data-g="model">' +
+          AV_MODELS.map(function (m) { return '<button type="button" class="gav-op" data-g="model" data-v="' + m.id + '" title="' + m.sub + '">' + m.name + ' <small style="opacity:.7">' + m.sub + '</small></button>'; }).join('') +
+        '</div></div>' +
         '<div class="gav-row"><span class="gav-lbl">머리</span><div class="gav-opts" data-g="hair">' +
           AV_HAIRS.map(function (h) { return '<button type="button" class="gav-op" data-g="hair" data-v="' + h.id + '">' + h.name + '</button>'; }).join('') +
         '</div></div>' +
@@ -3869,7 +3886,11 @@ var AV_SPR = {"v":"v12-sd","scale":0.55,"fixed":{"cx":515,"feet":1414,"hh":1338}
       if (!b || !el.contains(b)) return;
       e.preventDefault();
       var g = b.getAttribute('data-g'), v = b.getAttribute('data-v');
-      if (g === 'hair' || g === 'acc' || g === 'color' || g === 'face') cur = normAvatar(Object.assign({}, cur, { [g]: v }));
+      if (g === 'model') {
+        /* 주인공을 고르면 그 주인공의 기본 머리로 맞춘다 (그림 미리보기도 같은 성별로) */
+        var md = null; AV_MODELS.forEach(function (m) { if (m.id === v) md = m; });
+        cur = normAvatar(Object.assign({}, cur, { model: v }, md ? { hair: md.hair } : {}));
+      } else if (g === 'hair' || g === 'acc' || g === 'color' || g === 'face') cur = normAvatar(Object.assign({}, cur, { [g]: v }));
       paint();
       if (onChange) { try { onChange(Object.assign({}, cur)); } catch (err) { } }
     });
@@ -3888,6 +3909,30 @@ var AV_SPR = {"v":"v12-sd","scale":0.55,"fixed":{"cx":515,"feet":1414,"hh":1338}
       set: function (v) { cur = normAvatar(v); paint(); },
       draw: paint
     };
+  }
+
+  /* 🏫 학원 기기 — 코인 상점의 구매·착용은 학원 컴퓨터·패드에서만 (2026-12-25)
+     · 원장님이 그 기기에서 PIN 으로 한 번 등록하면 localStorage 에 표시가 남는다.
+     · 학생 앱(GNSStudent)이나 학생 로그인 세션이 있는 기기는 개인 기기로 보고 등록돼 있어도 막는다.
+     · 화면 쪽 잠금이라 기기를 조작하면 뚫을 수 있다 — 학생 휴대폰에서 실수·몰래 구매를 막는 용도 */
+  var DEVICE_KEY = 'gns-academy-device-v1';
+  function devicePersonal() {
+    try { if (/GNSStudent/.test(navigator.userAgent || '')) return true; } catch (e) { }
+    var ss = null; try { ss = JSON.parse(localStorage.getItem('gns-web-session-v1') || 'null'); } catch (e) { ss = null; }
+    return !!(ss && ss.token && ss.sid && !(ss.expiresAt && +ss.expiresAt <= Date.now()));
+  }
+  function deviceInfo() {
+    var d = null; try { d = JSON.parse(localStorage.getItem(DEVICE_KEY) || 'null'); } catch (e) { d = null; }
+    return isObj(d) && d.on ? { on: true, name: String(d.name || ''), at: +d.at || 0 } : { on: false, name: '', at: 0 };
+  }
+  function deviceAcademy() { return !devicePersonal() && deviceInfo().on; }
+  function deviceSet(on, name) {
+    try {
+      if (on) localStorage.setItem(DEVICE_KEY, JSON.stringify({ on: true, name: String(name || '').slice(0, 20), at: Date.now() }));
+      else localStorage.removeItem(DEVICE_KEY);
+    } catch (e) { return false; }
+    try { document.dispatchEvent(new CustomEvent('gns:device-change', { detail: deviceInfo() })); } catch (e) { }
+    return true;
   }
 
   function stuAvatar(id) {
@@ -3915,6 +3960,7 @@ var AV_SPR = {"v":"v12-sd","scale":0.55,"fixed":{"cx":515,"feet":1414,"hh":1338}
   function cosBuy(sid, id) {
     var item = cosItem(id);
     if (!item) return { ok: false, reason: 'item' };
+    if (!deviceAcademy()) return { ok: false, reason: 'device', item: item };
     var r = record(sid);
     if (!r) return { ok: false, reason: 'student' };
     if (r.cosmetics && r.cosmetics.owned && r.cosmetics.owned[id]) return { ok: false, reason: 'owned', item: item };
@@ -3929,6 +3975,7 @@ var AV_SPR = {"v":"v12-sd","scale":0.55,"fixed":{"cx":515,"feet":1414,"hh":1338}
   }
   /* 같은 부위만 교체 — head·eye·body·back·hand·aura 는 겹쳐 입는다 */
   function cosWear(sid, id, on) {
+    if (!deviceAcademy()) return null;
     var av = stuAvatar(sid);
     var list = normCosList(av.cos);
     var item = cosItem(id);
@@ -3951,8 +3998,9 @@ var AV_SPR = {"v":"v12-sd","scale":0.55,"fixed":{"cx":515,"feet":1414,"hh":1338}
   }
 
   window.__AVV = 'v9-sd';
+  window.GNS_DEVICE = { isAcademy: deviceAcademy, isPersonal: devicePersonal, info: deviceInfo, set: deviceSet };
   window.GNS_AVATAR = {
-    DEF: AV_DEF,
+    DEF: AV_DEF, MODELS: AV_MODELS.map(function (m) { return Object.assign({}, m); }),
     HAIRS: AV_HAIRS.slice(), FACES: AV_FACES.slice(), COLORS: AV_COLORS.slice(), ACCS: AV_ACCS.slice(),
     COSMETICS: AV_COS.map(function (c) { return Object.assign({}, c); }),
     SLOTS: AV_SLOTS.slice(),
