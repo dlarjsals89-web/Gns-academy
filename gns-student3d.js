@@ -1,11 +1,11 @@
 /* =====================================================================
-   🧑‍🎓 GNS 학생 3D 꾸미기 · 표정 · 춤 — gns-student3d.js (v10 · 2026-12-25)
+   🧑‍🎓 GNS 학생 3D 꾸미기 · 표정 · 춤 — gns-student3d.js (v11 · 2026-12-25)
    · gns-hero3d.js 의 buildStudent 가 student-boy1·boy2·girl1·girl2.glb 를 불러오면
      이 파일의 GNS_STU3D.dress(rig, avatar) 가 3D 모델에 표정·옷 색·소품·의상을 입힌다.
    · 모델은 3D 생성 도구(TRELLIS.2-4B · TRELLIS · Stable Fast 3D)로 뽑은 텍스처 스킨 메시 1개(StuBody)
      — 얼굴·옷·머리카락·안경이 모두 모델 자체의 3D 얼굴과 2048 텍스처에 들어 있다(별도 얼굴 판 없음).
-   · 표정(avatar.face 16종): 기본 'sparkle' 은 모델 원본 얼굴 그대로. 다른 표정이나 춤 표정일 때만
-     512×512 캔버스에 눈·입·볼터치를 그려 얼굴 앞에 얇은 데칼(StuFaceOverlay)로 덧씌운다
+   · 표정 데칼(StuFaceOverlay): 2026-12-25 v11 — 새 모델(v3)은 얼굴이 텍스처에 정면 투영돼 있어
+     데칼을 덧씌우지 않는다(FACE_OVERLAY_ON = false). 얼굴 위에 떠던 윙크·눈 패치 제거.
    · 옷 색(avatar.color): 겉옷 꼭짓점(TEXCOORD_1.x = 1 표시)만 고른 색으로 물들인다
      — 셰이더 틴트(명도 유지)로 원본 옷 주름·음영 톤을 살린다
    · 소품(avatar.acc) · 코인 상점 의상(avatar.cos, 6부위): 3D 소품을 뼈에 붙인다
@@ -31,6 +31,7 @@
              eyeStyle: 'girl', mouth: 'open', browW: 0.0034, tintMean: '#EFE3C8', glasses: false,
              cov: { eye: [0.042, 0.046], brow: [0.042, 0.014], mouth: [0.036, 0.022] } }
   };
+  var FACE_OVERLAY_ON = false;   /* v11(2026-12-25): 모델 v3 얼굴은 텍스처에 직접 투영 — 가짜 표정 데칼 미사용 */
   var FACE_IDS = ['sparkle', 'wink', 'happy', 'cool', 'cat', 'blush', 'star', 'focus', 'surprise', 'sulk', 'heart', 'sleepy', 'smirk', 'teary', 'wink2', 'grin'];
 
   function T() { return window.THREE; }
@@ -739,7 +740,7 @@
     undress(rig);
     var a = s.a || (s.a = anchors(rig));
     if (!a) return;
-    if (!s.meshes.faceMesh) {
+    if (FACE_OVERLAY_ON && !s.meshes.faceMesh) {
       if (!s._skinTried) { s._skinTried = 1; sampleSkin(rig); }
       if (!s.faceOverlay) buildFaceOverlay(rig, s);
     }
@@ -957,7 +958,7 @@
     rig.stuGold = on ? (METAL[kind] ? kind : 'gold') : false;
   }
   window.GNS_STU3D = {
-    version: 10, setGold: setGold, dress: dress, undress: undress, tick: tick, dance: dance,
+    version: 11, setGold: setGold, dress: dress, undress: undress, tick: tick, dance: dance,
     DANCES: Object.keys(DANCE), FACE: FACE_IDS, faceCanvas: faceCanvas, faceTex: faceTex, MODELS: MODELS, FUV: FUV,
     ITEMS: { head: Object.keys(HEAD), eye: Object.keys(EYE), body: Object.keys(BODYX), back: Object.keys(BACK), hand: Object.keys(HAND), aura: Object.keys(AURA) }
   };
