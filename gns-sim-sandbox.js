@@ -34,6 +34,8 @@
           if (a === "grade") {
             b.dual = false; b.use_handwriting = false;
             o = Object.assign({}, o, { body: JSON.stringify(b) });
+          } else if (a === "claude-grade" && window.__GNS_GT) {
+            /* 채점 점검 화면(grade-check.html) — 채점만 해 보고 저장은 하지 않는다 */
           } else if (!/^(key-plan|key-list|sheet-list|sheet-get)$/.test(a)) {
             return fake({ ok: true, sim: true, items: [] });
           }

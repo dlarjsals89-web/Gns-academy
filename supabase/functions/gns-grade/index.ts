@@ -1,7 +1,8 @@
 // GNS 시험장 채점 서버 함수 (gns-grade)
 // ------------------------------------------------------------------
-// · 채점 AI: Gemini (GEMINI_API_KEY · 무료 등급)만 쓴다. 유료 AI(Claude 등)는 쓰지 않는다.
-//   ANTHROPIC_API_KEY 비밀값이 남아 있어도 이 함수는 읽지 않는다.
+// · 채점 AI (2026-12-25 원장님 결정): 서버의 Claude(ANTHROPIC_API_KEY)가 먼저 채점하고, Gemini(GEMINI_API_KEY · 무료)가
+//   두 번째로 채점한다. 두 채점이 다른 문항만 Claude가 한 번 더 채점해 다수결로 정한다(비교·다수결은 exam-zone.html).
+//   Claude 채점은 gns_ai_conf 의 engine.on 이 true 이고 키가 있을 때만 켜진다. 꺼져 있으면 예전 방식 그대로다.
 // · 키는 Supabase 비밀값에만 둔다. 태블릿·코드에는 두지 않는다.
 // · AI 두 개 교차 판독: 주 채점(문항별 O/X·점수)과 별도로, 다른 Gemini 모델이 "학생이 쓴 답만"
 //   받아 적는다. 두 판독이 다른 문항은 시험장 화면에서 원장님 확인으로 넘어간다.
@@ -227,6 +228,71 @@ async function callGemini(key: string, model: string, parts: unknown[], schema: 
   } finally {
     clearTimeout(t);
   }
+}
+
+/* ---------- 🤖 서버 Claude ---------- */
+type Engine = { on: boolean; model: string; effort: string; effort_big: string; cap: number; down: string };
+const EFFORTS = ["low", "medium", "high"];
+async function loadEngine(): Promise<Engine> {
+  const e: Engine = { on: false, model: "claude-sonnet-5-6", effort: "medium", effort_big: "low", cap: 200, down: "" };
+  const r = await db("gns_ai_conf?key=in.(engine,health)&select=key,val").catch(() => null);
+  if (!r || !r.ok) return e;
+  for (const row of (await r.json().catch(() => [])) as Json[]) {
+    const v = (row.val ?? {}) as Json;
+    if (row.key === "engine") {
+      e.on = v.on === true;
+      if (/^claude-[a-z0-9.-]+$/.test(String(v.model ?? ""))) e.model = String(v.model);
+      if (EFFORTS.includes(String(v.effort))) e.effort = String(v.effort);
+      if (EFFORTS.includes(String(v.effort_big))) e.effort_big = String(v.effort_big);
+      if (Number(v.cap) > 0) e.cap = Number(v.cap);
+    } else if (row.key === "health" && Date.parse(String(v.until ?? "")) > Date.now()) e.down = String(v.why ?? "막힘").slice(0, 60);
+  }
+  return e;
+}
+/** 키가 틀렸거나 크레딧이 떨어진 것처럼 기다려도 안 풀리는 고장 — 20분 동안 Claude 를 부르지 않고 바로 PC 채점으로 넘긴다 */
+async function engineDown(why: string) {
+  await db("gns_ai_conf?key=eq.health", { method: "PATCH", headers: { Prefer: "return=minimal" },
+    body: JSON.stringify({ val: { until: new Date(Date.now() + 20 * 60000).toISOString(), why }, updated_at: new Date().toISOString() }) }).catch(() => null);
+}
+/** 오늘(한국 시각) 부른 횟수 — 크레딧이 한꺼번에 새지 않게 하루 상한을 둔다 */
+async function usedToday(): Promise<number> {
+  const k = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const from = new Date(Date.parse(k + "T00:00:00Z") - 9 * 3600e3).toISOString();
+  const r = await db(`gns_ai_usage?at=gte.${from}&select=id&limit=1`, { headers: { Prefer: "count=exact" } });
+  await r.body?.cancel();
+  if (!r.ok) throw new Error("사용량을 확인하지 못했습니다");
+  return Number((r.headers.get("content-range") ?? "").split("/")[1]) || 0;
+}
+async function logUsage(row: Json) {
+  await db("gns_ai_usage", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(row) }).catch(() => null);
+}
+class ClaudeError extends Error { status: number; constructor(m: string, status = 502) { super(m); this.status = status; } }
+async function callClaude(key: string, model: string, effort: string, content: unknown[], timeoutMs: number): Promise<{ json: Json; in_tok: number; out_tok: number }> {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), timeoutMs);
+  const t0 = Date.now();
+  try {
+    for (let attempt = 0; ; attempt++) {
+      const r = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST", signal: ctl.signal,
+        headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
+        body: JSON.stringify({ model, max_tokens: 20000, output_config: { effort }, messages: [{ role: "user", content }] }),
+      });
+      const d = await r.json().catch(() => ({})) as Json;
+      if (!r.ok) {
+        const msg = String(((d.error as Json) || {}).message ?? "").slice(0, 160);
+        /* 붐빔(429·5xx·529)은 한 번만 잠깐 쉬었다 다시 */
+        if ((r.status === 429 || r.status >= 500) && attempt < 1 && Date.now() - t0 < 40_000) { await new Promise((res) => setTimeout(res, 3000)); continue; }
+        throw new ClaudeError(`Claude ${r.status} ${msg}`, r.status);
+      }
+      if (d.stop_reason === "refusal") throw new ClaudeError("Claude 가 채점을 거절했습니다");
+      const text = ((d.content as Json[]) || []).filter((c) => c.type === "text").map((c) => String(c.text)).join("");
+      const json = d.stop_reason === "max_tokens" ? null : parseJson(text);
+      const u = (d.usage ?? {}) as Json;
+      if (!json) throw new ClaudeError("Claude 응답을 끝까지 받지 못했습니다");
+      return { json, in_tok: Number(u.input_tokens) || 0, out_tok: Number(u.output_tokens) || 0 };
+    }
+  } finally { clearTimeout(t); }
 }
 
 async function callOpenAI(key: string, model: string, prompt: string, images: string[], timeoutMs: number) {
@@ -674,12 +740,28 @@ Deno.serve(async (req: Request) => {
     return out({ ok: true }, 200, cors);
   }
 
-  /* ---------- 🟠 Claude 단독 채점 (Gemini 과부하 때) ----------
-     Claude 키는 원장님 PC 브라우저에서 이번 요청에만 실려 오고, 서버는 저장·기록하지 않는다.
+  /* ---------- 🤖 서버 Claude 를 쓸 수 있나 (시험장이 5분마다 묻는다 — 참·거짓과 모델 이름만) ---------- */
+  if (action === "engine") {
+    const eng = await loadEngine();
+    const has = /^sk-ant-/.test(Deno.env.get("ANTHROPIC_API_KEY") ?? "");
+    return out({ claude: eng.on && has && !eng.down, on: eng.on, key: has, down: eng.down, model: eng.model }, 200, cors);
+  }
+
+  /* ---------- 🤖 Claude 채점 ----------
+     서버 비밀값의 키로 부른다. (예전처럼 원장님 PC 브라우저가 키를 실어 보내면 그 키를 쓰고, 저장·기록하지 않는다)
      정답표는 서버에서만 채워 넣는다 (브라우저에 정답이 내려가지 않게). */
   if (action === "claude-grade") {
-    const ckey = String(body.claude_key ?? "");
-    if (!/^sk-ant-/.test(ckey)) return out({ error: "Claude 키가 없습니다" }, 400, cors);
+    const own = String(body.claude_key ?? "");
+    const byDevice = /^sk-ant-/.test(own);
+    const eng = await loadEngine();
+    const ckey = byDevice ? own : (Deno.env.get("ANTHROPIC_API_KEY") ?? "");
+    /* 켜기 전에 점검 화면(grade-check.html)에서 원장님 코드로 시험해 볼 수 있다 */
+    const scode = Deno.env.get("GNS_STAFF_CODE") ?? "";
+    const testing = !!scode && String(body.staff_code ?? "") === scode;
+    if (!byDevice) {
+      if (!(eng.on || testing) || !/^sk-ant-/.test(ckey)) return out({ error: "NO_CLAUDE · 서버 Claude 채점이 꺼져 있습니다" }, 503, cors);
+      if (eng.down && !testing) return out({ error: "NO_CLAUDE · " + eng.down }, 503, cors);
+    }
     let cprompt = body.prompt;
     let ckeyObj: Json | null = null;
     if (typeof body.exam_code === "string" && body.exam_code) {
@@ -693,34 +775,36 @@ Deno.serve(async (req: Request) => {
     const chnote = String(body.handwriting_note ?? "").replace(/\s+/g, " ").trim().slice(0, 240);
     if (chnote && !cprompt.includes("이 학생 필체 특징:")) cprompt += `\n· 이 학생 필체 특징: ${chnote} — 이 특징을 감안해 숫자와 수식을 판독하세요`;
     const cimgs = Array.isArray(body.images) ? body.images.map((x) => String(x)).slice(0, 2) : [];
-    if (!cimgs.length) return out({ error: "사진이 없습니다" }, 400, cors);
-    const cmodel = /^claude-[a-z0-9.-]+$/.test(String(body.claude_model ?? "")) ? String(body.claude_model) : "claude-sonnet-5-5";
-    const hwc = hwText(await loadHw(cleanId(body.student_id)).catch(() => null));
+    if (!cimgs.length || !cimgs.every((v) => /^data:image\/(jpeg|png|webp)[;,]/.test(v))) return out({ error: "사진이 없습니다" }, 400, cors);
+    if (!byDevice) {
+      const n = await usedToday().catch(() => -1);
+      if (n < 0) return out({ error: "NO_CLAUDE · 사용량을 확인하지 못했습니다" }, 503, cors);
+      if (n >= eng.cap) return out({ error: "NO_CLAUDE · 오늘 서버 Claude 상한(" + eng.cap + "번)을 다 썼습니다" }, 503, cors);
+    }
+    const cmodel = byDevice && /^claude-[a-z0-9.-]+$/.test(String(body.claude_model ?? "")) ? String(body.claude_model) : eng.model;
+    const big = Number(body.n_items) > 24;   /* 문항이 많으면 생각을 줄여 서버 제한 시간 안에 끝낸다 */
+    const hwc = body.use_handwriting === false ? "" : hwText(await loadHw(cleanId(body.student_id)).catch(() => null));
     const content: unknown[] = cimgs.map((im) => {
       const m = /^data:([^;,]+)[;,]/.exec(im);
       return { type: "image", source: { type: "base64", media_type: m ? m[1] : "image/jpeg", data: im.replace(/^data:[^,]+,/, "").replace(/\s/g, "") } };
     });
     content.push({ type: "text", text: cprompt + (hwc ? "\n\n" + hwc.replace(/바로 다음 사진은[^\n]*\n?/, "") : "") +
-      "\n\n반드시 아래 JSON 스키마를 따르는 JSON 객체 하나만 답한다. 다른 말은 쓰지 않는다.\n" + JSON.stringify(body.schema ?? {}) });
-    const ctl = new AbortController();
-    const tm = setTimeout(() => ctl.abort(), 110_000);
+      "\n\n반드시 아래 JSON 스키마를 따르는 JSON 객체 하나만 답한다. 다른 말은 쓰지 않는다. 줄바꿈·들여쓰기 없이 붙여 쓴다.\n" + JSON.stringify(body.schema ?? {}) });
+    const t1 = Date.now();
+    const log = { kind: ["grade", "regrade", "read"].includes(String(body.kind)) ? String(body.kind) : "grade", model: cmodel, exam_code: body.exam_code ? String(body.exam_code).slice(0, 60) : null };
     try {
-      const r = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST", signal: ctl.signal,
-        headers: { "content-type": "application/json", "x-api-key": ckey, "anthropic-version": "2023-06-01" },
-        body: JSON.stringify({ model: cmodel, max_tokens: 12000, messages: [{ role: "user", content }] }),
-      });
-      const d = await r.json().catch(() => ({})) as Json;
-      if (!r.ok) return out({ error: "Claude " + r.status + " " + String(((d.error as Json) || {}).message ?? "").slice(0, 120) }, 502, cors);
-      const text = ((d.content as Json[]) || []).filter((c) => c.type === "text").map((c) => String(c.text)).join("");
-      const m = text.match(/\{[\s\S]*\}/);
-      let primary: Json | null = null;
-      try { primary = m ? JSON.parse(m[0]) : null; } catch { primary = null; }
-      if (!primary) return out({ error: "Claude 응답을 읽지 못했습니다" }, 502, cors);
-      return out({ primary, model: cmodel, plan: ckeyObj ? skeleton(ckeyObj) : undefined, second: null, second_model: "" }, 200, cors);
+      const c = await callClaude(ckey, cmodel, big ? eng.effort_big : eng.effort, content, 135_000);
+      if (!byDevice) await logUsage({ ...log, in_tok: c.in_tok, out_tok: c.out_tok, ms: Date.now() - t1, ok: true });
+      return out({ primary: c.json, model: cmodel, plan: ckeyObj ? skeleton(ckeyObj) : undefined, second: null, second_model: "" }, 200, cors);
     } catch (err) {
-      return out({ error: "Claude " + String((err as Error)?.message ?? err).slice(0, 120) }, 502, cors);
-    } finally { clearTimeout(tm); }
+      const msg = String((err as Error)?.message ?? err).slice(0, 180), st = Number((err as ClaudeError)?.status) || 0;
+      if (!byDevice) {
+        await logUsage({ ...log, ms: Date.now() - t1, ok: false, err: msg });
+        if (st === 401 || st === 403) await engineDown("Claude 키가 맞지 않습니다");
+        else if (/credit|balance|billing|spend|usage limit/i.test(msg)) await engineDown("Claude API 크레딧이 없습니다");
+      }
+      return out({ error: /^Claude/.test(msg) ? msg : "Claude " + msg }, 502, cors);
+    }
   }
 
   if (action !== "grade") return out({ error: "알 수 없는 요청" }, 400, cors);
@@ -772,6 +856,7 @@ Deno.serve(async (req: Request) => {
   const primaryP = callGemini(gkey, model, build(prompt), body.schema, 65_000).then((r) => r ?? Promise.reject(new Error("AI 응답을 읽지 못했습니다"))).catch(async (e) => {
     primaryErr = String((e as Error)?.message ?? e).slice(0, 200);
     console.log("primary fail", model, primaryErr);
+    if (body.strict === true) throw e;   /* 두 번째 채점용 — 붐비면 가벼운 모델로 바꾸지 않고 없는 셈 친다 */
     const alt = model === "gemini-3.5-flash" ? "gemini-3.5-flash-lite" : "gemini-3.5-flash";
     const left = 108_000 - (Date.now() - t0);
     if (left < 20_000) throw e;
