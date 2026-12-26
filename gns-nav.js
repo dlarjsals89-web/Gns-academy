@@ -66,6 +66,7 @@
     ['roster.html', '📋', '학생 명부'],
     ['report.html', '📊', '성적표'],
     ['grade-live.html', '📡', '채점 현황'],
+    ['coin-shop.html#deco', '🧥', '꾸미기'],
     ['office.html', '🏢', '사무실'],
     ['lab.html', '🧪', '실험실']
   ];
@@ -157,7 +158,7 @@
     bar.id = 'gnsTop';
     bar.setAttribute('aria-label', 'GNS 화면 이동');
     var links = '<div class="gt-links">' + PAGES.map(function (p) {
-      return '<a href="' + hrefFor(p[0], id) + '" data-page="' + p[0] + '"' + (p[0] === here ? ' class="on" aria-current="page"' : '') + '>' + p[1] + '<span>' + p[2] + '</span></a>';
+      return '<a href="' + hrefFor(p[0], id) + '" data-page="' + p[0] + '"' + (p[0].split('#')[0] === here ? ' class="on" aria-current="page"' : '') + '>' + p[1] + '<span>' + p[2] + '</span></a>';
     }).join('') + '</div>';
     bar.innerHTML = links + '<div class="gt-stu"><button type="button" id="gtStuBtn" aria-haspopup="true"></button><div class="gt-menu" id="gtStuMenu" hidden></div></div>';
     document.body.insertBefore(bar, document.body.firstChild);
@@ -294,7 +295,8 @@
     var TABS = [
       ['world.html', '🗺️', '진도표', '진도표'],
       ['my-report.html', '📊', '성적표', '성적표'],
-      ['math-3d.html', '🏝️', '하늘섬', '하늘섬']
+      ['math-3d.html', '🏝️', '하늘섬', '하늘섬'],
+      ['coin-shop.html#deco', '🧥', '꾸미기', '꾸미기']
     ];
     var H2 = 42;
     function safeTop() {
@@ -348,7 +350,7 @@
       bar.className = 'gw-top';
       bar.setAttribute('aria-label', '학생 화면 이동');
       bar.innerHTML = '<div class="gw-tabs">' + TABS.map(function (t) {
-        var on = (t[0] === activeHere);
+        var on = (t[0].split('#')[0] === activeHere);
         return '<a class="gw-tab' + (on ? ' on' : '') + '" href="' + t[0] + '" data-page="' + t[0] + '"' +
           (on ? ' aria-current="page"' : '') + ' title="' + t[3] + '"><span class="gw-ico" aria-hidden="true">' + t[1] +
           '</span><span class="gw-lbl">' + t[2] + '</span></a>';

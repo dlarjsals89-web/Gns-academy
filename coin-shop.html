@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <script src="gns-sim-sandbox.js?v=3"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>GNS 코인 상점 · 공부 코인으로 간식·선물 교환</title>
+<title>GNS 꾸미기 · 내 캐릭터 옷장</title>
 <meta name="description" content="GNS 영어수학 공부 코인 상점. 진도표와 시험장에서 단원을 통과하며 모은 코인으로 간식·문구·상품권을 신청하고, 원장님이 지급합니다. 학생별 지갑과 클라우드로 이어집니다.">
 <meta name="theme-color" content="#060B16">
 <!-- 📱 GNS 진도표 웹앱(PWA) — 아이폰 Safari '홈 화면에 추가'로 주소창 없는 전체화면 실행 -->
@@ -581,14 +581,25 @@ main{flex:1 1 auto;width:100%;max-width:1180px;margin:0 auto;padding:16px 16px 4
 (function(){try{var ua=navigator.userAgent||'';if(/GNSStudent\//.test(ua)&&!/GNSGuest/.test(ua)&&!/[?&]guest=1/.test(location.search)&&window.GnsNative&&GnsNative.openTab){document.documentElement.style.visibility='hidden';GnsNative.openTab('report');}}catch(e){}})();</script>
 </head>
 <body>
+<!-- 🧥 꾸미기 — 아직 열지 않는다 (원장님 2026-12-26). 원장님 PIN 으로만 미리 볼 수 있다 -->
+<div id="decoSoon" role="dialog" aria-modal="true" aria-labelledby="decoSoonT"
+  style="position:fixed;inset:0;z-index:58;display:flex;align-items:center;justify-content:center;padding:20px;background:radial-gradient(120% 90% at 50% 0%,#1B2C55,#070D1F)">
+  <div style="max-width:380px;text-align:center;color:#EAF6FF;font-family:system-ui,-apple-system,'Noto Sans KR',sans-serif">
+    <div style="font-size:54px;line-height:1" aria-hidden="true">🧥</div>
+    <h1 id="decoSoonT" style="margin:14px 0 6px;font-size:24px">꾸미기 — 준비 중</h1>
+    <p style="margin:0 0 18px;opacity:.8;line-height:1.55">내 3D 캐릭터 옷장을 열심히 만들고 있어요.<br>곧 문을 열게요!</p>
+    <a href="world.html" style="display:inline-block;margin:0 4px 8px;padding:11px 18px;border-radius:12px;background:linear-gradient(160deg,#8CF6FF,#39C6DF);color:#04141C;font-weight:900;text-decoration:none">🗺️ 진도표로</a>
+    <button type="button" id="decoPeek" style="display:inline-block;margin:0 4px 8px;padding:11px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:transparent;color:#EAF6FF;font-weight:700;cursor:pointer">🔒 원장님 미리 보기</button>
+  </div>
+</div>
 <div id="app">
 
   <header class="top">
     <div class="brand">
       <div class="logo" aria-hidden="true">GNS</div>
       <div class="brand-tx">
-        <b>GNS 코인 상점</b>
-        <span>COIN SHOP · 공부 코인으로 간식·선물</span>
+        <b>GNS 꾸미기</b>
+        <span>DRESS UP · 내 3D 캐릭터 옷장</span>
       </div>
     </div>
     <div class="top-r">
@@ -610,7 +621,7 @@ main{flex:1 1 auto;width:100%;max-width:1180px;margin:0 auto;padding:16px 16px 4
     <a href="world.html"><i aria-hidden="true">🗺️</i>진도표</a>
     <a href="exam-zone.html"><i aria-hidden="true">📝</i>시험장</a>
     <a href="math-3d.html"><i aria-hidden="true">🏙️</i>3D 맵</a>
-    <a class="on" href="coin-shop.html" aria-current="page"><i aria-hidden="true">🎁</i>코인 상점</a>
+    <a class="on" href="coin-shop.html" aria-current="page"><i aria-hidden="true">🧥</i>꾸미기</a>
     <span class="nav-r"><span class="cloud" id="cloudChip" title="Supabase gns_state 동기화 상태">☁️ 확인 중</span></span>
   </nav>
 
@@ -1504,6 +1515,18 @@ main{flex:1 1 auto;width:100%;max-width:1180px;margin:0 auto;padding:16px 16px 4
       toast('🔓 원장님 모드 · 상점 관리');
     });
   }
+  /* 🧥 준비 중 화면 — 원장님 모드일 때만 걷어 낸다 */
+  function decoGate() {
+    var g = document.getElementById('decoSoon');
+    if (g) g.hidden = isAdmin();
+    if (g && !g.hidden) g.style.display = 'flex'; else if (g) g.style.display = 'none';
+  }
+  decoGate();
+  document.addEventListener('gns:admin-change', decoGate);
+  document.getElementById('decoPeek').addEventListener('click', function () {
+    if (!WL || !WL.admin || !WL.admin.require) return toast('원장님 잠금 모듈을 읽지 못했습니다', true);
+    WL.admin.require({ sub: '꾸미기는 아직 준비 중이에요 — 원장님 PIN 으로 미리 볼 수 있어요.' }, function () { decoGate(); paintAdmin(); });
+  });
   document.getElementById('adminBtn').addEventListener('click', function () {
     if (isAdmin()) {
       var p = document.getElementById('adminPanel');
@@ -2105,6 +2128,6 @@ main{flex:1 1 auto;width:100%;max-width:1180px;margin:0 auto;padding:16px 16px 4
 })();
 </script>
 <script src="gns-web-session.js?v=10"></script>
-<script src="gns-nav.js?v=12"></script>
+<script src="gns-nav.js?v=13"></script>
 </body>
 </html>
