@@ -600,12 +600,13 @@
      🎨 텍스처 모델(v8) 지원 — 메시 찾기 · 겉옷 셰이더 틴트 · 피부색 샘플 · 표정 데칼
      ===================================================================== */
   function findMeshes(rig) {
-    var s = rig.stu, out = { bodyMesh: null, faceMesh: null, extraMesh: null, texMesh: null };
+    var s = rig.stu, out = { bodyMesh: null, faceMesh: null, extraMesh: null, texMesh: null, skinMesh: null };
     rig.modelObj.traverse(function (o) {
       if (!o.isMesh && !o.isSkinnedMesh) return;
       var g = o.geometry;
       if (o.name === 'StuFaceOverlay') return;
       if (o.material && o.material.name === 'StuFace') { out.faceMesh = o; return; }
+      if (o.material && o.material.name === 'StuSkin') { out.skinMesh = o; return; }   /* v4: 전용 1024 얼굴 프리미티브 */
       if (g.attributes.color && o.name && o.name.indexOf('Extra') >= 0) { out.extraMesh = o; return; }
       if (g.attributes.uv2) { if (!out.texMesh) { out.texMesh = o; out.bodyMesh = o; } return; }
       if (g.attributes.color) { if (!out.bodyMesh) out.bodyMesh = o; else if (!out.extraMesh) out.extraMesh = o; }
@@ -736,6 +737,12 @@
         if (bm) { bm.roughness = 0.92; bm.metalness = 0.02; if (bm.map) bm.map.anisotropy = 4; ensureTintMat(bm); bm.needsUpdate = true; }
       }
       if (s.faceMesh) { s.faceMat = s.faceMesh.material; s.faceMat.roughness = 0.95; s.faceMat.metalness = 0.0; s.faceMat.side = T().DoubleSide; s.faceMesh.renderOrder = 1; s.faceMesh.frustumCulled = false; }
+      if (s.meshes.skinMesh) {
+        s.skinMesh = s.meshes.skinMesh;
+        var fm = s.skinMesh.material;
+        if (fm) { fm.roughness = 0.72; fm.metalness = 0.0; fm.side = T().DoubleSide; if (fm.map) { fm.map.anisotropy = 8; fm.map.needsUpdate = true; } fm.needsUpdate = true; }
+        s.skinMesh.frustumCulled = false; s.skinMesh.renderOrder = 1;
+      }
     }
     undress(rig);
     var a = s.a || (s.a = anchors(rig));
@@ -958,7 +965,7 @@
     rig.stuGold = on ? (METAL[kind] ? kind : 'gold') : false;
   }
   window.GNS_STU3D = {
-    version: 11, setGold: setGold, dress: dress, undress: undress, tick: tick, dance: dance,
+    version: 12, setGold: setGold, dress: dress, undress: undress, tick: tick, dance: dance,
     DANCES: Object.keys(DANCE), FACE: FACE_IDS, faceCanvas: faceCanvas, faceTex: faceTex, MODELS: MODELS, FUV: FUV,
     ITEMS: { head: Object.keys(HEAD), eye: Object.keys(EYE), body: Object.keys(BODYX), back: Object.keys(BACK), hand: Object.keys(HAND), aura: Object.keys(AURA) }
   };

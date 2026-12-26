@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<script src="gns-sim-sandbox.js?v=3"></script>
+<script src="gns-sim-sandbox.js?v=4"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GNS 자습실 3자리 시험장 v2 · 사진 AI 채점 · 하늘섬 연동</title>
 <meta name="description" content="GNS 영어수학 자습실 3자리 시험장 v2. 1번 개념·서술형, 2번 계산력 시험, 3번 응용·심화 — 세 자리 모두 종이 시험지를 찍어 올리면 Gemini AI가 문항별 O/X와 점수를 매기고, 확정하면 하늘섬 3D 단원 건물의 층수가 올라갑니다.">
@@ -4262,6 +4262,13 @@ create policy gns_state_rw on public.gns_state
       try { raw = await directPaperId(prompt, img, model); } catch (err) { raw = null; }
     }
     /* 🟠 Gemini가 과부하(503)로 이름·단원을 못 읽었으면 Claude가 대신 읽는다 (2026-12-18: 과부하 날 모든 시험지가 한 학생으로 붙던 문제) */
+    if (!raw && ENG.claude) {
+      try {
+        const j = await fnCall({ action: "claude-grade", kind: "read", n_items: 1, prompt: prompt, images: [img], schema: PAPER_ID_SCHEMA, use_handwriting: false }, 60000);
+        raw = (j && j.primary) || null;
+        if (raw) raw._by = "claude";
+      } catch (err) { raw = null; }
+    }
     if (!raw && claudeReady()) {
       try {
         const t = await claudeCall([img], prompt + "\n\n반드시 JSON 객체 하나만 답한다. 형식은 위 스키마 필드 그대로.", 1500);
@@ -5067,7 +5074,7 @@ create policy gns_state_rw on public.gns_state
     if (allBusy) return;
     if (grading || SCAN.busy) { toast("⏳ 지금 채점 중인 시험지가 끝나면 다시 눌러 주세요"); return; }
     const ids = inboxWaiting(); if (!ids.length) return;
-    allBusy = true; SCAN.busy = true; gemBlock();
+    allBusy = true; SCAN.busy = true; if (!ENG.claude) gemBlock();
     let n = 0;
     try {
       for (const id of ids) {
@@ -5079,7 +5086,7 @@ create policy gns_state_rw on public.gns_state
         await scanGradeAndMaybeSave(k, !!SCAN.autoSave);
         n++;
       }
-      toast("🤖 시험지 " + n + "장을 Claude에게 넘겼어요 · 10분쯤 뒤 점수가 붙어요");
+      toast("🤖 시험지 " + n + "장을 Claude에게 넘겼어요" + (ENG.claude ? "" : " · 10분쯤 뒤 점수가 붙어요"));
     } catch (err) { toast("넘기다 멈췄어요 · " + String(err && err.message || err).slice(0, 80)); }
     finally { allBusy = false; SCAN.busy = false; inboxPaint(); const p = $("#inboxPanel"); if (p && p.style.display !== "none") inboxPanel(true); }
   }
@@ -8903,11 +8910,13 @@ create policy gns_state_rw on public.gns_state
   }
 
   /* ===== 채점 경로: 서버(gns-grade) 우선, 안 되면 이 기기의 키로 직접 ===== */
-  function serverReady() { return !!settings.server && cloudConfigured(); }
+  /* 🧪 grade-check.html(채점 점검 화면)이 이 화면을 숨은 틀(?sim=1)로 열고 연결 정보와 원장님 코드를 넣어 준다 — 평소에는 비어 있다 */
+  function gtCfg() { return window.GNS_SIM && window.__GNS_GT ? window.__GNS_GT : null; }
+  function serverReady() { return !!gtCfg() || (!!settings.server && cloudConfigured()); }
   function aiReady() { return serverReady() || !!settings.apiKey; }
-  function fnUrl() { return cloudCfg().url + "/functions/v1/gns-grade"; }
+  function fnUrl() { return (gtCfg() || cloudCfg()).url + "/functions/v1/gns-grade"; }
   async function fnCall(body, ms) {
-    const c = cloudCfg();
+    const c = gtCfg() || cloudCfg();
     const r = await fetchTimeout(fnUrl(), {
       method: "POST",
       headers: { "Content-Type": "application/json", apikey: c.key, Authorization: "Bearer " + c.key },
@@ -9009,19 +9018,156 @@ create policy gns_state_rw on public.gns_state
     res.claude = { model: settings.claudeModel, diff: (res.dual || {}).diff || 0 };
     return true;
   }
-  /* 🟠 Gemini 과부하 때만 — Claude가 대신 채점 (정답표는 서버에서 채워 넣고, Claude 키는 이번 요청에만 실어 보낸다) */
-  async function claudeServerGrade(e) {
+  /* 🟠 Claude 채점 (정답표는 서버에서 채워 넣는다)
+     · 서버 Claude가 켜져 있으면 서버의 키로, 아니면 이 기기에 넣어 둔 키로 부른다
+     · only: 이 문항들만 다시 채점한다 (다수결용 두 번째 Claude 채점) */
+  async function claudeServerGrade(e, only) {
+    const plan = keyPlan(e), srv = ENG.claude || !!gtCfg();
+    let prompt = buildPrompt(e);
+    if (only && only.length) prompt += "\n\n[다시 채점 — 아래 문항만]\n· 이번에는 다음 문항만 처음 보는 것처럼 사진을 다시 읽고 채점한다. items 에는 이 문항만 담는다 (page=쪽, part=구역, no=번호): " +
+      only.map(it => (it.page ? it.page + "쪽 " : "") + (it.part || "") + it.no).join(", ") + "\n· 표기만 다르고 뜻이 같은 답(예: ② 와 2, a+b 와 (a+b), 곱하는 순서)은 정답으로 본다.";
     const j = await fnCall({
-      action: "claude-grade", claude_key: settings.claudeKey, claude_model: settings.claudeModel || CLAUDE_MODELS[0],
-      prompt: buildPrompt(e), images: [e.photo, e.photo2].filter(Boolean), schema: GEMINI_SCHEMA,
+      action: "claude-grade", claude_key: srv ? undefined : settings.claudeKey, claude_model: srv ? undefined : (settings.claudeModel || CLAUDE_MODELS[0]),
+      staff_code: (gtCfg() || {}).code, kind: only ? "regrade" : "grade", n_items: only ? only.length : (plan ? planCount(plan) : 20),
+      prompt: prompt, images: [e.photo, e.photo2].filter(Boolean), schema: GEMINI_SCHEMA,
       student_id: currentId || "",
       handwriting_note: handNoteOf(currentId),
       exam_code: verSheet(e) ? examCode(e) : undefined,
-      sides: verSheet(e) ? (keyPlan(e) || { pages: [] }).pages.map(x => x.slot) : undefined
-    }, 120000);
+      sides: verSheet(e) ? (plan || { pages: [] }).pages.map(x => x.slot) : undefined
+    }, srv ? 150000 : 120000);
     if (!j || !j.primary) throw new Error("Claude 채점 응답을 해석하지 못했습니다");
     const res = normalizeResult(j.primary, e, "ai", j.model || settings.claudeModel);
     res.via = "server"; res.claudeOnly = true;
+    return res;
+  }
+  /* =========================================================
+     🤖 서버 채점 (2026-12-25 원장님 결정)
+       ① 서버의 Claude가 채점 ② Gemini가 두 번째로 채점 ③ 맞음/틀림이 같으면 바로 통과
+       ④ 다른 문항만 Claude가 한 번 더 채점 → 셋 중 두 표로 정한다
+       · Gemini가 꺼져 있거나 붐비거나 늦으면 없는 셈 치고 Claude 점수로 끝낸다
+       · 서술형 부분점수가 셋 다 다르면 가운데 점수를 넣고 원장님 확인(노란 칸)으로 남긴다
+       · 서버 Claude가 안 되면 예전처럼 원장님 PC의 Claude에게 넘긴다
+     켜고 끄기: 서버 표 gns_ai_conf 의 engine.on
+     ========================================================= */
+  const ENG = { claude: false, model: "", at: 0 };
+  let engAsk = null;
+  function engineCheck(maxAge) {
+    if (window.GNS_SIM || !serverReady()) return Promise.resolve(false);
+    if (Date.now() - ENG.at < (maxAge == null ? 300000 : maxAge)) return Promise.resolve(ENG.claude);
+    if (!engAsk) engAsk = fnCall({ action: "engine" }, 6000).then(j => { ENG.claude = !!(j && j.claude); ENG.model = String((j && j.model) || ""); ENG.at = Date.now(); })
+      .catch(() => { ENG.at = Date.now() - 240000; })      /* 못 물어봤으면 아까 답을 그대로 쓰고 1분 뒤 다시 */
+      .then(() => { engAsk = null; enginePaint(); return ENG.claude; });
+    return engAsk;
+  }
+  function enginePaint() {
+    const cb = $("#claudeFirstOn"), lab = cb && cb.closest("label");
+    if (lab) lab.style.display = ENG.claude ? "none" : "";      /* 서버가 채점할 때는 고를 것이 없다 */
+  }
+  setTimeout(() => { engineCheck(0); }, 1500);
+  setInterval(() => { if (!document.hidden) engineCheck(280000); }, 300000);
+  /* 두 번째 채점 — Gemini. 막혔거나 붐비면 null (절대 실패를 던지지 않는다) */
+  async function gemSecond(e) {
+    try { if (Number(localStorage.getItem(GEM_BLOCK) || 0) > Date.now()) return null; } catch (err) {}
+    try {
+      const j = await fnCall({
+        action: "grade", strict: true, prompt: buildPrompt(e), images: [e.photo, e.photo2].filter(Boolean), model: "gemini-3.5-flash",
+        schema: GEMINI_SCHEMA, dual: false, student_id: currentId || "", student_name: studentName(), unit_label: unitLabel(e.unit), handwriting_note: handNoteOf(currentId),
+        exam_code: verSheet(e) ? examCode(e) : undefined,
+        sides: verSheet(e) ? (keyPlan(e) || { pages: [] }).pages.map(x => x.slot) : undefined
+      }, 70000);
+      if (!j || !j.primary || /lite/.test(String(j.model || ""))) return null;
+      const r = normalizeResult(j.primary, e, "ai", j.model || "gemini");
+      return r.wrongPaper || !(r.items || []).length ? null : r;
+    } catch (err) {
+      if (/429|한도|사용량|RESOURCE_EXHAUSTED/i.test(String(err && err.message || err))) gemBlock();
+      return null;
+    }
+  }
+  function duoFind(list, it) {
+    return (list || []).find(b => Number(b.no) === Number(it.no) && (b.page == null || it.page == null || Number(b.page) === Number(it.page)) && String(b.part || "") === String(it.part || "")) || null;
+  }
+  function duoSame(a, b) { return a.essay ? Math.abs((Number(a.points) || 0) - (Number(b.points) || 0)) < 0.01 : !!a.ok === !!b.ok; }
+  /* AI가 적은 학생 답과 정답이 뜻으로 같은데 틀렸다고 한 것은 비교하기 전에 바로잡는다 */
+  function duoTidy(items) {
+    (items || []).forEach(it => {
+      if (it.helped || it.essay || it.ok || /판독\s*불가/.test(String(it.reason || ""))) return;
+      const same = normAns(it.student_answer) && normAns(it.student_answer) === normAns(it.correct_answer);
+      if (same || (!eqFmtForced(it.prompt) && judgeAns(it, it.student_answer) === true)) {
+        it.ok = true; it.points = it.max != null ? it.max : it.points; it.autoFixed = true; it.reason = "자동 검토: 정답과 같아 맞음으로 고침";
+      }
+    });
+  }
+  /* 세 채점으로 한 문항을 정한다. votes = [Claude, Gemini 또는 null, Claude 두 번째 또는 null] → {win, review} */
+  function duoVote(votes) {
+    const v = votes.filter(Boolean), first = votes[0];
+    if (v.length < 2) return { win: first, review: false };
+    for (const a of v) if (v.filter(b => duoSame(a, b)).length * 2 > v.length) return { win: a, review: false };
+    if (first.essay && v.length === 3) return { win: v.slice().sort((a, b) => (Number(a.points) || 0) - (Number(b.points) || 0))[1], review: true };
+    return { win: first, review: true };      /* 1:1 인데 세 번째 채점을 못 받았다 → 원장님이 본다 */
+  }
+  async function duoGrade(e, say) {
+    say("⏳ Claude가 채점 중...");
+    const gemP = gemSecond(e);                /* 기다리는 시간을 줄이려고 같이 시작한다 */
+    let res;
+    try { res = await claudeServerGrade(e); }
+    catch (err) {
+      const st = Number(err && err.status) || 0;
+      if (st === 503 || st === 502) ENG.at = 0;      /* 다음 장은 상태부터 다시 묻는다 */
+      if (st === 404 || st === 400) throw err;
+      throw new Error("서버 Claude 과부하 — PC의 Claude에게 넘깁니다 · " + String(err && err.message || err).slice(0, 80));
+    }
+    res.duo = true; res.claudeOnly = false;
+    if (res.wrongPaper) return res;
+    /* 문항이 많은 시험지에서 답이 중간에 끊겼으면 짧은 형식으로 한 번 더 */
+    const plan = keyPlan(e), need = plan && !verPending(e) ? planCount(plan) : 0;
+    if (need && (res.items || []).length < Math.ceil(need * 0.9)) {
+      say("⏳ 빠진 문항이 있어 다시 채점 중...");
+      e._compactRetry = true;
+      try { const r2 = await claudeServerGrade(e); if (!r2.wrongPaper && r2.items.length > res.items.length) { r2.duo = true; r2.claudeOnly = false; res = r2; } } catch (err) {}
+      finally { delete e._compactRetry; }
+    }
+    res.items.forEach(it => { it.aiOk = !!it.ok; });
+    duoTidy(res.items);
+    say("⏳ Gemini가 두 번째 채점 중...");
+    const gem = await Promise.race([gemP, new Promise(r => setTimeout(() => r(null), 15000))]);      /* 늦으면 없는 셈 친다 */
+    if (gem) duoTidy(gem.items);
+    const pairs = res.items.map(it => ({ it: it, g: gem ? duoFind(gem.items, it) : null }));
+    let compared = 0, diff = 0;
+    const again = [];
+    pairs.forEach(p => {
+      const it = p.it, g = p.g;
+      if (g) {
+        compared++; it.alt = g.student_answer;
+        if (!it.box && g.box) { it.box = g.box; it.img = g.img; }
+        if (!duoSame(it, g)) { diff++; again.push(p); return; }
+        it.agreed = true;
+      }
+      /* 읽은 답이 정답과 분명히 다른데 맞았다고 한 문항은 한 번 더 본다 */
+      if (!it.essay && !it.helped && it.ok && judgeAns(it, it.student_answer) === false) again.push(p);
+    });
+    res.gem = gem ? { model: gem.model || "gemini", diff: diff } : { off: true };
+    if (gem) res.dual = { model: gem.model || "gemini", diff: diff, compared: compared };
+    if (again.length) {
+      say("⏳ 의견이 갈린 " + again.length + "문항을 Claude가 한 번 더 채점 중...");
+      let third = null;
+      try { third = await claudeServerGrade(e, again.map(p => p.it)); if (third.wrongPaper) third = null; } catch (err) { third = null; }
+      if (third) duoTidy(third.items);
+      let decided = 0;
+      again.forEach(p => {
+        const it = p.it, c = third ? duoFind(third.items, it) : null;
+        const v = duoVote([it, p.g, c]), w = v.win;
+        if (c) it.third = c.student_answer;
+        const word = x => x ? (x.essay ? fmtPts(x.points) + "점" : (x.ok ? "맞음" : "틀림")) : "없음";
+        const told = "다수결(Claude " + word(it) + " · Gemini " + word(p.g) + " · Claude 재채점 " + word(c) + ")";
+        if (w !== it) ["student_answer", "ok", "points", "helped", "steps"].forEach(f => { it[f] = w[f]; });
+        it.review = v.review;
+        if (!v.review) { it.voted = true; decided++; }
+        if (it.ok && !it.essay && judgeAns(it, it.student_answer) === false) { it.review = true; it.checkFlag = true; }      /* 그래도 앞뒤가 안 맞으면 원장님이 본다 */
+        it.reason = told + " → " + (it.review ? "원장님 확인" : it.essay ? fmtPts(it.points) + "점" : it.ok ? "맞음" : "틀림");
+      });
+      res.vote = { decided: decided, left: reviewCount(res), at: Date.now() };
+    }
+    recalcRes(e, res);
     return res;
   }
   /* ⛔ Gemini 무료 한도가 끝나면(서버가 가벼운 모델로 대신 채점) 20분 동안은 부르지 않고 바로 Claude(원장님 PC)에게 넘긴다 (2026-12-24 원장님) */
@@ -9140,13 +9286,13 @@ create policy gns_state_rw on public.gns_state
       if (it.helped || it.essay || it.adjusted || it.reviewed) return;
       const sa = String(it.student_answer || "").trim(), ca = String(it.correct_answer || "").trim();
       if (!ca || !sa || /판독 불가/.test(String(it.reason || ""))) return;
-      let same = sameAnswer(sa, ca);
-      if (/^[①-⑤1-5](번)?$/.test(ca) && mcNo(sa)) same = mcNo(sa) === mcNo(ca);
+      const mean = meaningSame(sa, ca);
+      const same = normAns(sa) === normAns(ca) || (mean === true && !(!it.ok && eqFmtForced(it.prompt))) ? true : mean === true ? null : false;
       if (same === true && !it.ok) {
         /* 학생 답과 정답이 같은데 틀렸다고 함 → 맞음으로 바로잡는다 */
         it.ok = true; it.points = it.max != null ? it.max : it.points; it.reason = "자동 검토: 정답과 같아 맞음으로 고침"; it.autoFixed = true;
         out.fixed++; out.notes.push((it.label || it.no) + " 맞음으로 고침");
-      } else if (same === false && it.ok && eqSameFactored(sa, ca) !== true && eqSameAnswer(sa, ca) !== true) {
+      } else if (same === false && it.ok) {
         /* 학생 답과 정답이 다른데 맞았다고 함 → 표기만 다를 수도 있어 원장님 확인 (곱 순서만 다른 같은 식은 제외) */
         it.review = true; it.checkFlag = true; out.flagged++; out.notes.push((it.label || it.no) + " 답이 정답과 달라 보임");
       }
@@ -9435,7 +9581,7 @@ create policy gns_state_rw on public.gns_state
         out.notes.push((it.label || it.no) + " 동치 인정");
         return;
       }
-      if (!it.suspect) {
+      if (!it.suspect && !it.agreed && !it.voted) {      /* 두 AI 채점이 같거나 다수결로 정한 문항은 의심 배지를 달지 않는다 */
         const why = eqSuspect(sa, ca);
         if (why) { it.suspect = why; out.suspect++; out.notes.push((it.label || it.no) + " " + why); }
       }
@@ -9504,12 +9650,81 @@ create policy gns_state_rw on public.gns_state
     const j = JSON.parse((t.match(/\{[\s\S]*\}/) || ["{}"])[0]);
     return Array.isArray(j.items) ? j.items : null;
   }
+  /* 🔎 두 답이 '뜻으로' 같은가 — true(같다) / false(분명히 다르다) / null(모르겠다 → 여기서 정하지 않는다)
+     2026-12-25: 글자만 비교하던 다수결이 "2" 와 "② 12", "(a+b)" 와 "a+b", "x=3, y=0" 과 "(3, 0)", "2×5×3^3" 과 "2×3^3×5" 를
+     다르다고 보고 맞은 답을 틀림으로 바꿨다. 모르겠으면 AI가 매긴 O/X 를 그대로 둔다. */
+  function primeForm(v) {      /* 2×3^3×5 → "2^1|3^3|5^1" (소인수분해 꼴이 아니면 "") */
+    const s = eqNorm(v).replace(/\s+/g, "");
+    if (!/^\d+(\^\d+)?(\*\d+(\^\d+)?)*$/.test(s) || !/[*^]/.test(s)) return null;
+    let val = 1;
+    const fs = s.split("*").map(x => { const m = x.split("^"); val *= Math.pow(Number(m[0]), Number(m[1] || 1)); return m[0] + "^" + (m[1] || 1); });
+    return { key: fs.sort().join("|"), val: val };
+  }
+  function ansParts(v) {       /* "x=3, y=0" → {named, vals} · "(3, 0)" → {vals} */
+    const t = String(v).trim(), tup = /^\((.+)\)$/.exec(t), list = (tup ? tup[1] : t).split(/\s*[,，]\s*/);
+    if (list.length < 2 || list.some(x => !x)) return null;
+    const nm = list.map(x => /^([a-zA-Z])\s*=\s*([^=]+)$/.exec(x));
+    if (nm.every(Boolean)) { const o = nm.map(m => [m[1], m[2].trim()]).sort((a, b) => a[0] < b[0] ? -1 : 1); return { named: o.map(x => x[0]).join(""), vals: o.map(x => x[1]) }; }
+    return nm.some(Boolean) || (!tup) ? null : { named: "", vals: list };
+  }
+  /* 식에 수를 넣어 계산해 본다 — 값이 다르면 분명히 다른 답이다 (해석하지 못하면 null) */
+  function evalAt(str, vars) {
+    const s = eqNorm(str).replace(/\s+/g, "");
+    if (!s || /[^0-9a-zA-Zπ√.+\-*\/^()]/.test(s)) return null;
+    let i = 0;
+    const bad = () => { throw new Error("ev"); };
+    const atom = () => {
+      const c = s.charAt(i);
+      if (c === "(") { i++; const v = sum(); if (s.charAt(i) !== ")") bad(); i++; return v; }
+      if (c === "√") { i++; return Math.sqrt(atom()); }
+      const m = /^(\d+(\.\d+)?|\.\d+)/.exec(s.slice(i));
+      if (m) { i += m[0].length; return Number(m[0]); }
+      if (c === "π") { i++; return Math.PI; }
+      if (/[a-zA-Z]/.test(c)) { i++; if (!(c in vars)) vars[c] = 1.3 + 0.7310585 * (Object.keys(vars).length + 1) + c.charCodeAt(0) / 97; return vars[c]; }
+      return bad();
+    };
+    const sign = () => { let g = 1; while (/[+-]/.test(s.charAt(i))) { if (s.charAt(i) === "-") g = -g; i++; } return g; };
+    const pow = () => { const v = atom(); if (s.charAt(i) !== "^") return v; i++; const g = sign(); return Math.pow(v, g * atom()); };
+    const mul = () => { let v = sign() * pow(); for (;;) { const c = s.charAt(i); if (c === "*") { i++; v *= sign() * pow(); } else if (c === "/") { i++; v /= sign() * pow(); } else if (c && /[0-9a-zA-Zπ√(.]/.test(c)) v *= pow(); else return v; } };
+    function sum() { let v = mul(); while (/[+-]/.test(s.charAt(i))) v += mul(); return v; }
+    try { const v = sum(); return i === s.length && isFinite(v) ? v : null; } catch (err) { return null; }
+  }
+  function meaningSame(a, b) {
+    let x = String(a == null ? "" : a).trim(), y = String(b == null ? "" : b).trim();
+    if (!x || !y || /^[?？]+$/.test(x) || /^[?？]+$/.test(y)) return null;
+    /* "2 (1/24)" 처럼 '번호 (보기 내용)' 으로 적힌 정답표도 ② 1/24 와 같게 본다 — 한쪽이 번호 하나일 때만 */
+    const bare = v => /^[①-⑤]|^[1-5]\s*(번)?$/.test(v), pick = v => { const m = /^([1-5])\s*\((.*)\)$/.exec(v); return m ? "①②③④⑤".charAt(Number(m[1]) - 1) + " " + m[2] : v; };
+    if (bare(x)) y = pick(y); else if (bare(y)) x = pick(x);
+    const cx = /^([①-⑤])\s*(.*)$/.exec(x), cy = /^([①-⑤])\s*(.*)$/.exec(y);
+    if (cx || cy) {            /* 객관식 — 번호끼리 비교하고, 한쪽만 번호면 보기 내용과 비교한다 */
+      const inner = t => t.replace(/^\(([\s\S]*)\)$/, "$1").trim(), no = (c, t) => c ? String("①②③④⑤".indexOf(c[1]) + 1) : (/^[1-5]\s*(번)?$/.test(t) ? t.charAt(0) : "");
+      const nx = no(cx, x), ny = no(cy, y), tx = cx ? inner(cx[2]) : x, ty = cy ? inner(cy[2]) : y;
+      if (nx && ny) return nx === ny ? true : ((!cx || !cy) && tx && ty && meaningSame(tx, ty) === true ? null : false);
+      return tx && ty && meaningSame(tx, ty) === true ? true : null;
+    }
+    const plain = v => { const m = /^\(([^(),，]+)\)$/.exec(v); return m ? m[1].trim() : v; };
+    x = plain(x); y = plain(y);
+    if (sameAnswer(x, y) === true || eqSameFactored(x, y) === true) return true;
+    const px = ansParts(x), py = ansParts(y);
+    if (px && py) {
+      if (px.vals.length !== py.vals.length || (px.named && py.named && px.named !== py.named)) return null;
+      if (px.named !== py.named && !/^(xy|xyz|ab|abc)$/.test(px.named || py.named)) return null;
+      const r = px.vals.map((v, i) => meaningSame(v, py.vals[i]));
+      return r.every(v => v === true) ? true : r.some(v => v === false) ? false : null;
+    }
+    if (/\d\s+\([^a-zA-Z]*\)$/.test(x) || /\d\s+\([^a-zA-Z]*\)$/.test(y)) return null;      /* "5/4 (1 1/4)" 처럼 덧붙인 말이 있으면 정하지 않는다 */
+    const fx = primeForm(x), fy = primeForm(y);
+    if (fx && fy && fx.key === fy.key) return true;
+    if (!(fx && fy) && eqSameAnswer(x, y) === true) return true;
+    if (numVal(x) != null && numVal(y) != null) return false;
+    [x, y] = varEqStrip(x, y);
+    const vars = {}, vx = evalAt(x, vars), vy = evalAt(y, vars);
+    /* 값이 다르면 false · 값은 같은데 꼴이 다르면(전개·약분·소인수분해) 형식 문제라 정하지 않는다 */
+    return vx != null && vy != null && Math.abs(vx - vy) > 1e-7 * Math.max(1, Math.abs(vx), Math.abs(vy)) ? false : null;
+  }
   function judgeAns(it, ans) {
     const ca = String(it.correct_answer || "").trim();
-    if (!ca) return null;
-    if (/^[①-⑤1-5](번)?$/.test(ca) && mcNo(ans)) return mcNo(ans) === mcNo(ca);
-    const v = sameAnswer(ans, ca);
-    return v == null ? null : v;
+    return ca ? meaningSame(ans, ca) : null;
   }
   async function voteReview(e, res) {
     const flagged = (res.items || []).filter(it => it.review && !it.helped && !it.essay && !it.reviewed && !it.adjusted);
@@ -9521,9 +9736,10 @@ create policy gns_state_rw on public.gns_state
       || third.find(b => Number(b.no) === Number(it.no) && (b.page == null || it.page == null || Number(b.page) === Number(it.page)));
     let decided = 0;
     const notes = [];
-    const eqOf = it => (x, y) => x != null && y != null && (sameAnswer(x, y) === true || eqSameFactored(x, y) === true || (noAnswer(x) && noAnswer(y)) || (mcNo(x) && mcNo(x) === mcNo(y) && /^[①-⑤1-5](번)?$/.test(String(it.correct_answer || "").trim())));
+    const eqOf = it => (x, y) => x != null && y != null && (sameAnswer(x, y) === true || eqSameFactored(x, y) === true || (noAnswer(x) && noAnswer(y)) || meaningSame(x, y) === true);
     const settle = (it, final, reads) => {
-      const ok = judgeAns(it, final);
+      let ok = judgeAns(it, final);
+      if (ok == null && reads[0] === final) ok = !!it.ok;      /* 뜻을 가리지 못하면 이 답을 보고 AI가 매긴 O/X 를 그대로 둔다 */
       if (ok == null) return false;
       const a1 = reads[0], a2 = reads[1];
       it.student_answer = final;
@@ -10523,7 +10739,10 @@ create policy gns_state_rw on public.gns_state
     delete e._claudeTried; delete e._claudeFirstFailed;
     gradeLive("grading", { k: k });
     try {
-      if (aiReady()) {
+      const duoOn = await engineCheck();
+      if (duoOn && (!e.ver || verSheet(e) || await verReady(e))) {
+        res = await duoGrade(e, t => { if (btn) btn.textContent = t; });
+      } else if (aiReady()) {
         /* 🔁 AI가 붐빌 때(Gemini 503·서버 502·시간 초과) 학생이 다시 찍지 않아도 자동으로 다시 채점한다 — 20초·40초·60초 뒤 최대 3번 */
         for (let tryN = 0; ; tryN++) {
           /* 🟠 2026-12-19 원장님 결정: Claude가 먼저 채점 → Gemini가 읽어 비교 → 다르면 Claude 3번째 판독으로 2:1
@@ -10568,14 +10787,15 @@ create policy gns_state_rw on public.gns_state
     if (!err && res && Array.isArray(res.items)) res.items.forEach(it => { if (it.aiOk == null) it.aiOk = !!it.ok; });
     /* 🔎 자동 검토 ① 답·정답·맞음틀림 앞뒤 맞추기 ② 두 AI 판독 비교 — 의심 문항이 있으면 한 번 더 채점해 나은 쪽을 쓴다 */
     /* 🟠 Claude 교차 판독 — 키가 있으면 두 번째 판독을 Claude가 맡는다 (실패해도 채점은 그대로 진행) */
-    if (!err && res && res.claudeFirst && res.src === "ai" && !res.wrongPaper) {
+    if (!err && res && res.duo) { /* 이미 두 번째 채점·다수결까지 끝났다 */ }
+    else if (!err && res && res.claudeFirst && res.src === "ai" && !res.wrongPaper) {
       if (btn) btn.textContent = "⏳ Gemini가 교차 판독 중...";
       try { await geminiCross(e, res); } catch (exC) {}
     } else if (!err && res && claudeReady() && res.src === "ai" && !res.wrongPaper) {
       if (btn) btn.textContent = "⏳ Claude가 교차 판독 중...";
       try { await claudeCross(e, res); } catch (exC) {}
     }
-    if (!err && res && aiReady() && res.src === "ai" && !res.wrongPaper) {
+    if (!err && res && !res.duo && aiReady() && res.src === "ai" && !res.wrongPaper) {
       reviewResult(e, res);
       if (reviewCount(res) > 0) {
         /* 🗳️ 3단계 — 의심 문항만 3번째 AI가 다시 읽고 세 판독 중 두 개가 같은 답으로 정한다. 셋 다 다르면 원장님 확인 */
@@ -10584,7 +10804,7 @@ create policy gns_state_rw on public.gns_state
       }
     }
     /* 🔁 연산처럼 문항이 많은 시험지에서 AI 답이 중간에 끊기면(문항·위치 부족) 짧은 형식으로 한 번 더 채점 */
-    if (!err && res && aiReady() && resIncomplete(e, res)) {
+    if (!err && res && !res.duo && aiReady() && resIncomplete(e, res)) {
       if (btn) btn.textContent = "⏳ 빠진 문항이 있어 다시 채점 중...";
       e._compactRetry = true;
       try {
@@ -10784,7 +11004,7 @@ create policy gns_state_rw on public.gns_state
     const srcEl = $("#src" + k);
     if (srcEl) {
       srcEl.className = "grade-src " + (e.src === "ai" ? "ai" : e.src === "sample" ? "sample" : "");
-      srcEl.textContent = e.src === "ai" ? "AI 채점 · " + (res && res.model ? res.model : "") + (res && res.claude ? (res.claude.model ? " + 🟠 Claude 교차" : " · Claude 교차 실패") : "")
+      srcEl.textContent = e.src === "ai" ? "AI 채점 · " + (res && res.model ? res.model : "") + (res && res.claude ? (res.claude.model ? " + 🟠 Claude 교차" : " · Claude 교차 실패") : "") + (res && res.duo ? (res.gem && !res.gem.off ? " + Gemini 두 번째 채점" : " · Gemini 없이 채점") : "")
         : e.src === "sample" ? "샘플 채점" : e.src === "manual" ? "원장님 직접 입력" : "";
     }
     if (!res) return;
@@ -13248,6 +13468,18 @@ create policy gns_state_rw on public.gns_state
     confirm: confirmStation,
     /* 🧪 시뮬레이션(?sim=1) 전용 — 지금 자리 시험지의 문항 구성(문제·정답) 그대로, PIN 없이 확정 */
     plan: k => { const p = keyPlan(entry(k)); return p ? JSON.parse(JSON.stringify({ code: examCode(entry(k)) || p.key.code, stage: p.stage, label: (p.sheet && p.sheet.label) || "", pages: p.pages.map(x => ({ slot: x.slot, label: x.page.label, kind: x.page.kind, parts: x.page.parts })) })) : null; },
+    /* 🧪 채점 점검 — 보관된 시험지 한 장을 새 방식으로 채점해 본다. 아무 기록도 남기지 않는다 (grade-check.html 전용) */
+    testDuo: async it => {
+      if (!gtCfg()) return null;
+      const m = /-(\d\d)-v(\d+)(-old)?$/.exec(String(it.exam_code || "")); if (!m) throw new Error("회차 시험지가 아닙니다");
+      const e = Object.assign(blankEntry(1), { unit: it.unit, stage: it.stage, ver: Number(m[2]), photo: it.photo1, photo2: it.photo2 || null });
+      if (m[3]) e.oldKey = true;
+      if (!(await verReady(e))) throw new Error("회차 정답표를 받지 못했습니다");
+      const t = Date.now(), res = await duoGrade(e, () => {});
+      try { equivApply(e, res); } catch (err) { }
+      return { score: res.score, ms: Date.now() - t, model: res.model, wrongPaper: !!res.wrongPaper, gem: res.gem || null, vote: res.vote || null, need: planCount(keyPlan(e)),
+        items: res.items.map(x => ({ label: x.label, no: x.no, page: x.page, part: x.part, sa: x.student_answer, ca: x.correct_answer, ok: x.ok, points: x.points, max: x.max, ai: x.aiOk, review: !!x.review, suspect: x.suspect || "", voted: !!x.voted, reason: x.reason, box: !!x.box })) };
+    },
     confirmNow: k => { if (!window.GNS_SIM) return false; const e = entry(k); if (!e.result || e.result.wrongPaper || e.result.src !== "ai") return false; commitConfirm(k, e, e.result.score); return !!e.confirmed; },
     aiReady: () => aiReady(),
     setAutoUnitOff: () => { try { setAutoUnit(false, true); } catch (err) {} return !SCAN_UNIT.on; },

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>GNS 채점 점검</title>
+<style>
+body{margin:0;background:#eef1f6;color:#14213d;font:15px/1.5 "Noto Sans KR",system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:16px}
+.card{background:#fff;border:1px solid #d6dbe6;border-radius:10px;padding:14px;margin-bottom:14px}
+h1{font-size:19px;margin:0 0 6px}p{margin:6px 0;color:#5b647a}
+input{padding:9px;border:1px solid #d6dbe6;border-radius:8px;font:inherit}
+button{padding:9px 14px;border-radius:8px;border:1px solid #14284b;background:#14284b;color:#fff;font:inherit;cursor:pointer}
+button:disabled{opacity:.5}
+table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px solid #e3e7ef;padding:4px 6px;text-align:left;vertical-align:top}
+.imgs img{width:100%;display:block;margin:8px 0;border:1px solid #d6dbe6}
+.no{color:#c4453a;font-weight:700}
+iframe{position:fixed;left:-9999px;width:900px;height:900px;border:0}
+</style></head><body><main>
+<div class="card"><h1>채점 점검</h1>
+<p>보관된 시험지의 사진을 보거나, 새 채점 방식으로 다시 채점해 확정 점수와 비교합니다. 이 화면은 성적·보관함을 고치지 않습니다.</p>
+<form id="f"><label>원장님 코드 <input type="password" id="code" autocomplete="off"></label> <button type="submit" id="go">열기</button></form>
+<p id="st" role="status"></p></div>
+<div class="card" id="tool" hidden>
+<label>시험지 번호(쉼표로 구분) <input id="ids" size="50"></label>
+<button type="button" id="show">사진·답 보기</button> <button type="button" id="test">새 방식으로 채점해 보기</button>
+<div id="out"></div></div>
+</main>
+<script>
+(function () {
+  "use strict";
+  /* 학생 앱(my-report.html · gns-nav.js)과 같은 공개 연결 정보. 시험지는 원장님 코드가 맞아야 서버가 내준다 */
+  var CFG = { url: "https://qwxeaswadydjelnhnfyp.supabase.co", key: "sb_publishable_NwbrndVteMGBKVSBEWslUA_nvbDl0sX" };
+  var $ = function (i) { return document.getElementById(i); }, code = "", frame = null;
+  function el(t, x, c) { var n = document.createElement(t); if (x != null) n.textContent = x; if (c) n.className = c; return n; }
+  function say(t) { $("st").textContent = t; }
+  async function call(b) {
+    var r = await fetch(CFG.url + "/functions/v1/gns-grade", { method: "POST", headers: { "Content-Type": "application/json", apikey: CFG.key, Authorization: "Bearer " + CFG.key }, body: JSON.stringify(Object.assign({ staff_code: code }, b)) });
+    var j = await r.json().catch(function () { return {}; });
+    if (!r.ok) throw new Error(j.error || "HTTP " + r.status);
+    return j;
+  }
+  call({ action: "engine" }).then(function (en) { if (!code) say("서버 Claude 키 " + (en.key ? "있음" : "없음") + " · 서버 Claude 채점 " + (en.claude ? "켜짐" : "꺼짐") + (en.down ? " (" + en.down + ")" : "")); }).catch(function () {});
+  $("f").addEventListener("submit", async function (ev) {
+    ev.preventDefault();
+    code = $("code").value.trim(); $("go").disabled = true; say("확인하는 중…");
+    try {
+      var l = await call({ action: "archive-list", all: true });
+      var en = await call({ action: "engine" });
+      $("code").value = ""; $("f").hidden = true; $("tool").hidden = false;
+      say("열었습니다 · 보관된 시험지 " + l.items.length + "장 · 서버 Claude 키 " + (en.key ? "있음" : "없음") + " · 서버 Claude 채점 " + (en.claude ? "켜짐" : "꺼짐") + (en.down ? " (" + en.down + ")" : ""));
+      if (!$("ids").value) $("ids").value = l.items.slice(-10).map(function (x) { return x.id; }).join(",");
+    } catch (e) { code = ""; say("⚠ " + e.message); $("go").disabled = false; }
+  });
+  function ids() { return $("ids").value.split(/[^0-9]+/).filter(Boolean).map(Number).slice(0, 20); }
+  function busy(b) { $("show").disabled = $("test").disabled = b; }
+  function table(head, rows) {
+    var t = el("table"), h = el("tr"); head.forEach(function (x) { h.append(el("th", x)); }); t.append(h);
+    rows.forEach(function (r) { var tr = el("tr"); r.forEach(function (x) { tr.append(el("td", x == null ? "" : String(x))); }); t.append(tr); });
+    return t;
+  }
+  $("show").addEventListener("click", async function () {
+    busy(true); $("out").replaceChildren();
+    for (const id of ids()) {
+      try {
+        var it = (await call({ action: "archive-get", id: id })).item, d = el("section");
+        d.append(el("h2", id + " · " + (it.exam_code || it.unit) + " · " + it.score + "점"));
+        d.append(table(["문항", "저장된 학생 답", "정답", "채점", "점수"], (it.answers || []).map(function (a) { return [a.label || a.no, a.student_answer, a.correct_answer, a.ok ? "맞음" : "틀림", (a.points == null ? "" : a.points) + " / " + (a.max == null ? "" : a.max)]; })));
+        var im = el("div", null, "imgs");
+        [it.photo1, it.photo2].forEach(function (p, i) { if (!p) return; var g = el("img"); g.src = p; g.alt = id + "번 시험지 " + (i + 1) + "쪽"; im.append(g); });
+        if (!it.photo1 && !it.photo2) im.append(el("p", "사진이 서버에 없습니다"));
+        d.append(im); $("out").append(d);
+      } catch (e) { $("out").append(el("p", id + " · ⚠ " + e.message, "no")); }
+    }
+    busy(false);
+  });
+  function engine() {
+    if (frame) return Promise.resolve(frame.contentWindow.__GNS_EXAM__);
+    return new Promise(function (ok, no) {
+      frame = el("iframe"); frame.title = "채점 엔진"; frame.setAttribute("aria-hidden", "true"); frame.src = "exam-zone.html?sim=1";
+      frame.onload = function () { var n = 0; (function wait() { var w = frame.contentWindow, H = w.__GNS_EXAM__; if (H && H.testDuo) { w.__GNS_GT = { url: CFG.url, key: CFG.key, code: code }; ok(H); } else if (++n > 60) no(new Error("시험장 화면을 열지 못했습니다")); else setTimeout(wait, 250); })(); };
+      document.body.append(frame);
+    });
+  }
+  $("test").addEventListener("click", async function () {
+    busy(true); $("out").replaceChildren(); var sum = [], all = 0, same = 0;
+    try {
+      var H = await engine();
+      for (const id of ids()) {
+        say("채점해 보는 중… " + (sum.length + 1) + " / " + ids().length);
+        try {
+          var it = (await call({ action: "archive-get", id: id })).item, r = await H.testDuo(it), diff = [];
+          (it.answers || []).forEach(function (a) {
+            var b = r.items.find(function (x) { return String(x.label) === String(a.label || a.no); });
+            if (!b) { diff.push([a.label || a.no, a.student_answer, a.correct_answer, a.ok ? "맞음" : "틀림", "빠짐", ""]); all++; return; }
+            all++; if (!!a.ok === !!b.ok) same++; else diff.push([b.label, a.student_answer + " → " + b.sa, b.ca, a.ok ? "맞음" : "틀림", b.ok ? "맞음" : "틀림", b.reason]);
+          });
+          sum.push([id, it.exam_code, it.score, r.score, r.gem && !r.gem.off ? "채점함 (다른 문항 " + r.gem.diff + ")" : "없음", r.vote ? r.vote.decided : 0, r.items.filter(function (x) { return x.review; }).length, Math.round(r.ms / 1000) + "초"]);
+          if (diff.length) { $("out").append(el("h2", id + " · 확정 채점과 다른 문항"), table(["문항", "학생 답(확정 → 이번)", "정답", "확정", "이번", "까닭"], diff)); }
+        } catch (e) { sum.push([id, "", "", "", "⚠ " + e.message, "", "", ""]); }
+      }
+      $("out").prepend(table(["번호", "시험지", "확정 점수", "이번 점수", "Gemini", "다수결로 정한 문항", "원장님 확인", "걸린 시간"], sum));
+      say("끝났습니다 · 문항 " + same + " / " + all + " 일치");
+    } catch (e) { say("⚠ " + e.message); }
+    busy(false);
+  });
+})();
+</script></body></html>
