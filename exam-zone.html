@@ -4475,6 +4475,14 @@ create policy gns_state_rw on public.gns_state
     finally { SCAN_UNIT.busy = false; }
     if (!pick || !UNIT[pick.unit]) {
       SCAN_UNIT.lastPick = { at: Date.now(), k: k, unit: "", why: "매칭 실패" };
+      /* 🛑 2026-12-28: AI가 막혀 이름을 못 읽은 시험지를 '지금 고른 학생'에게 조용히 붙이던 문제 → 원장님께 묻는다 */
+      const g = await nameGate(k, pick && pick.student);
+      if (g && g.id !== currentId) {
+        const c0 = entry(k);
+        const r0 = await autoZoneMove(k, { studentId: g.id, unitId: c0.unit, stageId: c0.stage, toK: k, hold: "" });
+        if (r0 && r0.ok) { SCAN_UNIT.switched++; if (r0.k && r0.k !== k) SCAN_UNIT.movedK = r0.k; toast("👤 " + g.name + " 학생 시험지로 옮겨 채점합니다"); }
+        else if (r0 && r0.ok === false) { entry(k)._autoHold = "학생 자리로 옮기지 못했어요 — 학생을 직접 고른 뒤 채점해 주세요"; entry(k)._nameHold = entry(k).shotAt || 1; persistZone(); }
+      }
       return null;
     }
     const cur = entry(k);
@@ -4487,6 +4495,11 @@ create policy gns_state_rw on public.gns_state
 
     /* 👤 시험지에 적힌 이름 → 학생. 명단에서 확실히 1명일 때만 바꾼다. */
     let targetStu = null, stuState = "blank", holdMsg = "";
+    if (!pick.student) {
+      const g = await nameGate(k, "");
+      if (!g) return null;                                   /* 보류 — 캐시하지 않아 다음 채점 때 다시 묻는다 */
+      if (g.id !== currentId) { targetStu = g; stuState = "switch"; } else stuState = "same";
+    }
     if (pick.student) {
       const m = matchStudentByName(pick.student, pick.unit);
       stuState = m.state;
@@ -4615,7 +4628,28 @@ create policy gns_state_rw on public.gns_state
     });
   }
   /* 👤 시험지 이름을 명단에서 못 찾았을 때 — 원장님이 학생을 고른다 (추천 후보 버튼 + 전체 명단) */
-  function askStudentPick(readName, suggest, k) {
+  /* 🛑 이름 관문 — 시험지 이름을 못 읽었을 때. 학생이 1명뿐이면 묻지 않는다.
+     고르면 그 학생(객체)을, 건너뛰거나 30초가 지나면 null 을 돌려주고 그 시험지는 채점하지 않고 보류한다. */
+  async function nameGate(k, readName) {
+    const e = entry(k);
+    const live = students.filter(s => !s.demo);
+    if (live.length <= 1) return currentStudent() || null;
+    if (e._nameOk && e._nameOk === (e.shotAt || 1)) return currentStudent() || null;   /* 이 사진은 이미 원장님이 정했다 */
+    const curS = currentStudent();
+    const chosen = await askStudentPick(readName || "", curS ? [curS] : [], k, true);
+    if (chosen) {
+      delete e._nameHold;
+      if (/^이름을 읽지 못/.test(e._autoHold || "")) delete e._autoHold;
+      persistZone();
+      return chosen;
+    }
+    e._nameHold = e.shotAt || 1;
+    e._autoHold = "이름을 읽지 못해 보류했어요 — 누구 시험지인지 고른 뒤 다시 채점해 주세요";
+    persistZone();
+    toast("⚠️ " + e._autoHold);
+    return null;
+  }
+  function askStudentPick(readName, suggest, k, unread) {
     const all = students.filter(s => !s.demo).slice().sort((a, b) => String(a.name).localeCompare(String(b.name), "ko"));
     if (!all.length) return Promise.resolve(null);
     const sug = (suggest || []).filter(s => s && !s.demo).slice(0, 4);
@@ -4623,9 +4657,11 @@ create policy gns_state_rw on public.gns_state
     liveEv("ask", { k: k || 0, read: String(readName || "").trim().slice(0, 20) });
     return scanBannerShow({
       kind: "ask", icon: "👤",
-      title: "👤 시험지 이름 '" + String(readName || "").trim() + "'을(를) 명단에서 찾지 못했어요 — 누구 시험지인가요?",
+      title: (unread && !String(readName || "").trim())
+        ? "👤 시험지 이름을 읽지 못했어요 (AI 응답 없음) — 누구 시험지인가요?"
+        : "👤 시험지 이름 '" + String(readName || "").trim() + "'을(를) 명단에서 찾지 못했어요 — 누구 시험지인가요?",
       sub: (k ? k + "번 자리 · " : "") + "학생을 고르면 그 학생으로 채점·저장합니다. 30초 안에 고르지 않으면 이 시험지는 보류해 두고 다음 시험지를 채점합니다 (나중에 위에서 학생을 고르고 확정)",
-      buttons: sug.map(s => ({ label: "👉 " + lab(s), cls: "pri", value: s.id })).concat([{ label: "건너뛰기 (보류)", value: "" }]),
+      buttons: sug.map(s => ({ label: (unread && s.id === currentId ? "👉 지금 학생 · " : "👉 ") + lab(s), cls: "pri", value: s.id })).concat([{ label: "건너뛰기 (보류)", value: "" }]),
       select: { options: all.map(s => ({ value: s.id, label: lab(s) })), placeholder: "전체 명단에서 고르기", go: "이 학생으로" },
       ms: 30000   /* 뒤 시험지 채점을 오래 세우지 않는다 */
     }).then(v => (v ? students.find(s => s.id === v) || null : null));
@@ -10693,6 +10729,15 @@ create policy gns_state_rw on public.gns_state
         /* 단계에 맞는 다른 자리로 옮겨졌으면 그 자리에서 채점한다 */
         const mk = SCAN_UNIT.movedK; SCAN_UNIT.movedK = 0;
         if (mk && mk !== k) { SCAN_UNIT.gradedK = mk; return gradeStation(mk); }
+        /* 🛑 이름을 못 읽어 보류된 시험지는 엉뚱한 학생으로 채점·저장하지 않는다 */
+        const ek = entry(k);
+        if (ek._nameHold && ek._nameHold === (ek.shotAt || 1)) {
+          ek.lastError = "👤 " + (ek._autoHold || "이름을 읽지 못해 보류했어요");
+          persistZone(); try { renderAll(); } catch (err) {}
+          SCAN_UNIT.gradedK = k;
+          return;
+        }
+        if (!ek._nameHold) ek._nameOk = ek.shotAt || 1;
       }
     }
     SCAN_UNIT.gradedK = k;
