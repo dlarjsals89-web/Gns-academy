@@ -865,8 +865,10 @@ th{color:var(--t2);font-size:14px}
   $("names").onclick = e => {
     const b = e.target.closest("button[data-id]"); if (!b) return;
     const st = STUDENTS.find(s => String(s.id) === b.dataset.id); if (!st) return;
-    /* 비밀번호를 정해 둔 학생은 진도표와 같은 창으로 본인 확인 */
-    if (L && L.askStudentPin && L.studentPin && L.studentPin(st.id)) L.askStudentPin(st.id).then(ok => { if (ok) openAtt(st); });
+    /* 비밀번호를 정해 둔 학생은 진도표와 같은 창으로 본인 확인
+       · 명부에서 '🖨️ 인쇄실에서는 비밀번호 안 묻기'를 켠 학생(원장님이 대신 눌러 주는 학생)은 바로 연다 (2026-12-28) */
+    if (st.printFree) openAtt(st);
+    else if (L && L.askStudentPin && L.studentPin && L.studentPin(st.id)) L.askStudentPin(st.id).then(ok => { if (ok) openAtt(st); });
     else openAtt(st);
   };
 

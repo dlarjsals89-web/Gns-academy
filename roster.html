@@ -98,6 +98,10 @@
         <button type="button" class="dan" id="pinClear">잠금 풀기</button>
       </div>
       <p class="note">학생이 자기 진도를 열 때 쓰는 번호예요. 번호는 암호로 바꿔 저장돼요.</p>
+      <label class="note" style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px;color:inherit">
+        <input type="checkbox" id="fPrintFree" style="width:20px;height:20px">
+        🖨️ 인쇄실에서는 비밀번호 안 묻기 <span style="opacity:.7">(원장님이 대신 눌러 주는 학생)</span>
+      </label>
     </div>
 
     <div class="sec" id="avSec">
@@ -130,7 +134,7 @@
      · 이 기기 명부(gns-students-v1)에만 있는 학생은 지우지 않고 서버에 합쳐 올린다.
      ===================================================================== */
   var STU = 'gns-students-v1', DEL = 'gns-deleted-ids-v1', CFG = 'gns-cloud-v1', ROW = 'gns-main';
-  var ROSTER = ['name', 'grade', 'memo', 'handwritingNote', 'pin', 'avatar', 'statuses', 'startUnit', 'rAt'];
+  var ROSTER = ['name', 'grade', 'memo', 'handwritingNote', 'pin', 'printFree', 'avatar', 'statuses', 'startUnit', 'rAt'];
   var HAND_MAX = 240;
   var HAND_PRESETS = ['7에 가로획 없음', '4랑 9 비슷함', '1과 7 비슷함', '0과 6 비슷함', '분수 막대 기울어짐', '소수점 흐리게 씀', '−와 = 헷갈림'];
   function appendHandPreset(text, add) {
@@ -346,6 +350,7 @@
       html += '<div class="row" data-id="' + esc(s.id) + '"><span class="nm">' + esc(s.name) + '</span>' +
         '<span class="meta">' + (u ? (u.tier !== s.grade ? esc(TL[u.tier] || '') + ' · ' : '') + esc(u.name) : '모든 단원 완공') + (s.memo ? ' · ' + esc(s.memo) : '') + '</span>' +
         (s.pin && s.pin.hash ? '<span class="tag">🔒</span>' : '') +
+        (s.printFree ? '<span class="tag" title="인쇄실에서 비밀번호 안 묻기">🖨️</span>' : '') +
         (cnt[s.name] > 1 ? '<span class="tag dup">같은 이름 ' + cnt[s.name] + '명</span>' : '') +
         (s.handwritingNote ? '<span class="tag hand" title="' + esc(s.handwritingNote) + '">✍️ 필체</span>' : '') +
         (/명부 복구/.test(s.memo || '') ? '<span class="tag chk">확인 필요</span>' : '') +
@@ -391,6 +396,7 @@
     $('#fHand').value = s ? (s.handwritingNote || '') : '';
     $('#fPin').value = '';
     $('#pinState').textContent = s && s.pin && s.pin.hash ? '· 지금 잠겨 있음' : '· 없음';
+    $('#fPrintFree').checked = !!(s && s.printFree);
     $('#pinClear').hidden = !(s && s.pin && s.pin.hash);
     $('#delBtn').hidden = !s;
     AV = s && s.avatar ? JSON.parse(JSON.stringify(s.avatar)) : null;
@@ -519,6 +525,7 @@
         st.handwritingNote = hand;
         if (courseChanged || !before) setCourse(st, grade, unit, auto);
         if (rec) st.pin = rec; else if (pinClear) st.pin = null;
+        if ($('#fPrintFree').checked) st.printFree = true; else delete st.printFree;
         if (AV) st.avatar = AV;
         st.rAt = Date.now();
       });
