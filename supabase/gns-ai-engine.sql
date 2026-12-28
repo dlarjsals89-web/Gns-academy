@@ -25,3 +25,7 @@ create table if not exists public.gns_ai_usage (
 );
 create index if not exists gns_ai_usage_at_idx on public.gns_ai_usage (at desc);
 alter table public.gns_ai_usage enable row level security;
+
+-- 2026-12-28: 표를 만들 때 service_role 권한이 빠져 서버가 스위치를 못 읽었다(403 → 늘 '꺼짐'). 서버 함수만 읽고 쓰게 권한을 준다.
+grant select, insert, update on public.gns_ai_conf to service_role;
+grant select, insert on public.gns_ai_usage to service_role;
