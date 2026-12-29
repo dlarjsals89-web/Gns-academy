@@ -4,7 +4,7 @@ Gemini가 막히면 시험장은 시험지를 "대신 채점 대기 줄"(gns_gra
 이 줄은 원장님 PC의 Claude(Claude Code)가 처리한다. 출근해서 PC의 Claude 앱에서 아래를 한 번 켜 두면 된다.
 
 ## 바로 채점하는 로봇 (2026-12-29)
-`tools/pc-robot/GNS-robot-setup.cmd` 을 학원 PC에서 한 번 더블클릭하면, 바탕화면 **GNS 시작** 아이콘에 채점 로봇이 더해진다.
+`tools/pc-robot/GNS-robot-setup.cmd` 을 학원 PC에서 한 번 더블클릭하면, 바탕화면 **GNS 시험장 + 자동인쇄** 아이콘에 채점 로봇이 더해지고 그림이 학원 상표로 바뀐다(원래 아이콘은 `%LOCALAPPDATA%\GNS-Start\original.lnk` 에 보관).
 - 로봇은 5~10초마다 대기 줄을 보고, 시험지가 있으면 바로 `claude -p` (Max 로그인)로 채점한다. 한 번에 3장까지.
 - Claude에게는 사진과 지시문만 주고 도구(파일·명령·인터넷)는 모두 끈다. 원장님 코드는 PC에 잠가 저장하며 이 저장소에는 없다.
 - 기록: `%LOCALAPPDATA%\GNS-Start\robot.log` (학생 이름은 적지 않는다)
