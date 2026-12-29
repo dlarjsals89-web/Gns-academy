@@ -1996,8 +1996,8 @@ html.gns-app-simple .map-legend{background:rgba(30,38,88,.97)}
   <button class="be-x" id="backExamX" type="button" aria-label="닫기">✕</button>
 </div>
 
-<script src="gns-merge.js?v=3"></script>
-<script src="gns-chal.js?v=3"></script>
+<script src="gns-merge.js?v=4"></script>
+<script src="gns-chal.js?v=4"></script>
 <script src="gns-wallet.js?v=24"></script>
 <script>
 /* ===== QA — 런타임 오류 수집 (window.__world.errors()) · 화면에는 아무 영향 없음 ===== */
@@ -2288,7 +2288,7 @@ html.gns-app-simple .map-legend{background:rgba(30,38,88,.97)}
   function rebuildExamBest() {
     examBest = {};
     (examRaw.records || []).forEach(function (r) {
-      if (!r || !r.unit || r.studentId == null) return;
+      if (!r || r.taught || !r.unit || r.studentId == null) return;
       var sid = String(r.studentId), sc = +r.score || 0;
       var mm = examBest[sid] || (examBest[sid] = {});
       var cur = mm[r.unit];
@@ -2470,7 +2470,7 @@ html.gns-app-simple .map-legend{background:rgba(30,38,88,.97)}
     var best = 0, at = 0;
     if (st && Array.isArray(st.exams)) {
       st.exams.forEach(function (e) {
-        if (e && e.unit === unitId && (+e.score || 0) > best) { best = +e.score; at = +e.at || 0; }
+        if (e && !e.taught && e.unit === unitId && (+e.score || 0) > best) { best = +e.score; at = +e.at || 0; }
       });
     }
     if (st) {
@@ -2908,7 +2908,7 @@ html.gns-app-simple .map-legend{background:rgba(30,38,88,.97)}
         });
         /* 시험·취소 표시·응시 요약·친 회차는 네 화면이 같은 규칙으로 합친다 (gns-merge.js) */
         if (window.GNS_MERGE) {
-          var mkey = function () { return JSON.stringify([mine.exams, mine.cqOff, mine.hist, mine.exVer, mine.conquest, mine.statuses]); }, mk0 = mkey();
+          var mkey = function () { return JSON.stringify([mine.exams, mine.cqOff, mine.hist, mine.exVer, mine.taught, mine.conquest, mine.statuses]); }, mk0 = mkey();
           window.GNS_MERGE.student(mine, cs);
           if (mkey() !== mk0) changed++;
         }
@@ -6457,7 +6457,7 @@ document.addEventListener('click',function(ev){
 })();
 </script>
 <script src="gns-web-session.js?v=10"></script>
-<script src="gns-nav.js?v=13"></script>
+<script src="gns-nav.js?v=14"></script>
 <script src="gns-quiz.js?v=7" defer></script>
 <script>
 /* PWA 셸 서비스워커 — 인터넷이 잠깐 끊겨도 화면 껍데기는 열린다 (exam-zone·print-room 과 같은 sw.js) */

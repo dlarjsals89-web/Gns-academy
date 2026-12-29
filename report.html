@@ -240,7 +240,7 @@ html.in-desk header .rnav{display:none}
 </main>
 <script>try{if(window.self!==window.top)document.documentElement.classList.add('in-desk')}catch(e){document.documentElement.classList.add('in-desk')}</script>
 <script src="gns-wallet.js?v=24"></script>
-<script src="gns-merge.js?v=3"></script>
+<script src="gns-merge.js?v=4"></script>
 <script src="gns-curriculum.js?v=13"></script>
 <script>
 (function(){
@@ -321,11 +321,11 @@ function liveRecords(){
     const k0=mk(sid,r),kp=mkp(sid,r);if(r.hist&&edited[k0])return;   /* 고친 시험은 요약(hist)의 옛 점수를 쓰지 않는다 */
     const k=edited[kp]?kp:k0+(at?"|"+Math.round(+r.score||0):"");
     /* ✏️ 시험지 검토에서 고친 기록(edAt)이 더 새것이면 그것으로 바꾼다 */
-    if(seen[k]){const i=seen[k]-1;if((+r.edAt||0)>(out[i].edAt||0)){out[i].score=Math.round(+r.score||0);out[i].pass=(r.pass!=null?!!r.pass:out[i].score>=PASS);out[i].edAt=+r.edAt||0;out[i].void=!!r.void}return}
+    if(seen[k]){const i=seen[k]-1;if((+r.edAt||0)>(out[i].edAt||0)){out[i].score=Math.round(+r.score||0);out[i].pass=(r.pass!=null?!!r.pass:out[i].score>=PASS);out[i].edAt=+r.edAt||0;out[i].void=!!r.void;out[i].taught=!!r.taught}return}
     seen[k]=out.length+1;
     out.push({edAt:+r.edAt||0,id:"L:"+k,sid:"L:"+sid,date:at?ymd(at):"",
       unit:unit,stage:stage,score:Math.round(+r.score||0),pass:(r.pass!=null?!!r.pass:(+r.score||0)>=PASS),
-      timeMs:(r.timeMs!=null?+r.timeMs:null),wrong:r.wrong||[],weak:r.weak_points||[],live:true,at:at,pk:r.pkey||r.code||"",void:!!r.void});
+      timeMs:(r.timeMs!=null?+r.timeMs:null),wrong:r.wrong||[],weak:r.weak_points||[],live:true,taught:!!r.taught,at:at,pk:r.pkey||r.code||"",void:!!r.void});
   };
   [readLS(EXAM_KEY)||{},CLOUD.exams||{}].forEach(ex=>(ex.records||[]).forEach(r=>{if(r&&!r.demo)push(r)}));
   stuDocs().forEach(stu=>(stu.students||[]).forEach(s=>{(s.exams||[]).forEach(e=>push(Object.assign({studentId:s.id},e)))}));
@@ -335,7 +335,7 @@ function liveRecords(){
   stuDocs().forEach(stu=>(stu.students||[]).forEach(s=>{const H=s&&s.hist;if(!H||typeof H!=="object")return;
     Object.keys(H).forEach(hk=>{const off=OFF[s.id+"|"+hk]||{};const [u,st]=hk.split("|");const h=H[hk]||{};HIST["L:"+s.id+"|"+hk]={w:h.w||{},x:h.x||{}};
       (h.a||[]).forEach(q=>{if(!Array.isArray(q)||off[q[1]+":"+Math.round(+q[0]||0)])return;const v=+q[2]||0;
-        push({studentId:s.id,unit:u,stage:st,score:+q[0]||0,pass:!!q[3],at:(+q[1]||0)*60000,pkey:v&&VNO[st]?u+"-"+VNO[st]+"-v"+String(v).padStart(2,"0"):u+":"+st+":v0",hist:true})})})}));
+        push({studentId:s.id,unit:u,stage:st,score:+q[0]||0,pass:!!q[3],taught:!!q[4],at:(+q[1]||0)*60000,pkey:v&&VNO[st]?u+"-"+VNO[st]+"-v"+String(v).padStart(2,"0"):u+":"+st+":v0",hist:true})})})}));
   out.sort((a,b)=>b.at-a.at);
   /* 같은 학생 · 같은 시험지(코드)는 마지막 것만 (시험장 덮어쓰기와 같은 규칙) */
   const lastPk={};
@@ -390,7 +390,7 @@ const tr=cells=>{const r=document.createElement("tr");cells.forEach(c=>{const d=
 function fillSel(sel,all){const v=sel.value;sel.replaceChildren();if(all){const o=el("option","전체");o.value="";sel.append(o)}
  allStudents().forEach(s=>{const o=el("option",s.name+(s.grade?" ("+s.grade+")":"")+(s.live?" · 실제":""));o.value=s.id;sel.append(o)});
  if([...sel.options].some(o=>o.value===v))sel.value=v}
-function resultCell(p){return el("span",p?"통과":"다시 도전",p?"ok":"no")}
+function resultCell(p,t){return el("span",t?"📖 풀이해준 시험지":p?"통과":"다시 도전",p?"ok":"no")}
 function render(){
  ["rS","pS"].forEach(i=>fillSel($(i)));fillSel($("rF"),true);
  const f=$("rF").value;
@@ -402,7 +402,7 @@ function render(){
    b.onclick=()=>{if(r.live){alert("시험장에서 채점한 기록입니다 — 시험장에서만 고칠 수 있어요.");return}
      if(confirm("이 성적을 삭제할까요?")){DB.records=DB.records.filter(x=>x.id!==r.id);save();render()}};
    const when=(r.memo?r.memo+" · ":"")+r.date+(r.stage?" · "+stageName(r.stage):"")+(r.timeMs?" · "+fmtDur(r.timeMs):"")+(r.weak&&r.weak.length?" · 약점 "+r.weak.slice(0,2).join(", "):"");
-   tb.append(tr([r.date+(r.live?" 🔗":""),nm(r.sid),unitName(r.unit)+(r.stage?" · "+stageName(r.stage):""),r.score,resultCell(r.pass),when,b]))
+   tb.append(tr([r.date+(r.live?" 🔗":""),nm(r.sid),unitName(r.unit)+(r.stage?" · "+stageName(r.stage):""),r.score,resultCell(r.pass,r.taught),when,b]))
  });
  if(!rows.length)tb.append(tr(["아직 성적이 없어요. 시험장에서 채점하거나 위에서 추가해 주세요."]));
  const st=$("sT");st.replaceChildren();
@@ -512,8 +512,8 @@ function phRender(){
  const list=PH.items.filter(x=>(!who||String(x.student_id)===who)&&(f!=="todo"||!rev[x.id]));
  $("phCnt").textContent=PH.items.length?"· 보관 "+PH.items.length+"장 · 검토 안 함 "+PH.items.filter(x=>!rev[x.id]).length+"장":"";
  list.forEach(x=>{
-  const b=el("button","사진 보기","b g");b.style.cssText="padding:3px 10px";b.onclick=()=>phOpen(x.id);
-  const row=tr([phDate(x.confirmed_at),x.student_name||"—",x.unit_label||unitName(x.unit),stageName(x.stage),x.score!=null?x.score+"점":"—",el("span",rev[x.id]?"✓ 검토함":"검토 전",rev[x.id]?"revd":"notrev"),b]);
+  const b=el("button","사진 보기","b g");b.style.cssText="padding:3px 10px";b.onclick=()=>phOpen(x.id);b.onpointerenter=()=>phPre(x.id);
+  const trec=phRecOf(x),row=tr([phDate(x.confirmed_at),x.student_name||"—",x.unit_label||unitName(x.unit),stageName(x.stage),(x.score!=null?x.score+"점":"—")+(trec&&trec.taught?" · 📖 풀이해줌":""),el("span",rev[x.id]?"✓ 검토함":"검토 전",rev[x.id]?"revd":"notrev"),b]);
   if(PH.cur===x.id)row.className="cur";T.append(row);
  });
  if(!list.length)T.append(tr([PH.items.length?"조건에 맞는 시험지가 없습니다 (보기: 전체로 바꿔 보세요)":"보관된 시험지가 없습니다"]));
@@ -535,6 +535,16 @@ async function phLoad(){
  }catch(e){phStat("⚠ "+String(e.message||e),"no");$("phCodeL").style.display=""}
  finally{setBusy(btn,false)}
 }
+/* 📖 풀이해준 문항(teach) — 시험장이 남긴 말(steps) 또는 여기서 누른 표시(성적 기록의 tq: 문항 차례) */
+function phTeach(a){return a._t!=null?a._t:/^📖/.test(String(a.steps||""))}
+/* 이 사진과 짝인 성적 기록 — 같은 학생·단원·단계 중 확정 시각이 가장 가까운 것 */
+let PHR=null;   /* 성적 기록 모음 — 목록을 그릴 때 줄마다 다시 읽지 않게 잠깐 들고 있는다 */
+function phRecs(){if(PHR&&Date.now()-PHR.t<3000)return PHR.m;const m={};[readLS(EXAM_KEY)||{},CLOUD.exams||{}].forEach(x=>(x.records||[]).forEach(r=>{if(!r||r.void)return;const k=r.studentId+"|"+r.unit+"|"+r.stage;(m[k]=m[k]||[]).push(r)}));PHR={t:Date.now(),m:m};return m}
+function phRecOf(it){
+  const cAt=Date.parse(it.confirmed_at)||0;let b=null,d0=45*60e3;
+ (phRecs()[it.student_id+"|"+it.unit+"|"+it.stage]||[]).forEach(r=>{const d=Math.abs((+r.at||0)-cAt);if(d<d0||(b&&d===d0&&(+r.edAt||0)>(+b.edAt||0))){b=r;d0=d}});
+ return b}
+function phTeachLoad(it){const r=phRecOf(it),q=r&&Array.isArray(r.tq)?r.tq:null;(it.answers||[]).forEach((a,i)=>{if(q)a._t=q.indexOf(i)>=0;else delete a._t});return r}
 /* 부분점수 문항 — 만점은 아니지만 점수를 일부 받음 */
 function phPart(a){return !a.ok&&Number(a.points)>0}
 /* 사진 위에 채점 표시 — 맞으면 빨간 동그라미, 부분점수는 세모(△), 틀리면 빨간 체크(✓). box=[위,왼쪽,아래,오른쪽] 0~1000 */
@@ -543,8 +553,9 @@ function phMark(src,marks){return new Promise(res=>{const img=new Image();img.on
  g.strokeStyle="rgba(226,30,30,.88)";g.lineCap="round";g.lineJoin="round";
  marks.forEach(a=>{const [t,l,b,r]=a.box.map(Number);const x0=l/1000*W,x1=r/1000*W,y0=t/1000*H,y1=b/1000*H;
   const cx=(x0+x1)/2,cy=(y0+y1)/2,h=Math.max(y1-y0,W*.025),w=Math.max(x1-x0,h);
-  g.lineWidth=Math.max(3,Math.min(W,H)*.006);g.beginPath();
-  if(a.ok){g.ellipse(cx,cy,w/2+h*.35,h/2+h*.35,0,0,Math.PI*2)}
+  const th=phTeach(a);g.strokeStyle=th?"rgba(255,200,0,.95)":"rgba(226,30,30,.88)";
+  g.lineWidth=Math.max(3,Math.min(W,H)*.006)*(th?1.6:1);g.beginPath();
+  if(a.ok||th){g.ellipse(cx,cy,w/2+h*.35,h/2+h*.35,0,0,Math.PI*2)}
   else if(phPart(a)){const s=h*.85+h*.35;g.moveTo(cx,cy-s*.8);g.lineTo(cx+s*.85,cy+s*.6);g.lineTo(cx-s*.85,cy+s*.6);g.closePath()}
   else{const s=h*1.1;g.moveTo(cx-s*.55,cy);g.lineTo(cx-s*.1,cy+s*.5);g.lineTo(cx+s*.7,cy-s*.7)}
   g.stroke()});
@@ -558,9 +569,9 @@ function phMark(src,marks){return new Promise(res=>{const img=new Image();img.on
   placed.push({x:x,y:y,w:tw+pad*2});
   g.fillStyle="rgba(255,255,255,.88)";g.fillRect(x,y-bh/2,tw+pad*2,bh);g.strokeStyle="rgba(226,30,30,.7)";g.lineWidth=Math.max(1.5,fs*.08);g.strokeRect(x,y-bh/2,tw+pad*2,bh);
   g.fillStyle="#c81e1e";g.fillText(t,x+pad,y)});
- res(cv.toDataURL("image/jpeg",.9))}catch(e){res(src)}};img.onerror=()=>res(src);img.src=src})}
+ cv.toBlob(b=>res(b?URL.createObjectURL(b):src),"image/jpeg",.9)}catch(e){res(src)}};img.onerror=()=>res(src);img.src=src})}
 /* 코멘트는 서술형만 — 왜 그 점수인지 (서술형만 ①○ ②× 요소 표시가 있다) */
-function phNote(a){const note=String(a.steps||"").trim();if(!note||!/[①②③④⑤]/.test(note))return"";
+function phNote(a){if(phTeach(a))return"teach";const note=String(a.steps||"").trim();if(!note||!/[①②③④⑤]/.test(note))return"";
  const ded=a.points!=null&&a.max!=null?Number(a.max)-Number(a.points):0;
  return((ded>0?"-"+(Math.round(ded*10)/10)+"점 ":"")+note).slice(0,60)}
 /* ============ ✏️ 시험지 검토에서 원장님이 채점 고치기 (2026-12-13) ============
@@ -586,30 +597,31 @@ function phEditor(side,it,id){
  const t=el("table");t.className="ans";const h=el("thead");h.innerHTML="<tr><th>문항<th>학생 답<th>정답<th>채점 (눌러서 고치기)</tr>";t.append(h);const b=el("tbody");
  const sum=el("p","","mut"),save=el("button","💾 고친 채점 저장","b");save.disabled=true;
  const paint=()=>{const c=phCalc(it,ed),n=Object.keys(ed).length;
-  sum.textContent=(n?"고친 문항 "+n+"개 · 점수 "+(it.score!=null?it.score:"—")+"점 → "+c.score+"점"+(c.score>=PASS?" (통과)":" (다시 도전)"):"AI 채점 "+(it.score!=null?it.score+"점":"")+" · 고칠 문항을 누르세요")+(ans.some(a=>a.ed)?" · ✏️ 원장님이 고친 적 있음":"");
+  sum.textContent=(n?"고친 문항 "+n+"개 · 점수 "+(it.score!=null?it.score:"—")+"점 → "+c.score+"점"+(c.score>=PASS?" (통과 점수)":" (다시 도전)"):"AI 채점 "+(it.score!=null?it.score+"점":"")+" · 고칠 문항을 누르세요")+(ans.some(a=>a.ed)?" · ✏️ 원장님이 고친 적 있음":"");
   save.disabled=!n};
  ans.forEach((a,i)=>{
   const m=phMax(a),cell=el("span");cell.style.cssText="display:flex;gap:4px;align-items:center;flex-wrap:wrap";
-  const cur=()=>ed[i]||{ok:!!a.ok,points:a.points!=null?Number(a.points):null};
-  const set=(ok,pt)=>{const same=ok===!!a.ok&&((pt==null&&a.points==null)||Number(pt)===phPts(a));if(same)delete ed[i];else ed[i]={ok:ok,points:pt};draw();paint()};
+  const t0=phTeach(a),cur=()=>ed[i]||{ok:!!a.ok,points:a.points!=null?Number(a.points):null,t:t0};
+  const set=(ok,pt,th)=>{th=!!th;const same=th===t0&&ok===!!a.ok&&((pt==null&&a.points==null)||Number(pt)===phPts(a));if(same)delete ed[i];else ed[i]={ok:ok,points:pt,t:th};draw();paint()};
+  const bt=el("button","teach","b");bt.style.cssText="padding:3px 10px";bt.title="풀이해준 문항 — 0점, 사진에 노란 동그라미";bt.onclick=()=>set(false,phIsEssay(a)?0:(a.points!=null?0:null),true);
   const bo=el("button","O","b"),bx=el("button","X","b");[bo,bx].forEach(x=>x.style.cssText="padding:3px 10px;min-width:34px");
   bo.onclick=()=>set(true,phIsEssay(a)?m:(a.points!=null?m:null));bx.onclick=()=>set(false,phIsEssay(a)?0:(a.points!=null?0:null));
   let inp=null;
   if(phIsEssay(a)){inp=el("input");inp.type="number";inp.min="0";inp.max=String(m);inp.step="0.5";inp.style.cssText="width:58px;padding:3px 4px";
    inp.oninput=()=>{let v=Number(inp.value);if(!isFinite(v))return;v=Math.max(0,Math.min(m,Math.round(v*2)/2));set(v>=m,v)}}
   const draw=()=>{const c=cur(),p=c.points!=null?c.points:(c.ok?m:0);
-   bo.className="b"+(c.ok?"":" g");bx.className="b"+(!c.ok&&p===0?"":" g");
-   bo.style.background=c.ok?"#16a34a":"";bo.style.color=c.ok?"#fff":"";bx.style.background=(!c.ok&&p===0)?"#dc2626":"";bx.style.color=(!c.ok&&p===0)?"#fff":"";
+   bo.className="b"+(c.ok?"":" g");bx.className="b"+(!c.ok&&p===0&&!c.t?"":" g");bt.className="b"+(c.t?"":" g");bt.style.background=c.t?"#FFD600":"";bt.style.color=c.t?"#3d2600":"";
+   bo.style.background=c.ok?"#16a34a":"";bo.style.color=c.ok?"#fff":"";bx.style.background=(!c.ok&&p===0&&!c.t)?"#dc2626":"";bx.style.color=(!c.ok&&p===0&&!c.t)?"#fff":"";
    if(inp&&document.activeElement!==inp)inp.value=String(p);
    row.style.background=ed[i]?"#fff7d6":""};
-  cell.append(bo,bx);if(inp){cell.append(inp,el("small","/ "+m+"점"))}
+  cell.append(bo,bx,bt);if(inp){cell.append(inp,el("small","/ "+m+"점"))}
   if(a.steps)cell.append(el("small",String(a.steps),"mut"));
   const row=tr([String(a.label||a.no||""),a.student_answer||"",a.correct_answer||"",cell]);
   if(a.ed)row.title="원장님이 고친 문항 (AI: "+(a.ai_ok?"O":"X")+(a.ai_points!=null?" "+a.ai_points+"점":"")+")";
   draw();b.append(row)});
  t.append(b);
  save.onclick=async()=>{
-  const c=phCalc(it,ed),edits=Object.keys(ed).map(k=>({i:+k,ok:ed[k].ok,points:ed[k].points}));
+  const tq=ans.map((a,i)=>(ed[i]?ed[i].t:phTeach(a))?i:-1).filter(i=>i>=0),c=phCalc(it,ed),edits=Object.keys(ed).map(k=>({i:+k,ok:ed[k].ok,points:ed[k].points}));
   setBusy(save,true,"저장 중…");
   try{
    const sug=phHandSuggests(it,ed);
@@ -618,7 +630,7 @@ function phEditor(side,it,id){
    if(sug.length)PH.sug[id]=sug;
    const li=PH.items.find(x=>x.id===id);if(li)li.score=j.score;
    let msg="✅ 보관함 채점을 고쳤어요 · "+j.score+"점";
-   try{const r=await phSyncRecord(it,j.score);msg+=r?" · 성적·진도표에도 반영 ("+(r.pass?"통과":"다시 도전")+")":" · ⚠ 성적 기록을 찾지 못해 보관함 점수만 고쳤어요"}catch(e2){msg+=" · ⚠ 성적 기록 반영 실패: "+String(e2.message||e2).slice(0,60)}
+   try{const r=await phSyncRecord(it,j.score,{tq:tq});msg+=r?" · 성적·진도표에도 반영 ("+(r.taught?"풀이해준 시험지 · 통과 안 됨":r.pass?"통과":"다시 도전")+")":" · ⚠ 성적 기록을 찾지 못해 보관함 점수만 고쳤어요"}catch(e2){msg+=" · ⚠ 성적 기록 반영 실패: "+String(e2.message||e2).slice(0,60)}
    phSetRev(id,true);phStat(msg,"ok");phRender();phOpen(id);
   }catch(e){phStat("⚠ 저장 실패 · "+String(e.message||e),"no");setBusy(save,false)}
  };
@@ -626,15 +638,16 @@ function phEditor(side,it,id){
  side.append(bar,t);paint();
 }
 /* 고친 점수를 성적 기록(서버 gns-main · 이 기기)에 반영 — 같은 학생·단원·단계 중 확정 시각이 가장 가까운 기록 */
-function phApplyDoc(stuDoc,exDoc,it,score,now){
+/* ex.tq: 풀이해준 문항 차례 · ex.taught: 풀이해준 시험지로 표시(true)/해제(false) */
+function phApplyDoc(stuDoc,exDoc,it,score,now,ex){ex=ex||{};
  const sid=String(it.student_id),cAt=Date.parse(it.confirmed_at)||0;let best=null;
  const cand=[];((exDoc&&exDoc.records)||[]).forEach(r=>{if(r&&!r.void&&String(r.studentId)===sid&&r.unit===it.unit&&r.stage===it.stage)cand.push(r)});
  const st=((stuDoc&&stuDoc.students)||[]).find(s=>s&&String(s.id)===sid);
  ((st&&st.exams)||[]).forEach(x=>{if(x&&!x.void&&x.unit===it.unit&&x.stage===it.stage)cand.push(x)});
- cand.forEach(r=>{const d=Math.abs((+r.at||0)-cAt);if(d<45*60e3&&(!best||d<best.d))best={d:d,at:+r.at||0,mark:+r.passMark||PASS}});
+ cand.forEach(r=>{const d=Math.abs((+r.at||0)-cAt);if(d<45*60e3&&(!best||d<best.d))best={d:d,at:+r.at||0,mark:+r.passMark||PASS,taught:!!r.taught}});
  if(!best)return null;
- const pass=score>=best.mark;let hit=0;
- const fix=r=>{if(r&&(+r.at||0)===best.at&&r.unit===it.unit&&r.stage===it.stage){r.score=score;r.pass=pass;r.edAt=now;r.edBy="report";if(r.correct!=null)r.correct=score;hit++}};
+ const tau=ex.taught!=null?!!ex.taught:best.taught,pass=score>=best.mark&&!tau;let hit=0;
+ const fix=r=>{if(r&&(+r.at||0)===best.at&&r.unit===it.unit&&r.stage===it.stage){r.score=score;r.pass=pass;if(tau)r.taught=1;else delete r.taught;if(ex.tq)r.tq=ex.tq;r.edAt=now;r.edBy="report";if(r.correct!=null)r.correct=score;hit++}};
  ((exDoc&&exDoc.records)||[]).forEach(r=>{if(String(r&&r.studentId)===sid)fix(r)});
  if(st){(st.exams||[]).forEach(fix);
   const k=it.unit+"|"+it.stage;st.conquest=st.conquest||{};st.cqOff=st.cqOff||{};
@@ -644,9 +657,9 @@ function phApplyDoc(stuDoc,exDoc,it,score,now){
    if(st.statuses&&st.statuses[it.unit]==="done"&&!unitNeed(it.unit).every(x=>(st.conquest[it.unit]||{})[x]))st.statuses[it.unit]="active"}   /* 완공이 취소되면 지금 위치도 이 단원으로 */
   if(pass&&unitNeed(it.unit).every(x=>(st.conquest[it.unit]||{})[x])){st.statuses=st.statuses||{};st.statuses[it.unit]="done"}
   st.exams=(st.exams||[]).slice(-200)}
- return hit?{pass:pass,at:best.at}:null;
+ return hit?{pass:pass,taught:tau,at:best.at}:null;
 }
-async function phSyncRecord(it,score){
+async function phSyncRecord(it,score,ex){
  const now=Date.now();let res=null;
  /* ① 서버 */
  const c=cloudCfgR();
@@ -654,32 +667,57 @@ async function phSyncRecord(it,score){
   const r=await fetch(c.url+"/rest/v1/gns_state?id=eq.gns-main&select=students,exams",{headers:{apikey:c.key,Authorization:"Bearer "+c.key},cache:"no-store"});
   if(!r.ok)throw new Error("서버 읽기 HTTP "+r.status);
   const row=(await r.json())[0];
-  if(row){res=phApplyDoc(row.students,row.exams,it,score,now);
+  if(row){res=phApplyDoc(row.students,row.exams,it,score,now,ex);
    if(res){const p=await fetch(c.url+"/rest/v1/gns_state?on_conflict=id",{method:"POST",headers:{apikey:c.key,Authorization:"Bearer "+c.key,"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({id:"gns-main",students:row.students,exams:row.exams,updated_at:new Date().toISOString()})});
     if(!p.ok)throw new Error("서버 저장 HTTP "+p.status)}}
  }
  /* ② 이 기기 */
- try{const sd=readLS(STU_KEY),ed=readLS(EXAM_KEY);if(sd||ed){const r2=phApplyDoc(sd||{students:[]},ed||{records:[]},it,score,now);if(r2){if(sd)localStorage.setItem(STU_KEY,JSON.stringify(sd));if(ed)localStorage.setItem(EXAM_KEY,JSON.stringify(ed));res=res||r2}}}catch(e){}
+ try{const sd=readLS(STU_KEY),ed=readLS(EXAM_KEY);if(sd||ed){const r2=phApplyDoc(sd||{students:[]},ed||{records:[]},it,score,now,ex);if(r2){if(sd)localStorage.setItem(STU_KEY,JSON.stringify(sd));if(ed)localStorage.setItem(EXAM_KEY,JSON.stringify(ed));res=res||r2}}}catch(e){}
  try{await pullCloud();reloadLive();render()}catch(e){}
- return res;
+ PHR=null;return res;
 }
+/* ⚡ 단추에 손이 가면 미리 받아 둔다 — 누르면 바로 보이게 */
+const PH_ON={};
+function phGet(id){if(PH.cache[id])return Promise.resolve(PH.cache[id]);return PH_ON[id]||(PH_ON[id]=phCall({action:"archive-get",id:id}).then(j=>{delete PH_ON[id];return PH.cache[id]=j.item},e=>{delete PH_ON[id];throw e}))}
+function phPre(id){phGet(id).catch(()=>{})}
+/* 시험장의 ‘오늘 확인할 시험지’에서 📷 를 누르면 그 시험지를 바로 연다 */
+async function phGoto(){
+ let g=null;try{g=JSON.parse(localStorage.getItem("gns-report-goto-v1")||"null");if(g)localStorage.removeItem("gns-report-goto-v1")}catch(e){}
+ if(!g||Date.now()-(+g.t||0)>60e3)return;
+ document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x.dataset.t==="pho"));document.querySelectorAll(".tab").forEach(s=>s.hidden=s.id!=="pho");
+ await phLoad();if(!PH.items.length)return;
+ let b=null,d0=45*60e3;PH.items.forEach(x=>{if(String(x.student_id)!==g.sid||x.unit!==g.unit||x.stage!==g.stage)return;const d=Math.abs((Date.parse(x.confirmed_at)||0)-g.at);if(d<d0){d0=d;b=x}});
+ if(b)phOpen(b.id);else phStat("⚠ 이 시험지 사진을 보관함에서 찾지 못했어요","no")}
+window.addEventListener("storage",e=>{if(e.key==="gns-report-goto-v1"&&e.newValue)phGoto()});
+setTimeout(phGoto,0);
 async function phOpen(id){
  PH.cur=id;phRender();const V=$("phView");V.hidden=false;V.replaceChildren(el("p","시험지 사진을 불러오는 중…","mut"));
  try{
-  const it=PH.cache[id]||(PH.cache[id]=(await phCall({action:"archive-get",id:id})).item);
+  const it=await phGet(id);
+  if(PH.cur!==id)return;   /* 그사이 다른 시험지를 눌렀다 */
+  const rec=phTeachLoad(it);
+  /* ⚡ 앞·뒤 두 장의 채점 표시를 한꺼번에 그린다 */
+  const allAns=Array.isArray(it.answers)?it.answers:[],onPg=i=>allAns.filter(a=>Array.isArray(a.box)&&(Number(a.img)||1)===i+1);
+  const drawn=await Promise.all([it.photo1,it.photo2].map((p,i)=>p&&onPg(i).length?phMark(p,onPg(i)):p));
+  if(PH.cur!==id)return;
   const rev=phRev();V.replaceChildren();
   const head=el("div");head.className="row";head.style.cssText="justify-content:space-between;align-items:center;margin-bottom:10px";
   head.append(el("h2",(it.student_name||"")+" · "+(it.unit_label||unitName(it.unit))+" · "+stageName(it.stage)+" · "+(it.score!=null?it.score+"점":"")));
   const rb=el("button",rev[id]?"↩ 검토 취소":"✓ 검토 완료","b"+(rev[id]?" g":""));rb.onclick=()=>{phSetRev(id,!phRev()[id]);phOpen(id)};
   head.append(rb);V.append(head);
+  if(rec){
+   const on=!!rec.taught,tb=el("button",on?"📖 풀이해준 시험지 ✓ (누르면 해제)":"📖 풀이해준 시험지로 표시","b"+(on?"":" g"));if(on){tb.style.background="#FFD600";tb.style.color="#3d2600"}
+   tb.onclick=async()=>{if(!confirm(on?"풀이해준 시험지 표시를 뺄까요? 점수대로 통과를 다시 정합니다.":"풀이해준 시험지로 표시할까요? 점수는 남고 통과만 빠집니다."))return;
+    setBusy(tb,true,"저장 중…");
+    try{const x=await phSyncRecord(it,Number(it.score)||0,{taught:!on});phStat(x?(on?"✅ 표시를 뺐어요":"✅ 풀이해준 시험지로 표시했어요 · 통과 안 됨"):"⚠ 성적 기록을 찾지 못했어요",x?"ok":"no")}catch(e){phStat("⚠ 저장 실패 · "+String(e.message||e),"no")}
+    phOpen(id)};
+   rb.before(tb)}
   V.append(el("p","확정 "+phDate(it.confirmed_at)+(it.exam_code?" · 시험지 코드 "+it.exam_code:"")+(rev[id]?" · 검토 "+phDate(rev[id]):""),"mut"));
   const pv=el("div");pv.className="pv";const im=el("div");im.className="imgs";
-  const allAns=Array.isArray(it.answers)?it.answers:[];
   for(const [i,p] of [it.photo1,it.photo2].entries()){if(!p)continue;
-   const marks=allAns.filter(a=>Array.isArray(a.box)&&(Number(a.img)||1)===i+1);
-   const src=marks.length?await phMark(p,marks):p;
+   const marks=onPg(i),src=drawn[i];
    const a=el("a");a.href="#";a.title="크게 보기";a.onclick=ev=>{ev.preventDefault();const w=window.open("","_blank");if(w){w.document.title=(it.student_name||"")+" "+(i+1)+"쪽";const g=w.document.createElement("img");g.src=src;g.style.maxWidth="100%";w.document.body.style.margin="0";w.document.body.append(g)}};
-   const g=el("img");g.src=src;g.alt=(i+1)+"쪽 사진";a.append(g,el("small",(i+1)+"쪽 · "+(marks.length?(marks.some(phPart)?"⭕ 맞음 · △ 부분점수 · ✔ 틀림 표시 · ":"⭕ 맞음 · ✔ 틀림 표시 · "):"")+"눌러서 크게 보기"));im.append(a)}
+   const g=el("img");g.src=src;g.alt=(i+1)+"쪽 사진";a.append(g,el("small",(i+1)+"쪽 · "+(marks.length?(marks.some(phPart)?"⭕ 맞음 · △ 부분점수 · ✔ 틀림 표시 · ":"⭕ 맞음 · ✔ 틀림 표시 · ")+(marks.some(phTeach)?"🟡 풀이해준 문항 · ":""):"")+"눌러서 크게 보기"));im.append(a)}
   if((it.photo1||it.photo2)&&!allAns.some(a=>Array.isArray(a.box)))im.append(el("small","이 시험지는 문항 위치 정보가 없어 사진에 O·✓ 표시를 못 했습니다 (오늘 이후 AI로 채점한 시험지부터 표시됩니다)","mut"));
   if(!it.photo1&&!it.photo2)im.append(el("p","이 시험지 사진은 원장님 PC 폴더로 옮겨져 서버에는 없습니다.","mut"));
   const side=el("div");side.append(el("h2","학생 답 · 채점 고치기"));
@@ -715,7 +753,7 @@ $("iGo").onclick=()=>{let n=0,bad=0,dup=0;parseRows($("iT").value).forEach((c,i)
   DB.records.push({id:uid(),sid:s.id,date:day,unit,score:+sc,pass:ps?/^(o|통과|y|1|true|합격)$/i.test(ps):+sc>=PASS,memo:""});n++});
  save();render();$("iMsg").textContent=n+"건 가져왔어요."+(dup?" 이미 있는 줄 "+dup+"건은 건너뛰었어요.":"")+(bad?" 날짜나 점수(0~100)가 맞지 않아 건너뛴 줄: "+bad:"")};
 function dl(name,txt,type){const a=el("a");a.href=URL.createObjectURL(new Blob([txt],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
-$("eCsv").onclick=()=>dl("성적.csv","\ufeff이름,날짜,단원,점수,통과\n"+allRecords().map(r=>[nm(r.sid),r.date,unitName(r.unit)+" "+(r.stage?stageName(r.stage):""),r.score,r.pass?"O":"X"].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\n"),"text/csv");
+$("eCsv").onclick=()=>dl("성적.csv","\ufeff이름,날짜,단원,점수,통과\n"+allRecords().map(r=>[nm(r.sid),r.date,unitName(r.unit)+" "+(r.stage?stageName(r.stage):""),r.score,r.taught?"X (풀이해준 시험지)":r.pass?"O":"X"].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\n"),"text/csv");
 $("eJs").onclick=()=>dl("gns-report-backup.json",JSON.stringify({app:"GNS 성적 관리",exportedAt:new Date().toISOString(),students:DB.students,records:DB.records,phones:DB.phones||{},comments:PC.map}),"application/json");
 $("eF").onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const d=JSON.parse(t);if(!Array.isArray(d.students)||!Array.isArray(d.records))throw 0;if(confirm("현재 데이터를 백업 파일 내용으로 바꿀까요?")){
   const oldPh=DB.phones||{};DB={students:d.students,records:d.records,phones:d.phones&&typeof d.phones==="object"?d.phones:oldPh};   /* 연락처가 없는 옛 백업이면 지금 연락처를 그대로 둔다 */
@@ -794,7 +832,7 @@ function unitBlocks(rs){
   const badge=(nDone===need.length?'<span class="ub-st ok">완공</span>':(nDone?'<span class="ub-st mid">'+nDone+'/'+need.length+' 통과</span>':'<span class="ub-st no">진행 중</span>'))+(ps.chal?'<span class="ub-chal">+도전 🏆</span>':'');
   const rows=STG_ORDER.map(st=>{const a=list.filter(r=>r.stage===st);if(!a.length)return "";
    const firstPass=a.findIndex(r=>r.pass);
-   const chip=r=>{const v=verOf(r);return '<span class="ub-chip '+(r.pass?"p":"f")+'" title="'+esc(r.date||"")+'">'+(v?v+"회 ":"")+r.score+'</span>'};
+   const chip=r=>{const v=verOf(r);return '<span class="ub-chip '+(r.pass?"p":"f")+'" title="'+esc((r.date||"")+(r.taught?" · 풀이해준 시험지":""))+'">'+(r.taught?"📖 ":"")+(v?v+"회 ":"")+r.score+'</span>'};
    const chips=a.length<=5?a.map(chip).join(""):chip(a[0])+'<span class="ub-gap">⋯'+(a.length-3)+'번⋯</span>'+a.slice(-2).map(chip).join("");
    const res=firstPass>=0?'<span class="ub-res p">✅ '+(firstPass+1)+'번째'+(verOf(a[firstPass])&&verOf(a[firstPass])!==firstPass+1?' ('+verOf(a[firstPass])+'회차)':'')+' 통과</span>':'<span class="ub-res f">⏳ '+a.length+'번 응시 · 다시 도전</span>';
    return '<div class="ub-row"><span class="ub-k" style="color:'+STG_COL[st]+'">'+STG_SHORT[st]+'</span>'+chips+' '+res+'</div>'}).join("");
@@ -1111,12 +1149,12 @@ function aiFacts(s,rs){
  if(an.stages.length)L.push("단계별 평균: "+an.stages.map(x=>stageName(x.k)+" "+x.avg+"점("+x.n+"회)").join(" / "));
  const u={};rs.forEach(r=>{(u[r.unit||""]=u[r.unit||""]||[]).push(r)});
  L.push("단원별: "+Object.keys(u).map(k=>{const a=u[k],best=Math.max.apply(null,a.map(r=>r.score)),last=a[a.length-1];
-  return unitName(k)+" 최고 "+best+"점 · 최근 "+last.score+"점 "+(last.pass?"통과":"다시 도전")}).join(" / "));
+  return unitName(k)+" 최고 "+best+"점 · 최근 "+last.score+"점 "+(last.taught?"풀이해준 시험지":last.pass?"통과":"다시 도전")}).join(" / "));
  if(an.weakTop.length)L.push("자주 나온 약점: "+an.weakTop.join(", "));
  if(an.retest.length)L.push("아직 통과하지 못한 시험: "+an.retest.join(", "));
  L.push("시험 기록(오래된 순):");
  L.push(rs.slice(-24).map(r=>{
-  const b=[r.date,unitName(r.unit),r.stage?stageName(r.stage):"",r.score+"점",r.pass?"통과":"다시 도전"];
+  const b=[r.date,unitName(r.unit),r.stage?stageName(r.stage):"",r.score+"점",r.taught?"풀이해준 시험지":r.pass?"통과":"다시 도전"];
   if(r.timeMs)b.push(fmtDur(r.timeMs));
   if(r.wrong&&r.wrong.length)b.push("틀린 문항 "+r.wrong.slice(0,12).join(","));
   if(r.weak&&r.weak.length)b.push("약점 "+r.weak.slice(0,4).join(","));
@@ -1272,5 +1310,5 @@ $("pG").value=chartMode();$("pG").onchange=()=>{try{localStorage.setItem("gns-re
 $("pGo").onclick=report;$("pS").addEventListener("change",commentSync);$("pPr").onclick=()=>{report();document.body.classList.remove("print-hw");window.print()};
 const _render=render;render=function(){_render();renderIdle();paintAi()};
 reloadLive();paintAi();refreshCloud();
-</script><script src="gns-nav.js?v=13"></script>
+</script><script src="gns-nav.js?v=14"></script>
 </body></html>

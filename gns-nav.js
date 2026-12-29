@@ -109,6 +109,7 @@
     } catch (e) { }
     lsSet('gns-active-student-v1', id || null);
     lsSet('gns-exam-last-student-v1', id || null);
+    if (id) lsSet('gns-exam-blank-v1', null);
   }
   /* 열려 있는 시험장 창은 새로고침하지 않고 앞으로만 — 채점 중이던 화면이 처음으로 돌아가지 않게 (2026-12-23)
      주소 없이 열면 같은 이름의 창은 그대로 돌아온다. 새로 생긴 빈 창이거나 시험장이 아닌 화면일 때만 주소를 넣는다. */
@@ -199,7 +200,7 @@
   }
   function paintChip() {
     var btn = document.getElementById('gtStuBtn'); if (!btn) return;
-    var id = activeId(), nm = id ? nameOf(id) : '';
+    var id = window.GNS_EXAM_BLANK ? '' : activeId(), nm = id ? nameOf(id) : '';   /* 시험장은 채점이 끝나면 학생 칸을 비운다 */
     btn.textContent = nm ? '👦 ' + nm : '👥 학생 선택';
     btn.className = nm ? '' : 'none';
     btn.title = nm ? '지금 보고 있는 학생 — 눌러서 바꾸기. 다른 화면으로 가도 이 학생 것만 보입니다' : '학생을 고르면 모든 화면이 그 학생 것으로 열립니다';
@@ -212,7 +213,7 @@
     menu.hidden = false;
   }
   function choose(id) {
-    if (String(id) === activeId()) return;
+    if (String(id) === activeId() && !window.GNS_EXAM_BLANK) return;
     function go() {
       writeActive(id);
       /* 주소에 다른 학생이 붙어 있으면 떼고 새로 연다 — 화면이 그 학생 것으로 처음부터 다시 그려진다 */

@@ -35,14 +35,14 @@
   /* 시험장에서 채점한 도전 최고 점수 (없으면 -1) */
   function best(st, id) {
     var b = -1; if (!st) return b;
-    (Array.isArray(st.exams) ? st.exams : []).forEach(function (e) { if (e && e.unit === id && e.stage === 'chal' && !e.void && +e.score > b) b = Math.round(+e.score); });
-    var h = (st.hist || {})[id + '|chal']; if (h && Array.isArray(h.a)) h.a.forEach(function (q) { if (q && +q[0] > b) b = Math.round(+q[0]); });
+    (Array.isArray(st.exams) ? st.exams : []).forEach(function (e) { if (e && e.unit === id && e.stage === 'chal' && !e.void && !e.taught && +e.score > b) b = Math.round(+e.score); });
+    var h = (st.hist || {})[id + '|chal']; if (h && Array.isArray(h.a)) h.a.forEach(function (q) { if (q && !q[4] && +q[0] > b) b = Math.round(+q[0]); });
     return b;
   }
   /* 시험 기록 → 랭킹 (서버 gns_chal_rank 와 같은 규칙: 같은 점수면 먼저 받은 사람이 위, 1등이었던 시간은 이어서 더한다) */
   function rank(records, students, id, meId, now) {
     var nm = {}; (students || []).forEach(function (s) { if (s && !s.demo) nm[String(s.id)] = s; });
-    var rs = (records || []).filter(function (r) { return r && r.unit === id && r.stage === 'chal' && !r.demo && !r.void && +r.score > 0 && nm[String(r.studentId)]; }).sort(function (a, b) { return (+a.at - +b.at) || (String(a.id) < String(b.id) ? -1 : 1); });
+    var rs = (records || []).filter(function (r) { return r && r.unit === id && r.stage === 'chal' && !r.demo && !r.void && !r.taught && +r.score > 0 && nm[String(r.studentId)]; }).sort(function (a, b) { return (+a.at - +b.at) || (String(a.id) < String(b.id) ? -1 : 1); });
     var top = null, bs = 0, since = 0, hold = {}, m = {};
     rs.forEach(function (r) {
       var s = String(r.studentId), sc = +r.score, at = +r.at || 0;

@@ -149,7 +149,7 @@ html.gns-app-simple body{zoom:1.15}
   </footer>
 </div>
 
-<script src="gns-merge.js?v=3"></script>
+<script src="gns-merge.js?v=4"></script>
 <script src="gns-curriculum.js?v=13"></script>
 <script>
 (function(){
@@ -426,7 +426,7 @@ html.gns-app-simple body{zoom:1.15}
         d.innerHTML='<div class="uh-best">'+STAGES.filter(function(st){return best[st[0]]!=null;}).map(function(st){return '<span>'+st[1]+' 최고 <b>'+best[st[0]]+'점</b></span>';}).join('')+'</div>'+
           rs.map(function(r){var sc=Math.round(+r.score||0),pass=!!r.pass;
             var sub=[];if(isOldRange(r))sub.push(String(r.unit)===id?'옛 범위 시험지':'나뉘기 전 시험지 · '+unitNameOf(r).replace(' (옛 범위)',''));if(r.partial)sub.push('부분 채점');
-            return '<div class="rec"><span class="date">'+esc(dateLabel(r.at))+'</span><span class="nm">'+esc(STAGE_LONG[r.stage]||'')+(sub.length?'<em>'+esc(sub.join(' · '))+'</em>':'')+'</span><span class="sc">'+sc+'점</span><span class="bg '+(pass?'p':'f')+'">'+(pass?'통과':'다시 도전')+'</span></div>';}).join('');
+            return '<div class="rec"><span class="date">'+esc(dateLabel(r.at))+'</span><span class="nm">'+esc(STAGE_LONG[r.stage]||'')+(sub.length?'<em>'+esc(sub.join(' · '))+'</em>':'')+'</span><span class="sc">'+sc+'점</span><span class="bg '+(pass?'p':'f')+'">'+(r.taught?'풀이해준 시험지':pass?'통과':'다시 도전')+'</span></div>';}).join('');
       }
       el.after(d);el.classList.add('opened');
       loadPhotos(id,d);
@@ -502,7 +502,9 @@ html.gns-app-simple body{zoom:1.15}
       var im=document.getElementById('pvI'),M=document.getElementById('pvM'),src=x.urls[PV.pg]||x.urls[0],pg=PV.pg;
       var draw=function(){if(PV.it===x&&PV.pg===pg&&im.naturalWidth)M.innerHTML=redPen(x,pg,im.naturalHeight/im.naturalWidth);};
       document.getElementById('pvN').innerHTML=noBoxNote(x);
-      if(im.getAttribute('src')===src&&im.complete)draw();else{M.innerHTML='';im.onload=draw;im.src=src;}
+      if(im.getAttribute('src')===src&&im.complete)draw();else{M.innerHTML='';im.onload=draw;im.src=src;
+        /* ⚡ 사진이 다 내려오기를 기다리지 않고, 크기만 알게 되면 바로 채점 표시를 그린다 */
+        var t0=Date.now(),wait=function(){if(PV.it!==x||PV.pg!==pg||Date.now()-t0>30000)return;if(im.getAttribute('src')===src&&im.naturalWidth)draw();else setTimeout(wait,60);};setTimeout(wait,60);}
     }
     function pvOpen(x){PV.it=x;PV.pg=0;PV.z=false;var v=pvEl();v.style.display='flex';pvPaint();var sc=v.querySelector('.pv-sc');if(sc)sc.scrollTop=0;}
     /* 최근 시험 기록의 📷 단추 — 그 시험의 채점된 시험지를 바로 연다 */
@@ -532,7 +534,7 @@ html.gns-app-simple body{zoom:1.15}
       var note=oldRangeNote(r);
       html+='<div class="rec"><span class="date">'+esc(dateLabel(r.at))+'</span><span class="nm">'+esc(unitNameOf(r))+
         '<em>'+esc(STAGE_LONG[r.stage]||'')+(r.partial?' · 부분 채점':'')+(note?' · '+note:'')+'</em></span>'+
-        '<span class="sc">'+sc+'점</span><span class="bg '+(pass?'p':'f')+'">'+(pass?'통과':'다시 도전')+'</span>'+(r.unit?'<button type="button" class="rec-ph" data-u="'+esc(r.unit)+'" data-s="'+esc(r.stage)+'" data-at="'+(+r.at||0)+'">📷 채점지</button>':'')+'</div>';
+        '<span class="sc">'+sc+'점</span><span class="bg '+(pass?'p':'f')+'">'+(r.taught?'풀이해준 시험지':pass?'통과':'다시 도전')+'</span>'+(r.unit?'<button type="button" class="rec-ph" data-u="'+esc(r.unit)+'" data-s="'+esc(r.stage)+'" data-at="'+(+r.at||0)+'">📷 채점지</button>':'')+'</div>';
     });
     box.innerHTML=html;
     box.addEventListener('click',function(e){var b=e.target.closest('.rec-ph');if(b&&window.__openGraded)window.__openGraded(b.getAttribute('data-u'),b.getAttribute('data-s'),+b.getAttribute('data-at'),b);});
@@ -540,6 +542,6 @@ html.gns-app-simple body{zoom:1.15}
 })();
 </script>
 <script src="gns-web-session.js?v=10"></script>
-<script src="gns-nav.js?v=13" data-student-only="1"></script>
+<script src="gns-nav.js?v=14" data-student-only="1"></script>
 </body>
 </html>

@@ -72,6 +72,10 @@
     var ev = {};
     [mine.exVer, other.exVer].forEach(function (o) { if (obj(o)) Object.keys(o).forEach(function (k) { if (o[k] && (!ev[k] || (+o[k].at || 0) > (+ev[k].at || 0))) ev[k] = o[k]; }); });
     if (Object.keys(ev).length) mine.exVer = ev;
+    /* 📖 풀이해준 시험지 등록(taught): 둘 다 남기고, 같은 시험지는 나중 것 (뺀 것은 void 표시) */
+    var tg = {};
+    [mine.taught, other.taught].forEach(function (o) { if (obj(o)) Object.keys(o).forEach(function (k) { if (o[k] && (!tg[k] || (+o[k].at || 0) > (+tg[k].at || 0))) tg[k] = o[k]; }); });
+    if (Object.keys(tg).length) mine.taught = tg;
     return mine;
   }
   /* 이 기기에만 있는 기록이 서버 것보다 많은가 — 거의 동시에 올려 서버에서 밀려난 기록을 스스로 다시 올리기 위해 */
@@ -96,6 +100,8 @@
       if (Object.keys(oa).some(function (k) { return Math.abs(+oa[k] || 0) > Math.abs(+ob[k] || 0); })) return true;
       var ids = {}; (c.exams || []).forEach(function (x) { if (x && x.id) ids[x.id] = 1; if (x && (x.pkey || x.code)) ids['p' + (x.pkey || x.code)] = 1; });
       if ((s.exams || []).some(function (x) { return x && x.id && !ids[x.id] && !ids['p' + (x.pkey || x.code)]; }) && (c.exams || []).length < 200) return true;
+      var ta = s.taught || {}, tc = c.taught || {};
+      if (Object.keys(ta).some(function (k) { return ta[k] && (+ta[k].at || 0) > (+(tc[k] || {}).at || 0); })) return true;
       var ha = s.hist || {}, hb = c.hist || {};
       return Object.keys(ha).some(function (k) { return !hb[k]; });
     });
