@@ -95,6 +95,7 @@ def main():
 
     ctx = quickjs.Context()
     ctx.set_time_limit(60)
+    ctx.eval(open(os.path.join(os.path.dirname(__file__), "..", "..", "gns-points.js"), encoding="utf-8").read())      # 100점 기준 배점
     ctx.eval(
         "const STAGE_DEF = {concept:{id:'concept',short:'개념',per:10},"
         "calc:{id:'calc',short:'연산',per:1},app:{id:'app',short:'응용',per:4}};\n"
@@ -109,7 +110,7 @@ def main():
         "  const e = {unit: unit, stage: stage, photo: p1 ? 'x' : null, photo2: p2 ? 'x' : null};\n"
         "  const plan = keyPlan(e);\n"
         "  if (!plan) return null;\n"
-        "  return {pages: plan.pages.map(x => x.slot), items: planCount(plan), max: planMax(plan),\n"
+        "  return {pages: plan.pages.map(x => x.slot), items: planCount(plan), max: planRaw(plan),\n"
         "          parts: plan.pages.map(x => (x.page.parts || []).map(y => (y.id || '-') + ':' + y.kind + ':' + y.items.length)),\n"
         "          pts: plan.pages.map(x => (x.page.parts || []).reduce((a, y) => a + y.items.reduce((b, it) => b + (Number(it.points) || 0), 0), 0)),\n"
         "          label: plan.sheet.label, sheetPages: (plan.sheet.pages || []).length};\n"
@@ -262,9 +263,9 @@ def main():
         total = sum(float(it["points"]) for p in sh["pages"] for pr_ in p["parts"] for it in pr_["items"])
 
         allright = json.loads(ctx.eval(
-            "JSON.stringify(gradeWith(%s,%s,function(o){return {no:o.no, page:o.page, part:o.part, ok:true, points:o.pts, max:o.pts, prompt:'p', student_answer:'a'};}))"
+            "JSON.stringify(gradeWith(%s,%s,function(o){return {no:o.no, page:o.page, part:o.part, ok:true, points:o.raw, max:o.raw, prompt:'p', student_answer:'a'};}))"
             % (json.dumps(code), json.dumps(sid))))
-        if allright["score"] != 100 or abs((allright["earned"] or 0) - total) > 1e-6:
+        if allright["score"] != 100 or abs((allright["earned"] or 0) - 100) > 0.01:      # 문항 점수는 100점 기준(gns-points.js)
             fail("%s %s 만점 채점 %s (기대 100 / %s점)" % (code, sid, allright, total))
 
         allwrong = json.loads(ctx.eval(
@@ -274,11 +275,11 @@ def main():
             fail("%s %s 전부 오답 채점 %s (기대 0)" % (code, sid, allwrong))
 
         half = json.loads(ctx.eval(
-            "JSON.stringify(gradeWith(%s,%s,function(o,i){return {no:o.no, page:o.page, part:o.part, ok:i%%2===0, points:i%%2===0?o.pts:0, prompt:'p', student_answer:'c'};}))"
+            "JSON.stringify(gradeWith(%s,%s,function(o,i){return {no:o.no, page:o.page, part:o.part, ok:i%%2===0, points:i%%2===0?o.raw:0, prompt:'p', student_answer:'c'};}))"
             % (json.dumps(code), json.dumps(sid))))
         earned = sum(float(it["points"]) for i, (p_, it) in enumerate(
             [(p_, it2) for p_ in sh["pages"] for pr_ in p_["parts"] for it2 in pr_["items"]]) if i % 2 == 0)
-        if half["score"] != expect_score(earned, total):
+        if abs(half["score"] - expect_score(earned, total)) > 2:      # 서술형을 정수로 맞추면서 1~2점 차이는 날 수 있다
             fail("%s %s 절반 정답 %s (기대 %s)" % (code, sid, half["score"], expect_score(earned, total)))
         if not half["full"]:
             fail("%s %s 두 쪽을 다 찍었는데 부분 채점으로 표시됨" % (code, sid))
@@ -293,7 +294,7 @@ def main():
         "function allOk(unit, stage) {\n"
         "  const e = {unit: unit, stage: stage, photo: 'x', photo2: 'x'};\n"
         "  const plan = keyPlan(e);\n"
-        "  return planItems(plan).map(o => ({no: o.no, page: o.page, part: o.part, ok: true, points: o.pts, max: o.pts, prompt: 'p'}));\n"
+        "  return planItems(plan).map(o => ({no: o.no, page: o.page, part: o.part, ok: true, points: o.raw, max: o.raw, prompt: 'p'}));\n"
         "}\n"
     )
 

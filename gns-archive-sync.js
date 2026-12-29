@@ -62,7 +62,8 @@
   function dataToBlob(d) { var m = /^data:([^;]+);base64,(.*)$/.exec(d || ''); if (!m) return null; var bin = atob(m[2]); var a = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return new Blob([a], { type: m[1] }); }
   async function sub(dir, name) { return dir.getDirectoryHandle(name, { create: true }); }
   async function put(dir, name, blob) { var f = await dir.getFileHandle(name, { create: true }); var w = await f.createWritable(); await w.write(blob); await w.close(); }
-  function noteOf(a) { var n = String(a.steps || '').trim(); if (!n || !/[①②③④⑤]/.test(n)) return ''; var d = a.points != null && a.max != null ? Number(a.max) - Number(a.points) : 0; return ((d > 0 ? '-' + (Math.round(d * 10) / 10) + '점 ' : '') + n).slice(0, 60); }
+  function isTeach(a) { return /^📖/.test(String(a.steps || '')); }
+  function noteOf(a) { if (isTeach(a)) return 'teach'; var n = String(a.steps || '').trim(); if (!n || !/[①②③④⑤]/.test(n)) return ''; var d = a.points != null && a.max != null ? Number(a.max) - Number(a.points) : 0; return ((d > 0 ? '-' + (Math.round(d * 10) / 10) + '점 ' : '') + n).slice(0, 60); }
   function markedBlob(dataUrl, marks) {
     return new Promise(function (res) {
       if (!dataUrl || !marks.length) { res(null); return; }
@@ -74,8 +75,8 @@
           marks.forEach(function (a) {
             var b4 = a.box.map(Number), t = b4[0], l = b4[1], b = b4[2], r = b4[3];
             var x0 = l / 1000 * W, x1 = r / 1000 * W, y0 = t / 1000 * H, y1 = b / 1000 * H, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, h = Math.max(y1 - y0, W * .025), w = Math.max(x1 - x0, h);
-            var part = !a.ok && Number(a.points) > 0; g.strokeStyle = 'rgba(226,30,30,.88)'; g.lineWidth = Math.max(3, Math.min(W, H) * .006); g.beginPath();
-            if (a.ok) g.ellipse(cx, cy, w / 2 + h * .35, h / 2 + h * .35, 0, 0, Math.PI * 2);
+            var part = !a.ok && Number(a.points) > 0; var th = isTeach(a); g.strokeStyle = th ? 'rgba(255,200,0,.95)' : 'rgba(226,30,30,.88)'; g.lineWidth = Math.max(3, Math.min(W, H) * .006) * (th ? 1.6 : 1); g.beginPath();      /* 📖 풀이해준 문항은 노란 동그라미 */
+            if (a.ok || th) g.ellipse(cx, cy, w / 2 + h * .35, h / 2 + h * .35, 0, 0, Math.PI * 2);
             else if (part) { var z = h * 1.2; g.moveTo(cx, cy - z * .8); g.lineTo(cx + z * .85, cy + z * .6); g.lineTo(cx - z * .85, cy + z * .6); g.closePath(); }
             else { var z2 = h * 1.1; g.moveTo(cx - z2 * .55, cy); g.lineTo(cx - z2 * .1, cy + z2 * .5); g.lineTo(cx + z2 * .7, cy - z2 * .7); }
             g.stroke();

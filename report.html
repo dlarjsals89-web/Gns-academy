@@ -135,6 +135,8 @@ button.b[disabled]{opacity:.62;cursor:progress}
  #sheet .dt-fail td:nth-child(1){white-space:normal;min-width:7em}}
 
 /* ===== 📷 시험지 검토 ===== */
+#phT tr.cur{scroll-margin-top:52px}#phT tr.cur td{background:#fff7d6;border-bottom:0}.phrow>td{background:#fffdf3;border-bottom:3px solid #F2B600;padding:12px;white-space:normal}
+#phView{position:sticky;left:0;max-width:calc(100vw - 64px)}
 .pv{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px;align-items:start}
 @media (max-width:820px){.pv{grid-template-columns:1fr}}
 .pv .imgs{display:grid;gap:10px}
@@ -216,7 +218,7 @@ html.in-desk header .rnav{display:none}
   <div class="aistat" id="phStat">“불러오기”를 누르면 서버 보관함의 시험지 목록을 가져옵니다.</div>
  </div>
  <div class="card"><div class="scroll"><table><thead><tr><th>확정 날짜<th>학생<th>단원<th>단계<th>점수<th>검토<th></tr></thead><tbody id="phT"></tbody></table></div></div>
- <div class="card" id="phView" hidden></div>
+ <div id="phView" hidden></div>
 </section>
 <section id="sms" class="tab no-print" hidden>
  <div class="card"><h2>오래 시험을 안 본 학생</h2><p class="mut" style="margin-top:0">마지막 시험이 <b>6개월(180일)</b> 이상 지난 학생을 모아 보여 줍니다. 오랜만에 시험을 보는 학생은 글씨가 바뀌었을 수 있으니, 첫 시험은 AI 판독을 꼼꼼히 확인하거나 <a href="archive.html">글씨 등록지</a>를 새로 받아 주세요.</p>
@@ -507,14 +509,21 @@ async function phCall(body){
  return j;
 }
 function phDate(v){const d=v?new Date(v):null;return d&&!isNaN(d)?d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"):"—"}
+/* 📷 사진은 누른 줄 바로 밑에 펼친다. 이 줄(PHROW)은 목록을 다시 그려도 그대로 둔다 — 점수를 넣던 칸이 끊기지 않게 */
+const PHV=$("phView"),PHROW=el("tr");PHROW.className="phrow";{const c=el("td");c.colSpan=7;c.append(PHV);PHROW.append(c)}
+function phClose(){PH.cur=null;PHV.hidden=true;PHV.replaceChildren();phRender()}
 function phRender(){
- const rev=phRev(),who=$("phS").value,f=$("phF").value,T=$("phT");T.replaceChildren();
- const list=PH.items.filter(x=>(!who||String(x.student_id)===who)&&(f!=="todo"||!rev[x.id]));
+ const rev=phRev(),who=$("phS").value,f=$("phF").value,T=$("phT");
+ const list=PH.items.filter(x=>x.id===PH.cur||((!who||String(x.student_id)===who)&&(f!=="todo"||!rev[x.id])));   /* 열어 둔 시험지는 검토 완료를 눌러도 닫을 때까지 남는다 */
+ const open=PH.cur!=null&&list.some(x=>x.id===PH.cur);
+ [...T.children].forEach(r=>{if(r!==PHROW||!open)r.remove()});
+ if(open&&!PHROW.isConnected)T.append(PHROW);
+ let below=!open;
  $("phCnt").textContent=PH.items.length?"· 보관 "+PH.items.length+"장 · 검토 안 함 "+PH.items.filter(x=>!rev[x.id]).length+"장":"";
  list.forEach(x=>{
-  const b=el("button","사진 보기","b g");b.style.cssText="padding:3px 10px";b.onclick=()=>phOpen(x.id);b.onpointerenter=()=>phPre(x.id);
+  const b=el("button","사진 보기","b g");b.style.cssText="padding:3px 10px";const on=PH.cur===x.id;if(on){b.textContent="▲ 닫기";b.className="b"}b.onclick=()=>on?phClose():phOpen(x.id);b.onpointerenter=()=>phPre(x.id);
   const trec=phRecOf(x),row=tr([phDate(x.confirmed_at),x.student_name||"—",x.unit_label||unitName(x.unit),stageName(x.stage),(x.score!=null?x.score+"점":"—")+(trec&&trec.taught?" · 📖 풀이해줌":""),el("span",rev[x.id]?"✓ 검토함":"검토 전",rev[x.id]?"revd":"notrev"),b]);
-  if(PH.cur===x.id)row.className="cur";T.append(row);
+  if(on)row.className="cur";if(below)T.append(row);else T.insertBefore(row,PHROW);if(on)below=true;
  });
  if(!list.length)T.append(tr([PH.items.length?"조건에 맞는 시험지가 없습니다 (보기: 전체로 바꿔 보세요)":"보관된 시험지가 없습니다"]));
 }
@@ -581,7 +590,8 @@ function phNote(a){if(phTeach(a))return"teach";const note=String(a.steps||"").tr
      통과가 취소되면 cqOff 로 진도 도장을 지운다 (다시 통과하면 되살아남). */
 function phMax(a){const m=Number(a.max);return a.max!=null&&isFinite(m)&&m>0?m:1}
 function phPts(a){return a.points!=null&&isFinite(Number(a.points))?Number(a.points):(a.ok?phMax(a):0)}
-function phIsEssay(a){return phMax(a)>1||/[①②③④⑤]/.test(String(a.steps||""))}
+/* 서술형은 배점이 정수(17점), 빈칸·계산은 3.3점처럼 소수라 점수 칸 없이 O/X 만 */
+function phIsEssay(a){return (phMax(a)>1&&phMax(a)%1===0)||/[①②③④⑤]/.test(String(a.steps||""))}
 function phCalc(it,ed){
  const ans=it.answers||[];let o=0,n=0,t=0;
  ans.forEach((a,i)=>{const m=phMax(a);t+=m;o+=phPts(a);const e=ed[i];n+=e?(e.points!=null?e.points:(e.ok?m:0)):phPts(a)});
@@ -607,8 +617,8 @@ function phEditor(side,it,id){
   const bo=el("button","O","b"),bx=el("button","X","b");[bo,bx].forEach(x=>x.style.cssText="padding:3px 10px;min-width:34px");
   bo.onclick=()=>set(true,phIsEssay(a)?m:(a.points!=null?m:null));bx.onclick=()=>set(false,phIsEssay(a)?0:(a.points!=null?0:null));
   let inp=null;
-  if(phIsEssay(a)){inp=el("input");inp.type="number";inp.min="0";inp.max=String(m);inp.step="0.5";inp.style.cssText="width:58px;padding:3px 4px";
-   inp.oninput=()=>{let v=Number(inp.value);if(!isFinite(v))return;v=Math.max(0,Math.min(m,Math.round(v*2)/2));set(v>=m,v)}}
+  if(phIsEssay(a)){inp=el("input");inp.type="number";inp.min="0";inp.max=String(m);inp.step="1";inp.style.cssText="width:58px;padding:3px 4px";
+   inp.oninput=()=>{let v=Number(inp.value);if(!isFinite(v))return;v=Math.max(0,Math.min(m,Math.round(v)));set(v>=m,v)}}
   const draw=()=>{const c=cur(),p=c.points!=null?c.points:(c.ok?m:0);
    bo.className="b"+(c.ok?"":" g");bx.className="b"+(!c.ok&&p===0&&!c.t?"":" g");bt.className="b"+(c.t?"":" g");bt.style.background=c.t?"#FFD600":"";bt.style.color=c.t?"#3d2600":"";
    bo.style.background=c.ok?"#16a34a":"";bo.style.color=c.ok?"#fff":"";bx.style.background=(!c.ok&&p===0&&!c.t)?"#dc2626":"";bx.style.color=(!c.ok&&p===0&&!c.t)?"#fff":"";
@@ -617,7 +627,7 @@ function phEditor(side,it,id){
   cell.append(bo,bx,bt);if(inp){cell.append(inp,el("small","/ "+m+"점"))}
   if(a.steps)cell.append(el("small",String(a.steps),"mut"));
   const row=tr([String(a.label||a.no||""),a.student_answer||"",a.correct_answer||"",cell]);
-  if(a.ed)row.title="원장님이 고친 문항 (AI: "+(a.ai_ok?"O":"X")+(a.ai_points!=null?" "+a.ai_points+"점":"")+")";
+  if(a.ed)row.title="원장님이 고친 문항 (AI: "+(a.ai_ok?"O":"X")+(a.ai_points!=null?" "+Math.round(a.ai_points*10)/10+"점":"")+")";
   draw();b.append(row)});
  t.append(b);
  save.onclick=async()=>{
@@ -691,7 +701,8 @@ async function phGoto(){
 window.addEventListener("storage",e=>{if(e.key==="gns-report-goto-v1"&&e.newValue)phGoto()});
 setTimeout(phGoto,0);
 async function phOpen(id){
- PH.cur=id;phRender();const V=$("phView");V.hidden=false;V.replaceChildren(el("p","시험지 사진을 불러오는 중…","mut"));
+ const same=PH.cur===id&&!PHV.hidden,V=PHV;PH.cur=id;phRender();
+ if(!same){V.hidden=false;V.replaceChildren(el("p","시험지 사진을 불러오는 중…","mut"));const r=PHROW.previousElementSibling;if(r)r.scrollIntoView({behavior:"smooth",block:"start"})}
  try{
   const it=await phGet(id);
   if(PH.cur!==id)return;   /* 그사이 다른 시험지를 눌렀다 */
@@ -726,7 +737,6 @@ async function phOpen(id){
   if(ans.length){phEditor(side,it,id)}
   else side.append(el("p","저장된 문항별 답이 없습니다.","mut"));
   pv.append(im,side);V.append(pv);
-  V.scrollIntoView({behavior:"smooth",block:"start"});
  }catch(e){V.replaceChildren(el("p","⚠ "+String(e.message||e),"no"))}
 }
 $("phGo").onclick=phLoad;$("phS").onchange=phRender;$("phF").onchange=phRender;

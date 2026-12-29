@@ -459,7 +459,7 @@ html.gns-app-simple body{zoom:1.15}
     function marksOf(x){return (x&&x.marks)||[];}
     function hasBox(m){return Array.isArray(m.box)&&m.box.length===4;}
     function pageOf(x,m){return x.urls.length>1&&+m.img===2?1:0;}
-    function lostOf(x,m){var tot=marksOf(x).reduce(function(a,q){return a+(+q.max||0);},0);if(!tot||m.max==null||m.points==null)return 0;return Math.max(0,Math.round((+m.max-+m.points)*1000/tot)/10);}
+    function lostOf(x,m){var tot=marksOf(x).reduce(function(a,q){return a+(+q.max||0);},0);if(!tot||m.max==null||m.points==null)return 0;var d=(+m.max-+m.points)*100/tot;return d<=0?0:(+m.max>1&&+m.max%1===0)?Math.max(1,Math.round(d)):Math.round(d*10)/10;}  /* 서술형은 정수로 */
     function redPen(x,pg,R,thumb){
       var H=1000*R,sw=thumb?9:6,g='',placed=[];
       marksOf(x).filter(function(m){return hasBox(m)&&pageOf(x,m)===pg;}).forEach(function(m){

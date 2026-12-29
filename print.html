@@ -206,6 +206,7 @@ input[type=password]{font:inherit;font-size:18px;padding:12px 14px;border:2px so
 <div id="msg" role="status"></div>
 
 <script src="gns-wallet.js?v=24"></script>
+<script src="gns-points.js?v=1"></script>
 <script src="gns-qr.js"></script>
 <script>
 (function () {
@@ -342,8 +343,9 @@ input[type=password]{font:inherit;font-size:18px;padding:12px 14px;border:2px so
   window.__GNS_PRINT = { renderKey: k => renderKey(k), renderExam: x => renderExam(x) };
   /* 📄 답지 — 회차 정답표(정답·허용 답·풀이·서술형 모범답안·채점기준)를 표로 */
   function renderKey(k) {
+    k = GNS_PTS.to100(k);      /* 답지의 배점·채점기준도 시험지에 찍힌 점수와 같게 */
     const CIRC5 = "①②③④⑤";
-    const pt = v => { const n = Number(v); return isFinite(n) ? (Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100)) : ""; };
+    const pt = v => { const n = Number(v); return isFinite(n) ? (Number.isInteger(n) ? String(n) : String(Math.round(n * 10) / 10)) : ""; };
     const items = [];
     (k.pages || []).forEach(pg => (pg.parts || []).forEach(part => (part.items || []).forEach(it => items.push({ pg: pg, part: part, it: it }))));
     const multiPart = new Set(items.map(o => o.part.id || "")).size > 1 && !k.format;
@@ -485,7 +487,7 @@ input[type=password]{font:inherit;font-size:18px;padding:12px 14px;border:2px so
     s = s.replace(/\n/g, "<br>");
     return s;
   }
-  function pts(p) { const n = Number(p); return Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100); }
+  function pts(p) { return String(Math.round(Number(p) * 10) / 10); }
   function header(ex, side, sub) {
     return '<div class="hd"><img src="assets/gns-logo.jpg" alt="GNS 영어수학"><div class="tt"><b style="white-space:nowrap' + (((ex.tag || "") + (ex.title || "")).length > 14 ? ";font-size:" + Math.max(11, 17 - (((ex.tag || "") + (ex.title || "")).length - 14) * 0.8).toFixed(1) + "pt" : "") + '">' + esc(ex.tag) + " " + esc(ex.title) + "</b><span>" + esc(STAGE[ex.stage]) + " · " + esc(sub) + "</span></div>" +
       '<div class="vr"><div class="vb"><small>' + esc(STAGE[ex.stage]) + "</small><b>제 " + String(ex.version).padStart(2, "0") + "회</b><i>" + esc(ex.code) + "</i></div>" +
@@ -605,21 +607,8 @@ input[type=password]{font:inherit;font-size:18px;padding:12px 14px;border:2px so
     });
     root.style.cssText = st;
   }
-  /* 💯 배점을 100점 기준으로 바꿔 보여 준다 — 학생이 문제마다 실제 점수를 바로 알게 (2026-12-14)
-       0.1점에서 반올림한다. 채점(정답표)은 원래 배점으로 매긴 뒤 100점으로 환산하므로 점수는 똑같다 */
-  function to100(ex) {
-    const all = [];
-    (ex.pages || []).forEach(p => (p.parts || []).forEach(pt => (pt.items || []).forEach(it => all.push(it))));
-    const total = all.reduce((a, it) => a + (Number(it.points) || 0), 0);
-    if (!total || Math.abs(total - 100) < 1e-9) return ex;
-    const c = JSON.parse(JSON.stringify(ex));
-    const its = [];
-    (c.pages || []).forEach(p => (p.parts || []).forEach(pt => (pt.items || []).forEach(it => its.push(it))));
-    /* 배점이 같은 문항은 같은 점수로 보이게 — 0.1점에서 반올림(합계가 100에서 0.1~0.3쯤 어긋날 수 있다) */
-    its.forEach(it => { it.points = Math.round((Number(it.points) || 0) * 1000 / total) / 10; });
-    c.points = 100;
-    return c;
-  }
+  /* 💯 배점을 100점 기준으로 — 서술형은 정수, 나머지는 소수 첫째 자리까지 보인다. 채점(시험장)과 같은 규칙(gns-points.js) */
+  function to100(ex) { return GNS_PTS.to100(ex); }
   /* 구역 머리말의 '문항 × N점' — 문항 점수가 모두 같으면 그 값, 조금씩 다르면 '약 N점' */
   function perLabel(list) {
     const v = list.map(it => Number(it.points) || 0);
