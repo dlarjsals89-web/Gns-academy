@@ -8782,7 +8782,7 @@ create policy gns_state_rw on public.gns_state
     lines.push("[채점 절차 — 이 순서대로]");
     lines.push("1) 사진마다 오른쪽 위의 단원 코드 칩과 아래 꼬리말(예: \"" + k.code + " · " + st.short + " · 1/2\")을 읽어 paper_code·paper_side에 적는다. 기대값은 code=\"" + k.code + "\", " + (one ? "side=" + plan.pages[0].slot : "side는 사진 순서대로 " + plan.pages.map(x => x.slot).join(", ")) + "이다. 다르면 summary 첫 문장에 ⚠ 다른 시험지/다른 쪽 이라고 알린다.");
     lines.push("2) 각 사진은 그 사진의 쪽 정답표와만 대조한다. 두 사진의 문항 번호를 섞지 않는다.");
-    lines.push("3) 문항 오른쪽(또는 아래) 회색 답안 상자 안의 손글씨만 답으로 읽는다. 상자 밖 풀이는 서술형 채점 근거로만 쓴다.");
+    lines.push("3) 문항 오른쪽(또는 아래) 회색 답안 상자 안의 손글씨를 먼저 답으로 읽는다. 상자 밖 풀이는 서술형 채점 근거로 쓰고, 상자가 비었을 때는 아래 [뜻이 맞으면 정답] 규칙대로 본다.");
     lines.push("4) 정답표와 값이 같으면 정답(ok=true). 표기가 달라도 값이 같으면 정답으로 인정한다(7/6 = 1 1/6, 0.5 = 1/2, 3 = 3.0). 답 앞에 문자를 붙여 쓴 답도 같은 답이다(정답 6 ↔ 학생 'k=6', 정답 'x=3' ↔ 학생 '3'). 곱하는 순서·더하는 순서만 다른 답도 정답이다: 인수분해 (x+2)(x−3) = (x−3)(x+2), 2(x+1)(x−1) = (x−1)(x+1)·2 = (x+1)(x−1)×2, (x+1)^2 = (x+1)(x+1), 3x+2 = 2+3x. 단, '인수분해하시오'에 전개한 답, '전개하시오'에 인수분해한 답처럼 요구한 꼴이 아니면 오답이다. 답의 단위가 빠진 경우는 감점 사유로만 reason에 적고 오답으로 하지 않는다. 허용 답안이 적힌 문항은 그 표기도 정답이다.");
     lines.push("5) 빈칸·계산·활용은 만점 아니면 0점(부분점수 없음). 서술형만 채점기준의 요소별 점수를 points에 적는다. 결론만 맞고 근거가 없으면 채점기준에서 인정되는 요소 점수만 준다.");
     lines.push("5-1) 서술형은 채점기준 요소(①②③…)를 하나씩 따로 확인해 steps에 \"①○ ②× ③○\"처럼 적고, points = 충족한 요소 점수의 합으로 쓴다. 모든 요소를 충족했을 때만 ok=true. 맞음/틀림으로 뭉뚱그려 만점 또는 0점을 주지 않는다. points는 정수만 쓴다(0.5점 없음). reason에는 빠진 요소를 짧게 쓴다.");
@@ -8820,7 +8820,7 @@ create policy gns_state_rw on public.gns_state
     L.push("{{KEY}}");
     L.push("");
     L.push("[답 칸 읽는 법 — 이 시험지 전용]");
-    L.push("· 학생 답은 번호가 작게 인쇄된 청록색 테두리 답 칸 안에만 쓴다. 칸 안 글씨만 답으로 읽고, 칸 밖 '풀이' 영역의 글씨는 서술형 채점 근거로만 쓴다.");
+    L.push("· 학생 답은 번호가 작게 인쇄된 청록색 테두리 답 칸 안에 쓰는 것이 원칙이다. 칸 안 글씨를 먼저 답으로 읽고, 칸 밖 '풀이' 영역의 글씨는 서술형 채점 근거로 쓴다. 칸이 비었을 때는 아래 [뜻이 맞으면 정답] 규칙대로 본다.");
     L.push("· 객관식(학교 시험·모의고사 변형)은 학생이 '답 (번호)' 칸에 쓴 숫자 1~5를 정답 번호와 비교한다. ①처럼 동그라미를 친 경우도 그 번호로 읽는다. 보기 내용을 적었으면 그 보기 번호로 바꿔 판단한다.");
     L.push("· 학생은 아이라서 글씨가 서툴다. 1과 7, 4와 9, 6과 0, −(빼기)와 =, x와 ×를 특히 조심하고, 애매하면 글씨 견본과 비교한 뒤 confidence를 낮게 준다.");
     L.push("");
@@ -9091,6 +9091,18 @@ create policy gns_state_rw on public.gns_state
     required: ["score", "items"]
   };
 
+  /* 💡 뜻이 맞으면 정답 (2026-12-30 원장님) — 세 가지 지시문(회차·예전 정답표·정답표 없음)에 똑같이 넣는다 */
+  const MEAN_RULES = [
+    "",
+    "[💡 뜻이 맞으면 정답 — 위 규칙과 부딪히면 이 규칙이 먼저다]",
+    "· 정답표와 글자가 달라도 수학적으로 같은 뜻이면 정답이다. 낱말·문장 답은 비슷한 말, 풀어 쓴 말, 순서만 바뀐 말도 뜻이 같으면 인정한다. 맞춤법은 보지 않는다. 뜻이 다르거나 반대면 오답이다(최대공약수 ≠ 최소공배수, 이상 ≠ 초과).",
+    "· 답 칸에 풀이과정이나 식을 함께 적었어도 그 끝의 최종 답이 맞으면 정답이다(정답 8 ↔ '3+3+2=8'). 과정을 같이 썼다는 이유로 틀리게 하지 않는다.",
+    "· 등호로 이어 쓴 답은 맨 마지막 값으로 채점한다: '6/8 = 3/4'(약분), '7/6 = 1 1/6'(가분수→대분수)은 하나의 답이다. 마지막 값이 틀리면 오답이다('6/8 = 2/3'). 가분수·대분수는 문제가 꼴을 정하지 않았으면 둘 다 정답이고, 정했으면 이어 쓴 값 중에 그 꼴이 있으면 정답이다.",
+    "· 답 칸이 비어 있으면 그 문항의 풀이 자리를 본다. 그 문항의 최종 답이라고 분명히 알 수 있는 값(풀이의 마지막 결과, 밑줄·동그라미 친 답, '답:' 뒤의 값)이 있으면 그것을 답으로 채점하고 reason 에 '풀이에 쓴 답'이라고 적는다. 여러 값 중 어느 것이 답인지 알 수 없으면 답으로 보지 않는다. 객관식은 풀이 끝의 값이 보기 하나와 같으면 그 번호로 본다. 답 칸에 답이 있으면 언제나 답 칸이 먼저다.",
+    "· student_answer 에는 채점에 쓴 최종 답을 적는다. 등호로 이어 쓴 답은 쓴 그대로 적는다('6/8 = 3/4'). 정답에 맞춰 고쳐 적거나 쓰지 않은 답을 짐작해 넣지 않는다.",
+    "· 서술형은 채점기준의 문장과 똑같이 쓰지 않아도 식·숫자·그림·짧은 말로 그 요소의 뜻이 드러나면 인정한다. 중간 값을 맞게 구해 적었으면(예: 'a=3, b=3, c=2') 채점기준에 '근거 포함'이라고 되어 있어도 그 값의 요소는 인정한다. 다만 최종 답 하나만 덜렁 썼으면 답 요소만 주고, 문제가 '까닭·이유를 쓰시오', '설명하시오'라고 물은 요소는 그 뜻이 어떤 말로든 적혀 있어야 인정한다.",
+    "· 그대로 지킬 것: '기약분수로', '인수분해하시오', '전개하시오', '소수로'처럼 꼴을 정한 문제는 마지막 답이 그 꼴이어야 한다. 값이 다르거나 부호가 다르면 오답이다."
+  ].join("\n");
   let promptSid = "";   /* 확인함 시험지를 다시 넘길 때 — 지금 화면의 학생이 아니라 그 시험지 학생의 필체 메모를 쓴다 */
   function buildPrompt(e) {
     const u = UNIT[e.unit] || { name: "수학 단원", tierLabel: "" };
@@ -9121,7 +9133,7 @@ create policy gns_state_rw on public.gns_state
           "· student_answer 에는 학생이 쓴 답만 짧게 적는다(설명·정답표 문장을 다시 쓰지 않는다). prompt 는 비워도 된다. reason 은 틀렸을 때만 10자 안쪽으로.");
       }
       if (e._compactRetry) tail.push("· 지난번 답이 중간에 끊겼다. 이번에는 위 규칙대로 짧게, 끝까지 " + nItems + "문항을 모두 담아 JSON을 닫는다.");
-      return head.join("\n") + "\n\n" + buildKeyPrompt(e, plan) + tail.join("\n");
+      return head.join("\n") + "\n\n" + buildKeyPrompt(e, plan) + "\n" + MEAN_RULES + tail.join("\n");
     }
     const uk = keyOf(e.unit);
     if (uk) head.push("· 이 시험지의 단원 코드(오른쪽 위 칩): " + (uk.tag || "") + " / " + (uk.code || ""));
@@ -9139,7 +9151,8 @@ create policy gns_state_rw on public.gns_state
       "5) score 는 0~100 정수. 80점 이상이면 passed=true.",
       "6) items 는 문항이 많으면 대표적인 것 20개까지만 담고, correct_count/total_items 에 전체 수를 쓴다.",
       "7) summary 는 원장님이 바로 읽을 두 문장 이내 한국어 총평, weak_points 는 보완할 개념 2~4개.",
-      "8) 점수는 계산으로 검산한다. 추측으로 100점을 주지 않는다."
+      "8) 점수는 계산으로 검산한다. 추측으로 100점을 주지 않는다.",
+      MEAN_RULES
     ]).join("\n");
   }
 
@@ -9465,6 +9478,7 @@ create policy gns_state_rw on public.gns_state
       "· 숫자·부호(−)·분수(3/4 처럼)·지수(x^2 처럼)·단위를 그대로 옮긴다. 객관식은 학생이 고른 번호만 적는다.",
       "· ✍️ 지운 글씨: 학생이 줄을 그어 지운 글씨(취소선)나 지우개로 흐리게 지운 흔적은 완전히 무시하고, 최종적으로 가장 진하게 남긴 답 1개만 받아 적는다. 지운 숫자를 섞지 않는다.",
       "· 풀이 과정은 글자를 판독하는 데만 참고한다. 풀이가 맞아 보여도 학생이 쓴 최종 답이 다르면 쓴 그대로 적는다.",
+      "· 답 칸이 비어 있고 그 문항 풀이 자리에 최종 답이 분명히 적혀 있으면 그 답을 적는다. '6/8 = 3/4'처럼 등호로 이어 쓴 답은 쓴 그대로 적는다.",
       "· 비어 있으면 빈 문자열, 읽을 수 없으면 \"?\" 로 적고 confidence 를 낮게 준다.",
       "· ✏️ 낙서: 답 칸에 숫자·문자·기호로 읽히는 답 없이 낙서(동그라미 뭉개기, 선 긋기, 그림, 마구 칠한 것)만 있으면 \"낙서\" 라고 적고 confidence 는 높게(0.9 이상) 준다. 낙서 옆에 숫자나 답이 적혀 있으면 그 답을 적는다.",
       "· confidence 는 그 문항 판독을 얼마나 확신하는지 0~1 로 준다."
@@ -9525,6 +9539,19 @@ create policy gns_state_rw on public.gns_state
     if (mb && !ma && !/=/.test(String(a))) return [a, mb[2]];
     return [a, b];
   }
+  /* '6/8 = 3/4' · '7/6 = 1 1/6' 처럼 등호로 이어 쓴 답 — 마지막 값으로 비교한다.
+     꼴을 정한 문제(forced)는 이어 쓴 값 중 정답과 같은 꼴이 있어야 한다. 이어 쓴 답이 아니면 null */
+  function chainSame(sa, ca, forced) {
+    const ps = String(sa == null ? "" : sa).split(/[=＝]/).map(t => t.trim());
+    if (ps.length > 1 && /^[a-zA-Zα-ω]$/.test(ps[0])) ps.shift();
+    if (ps.length < 2 || ps.some(t => !t || /[,，]/.test(t))) return null;
+    const want = numVal(varEqStrip(ca, "0")[0]), vals = ps.map(numVal), last = vals[vals.length - 1];
+    if (want == null || last == null) return null;
+    if (Math.abs(last - want) > 1e-9) return false;
+    if (!forced) return true;
+    const c = String(ca).trim().replace(/\s+/g, " ");
+    return ps.some((t, i) => vals[i] != null && Math.abs(vals[i] - want) < 1e-9 && t.replace(/\s+/g, " ") === c) ? true : null;
+  }
   function sameAnswer(a, b) {
     [a, b] = varEqStrip(a, b);
     const x = normAns(a), y = normAns(b);
@@ -9543,8 +9570,8 @@ create policy gns_state_rw on public.gns_state
       if (it.helped || it.essay || it.adjusted || it.reviewed) return;
       const sa = String(it.student_answer || "").trim(), ca = String(it.correct_answer || "").trim();
       if (!ca || !sa || /판독 불가/.test(String(it.reason || ""))) return;
-      const mean = meaningSame(sa, ca);
-      const same = normAns(sa) === normAns(ca) || (mean === true && !(!it.ok && eqFmtForced(it.prompt))) ? true : mean === true ? null : false;
+      const mean = meaningSame(sa, ca), chain = chainSame(sa, ca, !it.ok && eqFmtForced(it.prompt));
+      const same = chain != null ? chain : normAns(sa) === normAns(ca) || (mean === true && !(!it.ok && eqFmtForced(it.prompt))) ? true : mean === true ? null : false;
       if (same === true && !it.ok) {
         /* 학생 답과 정답이 같은데 틀렸다고 함 → 맞음으로 바로잡는다 */
         it.ok = true; it.points = it.max != null ? it.max : it.points; it.reason = "자동 검토: 정답과 같아 맞음으로 고침"; it.autoFixed = true;
@@ -9829,7 +9856,7 @@ create policy gns_state_rw on public.gns_state
       const pr = String(it.prompt || "");
       if (fmtCache[pr] == null) fmtCache[pr] = eqFmtForced(pr);
       const facSame = eqSameFactored(sa, ca) === true;   /* 곱의 순서만 다른 인수분해 — 형식 요구가 있어도 인정 */
-      if (facSame || (!fmtCache[pr] && eqSameAnswer(sa, ca) === true)) {
+      if (facSame || (!fmtCache[pr] && eqSameAnswer(sa, ca) === true) || chainSame(sa, ca, fmtCache[pr]) === true) {
         it.ok = true;
         it.points = it.max != null ? it.max : it.points;
         it.equivRescued = true;
@@ -9866,6 +9893,7 @@ create policy gns_state_rw on public.gns_state
       "· 숫자·부호(−)·분수(3/4)·지수(x^2)·소수점·단위를 그대로 옮긴다. 1과 7, 4와 9, 0과 6, −와 =, 소수점 유무를 특히 조심한다.",
       "· 객관식은 학생이 고른 번호만 적는다. 지우고 다시 쓴 답은 마지막에 남긴 답만 적는다.",
       "· ✍️ 취소선을 그어 지운 글씨나 지우개 자국은 완전히 무시하고, 가장 진하게 남은 답 1개만 적는다.",
+      "· 답 칸이 비어 있고 그 문항 풀이 자리에 최종 답이 분명히 적혀 있으면 그 답을 적는다. '6/8 = 3/4'처럼 등호로 이어 쓴 답은 쓴 그대로 적는다.",
       "· 비어 있으면 빈 문자열, 읽을 수 없으면 \"?\" 로 적는다."
     ];
     const tline = handLineOf(handNoteOf(promptSid || currentId));
@@ -13879,6 +13907,7 @@ create policy gns_state_rw on public.gns_state
     /* 검증용 — 모델 응답을 그대로 넣어 다른 단원 시험지 차단이 걸리는지 확인한다 */
     paperCheck: (raw, k) => paperMismatchOf(raw || {}, keyPlan(entry(k)), entry(k)),
     normalize: (raw, k) => normalizeResult(raw || {}, entry(k), "ai", "test"),
+    chainSame: chainSame, buildPrompt: e => buildPrompt(e),
     /* 🧪 검증용 — 수식 동치 구제기·오판 의심 판정을 직접 돌려본다 */
     eq: (a, b) => eqSameAnswer(a, b),
     eqSuspect: (a, b) => eqSuspect(a, b),
