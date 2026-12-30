@@ -447,7 +447,8 @@ function Finish-Job1($j) {
     $f = [string]$res.fail
     [void](Call @{ action = 'rescue-done'; id = $j.id; fail = $f.Substring(0, [Math]::Min(150, $f.Length)) }); $S.bad++; Log ('hold ' + $j.id.Substring(0, 8)); return
   }
-  if (@($res.items | Where-Object { $_ }).Count -eq 0) { Retry-Later $j 'no items'; return }
+  # 다른 회차·단원 시험지라는 답은 문항이 비어 있는 것이 정상이다 — 시험장이 '다른 시험지'로 알려 준다
+  if ($res.paper_mismatch -ne $true -and @($res.items | Where-Object { $_ }).Count -eq 0) { Retry-Later $j 'no items'; return }
   $head = ConvertTo-Json @{ action = 'rescue-done'; staff_code = $script:Code; id = $j.id; model = 'claude-code' } -Compress
   [void](Post ($head.Substring(0, $head.Length - 1) + ',"result":' + $raw + '}'))
   $S.done++
@@ -519,7 +520,10 @@ $own = $false; try { $own = $mx.WaitOne(0) } catch [Threading.AbandonedMutexExce
 if (-not $own) { return }
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $f = New-Object System.Windows.Forms.Form
-$f.Text = 'GNS 채점 로봇'; $f.Width = 460; $f.Height = 210; $f.StartPosition = 'CenterScreen'; $f.WindowState = 'Minimized'; $f.MaximizeBox = $false
+$f.Text = 'GNS 채점 로봇'; $f.Width = 460; $f.Height = 210; $f.StartPosition = 'CenterScreen'; $f.MaximizeBox = $false; $f.ShowInTaskbar = $true
+try { $f.Icon = New-Object System.Drawing.Icon((Join-Path $Dir 'gns.ico'), 32, 32) } catch { }
+# 켜진 것을 알 수 있게 15초 보여 주고 작업 표시줄로 내려간다
+$script:hideAt = (Get-Date).AddSeconds(15)
 $f.Font = New-Object System.Drawing.Font('Malgun Gothic', 12)
 $l = New-Object System.Windows.Forms.Label
 $l.Dock = 'Fill'; $l.TextAlign = 'MiddleCenter'
@@ -542,6 +546,7 @@ $t.Add_Tick({
   $bt.Visible = ($S.state -eq 'login')
   if ($S.state -eq 'login' -and $script:last -ne 'login') { $f.WindowState = 'Normal'; $f.Activate() }
   $script:last = $S.state
+  if ($script:hideAt -and (Get-Date) -gt $script:hideAt) { $script:hideAt = $null; if ($S.state -eq 'ok') { $f.WindowState = 'Minimized' } }
   $t.Start()
 })
 $t.Start()
@@ -592,10 +597,19 @@ try {
   $o = New-Object System.Windows.Forms.Button
   $o.Text = '확인'; $o.Dock = 'Bottom'; $o.Height = 46; $o.DialogResult = 'OK'
   $f.Controls.Add($b); $f.Controls.Add($o); $f.AcceptButton = $o
+  # 전에 넣어 둔 코드가 있으면 다시 묻지 않는다
+  $keep = ''
+  try {
+    $sec = ConvertTo-SecureString ([IO.File]::ReadAllText((Join-Path $dir 'code.txt')).Trim())
+    $keep = (New-Object Net.NetworkCredential('', $sec)).Password
+  } catch { }
   while ($true) {
-    $b.Text = ''; $f.ActiveControl = $b
-    if ($f.ShowDialog() -ne 'OK') { Say '취소했어요. 다시 하려면 이 파일을 더블클릭해 주세요.'; return }
-    $code = $b.Text.Trim()
+    if ($keep) { $code = $keep; $keep = '' }
+    else {
+      $b.Text = ''; $f.ActiveControl = $b
+      if ($f.ShowDialog() -ne 'OK') { Say '취소했어요. 다시 하려면 이 파일을 더블클릭해 주세요.'; return }
+      $code = $b.Text.Trim()
+    }
     if (-not $code) { continue }
     try {
       $body = [Text.Encoding]::UTF8.GetBytes((ConvertTo-Json @{ action = 'rescue-list'; staff_code = $code } -Compress))
@@ -647,6 +661,9 @@ try {
   try { Copy-Item -LiteralPath $tmp -Destination $where -Force } catch { $where = Join-Path $desk ($pick.BaseName + ' (로봇).lnk'); Copy-Item -LiteralPath $tmp -Destination $where -Force }
   Remove-Item -LiteralPath $tmp
   $name = [IO.Path]::GetFileNameWithoutExtension($where)
+  # 켜져 있던 예전 로봇만 끄고 새 로봇을 켠다
+  Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -and $_.CommandLine.Contains('robot.ps1') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+  Start-Sleep -Seconds 1
   Start-Process powershell -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File "' + $robot + '"')
   Say ('다 됐어요! 채점 로봇이 지금 켜졌어요. 내일부터는 학원 상표로 바뀐 [' + $name + '] 아이콘만 누르면 채점 로봇도 함께 켜져요.')
 } catch { Say ('안 됐어요. 이 화면을 캡처해서 보내 주세요: ' + $_.Exception.Message) }
