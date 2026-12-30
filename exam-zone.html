@@ -2658,6 +2658,19 @@ create policy gns_state_rw on public.gns_state
     if ([1, 2, 3].some(n => { const m = $("#manualScore" + n); return m && m.value; })) return false;
     return clearStudent();
   }
+  /* ⏳ 어떤 까닭으로든 이름이 남았으면 — 자리에 시험지가 없고 3분 동안 아무도 만지지 않으면 저절로 비운다 (2026-12-30 원장님)
+     (새로 고침 뒤 마지막 학생이 다시 뜨거나, 다른 채점이 도는 중이라 바로 못 비운 경우) */
+  const IDLE_BLANK_MS = 3 * 60 * 1000;
+  let idleAt = Date.now(), idleSid = null;
+  ["pointerdown", "keydown", "wheel"].forEach(n => document.addEventListener(n, () => { idleAt = Date.now(); }, { capture: true, passive: true }));
+  setInterval(() => {
+    try {
+      if (currentId !== idleSid) { idleSid = currentId; idleAt = Date.now(); return; }
+      if (!currentId || Date.now() - idleAt < IDLE_BLANK_MS) return;
+      if (SCAN.waitK || running) { idleAt = Date.now(); return; }
+      clearStudentIfDone(currentId);
+    } catch (e) { }
+  }, 10000);
   function rememberStudent(id) {
     if (!id) return;
     try { localStorage.removeItem(BLANK_KEY); } catch (e) { }

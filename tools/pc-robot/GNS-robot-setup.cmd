@@ -496,6 +496,76 @@ function Status-Text {
   return '시험지를 기다리는 중'
 }
 
+# 아이콘을 누르면 클로드 앱 창도 눈에 보이게 — 화면이 두 대면 시험장과 다른 화면에 놓는다
+$ShowSrc = @'
+using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
+public class GnsWin {
+  delegate bool Cb(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(Cb c, IntPtr l);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);
+  [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int t, uint f);
+  [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool r);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
+  public static List<object[]> All() {
+    List<object[]> r = new List<object[]>();
+    EnumWindows(delegate(IntPtr h, IntPtr l) {
+      if (!IsWindowVisible(h)) return true;
+      StringBuilder s = new StringBuilder(300); GetWindowText(h, s, 300);
+      if (s.Length > 0) { uint p; GetWindowThreadProcessId(h, out p); r.Add(new object[] { h, (int)p, s.ToString() }); }
+      return true;
+    }, IntPtr.Zero);
+    return r;
+  }
+  // 맨 앞으로 꺼내되 글자를 치던 창은 빼앗지 않는다
+  public static void Top(IntPtr h) { SetWindowPos(h, new IntPtr(-1), 0, 0, 0, 0, 0x13); SetWindowPos(h, new IntPtr(-2), 0, 0, 0, 0, 0x13); }
+}
+'@
+$W = @{ end = (Get-Date).AddSeconds(45); ask = (Get-Date).AddSeconds(8); shown = $false }
+function Get-AppIds { return @(Get-Process -Name claude -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path -ne $script:Exe } | ForEach-Object { $_.Id }) }
+function Get-Wins {
+  $app = Get-AppIds; $r = @{ app = $null; exam = $null }
+  foreach ($w in [GnsWin]::All()) {
+    if (-not $r.app -and $app -contains $w[1]) { $r.app = $w[0] }
+    elseif (-not $r.exam -and $w[2] -like '*시험장*' -and $w[2] -notlike 'GNS 채점 로봇*') {
+      $n = (Get-Process -Id $w[1] -ErrorAction SilentlyContinue).ProcessName
+      if ($n -in 'msedge', 'chrome', 'whale') { $r.exam = $w[0] }
+    }
+  }
+  return $r
+}
+function Get-ScreenOf($h) { return [System.Windows.Forms.Screen]::FromHandle($h).DeviceName }
+function Show-App($h) { if ([GnsWin]::IsIconic($h)) { [void][GnsWin]::ShowWindow($h, 9) }; [GnsWin]::Top($h) }
+function Move-App($h, $from) {
+  $o = [System.Windows.Forms.Screen]::AllScreens | Where-Object { $_.DeviceName -ne $from } | Select-Object -First 1
+  if (-not $o) { return }
+  $big = [GnsWin]::IsZoomed($h)
+  if ($big) { [void][GnsWin]::ShowWindow($h, 9) }
+  $a = $o.WorkingArea; $x = [int]($a.Width * 0.05); $y = [int]($a.Height * 0.05)
+  [void][GnsWin]::MoveWindow($h, $a.X + $x, $a.Y + $y, $a.Width - 2 * $x, $a.Height - 2 * $y, $true)
+  if ($big) { [void][GnsWin]::ShowWindow($h, 3) }
+  [GnsWin]::Top($h)
+}
+function Open-App { if (@(Get-AppIds).Count) { Start-Process 'claude://' } }
+# 끝났으면 $true. 창이 뜰 때까지 1초마다 다시 본다 (한 번만 꺼내고, 그 뒤 원장님이 내리면 건드리지 않는다)
+function Step-Show {
+  if ((Get-Date) -gt $W.end) { if (-not $W.shown) { Log 'app window not found' }; return $true }
+  $x = Get-Wins
+  if (-not $x.app) {
+    # 창 없이 숨어 켜져 있으면 앱을 한 번 불러 창을 띄운다
+    if ($W.ask -and (Get-Date) -gt $W.ask) { $W.ask = $null; Open-App }
+    return $false
+  }
+  if (-not $W.shown) { Show-App $x.app; $W.shown = $true; Log 'app shown' }
+  if (-not $x.exam) { return $false }
+  $s = Get-ScreenOf $x.exam
+  if ((Get-ScreenOf $x.app) -eq $s) { Move-App $x.app $s; Log 'app moved' }
+  return $true
+}
+
 # 켜지다 멈추면 숨은 창에서 조용히 끝나지 않고 이유를 보여 준다
 trap {
   Log ('stop ' + $_.Exception.Message)
@@ -517,8 +587,14 @@ if ($TestSeconds) {
 # 두 번 눌러도 로봇은 하나만
 $mx = New-Object Threading.Mutex($false, 'GNS-Grade-Robot')
 $own = $false; try { $own = $mx.WaitOne(0) } catch [Threading.AbandonedMutexException] { $own = $true }
-if (-not $own) { return }
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+$script:showing = $true
+try { Add-Type -TypeDefinition $ShowSrc } catch { $script:showing = $false; Log ('show ' + $_.Exception.Message) }
+if (-not $own) {
+  # 로봇이 이미 켜져 있으면 클로드 창만 꺼내 주고 끝난다
+  while ($script:showing) { try { if (Step-Show) { break } } catch { Log ('show ' + $_.Exception.Message); break }; Start-Sleep -Seconds 1 }
+  return
+}
 $f = New-Object System.Windows.Forms.Form
 $f.Text = 'GNS 채점 로봇'; $f.Width = 460; $f.Height = 210; $f.StartPosition = 'CenterScreen'; $f.MaximizeBox = $false; $f.ShowInTaskbar = $true
 try { $f.Icon = New-Object System.Drawing.Icon((Join-Path $Dir 'gns.ico'), 32, 32) } catch { }
@@ -539,6 +615,7 @@ $t = New-Object System.Windows.Forms.Timer
 $t.Interval = 1000
 $t.Add_Tick({
   $t.Stop()
+  if ($script:showing) { try { if (Step-Show) { $script:showing = $false } } catch { $script:showing = $false; Log ('show ' + $_.Exception.Message) } }
   try { Step } catch { Log ('step ' + $_.Exception.Message) }
   $m = Status-Text
   $l.Text = $m + "`n`n오늘 켠 뒤로 채점 $($S.done)장 · 보류 $($S.bad)장`n이 창은 닫지 말고 내려 두세요"
