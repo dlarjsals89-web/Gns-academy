@@ -4905,7 +4905,7 @@ create policy gns_state_rw on public.gns_state
     if (!e._autoSavePending && !(e._scanReceived && SCAN.autoSave)) return { ok: false, why: "스캔 감시 채점이 아님" };
     /* 👤 시험지 이름·자리 확인이 끝나지 않은 건 — 엉뚱한 학생 성적표에 들어가지 않게 보류 */
     if (e._autoHold) return { ok: false, why: e._autoHold };
-    if (!res) return { ok: false, why: e.lastError ? "AI 채점 실패" : "채점 결과 없음" };
+    if (!res) return { ok: false, why: rescueWaiting(e) ? "Claude 채점 기다리는 중" : e.lastError ? "AI 채점 실패" : "채점 결과 없음" };
     if (e.lastError) return { ok: false, why: "AI 채점 실패" };
     const src = res.src || e.src || "";
     if (src === "sample" || e.src === "sample") return { ok: false, why: "샘플 채점" };
@@ -10878,7 +10878,7 @@ create policy gns_state_rw on public.gns_state
       const e = entry(k), st = scanSlotState(k), res = e.result;
       let state = "empty", why = "";
       if (e.confirmed) state = "saved";
-      else if (grading && SCAN_UNIT.gradedK === k) state = "grading";
+      else if ((grading && SCAN_UNIT.gradedK === k) || rescueWaiting(e)) state = "grading";
       else if (e.lastError) { state = "fail"; why = String(e.lastError).slice(0, 60); }
       else if (res) {
         const v = scanSaveVerdict(k);
@@ -11342,17 +11342,24 @@ create policy gns_state_rw on public.gns_state
     box.hidden = false;
     if (weak) weak.innerHTML = (res.weak_points || []).map(w => "<span>보완 · " + esc(w) + "</span>").join("");
   }
+  /* 🤖 Claude에게 넘겨 점수를 기다리는 중 — 실패가 아니다 (2026-12-30: 기다리는 30초 동안 빨간 'AI 채점 실패'가 떠서 못 한 줄 알던 것) */
+  function rescueWaiting(e) { return !!(e && e.rescue && !e.rescue.done && !e.result && !e.confirmed); }
+  function paintErrBox(el, e) {
+    if (!el) return;
+    const msg = (!e.result && e.lastError) ? e.lastError : "", wait = rescueWaiting(e);
+    el.hidden = !msg;
+    el.style.background = wait ? "#EAF5FF" : "#FDECEC"; el.style.color = wait ? "#1C5D99" : "#A33226"; el.style.borderColor = wait ? "#9CC9F0" : "#E7A9A2";
+    el.textContent = !msg ? "" : wait && Date.now() - (e.rescue.at || 0) > 600000 ? "🤖 채점이 늦어지고 있어요 — PC 화면 맨 아래에 ‘GNS 채점 로봇’이 켜져 있는지 봐 주세요."
+      : wait ? "🤖 채점하고 있어요 — 1분쯤 뒤 점수가 저절로 붙어요. 다시 스캔하지 않아도 돼요."
+      : "⚠ AI 채점 실패 — 다시 시도하거나 원장님 PIN으로 아래 수동 점수를 입력하세요 · " + msg.slice(0, 120);
+  }
   function renderResult(k) {
     try { const e0 = entry(k); if (e0 && e0.result && fillMissing(e0, e0.result)) persistZone(); } catch (err) {}
     try { renderPhoto(k); } catch (err) {}
     const e = entry(k);
     const res = e.result;
     const ep = ensureErrBox(k);
-    if (ep) {
-      const msg = (!res && e.lastError) ? e.lastError : "";
-      ep.hidden = !msg;
-      ep.textContent = msg ? "⚠ AI 채점 실패 — 다시 시도하거나 원장님 PIN으로 아래 수동 점수를 입력하세요 · " + msg.slice(0, 120) : "";
-    }
+    paintErrBox(ep, e);
     /* 🚨 다른 단원 시험지 — 결과 카드 맨 위에 빨간 경고 배너 */
     const wb = ensureWrongBox(k);
     if (wb) {
@@ -11471,11 +11478,7 @@ create policy gns_state_rw on public.gns_state
         : ((res.official && res.official.partial) ? "원장님 최종 확정 (1쪽만 · PIN)" : "원장님 최종 확정 · 하늘섬 반영");
     }
     const ep2 = $("#errBox" + k);
-    if (ep2) {
-      const msg = e.lastError && !res ? e.lastError : "";
-      ep2.hidden = !msg;
-      ep2.textContent = msg ? "⚠ AI 채점 실패 — 다시 시도하거나 원장님 PIN으로 아래 수동 점수를 입력하세요 · " + msg.slice(0, 120) : "";
-    }
+    paintErrBox(ep2, e);
     const cbox = $("#confirmed" + k);
     if (cbox) cbox.hidden = !conf;
     if (conf) {
@@ -12652,9 +12655,9 @@ create policy gns_state_rw on public.gns_state
       const sample = !!(res && (res.src === "sample" || e.src === "sample"));
       out.push({
         key: key, sid: sid, k: k, unit: e.unit, stage: e.stage, name: stu.name, at: at,
-        fail: !!(e.lastError || sample || (res && res.wrongPaper)),
+        fail: !rescueWaiting(e) && !!(e.lastError || sample || (res && res.wrongPaper)),
         score: (res && res.score != null && !sample) ? Math.round(res.score) : null,
-        why: e.lastError ? "AI 채점 실패" : sample ? "샘플 점수 (AI 미연결)" : (res && res.wrongPaper) ? "다른 단원 시험지" : (e._autoHold || "원장님 확정 대기")
+        why: rescueWaiting(e) ? "🤖 채점하고 있어요" : e.lastError ? "AI 채점 실패" : sample ? "샘플 점수 (AI 미연결)" : (res && res.wrongPaper) ? "다른 단원 시험지" : (e._autoHold || "원장님 확정 대기")
       });
     });
     return out.sort((a, b) => (b.at || 0) - (a.at || 0));
