@@ -56,6 +56,7 @@ th{background:#f3f5fa;font-weight:600}.ok{color:var(--ok);font-weight:700}.no{co
 .ub-h{display:flex;align-items:baseline;gap:6px;font-size:12.5px;font-weight:800;margin-bottom:2px}
 .ub-h .ub-st{margin-left:auto;font-size:11px;font-weight:800;padding:1px 7px;border-radius:99px}
 .ub-h .ub-st.ok{background:#e3f5e9;color:#1f7a45}.ub-h .ub-st.no{background:#FFF4E5;color:#9A5B00}.ub-h .ub-st.mid{background:#fff4dc;color:#8a5a00}
+.ub-t{font-size:12px;font-weight:800;color:#444;margin:10px 0 5px;break-after:avoid;page-break-after:avoid}.ub-t:first-child{margin-top:2px}.ub-t small{color:#999;font-weight:700}
 .ub-row{display:flex;align-items:center;gap:3px;font-size:10px;margin-top:2px;flex-wrap:wrap}
 .ub-gap{font-size:9.5px;color:#999;white-space:nowrap}
 .ub-row .ub-k{width:34px;font-weight:800;color:#555;flex:none}
@@ -190,7 +191,7 @@ html.in-desk header .rnav{display:none}
 </section>
 <section id="rep" class="tab" hidden>
  <div class="card no-print"><h2>성적표 만들기</h2><div class="row">
-  <label>학생<select id="pS"></select></label><label>시작일<input type="date" id="pA"></label><label>종료일<input type="date" id="pB"></label><span class="qp" data-for="p" role="group" aria-label="기간 바로 고르기"><button type="button" class="b g" data-per="now">이번 달</button><button type="button" class="b g" data-per="prev">지난달</button><button type="button" class="b g" data-per="all">전체</button></span>
+  <label>학생<select id="pS"></select></label><label>학년·학기<select id="pU"><option value="">전체 학년</option></select></label><label>시작일<input type="date" id="pA"></label><label>종료일<input type="date" id="pB"></label><span class="qp" data-for="p" role="group" aria-label="기간 바로 고르기"><button type="button" class="b g" data-per="now">이번 달</button><button type="button" class="b g" data-per="prev">지난달</button><button type="button" class="b g" data-per="all">전체</button></span>
   <label>학원명<input id="pAc" value="GNS 영어수학"></label><label>담당 선생님<input id="pT" placeholder="원장님 이름"></label><label>단원 그래프<select id="pG"><option value="line">꺾은선</option><option value="bar">막대</option></select></label></div>
   <label style="margin-top:8px">선생님 코멘트<textarea id="pC" rows="3" placeholder="이번 기간의 학습 태도, 칭찬, 보완할 점을 적어 주세요."></textarea></label>
   <div class="row" style="margin-top:8px"><button class="b" id="pGo">성적표 만들기</button><button class="b g" id="pAuto">✍️ 코멘트 자동 작성</button><button class="b g" id="pAi">🤖 AI 분석 의견</button><button class="b g" id="pPr">🖨️ 인쇄 / PDF 저장</button><button class="b g" id="pSms">💬 이 학생 문자 보내기</button></div>
@@ -394,7 +395,7 @@ function fillSel(sel,all){const v=sel.value;sel.replaceChildren();if(all){const 
  if([...sel.options].some(o=>o.value===v))sel.value=v}
 function resultCell(p,t){return el("span",t?"📖 풀이해준 시험지":p?"통과":"다시 도전",p?"ok":"no")}
 function render(){
- ["rS","pS"].forEach(i=>fillSel($(i)));fillSel($("rF"),true);
+ ["rS","pS"].forEach(i=>fillSel($(i)));scopeFill();fillSel($("rF"),true);
  const f=$("rF").value;
  const rows=allRecords().filter(r=>!f||r.sid===f).sort((a,b)=>byTime(b,a));
  $("rCnt").textContent="("+rows.length+"건"+(LIVE.records.length?" · 실제 "+LIVE.records.length:"")+")";
@@ -857,7 +858,10 @@ function josa(w,a,b){const c=String(w).replace(/[^가-힣]+$/,"").slice(-1).char
 function unitBlocks(rs){
  const byU={},order=[];rs.forEach(r=>{if(!r.unit)return;if(!byU[r.unit]){byU[r.unit]=[];order.push(r.unit)}byU[r.unit].push(r)});
  if(!order.length)return "";
- return '<div class="ub-grid">'+order.map(u=>{
+ /* 배열 — 그래프 있는 단원 먼저, 점수만 있는 단원은 아래에 따로. 각각 교육과정(학년→단원) 순서 (2026-12-30 원장님) */
+ const UO=window.GNS&&GNS.UNIT_ORDER||Object.keys(UNIT_NAME),pos=u=>{const i=UO.indexOf(u);return i<0?1e4:i};order.sort((a,b)=>pos(a)-pos(b));
+ const hasG=u=>STG_ORDER.some(st=>byU[u].filter(r=>r.stage===st).length>1);
+ const card=u=>{
   const list=byU[u].slice().sort((a,b)=>(a.at||0)-(b.at||0)||String(a.date).localeCompare(String(b.date)));
   /* 단원 판정 — gns-curriculum.js 의 단계 수(계산력 없는 단원은 개념·응용 둘)만으로. 도전은 판정에서 빼고 옆에 따로 표시.
      판정은 이 기간 기록이 아니라 학생의 전체 기록(+진도표 conquest)으로 한다 */
@@ -869,14 +873,16 @@ function unitBlocks(rs){
    const chips=a.length<=5?a.map(chip).join(""):chip(a[0])+'<span class="ub-gap">⋯'+(a.length-3)+'번⋯</span>'+a.slice(-2).map(chip).join("");
    const res=firstPass>=0?'<span class="ub-res p">✅ '+(firstPass+1)+'번째'+(verOf(a[firstPass])&&verOf(a[firstPass])!==firstPass+1?' ('+verOf(a[firstPass])+'회차)':'')+' 통과</span>':'<span class="ub-res f">⏳ '+a.length+'번 응시 · 다시 도전</span>';
    return '<div class="ub-row"><span class="ub-k" style="color:'+STG_COL[st]+'">'+STG_SHORT[st]+'</span>'+chips+' '+res+'</div>'}).join("");
-  return '<div class="ub"><div class="ub-h">'+esc(unitName(u))+badge+'</div>'+(STG_ORDER.some(st=>list.filter(r=>r.stage===st).length>1)?unitChart(list):'')+rows+'</div>'}).join("")+'</div>'+
+  return '<div class="ub"><div class="ub-h">'+esc(unitName(u))+badge+'</div>'+(hasG(u)?unitChart(list):'')+rows+'</div>'};
+ const g1=order.filter(hasG),g2=order.filter(u=>!hasG(u)),grp=(t,a)=>a.length?(g1.length&&g2.length?'<div class="ub-t">'+t+' <small>'+a.length+'개</small></div>':'')+'<div class="ub-grid">'+a.map(card).join("")+'</div>':'';
+ return grp("📈 여러 번 도전한 단원",g1)+grp("✏️ 한 번씩 본 단원",g2)+
   '<div class="mut" style="font-size:10.5px;margin-top:4px">● 색이 찬 점 = 통과 · ○ 빈 점 = 다시 도전 · 점선 = 통과 기준 80점 · <span style="color:'+STG_COL.concept+'">개념</span> · <span style="color:'+STG_COL.calc+'">계산력</span> · <span style="color:'+STG_COL.app+'">응용</span> · 칩의 "2회 85" = 2회차 시험지 85점</div>'}
 function bars(rs){const w=620,h=150,n=rs.length,bw=Math.min(46,(w-40)/n-8);let s='<svg viewBox="0 0 '+w+' '+(h+34)+'" width="100%" role="img" aria-label="시험별 점수 막대 그래프"><line x1="30" y1="'+h+'" x2="'+w+'" y2="'+h+'" stroke="#999"/>';
  [0,50,100].forEach(v=>{const y=h-v*1.3;s+='<text x="0" y="'+(y+4)+'" font-size="10" fill="#666">'+v+'</text><line x1="30" y1="'+y+'" x2="'+w+'" y2="'+y+'" stroke="#e3e3e3"/>'});
  rs.forEach((r,i)=>{const x=40+i*((w-50)/n),bh=Math.max(1,r.score*1.3);s+='<rect x="'+x+'" y="'+(h-bh)+'" width="'+bw+'" height="'+bh+'" fill="'+(r.pass?"#14284b":"#c4453a")+'"/><text x="'+(x+bw/2)+'" y="'+(h-bh-4)+'" font-size="11" text-anchor="middle">'+(+r.score)+'</text><text x="'+(x+bw/2)+'" y="'+(h+14)+'" font-size="9" text-anchor="middle" fill="#555">'+(r.date||"").slice(5)+'</text>'});return s+"</svg>"}
 /* 🎯 통과까지 걸린 횟수 — 이번 달 vs 지난달 (단원·단계마다 처음 통과한 응시가 몇 번째였는지, 통과한 달 기준 평균) */
 function passPace(sid,B){
- const all=allRecords().filter(r=>r.sid===sid).sort((a,b)=>(a.at||0)-(b.at||0)||String(a.date).localeCompare(String(b.date)));
+ const all=allRecords().filter(r=>r.sid===sid&&inScope(r.unit)).sort((a,b)=>(a.at||0)-(b.at||0)||String(a.date).localeCompare(String(b.date)));
  const g={};all.forEach(r=>{if(!r.unit||!r.stage)return;(g[r.unit+"|"+r.stage]=g[r.unit+"|"+r.stage]||[]).push(r)});
  const end=(B&&B[0]!=="9")?B:ymd(new Date());
  const ym=String(end).slice(0,7),d=new Date(ym+"-01T00:00:00");d.setMonth(d.getMonth()-1);const pm=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
@@ -902,7 +908,22 @@ try{const m=JSON.parse(localStorage.getItem(PC_KEY)||"{}");if(m&&typeof m==="obj
 function pcSave(){const c=$("pC");if(c&&PC.sid!=null)PC.map[PC.sid]={t:c.value,per:PC.per,auto:PC.auto};
  const o={};Object.keys(PC.map).forEach(k=>{const m=PC.map[k];if(m&&String(m.t||"").trim())o[k]=m});try{localStorage.setItem(PC_KEY,JSON.stringify(o))}catch(e){}}
 let pcT=0;
-function perKey(){return ($("pA").value||"")+"~"+($("pB").value||"")}
+/* 🎓 학년·학기만 골라 성적표 내기 (2026-12-30 원장님) — 중2·중3을 같이 나가는 학생은 학년(학기)마다 따로 뽑는다.
+   학기 구분은 학교 교과서 순서. 초4(초3 내용이 섞임)·초6(분수·소수의 나눗셈이 두 학기에 걸침)·고등은 학년·과목으로만 나눈다 */
+const SEM2=new Set("e56-est e56-fracmul e56-cong e56-decmul e56-cuboid e56-avg e56-prob m1-basic m1-construct m1-planefig m1-solid m1-stat m2-trig m2-quad m2-sim m2-pyth m2-case m2-prob m2-stat m3-sin m3-circle m3-stat".split(" "));
+const SEM_G=["초5","중1","중2","중3"];
+function gradeOf(u){return UNIT_NAME[u]?UNIT_NAME[u].g:""}
+function semOf(u){const g=gradeOf(u);return SEM_G.includes(g)?(SEM2.has(u)?2:1):0}
+function scopeVal(){const x=$("pU");return x?x.value:""}
+function inScope(u,v){v=v==null?scopeVal():v;if(!v)return true;const [g,m]=v.split("|");return gradeOf(u)===g&&(!m||semOf(u)===+m)}
+function scopeName(v){v=v==null?scopeVal():v;if(!v)return "";const [g,m]=v.split("|");return g+(m?" "+m+"학기":"")}
+/* 고른 학생이 실제로 시험 친 학년·학기만 목록에 넣는다 */
+function scopeFill(){const x=$("pU"),v=x.value,sid=$("pS").value,c={};
+ allRecords().forEach(r=>{if(r.sid!==sid)return;const g=gradeOf(r.unit);if(!g)return;c[g]=(c[g]||0)+1;const m=semOf(r.unit);if(m)c[g+"|"+m]=(c[g+"|"+m]||0)+1});
+ x.replaceChildren();const add=(k,t)=>{const o=el("option",t);o.value=k;x.append(o)};add("","전체 학년");
+ Object.values(GRADE_LABEL).forEach(g=>{if(!c[g])return;add(g,g+(SEM_G.includes(g)?" 전체":"")+" ("+c[g]+"회)");[1,2].forEach(m=>{const k=g+"|"+m;if(c[k])add(k,"　"+g+" "+m+"학기 ("+c[k]+"회)")})});
+ x.value=[...x.options].some(o=>o.value===v)?v:""}
+function perKey(){const u=scopeVal();return ($("pA").value||"")+"~"+($("pB").value||"")+(u?"~"+u:"")}
 function commentSync(){const c=$("pC"),sid=$("pS").value;if(!c)return "";
  if(PC.sid!==sid){if(PC.sid!=null)PC.map[PC.sid]={t:c.value,per:PC.per,auto:PC.auto};else if(c.value.trim())PC.map[sid]={t:c.value,per:perKey(),auto:""};
   const m=PC.map[sid]||{t:"",per:perKey(),auto:""};c.value=m.t;PC.sid=sid;PC.per=m.per;PC.auto=m.auto}
@@ -918,17 +939,17 @@ function report(){
  const cst=commentSync();
  const sid=$("pS").value,s=findStudent(sid),A=$("pA").value||"0000-00-00",B=$("pB").value||"9999-99-99",sh=$("sheet");sh.replaceChildren();
  if(!s){sh.append(el("p","먼저 학생을 등록하거나 시험장 데이터를 읽어 주세요.","mut"));return}
- const rs=allRecords().filter(r=>r.sid===sid&&String(r.date)>=A&&String(r.date)<=B).sort(byTime);
+ const rs=periodRecs(sid,A,B),scn=scopeName();
  const avg=rs.length?Math.round(rs.reduce((a,r)=>a+r.score,0)/rs.length*10)/10:0,pc=rs.filter(r=>r.pass).length,max=rs.length?Math.max(...rs.map(r=>r.score)):0;
  const totalMs=rs.reduce((a,r)=>a+(+r.timeMs||0),0);
  if(A>B){sh.append(el("p","시작일이 종료일보다 늦어요. 날짜를 다시 골라 주세요.","mut"));return}
- if(cst==="stale"){const w=el("p","⚠ 선생님 코멘트는 다른 기간일 때 쓴 글이에요. 숫자가 맞는지 확인해 주세요. ","mut no-print"),k=el("button","이대로 쓰기","b g");k.onclick=()=>{PC.per=perKey();report()};w.append(k);sh.append(w)}
- const top=el("div",null,"top"),h=el("div");h.append(el("h1","학습 성적표"),el("div",$("pAc").value,"mut"));top.append(h,el("div",new Date().toLocaleDateString("ko-KR")+" 발행","mut"));sh.append(top);
+ if(cst==="stale"){const w=el("p","⚠ 선생님 코멘트는 다른 기간·학년일 때 쓴 글이에요. 숫자가 맞는지 확인해 주세요. ","mut no-print"),k=el("button","이대로 쓰기","b g");k.onclick=()=>{PC.per=perKey();report()};w.append(k);sh.append(w)}
+ const top=el("div",null,"top"),h=el("div");h.append(el("h1",(scn?scn+" ":"")+"학습 성적표"),el("div",$("pAc").value,"mut"));top.append(h,el("div",new Date().toLocaleDateString("ko-KR")+" 발행","mut"));sh.append(top);
  const inf=el("div",null,"info");[["학생",s.name+(s.grade?" ("+s.grade+")":"")],["평가 기간",(A[0]==="0"?"처음":A)+" ~ "+(B[0]==="9"?"현재":B)],["응시",rs.length+"회 / 통과 "+pc+"회"],["평균 · 최고",rs.length?avg+"점 · "+max+"점":"—"]].forEach(([k,v])=>{const d=el("div");d.append(el("span",k),el("b",v));inf.append(d)});sh.append(inf);
  SID_PASS=passMapOf(sid);
  const an=analyze(rs);
  sh.append(nowBox(s,sid,rs,an));
- if(!rs.length){sh.append(el("p","선택한 기간에 시험 기록이 없어요.","mut"));return}
+ if(!rs.length){sh.append(el("p",scn?"선택한 기간에 "+scn+" 시험 기록이 없어요. 기간을 ‘전체’로 바꿔 보세요.":"선택한 기간에 시험 기록이 없어요.","mut"));return}
  /* 단계별 점수 — 1·2·3단계를 한눈에 */
  const byStage={};
  rs.forEach(r=>{const k=r.stage||"etc";(byStage[k]=byStage[k]||[]).push(r)});
@@ -1035,6 +1056,9 @@ function nowBox(s,sid,rs,an){
  const past=id=>isFull(id)||stt[id]==="done",act=id=>!past(id)&&(unitNeed(id).some(st=>(pm[id]||{})[st])||stt[id]==="active");
  if(G&&G.UNIT_ORDER){const gk=s.raw&&s.raw.grade?String(s.raw.grade):(Object.keys(GRADE_LABEL).find(k=>GRADE_LABEL[k]===s.grade)||"");
   PL=window.GNS_PROG.place(G.UNIT_ORDER.map(id=>({id:id,tier:tierOf(id),full:isFull(id),past:past(id),active:act(id)})),gk);cur=PL.unit?PL.unit.id:""}
+ /* 학년·학기를 골랐으면 그 범위 안에서 하던 단원 → 아직 안 끝낸 첫 단원 */
+ const scn=scopeName(),su=scn&&G&&G.UNIT_ORDER?G.UNIT_ORDER.filter(id=>inScope(id)):[];
+ if(scn)cur=su.find(id=>act(id)||(!past(id)&&rs.some(r=>r.unit===id)))||su.find(id=>!past(id))||"";
  const tried=cur&&allRecords().some(r=>r.sid===sid&&r.unit===cur);
  let html="";
  if(cur){const need=unitNeed(cur),ps=pm[cur]||{},nd=need.filter(st=>ps[st]).length;
@@ -1044,8 +1068,9 @@ function nowBox(s,sid,rs,an){
  if(an&&an.retest&&an.retest.length)nx=an.retest[0]+" 다시 보기";
  else if(cur){const st=unitNeed(cur).find(k=>!(pm[cur]||{})[k]);if(st)nx=nmU(cur)+" "+stageName(st)+" 시험"}
  if(nx)html+='<div class="nx">🎯 다음 할 일: '+esc(nx)+'</div>';
- if(pg&&PL&&PL.done)html+='<div>🎉 <b>'+esc(PL.done)+'</b></div>';
- if(pg)html+='<div class="pg">🗺️ <span>'+esc(PL?PL.line:'')+' · 전체 <b>'+pg.total+'</b>단원 중 <b>'+pg.done+'</b>단원 완공</span><i><u style="width:'+pg.pct+'%"></u></i></div>';
+ if(scn){const d=su.filter(isFull).length;if(su.length)html+='<div class="pg">🗺️ <span>'+esc(scn)+' · <b>'+su.length+'</b>단원 중 <b>'+d+'</b>단원 완공</span><i><u style="width:'+Math.round(d/su.length*100)+'%"></u></i></div>'}
+ else if(pg&&PL&&PL.done)html+='<div>🎉 <b>'+esc(PL.done)+'</b></div>';
+ if(pg&&!scn)html+='<div class="pg">🗺️ <span>'+esc(PL?PL.line:'')+' · 전체 <b>'+pg.total+'</b>단원 중 <b>'+pg.done+'</b>단원 완공</span><i><u style="width:'+pg.pct+'%"></u></i></div>';
  html+='<small>각 단계 시험은 '+PASS+'점 이상이면 통과입니다. 단원은 필요한 단계(개념·계산력·응용, 계산력이 없는 단원은 개념·응용)를 모두 통과하면 완공입니다.</small>';
  box.innerHTML=html;return box}
 function autoComment(s,an){
@@ -1060,9 +1085,9 @@ function autoComment(s,an){
  L.push(an.pc===0||(an.rate<50&&an.retest.length)?"아직 통과하지 못한 시험은 수업 시간에 개념부터 다시 짚어 보겠습니다.":an.trend&&an.trend.d<=-5?"점수가 낮았던 부분은 수업 시간에 개념부터 다시 짚어 보겠습니다.":"지금처럼 꾸준히 하면 다음 단계도 충분히 해낼 수 있습니다.");
  return L.join("\n")}
 function cutSent(t,n){if(t.length<=n)return t;const h=t.slice(0,n),i=Math.max(h.lastIndexOf(". "),h.lastIndexOf("다."),h.lastIndexOf("요."),h.lastIndexOf("! "));return i>20?h.slice(0,i+2).trim():h.trim()+"…"}
-function smsText(s,rs,an,A,B,acad,tel){
+function smsText(s,rs,an,A,B,acad,tel,scn){
  const per=(A&&A[0]!=="0"?A.slice(5).replace("-","/"):"")+(B&&B[0]!=="9"?"~"+B.slice(5).replace("-","/"):A&&A[0]!=="0"?"~"+ymd(new Date()).slice(5).replace("-","/"):"");
- const L=["["+(acad||"GNS 영어수학")+"] "+s.name+" 학생 "+(per?per+" ":"")+"학습 결과 안내"];
+ const L=["["+(acad||"GNS 영어수학")+"] "+s.name+" 학생 "+(per?per+" ":"")+(scn?scn+" ":"")+"학습 결과 안내"];
  if(!an.n){L.push("이 기간에는 시험 기록이 없습니다.")}
  else{L.push("· 시험 "+an.n+"회 / 통과 "+an.pc+"회 / 평균 "+an.avg+"점 (최고 "+an.max+"점)");
   L.push("· "+(an.again?"다시 도전해서 "+an.again+"개를 통과했습니다. ":"")+trendText(an.trend,an));
@@ -1085,12 +1110,12 @@ function openSms(s,body){const ph=phoneOf(s.id);
  const row=el("div",null,"row");row.style.marginTop="8px";row.append(phIn,go,cp,x);
  box.append(el("h2",s.name+" 학부모 문자"),ta,row,el("p","보내기 전에 내용을 꼭 확인해 주세요. 문자는 원장님 휴대폰에서 직접 보내집니다.","mut"));
  document.querySelectorAll(".card[data-sms]").forEach(c=>c.remove());box.dataset.sms="1";document.body.append(box)}
-function periodRecs(sid,A,B){return allRecords().filter(r=>r.sid===sid&&String(r.date)>=A&&String(r.date)<=B).sort(byTime)}
+function periodRecs(sid,A,B,all){return allRecords().filter(r=>r.sid===sid&&(all||inScope(r.unit))&&String(r.date)>=A&&String(r.date)<=B).sort(byTime)}
 
 $("pAuto").onclick=()=>{const s=findStudent($("pS").value);if(!s)return;commentSync();const cv=$("pC").value.trim();if(cv&&cv!==String(PC.auto||"").trim()&&!confirm("직접 쓴 코멘트가 있어요. 자동으로 쓴 글로 바꿀까요?"))return;const A=$("pA").value||"0000-00-00",B=$("pB").value||"9999-99-99";commentSet(s.id,autoComment(s,analyze(periodRecs(s.id,A,B))),true);report()};
-$("pSms").onclick=()=>{if(commentSync()==="stale"&&!confirm("선생님 코멘트는 다른 기간일 때 쓴 글이에요. 그대로 문자에 넣을까요?\n(취소하면 코멘트를 먼저 고칠 수 있어요)"))return;const s=findStudent($("pS").value);if(!s)return;const A=$("pA").value||"0000-00-00",B=$("pB").value||"9999-99-99";const rs=periodRecs(s.id,A,B);openSms(s,smsText(s,rs,analyze(rs),A,B,$("pAc").value,$("mTel").value))};
+$("pSms").onclick=()=>{if(commentSync()==="stale"&&!confirm("선생님 코멘트는 다른 기간·학년일 때 쓴 글이에요. 그대로 문자에 넣을까요?\n(취소하면 코멘트를 먼저 고칠 수 있어요)"))return;const s=findStudent($("pS").value);if(!s)return;const A=$("pA").value||"0000-00-00",B=$("pB").value||"9999-99-99";const rs=periodRecs(s.id,A,B);openSms(s,smsText(s,rs,analyze(rs),A,B,$("pAc").value,$("mTel").value,scopeName()))};
 $("mGo").onclick=()=>{commentSync();const A=$("mA").value||"0000-00-00",B=$("mB").value||"9999-99-99",box=$("mList");box.replaceChildren();let n=0;
- allStudents().forEach(s=>{const rs=periodRecs(s.id,A,B);if(!rs.length)return;n++;const body=smsText(s,rs,analyze(rs),A,B,$("mAc").value,$("mTel").value);
+ allStudents().forEach(s=>{const rs=periodRecs(s.id,A,B,true);if(!rs.length)return;n++;const body=smsText(s,rs,analyze(rs),A,B,$("mAc").value,$("mTel").value);
   const row=el("div",null,"sms-row");const ta=el("textarea",null,"msg");ta.value=body;const ph=phoneOf(s.id);
   const go=el("a",ph?"📱 문자 앱 열기 ("+ph+")":"📱 문자 앱 열기 (번호 없음)","b");go.style.cssText="display:inline-block;text-decoration:none;padding:8px 14px;border-radius:8px;background:var(--navy);color:#fff";go.href=smsHref(ph,body);ta.oninput=()=>{go.href=smsHref(phoneOf(s.id),ta.value)};
   const cp=el("button","복사","b g");cp.onclick=()=>{ta.select();try{document.execCommand("copy")}catch(e){}if(navigator.clipboard)navigator.clipboard.writeText(ta.value).catch(()=>{});cp.textContent="복사됨"};
@@ -1175,7 +1200,7 @@ function perTxt(A,B){const f=v=>v&&v[0]!=="0"&&v[0]!=="9"?v.replace(/-/g,"."):""
 /* AI에게 보낼 사실 묶음 — 점수·단계·단원·오답 문항·약점·메모만 (지어내지 않게) */
 function aiFacts(s,rs){
  const an=analyze(rs),L=[];
- L.push("학생: "+s.name+(s.grade?" ("+s.grade+")":""));
+ L.push("학생: "+s.name+(s.grade?" ("+s.grade+")":""));if(scopeName())L.push("범위: "+scopeName()+" 시험만 (다른 학년·학기 이야기는 하지 않는다)");
  L.push("응시 "+an.n+"회 · 통과 "+an.pc+"회 · 통과율 "+an.rate+"% · 평균 "+an.avg+"점 · 최고 "+an.max+"점");
  if(an.trend)L.push("점수 흐름: 앞 절반 평균 "+an.trend.a+"점 → 뒤 절반 평균 "+an.trend.b+"점 ("+(an.trend.d>0?"+":"")+an.trend.d+"점)");
  if(an.streak)L.push("최근 연속 통과 "+an.streak+"회");
@@ -1244,7 +1269,7 @@ function hwPrompt(s,A,B,n){
  return ["너는 대구 봉무동 지엔에스(GNS)영어수학학원의 수학 선생님이다. 아래 학생의 오답 기록으로 '오답 맞춤 숙제'를 낸다.",
   "","[기록]",aiFacts(s,rs),"",
   "[출제 규칙]",
-  "- 총 "+n+"문항. "+(s.grade?s.grade+" " : "")+"수준의 실제 수학 문제를 새로 만든다. 기록에 나온 아직 통과 못 한 시험·낮은 점수 단원과 약점 개념을 중심으로 하고, 같은 유형의 틀린 문항 번호를 반드시 다시 다룬다.",
+  "- 총 "+n+"문항. "+(scopeName()||s.grade?(scopeName()||s.grade)+" " : "")+"수준의 실제 수학 문제를 새로 만든다. 기록에 나온 아직 통과 못 한 시험·낮은 점수 단원과 약점 개념을 중심으로 하고, 같은 유형의 틀린 문항 번호를 반드시 다시 다룬다.",
   "- 난이도는 1~2번 개념 확인, 3~"+Math.max(3,n-3)+"번 기본 계산, 그 뒤는 응용·서술형으로 올린다.",
   "- 문제는 학생이 종이에 혼자 풀 수 있게 조건과 값이 분명해야 하고, 답이 하나로 정해져야 한다.",
   "- 수식은 유니코드로 쓴다: ² ³ √ × ÷ ≤ ≥ ≠ π ∠ °, 분수는 3/4, 범위는 x ≥ 2 처럼. 그림이 필요한 문제는 내지 않는다.",
@@ -1267,7 +1292,7 @@ async function makeHomework(btn,again){
   return;
  }
  const n=+($("hN").value||8),sol=!!$("hSol").checked;
- HWCTX={sid:s.id,A:A,B:B,n:n,sol:sol};
+ HWCTX={sid:s.id,U:scopeVal(),A:A,B:B,n:n,sol:sol};
  setBusy(btn,true,"⏳ AI가 문제를 내는 중…");
  if($("hRe"))$("hRe").disabled=true;
  try{
@@ -1337,10 +1362,10 @@ function printHw(){
  setTimeout(()=>{try{window.print()}catch(e){}setTimeout(off,2000)},40);
 }
 $("hGo").onclick=()=>makeHomework($("hGo"));
-$("hRe").onclick=()=>{const b=$("hRe");if(HWCTX){commentSync();$("pS").value=HWCTX.sid;commentSync();$("pA").value=HWCTX.A==="0000-00-00"?"":HWCTX.A;$("pB").value=HWCTX.B==="9999-99-99"?"":HWCTX.B;$("hN").value=String(HWCTX.n);$("hSol").checked=!!HWCTX.sol}makeHomework(b,true)};
+$("hRe").onclick=()=>{const b=$("hRe");if(HWCTX){commentSync();$("pS").value=HWCTX.sid;scopeFill();$("pU").value=HWCTX.U||"";commentSync();$("pA").value=HWCTX.A==="0000-00-00"?"":HWCTX.A;$("pB").value=HWCTX.B==="9999-99-99"?"":HWCTX.B;$("hN").value=String(HWCTX.n);$("hSol").checked=!!HWCTX.sol}makeHomework(b,true)};
 $("hPr").onclick=printHw;
 $("pG").value=chartMode();$("pG").onchange=()=>{try{localStorage.setItem("gns-report-chart",$("pG").value)}catch(e){}if($("sheet").children.length)report()};
-$("pGo").onclick=report;$("pS").addEventListener("change",commentSync);$("pPr").onclick=()=>{report();document.body.classList.remove("print-hw");window.print()};
+$("pGo").onclick=report;$("pS").addEventListener("change",()=>{scopeFill();commentSync()});$("pU").onchange=()=>{if($("pS").value&&document.querySelector("#sheet h1,#sheet .info"))report();else commentSync()};$("pPr").onclick=()=>{report();document.body.classList.remove("print-hw");window.print()};
 const _render=render;render=function(){_render();renderIdle();paintAi()};
 reloadLive();paintAi();refreshCloud();
 </script><script src="gns-nav.js?v=14"></script>
