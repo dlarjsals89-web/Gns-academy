@@ -394,7 +394,7 @@ function Start-Job1($row) {
   $sha = [Security.Cryptography.SHA256]::Create()
   $h = [Convert]::ToBase64String($sha.ComputeHash($U8.GetBytes([string]$imgs[0])))
   $who = [string]$it.student_id + '|' + [string]$it.student_name
-  if ($S.seen.ContainsKey($h) -and $S.seen[$h] -ne $who) {
+  if ([string]$it.prompt -notlike '*[[]학생 확인됨]*' -and $S.seen.ContainsKey($h) -and $S.seen[$h] -ne $who) {
     [void](Call @{ action = 'rescue-done'; id = $row.id; fail = '같은 사진이 다른 학생 이름으로 또 있음 — 원장님 확인 필요' }); $S.bad++; Log 'same photo'; return
   }
   $S.seen[$h] = $who
@@ -420,6 +420,9 @@ function Start-Job1($row) {
 function Retry-Later($j, [string]$why) {
   $S.tries[$j.id] = 1 + [int]$S.tries[$j.id]
   # 세 번 안 되면 30분 쉬었다가 다시 — 그동안은 예전 10분 예약이 맡는다
+  if ($S.tries[$j.id] -ge 5 -and $why -match '^(not json|no items|send)') {
+    try { [void](Call @{ action = 'rescue-done'; id = $j.id; fail = '채점 로봇이 답을 다섯 번 만들지 못했어요' }); $S.bad++; Log ('give up ' + $j.id.Substring(0, 8)); return } catch { }
+  }
   $S.hold[$j.id] = (Get-Date).AddSeconds($(if ($S.tries[$j.id] -ge 3) { 1800 } else { 15 }))
   Log ('retry ' + $j.id.Substring(0, 8) + ' ' + $why)
 }
@@ -441,6 +444,8 @@ function Finish-Job1($j) {
   $a = $txt.IndexOf('{'); $z = $txt.LastIndexOf('}')
   $res = $null; $raw = ''
   if ($a -ge 0 -and $z -gt $a) { $raw = $txt.Substring($a, $z - $a + 1); try { $res = $raw | ConvertFrom-Json } catch { } }
+  # 수식 속 \frac 같은 역슬래시 하나 때문에 읽지 못한 답은 고쳐서 다시 읽는다
+  if (-not $res -and $raw) { $fx = [regex]::Replace($raw, '\\(\\|["/]|u[0-9a-fA-F]{4}|[bfnrt](?![a-zA-Z]))|\\', { param($q) if ($q.Length -gt 1) { $q.Value } else { '\\' } }); try { $res = $fx | ConvertFrom-Json; $raw = $fx } catch { } }
   if (-not $res) { Retry-Later $j 'not json'; return }
   if (-not (Test-Waiting $j.id)) { Log ('already done ' + $j.id.Substring(0, 8)); return }
   if ($res.fail) {
@@ -449,6 +454,7 @@ function Finish-Job1($j) {
   }
   # 다른 회차·단원 시험지라는 답은 문항이 비어 있는 것이 정상이다 — 시험장이 '다른 시험지'로 알려 준다
   if ($res.paper_mismatch -ne $true -and @($res.items | Where-Object { $_ }).Count -eq 0) { Retry-Later $j 'no items'; return }
+  if ($null -eq $res.items) { $raw = '{"items":[],' + $raw.Substring(1) }   # 서버는 items 가 꼭 있어야 받는다
   $head = ConvertTo-Json @{ action = 'rescue-done'; staff_code = $script:Code; id = $j.id; model = 'claude-code' } -Compress
   [void](Post ($head.Substring(0, $head.Length - 1) + ',"result":' + $raw + '}'))
   $S.done++

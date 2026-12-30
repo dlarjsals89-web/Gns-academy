@@ -483,11 +483,12 @@ html.gns-app-simple body{zoom:1.15}
     function pvEl(){
       var v=document.getElementById('phView');if(v)return v;
       v=document.createElement('div');v.id='phView';
-      v.innerHTML='<div class="pv-top"><b id="pvT"></b><span id="pvPg"></span><button type="button" data-pv="z">🔍 확대</button><button type="button" data-pv="x">닫기</button></div><div class="pv-sc"><div class="pv-wrap" id="pvW"><img id="pvI" alt=""><div id="pvM"></div></div><div class="pv-more" id="pvN"></div></div>';
+      v.innerHTML='<div class="pv-top"><b id="pvT"></b><span id="pvPg"></span><button type="button" data-pv="pen" style="background:#F6B93B;color:#3d2600">✏️ 펜으로 다시 풀기</button><button type="button" data-pv="z">🔍 확대</button><button type="button" data-pv="x">닫기</button></div><div class="pv-sc"><div class="pv-wrap" id="pvW"><img id="pvI" alt=""><div id="pvM"></div></div><div class="pv-more" id="pvN"></div></div>';
       document.body.appendChild(v);
       v.addEventListener('click',function(e){
         var b=e.target.closest('[data-pv]');if(!b)return;var a=b.getAttribute('data-pv');
         if(a==='x'){v.style.display='none';return;}
+        if(a==='pen'){var it=PV.it;if(it&&window.GnsPen)GnsPen.open({key:'my|'+it.unit+'|'+it.stage+'|'+it.at,title:document.getElementById('pvT').textContent,start:PV.pg,pages:it.urls.map(function(u,i){return {src:u,svg:function(R){return redPen(it,i,R);}};})});return;}
         if(a==='z'){PV.z=!PV.z;pvPaint();return;}
         if(/^p\d$/.test(a)){PV.pg=+a.slice(1);pvPaint();}
       });
@@ -541,6 +542,7 @@ html.gns-app-simple body{zoom:1.15}
   })();
 })();
 </script>
+<script src="gns-pen.js?v=1"></script>
 <script src="gns-web-session.js?v=10"></script>
 <script src="gns-nav.js?v=14" data-student-only="1"></script>
 </body>

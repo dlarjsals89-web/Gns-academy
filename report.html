@@ -715,6 +715,9 @@ async function phOpen(id){
   const head=el("div");head.className="row";head.style.cssText="justify-content:space-between;align-items:center;margin-bottom:10px";
   head.append(el("h2",(it.student_name||"")+" · "+(it.unit_label||unitName(it.unit))+" · "+stageName(it.stage)+" · "+(it.score!=null?it.score+"점":"")));
   const rb=el("button",rev[id]?"↩ 검토 취소":"✓ 검토 완료","b"+(rev[id]?" g":""));rb.onclick=()=>{phSetRev(id,!phRev()[id]);phOpen(id)};
+  if(it.photo1||it.photo2){const pb=el("button","✏️ 펜으로 다시 풀기","b g");pb.style.background="#F6B93B";pb.style.color="#3d2600";
+   pb.onclick=()=>window.GnsPen&&GnsPen.open({key:"arch|"+id,title:(it.student_name||"")+" · "+(it.unit_label||unitName(it.unit))+" · "+stageName(it.stage),pages:[it.photo1,it.photo2].map((p,i)=>p?{src:p,marked:drawn[i]}:null).filter(Boolean)});
+   head.append(pb)}
   head.append(rb);V.append(head);
   if(rec){
    const on=!!rec.taught,tb=el("button",on?"📖 풀이해준 시험지 ✓ (누르면 해제)":"📖 풀이해준 시험지로 표시","b"+(on?"":" g"));if(on){tb.style.background="#FFD600";tb.style.color="#3d2600"}
@@ -1321,4 +1324,5 @@ $("pGo").onclick=report;$("pS").addEventListener("change",commentSync);$("pPr").
 const _render=render;render=function(){_render();renderIdle();paintAi()};
 reloadLive();paintAi();refreshCloud();
 </script><script src="gns-nav.js?v=14"></script>
+<script src="gns-pen.js?v=1"></script>
 </body></html>
