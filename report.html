@@ -656,6 +656,9 @@ function phApplyDoc(stuDoc,exDoc,it,score,now,ex){ex=ex||{};
  ((st&&st.exams)||[]).forEach(x=>{if(x&&!x.void&&x.unit===it.unit&&x.stage===it.stage)cand.push(x)});
  cand.forEach(r=>{const d=Math.abs((+r.at||0)-cAt);if(d<45*60e3&&(!best||d<best.d))best={d:d,at:+r.at||0,mark:+r.passMark||PASS,taught:!!r.taught}});
  if(!best)return null;
+ /* ⏱ 푼 시간만 고치기 — 점수·통과·진도는 건드리지 않는다 */
+ if(ex.timeMs!==undefined){let n=0;const ft=r=>{if(r&&(+r.at||0)===best.at&&r.unit===it.unit&&r.stage===it.stage){r.timeMs=ex.timeMs;r.edAt=now;r.edBy="report";n++}};
+  ((exDoc&&exDoc.records)||[]).forEach(r=>{if(String(r&&r.studentId)===sid)ft(r)});if(st)(st.exams||[]).forEach(ft);return n?{timeMs:ex.timeMs,at:best.at}:null}
  const tau=ex.taught!=null?!!ex.taught:best.taught,pass=score>=best.mark&&!tau;let hit=0;
  const fix=r=>{if(r&&(+r.at||0)===best.at&&r.unit===it.unit&&r.stage===it.stage){r.score=score;r.pass=pass;if(tau)r.taught=1;else delete r.taught;if(ex.tq)r.tq=ex.tq;r.edAt=now;r.edBy="report";if(r.correct!=null)r.correct=score;hit++}};
  ((exDoc&&exDoc.records)||[]).forEach(r=>{if(String(r&&r.studentId)===sid)fix(r)});
@@ -700,6 +703,22 @@ async function phGoto(){
  if(b)phOpen(b.id);else phStat("⚠ 이 시험지 사진을 보관함에서 찾지 못했어요","no")}
 window.addEventListener("storage",e=>{if(e.key==="gns-report-goto-v1"&&e.newValue)phGoto()});
 setTimeout(phGoto,0);
+/* ⏱ 계산력 시험지의 푼 시간 — 저장이 끝난 뒤에도 여기서 넣고 고친다 (2026-12-30 원장님) */
+function phTimeBox(it,rec,id){
+ const w=el("div"),ms=rec&&+rec.timeMs>0?+rec.timeMs:0;w.className="row no-print";w.style.cssText="gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px;padding:8px 12px;border:1px solid #E3D3B8;background:#FFFBF2;border-radius:10px";
+ const mk=(l,v,max)=>{const i=el("input");i.type="number";i.min=0;i.max=max;i.inputMode="numeric";i.placeholder=l;i.setAttribute("aria-label","푼 시간 "+l);i.style.cssText="width:76px;text-align:center;font-size:17px";i.value=v;return i};
+ const m=mk("분",ms?Math.floor(ms/6e4):"",180),s=mk("초",ms?Math.round(ms/1000)%60:"",59),b=el("button","💾 시간 저장","b"),n=el("small",rec?(ms?"지금 기록: "+fmtDur(ms):"아직 시간이 없어요"):"⚠ 성적 기록을 찾지 못해 시간을 넣을 수 없어요","mut");
+ b.disabled=!rec;
+ b.onclick=async()=>{
+  const mv=m.value.trim(),sv=s.value.trim(),a=+(mv||0),c=+(sv||0);
+  if(!Number.isInteger(a)||!Number.isInteger(c)||a<0||a>180||c<0||c>59){n.textContent="⚠ 분은 0~180, 초는 0~59로 넣어 주세요";return}
+  const t=(a*60+c)*1000;if(!t&&!ms){n.textContent="⚠ 푼 시간을 분·초로 넣어 주세요";return}
+  if(!t&&!confirm("기록된 시간을 지울까요?"))return;
+  setBusy(b,true,"저장 중…");
+  try{const r=await phSyncRecord(it,null,{timeMs:t||null});phStat(r?(t?"✅ 푼 시간 "+fmtDur(t)+"를 저장했어요 (점수는 그대로)":"✅ 시간을 지웠어요"):"⚠ 성적 기록을 찾지 못했어요",r?"ok":"no");phOpen(id)}
+  catch(e){n.textContent="⚠ 저장 실패 · "+String(e.message||e);setBusy(b,false)}};
+ [m,s].forEach(i=>i.onkeydown=e=>{if(e.key==="Enter")b.click()});
+ w.append(el("b","⏱ 푼 시간"),m,el("span","분"),s,el("span","초"),b,n);return w}
 async function phOpen(id){
  const same=PH.cur===id&&!PHV.hidden,V=PHV;PH.cur=id;phRender();
  if(!same){V.hidden=false;V.replaceChildren(el("p","시험지 사진을 불러오는 중…","mut"));const r=PHROW.previousElementSibling;if(r)r.scrollIntoView({behavior:"smooth",block:"start"})}
@@ -727,6 +746,7 @@ async function phOpen(id){
     phOpen(id)};
    rb.before(tb)}
   V.append(el("p","확정 "+phDate(it.confirmed_at)+(it.exam_code?" · 시험지 코드 "+it.exam_code:"")+(rev[id]?" · 검토 "+phDate(rev[id]):""),"mut"));
+  if(it.stage==="calc")V.append(phTimeBox(it,rec,id));
   const pv=el("div");pv.className="pv";const im=el("div");im.className="imgs";
   for(const [i,p] of [it.photo1,it.photo2].entries()){if(!p)continue;
    const marks=onPg(i),src=drawn[i];
