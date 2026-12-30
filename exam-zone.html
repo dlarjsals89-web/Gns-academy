@@ -3621,6 +3621,7 @@ create policy gns_state_rw on public.gns_state
     const live = await shrink(dataUrl, 2200, 0.9);
     const saved = await shrink(live, 2200, 0.82);
     if (two) { e.photo2 = live; e.hasPhoto2 = true; } else { e.photo = live; e.hasPhoto = true; }
+    dropRescue(e);
     delete e._autoHold;               /* 새 사진이 들어오면 지난 이름 판정 보류는 효력이 없다 */
     e.result = null;
     e.confirmed = false;
@@ -4189,6 +4190,9 @@ create policy gns_state_rw on public.gns_state
     } catch (e) {}
   }
   /* 자리 비우기 — 기록·사진·표식을 모두 지운다 (사진은 보관 키로 옮긴 뒤) */
+  /* 자리에서 시험지를 빼거나 새 사진을 넣으면 앞 시험지의 Claude 채점 번호도 버린다
+     (남아 있으면 새 시험지가 넘어가지 않거나, 앞 시험지 점수가 새 시험지에 붙는다 — 2026-12-30) */
+  function dropRescue(e) { delete e.rescue; delete e._verRetried; delete e._wrongRetried; delete e._regrade; }
   async function scanClearSlot(k) {
     const e = entry(k);
     const hadPhoto = !!(e.photo || e.hasPhoto || e.photo2 || e.hasPhoto2);
@@ -4203,6 +4207,7 @@ create policy gns_state_rw on public.gns_state
     e.timeMs = null; e.ver = null; e.side = null; e.lastError = ""; e.partialOnly = false;
     delete e._autoHold; delete e._autoSavePending; delete e._autoUnitSwitched;
     delete e._paperPick; delete e._partialOk; delete e._scanReceived; delete e.coinGain; delete e.tMark;
+    dropRescue(e);
     try { photoDel(key, 1); photoDel(key, 2); } catch (err) {}
     persistZone();
     try { renderPhoto(k); renderResult(k); renderGauge(); renderKeyBar(k); } catch (err) {}
@@ -4593,6 +4598,7 @@ create policy gns_state_rw on public.gns_state
     if (from.tMark) to.tMark = from.tMark; else delete to.tMark;   /* 📖 풀이해준 시험지 표시도 따라간다 */
     to.src = snap.src;
     to.timeMs = null;                 /* 단계가 바뀌면 이전 타이머 기록은 무효 */
+    delete to.rescue; delete to._verRetried;
     to.ver = null; to.side = null;    /* 회차 시험지 코드도 단원·단계에 묶인다 */
     to.result = null; to.confirmed = false; to.score = null; to.at = 0; to.lastError = "";
     if (toKey !== fromKey) {
@@ -5996,7 +6002,7 @@ create policy gns_state_rw on public.gns_state
       const manual = unit !== c.unit || stage !== c.stage;
       c.unit = unit; c.stage = stage;
       c.result = null; c.confirmed = false; c.lastError = null; c.score = null;
-      delete c._autoHold; delete c._wrongRetried;
+      delete c._autoHold; dropRescue(c);
       if (manual) {           /* 원장님이 직접 고른 단원·단계 — 자동 인식·‘다른 시험지’ 전환이 다시 되돌리지 않게 */
         c._paperPick = { unit: unit, stage: stage, shotAt: c.shotAt || 0, manual: true };
         c._wrongRetried = true;
@@ -6548,7 +6554,7 @@ create policy gns_state_rw on public.gns_state
     const clr = ev.target.closest("[data-clear]");
     if (clr) {
       const k = Number(clr.dataset.clear), e = entry(k);
-      e.photo = null; e.thumb = null; e.store = null; e.hasPhoto = false; e.result = null; e.confirmed = false; e.score = null; e.src = null; e.at = 0; e.shotAt = 0; delete e.tMark;
+      e.photo = null; e.thumb = null; e.store = null; e.hasPhoto = false; e.result = null; e.confirmed = false; e.score = null; e.src = null; e.at = 0; e.shotAt = 0; delete e.tMark; dropRescue(e);
       photoDel(storeKey(k), 1);
       persistZone(); renderPhoto(k); renderResult(k); renderGauge(); renderKeyBar(k);
       toast("1쪽 사진을 지웠어요.");
@@ -6557,7 +6563,7 @@ create policy gns_state_rw on public.gns_state
     const clr2 = ev.target.closest("[data-clear2]");
     if (clr2) {
       const k = Number(clr2.dataset.clear2), e = entry(k);
-      e.photo2 = null; e.thumb2 = null; e.store2 = null; e.hasPhoto2 = false; e.result = null; e.confirmed = false; e.score = null; e.src = null; e.at = 0;
+      e.photo2 = null; e.thumb2 = null; e.store2 = null; e.hasPhoto2 = false; e.result = null; e.confirmed = false; e.score = null; e.src = null; e.at = 0; dropRescue(e);
       photoDel(storeKey(k), 2);
       persistZone(); renderPhoto(k); renderResult(k); renderGauge(); renderKeyBar(k);
       toast("2쪽 사진을 지웠어요.");
@@ -10706,31 +10712,50 @@ create policy gns_state_rw on public.gns_state
       toast("비상 채점반으로도 넘기지 못했습니다 · " + String(err && err.message || err).slice(0, 80) + " · 다시 채점하거나 수동 점수를 넣어 주세요");
     }
   }
-  /* 🔀 Claude가 ‘다른 시험지’라고 했는데 단원·단계는 같고 회차만 다르면 (예: 고른 것 v02 · 인쇄된 것 v01)
-     시험지에 인쇄된 회차로 바꿔 한 번만 다시 넘긴다 (2026-12-30 — 인쇄실이 마지막에 뽑은 회차로 골라 두던 시험지가 계속 0점으로 걸리던 것) */
-  function rescueOtherVer(x, raw) {
-    if (x._verRetried || !x.ver || !raw) return 0;
-    const pv = paperVerOf(raw.paper_code);
-    if (!pv || !pv.ver || pv.ver === Number(x.ver) || pv.stage !== x.stage) return 0;
-    const pick = normalizePaperPick({ unit_code: raw.paper_code, unit_title: raw.paper_title, stage: raw.paper_stage });
-    return pick && sheetUnit(pick.unit) === sheetUnit(x.unit) ? pv.ver : 0;
+  /* 🔀 Claude가 ‘다른 시험지’라고 했으면 시험지에 인쇄된 코드(예: m1-prime-03-v01)대로 단원·단계·회차를 바꿔 한 번만 다시 넘긴다
+     (2026-12-30 — 고른 것과 인쇄된 것이 달라 0점으로 걸린 시험지 8장이 모두 코드는 정확히 읽혀 있었다) */
+  async function rescueOther(x, raw) {
+    if (x._verRetried || !raw) return null;
+    const code = String(raw.paper_code || "").trim().toLowerCase(), pv = paperVerOf(code);
+    if (!pv || !pv.ver) return null;
+    const pick = normalizePaperPick({ unit_code: code, unit_title: raw.paper_title, stage: raw.paper_stage });
+    if (!pick || !UNIT[pick.unit]) return null;
+    const unit = sheetUnit(pick.unit) === sheetUnit(x.unit) ? x.unit : pick.unit, moved = unit !== x.unit || pv.stage !== x.stage;
+    if (moved && x._wrongRetried) return null;            /* 원장님이 단원·단계를 직접 고른 시험지는 되돌리지 않는다 */
+    if (!moved && pv.ver === Number(x.ver)) return null;
+    const t = { unit: unit, stage: pv.stage, ver: pv.ver };
+    if (examCode(t).replace(/-old$/, "") !== code || !(await verReady(t)) || !verSheet(t)) return null;
+    return { unit: unit, stage: pv.stage, ver: pv.ver, moved: moved, k: ({ concept: 1, calc: 2, app: 3, chal: 3 })[pv.stage] || 1 };
   }
-  async function rescueVerRetry(key, x, res, ver) {
-    const from = x.ver, who = { id: x.rescue.sid || x._inStu || currentId || "", name: x.rescue.name || x._inName || "" };
-    x._verRetried = 1; x.ver = ver;
-    for (const n of [1, 2]) {
-      const f = n === 1 ? "photo" : "photo2", h = n === 1 ? "hasPhoto" : "hasPhoto2";
-      if (!x[f] && x[h]) { try { x[f] = (await photoLoad(key, n)) || x[f]; } catch (err) { } }
+  async function rescueRetry(key, x, res, to) {
+    const who = { id: x.rescue.sid || x._inStu || currentId || "", name: x.rescue.name || x._inName || "" };
+    /* 단원·단계가 바뀌면 자리도 바뀐다 — 자리에 있던 것은 확인함으로 옮겨서 다시 채점한다 */
+    if (to.moved && key.indexOf("INBOX|") !== 0) {
+      const k = Number(key.split("|").pop());
+      if (key !== storeKey(k) || grading || !(await inboxPark(k, "🔀 다른 시험지로 읽혀 옮겨서 다시 채점"))) to = null;
+      else { const id = Object.keys(zone).find(q => q.indexOf("INBOX|") === 0 && zone[q].rescue && zone[q].rescue.id === x.rescue.id); if (id) { key = id; x = zone[id]; } else to = null; }
     }
-    const ok = !(x.hasPhoto && !x.photo) && !(x.hasPhoto2 && !x.photo2) && await rescueSend(x._inK || 1, x, "회차 자동 맞춤 " + from + "회→" + ver + "회", who);
+    const old = { unit: x.unit, stage: x.stage, ver: x.ver, _inK: x._inK };
+    let ok = false;
+    if (to) {
+      x._verRetried = 1; x.unit = to.unit; x.stage = to.stage; x.ver = to.ver;
+      if (to.moved) x._inK = to.k;
+      for (const n of [1, 2]) {
+        const f = n === 1 ? "photo" : "photo2", h = n === 1 ? "hasPhoto" : "hasPhoto2";
+        if (!x[f] && x[h]) { try { const d = await photoLoad(key, n); if (d && d.data) x[f] = d.data; } catch (err) { } }
+      }
+      ok = !(x.hasPhoto && !x.photo) && !(x.hasPhoto2 && !x.photo2) && !!(await rescueSend(x._inK || 1, x, "시험지 자동 맞춤 → " + examCode(x), who));
+    }
     if (ok) {
-      if (x._inWhy) x._inWhy = "🔀 " + from + "회가 아니라 " + ver + "회 시험지라서 " + ver + "회 정답표로 다시 채점하고 있어요";
-      toast("🔀 " + (who.name || "학생") + " 시험지는 " + ver + "회예요 — " + ver + "회 정답표로 다시 채점합니다");
+      const nm = (to.moved ? unitLabel(to.unit) + " " + ((STAGE_DEF[to.stage] || {}).short || "") + " " : "") + to.ver + "회";
+      if (x._inWhy) x._inWhy = "🔀 " + nm + " 시험지라서 그 정답표로 다시 채점하고 있어요";
+      toast("🔀 " + (who.name || "학생") + " 시험지는 " + nm + "예요 — 그 정답표로 다시 채점합니다");
       return;
     }
     /* 다시 넘기지 못했으면 예전처럼 ‘다른 시험지’로 알린다 */
-    x.ver = from; x.result = res; x.score = res.score; x.src = res.src; x.at = Date.now(); x.lastError = "";
-    if (x._inWhy) x._inWhy = "🚨 " + ver + "회 시험지인데 " + from + "회로 골라져 있어요 — 회차를 바꿔 다시 채점해 주세요";
+    x.unit = old.unit; x.stage = old.stage; x.ver = old.ver; if (old._inK) x._inK = old._inK;
+    x.result = res; x.score = res.score; x.src = res.src; x.at = Date.now(); x.lastError = "";
+    if (x._inWhy) x._inWhy = "🚨 다른 시험지로 읽혔어요 — 단원·회차를 바꿔 다시 채점해 주세요";
   }
   let rescueTimer = 0, rescueDue = 0;
   /* 이미 예약돼 있으면 그대로 둔다 — 스캔이 계속 들어올 때 확인이 자꾸 뒤로 밀리던 것 (2026-12-24) */
@@ -10746,10 +10771,13 @@ create policy gns_state_rw on public.gns_state
     if (!wait.length || !serverReady()) return;
     try {
       const j = await fnCall({ action: "rescue-poll", ids: wait.map(key => zone[key].rescue.id) }, 20000);
+      const others = {};
       /* 점수를 붙이기 전에 그 회차 정답표부터 받는다 — 못 받으면 다음 확인 때 다시 */
       for (const it of (j.items || [])) {
         const kk = it.status === "done" && it.result ? wait.find(q => zone[q] && zone[q].rescue && zone[q].rescue.id === it.id) : "";
-        if (kk) await verReady(zone[kk]);
+        if (!kk) continue;
+        await verReady(zone[kk]);
+        if (zone[kk] && it.result.paper_mismatch) others[it.id] = await rescueOther(zone[kk], it.result);
       }
       const again = [];
       (j.items || []).forEach(it => {
@@ -10767,8 +10795,7 @@ create policy gns_state_rw on public.gns_state
         if (x.result || x.confirmed || verPending(x)) return;
         const res = normalizeResult(it.result, x, "ai", "claude" + (it.model ? " · " + it.model : ""));
         res.via = "rescue";
-        const ov = res.wrongPaper ? rescueOtherVer(x, it.result) : 0;
-        if (ov) { x.rescue.done = true; again.push([key, x, res, ov]); return; }
+        if (res.wrongPaper && others[it.id]) { x.rescue.done = true; again.push([key, x, res, others[it.id]]); return; }
         /* 표기만 다른 답 구제 · 오판 의심 배지 — 이 기기 채점과 같은 규칙 */
         try { equivApply(x, res); } catch (ee) { }
         x.result = res; x.score = res.score; x.src = res.src; x.at = Date.now(); x.confirmed = false;
@@ -10778,7 +10805,7 @@ create policy gns_state_rw on public.gns_state
         if (key.indexOf("INBOX|") === 0) x._autoFin = 1;
         toast("🤖 Claude 채점 완료 · " + (x.rescue.name || "학생") + " " + res.score + "점 — 원장님 확인만 남았어요");
       });
-      for (const a of again) await rescueVerRetry(a[0], a[1], a[2], a[3]);
+      for (const a of again) await rescueRetry(a[0], a[1], a[2], a[3]);
       /* 아직 달라진 게 없으면 화면을 다시 그리지 않는다 — 5초마다 그리면 원장님이 만지던 칸이 흔들린다 */
       const news = (j.items || []).some(it => it.status !== "wait") || wait.some(q => zone[q] && Date.now() - (zone[q].rescue.at || 0) > 600000);
       if (news) {
