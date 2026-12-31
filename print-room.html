@@ -82,6 +82,7 @@ h1{margin:0;font-weight:900;color:var(--t3);line-height:1.2}
 .chips{display:flex;gap:12px;flex-wrap:wrap}
 .chips span{min-height:44px;padding:0 18px;border-radius:22px;background:var(--bg);font-size:17px;font-weight:700;display:inline-flex;align-items:center}
 .go{margin-top:auto;min-height:120px;border-radius:28px;border:0;background:#f08a24;color:#2b1700;display:flex;align-items:center;justify-content:center;gap:18px;font-size:clamp(32px,3.4vw,42px);font-weight:900;box-shadow:0 10px 26px rgba(240,138,36,.35)}
+.go3{margin-top:-8px;min-height:84px;border-radius:24px;border:3px solid var(--t3);background:#e2f4f2;color:var(--t3);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-weight:900;font-size:clamp(20px,2.3vw,27px)}.go3 small{font-size:15px;font-weight:700;color:#3f5f66}.go3:disabled{opacity:.55}.go3[hidden]{display:none}
 .go:disabled{background:#d9e4e4;color:#5d7676;box-shadow:none}
 .side{flex:0 0 clamp(240px,28vw,360px);display:flex;flex-direction:column;gap:14px}
 .side h2{margin:0;font-size:20px;font-weight:900;color:var(--t3)}
@@ -350,6 +351,7 @@ th{color:var(--t2);font-size:14px}
      <svg aria-hidden="true" width="50" height="50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>
      <span id="pGoT">인쇄하기</span>
     </button>
+    <button type="button" class="go3" id="pGo3" hidden><span id="pGo3T"></span><small id="pGo3S"></small></button>
    </div>
    <div class="side">
     <h2>회차</h2>
@@ -911,7 +913,19 @@ th{color:var(--t2);font-size:14px}
     paintSign("print");
     freshCur(cur);
   }
+  /* 📚 개념·계산력·응용을 같은 회차로 한 번에 (2026-12-31 원장님)
+     · 회차: 학생이 회차를 직접 눌렀으면 그 회차, 아니면 세 장 모두 아직 안 친 가장 앞 회차 · 계산력 없는 단원은 두 장 */
+  function setOf(st, u) {
+    const ss = u && u.from !== "up" ? STAGES.filter(s => (u.stages[s] || []).length) : [];
+    if (ss.length < 2) return null;
+    const vs = u.stages[ss[0]].filter(v => Number(v) && ss.every(s => u.stages[s].indexOf(v) >= 0));
+    if (!vs.length) return null;
+    const usedN = v => ss.filter(s => used(st, u.id, s, v)).length;
+    const v = sel.pick && vs.indexOf(sel.ver) >= 0 ? sel.ver : (vs.find(x => !usedN(x)) || vs[0]);
+    return { ss: ss, ver: v, used: usedN(v) };
+  }
   function drawPrint() {
+    $("pGo3").hidden = true;
     const us = unitsFor(cur), u = us.find(x => x.id === sel.unit);
     const none = !u;
     $("pStages").hidden = $("pChips").hidden = none; $("pEmpty").hidden = !none; $("pGo").disabled = none;
@@ -943,9 +957,15 @@ th{color:var(--t2);font-size:14px}
       return '<button type="button" data-v="' + v + '" class="' + (v === sel.ver ? "on " : "") + (x ? "used" : "") + '">' + (v ? v + "회" : "기본") + "<small>" + (x ? "응시함" + (x.score != null ? " " + x.score + "점" : "") : "새 시험지") + "</small></button>";
     }).join("");
     $("pGoT").textContent = "인쇄하기";
+    const g = setOf(cur, u);
+    $("pGo3").hidden = !g;
+    if (g) {
+      $("pGo3T").textContent = "📚 " + g.ver + "회 " + g.ss.length + "장 한번에 인쇄";
+      $("pGo3S").textContent = g.ss.map(s => STAGE[s].replace(/^[^가-힣]+/, "")).join(" · ") + (g.used ? " · 이미 친 시험지 " + g.used + "장 포함" : "");
+    }
   }
-  $("pStages").onclick = e => { const b = e.target.closest("button[data-s]"); if (!b || b.disabled) return; const u = unitsFor(cur).find(x => x.id === sel.unit); sel.stage = b.dataset.s; sel.ver = nextVer(cur, u, sel.stage); drawPrint(); };
-  $("pVers").onclick = e => { const b = e.target.closest("button[data-v]"); if (!b) return; sel.ver = Number(b.dataset.v); drawPrint(); };
+  $("pStages").onclick = e => { const b = e.target.closest("button[data-s]"); if (!b || b.disabled) return; const u = unitsFor(cur).find(x => x.id === sel.unit); sel.stage = b.dataset.s; sel.ver = nextVer(cur, u, sel.stage); sel.pick = false; drawPrint(); };
+  $("pVers").onclick = e => { const b = e.target.closest("button[data-v]"); if (!b) return; sel.ver = Number(b.dataset.v); sel.pick = true; drawPrint(); };
   $("pOther").onclick = () => {
     $("pickList").innerHTML = unitsFor(cur).map(u => { const s = nextStage(cur, u); return '<button type="button" data-u="' + esc(u.id) + '" class="' + (s ? "" : "done") + '"><b>' + (u.from !== "own" ? esc(u.tierLab) + " · " : "") + esc(u.name) + "</b><span>" + (u.from !== "own" ? FROM_LABEL[u.from] + " · " : "") + (s ? "다음 차례 " + STAGE[s] : "모두 통과") + "</span></button>"; }).join("");
     $("pick").hidden = false;
@@ -987,7 +1007,7 @@ th{color:var(--t2);font-size:14px}
   }
   /* 시험지를 #sheet 에 그린다 — 이름 칸에 학생 이름을 미리 찍어 둔다 (시험장이 누구 시험지인지 바로 알아보게) */
   async function paintSheet(sh, name) {
-    $("sheet").innerHTML = renderExam(Object.assign({}, sh, { _name: name || "" }));
+    $("sheet").innerHTML = [].concat(sh).map(x => renderExam(Object.assign({}, x, { _name: name || "" }))).join("");
     $("sheet").querySelectorAll("canvas[data-qr]").forEach(cv => { cv.width = 200; cv.height = 200; try { window.GNS_QR.draw(cv, cv.dataset.qr, { quiet: 2 }); } catch (er) { } });
     await Promise.all([...$("sheet").querySelectorAll("img")].map(im => im.complete ? Promise.resolve() : new Promise(r => { im.onload = im.onerror = r; })));
     await fontsForPrint();
@@ -1001,48 +1021,50 @@ th{color:var(--t2);font-size:14px}
     const step = () => { $("dCnt").textContent = n + "초 뒤 자동으로 처음 화면으로 돌아가요."; if (n-- <= 0) goHome(); };
     step(); doneT = setInterval(step, 1000);
   }
-  async function printHere(who, job) {
-    const sh = await loadSheet(job.u, job.s, job.v);
-    await paintSheet(sh, who.name);
-    const title = document.title; document.title = job.c + " " + who.name;
+  async function printHere(who, jobs) {
+    const shs = await Promise.all(jobs.map(j => loadSheet(j.u, j.s, j.v)));
+    await paintSheet(shs, who.name);
+    const title = document.title; document.title = jobs.map(j => j.c).join(" ") + " " + who.name;
     await new Promise(r => setTimeout(r, 60));
     window.print(); document.title = title;
   }
   let lastJob = null;
-  $("pGo").onclick = async () => {
-    if (!cur || !sel.unit) return;
-    const c = codeOf(sel.unit, sel.stage, sel.ver), btn = $("pGo");
-    btn.disabled = true; $("pGoT").textContent = "시험지 준비 중…";
+  $("pGo").onclick = () => { if (cur && sel.unit) printJobs([sel.stage], sel.ver, $("pGoT")); };
+  $("pGo3").onclick = () => { const g = cur && setOf(cur, unitsFor(cur).find(x => x.id === sel.unit)); if (g) printJobs(g.ss, g.ver, $("pGo3T")); };
+  async function printJobs(ss, ver, label) {
+    const btns = [$("pGo"), $("pGo3")];
+    btns.forEach(b => { b.disabled = true; }); label.textContent = "시험지 준비 중…";
     try {
       const who = cur, u = unitsFor(cur).find(x => x.id === sel.unit);
-      const job = { id: "j" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), c: c, u: sel.unit, s: sel.stage, v: Number(sel.ver) || 0, sid: String(who.id), n: who.name, at: Date.now() };
-      $("dWhat").innerHTML = esc(who.name) + " · " + esc((TIER_LABEL[who.grade] || "") + " " + (u ? u.name : "")) + "<br>" + STAGE[sel.stage] + " " + verName(sel.ver);
+      const unit = sel.unit, t0 = Date.now();
+      const jobs = ss.map((s, i) => ({ id: "j" + t0.toString(36) + Math.random().toString(36).slice(2, 6), c: codeOf(unit, s, ver), u: unit, s: s, v: Number(ver) || 0, sid: String(who.id), n: who.name, at: t0 + i }));
+      const markAll = () => jobs.forEach(j => mark(who, "print", j.c));
+      $("dWhat").innerHTML = esc(who.name) + " · " + esc((TIER_LABEL[who.grade] || "") + " " + (u ? u.name : "")) + "<br>" + ss.map(s => STAGE[s]).join(" · ") + " " + verName(ver) + (ss.length > 1 ? " (" + ss.length + "장)" : "");
       /* 🖥 PC로 바로 인쇄 — 원장님 PC의 ‘자동 인쇄 대기’ 창이 살아 있으면 요청만 보내고, 그 PC가 인쇄 창 없이 바로 뽑는다 */
       if (remoteOn()) {
-        const alive = await aliveRow(job);
+        const alive = await aliveRow(jobs[0]);
         if (alive) {
-          job.cls = jobClass(job.u);
-          job.st = alive;          /* 이 요청을 뽑을 대기 창 — 다른 대기 창은 건너뛴다 (두 장씩 나오던 문제) */
-          await queuePush(job);
-          lastJob = { who: who, job: job };
-          mark(who, "print", c);
+          jobs.forEach(j => { j.cls = jobClass(j.u); j.st = alive; });          /* 이 요청을 뽑을 대기 창 — 다른 대기 창은 건너뛴다 (두 장씩 나오던 문제) */
+          await queuePush(jobs);
+          lastJob = { who: who, jobs: jobs, id0: jobs[0].id };
+          markAll();
           doneScreen("프린터로 보냈어요");
-          watchAck(job, alive);
+          watchAck(jobs, alive);
           return;
         }
-        msg((await oldStationAlive(job)) ? "⚠️ 원장님 PC의 ‘자동 인쇄 대기’ 창이 예전 판이에요 — PC에서 그 창을 새로고침(F5)해 주세요 · 이번 장은 이 태블릿에서 인쇄합니다 (양면은 인쇄 설정에서 ‘양면’을 골라 주세요)" : "PC 자동 인쇄 창이 꺼져 있어요 — 이 태블릿에서 인쇄합니다", 9000);
+        msg((await oldStationAlive(jobs[0])) ? "⚠️ 원장님 PC의 ‘자동 인쇄 대기’ 창이 예전 판이에요 — PC에서 그 창을 새로고침(F5)해 주세요 · 이번 장은 이 태블릿에서 인쇄합니다 (양면은 인쇄 설정에서 ‘양면’을 골라 주세요)" : "PC 자동 인쇄 창이 꺼져 있어요 — 이 태블릿에서 인쇄합니다", 9000);
       }
-      await printHere(who, job);
-      mark(who, "print", c);
+      await printHere(who, jobs);
+      markAll();
       doneScreen("인쇄하고 있어요");
     } catch (er) {
       msg(er.status === 401 ? "인쇄 코드가 맞지 않아요. 선생님을 불러 주세요." : "시험지를 못 불러왔어요. 선생님을 불러 주세요.", 5000);
-    } finally { btn.disabled = false; $("pGoT").textContent = "인쇄하기"; }
-  };
+    } finally { btns.forEach(b => { b.disabled = false; }); if (cur && scr === "print") drawPrint(); else $("pGoT").textContent = "인쇄하기"; }
+  }
   $("dAltGo").onclick = async () => {
     if (!lastJob) return;
     clearInterval(doneT); $("dCnt").textContent = "";
-    try { await printHere(lastJob.who, lastJob.job); } catch (e) { msg("시험지를 못 불러왔어요. 선생님을 불러 주세요.", 5000); }
+    try { await printHere(lastJob.who, lastJob.jobs); } catch (e) { msg("시험지를 못 불러왔어요. 선생님을 불러 주세요.", 5000); }
     doneScreen("인쇄하고 있어요");
   };
 
@@ -1091,18 +1113,21 @@ th{color:var(--t2);font-size:14px}
     for (const id of rows) { try { const a = await rowGet(id); if (a.at && Date.now() - a.at < STATION_ALIVE_MS) return true; } catch (e) { } }
     return false;
   }
-  async function queuePush(job) {
+  async function queuePush(list) {
     const q = await rowGet(PQ_ROW);
     const jobs = (Array.isArray(q.jobs) ? q.jobs : []).filter(j => j && j.id && Date.now() - (j.at || 0) < JOB_TTL).slice(-30);
-    jobs.push(job);
-    await rowPut(PQ_ROW, { v: 1, jobs: jobs });
+    await rowPut(PQ_ROW, { v: 1, jobs: jobs.concat(list) });
   }
-  function watchAck(job, row) {
+  function watchAck(jobs, row) {   /* 여러 장이면 모두 나올 때까지 본다 · 이미 나온 장은 ‘직접 인쇄’에서 뺀다 */
+    const id0 = jobs[0].id, all = jobs.length;
     let tries = 0;
     const t = setInterval(async () => {
       tries++;
-      if (scr !== "done" || !lastJob || lastJob.job.id !== job.id) { clearInterval(t); return; }
-      try { const a = await rowGet(row || PA_ROW); if (a.done && a.done[job.id]) { clearInterval(t); $("dTitle").textContent = a.done[job.id].err ? "인쇄하지 못했어요" : "프린터에서 나오고 있어요"; if (a.done[job.id].err) $("dAlt").hidden = false; return; } } catch (e) { }
+      if (scr !== "done" || !lastJob || !lastJob.jobs.length || lastJob.id0 !== id0) { clearInterval(t); return; }
+      try { const a = await rowGet(row || PA_ROW); const dn = a.done || {}, okN = jobs.filter(j => dn[j.id] && !dn[j.id].err).length, bad = jobs.filter(j => dn[j.id] && dn[j.id].err).length;
+        if (okN + bad > 0 && okN < all) lastJob.jobs = jobs.filter(j => !dn[j.id] || dn[j.id].err);
+        if (okN + bad === all) { clearInterval(t); $("dTitle").textContent = bad ? (all > 1 ? all + "장 중 " + bad + "장을 인쇄하지 못했어요" : "인쇄하지 못했어요") : "프린터에서 나오고 있어요"; if (bad) $("dAlt").hidden = false; return; }
+        if (okN) $("dTitle").textContent = all + "장 중 " + okN + "장 나왔어요"; } catch (e) { }
       if (tries === 4) { $("dAlt").hidden = false; clearInterval(doneT); $("dCnt").textContent = "PC에서 아직 응답이 없어요. 조금만 기다리거나 아래 버튼을 눌러 주세요."; }
       if (tries >= 16) clearInterval(t);
     }, 1800);

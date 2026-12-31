@@ -58,6 +58,7 @@ input[type=password]{font:inherit;font-size:18px;padding:12px 14px;border:2px so
 #sheet{font-family:"Noto Sans KR","Noto Sans CJK KR",sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 #sheet .page{width:210mm;height:297mm;padding:10mm 12mm 11mm;position:relative;overflow:hidden;page-break-after:always;break-after:page;background:#fff}
 #sheet .page:last-child{page-break-after:auto;break-after:auto}
+#sheet .akp + .akp{page-break-before:always;break-before:page}
 #sheet .akp{width:210mm;padding:10mm 12mm;background:#fff;font-size:10.5pt;color:#111}
 #sheet .akp h1{font-size:15pt;margin:0 0 1mm;color:#15595a}#sheet .akp .sub{font-size:9.5pt;color:#555;margin-bottom:3mm;border-bottom:.6mm solid #1a9ea0;padding-bottom:2mm}
 #sheet .akp h2{font-size:11pt;margin:3mm 0 1.2mm;color:#15595a}
@@ -305,8 +306,10 @@ input[type=password]{font:inherit;font-size:18px;padding:12px 14px;border:2px so
     if (!u) return;
     $("pickT").textContent = u.tag + " " + u.title;
     const sts = ["concept", "calc", "app", "chal"].filter(s => u.stages[s]);
-    if (sts.indexOf(stage) < 0) stage = sts[0];
+    const three = ["concept", "calc", "app"].filter(s => u.stages[s]);   /* 📚 같은 회차를 한 번에 (2026-12-31 원장님) */
+    if (sts.indexOf(stage) < 0 && !(stage === "set" && three.length > 1)) stage = sts[0];
     $("stages").innerHTML = sts.map(s => '<button type="button" data-s="' + s + '" class="' + (s === stage ? "on" : "") + '">' + STAGE[s] + "</button>").join("") +
+      (three.length > 1 ? '<button type="button" data-s="set" class="' + (stage === "set" ? "on" : "") + '">📚 ' + three.length + "장 한번에</button>" : "") +
       (u.stages.calc ? "" : '<span class="mut" style="align-self:center">이 단원은 연산 시험이 없어요</span>');
     drawVers();
   }
@@ -326,14 +329,17 @@ input[type=password]{font:inherit;font-size:18px;padding:12px 14px;border:2px so
     const s = students().find(x => String(x.id) === $("stu").value);
     const o = {}, v = (s && s.exVer) || {}; Object.keys(v).forEach(k => { if (v[k] && !v[k].void) o[k] = v[k]; }); return o;
   }
+  /* 지금 고른 단계 — ‘한번에’면 개념·계산력·응용(있는 것만) */
+  function stagesNow() { return stage === "set" ? ["concept", "calc", "app"].filter(s => LIST.some(x => x.unit === unit && x.stage === s)) : [stage]; }
+  function codeFor(s, v) { return unit + "-" + STAGE_NO[s] + "-v" + String(v).padStart(2, "0"); }
   function drawVers() {
-    const vs = LIST.filter(x => x.unit === unit && x.stage === stage).map(x => x.version).sort((a, b) => a - b);
+    const ss = stagesNow(), of = s => LIST.filter(x => x.unit === unit && x.stage === s).map(x => x.version), rest = ss.slice(1).map(of);
+    const vs = of(ss[0]).filter(v => rest.every(a => a.indexOf(v) >= 0)).sort((a, b) => a - b);
     const used = usedMap();
     $("vers").innerHTML = vs.map(v => {
-      const c = unit + "-" + STAGE_NO[stage] + "-v" + String(v).padStart(2, "0");
-      const u = used[c];
+      const us = ss.map(s => used[codeFor(s, v)]).filter(Boolean), u = us[0];
       return '<button type="button" class="ver' + (u ? " used" : "") + '" data-v="' + v + '">' + String(v).padStart(2, "0") + "회" +
-        "<small>" + (u ? "응시함 " + (u.score != null ? u.score + "점" : "") : "인쇄") + "</small></button>";
+        "<small>" + (ss.length > 1 ? (u ? us.length + "장 응시함" : ss.length + "장 인쇄") : u ? "응시함 " + (u.score != null ? u.score + "점" : "") : "인쇄") + "</small></button>";
     }).join("");
   }
   $("vers").onclick = e => { const b = e.target.closest("button[data-v]"); if (!b) return; printOne(b, Number(b.dataset.v)); };
@@ -399,22 +405,22 @@ input[type=password]{font:inherit;font-size:18px;padding:12px 14px;border:2px so
       const l = await r.json(); return (Array.isArray(l) && l[0] && l[0].students) || {};
     } finally { clearTimeout(t); }
   }
-  async function toPc(c, v, key) {
+  async function toPc(list, c, v, key) {
     const cls = /^e\d/.test(unit) ? "elem" : "mid", rows = [PA_ROW + "-" + cls, PA_ROW, PA_ROW + "-" + (cls === "mid" ? "elem" : "mid")];
     let st = "";
     for (const id of rows) { try { const a = await row(id); if (a.at && Date.now() - a.at < 240000 && (!key || Number(a.v) >= 2)) { st = id; break; }   /* 생존 신호가 2분에 한 번 → 4분까지 살아 있음으로 (2026-12-24) */ } catch (e) { } }
     if (!st) return false;
-    const job = { id: "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), c: c, u: unit, s: stage, v: v, n: key ? "답지" : "원장님", d: 1, k: key ? 1 : 0, cls: cls, st: st, at: Date.now() };
+    const t0 = Date.now(), mine = list.map((x, i) => ({ id: "d" + t0.toString(36) + Math.random().toString(36).slice(2, 6), c: x.c, u: x.u, s: x.s, v: v, n: key ? "답지" : "원장님", d: 1, k: key ? 1 : 0, cls: cls, st: st, at: t0 + i }));
     const q = await row(PQ_ROW);
     const jobs = (Array.isArray(q.jobs) ? q.jobs : []).filter(j => j && j.id && Date.now() - (j.at || 0) < 600000).slice(-30);
-    jobs.push(job); await row(PQ_ROW, { v: 1, jobs: jobs });
+    await row(PQ_ROW, { v: 1, jobs: jobs.concat(mine) });
     msg("🖥 PC 프린터로 보냈어요 · " + c + (key ? " 답지" : ""), 15000);
     (async () => {
       for (let i = 0; i < 15; i++) {
         await new Promise(r => setTimeout(r, 2000));
         try {
-          const d = ((await row(st)).done || {})[job.id];
-          if (d) { msg(d.err ? "⚠ PC에서 인쇄하지 못했어요 · " + d.err : "🖨️ 프린터에서 나오고 있어요 · " + c, 6000); return; }
+          const dn = (await row(st)).done || {}, ds = mine.map(j => dn[j.id]).filter(Boolean), bad = ds.filter(d => d.err);
+          if (ds.length === mine.length) { msg(bad.length ? "⚠ PC에서 " + (mine.length > 1 ? mine.length + "장 중 " + bad.length + "장을 " : "") + "인쇄하지 못했어요 · " + bad[0].err : "🖨️ 프린터에서 나오고 있어요 · " + c, 6000); return; }
         } catch (e) { }
       }
       msg("⚠ PC에서 아직 대답이 없어요 — PC의 ‘시험장 + 자동인쇄’ 창과 프린터를 봐 주세요", 8000);
@@ -422,24 +428,25 @@ input[type=password]{font:inherit;font-size:18px;padding:12px 14px;border:2px so
     return true;
   }
   async function printOne(btn, v) {
-    const c = unit + "-" + STAGE_NO[stage] + "-v" + String(v).padStart(2, "0");
+    const list = stagesNow().map(s => ({ u: unit, s: s, c: codeFor(s, v) }));
+    const c = list.length > 1 ? unit + " " + v + "회 " + list.length + "장" : list[0].c;
     btn.classList.add("busy");
     try {
       if ($("optPc").checked) {
-        let sent = false; try { sent = await toPc(c, v, $("optKey").checked); } catch (e) { }
+        let sent = false; try { sent = await toPc(list, c, v, $("optKey").checked); } catch (e) { }
         if (sent) return;
         msg("PC 자동 인쇄 창이 꺼져 있어 이 기기에서 인쇄합니다 — PC에서 ‘GNS 시험장 + 자동인쇄’를 열어 두면 바로 나와요", 7000);
       }
       if ($("optKey").checked) {
-        const kk = KCACHE[c] || (KCACHE[c] = (await fn({ action: "key-get", code: c }, 30000)).key);
-        $("sheet").innerHTML = renderKey(kk);
+        const ks = await Promise.all(list.map(async x => KCACHE[x.c] || (KCACHE[x.c] = (await fn({ action: "key-get", code: x.c }, 30000)).key)));
+        $("sheet").innerHTML = ks.map(renderKey).join("");
         try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (er) { }
         document.title = c + " 답지";
         setTimeout(() => { window.print(); document.title = "GNS 시험지 인쇄 · 원장님 태블릿"; }, 60);
         return;
       }
-      const sh = CACHE[c] || (CACHE[c] = (await fn({ action: "sheet-get", code: c }, 30000)).sheet);
-      $("sheet").innerHTML = renderExam(sh);
+      const shs = await Promise.all(list.map(async x => CACHE[x.c] || (CACHE[x.c] = (await fn({ action: "sheet-get", code: x.c }, 30000)).sheet)));
+      $("sheet").innerHTML = shs.map(renderExam).join("");
       $("sheet").querySelectorAll("canvas[data-qr]").forEach(cv => { cv.width = 200; cv.height = 200; try { window.GNS_QR.draw(cv, cv.dataset.qr, { quiet: 2 }); } catch (er) { } });
       const imgs = [...$("sheet").querySelectorAll("img")].map(im => im.complete ? Promise.resolve() : new Promise(r => { im.onload = im.onerror = r; }));
       await Promise.all(imgs);
