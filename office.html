@@ -337,6 +337,15 @@ body.v3d #msg{position:fixed;top:calc(var(--hh,150px) + 110px);left:10px;right:7
 .drawer .logs{max-height:min(52vh,420px)}
 .drawer .dx{position:absolute;right:16px;top:6px;z-index:2;border:0;background:rgba(255,255,255,.15);color:#fff;border-radius:8px;width:32px;height:30px;font-size:16px;cursor:pointer}
 .drawer .logbox h3 small{margin-right:40px}
+.r-game .nm{flex-wrap:wrap}.r-game .nm b{flex:1 0 auto;max-width:100%}
+.meet2d{position:relative;display:flex;justify-content:center;gap:2px;padding:12px 8px 54px;background:linear-gradient(#e6dbf4 72%,#d3c0e6 72%);overflow:hidden}
+.meet2d figure{margin:0;flex:0 1 92px;min-width:0;text-align:center;display:flex;flex-direction:column;justify-content:flex-end}
+.meet2d figure i{align-self:center;max-width:100%;font:800 10.5px/1.25 inherit;font-style:normal;font-size:10.5px;color:#fff;background:var(--c,#8a97a6);border-radius:9px;padding:2px 6px}
+.meet2d img{width:100%;aspect-ratio:1;object-fit:contain;display:block}
+.meet2d:after{content:"";position:absolute;left:50%;width:min(92%,860px);transform:translateX(-50%);bottom:30px;height:40px;border-radius:12px;background:linear-gradient(#d29b62 62%,#a66f3f 62%);box-shadow:0 5px 0 rgba(60,40,20,.18)}
+@media(max-width:700px){.meet2d{padding-top:18px}.meet2d figure i{display:none}.meet2d img{width:150%;margin-left:-25%}}
+.meet2d b{position:absolute;z-index:1;bottom:6px;left:50%;transform:translateX(-50%);background:#a8524a;color:#fff;font-size:12px;border-radius:10px 10px 4px 4px;padding:7px 14px;border:2px solid #7e3a34}
+.desk .scene img.aipic{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain}
 .shd .scene img.hero{width:100%;height:100%;object-fit:contain;display:block;filter:drop-shadow(0 3px 2px rgba(0,0,0,.18))}
 .todo{position:fixed;left:10px;top:calc(var(--todo-top,118px) + env(safe-area-inset-top));z-index:120;width:min(320px,calc(100vw - 20px));background:#fffdf4;border:2px solid #15595a;border-radius:14px;box-shadow:0 10px 28px rgba(10,50,50,.25);font-size:13.5px;color:#1f3a3f;display:none}
 .todo.on{display:block}.todo h4{margin:0;display:flex;align-items:center;gap:6px;padding:9px 10px 7px 12px;font-size:14px;color:#15595a;cursor:pointer;user-select:none}
@@ -435,7 +444,7 @@ body.v3d #msg{position:fixed;top:calc(var(--hh,150px) + 110px);left:10px;right:7
 
   <div class="xrooms" id="xrooms"></div>
   <div class="zone-annex" id="annexZone" hidden><h2 class="zone">🏙️ 별관 · GNS 인사이트 센터<small>주식 분석팀 → (매일 13:00) → 사업전망팀 · 💚 건강관리팀</small></h2><div class="xrooms" id="annexRooms"></div></div>
-  <div class="zone-annex" id="gameZone" hidden><h2 class="zone">🎮 게임관 · GNS 게임 스튜디오<small>1층 로비 · 2층 기획팀 · 3~5층 준비 중</small></h2><div class="xrooms" id="gameRooms"></div></div>
+  <div class="zone-annex" id="gameZone" hidden><h2 class="zone">🎮 게임관 · GNS 게임 스튜디오<small>1층 로비 · 2층 기획실 (회의 테이블) · 3~5층 준비 중</small></h2><div class="xrooms" id="gameRooms"></div></div>
 
   <section class="logbox" style="grid-column:1/-1" aria-labelledby="h-log">
    <h3 id="h-log">📋 활동 기록<small id="lastAt">-</small></h3>
@@ -535,13 +544,14 @@ const ST={"대기":"idle","작업 중":"work","작업중":"work","검수 대기"
 const stKey=s=>ST[String(s||"").trim()]||"work";
 const BUB={idle:'Zz<span style="font-size:10px">z</span>',work:'<span class="dots"><i></i><i></i><i></i></span>',review:'🔍 확인해 주세요',done:'🎉 완료!',err:'❗ 도와주세요'};
 const TEAMS={exam:"d-exam",grade:"d-grade",notify:"d-notify",blog:"d-blog"};
-const ANNEX_T=["stock","auction","health"],GAME_T=["game"];
+const ANNEX_T=["stock","auction","health"],GAME_T=["game","gmeet"];
 const zoneOf=t=>ANNEX_T.includes(t)?"annexRooms":GAME_T.includes(t)?"gameRooms":"xrooms";
 const ADVICE="정보 정리용 팀 — 투자 판단과 결정은 원장님이 합니다";
 const HEALTH_NOTE="생활 습관 정리용 팀 — 진단·치료는 병원과 상담하세요";
 const TEAM_META={
  blog:{title:"✍️ 블로그팀",cls:"r-blog",note:"",wall:"",deco:""},
  game:{title:"🎮 게임 기획팀",cls:"r-game",note:"3층 개발팀 · 4층 디자인팀 · 5층 운영·이벤트팀은 실행에 들어가면 채워요",wall:"",deco:""},
+ gmeet:{title:"💬 2층 회의 테이블",cls:"r-game",note:"새 게임 ‘하늘재의 밤’을 함께 의논하는 자리예요. 회의 내용은 여기에 싣지 않아요",wall:"",deco:""},
  stock:{title:"📈 주식 분석팀",cls:"r-stock",note:ADVICE,flow:"📤 매일 13:00 사업전망팀에 보고 전달",wall:"ticker",deco:"stock"},
  dev:{title:"💻 시스템팀",cls:"r-dev",note:"시험장·사이트·앱 기능을 만들고 고쳐요",wall:"",deco:""},
  auction:{title:"🧭 사업전망팀",cls:"r-auction",note:"주식 분석팀의 분석을 받아 학원이 나아갈 방향을 근거와 함께 원장님께 보고해요",flow:"📨 매일 13:00 주식팀 보고 도착",wall:"map",deco:"auction"},
@@ -584,7 +594,7 @@ function teamRoom(t){
  const m=TEAM_META[t]||{title:"🗂️ "+t,cls:"r-gen",note:"",wall:"",deco:""};
  sec=document.createElement("section");sec.className="room "+m.cls;sec.dataset.team=t;
  sec.innerHTML=`<div class="wall"><div class="plaque">${esc(m.title)}<small class="xsub"></small></div><div class="sp"></div>${wallDeco(m.wall)}<div class="win"></div></div>`+
-  (m.note?`<div class="rnote">ℹ️ <span>${esc(m.note)}</span>${m.flow?`<span class="flow"><i>📄</i>${esc(m.flow)}</span>`:""}</div>`:"")+`<div class="ground"><div class="desks" data-deco="${esc(m.deco||"")}"></div></div>`;
+  (m.note?`<div class="rnote">ℹ️ <span>${esc(m.note)}</span>${m.flow?`<span class="flow"><i>📄</i>${esc(m.flow)}</span>`:""}</div>`:"")+(t==="gmeet"?`<div class="meet2d" aria-hidden="true"></div>`:"")+`<div class="ground"><div class="desks" data-deco="${esc(m.deco||"")}"></div></div>`;
  $(zoneOf(t)).appendChild(sec);return sec.querySelector(".desks");
 }
 
@@ -641,7 +651,28 @@ const CREW=[
  ["game-plan-art","game","디자인 기획","4층 디자인팀 준비 — 캐릭터·화면 방향 정리",82,"escher"],
  ["game-plan-event","game","이벤트 기획","5층 운영·이벤트팀 준비 — 이벤트·보상·테스트 계획",83,"tartaglia"]
 ].map(a=>({id:a[0],team:a[1],name:a[2],role:a[3],status:"대기",progress:0,total:0,note:"업무 지시 대기 중",sort:a[4],updated_at:null,hero:a[5]}));
-const withCrew=rows=>{const have=new Set(rows.map(r=>r.id));return rows.concat(CREW.filter(c=>!have.has(c.id)).map(c=>Object.assign({},c)))};
+/* 🎮 새 게임 '하늘재의 밤' + AI 회의 참석자 — 2층 회의 테이블에 모여 앉는다. 상태는 gns_office 에서 같은 id 줄을 Claude 가 일을 시작·끝낼 때 바꾼다.
+   · 메모 맨 앞의 [짧은 말] 은 이름표 글자가 된다. 예: "[4장 만드는 중] 4장을 만들고 있어요"
+   · 이 저장소와 표는 누구나 읽을 수 있다 → 줄거리·회의 내용은 적지 않는다. */
+const NEWGAME=[
+ ["hj-story","gmeet","이야기 담당","새 게임 ‘하늘재의 밤’ 대본","검수 대기","[6장까지 씀] 4~6장 대본을 다 썼어요. 원장님 의견을 기다려요",84,"oresme"],
+ ["hj-dev","gmeet","개발 담당","새 게임 ‘하늘재의 밤’ 만들기","대기","[4장 대기] 1~3장은 해볼 수 있어요. 4장은 일부만 만들었고 그림체가 정해지면 이어서 해요",90,"ctesibius"],
+ ["hj-art","gmeet","그림 담당","새 게임 ‘하늘재의 밤’ 그림체·인물","대기","[잠시 멈춤] 도트와 손그림을 비교하다가 AI 회의 뒤로 잠시 멈췄어요",95,"durer"],
+ ["ai-muse","gmeet","말랑이","뮤즈 · AI 회의 참석자","대기","[첫 질문 기다림] 회의방에 연결됐어요. 첫 질문을 받으면 의견을 내요",100,"ai-muse"],
+ ["ai-pickle1","gmeet","망고","피클 · AI 회의 참석자","대기","[아직 안 부름] 말랑이 답이 온 다음에 불러요",101,"ai-pickle1"],
+ ["ai-pickle2","gmeet","후추","피클 · AI 회의 참석자","대기","[아직 안 부름] 말랑이 답이 온 다음에 불러요",102,"ai-pickle2"],
+ ["ai-claude","gmeet","클로드","AI 회의 정리 담당","대기","[답 기다림] 답이 모이면 정리하고 제 의견도 내요",103,"ai-claude"]
+].map(a=>({id:a[0],team:a[1],name:a[2],role:a[3],status:a[4],progress:0,total:0,note:a[5],sort:a[6],updated_at:null,hero:a[7]}));
+CREW.push(...NEWGAME);
+const isNewGame=r=>/^(hj|ai)-/.test(r.id)&&GAME_T.includes(r.team);
+function newGameRow(r){
+ const m=String(r.note||"").match(/^\[([^\]]{1,24})\]\s*/),o=Object.assign({},r);
+ if(m){o.chip=m[1];o.note=r.note.slice(m[0].length)}
+ /* '작업 중'인데 하루 넘게 소식이 없으면 일하는 척하지 않고 쉬는 것으로 보여 준다 */
+ if(stKey(r.status)==="work"&&r.updated_at&&Date.now()-new Date(r.updated_at)>864e5){o.status="대기";o.chip="새 소식 없음";o.note="하루 넘게 새 소식이 없어요. 마지막 소식: "+o.note}
+ return o;
+}
+const withCrew=rows=>{const have=new Set(rows.map(r=>r.id));return rows.concat(CREW.filter(c=>!have.has(c.id)).map(c=>Object.assign({},c))).map(r=>isNewGame(r)?newGameRow(r):r)};
 
 /* ---------- 픽셀 캐릭터 ---------- */
 const LOOK={
@@ -760,7 +791,7 @@ function progHTML(r,big){
 function deskHTML(r){
  const st=stKey(r.status);
  return `<button type="button" class="desk st-${st}${r.id==="lead"?" lead":""}" data-id="${esc(r.id)}" aria-label="${esc(r.name)} · ${esc(r.status)} · 자세히 보기">
-  <div class="scene">${sprite(r.id)}<div class="bub">${BUB[st]}</div></div>
+  <div class="scene">${/^ai-/.test(r.hero||"")?`<img class="aipic" alt="" src="assets/heroes-s4/${heroName(r.hero)}.png">`:sprite(r.id)}<div class="bub">${BUB[st]}</div></div>
   <div class="info">
    <div class="nm"><b>${esc(r.name)}</b><span class="chip">${esc(r.chip||r.status||"작업 중")}</span></div>
    <div class="role">${esc(r.role||"")}</div>
@@ -790,6 +821,7 @@ function render(){
   const sig=list.map(r=>[r.id,r.status,r.progress,r.total,r.note,r.name,r.role,r.updated_at,r.chip].join("|")).join("~");
   if(box.dataset.sig===sig)continue;
   box.dataset.sig=sig;
+  if(t==="gmeet"){const m=box.closest(".room").querySelector(".meet2d");if(m)m.innerHTML=list.map(r=>`<figure><i class="st-${stKey(r.status)}">${esc(r.chip||r.status)}</i><img alt="" src="assets/heroes-s4/${heroName(r.hero||autoHero(r.id))}.png"></figure>`).join("")+"<b>원장님 자리</b>"}
   box.innerHTML=(list.length?list.map(deskHTML).join(""):'<div class="empty">아직 자리가 비어 있어요</div>')+(t==="exam"?boardHTML(list):"")+(box.dataset.deco?decoHTML(box.dataset.deco):"");
  }
  // 합계
@@ -1260,7 +1292,7 @@ const ANNEX_FIXED=[
  {key:"health",teams:["health"],label:"건강관리팀",short:"건강관리",theme:"health"}];
 const GAME_FIXED=[
  {key:"globby",teams:[],label:"게임관 로비",short:"로비",theme:"globby",lobby:true},
- {key:"game",teams:["game"],label:"게임 기획팀",short:"기획",theme:"game"},
+ {key:"game",teams:["game","gmeet"],label:"게임 기획팀",short:"기획",theme:"game"},
  {key:"gdev",teams:[],label:"개발팀 (준비 중)",short:"개발",theme:"vacant",sign:"개발팀"},
  {key:"gart",teams:[],label:"디자인팀 (준비 중)",short:"디자인",theme:"vacant",sign:"디자인팀"},
  {key:"gevent",teams:[],label:"운영·이벤트팀 (준비 중)",short:"이벤트",theme:"vacant",sign:"운영·이벤트팀"}];
@@ -1348,7 +1380,7 @@ function tryLoad(hero,i){
 function done(hero,t){const e=heroCache[hero];e.tex=t;e.cbs.splice(0).forEach(f=>f(t));loading--;pump();need=true}
 
 /* ---------- 캠퍼스 짓기 ---------- */
-let camp=null,plan=[[],[],[]],workers={},clickables=[],sigLast="",statsCanvas=null,noticeCanvas=null,animTex=[],bldAnim=[[],[],[]];
+let camp=null,plan=[[],[],[]],workers={},clickables=[],sigLast="",statsCanvas=null,noticeCanvas=null,gameCanvas=null,animTex=[],bldAnim=[[],[],[]];
 function signTex(text,sub,bg,fg){return ctex(512,96,(g,w,h)=>{rr(g,2,2,w-4,h-4,16);g.fillStyle=bg||"#127e7f";g.fill();g.strokeStyle="rgba(255,255,255,.5)";g.lineWidth=3;rr(g,8,8,w-16,h-16,12);g.stroke();g.fillStyle=fg||"#fff";g.textBaseline="middle";g.textAlign="left";fitText(g,text,sub?w-150:w-40,44,900);g.fillText(text,22,h/2+1);if(sub){g.font=`700 28px ${FONT}`;g.textAlign="right";g.globalAlpha=.85;g.fillText(sub,w-22,h/2+1)}})}
 function wallText(w,h,lines,bg,fg,opts){return ctex(w,h,(g,W2,H2)=>{g.fillStyle=bg;g.fillRect(0,0,W2,H2);g.fillStyle=fg;g.textAlign="center";g.textBaseline="middle";lines.forEach(l=>{g.font=`${l.w||800} ${l.s}px ${l.f||FONT}`;g.fillStyle=l.c||fg;g.fillText(l.t,W2*(l.x||.5),l.y)});opts&&opts(g,W2,H2)})}
 function disposeGroup(gp){gp.traverse(o=>{if(o.geometry&&!o.geometry.userData.shared)o.geometry.dispose();const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];ms.forEach(m=>{if(m.userData&&m.userData.shared)return;if(m.map&&!m.map.userData.shared)m.map.dispose();m.dispose()})})}
@@ -1360,7 +1392,7 @@ const shadowMat=shared(new THREE.MeshBasicMaterial({color:0x000000,transparent:t
 function buildCampus(pl){
  if(camp){scene.remove(camp);disposeGroup(camp)}
  lampMats.length=0;glowMats.splice(0);nightOnly.splice(0);
- camp=new THREE.Group();scene.add(camp);workers={};clickables=[];animTex=[];bldAnim=[[],[],[]];statsCanvas=null;noticeCanvas=null;
+ camp=new THREE.Group();scene.add(camp);workers={};clickables=[];animTex=[];bldAnim=[[],[],[]];statsCanvas=null;noticeCanvas=null;gameCanvas=null;
  pl.forEach((fl,bi)=>buildBuilding(fl,bi));
  skyBridge(pl);
  mergeStatic(camp);
@@ -1458,7 +1490,7 @@ function props(f,g,th){
   box(.8,.55,.5,"#2b2f3a",W/2-2.4,SLAB+1.5,back+1.1,g);box(.32,.32,.3,"#5ad1ff",W/2-2.4,SLAB+1.5,back+1.45,g);
  }
  if(T==="globby"){
-  box(9.6,2.7,.1,"#11161c",0,2.75,back+.05,g);plane(9.3,2.45,scrMat.game,0,2.75,back+.12,g);
+  box(9.6,2.7,.1,"#11161c",0,2.75,back+.05,g);gameCanvas=ctex(1240,326,()=>{});plane(9.3,2.45,new THREE.MeshBasicMaterial({map:gameCanvas}),0,2.75,back+.12,g);drawGame();
   neon(g,"GAME STUDIO","","#ff7ad9","#4ff4ff",4.6,.9,0,h-.85,.4);
   box(3.6,1,.9,"#f4f7f7",0,SLAB+.5,3.2,g);box(3.8,.08,1.05,"#b04a8c",0,SLAB+1.04,3.2,g);
   bigTree(g,-W/2+2.6,2.8,4.2);bigTree(g,W/2-2.6,2.8,4.2);
@@ -1471,9 +1503,17 @@ function props(f,g,th){
  if(T==="game"){
   [-W/2+1.2,-W/2+2.5].forEach((x,k)=>{const z=back+.75;box(1,2,.85,k?"#2f6fd1":"#5b3b8c",x,SLAB+1,z,g);box(1.02,.28,.87,"#ff6b9a",x,SLAB+2.05,z,g);
    const sc=plane(.78,.6,scrMat.game,x,SLAB+1.5,z+.44,g);sc.rotation.x=-.2;box(.8,.1,.3,"#2b2f3a",x,SLAB+1.05,z+.5,g)});
+  /* 회의 테이블 + 원장님 의자 (비워 둔 자리) */
+  const mb=wallText(1024,130,[{t:"다 같이 회의하기",s:50,y:42,c:"#15595a",w:900},{t:"결정은 원장님이 해요",s:36,y:98,c:"#d9453b",w:800}],"#fbfcfa","#222");
+  box(6.6,.95,.06,"#9aa7b3",-.6,3.25,back+.03,g);plane(6.4,.82,new THREE.MeshLambertMaterial({map:mb}),-.6,3.25,back+.07,g);
+  box(8.2,.12,2.3,"#c99a66",0,SLAB+.76,.5,g);box(7.6,.06,1.8,"#b07a43",0,SLAB+.67,.5,g);[-3.2,3.2].forEach(x=>box(.35,.64,1.3,"#8a5a32",x,SLAB+.32,.5,g));
+  [[-2.4,1],[.4,.9],[2.7,1.1]].forEach(([x,z],i)=>{box(.42,.02,.56,"#ffffff",x,SLAB+.835,z,g);box(.42,.02,.56,"#f3ecd8",x+.14,SLAB+.85,z+.06,g);box(.14,.2,.14,["#5aa9e6","#e86a6a","#7bc47f"][i],x+.62,SLAB+.92,z-.1,g)});
+  box(.95,.12,.8,"#8a3f38",0,SLAB+.46,2.9,g);box(.95,.72,.12,"#a8524a",0,SLAB+.86,3.3,g);[-.4,.4].forEach(a=>[-.3,.3].forEach(b=>box(.08,.42,.08,"#5a3a1e",a,SLAB+.21,2.9+b,g)));
+  const ch=wallText(256,72,[{t:"원장님 자리",s:36,y:38,c:"#fff",w:900}],"#15595a","#fff");plane(.9,.26,new THREE.MeshBasicMaterial({map:ch}),0,SLAB+.98,3.37,g);
   neon(g,"ARCADE","","#ff7ad9","#4ff4ff",2.4,.6,-W/2+1.85,SLAB+2.75,back+.1);
   const bb=new THREE.Mesh(new THREE.SphereGeometry(.65,12,8),lam("#e0584a"));bb.scale.set(1,.55,1);bb.position.set(W/2-1.6,SLAB+.33,2.4);g.add(bb);
   const bb2=new THREE.Mesh(new THREE.SphereGeometry(.6,12,8),lam("#f2c14e"));bb2.scale.set(1,.55,1);bb2.position.set(W/2-2.9,SLAB+.3,2.9);g.add(bb2);
+  const p2=wallText(512,300,[{t:"새 게임",s:50,y:90,c:"#9fd6ff",w:800},{t:"하늘재의 밤",s:70,y:190,c:"#ffd98a",w:900}],"#1d2440","#fff");plane(2.4,1.4,new THREE.MeshLambertMaterial({map:p2}),W/2-5,2.1,back+.05,g);
   const po=wallText(512,300,[{t:"배틀 · 디펜스",s:62,y:110,c:"#ffd35a",w:900},{t:"3년 캠페인",s:52,y:200,c:"#fff",w:800}],"#3a2a6e","#fff");plane(2.4,1.4,new THREE.MeshLambertMaterial({map:po}),W/2-2.2,2.1,back+.05,g);
  }
  if(T==="dev"){
@@ -1636,6 +1676,12 @@ function tube(fl,bg){
 /* ---------- 책상 + 직원 ---------- */
 function desks(f,g,th){
  const n=f.rows.length;if(!n)return;
+ if(f.theme==="game"){ // 회의 테이블: 뒤쪽·양옆에 둘러앉고, 기존 기획 직원은 옆 책상
+  const at={"hj-story":[-3.2,-.35],"ai-muse":[-1.6,-.35],"ai-claude":[0,-.35],"ai-pickle1":[1.6,-.35],"ai-pickle2":[3.2,-.35],"hj-dev":[-4.9,1.4],"hj-art":[4.9,1.4]};
+  const side=[[-7.9,-1.2],[7.9,-1.6],[-7.6,2.5],[7.9,1.6]];let k=0;
+  f.rows.forEach(r=>{const m=at[r.id],q=m||side[k]||[-6+k*2,3.2];if(!m)k++;makeWorker(r,q[0],q[1],g,th,false,f,!!m)});
+  return;
+ }
  const lead=f.theme==="lead";
  const cols=lead?1:n<=4?n:n<=8?Math.ceil(n/2):Math.min(6,Math.ceil(n/Math.ceil(n/6)));
  const rows=Math.ceil(n/cols);
@@ -1647,16 +1693,20 @@ function desks(f,g,th){
   makeWorker(r,x,zs[row]||0,g,th,lead,f);
  });
 }
-function makeWorker(r,x,z,parent,th,big,f){
+function makeWorker(r,x,z,parent,th,big,f,meet){
  const g=new THREE.Group();g.position.set(x,SLAB,z);parent.add(g);
  const s=big?1.3:1;
  const wood=lam(big?"#6b4424":"#c99a66"),wood2=lam(big?"#5a3a1e":"#b38552");
  const sh=new THREE.Mesh(new THREE.CircleGeometry(1,20),shadowMat);sh.rotation.x=-Math.PI/2;sh.scale.set(1.1*s,.7*s,1);sh.position.set(0,.01,-.2);g.add(sh);
+ let scr;
+ if(meet){scr=plane(.36,.26,SCR.off,0,.835,.12,g);scr.rotation.x=-Math.PI/2;if(Math.abs(x)>4)scr.visible=false}
+ else{
  box(1.6*s,.07,.8*s,wood,0,.75,0,g);box(.06,.72,.74*s,wood2,-.77*s,.37,0,g);box(.06,.72,.74*s,wood2,.77*s,.37,0,g);box(1.5*s,.5,.03,wood2,0,.48,.37*s,g);
  const mg=new THREE.Group();mg.position.set(.55*s,.79,-.05);mg.rotation.y=-.7;g.add(mg);
  box(.05,.14,.05,"#3a4450",0,.07,0,mg);box(.52,.35,.04,"#2b2f3a",0,.33,0,mg);
- const scr=plane(.47,.3,scrMat[th.scr]||scrMat.code,0,.33,.025,mg);
+ scr=plane(.47,.3,scrMat[th.scr]||scrMat.code,0,.33,.025,mg);
  box(.44,.02,.15,"#dfe5ea",-.3*s,.795,.08,g);
+ }
  box(.58,.08,.54,"#2f6f70",0,.48,-.8,g);box(.58,.64,.07,"#2a5f60",0,.87,-1.07,g);box(.06,.42,.06,"#3a4450",0,.24,-.8,g);
  const sm=new THREE.SpriteMaterial({map:SIL,alphaTest:.45,transparent:false});
  const hs=new THREE.Sprite(sm);hs.center.set(.5,0);const hh=1.66*(big?1.12:1);hs.scale.set(hh,hh,1);hs.position.set(0,.26,-.62);g.add(hs);
@@ -1696,6 +1746,14 @@ function drawStats(){if(!statsCanvas)return;const s=(O.stats&&O.stats())||{},g=s
  g.fillStyle="#fff";g.font=`900 44px ${FONT}`;g.fillText(f(s.today),14,44);g.fillText(f(s.week),134,44);
  g.fillStyle="#9fc7d4";g.font=`700 17px ${FONT}`;g.fillText("오늘 확정",14,96);g.fillText("이번 주",134,96);
  g.fillStyle="#c7f08f";g.font=`800 18px ${FONT}`;g.fillText(`보관 ${f(s.total)} · 정답표 ${f(s.keys)}`,14,134);statsCanvas.needsUpdate=true;need=true}
+/* 게임관 로비 큰 화면 — '하늘재의 밤' 세 담당의 지금 상태를 그대로 옮긴다 */
+function drawGame(){if(!gameCanvas)return;const g=gameCanvas.userData.g,c=gameCanvas.userData.c,rows=O.rows()||[];
+ g.fillStyle="#141a33";g.fillRect(0,0,c.width,c.height);g.textBaseline="middle";g.textAlign="left";
+ g.fillStyle="#9fd6ff";g.font=`800 30px ${FONT}`;g.fillText("새 게임",44,96);g.fillStyle="#ffd98a";g.font=`900 66px ${FONT}`;g.fillText("하늘재의 밤",40,168);g.fillStyle="#8d97bd";g.font=`700 26px ${FONT}`;g.fillText("지금 어디까지 왔나",44,240);
+ [["hj-story","이야기"],["hj-dev","개발"],["hj-art","그림"]].forEach(([id,n],i)=>{const r=rows.find(x=>x.id===id);if(!r)return;const st=O.stKey(r.status),y=36+i*88;
+  rr(g,470,y,730,74,18);g.fillStyle="#232c52";g.fill();g.fillStyle=STC[st];g.beginPath();g.arc(506,y+37,11,0,7);g.fill();
+  g.fillStyle="#fff";g.font=`900 32px ${FONT}`;g.fillText(n,534,y+39);g.fillStyle="#cfe0ff";fitText(g,r.chip||STT[st],520,32,700);g.fillText(r.chip||STT[st],650,y+39)});
+ gameCanvas.needsUpdate=true;need=true}
 function drawNotice(){if(!noticeCanvas)return;const g=noticeCanvas.userData.g,c=noticeCanvas.userData.c;const s=(O.sched&&O.sched())||{};
  g.fillStyle="#f3e2c0";g.fillRect(0,0,c.width,c.height);g.fillStyle="#fff";g.save();g.rotate(-.02);g.fillRect(28,30,456,236);g.restore();
  g.fillStyle="#d9453b";g.beginPath();g.arc(256,36,10,0,7);g.fill();
@@ -1815,7 +1873,7 @@ setInterval(()=>{if(api.visible)applyTime()},60000);
 const api={visible:false,
  update(rows){if(!rows||!rows.length)return;const pl=planCampus(rows);const sig=pl.map(fl=>fl.map(f=>f.key+":"+f.rows.map(r=>r.id+"/"+(r.hero||"")).join(",")).join("|")).join("‖");
   if(sig!==sigLast){sigLast=sig;plan=pl;buildCampus(pl);elevBuild();dotsBuild();phaseNow="";applyTime();if(focus>=(plan[cur]||[]).length)focus=-1;if(!api.framed){api.framed=true;resize();flyTo(-1,true)}}
-  else{plan=pl;pl.forEach(fl=>fl.forEach(f=>f.rows.forEach(r=>{const w=workers[r.id];if(w)setState(w,r)})))}
+  else{plan=pl;pl.forEach(fl=>fl.forEach(f=>f.rows.forEach(r=>{const w=workers[r.id];if(w)setState(w,r)})));drawGame()}
   need=true},
  stats(){drawStats()},
  sched(){drawNotice()},
