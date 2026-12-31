@@ -265,6 +265,7 @@ th{color:var(--t2);font-size:14px}
 #sheet .v2cols .fig{text-align:center;margin:.6mm 0 0}
 #sheet .v2cols .fig svg{max-width:100%;height:auto}
 #sheet .akp{width:210mm;padding:10mm 12mm;background:#fff;font-size:10.5pt;color:#111}
+#sheet .akp + .akp{page-break-before:always;break-before:page}
 #sheet .akp h1{font-size:15pt;margin:0 0 1mm;color:#15595a}#sheet .akp .sub{font-size:9.5pt;color:#555;margin-bottom:3mm;border-bottom:.6mm solid #1a9ea0;padding-bottom:2mm}
 #sheet .akp h2{font-size:11pt;margin:3mm 0 1.2mm;color:#15595a}
 #sheet .akp table{width:100%;border-collapse:collapse;break-inside:auto}#sheet .akp tr{break-inside:avoid}
@@ -1174,19 +1175,33 @@ th{color:var(--t2);font-size:14px}
     } catch (e) { return true; }
   }
   async function stnAck() { await rowPut(PA_ROW + (STN_ONLY ? "-" + STN_ONLY : ""), { v: 2, at: Date.now(), done: STN.done }); }
-  async function stnPrint(job) {
+  /* 🖨 한번에 누른 여러 장은 인쇄 명령 한 번으로 — 1초 간격으로 print() 를 거듭 부르면 앞 장을 처리하는 동안 들어온
+     가운데 장(계산력)을 크롬이 버린다 (2026-12-31 원장님 「계산력이 안 뽑혀」). 따로 누른 인쇄도 앞 인쇄와 6초를 띄운다 */
+  const STN_PRINT_GAP = 6000;
+  function stnGroups(jobs) {
+    const out = [];
+    jobs.forEach(j => {
+      const g = out[out.length - 1], p = g && g[g.length - 1];
+      if (p && p.u === j.u && p.v === j.v && p.n === j.n && String(p.sid || "") === String(j.sid || "") && !!p.k === !!j.k && !!p.d === !!j.d && p.s !== j.s && Math.abs((j.at || 0) - (p.at || 0)) <= 5) g.push(j);
+      else out.push([j]);
+    });
+    return out;
+  }
+  async function stnPrint(list) {
+    list = [].concat(list);
+    const job = list[0];
     if (job.k) {   /* 원장님 인쇄 화면에서 보낸 답지 */
-      const kk = (await fn({ action: "key-get", code: codeOf(job.u, job.s, Number(job.v) || 0) }, 30000)).key;
-      $("sheet").innerHTML = renderKey(kk);
+      const ks = await Promise.all(list.map(async j => (await fn({ action: "key-get", code: codeOf(j.u, j.s, Number(j.v) || 0) }, 30000)).key));
+      $("sheet").innerHTML = ks.map(renderKey).join("");
       await fontsForPrint();
     } else {
-      const sh = await loadSheet(job.u, job.s, Number(job.v) || 0);
-      await paintSheet(sh, job.d ? "" : job.n);   /* job.d: 원장님이 뽑은 것 — 이름 칸을 비운다 */
+      const shs = await Promise.all(list.map(j => loadSheet(j.u, j.s, Number(j.v) || 0)));
+      await paintSheet(shs, job.d ? "" : job.n);   /* job.d: 원장님이 뽑은 것 — 이름 칸을 비운다 */
     }
     $("sheet").style.filter = ((STN_MONO || STN_ONLY === "elem") && jobClass(job.u) === "mid") ? "grayscale(1)" : "";   /* 초등 컬러 창이 대신 뽑는 중고등 시험지는 회색으로 */
-    const title = document.title; document.title = (job.c || "") + " " + (job.n || "");
-    await new Promise(r => setTimeout(r, 80));
-    window.print(); document.title = title;
+    const title = document.title; document.title = list.map(j => j.c || "").join(" ") + " " + (job.n || "");
+    await new Promise(r => setTimeout(r, Math.max(80, (STN.printAt || 0) + STN_PRINT_GAP - Date.now())));
+    window.print(); STN.printAt = Date.now(); document.title = title;
   }
   /* 🪶 하루 종일 켜 두어도 되게 — 인쇄가 들어온 뒤 3분은 5초, 10분까지는 10초, 낮 유휴는 20초,
      밤(0시 반~7시) 유휴는 60초, 숨긴 창은 30초(다시 보이면 곧바로 한 번 확인)마다 묻는다.
@@ -1227,11 +1242,16 @@ th{color:var(--t2);font-size:14px}
         (j.st ? j.st === myRow : (!STN_ONLY || jobClass(j.u) === STN_ONLY))).sort((a, b) => (a.at || 0) - (b.at || 0)) : [];
       let changed = false;
       if (jobs.length) STN.jobAt = Date.now();
+      const live = [];
       for (const j of jobs) {
         if (Date.now() - (j.at || 0) > JOB_TTL) { STN.done[j.id] = { at: Date.now(), err: "old" }; changed = true; continue; }   /* 오래 묵은 요청은 뽑지 않는다 */
         if (!stnClaim(j.id)) { STN.done[j.id] = { at: Date.now(), err: "other-window" }; changed = true; continue; }
-        try { await stnPrint(j); STN.done[j.id] = { at: Date.now() }; STN.n++; stnLog("🖨️ " + (j.n || "학생") + " · " + (j.c || "")); }
-        catch (e) { STN.done[j.id] = { at: Date.now(), err: String(e.message || e).slice(0, 80) }; stnLog("⚠ " + (j.n || "학생") + " · " + (j.c || "") + " · 실패: " + String(e.message || e).slice(0, 80) + (e.status === 401 || /코드/.test(String(e.message)) ? " (회차 시험지는 원장님 코드가 필요해요)" : "")); }
+        live.push(j);
+      }
+      for (const g of stnGroups(live)) {
+        const j = g[0], cs = g.map(x => x.c || "").join(", "), fin = o => g.forEach(x => { STN.done[x.id] = Object.assign({ at: Date.now() }, o); });
+        try { await stnPrint(g); fin({}); STN.n += g.length; stnLog("🖨️ " + (j.n || "학생") + " · " + cs); }
+        catch (e) { fin({ err: String(e.message || e).slice(0, 80) }); stnLog("⚠ " + (j.n || "학생") + " · " + cs + " · 실패: " + String(e.message || e).slice(0, 80) + (e.status === 401 || /코드/.test(String(e.message)) ? " (회차 시험지는 원장님 코드가 필요해요)" : "")); }
         changed = true;
       }
       const keys = Object.keys(STN.done); if (keys.length > 80) keys.sort((a, b) => STN.done[a].at - STN.done[b].at).slice(0, keys.length - 80).forEach(k => delete STN.done[k]);
